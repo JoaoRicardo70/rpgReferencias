@@ -9,6 +9,9 @@ import { chaveDoGolpe, dadosParaRerolar, rolarDeflexao, resolverAtacanteParaDefl
 import { aplicarDanoDeflexao } from '../../services/deflexao';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { useAtorDosAvisos } from './AvisosDoAtor';
+import AjustePoderBarra from './AjustePoderBarra';
+import { OPCAO_AJUSTAR_PODER, ID_OPCAO_AJUSTAR_PODER, TEXTO_DESCRICAO_AJUSTAR_PODER, iniciarAjustePoder, ajusteEmAndamento } from '../../core/ajustePoderReacao';
+import { getPoderParaDisputa } from '../../core/disputaPoder';
 
 // ↩️ Aviso de Reação: quando um ataque (Acerto no feed) tem VOCÊ como alvo — ou um aliado, se você tem técnica de ajuda —
 // pergunta se quer usar suas Reações (core/reacoes.js). Reagir gasta 1 Reação por opção escolhida, avisa no feed e guarda
@@ -28,6 +31,7 @@ export default function ReacaoPrompt() {
     const minhaFichaReal = useStore(s => s.minhaFicha);
     const updateFichaReal = useStore(s => s.updateFicha);
     const personagens = useStore(s => s.personagens);
+    const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
     const cenario = useStore(s => s.cenario);
     const adicionarAviso = useStore(s => s.adicionarAviso);
     const vistos = useRef(new Set());
@@ -57,7 +61,11 @@ export default function ReacaoPrompt() {
 
             const contexto = { acertou: !!alvoAtingido.acertou, alvoEhAliado: !meu };
             // A Deflexão fica só para jogadores: o aviso dela é processado na ficha própria (efeito abaixo).
-            const opcoes = opcoesDeReacao(minhaFicha, contexto).filter(o => !(ehAtor && o.efeito === 'rerolar_ataque'));
+            // ⚡ Reação padrão: ajustar o Poder Calculado antes de levar o Dano (só o próprio defensor, quando o ataque acerta e ainda não há ajuste em andamento).
+            const opcoes = [
+                ...opcoesDeReacao(minhaFicha, contexto).filter(o => !(ehAtor && o.efeito === 'rerolar_ataque')),
+                ...(contexto.acertou && !contexto.alvoEhAliado && !ajusteEmAndamento(minhaFicha) ? [{ ...OPCAO_AJUSTAR_PODER }] : []),
+            ];
             if (opcoes.length === 0) continue;
 
             const reacoesRestantes = getAcoesExibicao(minhaFicha).reacao.atual;
@@ -123,6 +131,9 @@ export default function ReacaoPrompt() {
     const reagir = useCallback(() => {
         if (!pedido) return;
         let escolhidas = pedido.opcoes.filter(o => marcadas.includes(o.id)).slice(0, pedido.restantes);
+        // ⚡ Ajustar Poder não gasta a Reação agora: ela é gasta ao CONFIRMAR o valor (AjustePoderBarra). Aqui só abre o ajuste.
+        const querAjustePoder = escolhidas.some(o => o.id === ID_OPCAO_AJUSTAR_PODER);
+        escolhidas = escolhidas.filter(o => o.id !== ID_OPCAO_AJUSTAR_PODER);
         // 🔁 Deflexão (core/deflexao.js): uma só por golpe; falha fechada (sem dados do golpe, atacante ausente ou sem CA) NÃO gasta a Reação.
         let rolagemDeflexao = null;
         const querDeflexao = escolhidas.filter(o => o.efeito === 'rerolar_ataque');
@@ -135,7 +146,7 @@ export default function ReacaoPrompt() {
             let jaTem = false;
             escolhidas = escolhidas.filter(o => { if (o.efeito !== 'rerolar_ataque') return true; if (!rolagemDeflexao || jaTem) return false; jaTem = true; return true; });
         }
-        if (escolhidas.length === 0) { setPedido(null); return; }
+        if (escolhidas.length === 0 && !querAjustePoder) { setPedido(null); return; }
 
         let deflexaoRegistrada = false;
         updateFicha((ficha) => {
@@ -145,6 +156,7 @@ export default function ReacaoPrompt() {
                     if (registrarDeflexao(ficha, { chave: rolagemDeflexao.chave, atacante: rolagemDeflexao.atacante, acertou: rolagemDeflexao.roll.acertou, golpeTs: rolagemDeflexao.golpeTs })) { alternarAcao(ficha, 'reacao', true); deflexaoRegistrada = true; }
                 } else alternarAcao(ficha, 'reacao', true);
             });
+            if (querAjustePoder) iniciarAjustePoder(ficha, { atacante: pedido.atacante, golpeTs: pedido.golpe && pedido.golpe.ts, poderInicial: getPoderParaDisputa(ficha, divisorPoderMesa) });
             if (!ficha.combate) ficha.combate = {};
             if (!Array.isArray(ficha.combate.reacoesPendentes)) ficha.combate.reacoesPendentes = [];
             escolhidas.forEach(o => {
@@ -154,6 +166,8 @@ export default function ReacaoPrompt() {
             });
         });
         salvarAtivo();
+        // ⚡ O ajuste de Poder segura o Dano de quem ataca: grava na hora (sem esperar o debounce) para o bloqueio chegar logo a ele.
+        if (querAjustePoder && !ehAtor) { try { salvarFirebaseImediato(); } catch (e) { /* sem Firebase: segue com o salvamento normal */ } }
 
         if (rolagemDeflexao && !deflexaoRegistrada) {
             adicionarAviso('Você já usou a Deflexão neste golpe.', 'alerta');
@@ -166,6 +180,11 @@ export default function ReacaoPrompt() {
             adicionarAviso('A Deflexão re-rola o ataque como um ataque simples (sem vantagem nem Diferença de Poder).', 'info');
             adicionarAviso(r.acertou ? `A Deflexão acertou! O dano do golpe volta a ${pedido.atacante} quando ele rolar o Dano (até 10 min).` : 'A Deflexão errou.', r.acertou ? 'info' : 'alerta');
         }
+        if (querAjustePoder) {
+            enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `⚡ ${nomeFeed} está ajustando o Poder Calculado (Reação) antes de levar o golpe de ${pedido.atacante}. O Dano aguarda a confirmação.`, ts: Date.now() });
+            adicionarAviso('Ajuste o seu Poder (Ficha, Formas, Poderes) e use a barra ⚡ para CONFIRMAR. O Dano só é aplicado depois.', 'info');
+        }
+        if (escolhidas.length === 0) { setPedido(null); setMarcadas([]); return; }
         const descricao = escolhidas.map(o => `${o.nome} (${getRotuloEfeito(o.efeito)}${o.efeito === 'reduzir_dano' ? ` ${o.valor}%` : o.efeito === 'aumentar_ca' ? ` +${o.valor}` : ''})`).join(', ');
         enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `↩️ ${nomeFeed} usou ${escolhidas.length > 1 ? `${escolhidas.length} Reações` : 'Reação'} contra o ataque de ${pedido.atacante}${pedido.alvoEhAliado ? ` em ${pedido.alvoNome}` : ''}: ${descricao}`, ts: Date.now() });
 
@@ -176,7 +195,9 @@ export default function ReacaoPrompt() {
         if (escolhidas.some(o => o.efeito === 'contra_ataque' || o.efeito === 'atacar_atacante')) adicionarAviso(`Role seu ataque contra ${pedido.atacante} (a Reação já foi gasta).`, 'info');
         setPedido(null);
         setMarcadas([]);
-    }, [pedido, marcadas, updateFicha, salvarAtivo, nomeFeed, adicionarAviso]);
+    }, [pedido, marcadas, updateFicha, salvarAtivo, nomeFeed, ehAtor, adicionarAviso, divisorPoderMesa]);
+
+    const barraAjuste = <AjustePoderBarra ficha={minhaFicha} updateFicha={updateFicha} salvar={salvarAtivo} nomeFeed={nomeFeed} />;
 
     const rotuloGatilho = useMemo(() => {
         if (!pedido) return '';
@@ -184,9 +205,9 @@ export default function ReacaoPrompt() {
         return `${pedido.atacante} atacou ${ehAtor ? nomeFeed : 'você'} e ${pedido.acertou ? 'ACERTOU' : 'ERROU'}.`;
     }, [pedido, ehAtor, nomeFeed]);
 
-    if (!pedido || typeof document === 'undefined' || !document.body) return null;
+    if (!pedido || typeof document === 'undefined' || !document.body) return barraAjuste;
 
-    return createPortal(
+    return (<>{barraAjuste}{createPortal(
         <div className="reacao-fundo" role="dialog" aria-label="Usar Reação">
             <div className="reacao-caixa">
                 <h3 className="reacao-titulo">↩️ Usar Reação?</h3>
@@ -196,7 +217,7 @@ export default function ReacaoPrompt() {
                         <label key={o.id} className={`reacao-opcao${marcadas.includes(o.id) ? ' marcada' : ''}`}>
                             <input type="checkbox" checked={marcadas.includes(o.id)} onChange={() => alternarMarca(o.id)} disabled={!marcadas.includes(o.id) && marcadas.length >= pedido.restantes} />
                             <span className="reacao-opcao-nome">{o.nome}</span>
-                            <span className="reacao-opcao-efeito">{o.origem === 'universal' ? 'Rola seu Dano contra o Dano recebido: se passar, você não toma nada; senão, só a diferença.' : `${getRotuloEfeito(o.efeito)}${o.efeito === 'reduzir_dano' ? ` ${o.valor}%` : o.efeito === 'aumentar_ca' ? ` +${o.valor}` : ''}`}</span>
+                            <span className="reacao-opcao-efeito">{o.id === ID_OPCAO_AJUSTAR_PODER ? TEXTO_DESCRICAO_AJUSTAR_PODER : o.origem === 'universal' ? 'Rola seu Dano contra o Dano recebido: se passar, você não toma nada; senão, só a diferença.' : `${getRotuloEfeito(o.efeito)}${o.efeito === 'reduzir_dano' ? ` ${o.valor}%` : o.efeito === 'aumentar_ca' ? ` +${o.valor}` : ''}`}</span>
                         </label>
                     ))}
                 </div>
@@ -207,5 +228,5 @@ export default function ReacaoPrompt() {
             </div>
         </div>,
         document.body
-    );
+    )}</>);
 }

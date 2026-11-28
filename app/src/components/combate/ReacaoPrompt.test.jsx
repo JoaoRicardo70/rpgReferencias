@@ -148,7 +148,7 @@ describe('ReacaoPrompt - reagir', () => {
     it('REAGIR comeca desabilitado ate marcar uma opcao', () => {
         montar({ feed: [acerto()] });
         expect(screen.getByText(/REAGIR/).disabled).toBe(true);
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getAllByRole('checkbox')[0]);
         expect(screen.getByText(/REAGIR \(1\)/).disabled).toBe(false);
     });
 
@@ -163,7 +163,7 @@ describe('ReacaoPrompt - reagir', () => {
 
     it('escolher a universal e REAGIR gasta 1 Reacao, grava pendencia atacar_ataque, manda ao feed e avisa', () => {
         montar({ feed: [acerto()] });
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getAllByRole('checkbox')[0]);
         fireEvent.click(screen.getByText(/REAGIR/));
         expect(ficha.acoes.reacao.atual).toBe(1);
         expect(ficha.combate.reacoesPendentes).toHaveLength(1);
@@ -208,7 +208,7 @@ describe('ReacaoPrompt - reagir', () => {
 
     it('aliado: o texto do feed menciona o aliado', () => {
         montar({ feed: [acerto({ alvosArea: [{ nome: 'Amigo', acertou: true }] })], personagens: { Amigo: {} }, poderes: [protetor] });
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getAllByRole('checkbox')[0]);
         fireEvent.click(screen.getByText(/REAGIR/));
         expect(enviarParaFeed.mock.calls[0][0].texto).toContain('em Amigo');
         expect(ficha.combate.reacoesPendentes || []).toHaveLength(0);
@@ -218,7 +218,7 @@ describe('ReacaoPrompt - reagir', () => {
     it('pendencias novas se somam as ja existentes', () => {
         montar({ feed: [acerto()] });
         ficha.combate.reacoesPendentes = [{ id: 'velha', efeito: 'reduzir_dano', valor: 10, criadoEm: Date.now() }];
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getAllByRole('checkbox')[0]);
         fireEvent.click(screen.getByText(/REAGIR/));
         expect(ficha.combate.reacoesPendentes).toHaveLength(2);
     });

@@ -85,7 +85,7 @@ describe('MapaAtaquesSalvos — acesso rápido aos Ataques Salvos direto do Mapa
         montarStore({ minhaFicha, updateFicha: vi.fn((callback) => callback(minhaFicha)) });
         const { getByText } = render(<AtaqueFormProvider><MapaAtaquesSalvos /></AtaqueFormProvider>);
 
-        act(() => { getByText('▶ Rajada de Mana').click(); });
+        act(() => { getByText('▶ Rajada de Mana').click(); }); act(() => { getByText(/ROLAR/).click(); });
 
         // A fórmula salva realmente rolou e debitou o custo de energia dela (10% de Mana) —
         // prova que o botão está mesmo chamando rolarDanoCustomizado(f.formula, f.letalidade,
@@ -142,7 +142,7 @@ describe('MapaAtaquesSalvos — acesso rápido aos Ataques Salvos direto do Mapa
         montarStore({ minhaFicha, updateFicha: vi.fn((callback) => callback(minhaFicha)), alvoSelecionado: null });
         const { getByText } = render(<AtaqueFormProvider><MapaAtaquesSalvos /></AtaqueFormProvider>);
 
-        expect(() => { act(() => { getByText('▶ Rajada de Mana').click(); }); }).not.toThrow();
+        expect(() => { act(() => { getByText('▶ Rajada de Mana').click(); }); act(() => { getByText(/ROLAR/).click(); }); }).not.toThrow();
 
         // Rolou e debitou o custo de energia normalmente, sem alvo nenhum selecionado.
         expect(minhaFicha.mana.atual).toBe(900000);

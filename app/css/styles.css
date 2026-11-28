@@ -4014,3 +4014,20 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .mapa-tecnicas-aba.ativa { background: rgba(170, 0, 255, 0.25); color: #fff; }
 .atalho-livro-modulo .mapa-tecnicas-aba { border-color: #8b6a3a; color: #4a2e12; font-family: Georgia, serif; }
 .atalho-livro-modulo .mapa-tecnicas-aba.ativa { background: rgba(139, 30, 45, 0.18); border-color: #8b1e2d; color: #7a1424; font-weight: bold; }
+/* ⚡ Reação "Ajustar Poder": barra fixa que não trava a tela (dá para ir à Ficha/Poderes e voltar) */
+.ajuste-poder-barra { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10000; width: min(560px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 12px; background: #0b0b14; border: 2px solid #ffcc00; box-shadow: 0 0 26px rgba(255, 204, 0, 0.35); color: #eee; }
+.ajuste-poder-titulo { font-weight: bold; color: #ffcc00; margin-bottom: 6px; }
+.ajuste-poder-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.9em; }
+.ajuste-poder-valor { color: #00ffcc; font-size: 1.15em; }
+.ajuste-poder-disputa { color: #ff9ad5; margin-top: 2px; }
+.ajuste-poder-dica { margin: 8px 0; font-size: 0.8em; color: #aaa; }
+.ajuste-poder-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ajuste-poder-botoes .btn-neon { width: auto; margin: 0; padding: 6px 12px; }
+/* ⚙️ Janelinha de opções do golpe nos atalhos de ataque do Mapa */
+.golpe-opcoes { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.55); border: 1px solid #ff00ff; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+.golpe-opcoes-titulo { flex-basis: 100%; font-weight: bold; color: #ff00ff; }
+.golpe-opcoes-campo { display: flex; flex-direction: column; gap: 3px; font-size: 0.8em; color: #aaa; }
+.golpe-opcoes .golpe-opcoes-campo .input-neon { margin: 0; padding: 3px 6px; width: auto; min-width: 120px; }
+.golpe-opcoes-marca { display: flex; align-items: center; gap: 4px; font-size: 0.85em; color: #00ffcc; cursor: pointer; }
+.golpe-opcoes-botoes { display: flex; gap: 8px; margin-left: auto; }
+.golpe-opcoes-botoes .btn-neon { width: auto; margin: 0; padding: 5px 14px; }

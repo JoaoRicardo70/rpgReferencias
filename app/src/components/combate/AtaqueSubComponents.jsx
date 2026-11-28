@@ -413,7 +413,8 @@ export function AtaqueDanoCustomizado() {
 }
 
 // 💾 Ataques Salvos (configuração): executam recalculando com as regras atuais (core/ataquesSalvos.js).
-export function AtaquesSalvosChips({ comExcluir = true }) {
+// `aoEscolher` (atalhos do Mapa): em vez de rolar direto, entrega o ataque para abrir a janelinha de opções do golpe.
+export function AtaquesSalvosChips({ comExcluir = true, aoEscolher = null }) {
     const ctx = useAtaqueForm();
     if (!ctx) return null;
     const { minhaFicha, rolarAtaqueSalvo, deletarAtaqueSalvo, podeRolarDano, ignorarTravaAcerto } = ctx;
@@ -424,7 +425,7 @@ export function AtaquesSalvosChips({ comExcluir = true }) {
         <div className="ataques-salvos-chips">
             {salvos.map(a => (
                 <div key={a.id} className="ataque-salvo-chip">
-                    <button className="ataque-salvo-rolar" disabled={!liberado} onClick={() => rolarAtaqueSalvo(a)} title="Executa com a configuração salva e o cálculo atual">▶ {a.nome}</button>
+                    <button className="ataque-salvo-rolar" disabled={!liberado} onClick={() => (aoEscolher ? aoEscolher(a) : rolarAtaqueSalvo(a))} title={aoEscolher ? 'Escolha energia, débito e "como Poder" e role' : 'Executa com a configuração salva e o cálculo atual'}>▶ {a.nome}</button>
                     {comExcluir && <button className="ataque-salvo-apagar" onClick={() => deletarAtaqueSalvo(a.id)} title="Apagar">✕</button>}
                 </div>
             ))}

@@ -19,6 +19,8 @@ import { enviarParaFeed, salvarCenarioCompleto } from '../../services/firebase-s
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { escalarDanoPelaVida, getVidaMaxExibidaAlvo, getFatorVida, getPontosVidaTotal } from '../../core/danoProporcional';
 import { resolverAlvoCombate, reduzirDanoNoAlvo, ehAlvoPersonagem, montarAlvoPersonagem } from '../../core/alvoCombate';
+import { podeAplicarDanoNoAlvo, podeAplicarDanoEmArea } from '../../services/ajustePoderReacao';
+import { aplicarOpcoesNasHabilidades, energiaDaArmaNoGolpe } from '../../core/opcoesGolpe';
 import { registrarAtaqueNoTurno } from '../../core/ataquesNoTurno';
 import { ultimoAcertoTs } from '../../core/deflexao';
 import { fichaComReducaoDeCusto, limparReducaoCusto, limparSemEncadeio } from '../../core/ofertaFollowUp';
@@ -363,6 +365,8 @@ export function AtaqueFormProvider({ children }) {
     const rolarDanoCustomizado = useCallback((formulaOverride, letalidadeOverride, energiaTipoOverride, energiaCustoOverride) => {
         // 🛡️ Regra de PvP (core/alvoCombate.js): jogador x jogador só em combate.
         if (alvoAtaque && alvoAtaque.bloqueado) { alert(alvoAtaque.bloqueado); return; }
+        // ⚡ Alvo ajustando o Poder (Reação): o Dano espera a confirmação dele.
+        if (!podeAplicarDanoNoAlvo(alvoAtaque, { souMestre })) return;
         const formAtiva = formulaOverride !== undefined ? formulaOverride : customFormula;
         const letalAtiva = letalidadeOverride !== undefined ? letalidadeOverride : customLetalidade;
         const tipoAtiva = energiaTipoOverride !== undefined ? energiaTipoOverride : customEnergiaTipo;
@@ -515,7 +519,7 @@ export function AtaqueFormProvider({ children }) {
         } catch (e) {
             alert('Erro ao calcular a fórmula matemática. Verifique se os parênteses fecham corretamente.');
         }
-    }, [customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, meuNome, nomeNoFeed, alvoAtaque, alvoSelecionado, setAbaAtiva, abaAtiva, updateFicha, minhaFicha, elementoAtivo, divisorPoderMesa, danoVerdadeiro]);
+    }, [customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, meuNome, nomeNoFeed, alvoAtaque, alvoSelecionado, setAbaAtiva, abaAtiva, updateFicha, minhaFicha, elementoAtivo, divisorPoderMesa, danoVerdadeiro, souMestre]);
 
     // 🩸↩️ Fecha o pós-golpe (services/posGolpe.js): o Dano que o Reflexo de alguém devolveu cai em MIM (com as minhas Reduções) e os
     // textos de estados/reflexo vão para o Feed. Devolve os campos extras do Feed.
@@ -558,7 +562,8 @@ export function AtaqueFormProvider({ children }) {
     // (sem custo de energia/Ação, sem contar no "ataques do turno", sem crítico forçado e lendo os alvos FRESCOS do store, pois o golpe anterior já os feriu).
     // As chamadas de reuso saem do laço no fim do 1º golpe (executarRef). `hp` = Vida dos alvos já atualizada pelos golpes anteriores deste laço.
     const alvoAtaqueDaTela = alvoAtaque; const personagensDaTela = personagens; const minhaFichaDaTela = minhaFicha;
-    const executarRolarDano = useCallback((salvo, reuso = null) => {
+    // `opcoes` (core/opcoesGolpe.js): energia/débito/como Poder escolhidos no atalho do Mapa, só para este disparo.
+    const executarRolarDano = useCallback((salvo, reuso = null, opcoes = null) => {
         const ehReuso = !!reuso;
         const rastroHp = (reuso && reuso.hp) || {};
         const rastroEsc = (reuso && reuso.esc) || {}; // escudos pós-absorção por alvo-personagem, carregados entre os reusos (sem reler o store)
@@ -581,14 +586,20 @@ export function AtaqueFormProvider({ children }) {
         const hpDe = (id, d) => { const atual = Number(d && d.hpAtual) || 0; return rastroHp[id] !== undefined ? Math.min(atual, rastroHp[id]) : atual; };
         // 🛡️ Regra de PvP (core/alvoCombate.js): jogador x jogador só em combate.
         if (alvoAtaque && alvoAtaque.bloqueado) { alert(alvoAtaque.bloqueado); return false; }
+        // ⚡ Alvo(s) ajustando o Poder (Reação): o Dano espera a confirmação. Em área confere cada atingido; senão, só o alvo escolhido.
+        const acertoDoGolpe = [...(ehReuso ? (estadoAgora.feedCombate || []) : feedCombate)].reverse().find(f => f && f.nome === nomeNoFeed && f.tipo === 'acerto');
+        if (acertoDoGolpe && Array.isArray(acertoDoGolpe.alvosArea) && acertoDoGolpe.alvosArea.length > 0) {
+            if (!ehReuso && !podeAplicarDanoEmArea(acertoDoGolpe.alvosArea, { personagens, meuNome, divisorPoderMesa, souMestre })) return false;
+        } else if (!ehReuso && !podeAplicarDanoNoAlvo(alvoAtaque, { souMestre })) return false;
         const salvoResolvido = salvo ? resolverAtaqueSalvo(salvo, { poderesAtivos, magiasOfensivas }) : null;
         if (salvo && !salvoResolvido) { alert('Este ataque salvo está incompleto. Salve-o de novo.'); return false; }
         if (salvoResolvido && salvoResolvido.faltando > 0 && !ehReuso && !window.confirm(`${salvoResolvido.faltando} habilidade(s)/magia(s) deste ataque não estão mais ativas. Executar assim mesmo, sem elas?`)) return false;
         if (!salvoResolvido && !ehReuso) salvarConfigAtaque();
-        const skillCfg = salvoResolvido ? salvoResolvido.skillConfigs : skillConfigs;
+        const skillCfgBase = salvoResolvido ? salvoResolvido.skillConfigs : skillConfigs;
         const poderesDoGolpe = salvoResolvido ? salvoResolvido.poderes : poderesAtivos;
         const magiasDoGolpe = salvoResolvido ? salvoResolvido.magias : magiasOfensivas;
         // 💀 Dano Verdadeiro do interruptor OU de algum Poder/Técnica do golpe (campo danoVerdadeiro do Poder).
+        const skillCfg = opcoes ? aplicarOpcoesNasHabilidades(skillCfgBase, [...poderesDoGolpe, ...magiasDoGolpe], minhaFicha, opcoes) : skillCfgBase;
         const golpeVerdadeiro = resolverDanoVerdadeiroDoGolpe([...poderesDoGolpe, ...magiasDoGolpe], danoVerdadeiro);
 
         const elementosInatos = [];
@@ -641,7 +652,7 @@ export function AtaqueFormProvider({ children }) {
 
         const todasHabilidades = configHabilidades.concat(configMagias);
         const configArma = salvoResolvido
-            ? { statusUsados: salvoResolvido.armaStatusUsados, energiaCombustao: salvoResolvido.armaEnergiaCombustao, percEnergia: salvoResolvido.armaPercEnergia }
+            ? { statusUsados: salvoResolvido.armaStatusUsados, energiaCombustao: energiaDaArmaNoGolpe(salvoResolvido.armaEnergiaCombustao, opcoes), percEnergia: salvoResolvido.armaPercEnergia }
             : { statusUsados: armaStatusUsados, energiaCombustao: armaEnergiaCombustao, percEnergia: parseFloat(armaPercEnergia) || 0 };
         // Reuso: cada golpe extra é rolado como golpe normal (o crítico forçado/automático vale só para o 1º golpe).
         const isCriticoNormal = !ehReuso && (forcarCritNormal || autoCritNormal || criticoPorEfeito.normal); const isCriticoFatal = !ehReuso && (forcarCritFatal || autoCritFatal || criticoPorEfeito.fatal);
@@ -649,6 +660,11 @@ export function AtaqueFormProvider({ children }) {
         const result = calcularDano({ minhaFicha: ehReuso ? minhaFicha : fichaComReducaoDeCusto(minhaFicha), configArma, configHabilidades: todasHabilidades, itensEquipados: (minhaFicha.inventario || []).filter(i => i.equipado), isCriticoNormal, isCriticoFatal, alvo: alvoAtaque || null });
 
         if (result.erro) { alert(result.erro); return false; }
+        // ⚙️ Sem débito (opção do atalho do Mapa): nenhuma energia sai da ficha neste golpe.
+        if (opcoes && opcoes.debitar === false && result.drenos) {
+            result.drenos = [];
+            useStore.getState().adicionarAviso?.('Golpe sem débito de energia: nada foi gasto da ficha.', 'info');
+        }
 
         // ↩️ Reação "Atacar o ataque" (core/reacoes.js): com uma pendente esperando Dano, este Dano pode ser a REAÇÃO contra o
         // Dano que vou receber (não atinge o alvo e não cobra Ação de novo: a Reação já foi gasta). Pergunta antes; recusar
@@ -917,7 +933,7 @@ export function AtaqueFormProvider({ children }) {
     executarRef.current = executarRolarDano;
 
     const rolarDano = useCallback(() => executarRolarDano(null), [executarRolarDano]);
-    const rolarAtaqueSalvo = useCallback((salvo) => executarRolarDano(salvo), [executarRolarDano]);
+    const rolarAtaqueSalvo = useCallback((salvo, opcoes = null) => executarRolarDano(salvo, null, opcoes), [executarRolarDano]);
 
     // 💾 Salva o ataque como CONFIGURAÇÃO (core/ataquesSalvos.js): ao executar, o dano é recalculado com as regras atuais.
     const salvarAtaque = useCallback(() => {

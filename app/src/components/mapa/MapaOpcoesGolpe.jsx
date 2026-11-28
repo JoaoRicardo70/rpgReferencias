@@ -1,0 +1,70 @@
+import React, { useState } from 'react';
+import { ENERGIAS_GOLPE, ROTULO_ENERGIA_GOLPE, OPCOES_GOLPE_PADRAO, algumaAceitaComoPoder, getMargemMaximaComoPoder } from '../../core/opcoesGolpe';
+
+// ⚙️ Janelinha dos atalhos de ataque do Mapa (core/opcoesGolpe.js): Energia, débito e "conjurar como Poder" só para ESTE golpe.
+//   tipo 'salvo'   → ataque salvo (configuração): energia pode ser a salva ou outra; débito sim/não; como Poder se for cabível.
+//   tipo 'formula' → fórmula do Modo Deus: energia (ou nenhuma) e % de custo; não existe "como Poder" aqui.
+// `habilidades` = poderes/magias do ataque salvo (para saber se "como Poder" cabe); `ficha` = a ficha de quem ataca.
+export default function MapaOpcoesGolpe({ tipo, nome, ficha, habilidades = [], padraoFormula = null, aoConfirmar, aoCancelar }) {
+    const [energia, setEnergia] = useState(tipo === 'formula' ? ((padraoFormula && padraoFormula.energiaTipo) || 'nenhum') : OPCOES_GOLPE_PADRAO.energia);
+    const [debitar, setDebitar] = useState(true);
+    const [comoPoder, setComoPoder] = useState(OPCOES_GOLPE_PADRAO.comoPoder);
+    const [perc, setPerc] = useState('');
+    const [custo, setCusto] = useState(padraoFormula && padraoFormula.energiaCusto ? String(padraoFormula.energiaCusto) : '');
+    const cabeComoPoder = tipo === 'salvo' && algumaAceitaComoPoder(ficha, habilidades);
+    const maxPerc = getMargemMaximaComoPoder(ficha, habilidades);
+
+    const confirmar = () => {
+        if (tipo === 'formula') {
+            // Sem débito = energia 'nenhum' (mesmo significado do campo ⚡ Débito do Modo Deus).
+            aoConfirmar({ energiaTipo: debitar ? energia : 'nenhum', energiaCusto: parseFloat(custo) || 0 });
+            return;
+        }
+        aoConfirmar({ energia, debitar, comoPoder: cabeComoPoder ? comoPoder : 'padrao', percComoPoder: comoPoder === 'sim' && perc !== '' ? parseFloat(perc) : undefined });
+    };
+
+    return (
+        <div className="golpe-opcoes" role="dialog" aria-label={`Opções do golpe ${nome}`}>
+            <div className="golpe-opcoes-titulo">⚙️ {nome}</div>
+            <label className="golpe-opcoes-campo">
+                <span>Energia</span>
+                <select className="input-neon" value={energia} onChange={e => setEnergia(e.target.value)} disabled={!debitar && tipo === 'formula'}>
+                    {tipo === 'formula'
+                        ? <option value="nenhum">Nenhuma</option>
+                        : <option value="padrao">A do ataque salvo</option>}
+                    {ENERGIAS_GOLPE.map(en => <option key={en} value={en}>{ROTULO_ENERGIA_GOLPE[en]}</option>)}
+                </select>
+            </label>
+            {tipo === 'formula' && (
+                <label className="golpe-opcoes-campo">
+                    <span>Custo (% do máximo)</span>
+                    <input className="input-neon" type="number" min="0" step="any" value={custo} onChange={e => setCusto(e.target.value)} />
+                </label>
+            )}
+            <label className="golpe-opcoes-marca">
+                <input type="checkbox" checked={debitar} onChange={e => setDebitar(e.target.checked)} />
+                {' '}Debitar a energia da ficha
+            </label>
+            {cabeComoPoder && (
+                <div className="golpe-opcoes-campo">
+                    <span>Conjurar como Poder (0% de energia)</span>
+                    <select className="input-neon" value={comoPoder} onChange={e => setComoPoder(e.target.value)}>
+                        <option value="padrao">Como está salvo</option>
+                        <option value="sim">Sim</option>
+                        <option value="nao">Não</option>
+                    </select>
+                </div>
+            )}
+            {cabeComoPoder && comoPoder === 'sim' && (
+                <label className="golpe-opcoes-campo">
+                    <span>Custo do benefício (%{maxPerc > 0 ? `, até ${maxPerc}` : ''})</span>
+                    <input className="input-neon" type="number" min="0" step="any" value={perc} placeholder="máximo" onChange={e => setPerc(e.target.value)} />
+                </label>
+            )}
+            <div className="golpe-opcoes-botoes">
+                <button type="button" className="btn-neon btn-red" onClick={confirmar}>▶ ROLAR</button>
+                <button type="button" className="btn-neon" onClick={aoCancelar}>Cancelar</button>
+            </div>
+        </div>
+    );
+}

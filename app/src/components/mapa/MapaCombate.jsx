@@ -7,7 +7,8 @@ import { useMapaForm, urlSeguraParaCss } from './MapaFormContext';
 import { calcularCA } from '../../core/engine';
 import { useAtaqueForm } from '../combate/AtaqueFormContext';
 import { AtaquesSalvosChips } from '../combate/AtaqueSubComponents';
-import { formulaDesatualizada, descreverAtaqueSalvo } from '../../core/ataquesSalvos';
+import MapaOpcoesGolpe from './MapaOpcoesGolpe';
+import { resolverAtaqueSalvo, formulaDesatualizada, descreverAtaqueSalvo } from '../../core/ataquesSalvos';
 import { getRotuloAcaoTecnica } from '../../core/acoesTecnica';
 import { habilidadeEstaLigada, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano';
 import { descreverAlvosReducao } from '../../core/reducaoRotulos';
@@ -682,9 +683,19 @@ export function MapaRolagemRapida() {
 // além do que já vem do Zustand (minhaFicha, alvoSelecionado).
 export function MapaAtaquesSalvos() {
     const ataqueCtx = useAtaqueForm();
+    // ⚙️ Janelinha de opções do golpe (energia, débito, como Poder): abre ao clicar num atalho, e só aquele golpe usa o que foi escolhido.
+    const [escolhendo, setEscolhendo] = useState(null);
     if (!ataqueCtx) return null;
-    const { minhaFicha, rolarDanoCustomizado, alvoAtaque } = ataqueCtx;
+    const { minhaFicha, rolarDanoCustomizado, rolarAtaqueSalvo, alvoAtaque, podeRolarDano, ignorarTravaAcerto, poderesAtivos, magiasOfensivas } = ataqueCtx;
     const formulasSalvas = minhaFicha?.ataqueConfig?.formulasSalvas || [];
+    const escolherSalvo = (a) => { if (!(podeRolarDano || ignorarTravaAcerto)) return; setEscolhendo({ tipo: 'salvo', item: a }); };
+    const habilidadesDoSalvo = escolhendo && escolhendo.tipo === 'salvo' ? (() => { const r = resolverAtaqueSalvo(escolhendo.item, { poderesAtivos, magiasOfensivas }); return r ? [...r.poderes, ...r.magias] : []; })() : [];
+    const confirmarOpcoes = (opcoes) => {
+        const alvo = escolhendo; setEscolhendo(null);
+        if (!alvo) return;
+        if (alvo.tipo === 'salvo') rolarAtaqueSalvo(alvo.item, opcoes);
+        else rolarDanoCustomizado(alvo.item.formula, alvo.item.letalidade, opcoes.energiaTipo, opcoes.energiaCusto);
+    };
 
     return (
         <div className="def-box" style={{ marginTop: 15, padding: '8px 12px', border: '1px solid #ff00ff' }}>
@@ -695,7 +706,15 @@ export function MapaAtaquesSalvos() {
                 </span>
             </div>
 
-            <AtaquesSalvosChips comExcluir={false} />
+            <AtaquesSalvosChips comExcluir={false} aoEscolher={escolherSalvo} />
+            {escolhendo && (
+                <MapaOpcoesGolpe
+                    key={`${escolhendo.tipo}:${escolhendo.item.id}`}
+                    tipo={escolhendo.tipo} nome={escolhendo.item.nome} ficha={minhaFicha} habilidades={habilidadesDoSalvo}
+                    padraoFormula={escolhendo.tipo === 'formula' ? escolhendo.item : null}
+                    aoConfirmar={confirmarOpcoes} aoCancelar={() => setEscolhendo(null)}
+                />
+            )}
             {formulasSalvas.length === 0 && !(minhaFicha?.ataqueConfig?.ataquesSalvos || []).length ? (
                 <p style={{ color: '#888', fontSize: '0.8em', margin: '8px 0 0 0' }}>
                     Nenhum ataque salvo ainda. Vá na aba <strong>Ataque</strong> → Modo Deus, monte sua fórmula e clique em 💾 pra poder disparar ela direto por aqui.
@@ -706,7 +725,7 @@ export function MapaAtaquesSalvos() {
                         <button
                             key={f.id}
                             className="btn-neon"
-                            onClick={() => rolarDanoCustomizado(f.formula, f.letalidade, f.energiaTipo, f.energiaCusto)}
+                            onClick={() => setEscolhendo({ tipo: 'formula', item: f })}
                             title={`Fórmula: ${f.formula} | Letalidade: +${f.letalidade || 0}${f.energiaTipo && f.energiaTipo !== 'nenhum' && f.energiaCusto ? ` | Custo: ${f.energiaCusto}% ${f.energiaTipo}` : ''}`}
                             style={{ margin: 0, padding: '6px 14px', background: 'rgba(255,0,255,0.15)', borderColor: '#ff00ff', color: '#ff00ff', fontWeight: 'bold' }}
                         >
