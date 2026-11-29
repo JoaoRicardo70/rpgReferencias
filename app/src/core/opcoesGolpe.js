@@ -63,6 +63,17 @@ export function aplicarOpcoesNasHabilidades(skillCfg, habilidades, ficha, opcoes
     return saida;
 }
 
+// ⚙️ Técnica Elemental (atalho do Mapa): grava na própria técnica a energia da combustão e o "conjurar como Poder" (+ %), os MESMOS
+// campos que a aba Ataque usa (energiaCombustao / comoPoder / percComoPoder). Muta a ficha (rascunho Immer ou cópia solta).
+// Energia inválida é ignorada; como Poder só liga onde cabe (capacidade da ficha + técnica não vetada); o % fica na margem da técnica.
+export function aplicarConfigNaTecnica(ficha, tecnica, { energiaCombustao, comoPoder, percComoPoder } = {}) {
+    if (!tecnica) return false;
+    if (energiaCombustao !== undefined && ENERGIAS_GOLPE.includes(energiaCombustao)) tecnica.energiaCombustao = energiaCombustao;
+    if (comoPoder !== undefined) tecnica.comoPoder = !!comoPoder && habilidadeAceitaComoPoder(ficha, tecnica);
+    if (percComoPoder !== undefined) tecnica.percComoPoder = limitarPercComoPoder(tecnica, percComoPoder);
+    return true;
+}
+
 // Energia da arma neste golpe.
 export function energiaDaArmaNoGolpe(energiaSalva, opcoes) {
     const o = normalizarOpcoesGolpe(opcoes);

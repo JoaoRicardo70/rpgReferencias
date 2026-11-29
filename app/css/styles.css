@@ -4031,3 +4031,11 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .golpe-opcoes-marca { display: flex; align-items: center; gap: 4px; font-size: 0.85em; color: #00ffcc; cursor: pointer; }
 .golpe-opcoes-botoes { display: flex; gap: 8px; margin-left: auto; }
 .golpe-opcoes-botoes .btn-neon { width: auto; margin: 0; padding: 5px 14px; }
+/* ⚙️ Técnica Elemental com botão de opções (energia / conjurar como Poder) ao lado do chip */
+.mapa-tecnica-com-opcoes { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
+.mapa-tecnica-com-opcoes .mapa-tecnica-chip { flex: 1; min-width: 0; }
+.mapa-tecnica-com-opcoes .mapa-tecnica-opcoes { width: auto; margin: 0; padding: 2px 8px !important; flex: none; }
+.atalho-livro-modulo .mapa-tecnica-com-opcoes .mapa-tecnica-opcoes { background: transparent !important; border: none !important; box-shadow: none !important; color: #3b2410 !important; }
+/* ⚙️ Janelinha de opções do golpe dentro do Livro de Combate (páginas de pergaminho, ocupa as duas colunas) */
+.atalho-livro-paginas .golpe-opcoes { column-span: all; margin: 0 0 12px; background: rgba(255, 255, 255, 0.35); border-color: #5a3a1a; }
+.atalho-livro-paginas .golpe-opcoes-titulo, .atalho-livro-paginas .golpe-opcoes-campo, .atalho-livro-paginas .golpe-opcoes-marca { color: #3b2410; }

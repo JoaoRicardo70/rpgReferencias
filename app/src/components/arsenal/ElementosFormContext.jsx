@@ -10,6 +10,7 @@ import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { modificadorDezena } from '../../core/utils';
 import { getRawBase } from '../../core/attributes';
 import { custoSugeridoDaCategoria } from '../../core/elementos';
+import { aplicarConfigNaTecnica } from '../../core/opcoesGolpe';
 
 // ============================================================================
 // 🔮 CONSTANTES MÁGICAS E REGRAS DO SISTEMA
@@ -481,6 +482,15 @@ export function ElementosFormProvider({ children }) {
         salvarFichaSilencioso();
     }, [updateFicha, salvarFichaSilencioso]);
 
+    // ⚙️ Atalho do Mapa: energia da combustão e "conjurar como Poder" da técnica (core/opcoesGolpe.js), gravados nela.
+    const ajustarConfigElem = useCallback((id, campos) => {
+        updateFicha((ficha) => {
+            const tecnica = (ficha.ataquesElementais || []).find(i => i && i.id === id);
+            if (tecnica) aplicarConfigNaTecnica(ficha, tecnica, campos);
+        });
+        salvarFichaSilencioso();
+    }, [updateFicha, salvarFichaSilencioso]);
+
     const deletarElem = useCallback((id) => {
         if (!window.confirm('Rasgar esta página do Grimório para sempre?')) return;
         updateFicha((ficha) => { ficha.ataquesElementais = (ficha.ataquesElementais || []).filter(i => i.id !== id); });
@@ -541,13 +551,13 @@ export function ElementosFormProvider({ children }) {
         savingAttr, setSavingAttr, alcanceQuad, setAlcanceQuad, areaQuad, setAreaQuad,
         alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
         formRef, profGlobal, getModificadorDoisDigitos, allowedEnergies,
-        selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem,
+        selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem,
         deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha,
         elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, abasDinamicas, criarElementoCustomizado
     }), [
         abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
         energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, profGlobal, getModificadorDoisDigitos, allowedEnergies,
-        selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado
+        selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado
     ]);
 
     return <ElementosFormContext.Provider value={value}>{children}</ElementosFormContext.Provider>;

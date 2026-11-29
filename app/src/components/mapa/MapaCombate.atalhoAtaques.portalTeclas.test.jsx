@@ -45,8 +45,9 @@ describe('MapaAtalhoAtaques - modificadores e repeat', () => {
         montar({ ataquesSalvos: salvos(2) });
         abrir();
         fireEvent.keyDown(document, { key: '2' });
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledTimes(1);
-        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(ctx.minhaFicha.ataqueConfig.ataquesSalvos[1]);
+        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(ctx.minhaFicha.ataqueConfig.ataquesSalvos[1], expect.any(Object));
     });
 
     it('tecla sem slot correspondente, 0 e letras nao executam nada', () => {
@@ -109,7 +110,8 @@ describe('MapaAtalhoAtaques - ordem e limite de slots', () => {
         const teclas = [...document.querySelectorAll('.atalho-ataques-tecla')].map(n => n.textContent);
         expect(teclas).toEqual(['1', '2']);
         fireEvent.keyDown(document, { key: '2' });
-        expect(ctx.rolarDanoCustomizado).toHaveBeenCalledWith('1d6', 0, undefined, undefined);
+        fireEvent.click(screen.getByText('▶ ROLAR'));
+        expect(ctx.rolarDanoCustomizado).toHaveBeenCalledWith('1d6', 0, 'nenhum', 0);
         expect(ctx.rolarAtaqueSalvo).not.toHaveBeenCalled();
     });
 
@@ -122,10 +124,12 @@ describe('MapaAtalhoAtaques - ordem e limite de slots', () => {
         expect(document.querySelectorAll('.atalho-ataques-tecla').length).toBe(9);
         expect(slots[9].querySelector('.atalho-ataques-tecla')).toBeNull();
         fireEvent.keyDown(document, { key: '9' });
-        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(ctx.minhaFicha.ataqueConfig.ataquesSalvos[8]);
+        fireEvent.click(screen.getByText('▶ ROLAR'));
+        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(ctx.minhaFicha.ataqueConfig.ataquesSalvos[8], expect.any(Object));
         expect(ctx.rolarDanoCustomizado).not.toHaveBeenCalled();
         abrir();
         fireEvent.click(screen.getByText('Decima'));
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(ctx.rolarDanoCustomizado).toHaveBeenCalledTimes(1);
     });
 });

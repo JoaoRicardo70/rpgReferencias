@@ -167,10 +167,12 @@ describe('Livro - aba Arma', () => {
         const rolarAtaqueSalvo = vi.fn(() => false);
         montar({ salvos: [SALVO], ataque: { rolarAtaqueSalvo } }); abrir();
         fireEvent.click(document.querySelector('.atalho-livro-carta'));
-        expect(rolarAtaqueSalvo).toHaveBeenCalledWith(SALVO);
+        fireEvent.click(screen.getByText('▶ ROLAR'));
+        expect(rolarAtaqueSalvo).toHaveBeenCalledWith(SALVO, expect.any(Object));
         expect(fundo()).not.toBeNull();
         rolarAtaqueSalvo.mockImplementation(() => true);
         fireEvent.click(document.querySelector('.atalho-livro-carta'));
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(fundo()).toBeNull();
     });
 
@@ -179,6 +181,7 @@ describe('Livro - aba Arma', () => {
         montar({ ataque: { rolarDanoCustomizado }, ficha: { ataqueConfig: { formulasSalvas: [{ id: 9, nome: 'F', formula: '1d6', letalidade: 0, versao: 2 }] } } });
         abrir();
         fireEvent.click(document.querySelector('.atalho-livro-carta'));
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(rolarDanoCustomizado).toHaveBeenCalledTimes(1);
         expect(fundo()).not.toBeNull();
     });

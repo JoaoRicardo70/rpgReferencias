@@ -7,7 +7,7 @@ import { useMapaForm, urlSeguraParaCss } from './MapaFormContext';
 import { calcularCA } from '../../core/engine';
 import { useAtaqueForm } from '../combate/AtaqueFormContext';
 import { AtaquesSalvosChips } from '../combate/AtaqueSubComponents';
-import MapaOpcoesGolpe from './MapaOpcoesGolpe';
+import MapaOpcoesGolpe, { MapaOpcoesElemental } from './MapaOpcoesGolpe';
 import { resolverAtaqueSalvo, formulaDesatualizada, descreverAtaqueSalvo } from '../../core/ataquesSalvos';
 import { getRotuloAcaoTecnica } from '../../core/acoesTecnica';
 import { habilidadeEstaLigada, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano';
@@ -800,6 +800,8 @@ export function MapaAtalhoAtaques() {
     const flutuante = useBotaoArrastavel('rpg_livro_combate_pos', { largura: 64, altura: 38, topoReservado: 60 });
     const ataqueCtx = useAtaqueForm();
     const [aberto, setAberto] = useState(false);
+    // ⚙️ Carta escolhida: abre a janelinha de opções do golpe (energia, débito, como Poder) antes de rolar. Shift+clique rola direto, sem janelinha.
+    const [escolhendo, setEscolhendo] = useState(null);
     // Abas do Livro: ataques salvos, Habilidades/Formas/Poderes e Técnicas Elementais (as duas últimas são as mesmas
     // listas do Mapa — ligar/desligar e memorizar —, sem criar nem editar nada).
     const [aba, setAba] = useState('ataques');
@@ -836,12 +838,21 @@ export function MapaAtalhoAtaques() {
     // Se não sobra nada com o livro aberto, ele fecha (não reaparece sozinho depois).
     useEffect(() => { if (!temConteudo) setAberto(false); }, [temConteudo]);
 
-    const usar = useCallback((slot) => {
+    const usar = useCallback((slot, opcoes = null) => {
         if (!slot) return;
         // Só fecha o Livro se o ataque realmente rolou (erro/alerta ou confirmação cancelada deixam aberto).
-        const rolou = slot.registro ? rolarAtaqueSalvo(slot.registro) : rolarDanoCustomizado(slot.formula.formula, slot.formula.letalidade, slot.formula.energiaTipo, slot.formula.energiaCusto);
+        const rolou = slot.registro
+            ? rolarAtaqueSalvo(slot.registro, opcoes)
+            : rolarDanoCustomizado(slot.formula.formula, slot.formula.letalidade, opcoes ? opcoes.energiaTipo : slot.formula.energiaTipo, opcoes ? opcoes.energiaCusto : slot.formula.energiaCusto);
         if (rolou !== false) setAberto(false);
     }, [rolarAtaqueSalvo, rolarDanoCustomizado]);
+    const escolher = useCallback((slot, aoShift = false) => {
+        if (!slot) return;
+        if (aoShift) { usar(slot); return; }
+        setEscolhendo(slot);
+    }, [usar]);
+    const confirmarOpcoes = useCallback((opcoes) => { const slot = escolhendo; setEscolhendo(null); usar(slot, opcoes); }, [escolhendo, usar]);
+    useEffect(() => { if (!aberto) setEscolhendo(null); }, [aberto]);
 
     // Fecha com Esc ou clicando fora do livro; teclas 1-9 usam o slot (ignora digitação em campos e modificadores).
     useEffect(() => {
@@ -851,14 +862,14 @@ export function MapaAtalhoAtaques() {
             if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
             const alvo = e.target;
             if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT' || alvo.isContentEditable)) return;
-            if (abaEfetiva === 'ataques' && /^[1-9]$/.test(e.key) && liberado) usar(slots[Number(e.key) - 1]);
+            if (abaEfetiva === 'ataques' && /^[1-9]$/.test(e.key) && liberado) escolher(slots[Number(e.key) - 1]);
         };
         // Clique no fundo vazio do livro (fora da barra e do corpo) fecha; clique em qualquer outra coisa fora dele também.
         const aoClicarFora = (e) => { if (livroRef.current && (e.target === livroRef.current || !livroRef.current.contains(e.target))) setAberto(false); };
         document.addEventListener('keydown', aoTecla);
         document.addEventListener('mousedown', aoClicarFora);
         return () => { document.removeEventListener('keydown', aoTecla); document.removeEventListener('mousedown', aoClicarFora); };
-    }, [aberto, slots, liberado, usar, abaEfetiva]);
+    }, [aberto, slots, liberado, escolher, abaEfetiva]);
 
     // Tecla de atalho (⚙️ Configurações; padrão Alt+L) abre/fecha o Livro de Combate.
     useEffect(() => {
@@ -905,13 +916,22 @@ export function MapaAtalhoAtaques() {
                         <div className="atalho-livro-topo">
                             <span className={alvo ? 'atalho-ataques-alvo' : 'atalho-ataques-sem-alvo'}>{alvo ? '🎯 ' + alvo.nome : 'Sem alvo'}</span>
                             {!liberado && <span className="atalho-ataques-aviso">Acerto necessário antes de rolar o dano.</span>}
-                            <span className="atalho-livro-dica">Clique numa carta ou aperte 1-9 para usar.</span>
+                            <span className="atalho-livro-dica">Clique numa carta ou aperte 1-9 para escolher energia e usar (Shift+clique rola direto).</span>
                         </div>
+                        {escolhendo && (
+                            <MapaOpcoesGolpe
+                                key={escolhendo.chave}
+                                tipo={escolhendo.registro ? 'salvo' : 'formula'} nome={escolhendo.nome} ficha={minhaFicha}
+                                habilidades={escolhendo.registro ? (() => { const r = resolverAtaqueSalvo(escolhendo.registro, { poderesAtivos: ataqueCtx.poderesAtivos, magiasOfensivas: ataqueCtx.magiasOfensivas }); return r ? [...r.poderes, ...r.magias] : []; })() : []}
+                                padraoFormula={escolhendo.formula || null}
+                                aoConfirmar={confirmarOpcoes} aoCancelar={() => setEscolhendo(null)}
+                            />
+                        )}
                         <div className="atalho-livro-grade">
                             {slots.map((s, i) => {
                                 const resumo = s.registro ? descreverAtaqueSalvo(s.registro, { ficha: minhaFicha, poderesAtivos: ataqueCtx.poderesAtivos, magiasOfensivas: ataqueCtx.magiasOfensivas, armaEquipada: ataqueCtx.armaEquipada }) : null;
                                 return (
-                                    <button key={s.chave} className="atalho-livro-carta" disabled={!liberado} onClick={() => usar(s)} title={s.antiga ? 'Fórmula antiga (números antigos): refaça com 💾 Salvar Ataque' : 'Executar com o cálculo atual'}>
+                                    <button key={s.chave} className="atalho-livro-carta" disabled={!liberado} onClick={(e) => escolher(s, e.shiftKey)} title={s.antiga ? 'Fórmula antiga (números antigos): refaça com 💾 Salvar Ataque' : 'Executar com o cálculo atual'}>
                                         {i < 9 && <span className="atalho-ataques-tecla">{i + 1}</span>}
                                         <span className="atalho-ataques-nome">{s.nome}</span>
                                         {s.antiga && <span className="atalho-ataques-antiga">⚠️</span>}
@@ -1260,8 +1280,10 @@ export function MapaMagiasElementais() {
     const setPastasFechadasMapaTecnicas = useStore(s => s.setPastasFechadasMapaTecnicas);
     const [busca, setBusca] = useState('');
     const [soLigadas, setSoLigadas] = useState(false);
+    // ⚙️ Técnica cujas opções (energia, como Poder) estão abertas.
+    const [configurandoId, setConfigurandoId] = useState(null);
     if (!elemCtx) return null;
-    const { minhaFicha, toggleEquiparElem } = elemCtx;
+    const { minhaFicha, toggleEquiparElem, ajustarConfigElem } = elemCtx;
     const magias = (minhaFicha?.ataquesElementais || []).filter(Boolean);
 
     if (magias.length === 0) {
@@ -1334,8 +1356,8 @@ export function MapaMagiasElementais() {
                         {!fechada && (
                             <div className="mapa-tecnicas-grade">
                                 {grupos[nomeEl].map(m => (
+                                    <span key={m.id} className="mapa-tecnica-com-opcoes">
                                     <button
-                                        key={m.id}
                                         className={`btn-neon mapa-tecnica-chip mapa-tecnica-chip--elemento${m.equipado ? ' mapa-tecnica-chip--ligada' : ''}`}
                                         onClick={() => toggleEquiparElem(m.id)}
                                         title={m.descricao || m.nome || ''}
@@ -1347,12 +1369,20 @@ export function MapaMagiasElementais() {
                                     >
                                         {m.equipado ? '★' : '☆'} {m.nome || 'Sem nome'}{m.tipoAcao ? <span className="mapa-chip-acao"> · {getRotuloAcaoTecnica(m.tipoAcao)}</span> : null}
                                     </button>
+                                    {m.equipado && m.tipoMecanica !== 'suporte' && ajustarConfigElem && (
+                                        <button type="button" className="btn-neon mapa-tecnica-opcoes" onClick={() => setConfigurandoId(configurandoId === m.id ? null : m.id)} aria-pressed={configurandoId === m.id} title="Energia e conjurar como Poder desta técnica">⚙️</button>
+                                    )}
+                                    </span>
                                 ))}
                             </div>
                         )}
                     </div>
                 );
             })}
+            {configurandoId && ajustarConfigElem && (() => {
+                const tecnica = magias.find(m => m.id === configurandoId && m.equipado);
+                return tecnica ? <MapaOpcoesElemental key={tecnica.id} tecnica={tecnica} ficha={minhaFicha} aoAjustar={ajustarConfigElem} aoFechar={() => setConfigurandoId(null)} /> : null;
+            })()}
         </div>
     );
 }

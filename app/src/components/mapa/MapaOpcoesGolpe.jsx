@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ENERGIAS_GOLPE, ROTULO_ENERGIA_GOLPE, OPCOES_GOLPE_PADRAO, algumaAceitaComoPoder, getMargemMaximaComoPoder } from '../../core/opcoesGolpe';
+import { ENERGIAS_GOLPE, ROTULO_ENERGIA_GOLPE, OPCOES_GOLPE_PADRAO, algumaAceitaComoPoder, getMargemMaximaComoPoder, habilidadeAceitaComoPoder } from '../../core/opcoesGolpe';
+import { getMargemCusto, limitarPercComoPoder } from '../../core/custoPoder';
 
 // ⚙️ Janelinha dos atalhos de ataque do Mapa (core/opcoesGolpe.js): Energia, débito e "conjurar como Poder" só para ESTE golpe.
 //   tipo 'salvo'   → ataque salvo (configuração): energia pode ser a salva ou outra; débito sim/não; como Poder se for cabível.
@@ -64,6 +65,40 @@ export default function MapaOpcoesGolpe({ tipo, nome, ficha, habilidades = [], p
             <div className="golpe-opcoes-botoes">
                 <button type="button" className="btn-neon btn-red" onClick={confirmar}>▶ ROLAR</button>
                 <button type="button" className="btn-neon" onClick={aoCancelar}>Cancelar</button>
+            </div>
+        </div>
+    );
+}
+
+// ⚙️ Opções de uma Técnica Elemental memorizada (atalho do Mapa): Energia da combustão e "conjurar como Poder" (+ %).
+// Diferente das opções por golpe acima, isto fica gravado NA técnica (os mesmos campos da aba Ataque) e vale nos próximos ataques.
+export function MapaOpcoesElemental({ tecnica, ficha, aoAjustar, aoFechar }) {
+    const aceitaComoPoder = habilidadeAceitaComoPoder(ficha, tecnica);
+    const margem = getMargemCusto(tecnica);
+    const percAtual = limitarPercComoPoder(tecnica, tecnica.percComoPoder);
+    return (
+        <div className="golpe-opcoes" role="dialog" aria-label={`Opções de ${tecnica.nome || 'técnica'}`}>
+            <div className="golpe-opcoes-titulo">⚙️ {tecnica.nome || 'Técnica'}</div>
+            <label className="golpe-opcoes-campo">
+                <span>Energia da combustão</span>
+                <select className="input-neon" value={tecnica.energiaCombustao || 'mana'} onChange={e => aoAjustar(tecnica.id, { energiaCombustao: e.target.value })}>
+                    {ENERGIAS_GOLPE.map(en => <option key={en} value={en}>{ROTULO_ENERGIA_GOLPE[en]}</option>)}
+                </select>
+            </label>
+            {aceitaComoPoder && (
+                <label className="golpe-opcoes-marca">
+                    <input type="checkbox" checked={!!tecnica.comoPoder} onChange={e => aoAjustar(tecnica.id, { comoPoder: e.target.checked })} />
+                    {' '}Conjurar como Poder (0% de energia)
+                </label>
+            )}
+            {aceitaComoPoder && tecnica.comoPoder && (
+                <label className="golpe-opcoes-campo">
+                    <span>Custo do benefício ({margem.min}% a {margem.max}%)</span>
+                    <input className="input-neon" type="number" min={margem.min} max={margem.max} step="any" value={percAtual} onChange={e => aoAjustar(tecnica.id, { percComoPoder: e.target.value })} />
+                </label>
+            )}
+            <div className="golpe-opcoes-botoes">
+                <button type="button" className="btn-neon" onClick={aoFechar}>Fechar</button>
             </div>
         </div>
     );

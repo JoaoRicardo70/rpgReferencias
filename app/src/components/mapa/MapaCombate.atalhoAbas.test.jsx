@@ -181,7 +181,8 @@ describe('abas do Livro - teclas 1-9', () => {
     it('na aba de ataques a tecla 1 executa o ataque', () => {
         montar(); abrir();
         fireEvent.keyDown(document, { key: '1' });
-        expect(rolarAtaqueSalvo).toHaveBeenCalledWith(SALVO);
+        fireEvent.click(screen.getByText('▶ ROLAR'));
+        expect(rolarAtaqueSalvo).toHaveBeenCalledWith(SALVO, expect.any(Object));
     });
 
     it('na aba de tecnicas a tecla 1 nao executa ataque', () => {
@@ -213,6 +214,7 @@ describe('abas do Livro - teclas 1-9', () => {
         fireEvent.click(aba('Habilidades'));
         fireEvent.click(aba('Ataques Salvos'));
         fireEvent.keyDown(document, { key: '1' });
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(rolarAtaqueSalvo).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     normalizarOpcoesGolpe, opcoesMudamGolpe, aplicarOpcoesNasHabilidades, energiaDaArmaNoGolpe,
-    algumaAceitaComoPoder, getMargemMaximaComoPoder, descreverOpcoesGolpe, habilidadeAceitaComoPoder,
+    algumaAceitaComoPoder, getMargemMaximaComoPoder, descreverOpcoesGolpe, habilidadeAceitaComoPoder, aplicarConfigNaTecnica,
 } from './opcoesGolpe';
 
 const fichaCom = { combate: { conjuraComoPoder: true } };
@@ -93,5 +93,44 @@ describe('opcoesGolpe - arma e texto', () => {
     it('descreve só o que mudou', () => {
         expect(descreverOpcoesGolpe({})).toBe('');
         expect(descreverOpcoesGolpe({ energia: 'aura', debitar: false, comoPoder: 'sim' })).toBe('Energia: Aura · sem débito de energia · conjurado como Poder');
+    });
+});
+
+describe('opcoesGolpe - configuração gravada na Técnica Elemental', () => {
+    const tecnica = (over = {}) => ({ id: 9, nome: 'Rajada', custoValor: 10, custoValorMax: 30, energiaCombustao: 'mana', ...over });
+
+    it('troca a energia só se for uma energia válida', () => {
+        const t = tecnica();
+        aplicarConfigNaTecnica(fichaSem, t, { energiaCombustao: 'chakra' });
+        expect(t.energiaCombustao).toBe('chakra');
+        aplicarConfigNaTecnica(fichaSem, t, { energiaCombustao: 'lixo' });
+        expect(t.energiaCombustao).toBe('chakra');
+    });
+
+    it('como Poder só liga com a capacidade na ficha e a técnica não vetada', () => {
+        const a = tecnica();
+        aplicarConfigNaTecnica(fichaCom, a, { comoPoder: true });
+        expect(a.comoPoder).toBe(true);
+        const b = tecnica();
+        aplicarConfigNaTecnica(fichaSem, b, { comoPoder: true });
+        expect(b.comoPoder).toBe(false);
+        const c = tecnica({ semComoPoder: true });
+        aplicarConfigNaTecnica(fichaCom, c, { comoPoder: true });
+        expect(c.comoPoder).toBe(false);
+    });
+
+    it('o % fica dentro da margem da técnica', () => {
+        const t = tecnica();
+        aplicarConfigNaTecnica(fichaCom, t, { percComoPoder: 999 });
+        expect(t.percComoPoder).toBe(30);
+        aplicarConfigNaTecnica(fichaCom, t, { percComoPoder: 1 });
+        expect(t.percComoPoder).toBe(10);
+    });
+
+    it('campos não informados ficam como estavam; técnica ausente devolve false', () => {
+        const t = tecnica({ comoPoder: true, percComoPoder: 20 });
+        aplicarConfigNaTecnica(fichaCom, t, { energiaCombustao: 'aura' });
+        expect(t).toMatchObject({ energiaCombustao: 'aura', comoPoder: true, percComoPoder: 20 });
+        expect(aplicarConfigNaTecnica(fichaCom, null, {})).toBe(false);
     });
 });

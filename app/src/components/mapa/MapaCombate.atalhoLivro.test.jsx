@@ -80,7 +80,8 @@ describe('MapaAtalhoAtaques livro - estrutura (so para usar)', () => {
         montar({ ataquesSalvos: [salvoCompleto] });
         abrir();
         fireEvent.click(document.querySelector('.atalho-livro-carta'));
-        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(salvoCompleto);
+        fireEvent.click(screen.getByText('▶ ROLAR'));
+        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(salvoCompleto, expect.any(Object));
         expect(fundo()).toBeNull();
     });
 });
@@ -254,6 +255,7 @@ describe('MapaAtalhoAtaques livro - formula antiga', () => {
         montar({ formulasSalvas: [antiga] });
         abrir();
         fireEvent.click(document.querySelector('.atalho-livro-carta'));
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(ctx.rolarDanoCustomizado).toHaveBeenCalledTimes(1);
         expect(ctx.rolarDanoCustomizado).toHaveBeenCalledWith('2d8+3', 2, 'ki', 5);
         expect(ctx.rolarAtaqueSalvo).not.toHaveBeenCalled();
@@ -264,6 +266,7 @@ describe('MapaAtalhoAtaques livro - formula antiga', () => {
         montar({ formulasSalvas: [antiga] });
         abrir();
         fireEvent.keyDown(document, { key: '1' });
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(ctx.rolarDanoCustomizado).toHaveBeenCalledWith('2d8+3', 2, 'ki', 5);
     });
 });

@@ -54,7 +54,8 @@ describe('MapaAtalhoAtaques', () => {
         expect(screen.getByText('Combo')).toBeTruthy();
         expect(screen.getByText('🎯 Goblin')).toBeTruthy();
         fireEvent.click(screen.getByText('Rajada'));
-        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(ctx.minhaFicha.ataqueConfig.ataquesSalvos[1]);
+        fireEvent.click(screen.getByText('▶ ROLAR'));
+        expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledWith(ctx.minhaFicha.ataqueConfig.ataquesSalvos[1], expect.any(Object));
         expect(screen.queryByText('Combo')).toBeNull();
     });
 
@@ -63,6 +64,7 @@ describe('MapaAtalhoAtaques', () => {
         fireEvent.click(screen.getByTitle('Atalho dos Ataques Salvos'));
         expect(screen.getByText('⚠️')).toBeTruthy();
         fireEvent.click(screen.getByText('Velha'));
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(ctx.rolarDanoCustomizado).toHaveBeenCalledWith('5d10 x 61000', 1, 'mana', 5);
     });
 
@@ -70,6 +72,7 @@ describe('MapaAtalhoAtaques', () => {
         montar();
         fireEvent.click(screen.getByTitle('Atalho dos Ataques Salvos'));
         fireEvent.keyDown(document, { key: '1' });
+        fireEvent.click(screen.getByText('▶ ROLAR'));
         expect(ctx.rolarAtaqueSalvo).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByTitle('Atalho dos Ataques Salvos'));
         fireEvent.keyDown(document, { key: 'Escape' });
