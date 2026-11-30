@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import useStore from '../../stores/useStore';
 import { useMapaForm, urlSeguraParaCss } from './MapaFormContext';
+import { urlDoFundoDaCena } from './cenarioCanvas';
 import { salvarCenarioCompleto, uploadImagem } from '../../services/firebase-sync';
 
 // 🔥 AS IMAGENS DO MUNDO MATERIAL 🔥
@@ -860,7 +861,7 @@ export default function MapaMundi({ children }) {
                                                         <span>Escala {cena.escala || 1.5} {cena.unidade || 'm'}</span>
                                                     </span>
                                                 </span>
-                                                <span className="cena-card-miniatura" style={{ backgroundImage: urlSeguraParaCss(cena.img) || 'none' }} />
+                                                <span className="cena-card-miniatura" style={{ backgroundImage: urlSeguraParaCss(urlDoFundoDaCena(cena)) || 'none' }} />
                                             </button>
                                             {souMestre && ctxMapa?.definirAcessoCena && (
                                                 <div className="cena-card-rodape cena-regiao-linha">
@@ -911,7 +912,7 @@ export default function MapaMundi({ children }) {
         const mapaAtivoObj = cenario?.lista?.[localAtual.mapaId];
         // Cenas publicadas/visualizadas via Gerenciador de Cenas não têm entrada no Atlas local
         // (localAtual.reino fica null nesse caso) — cai pra imagem já sincronizada da própria Cena.
-        const backgroundUrl = mapaAtivoObj ? mapaAtivoObj.img : (ctxMapa?.cenaAtual?.img || '');
+        const backgroundUrl = mapaAtivoObj ? mapaAtivoObj.img : (urlDoFundoDaCena(ctxMapa?.cenaAtual) || '');
 
         return (
             <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', height: '85vh' }}>

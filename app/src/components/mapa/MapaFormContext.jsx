@@ -26,6 +26,7 @@ import { escalarDanoPelaVida, getVidaMaxExibidaFicha, getPontosVidaTotal } from 
 import { golpeEquipado } from '../../core/classesMecanicas';
 import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
+import { normalizarFundo } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
 import { getPoderParaDisputa, getPoderDoAlvo, getPoderDeEntidade, calcularDisputaPoder, aplicarDisputaAoDano, descreverDisputa, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { aplicarRegeneracaoDeTurno, descansarCompleto, VITAIS_REGENERAVEIS, FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto, getTetoExibidoComFator } from '../../core/vitals';
@@ -510,6 +511,29 @@ export function MapaFormProvider({ children }) {
         updateFicha(f => { if(!f.ataqueConfig) f.ataqueConfig = {}; f.ataqueConfig.desvantagens = val; });
         salvarFichaSilencioso();
     }, [updateFicha]);
+
+    // 🏞️ Cena com um cenário pronto (core/cenariosGerados.js): sem imagem enviada, só { bioma, semente, detalhe } em `fundo`.
+    const criarCenaComCenario = useCallback((fundoBruto) => {
+        if (!isMestre) return false;
+        const fundo = normalizarFundo(fundoBruto);
+        if (!fundo) return false;
+        if (!novaCenaNome.trim()) { alert('Por favor, dê um nome à cena antes de escolher o cenário!'); return false; }
+        const novaCenaId = 'cena_' + Date.now();
+        const novoCenario = JSON.parse(JSON.stringify(cenario || {}));
+        if (!novoCenario.lista) novoCenario.lista = {};
+        novoCenario.lista[novaCenaId] = {
+            nome: novaCenaNome.trim(), img: '', fundo, escala: parseFloat(novaCenaEscala) || 1.5, unidade: novaCenaUnidade,
+            ...(souCriador && novaCenaApenasCriador ? { apenasCriador: true } : {})
+        };
+        salvarCenarioCompleto(novoCenario);
+        setCenaVisualizadaId(novaCenaId);
+        if (!(souCriador && novaCenaApenasCriador)) {
+            enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🗺️ O Mestre começou a preparar uma área desconhecida...` });
+        }
+        setNovaCenaNome('');
+        setNovaCenaApenasCriador(false);
+        return true;
+    }, [isMestre, cenario, novaCenaNome, novaCenaEscala, novaCenaUnidade, souCriador, novaCenaApenasCriador]);
 
     const handleUploadNovaCena = useCallback(async (e) => {
         if (!isMestre) return;
@@ -1762,7 +1786,7 @@ export function MapaFormProvider({ children }) {
         cenaAtivaIdGlobal, cenaRenderId, cenaAtual, isModoRP, mestreVendoRP, setMestreVendoRP,
         tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         toggleModoRP, togglePresencaTaverna, changeVantagem, changeDesvantagem,
-        handleUploadNovaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
+        handleUploadNovaCena, criarCenaComCenario, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
         cells, jogadores, playersNaTaverna, ordemIniciativa, handleCellClick,
         alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
@@ -1779,7 +1803,7 @@ export function MapaFormProvider({ children }) {
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         cells, jogadores, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
         jogadorDaVez, infoDaVez, fmt, toggleModoRP, togglePresencaTaverna, changeVantagem,
-        changeDesvantagem, handleUploadNovaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido,
+        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido,
         getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno,
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,

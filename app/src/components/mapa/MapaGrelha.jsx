@@ -3,6 +3,7 @@ import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
 import MapaMundi from './MapaMundi';
+import { urlDoFundoDaCena } from './cenarioCanvas';
 import { MapaSessaoRP } from './MapaVoz';
 
 // 🔥 NOVO: CONSUMINDO A VOZ GLOBAL DO APP 🔥
@@ -125,7 +126,7 @@ export function MapaVisao() {
             <>
             {barraConfirmacao}
             <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cenaAtual.img} inspecionarToken={(nome) => inspecionar('jogador', nome)} />
+                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={urlDoFundoDaCena(cenaAtual)} inspecionarToken={(nome) => inspecionar('jogador', nome)} />
             </div>
             </>
         );
@@ -137,7 +138,7 @@ export function MapaVisao() {
         <div id="combat-grid" className="fade-in" style={{
             display: 'grid', gridTemplateColumns: `repeat(${MAP_SIZE}, ${tamanhoCelula}px)`, gap: 1,
             overflow: 'auto', maxHeight: '60vh', background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
-            backgroundImage: urlSeguraParaCss(cenaAtual.img), 
+            backgroundImage: urlSeguraParaCss(urlDoFundoDaCena(cenaAtual)), 
             backgroundSize: '100% 100%',
             backgroundRepeat: 'no-repeat',
             backgroundPosition: 'center',

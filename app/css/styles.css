@@ -4039,3 +4039,11 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 /* ⚙️ Janelinha de opções do golpe dentro do Livro de Combate (páginas de pergaminho, ocupa as duas colunas) */
 .atalho-livro-paginas .golpe-opcoes { column-span: all; margin: 0 0 12px; background: rgba(255, 255, 255, 0.35); border-color: #5a3a1a; }
 .atalho-livro-paginas .golpe-opcoes-titulo, .atalho-livro-paginas .golpe-opcoes-campo, .atalho-livro-paginas .golpe-opcoes-marca { color: #3b2410; }
+/* 🏞️ Cenário pronto na Nova Cena */
+.cenario-pronto { flex-basis: 100%; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; padding: 10px; border-radius: 8px; background: #0a0a0a; border: 1px solid #ffcc00; }
+.cenario-pronto-controles { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; flex: 1; min-width: 220px; }
+.cenario-pronto-campo { display: flex; flex-direction: column; gap: 3px; font-size: 0.8em; color: #aaa; }
+.cenario-pronto .cenario-pronto-campo .input-neon { margin: 0; padding: 4px 6px; width: auto; min-width: 140px; }
+.cenario-pronto .cenario-pronto-btn, .cenario-pronto-abrir { width: auto; margin: 0; padding: 5px 14px; }
+.cenario-pronto-previa { width: 200px; height: 200px; border-radius: 6px; border: 1px solid #444; object-fit: cover; }
+.cenario-pronto-previa--vazia { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.8em; color: #888; padding: 8px; }

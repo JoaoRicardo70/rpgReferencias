@@ -3,7 +3,7 @@ import { render, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MapaFormProvider, useMapaForm } from './MapaFormContext';
 import useStore from '../../stores/useStore';
-import { enviarParaFeed, salvarCamposPersonagem } from '../../services/firebase-sync';
+import { enviarParaFeed, salvarCamposPersonagem, salvarCenarioCompleto } from '../../services/firebase-sync';
 
 // Golpe em área do Mapa atinge os NPCs vizinhos; o Mestre mexe nas Ações de um NPC.
 
@@ -157,5 +157,45 @@ describe('MapaFormContext - mover o NPC em que o Mestre atua', () => {
         act(() => { probe.confirmarMovimento(); });
         expect(salvarCamposPersonagem).not.toHaveBeenCalled();
         expect(eu.posicao).toMatchObject({ x: 3, y: 3 });
+    });
+});
+
+describe('MapaFormContext - criar cena com cenário pronto', () => {
+    it('sem nome: avisa e não cria', () => {
+        montar({ ficha: fichaBase() });
+        let r;
+        act(() => { r = probe.criarCenaComCenario({ bioma: 'floresta', semente: 5, detalhe: 'simples' }); });
+        expect(r).toBe(false);
+        expect(window.alert).toHaveBeenCalled();
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+
+    it('com nome: grava a cena só com { bioma, semente, detalhe } (sem imagem) e a deixa em vista', () => {
+        montar({ ficha: fichaBase() });
+        act(() => { probe.setNovaCenaNome('Floresta Sombria'); });
+        let r;
+        act(() => { r = probe.criarCenaComCenario({ bioma: 'floresta', semente: 5, detalhe: 'elaborado' }); });
+        expect(r).toBe(true);
+        expect(salvarCenarioCompleto).toHaveBeenCalledTimes(1);
+        const lista = salvarCenarioCompleto.mock.calls[0][0].lista;
+        const nova = Object.values(lista).find(c => c.nome === 'Floresta Sombria');
+        expect(nova).toMatchObject({ img: '', fundo: { bioma: 'floresta', semente: 5, detalhe: 'elaborado' } });
+    });
+
+    it('bioma inválido não cria nada', () => {
+        montar({ ficha: fichaBase() });
+        act(() => { probe.setNovaCenaNome('X'); });
+        let r;
+        act(() => { r = probe.criarCenaComCenario({ bioma: 'lua' }); });
+        expect(r).toBe(false);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+
+    it('jogador comum não cria cenas', () => {
+        montar({ ficha: fichaBase(), nome: 'Joao', isMestre: false });
+        let r;
+        act(() => { r = probe.criarCenaComCenario({ bioma: 'neve', semente: 1 }); });
+        expect(r).toBe(false);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
     });
 });

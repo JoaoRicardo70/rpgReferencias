@@ -14,6 +14,7 @@ import { ELEMENTOS_OPCOES } from '../poderes/PoderesSubComponents';
 import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
 import { nomeDaCenaNaRegiao, regiaoDaCena } from '../../core/cenasRegiao';
 import CenaAcesso from './CenaAcesso';
+import CenarioPronto from './CenarioPronto';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { MapaPainelFichas } from './MapaAcessoFichas';
 
@@ -99,7 +100,7 @@ export function MapaMestreCenaVisualizada() {
 export function MapaMestreGerenciadorCenas() {
     const ctx = useMapaForm();
     if (!ctx) return FALLBACK;
-    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena } = ctx;
+    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario } = ctx;
     if (!isMestre || (isModoRP && !mestreVendoRP)) return null;
     // 🔥 Cena marcada "apenasCriador" só existe pro Mestre Supremo enquanto não for publicada pra
     // mesa toda — Co-Mestres nem sabem que ela existe até o Criador dar "Publicar para Todos"
@@ -134,6 +135,7 @@ export function MapaMestreGerenciadorCenas() {
                     {uploadingMap ? 'Enviando...' : '📁 Anexar Fundo'}
                     <input type="file" accept="image/png, image/jpeg, image/webp" onChange={handleUploadNovaCena} style={{ display: 'none' }} disabled={uploadingMap} />
                 </label>
+                {criarCenaComCenario && <CenarioPronto aoCriar={criarCenaComCenario} />}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#111', padding: '3px 8px', borderRadius: 5, border: '1px solid #444' }}>
                     <span style={{ color: '#aaa', fontSize: '0.8em' }}>Escala:</span>
                     <input className="input-neon" type="number" min="0.1" step="0.1" value={novaCenaEscala} onChange={e => setNovaCenaEscala(e.target.value)} style={{ width: 60, padding: 4, margin: 0 }} />
