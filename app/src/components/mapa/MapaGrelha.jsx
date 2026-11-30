@@ -4,6 +4,7 @@ import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
 import MapaMundi from './MapaMundi';
 import { urlDoFundoDaCena } from './cenarioCanvas';
+import { fundoGeradoDaCena } from '../../core/cenariosGerados';
 import { MapaSessaoRP } from './MapaVoz';
 
 // 🔥 NOVO: CONSUMINDO A VOZ GLOBAL DO APP 🔥
@@ -132,6 +133,10 @@ export function MapaVisao() {
         );
     }
 
+    // 🏞️ Cenário pronto: a imagem é QUADRADA e cobre exatamente as casas (alinhada a elas e rolando junto com a grade). Imagem enviada pelo
+    // Mestre continua esticada na caixa, como sempre foi.
+    const fundoGerado = fundoGeradoDaCena(cenaAtual);
+    const ladoGrade = MAP_SIZE * tamanhoCelula + (MAP_SIZE - 1);
     return (
         <>
         {barraConfirmacao}
@@ -139,9 +144,10 @@ export function MapaVisao() {
             display: 'grid', gridTemplateColumns: `repeat(${MAP_SIZE}, ${tamanhoCelula}px)`, gap: 1,
             overflow: 'auto', maxHeight: '60vh', background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
             backgroundImage: urlSeguraParaCss(urlDoFundoDaCena(cenaAtual)), 
-            backgroundSize: '100% 100%',
+            backgroundSize: fundoGerado ? `${ladoGrade}px ${ladoGrade}px` : '100% 100%',
             backgroundRepeat: 'no-repeat',
-            backgroundPosition: 'center',
+            backgroundPosition: fundoGerado ? '5px 5px' : 'center',
+            backgroundAttachment: fundoGerado ? 'local' : 'scroll',
             position: 'relative'
         }}>
             {zonasCena.map(z => (

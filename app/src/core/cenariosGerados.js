@@ -1,6 +1,9 @@
 // ==========================================
 // 🏞️ CENÁRIOS PRONTOS PARA O MAPA
 //
+// Detalhe 'simples' = terreno com rios/parques, objetos e sombras; 'elaborado' = nível realista (relevo com luz, texturas de grama/areia/neve,
+// água com margem, copas de árvore com folhagem, telhados, carros...). A descrição devolve `realista` para o desenhista escolher o nível.
+//
 // Em vez de enviar uma imagem, o Mestre escolhe um bioma (Cidade, Floresta, Neve, Vulcânico...), o detalhe (simples ou elaborado)
 // e uma semente. A cena guarda só { bioma, semente, detalhe } em `cena.fundo`; o app desenha o terreno vista de cima (ver
 // components/mapa/cenarioCanvas.js), igual para todos os jogadores, e trocar a semente gera outra versão do mesmo bioma.
@@ -110,34 +113,51 @@ function distanciaRio(x, y, s) {
     return Math.abs(x - eixo);
 }
 
+// Água com margem: `d` = distância ao centro do rio/lago; dentro de `largura` é água (mais funda no meio), logo depois vem a margem de lama.
+function aguaComMargem(d, largura, corTerra, realista, x, y) {
+    if (d < largura) {
+        if (!realista) return { cor: RIO, agua: true };
+        const t = lim(d / largura, 0, 1);
+        const onda = Math.sin(x * 5 + y * 3.4) * 0.5 + Math.sin(x * 2.3 - y * 4.1) * 0.5;
+        const cor = mix([18, 62, 102], [74, 150, 176], Math.pow(t, 1.7));
+        return { cor: mix(cor, [190, 226, 238], Math.max(0, onda) * 0.07 * t), agua: true };
+    }
+    if (realista && d < largura + 0.9) {
+        const t = 1 - (d - largura) / 0.9;
+        return { cor: mix(corTerra, [112, 92, 62], lim(t, 0, 1) * 0.75), agua: false };
+    }
+    return null;
+}
+
 // ---------- terreno ----------
 // Cor [r,g,b] e se dá para pôr objeto em cima ("solido") no ponto (x, y) em unidades de célula.
-export function terrenoEm(bioma, x, y, semente, elaborado = false) {
+export function terrenoEm(bioma, x, y, semente, elaborado = false, realista = false) {
     const n = (esc, oit = 3, off = 0) => fbm(x * esc, y * esc, semente + off, oit);
     const fino = elaborado ? (ruido(x * 5, y * 5, semente + 7) - 0.5) * 0.12 : 0;
-    let cor; let solido = true;
+    let cor; let solido = true; let solo = 'terra';
     switch (bioma) {
         case 'planicie': {
             cor = grad(GRAMA, n(0.16));
-            if (elaborado && distanciaRio(x, y, semente) < 1.1) { cor = RIO; solido = false; }
+            if (elaborado) { const a = aguaComMargem(distanciaRio(x, y, semente), 1.1, cor, realista, x, y); if (a) { cor = a.cor; if (a.agua) { solido = false; solo = 'agua'; } } }
             break;
         }
         case 'floresta': {
             cor = grad([[0, [24, 62, 32]], [0.55, [38, 84, 42]], [1, [60, 108, 52]]], n(0.22));
-            if (elaborado && distanciaRio(x, y, semente) < 1.0) { cor = RIO; solido = false; }
+            if (elaborado) { const a = aguaComMargem(distanciaRio(x, y, semente), 1.0, cor, realista, x, y); if (a) { cor = a.cor; if (a.agua) { solido = false; solo = 'agua'; } } }
             break;
         }
         case 'vila': {
             cor = grad(GRAMA, n(0.16));
             const eixo = 15 + 6 * Math.sin(y * 0.22 + (semente % 11));
             if (Math.abs(x - eixo) < 1.0 || Math.abs(y - (14 + 5 * Math.sin(x * 0.2 + (semente % 5)))) < 0.8) { cor = grad([[0, [150, 118, 78]], [1, [178, 146, 100]]], n(0.5, 2, 3)); solido = false; }
-            else if (elaborado && Math.hypot(x - ((semente % 9) + 6), y - ((semente % 13) + 8)) < 2.2) { cor = RIO; solido = false; }
+            else if (elaborado) { const a = aguaComMargem(Math.hypot(x - ((semente % 9) + 6), y - ((semente % 13) + 8)), 2.2, cor, realista, x, y); if (a) { cor = a.cor; if (a.agua) { solido = false; solo = 'agua'; } } }
             break;
         }
         case 'cidade': {
             const passo = 7; const off = semente % 3;
             const rx = ((x + off) % passo + passo) % passo; const ry = ((y + off) % passo + passo) % passo;
-            if (rx < 1.5 || ry < 1.5) { cor = mix([54, 56, 64], [70, 72, 80], n(0.6, 2, 5)); solido = false; }
+            if (rx < 1.5 || ry < 1.5) { cor = mix([54, 56, 64], [70, 72, 80], n(0.6, 2, 5)); solido = false; solo = 'rua'; }
+            else if (realista && (rx < 1.95 || ry < 1.95)) { cor = [158, 158, 166]; }
             else {
                 const parque = elaborado && hash2(Math.floor((x + off) / passo), Math.floor((y + off) / passo), semente) < 0.22;
                 cor = parque ? grad(GRAMA, n(0.3, 2, 9)) : mix([112, 114, 122], [138, 140, 148], n(0.5, 2, 6));
@@ -159,15 +179,19 @@ export function terrenoEm(bioma, x, y, semente, elaborado = false) {
         case 'vulcanico': {
             cor = grad([[0, [30, 28, 32]], [1, [82, 74, 74]]], n(0.2));
             const r = Math.abs(n(0.26, 3, 13) - 0.5);
-            if (r < 0.016) { cor = mix([255, 150, 40], [255, 70, 20], r / 0.016); solido = false; }
+            if (r < 0.016) { cor = mix([255, 150, 40], [255, 70, 20], r / 0.016); solido = false; solo = 'lava'; }
             else if (r < 0.03) cor = mix(cor, [150, 40, 20], 0.5);
+            else if (realista && r < 0.075) cor = mix(cor, [190, 58, 20], (1 - (r - 0.03) / 0.045) * 0.4);
             break;
         }
         case 'magmatico': {
             const v = n(0.13, 4, 17);
-            if (v < 0.43) { cor = grad([[0, [255, 214, 70]], [1, [232, 72, 22]]], v / 0.43); solido = false; }
-            else if (v < 0.48) { cor = mix([232, 72, 22], [38, 28, 26], (v - 0.43) / 0.05); solido = false; }
-            else cor = grad([[0.48, [40, 30, 28]], [1, [96, 76, 68]]], v);
+            if (v < 0.43) { cor = grad([[0, [255, 214, 70]], [1, [232, 72, 22]]], v / 0.43); solido = false; solo = 'lava'; }
+            else if (v < 0.48) { cor = mix([232, 72, 22], [38, 28, 26], (v - 0.43) / 0.05); solido = false; solo = 'lava'; }
+            else {
+                cor = grad([[0.48, [40, 30, 28]], [1, [96, 76, 68]]], v);
+                if (realista && v < 0.6) cor = mix(cor, [170, 56, 22], (1 - (v - 0.48) / 0.12) * 0.42);
+            }
             break;
         }
         case 'deserto': {
@@ -199,62 +223,68 @@ export function terrenoEm(bioma, x, y, semente, elaborado = false) {
             break;
         }
         case 'caverna': {
-            cor = grad([[0, [40, 33, 33]], [1, [90, 77, 68]]], n(0.25));
+            cor = grad([[0, [54, 45, 43]], [1, [112, 97, 86]]], n(0.25));
             const lago = n(0.1, 3, 41);
-            if (lago < 0.34) { cor = grad([[0, [16, 40, 74]], [1, [42, 86, 128]]], lago / 0.34); solido = false; }
+            if (lago < 0.38) { cor = grad([[0, [16, 40, 74]], [1, [42, 86, 128]]], lago / 0.38); solido = false; solo = 'agua'; }
+            else if (realista && lago < 0.44) cor = mix(cor, [28, 40, 52], (1 - (lago - 0.38) / 0.06) * 0.6);
             break;
         }
         default:
             cor = [60, 60, 60];
     }
     if (fino) cor = [cor[0] * (1 + fino), cor[1] * (1 + fino), cor[2] * (1 + fino)];
-    return { cor: [lim(Math.round(cor[0]), 0, 255), lim(Math.round(cor[1]), 0, 255), lim(Math.round(cor[2]), 0, 255)], solido };
+    return { cor: [lim(Math.round(cor[0]), 0, 255), lim(Math.round(cor[1]), 0, 255), lim(Math.round(cor[2]), 0, 255)], solido, solo };
 }
 
 // ---------- objetos ----------
 // Espalha `quantidade` objetos do tipo em pontos sólidos, a pelo menos `distMin` células uns dos outros.
-function espalhar(rng, lista, bioma, semente, elaborado, { tipo, quantidade, distMin = 1.4, tamanho = [0.7, 1.1], variantes = 1, extra = null }) {
+function espalhar(rng, lista, bioma, semente, elaborado, realista, { tipo, quantidade, distMin = 1.4, tamanho = [0.7, 1.1], variantes = 1, extra = null, em = 'terra', junto = null }) {
     let tentativas = 0; let colocados = 0;
     const t = TAMANHO_CENARIO;
     while (colocados < quantidade && tentativas < quantidade * 25) {
         tentativas++;
         const x = 0.8 + rng() * (t - 1.6); const y = 0.8 + rng() * (t - 1.6);
-        if (!terrenoEm(bioma, x, y, semente, elaborado).solido) continue;
+        const t0 = terrenoEm(bioma, x, y, semente, elaborado, realista);
+        if (em === 'rua' ? t0.solo !== 'rua' : !t0.solido) continue;
+        if (junto === 'agua' && ![[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].some(([dx, dy]) => terrenoEm(bioma, x + dx, y + dy, semente, elaborado, realista).solo === 'agua')) continue;
         if (lista.some(o => Math.hypot(o.x - x, o.y - y) < Math.max(distMin, (o.tamanho + 0.5) * 0.9))) continue;
         const tam = tamanho[0] + rng() * (tamanho[1] - tamanho[0]);
-        lista.push({ tipo, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, tamanho: Math.round(tam * 100) / 100, variante: Math.floor(rng() * variantes), ...(extra ? extra(rng) : {}) });
+        lista.push({ tipo, x, y, tamanho: Math.round(tam * 100) / 100, variante: Math.floor(rng() * variantes), ...(extra ? extra(rng) : {}) });
         colocados++;
     }
 }
 
+// Planos por bioma. `e` = true sempre (rios, parques, sombras: o nível simples); `r` = nível realista: mais objetos e tipos extras.
 const PLANOS = {
-    planicie: (e) => [{ tipo: 'arvore', quantidade: e ? 14 : 8, distMin: 3, tamanho: [0.9, 1.4], variantes: 2 }, { tipo: 'arbusto', quantidade: e ? 26 : 12, tamanho: [0.4, 0.7] }, { tipo: 'pedra', quantidade: e ? 10 : 4, tamanho: [0.3, 0.6] }, ...(e ? [{ tipo: 'flor', quantidade: 60, distMin: 0.5, tamanho: [0.15, 0.25], variantes: 4 }] : [])],
-    floresta: (e) => [{ tipo: 'arvore', quantidade: e ? 70 : 46, distMin: 1.7, tamanho: [1.0, 1.7], variantes: 2 }, { tipo: 'arbusto', quantidade: e ? 24 : 10, tamanho: [0.4, 0.7] }, { tipo: 'pedra', quantidade: e ? 12 : 5, tamanho: [0.3, 0.7] }],
-    vila: (e) => [{ tipo: 'casa', quantidade: e ? 12 : 8, distMin: 4, tamanho: [1.5, 2.1], variantes: 3 }, { tipo: 'arvore', quantidade: e ? 18 : 10, distMin: 2.2, tamanho: [0.9, 1.3], variantes: 2 }, { tipo: 'arbusto', quantidade: e ? 16 : 6, tamanho: [0.4, 0.6] }],
-    cidade: (e) => [{ tipo: 'predio', quantidade: e ? 34 : 24, distMin: 3.4, tamanho: [2.2, 3.4], variantes: 4 }, ...(e ? [{ tipo: 'arvore', quantidade: 24, distMin: 2, tamanho: [0.7, 1.0], variantes: 2 }] : [])],
-    neve: (e) => [{ tipo: 'pinheiro', quantidade: e ? 26 : 14, distMin: 2.4, tamanho: [1.0, 1.6], extra: () => ({ neve: true }) }, { tipo: 'pedra', quantidade: e ? 14 : 6, tamanho: [0.4, 0.8], extra: () => ({ neve: true }) }],
-    gelo: (e) => [{ tipo: 'cristal', quantidade: e ? 22 : 12, distMin: 2, tamanho: [0.8, 1.5], extra: () => ({ gelo: true }) }, { tipo: 'pedra', quantidade: e ? 8 : 3, tamanho: [0.4, 0.7], extra: () => ({ neve: true }) }],
-    vulcanico: (e) => [{ tipo: 'pedra', quantidade: e ? 26 : 14, tamanho: [0.5, 1.1], extra: () => ({ escura: true }) }, { tipo: 'pico', quantidade: e ? 5 : 2, distMin: 5, tamanho: [1.8, 2.6], extra: () => ({ escura: true }) }],
-    magmatico: (e) => [{ tipo: 'pedra', quantidade: e ? 24 : 12, tamanho: [0.5, 1.1], extra: () => ({ escura: true }) }, { tipo: 'cristal', quantidade: e ? 12 : 4, distMin: 3, tamanho: [0.7, 1.2], extra: () => ({ brasa: true }) }],
-    deserto: (e) => [{ tipo: 'cacto', quantidade: e ? 18 : 9, distMin: 2.2, tamanho: [0.7, 1.2], variantes: 2 }, { tipo: 'pedra', quantidade: e ? 14 : 6, tamanho: [0.5, 1.0], extra: () => ({ arenosa: true }) }],
-    montanhas: (e) => [{ tipo: 'pico', quantidade: e ? 12 : 7, distMin: 3.4, tamanho: [2.0, 3.2] }, { tipo: 'pinheiro', quantidade: e ? 24 : 10, distMin: 1.8, tamanho: [0.8, 1.3] }, { tipo: 'pedra', quantidade: e ? 12 : 5, tamanho: [0.4, 0.8] }],
-    montanhas_nevadas: (e) => [{ tipo: 'pico', quantidade: e ? 12 : 7, distMin: 3.4, tamanho: [2.0, 3.2], extra: () => ({ neve: true }) }, { tipo: 'pinheiro', quantidade: e ? 18 : 8, distMin: 2, tamanho: [0.8, 1.3], extra: () => ({ neve: true }) }, { tipo: 'pedra', quantidade: e ? 10 : 4, tamanho: [0.4, 0.8], extra: () => ({ neve: true }) }],
-    rochoso: (e) => [{ tipo: 'pedra', quantidade: e ? 40 : 24, distMin: 1.2, tamanho: [0.6, 1.6] }, { tipo: 'pico', quantidade: e ? 4 : 2, distMin: 5, tamanho: [1.6, 2.4] }],
-    ceu: (e) => [{ tipo: 'ilha', quantidade: e ? 6 : 3, distMin: 6, tamanho: [1.8, 3.0], variantes: 2 }],
-    caverna: (e) => [{ tipo: 'estalagmite', quantidade: e ? 34 : 20, distMin: 1.6, tamanho: [0.6, 1.3] }, { tipo: 'cristal', quantidade: e ? 12 : 5, distMin: 3, tamanho: [0.6, 1.1], extra: () => ({ brilho: true }) }, { tipo: 'pedra', quantidade: e ? 14 : 6, tamanho: [0.4, 0.9] }],
+    planicie: (e, r) => [{ tipo: 'arvore', quantidade: r ? 26 : 14, distMin: 3, tamanho: r ? [1.2, 1.8] : [0.9, 1.4], variantes: 2 }, { tipo: 'arbusto', quantidade: r ? 34 : 26, tamanho: [0.4, 0.7] }, { tipo: 'pedra', quantidade: r ? 14 : 10, tamanho: [0.3, 0.6] }, { tipo: 'flor', quantidade: r ? 46 : 60, distMin: 0.5, tamanho: [0.12, 0.2], variantes: 4 }, ...(r ? [{ tipo: 'tufo', quantidade: 90, distMin: 0.7, tamanho: [0.3, 0.55], variantes: 3 }, { tipo: 'tronco', quantidade: 3, distMin: 4, tamanho: [0.9, 1.4] }, { tipo: 'junco', quantidade: 40, distMin: 0.6, tamanho: [0.3, 0.5], junto: 'agua' }] : [])],
+    floresta: (e, r) => [{ tipo: 'arvore', quantidade: r ? 84 : 70, distMin: r ? 1.6 : 1.7, tamanho: [1.0, 1.7], variantes: 2 }, { tipo: 'arbusto', quantidade: r ? 34 : 24, tamanho: [0.4, 0.7] }, { tipo: 'pedra', quantidade: r ? 16 : 12, tamanho: [0.3, 0.7] }, ...(r ? [{ tipo: 'tronco', quantidade: 12, distMin: 3, tamanho: [0.9, 1.5] }, { tipo: 'cogumelo', quantidade: 12, distMin: 1, tamanho: [0.25, 0.4], variantes: 2 }, { tipo: 'samambaia', quantidade: 46, distMin: 0.9, tamanho: [0.5, 0.85] }, { tipo: 'junco', quantidade: 40, distMin: 0.6, tamanho: [0.3, 0.5], junto: 'agua' }] : [])],
+    vila: (e, r) => [{ tipo: 'casa', quantidade: r ? 14 : 12, distMin: 4, tamanho: [1.5, 2.1], variantes: 3 }, { tipo: 'arvore', quantidade: r ? 30 : 18, distMin: 2.2, tamanho: r ? [1.1, 1.6] : [0.9, 1.3], variantes: 2 }, { tipo: 'arbusto', quantidade: r ? 22 : 16, tamanho: [0.4, 0.6] }, ...(r ? [{ tipo: 'horta', quantidade: 4, distMin: 4, tamanho: [2.2, 3.0] }, { tipo: 'poco', quantidade: 2, distMin: 8, tamanho: [0.7, 0.9] }, { tipo: 'tufo', quantidade: 70, distMin: 0.7, tamanho: [0.3, 0.5], variantes: 3 }, { tipo: 'junco', quantidade: 30, distMin: 0.6, tamanho: [0.3, 0.5], junto: 'agua' }] : [])],
+    cidade: (e, r) => [{ tipo: 'predio', quantidade: r ? 40 : 34, distMin: 3.4, tamanho: [2.2, 3.4], variantes: 4 }, { tipo: 'arvore', quantidade: 24, distMin: 2, tamanho: [0.7, 1.0], variantes: 2 }, ...(r ? [{ tipo: 'carro', quantidade: 26, distMin: 2.2, tamanho: [0.8, 1.0], variantes: 5, em: 'rua' }] : [])],
+    neve: (e, r) => [{ tipo: 'pinheiro', quantidade: r ? 32 : 26, distMin: 2.4, tamanho: r ? [1.5, 2.3] : [1.0, 1.6], extra: () => ({ neve: true }) }, { tipo: 'pedra', quantidade: r ? 18 : 14, tamanho: [0.4, 0.8], extra: () => ({ neve: true }) }, ...(r ? [{ tipo: 'tufo', quantidade: 30, distMin: 1, tamanho: [0.3, 0.5], extra: () => ({ neve: true }) }, { tipo: 'tronco', quantidade: 5, distMin: 4, tamanho: [0.9, 1.4], extra: () => ({ neve: true }) }] : [])],
+    gelo: (e, r) => [{ tipo: 'cristal', quantidade: r ? 30 : 22, distMin: 2, tamanho: [0.8, 1.5], extra: () => ({ gelo: true }) }, { tipo: 'pedra', quantidade: r ? 12 : 8, tamanho: [0.4, 0.7], extra: () => ({ neve: true }) }],
+    vulcanico: (e, r) => [{ tipo: 'pedra', quantidade: r ? 34 : 26, tamanho: [0.5, 1.1], extra: () => ({ escura: true }) }, { tipo: 'pico', quantidade: r ? 7 : 5, distMin: 5, tamanho: [1.8, 2.6], extra: () => ({ escura: true }) }],
+    magmatico: (e, r) => [{ tipo: 'pedra', quantidade: r ? 30 : 24, tamanho: [0.5, 1.1], extra: () => ({ escura: true }) }, { tipo: 'cristal', quantidade: r ? 16 : 12, distMin: 3, tamanho: [0.7, 1.2], extra: () => ({ brasa: true }) }],
+    deserto: (e, r) => [{ tipo: 'cacto', quantidade: r ? 22 : 18, distMin: 2.2, tamanho: [0.7, 1.2], variantes: 2 }, { tipo: 'pedra', quantidade: r ? 20 : 14, tamanho: [0.5, 1.0], extra: () => ({ arenosa: true }) }, ...(r ? [{ tipo: 'tufo', quantidade: 34, distMin: 1.2, tamanho: [0.3, 0.55], extra: () => ({ seco: true }) }] : [])],
+    montanhas: (e, r) => [{ tipo: 'pico', quantidade: r ? 14 : 12, distMin: 3.4, tamanho: [2.0, 3.2] }, { tipo: 'pinheiro', quantidade: r ? 32 : 24, distMin: 1.8, tamanho: [0.8, 1.3] }, { tipo: 'pedra', quantidade: r ? 18 : 12, tamanho: [0.4, 0.8] }, ...(r ? [{ tipo: 'tronco', quantidade: 4, distMin: 4, tamanho: [0.9, 1.4] }] : [])],
+    montanhas_nevadas: (e, r) => [{ tipo: 'pico', quantidade: r ? 14 : 12, distMin: 3.4, tamanho: [2.0, 3.2], extra: () => ({ neve: true }) }, { tipo: 'pinheiro', quantidade: r ? 24 : 18, distMin: 2, tamanho: [0.8, 1.3], extra: () => ({ neve: true }) }, { tipo: 'pedra', quantidade: r ? 14 : 10, tamanho: [0.4, 0.8], extra: () => ({ neve: true }) }],
+    rochoso: (e, r) => [{ tipo: 'pedra', quantidade: r ? 56 : 40, distMin: 1.2, tamanho: [0.6, 1.6] }, { tipo: 'pico', quantidade: r ? 6 : 4, distMin: 5, tamanho: [1.6, 2.4] }, ...(r ? [{ tipo: 'pedra', quantidade: 70, distMin: 0.5, tamanho: [0.15, 0.3] }] : [])],
+    ceu: (e, r) => [{ tipo: 'ilha', quantidade: r ? 8 : 6, distMin: 6, tamanho: [1.8, 3.0], variantes: 2 }],
+    caverna: (e, r) => [{ tipo: 'estalagmite', quantidade: r ? 44 : 34, distMin: 1.6, tamanho: [0.6, 1.3] }, { tipo: 'cristal', quantidade: r ? 16 : 12, distMin: 3, tamanho: [0.6, 1.1], extra: () => ({ brilho: true }) }, { tipo: 'pedra', quantidade: r ? 20 : 14, tamanho: [0.4, 0.9] }, ...(r ? [{ tipo: 'cogumelo', quantidade: 22, distMin: 1.2, tamanho: [0.25, 0.4], variantes: 2, extra: () => ({ brilho: true }) }, { tipo: 'junco', quantidade: 20, distMin: 0.7, tamanho: [0.3, 0.5], junto: 'agua' }] : [])],
 };
 
 // Descrição completa do cenário (dados puros): quem desenha (canvas) só segue esta lista. Mesmo fundo => mesma descrição.
 export function descreverCenario(fundoBruto) {
     const fundo = normalizarFundo(fundoBruto);
     if (!fundo) return null;
-    const elaborado = fundo.detalhe === 'elaborado';
+    // 'simples' já traz rios, parques e sombras (elaborado = true); 'elaborado' é o nível realista (realista = true).
+    const elaborado = true;
+    const realista = fundo.detalhe === 'elaborado';
     const rng = criarRng(fundo.semente * 7919 + 13);
     const objetos = [];
-    (PLANOS[fundo.bioma](elaborado) || []).forEach(plano => espalhar(rng, objetos, fundo.bioma, fundo.semente, elaborado, plano));
+    (PLANOS[fundo.bioma](elaborado, realista) || []).forEach(plano => espalhar(rng, objetos, fundo.bioma, fundo.semente, elaborado, realista, plano));
     // Os maiores por último (desenhados por cima), os de baixo da imagem à frente dos de cima.
     objetos.sort((a, b) => (a.y + a.tamanho * 0.3) - (b.y + b.tamanho * 0.3));
-    return { ...fundo, elaborado, tamanho: TAMANHO_CENARIO, objetos };
+    return { ...fundo, elaborado, realista, tamanho: TAMANHO_CENARIO, objetos };
 }
 
 // Chave estável para guardar a imagem já desenhada.

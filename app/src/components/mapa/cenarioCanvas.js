@@ -6,6 +6,7 @@
 // Sem canvas (testes, navegador sem suporte) devolve '' e a cena fica sem fundo, em vez de quebrar.
 // ==========================================
 import { TAMANHO_CENARIO, terrenoEm, descreverCenario, fundoGeradoDaCena, chaveDoFundo, criarRng } from '../../core/cenariosGerados';
+import { desenharRealista } from './cenarioRealista';
 
 const PX_CELULA = 32;      // resolução final (objetos)
 const PX_TERRENO = 24;     // o terreno é calculado em resolução menor e ampliado (suave e bem mais rápido)
@@ -165,6 +166,7 @@ export function desenharCenario(canvas, fundoBruto) {
     const d = descreverCenario(fundoBruto);
     const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (!d || !ctx) return false;
+    if (d.realista) return desenharRealista(canvas, d); // detalhe "elaborado": nível realista (cenarioRealista.js)
     const lado = TAMANHO_CENARIO * PX_CELULA;
     canvas.width = lado; canvas.height = lado;
     pintarTerreno(ctx, d, canvas);
@@ -182,11 +184,11 @@ export function urlDoCenarioGerado(fundoBruto) {
     try {
         if (typeof document !== 'undefined') {
             const canvas = document.createElement('canvas');
-            if (desenharCenario(canvas, fundoBruto)) url = canvas.toDataURL('image/jpeg', 0.88) || '';
+            if (desenharCenario(canvas, fundoBruto)) url = canvas.toDataURL('image/jpeg', 0.9) || '';
         }
     } catch (e) { url = ''; }
     if (url) {
-        if (cache.size >= 12) cache.delete(cache.keys().next().value); // poucas cenas por vez: não deixa a memória crescer
+        if (cache.size >= 6) cache.delete(cache.keys().next().value); // poucas cenas por vez: não deixa a memória crescer
         cache.set(chave, url);
     }
     return url;

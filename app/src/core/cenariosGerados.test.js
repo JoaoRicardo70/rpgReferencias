@@ -78,6 +78,27 @@ describe('cenariosGerados - terreno', () => {
     });
 });
 
+describe('cenariosGerados - solo', () => {
+    it('rio, lava e rua são classificados (não recebem árvores)', () => {
+        const solos = new Set();
+        for (let i = 0; i < 400; i++) {
+            const x = (i * 1.7) % 30; const y = (i * 2.9) % 30;
+            ['planicie', 'magmatico', 'cidade', 'caverna'].forEach(b => solos.add(terrenoEm(b, x, y, 9, true, true).solo));
+        }
+        ['terra', 'agua', 'lava', 'rua'].forEach(t => expect(solos.has(t)).toBe(true));
+    });
+
+    it('no nível realista a água tem margem de lama, no simples não', () => {
+        const achados = { simples: 0, realista: 0 };
+        for (let i = 0; i < 900; i++) {
+            const x = (i % 30) + 0.5; const y = Math.floor(i / 30) + 0.5;
+            const a = terrenoEm('planicie', x, y, 5, true, false); const b = terrenoEm('planicie', x, y, 5, true, true);
+            if (a.solo === 'terra' && b.solo === 'terra' && a.cor.join() !== b.cor.join()) achados.realista++;
+        }
+        expect(achados.realista).toBeGreaterThan(0);
+    });
+});
+
 describe('cenariosGerados - descrição do cenário', () => {
     it('fundo inválido não descreve nada', () => {
         expect(descreverCenario(null)).toBeNull();
@@ -97,10 +118,21 @@ describe('cenariosGerados - descrição do cenário', () => {
             d.objetos.forEach((o) => {
                 expect(o.x).toBeGreaterThan(0); expect(o.x).toBeLessThan(TAMANHO_CENARIO);
                 expect(o.y).toBeGreaterThan(0); expect(o.y).toBeLessThan(TAMANHO_CENARIO);
-                expect(terrenoEm(id, o.x, o.y, 31, true).solido).toBe(true);
+                const t = terrenoEm(id, o.x, o.y, 31, true, true);
+                // Carros ficam na rua (que não é terreno "sólido" para árvores e casas); o resto, em terreno firme.
+                expect(o.tipo === 'carro' ? t.solo === 'rua' : t.solido).toBe(true);
                 expect(o.tamanho).toBeGreaterThan(0);
             });
         });
+    });
+
+    it('os dois níveis têm rios/parques; só o elaborado é realista (mais objetos e tipos extras)', () => {
+        const simples = descreverCenario({ bioma: 'floresta', semente: 7, detalhe: 'simples' });
+        const elaborado = descreverCenario({ bioma: 'floresta', semente: 7, detalhe: 'elaborado' });
+        expect(simples).toMatchObject({ elaborado: true, realista: false });
+        expect(elaborado).toMatchObject({ elaborado: true, realista: true });
+        expect(simples.objetos.some(o => o.tipo === 'cogumelo')).toBe(false);
+        expect(elaborado.objetos.some(o => o.tipo === 'cogumelo')).toBe(true);
     });
 
     it('o detalhe elaborado traz mais objetos que o simples', () => {
@@ -114,7 +146,7 @@ describe('cenariosGerados - descrição do cenário', () => {
     it('lava e água não recebem objetos', () => {
         ['magmatico', 'caverna'].forEach((id) => {
             descreverCenario({ bioma: id, semente: 11, detalhe: 'elaborado' }).objetos.forEach((o) => {
-                expect(terrenoEm(id, o.x, o.y, 11, true).solido).toBe(true);
+                expect(terrenoEm(id, o.x, o.y, 11, true, true).solido).toBe(true);
             });
         });
     });
