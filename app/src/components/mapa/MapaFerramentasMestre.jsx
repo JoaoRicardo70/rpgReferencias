@@ -99,8 +99,10 @@ export function MapaMestreCenaVisualizada() {
 
 export function MapaMestreGerenciadorCenas() {
     const ctx = useMapaForm();
+    // 🏞️ Cena cujo cenário pronto está sendo trocado (a janela abre logo abaixo da lista).
+    const [trocandoCenaId, setTrocandoCenaId] = useState(null);
     if (!ctx) return FALLBACK;
-    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario } = ctx;
+    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena } = ctx;
     if (!isMestre || (isModoRP && !mestreVendoRP)) return null;
     // 🔥 Cena marcada "apenasCriador" só existe pro Mestre Supremo enquanto não for publicada pra
     // mesa toda — Co-Mestres nem sabem que ela existe até o Criador dar "Publicar para Todos"
@@ -123,11 +125,23 @@ export function MapaMestreGerenciadorCenas() {
                             {definirAcessoCena && <CenaAcesso cena={cena} jogadores={Object.keys(jogadores || {})} onSalvar={(nomes) => definirAcessoCena(id, nomes)} />}
                             {!isVisualizada && <button className="btn-neon btn-blue btn-small" onClick={() => setCenaVisualizadaId(id)} style={{ padding: '2px 8px', fontSize: '0.8em', margin: '0 0 0 5px' }}>Ver Cena Oculta</button>}
                             {!isAtivaGlobal && <button className="btn-neon btn-green btn-small" onClick={() => ativarCena(id)} style={{ padding: '2px 8px', fontSize: '0.8em', margin: '0 0 0 5px' }}>Publicar para Todos</button>}
+                            {definirFundoDaCena && <button className="btn-neon btn-small" onClick={() => setTrocandoCenaId(trocandoCenaId === id ? null : id)} title="Trocar o cenário pronto desta cena (ou voltar à imagem)" aria-pressed={trocandoCenaId === id} style={{ padding: '2px 8px', fontSize: '0.8em', margin: '0 0 0 5px' }}>🏞️</button>}
                             <button className="btn-neon btn-red btn-small" onClick={() => deletarCena(id)} style={{ padding: '2px 8px', fontSize: '0.8em', margin: 0 }}>X</button>
                         </div>
                     );
                 })}
             </div>
+            {trocandoCenaId && definirFundoDaCena && cenario?.lista?.[trocandoCenaId] && (
+                <CenarioPronto
+                    key={trocandoCenaId}
+                    abertoInicial
+                    rotuloConfirmar="✅ Aplicar na cena"
+                    fundoInicial={cenario.lista[trocandoCenaId].fundo}
+                    aoCriar={(fundo) => definirFundoDaCena(trocandoCenaId, fundo)}
+                    aoRemover={cenario.lista[trocandoCenaId].fundo ? () => definirFundoDaCena(trocandoCenaId, null) : null}
+                    aoFechar={() => setTrocandoCenaId(null)}
+                />
+            )}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid #444', paddingTop: 10 }}>
                 <span style={{ color: '#ffcc00', fontWeight: 'bold' }}>Nova Cena:</span>
                 <input className="input-neon" type="text" placeholder="Nome (Ex: Taverna)" value={novaCenaNome} onChange={e => setNovaCenaNome(e.target.value)} style={{ width: 150, padding: 5 }}/>

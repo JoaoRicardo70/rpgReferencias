@@ -199,3 +199,48 @@ describe('MapaFormContext - criar cena com cenário pronto', () => {
         expect(salvarCenarioCompleto).not.toHaveBeenCalled();
     });
 });
+
+describe('MapaFormContext - trocar o cenário de uma cena já criada', () => {
+    const cenaDefault = () => useStore.getState().cenario.lista.default;
+
+    it('grava só o fundo da cena e preserva o resto', () => {
+        montar({ ficha: fichaBase() });
+        act(() => { probe.definirFundoDaCena('default', { bioma: 'neve', semente: 3, detalhe: 'elaborado' }); });
+        expect(salvarCenarioCompleto).toHaveBeenCalledTimes(1);
+        const salva = salvarCenarioCompleto.mock.calls[0][0].lista.default;
+        expect(salva).toMatchObject({ nome: 'Cena', escala: 1.5, fundo: { bioma: 'neve', semente: 3, detalhe: 'elaborado' } });
+    });
+
+    it('bioma inválido, cena inexistente e jogador comum não gravam nada', () => {
+        montar({ ficha: fichaBase() });
+        let r1; let r2;
+        act(() => { r1 = probe.definirFundoDaCena('default', { bioma: 'lua' }); r2 = probe.definirFundoDaCena('nao-existe', { bioma: 'neve' }); });
+        expect(r1).toBe(false); expect(r2).toBe(false);
+        cleanup();
+        montar({ ficha: fichaBase(), nome: 'Joao', isMestre: false });
+        let r3;
+        act(() => { r3 = probe.definirFundoDaCena('default', { bioma: 'neve' }); });
+        expect(r3).toBe(false);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+
+    it('voltar à imagem sem imagem enviada: avisa e não grava', () => {
+        montar({ ficha: fichaBase() });
+        cenaDefault().fundo = { bioma: 'neve', semente: 1, detalhe: 'simples' };
+        let r;
+        act(() => { r = probe.definirFundoDaCena('default', null); });
+        expect(r).toBe(false);
+        expect(window.alert).toHaveBeenCalled();
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+
+    it('voltar à imagem com imagem enviada: remove só o fundo gerado', () => {
+        montar({ ficha: fichaBase() });
+        cenaDefault().img = 'https://x/mapa.png';
+        cenaDefault().fundo = { bioma: 'neve', semente: 1, detalhe: 'simples' };
+        act(() => { probe.definirFundoDaCena('default', null); });
+        const salva = salvarCenarioCompleto.mock.calls[0][0].lista.default;
+        expect(salva.fundo).toBeUndefined();
+        expect(salva.img).toBe('https://x/mapa.png');
+    });
+});

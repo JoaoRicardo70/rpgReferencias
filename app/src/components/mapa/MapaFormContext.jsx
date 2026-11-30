@@ -568,6 +568,24 @@ export function MapaFormProvider({ children }) {
         }
     }, [novaCenaNome, novaCenaEscala, novaCenaUnidade, novaCenaApenasCriador, souCriador, cenario, isMestre]);
 
+    // 🏞️ Troca o cenário pronto de uma cena JÁ criada (ou, com `null`, volta à imagem enviada). Só o fundo muda: tokens, zonas e acesso ficam.
+    const definirFundoDaCena = useCallback((cenaId, fundoBruto) => {
+        if (!isMestre) return false;
+        const cena = cenario && cenario.lista ? cenario.lista[cenaId] : null;
+        if (!cena) return false;
+        const novoCenario = JSON.parse(JSON.stringify(cenario));
+        if (fundoBruto === null) {
+            if (!cena.img) { alert('Esta cena não tem uma imagem enviada para voltar. Escolha um cenário pronto ou anexe uma imagem.'); return false; }
+            delete novoCenario.lista[cenaId].fundo;
+        } else {
+            const fundo = normalizarFundo(fundoBruto);
+            if (!fundo) return false;
+            novoCenario.lista[cenaId].fundo = fundo;
+        }
+        salvarCenarioCompleto(novoCenario);
+        return true;
+    }, [isMestre, cenario]);
+
     const deletarCena = useCallback((id) => {
         if(id === 'default') return alert("A cena inicial não pode ser apagada.");
         if(!window.confirm("Tem certeza que deseja apagar esta cena?")) return;
@@ -1786,7 +1804,7 @@ export function MapaFormProvider({ children }) {
         cenaAtivaIdGlobal, cenaRenderId, cenaAtual, isModoRP, mestreVendoRP, setMestreVendoRP,
         tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         toggleModoRP, togglePresencaTaverna, changeVantagem, changeDesvantagem,
-        handleUploadNovaCena, criarCenaComCenario, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
+        handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
         cells, jogadores, playersNaTaverna, ordemIniciativa, handleCellClick,
         alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
@@ -1803,7 +1821,7 @@ export function MapaFormProvider({ children }) {
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         cells, jogadores, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
         jogadorDaVez, infoDaVez, fmt, toggleModoRP, togglePresencaTaverna, changeVantagem,
-        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido,
+        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido,
         getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno,
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
