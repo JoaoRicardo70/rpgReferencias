@@ -52,3 +52,17 @@ export function maiorDadoDaRolagem(rolagemHtml) {
     }
     return maior;
 }
+
+// 🔎 Frase que explica POR QUE o Dano saiu como Crítico / Crítico Fatal. Texto puro (quem exibe em HTML deve escapar).
+export function explicarCritico({ fatal, dado = null, faixas, faixasDaFicha, fontes = [], forcado = false, automatico = false } = {}) {
+    const nome = fatal ? 'Crítico Fatal' : 'Crítico';
+    const efeitos = fontes.length > 0 ? fontes.join(', ') : 'um efeito de fora (aliado, combo ou suporte)';
+    if (forcado) return `${nome} porque "Forçar Ativação" está marcado na aba de Ataque.`;
+    if (automatico) return `${nome} automático por efeito: ${efeitos}.`;
+    if (!faixas) return '';
+    const min = fatal ? faixas.fatalMin : faixas.normalMin;
+    const max = fatal ? faixas.fatalMax : faixas.normalMax;
+    const original = faixasDaFicha ? (fatal ? faixasDaFicha.fatalMin : faixasDaFicha.normalMin) : min;
+    const motivo = min < original ? ` (na ficha começaria em ${original}; baixada por: ${efeitos})` : ' (faixa configurada na ficha)';
+    return `${nome}: d20 ${dado || '?'}, faixa de ${min} a ${max}${motivo}.`;
+}

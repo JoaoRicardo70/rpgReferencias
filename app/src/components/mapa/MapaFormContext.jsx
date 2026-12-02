@@ -48,6 +48,7 @@ import { passarTurnoDaImunidadeTotal, camposDeGatilhosAlterados, camposParaGrava
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from '../../core/ataquesNoTurno';
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
 import { dispararEventoMeu, dispararEventoEmPersonagem, dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
+import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
 import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo } from '../../core/alvoCombate';
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
 
@@ -1661,6 +1662,7 @@ export function MapaFormProvider({ children }) {
         });
 
         let alvosAtingidos = [];
+        let poderDoAtacante = null;
 
         // 🛡️ Regra de PvP (jogador x jogador só em combate) e 🗺️ cena/alcance (core/alcance.js). A checagem de alcance
         // só roda quando as DUAS posições são conhecidas e alguma arma/poder/magia declara alcance; sem esses
@@ -1679,6 +1681,7 @@ export function MapaFormProvider({ children }) {
         if (alvoMapa) {
             // ⚖️ A diferença de Poder soma ao Acerto por último (core/disputaPoder.js); mesmo Poder do dano, sem o custo do golpe.
             const poderAtacante = getPoderParaDisputa(fichaAcerto, estadoAtual.divisorPoderMesa, golpeEquipado(fichaAcerto));
+            poderDoAtacante = poderAtacante;
             // O alvo escolhido usa o acerto automático dele ('quando' checado nele); os vizinhos de um golpe em área, só o que não depende de alvo.
             const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: !!(extras && extras.alvoId === alvoSelecionado ? result.acertoAutomatico : result.acertoAutomaticoGeral), poderAtacante, poderAlvo, extras });
 
@@ -1706,6 +1709,8 @@ export function MapaFormProvider({ children }) {
         }
 
         const feedData = { tipo: 'acerto', ts: Date.now(), nome: nomeAcerto, ...result, alvosArea: alvosAtingidos, areaEf: maxArea };
+        // 🛡️ Com alvo, o resultado espera cada um escolher Esquiva ou Bloqueio (services/escolhaDefesa.js).
+        if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: fichaAcerto, poderAtacante: poderDoAtacante, atacanteSouEu: !atorAtivo, alvoPrincipal: alvoMapa })) return;
         enviarParaFeed(feedData); 
         // 🔔 Gatilhos errou / inimigoErrou (core/gatilhos.js); o Mestre agindo por um NPC não dispara o `errou` na própria ficha.
         const textosErro = dispararResultadoDoAcerto(alvosAtingidos, { atacanteSouEu: !atorAtivo, nomeAtacante: nomeAcerto });

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
+import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
 import useStore from '../../stores/useStore';
 // 🔥 CORREÇÃO: `calcularCA` vinha de `../mapa/MapaFormContext`, uma cópia própria e desatualizada
 // (sem o bônus de Ascensão de `getPoderDeLutaStatus` e sem os penalizantes/bônus de condições de
@@ -234,6 +235,8 @@ export function AcertoFormProvider({ children }) {
         }
 
         const feedData = { tipo: 'acerto', ts: Date.now(), nome: meuNome, ...result, alvosArea: alvosAtingidos, areaEf: maxArea, zonaIdGerada: idDaZonaCriada };
+        // 🛡️ Com alvo, o resultado espera cada um escolher Esquiva ou Bloqueio (services/escolhaDefesa.js).
+        if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: minhaFicha, poderAtacante, atacanteSouEu: true, alvoPrincipal: maxArea > 0 && centroExplosao ? { nome: '' } : null })) { setAbaAtiva('aba-log'); return; }
         enviarParaFeed(feedData);
         // 🔔 Gatilhos errou / inimigoErrou (core/gatilhos.js).
         const textosErro = dispararResultadoDoAcerto(alvosAtingidos, { atacanteSouEu: true, nomeAtacante: meuNome });

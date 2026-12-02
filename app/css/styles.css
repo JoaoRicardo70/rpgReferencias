@@ -4047,3 +4047,11 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .cenario-pronto .cenario-pronto-btn, .cenario-pronto-abrir { width: auto; margin: 0; padding: 5px 14px; }
 .cenario-pronto-previa { width: 200px; height: 200px; border-radius: 6px; border: 1px solid #444; object-fit: cover; }
 .cenario-pronto-previa--vazia { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.8em; color: #888; padding: 8px; }
+
+/* 🛡️ Escolha de defesa (Esquiva / Bloqueio) e golpes aguardando */
+.defesa-escolha { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 10002; width: min(560px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.defesa-escolha-cartao { padding: 12px 14px; border-radius: 12px; background: #0b0b14; border: 2px solid #00ccff; box-shadow: 0 0 26px rgba(0, 204, 255, 0.35); color: #eee; }
+.defesa-escolha-titulo { font-weight: bold; color: #00ccff; margin-bottom: 8px; }
+.defesa-escolha-botoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.defesa-escolha-botoes .btn-neon { width: auto; margin: 0; padding: 8px 16px; }
+.defesa-escolha-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 0.9em; }

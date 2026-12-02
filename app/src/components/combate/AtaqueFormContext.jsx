@@ -20,6 +20,7 @@ import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { escalarDanoPelaVida, getVidaMaxExibidaAlvo, getFatorVida, getPontosVidaTotal } from '../../core/danoProporcional';
 import { resolverAlvoCombate, reduzirDanoNoAlvo, ehAlvoPersonagem, montarAlvoPersonagem } from '../../core/alvoCombate';
 import { podeAplicarDanoNoAlvo, podeAplicarDanoEmArea } from '../../services/ajustePoderReacao';
+import { temDefesaPendente } from '../../services/escolhaDefesa';
 import { aplicarOpcoesNasHabilidades, energiaDaArmaNoGolpe } from '../../core/opcoesGolpe';
 import { registrarAtaqueNoTurno } from '../../core/ataquesNoTurno';
 import { ultimoAcertoTs } from '../../core/deflexao';
@@ -33,12 +34,22 @@ import { armaVirtualDaArmaEspiritual } from '../../core/armaEspiritualDano';
 import { getNivelDominio } from '../../core/dominios';
 import { classificarAtaque, energiasDoGolpe } from '../../core/identificacao';
 import { montarNarrativa } from '../../core/descricaoAtaque';
-import { calcularFaixasCritico, classificarCritico, maiorDadoDaRolagem } from '../../core/critico';
+import { calcularFaixasCritico, classificarCritico, maiorDadoDaRolagem, explicarCritico } from '../../core/critico';
+import { escaparHtml } from '../../core/escaparHtml';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
 import { dispararEventoMeu } from '../../services/gatilhosEventos';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { coletarAoAcertar, aplicarAoAcertarNoRascunho, aplicarRoubadoNoRascunho } from '../../core/aoAcertar';
-import { valoresDeEfeitos, menorValorDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
+import { valoresDeEfeitos, menorValorDeEfeitos, montarContextoDeCombate, fontesDoEfeito } from '../../core/efeitosCondicionais';
+
+const AVISO_DEFESA_PENDENTE = '🛡️ Aguardando a escolha de defesa (Esquiva ou Bloqueio) do alvo. Role o Dano depois do resultado do Acerto.';
+
+// A defesa que o alvo escolheu no Acerto vale também para as condições 'alvo_defende_com' do Dano.
+function comDefesaEscolhida(alvo, acerto) {
+    if (!alvo) return null;
+    const item = acerto && Array.isArray(acerto.alvosArea) ? acerto.alvosArea.find(a => a && a.nome === alvo.nome) : null;
+    return item && item.tipoDefesa ? { ...alvo, tipoDefesa: item.tipoDefesa } : alvo;
+}
 
 const AtaqueFormContext = createContext(null);
 
@@ -255,7 +266,11 @@ export function AtaqueFormProvider({ children }) {
 
     // 💥 Crítico e Crítico Fatal (core/critico.js): faixas da ficha abaixadas pelos efeitos MARGEM_CRITICO / MARGEM_CRITICO_FATAL (o menor N
     // vale) e Crítico automático por efeito (ex.: contra alvo Surpreso, com a condição do efeito checada no alvo escolhido).
-    const contextoCritico = useMemo(() => montarContextoDeCombate(minhaFicha, alvoAtaque, meuNome), [minhaFicha, alvoAtaque, meuNome]);
+    // A defesa que o alvo escolheu no último Acerto vale para as condições 'alvo_defende_com' do Crítico.
+    const contextoCritico = useMemo(() => {
+        const acerto = [...feedCombate].reverse().find(x => x && x.nome === nomeNoFeed && x.tipo === 'acerto');
+        return montarContextoDeCombate(minhaFicha, comDefesaEscolhida(alvoAtaque, acerto), meuNome);
+    }, [minhaFicha, alvoAtaque, meuNome, feedCombate, nomeNoFeed]);
     const faixasCritico = useMemo(() => calcularFaixasCritico(
         { normalMin: critNormalMin, normalMax: critNormalMax, fatalMin: critFatalMin, fatalMax: critFatalMax },
         menorValorDeEfeitos(minhaFicha, 'margem_critico', contextoCritico),
@@ -365,6 +380,8 @@ export function AtaqueFormProvider({ children }) {
     const rolarDanoCustomizado = useCallback((formulaOverride, letalidadeOverride, energiaTipoOverride, energiaCustoOverride) => {
         // 🛡️ Regra de PvP (core/alvoCombate.js): jogador x jogador só em combate.
         if (alvoAtaque && alvoAtaque.bloqueado) { alert(alvoAtaque.bloqueado); return; }
+        // 🛡️ Acerto ainda esperando a escolha de defesa: o Dano espera todos os alvos.
+        if (temDefesaPendente(nomeNoFeed)) { alert(AVISO_DEFESA_PENDENTE); return; }
         // ⚡ Alvo ajustando o Poder (Reação): o Dano espera a confirmação dele.
         if (!podeAplicarDanoNoAlvo(alvoAtaque, { souMestre })) return;
         const formAtiva = formulaOverride !== undefined ? formulaOverride : customFormula;
@@ -586,6 +603,8 @@ export function AtaqueFormProvider({ children }) {
         const hpDe = (id, d) => { const atual = Number(d && d.hpAtual) || 0; return rastroHp[id] !== undefined ? Math.min(atual, rastroHp[id]) : atual; };
         // 🛡️ Regra de PvP (core/alvoCombate.js): jogador x jogador só em combate.
         if (alvoAtaque && alvoAtaque.bloqueado) { alert(alvoAtaque.bloqueado); return false; }
+        // 🛡️ Acerto ainda esperando a escolha de defesa: o Dano espera todos os alvos.
+        if (!ehReuso && temDefesaPendente(nomeNoFeed)) { alert(AVISO_DEFESA_PENDENTE); return false; }
         // ⚡ Alvo(s) ajustando o Poder (Reação): o Dano espera a confirmação. Em área confere cada atingido; senão, só o alvo escolhido.
         const acertoDoGolpe = [...(ehReuso ? (estadoAgora.feedCombate || []) : feedCombate)].reverse().find(f => f && f.nome === nomeNoFeed && f.tipo === 'acerto');
         if (acertoDoGolpe && Array.isArray(acertoDoGolpe.alvosArea) && acertoDoGolpe.alvosArea.length > 0) {
@@ -657,9 +676,19 @@ export function AtaqueFormProvider({ children }) {
         // Reuso: cada golpe extra é rolado como golpe normal (o crítico forçado/automático vale só para o 1º golpe).
         const isCriticoNormal = !ehReuso && (forcarCritNormal || autoCritNormal || criticoPorEfeito.normal); const isCriticoFatal = !ehReuso && (forcarCritFatal || autoCritFatal || criticoPorEfeito.fatal);
 
-        const result = calcularDano({ minhaFicha: ehReuso ? minhaFicha : fichaComReducaoDeCusto(minhaFicha), configArma, configHabilidades: todasHabilidades, itensEquipados: (minhaFicha.inventario || []).filter(i => i.equipado), isCriticoNormal, isCriticoFatal, alvo: alvoAtaque || null });
+        const result = calcularDano({ minhaFicha: ehReuso ? minhaFicha : fichaComReducaoDeCusto(minhaFicha), configArma, configHabilidades: todasHabilidades, itensEquipados: (minhaFicha.inventario || []).filter(i => i.equipado), isCriticoNormal, isCriticoFatal, alvo: comDefesaEscolhida(alvoAtaque, acertoDoGolpe) });
 
         if (result.erro) { alert(result.erro); return false; }
+        // 🔎 Mostra no cálculo por que o golpe saiu Crítico (faixa, efeito que a baixou, automático ou forçado).
+        if ((isCriticoNormal || isCriticoFatal) && result.detalheConta) {
+            const fatal = isCriticoFatal;
+            const forcado = fatal ? forcarCritFatal : forcarCritNormal;
+            const automatico = !(fatal ? autoCritFatal : autoCritNormal) && (fatal ? criticoPorEfeito.fatal : criticoPorEfeito.normal);
+            const atributo = automatico ? (fatal ? 'critico_fatal_automatico' : 'critico_automatico') : (fatal ? 'margem_critico_fatal' : 'margem_critico');
+            const natural = Number(acertoDoGolpe && acertoDoGolpe.dadoNatural) || maiorDadoDaRolagem(acertoDoGolpe && acertoDoGolpe.rolagem);
+            const frase = explicarCritico({ fatal, dado: natural, faixas: faixasCritico, faixasDaFicha: calcularFaixasCritico({ normalMin: critNormalMin, normalMax: critNormalMax, fatalMin: critFatalMin, fatalMax: critFatalMax }), fontes: fontesDoEfeito(minhaFicha, atributo, contextoCritico), forcado, automatico });
+            if (frase) result.detalheConta += `<div style="margin-top:6px;color:#ffcc00;font-size:0.85em;">🔎 ${escaparHtml(frase)}</div>`;
+        }
         // ⚙️ Sem débito (opção do atalho do Mapa): nenhuma energia sai da ficha neste golpe.
         if (opcoes && opcoes.debitar === false && result.drenos) {
             result.drenos = [];

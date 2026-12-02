@@ -319,6 +319,20 @@ export function valoresDeEfeitos(ficha, atributo, { contexto = {}, rolagem = nul
         .map(e => parseFloat(e.valor) || 0);
 }
 
+// Nomes dos Poderes/Passivas/Itens da ficha cujos efeitos de `atributo` (valor > 0) valem no contexto: serve para EXPLICAR um resultado.
+export function fontesDoEfeito(ficha, atributo, contexto = {}) {
+    if (!ficha) return [];
+    const nomes = [];
+    ['poderes', 'passivas', 'inventario'].forEach((lista) => {
+        (ficha[lista] || []).forEach((entidade) => {
+            if (!entidade) return;
+            const vale = coletarEfeitos({ contadores: ficha.contadores, [lista]: [entidade] }).some(e => e.atributo === atributo && e.propriedade === 'base' && parseFloat(e.valor) > 0 && passaQuando(e, contexto));
+            if (vale) nomes.push(String(entidade.nome || 'sem nome'));
+        });
+    });
+    return [...new Set(nomes)];
+}
+
 // Soma dos efeitos BASE de um atributo (acerto, evasiva, resistencia, iniciativa...) que passam na condição.
 export function somarEfeitosBase(ficha, atributo, contexto = {}) {
     return valoresDeEfeitos(ficha, atributo, { contexto }).reduce((s, v) => s + v, 0);

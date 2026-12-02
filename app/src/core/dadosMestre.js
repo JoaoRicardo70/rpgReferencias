@@ -72,6 +72,6 @@ export function ocultarValorDoAcerto(entrada) {
     const copia = { ...entrada };
     CAMPOS_VALOR_DO_ACERTO.forEach(k => { delete copia[k]; });
     // A marca "acerto automático" de cada alvo (core/disputaPoder.js > marcaNaturalAcerto) também entregaria o efeito: sai junto; acertou/errou fica.
-    if (Array.isArray(copia.alvosArea)) copia.alvosArea = copia.alvosArea.map(a => { if (!a || !a.automatico) return a; const { automatico, ...resto } = a; return resto; });
+    if (Array.isArray(copia.alvosArea)) copia.alvosArea = copia.alvosArea.map(a => { if (!a || (!a.automatico && !a.proibicao)) return a; const { automatico, proibicao, ...resto } = a; return resto; });
     return copia;
 }

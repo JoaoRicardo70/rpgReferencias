@@ -53,6 +53,8 @@ import SeloEquipe from '../shared/SeloEquipe';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import ParticulasDado from './ParticulasDado';
 import { simularLancamento, quadroEm, velocidadeDoGesto } from '../../core/fisicaDado';
+import { calcularFaixasCritico, classificarCritico } from '../../core/critico';
+import { menorValorDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
 import { CanvasTexture as THREE_CanvasTexture, Euler as THREE_Euler, IcosahedronGeometry as THREE_IcosahedronGeometry, Matrix4 as THREE_Matrix4, Quaternion as THREE_Quaternion, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace, Vector3 as THREE_Vector3 } from 'three';
 
 // ============================================================================
@@ -1632,11 +1634,18 @@ export function MapaHologramaAcao() {
             }
         }
         const acCfg = fichaBase?.ataqueConfig || minhaFicha?.ataqueConfig || {};
-        const cNMin = acCfg.criticoNormalMin || 16, cNMax = acCfg.criticoNormalMax || 18;
-        const cFMin = acCfg.criticoFatalMin || 19, cFMax = acCfg.criticoFatalMax || 20;
+        // As mesmas faixas do Dano: as da ficha, baixadas pelos efeitos de margem de crítico (core/critico.js).
+        const fichaDoCrit = fichaBase || minhaFicha;
+        const ctxCrit = montarContextoDeCombate(fichaDoCrit);
+        const faixas = calcularFaixasCritico(
+            { normalMin: acCfg.criticoNormalMin, normalMax: acCfg.criticoNormalMax, fatalMin: acCfg.criticoFatalMin, fatalMax: acCfg.criticoFatalMax },
+            menorValorDeEfeitos(fichaDoCrit, 'margem_critico', ctxCrit),
+            menorValorDeEfeitos(fichaDoCrit, 'margem_critico_fatal', ctxCrit)
+        );
+        const crit = classificarCritico(maxDado, faixas);
         
-        if (maxDado >= cFMin && maxDado <= cFMax) isCritFatal = true;
-        else if (maxDado >= cNMin && maxDado <= cNMax) isCritNormal = true;
+        if (crit === 'fatal') isCritFatal = true;
+        else if (crit === 'normal') isCritNormal = true;
         else if (maxDado === 1) isFalha = true;
 
         if (acaoExibir.tipo === 'dano') {

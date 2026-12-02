@@ -16,6 +16,7 @@ import DockComunicacao from './components/comunicacao/DockComunicacao';
 import AvisosAcao from './components/combate/AvisosAcao';
 import { ConfirmarExcecaoRacaHost } from './components/shared/ConfirmarExcecaoRaca';
 import ReacaoPrompt from './components/combate/ReacaoPrompt';
+import DefesaEscolhaBarra from './components/combate/DefesaEscolhaBarra';
 import ComboPrompt from './components/combos/ComboPrompt';
 import { AvisosDoAtor } from './components/combate/AvisosDoAtor';
 import IdentificacaoAtaque from './components/combate/IdentificacaoAtaque';
@@ -135,6 +136,7 @@ function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
                     {/* 🎭 Reação e Combo seguem a ficha do NPC em que o Mestre está atuando ("Atuar como") */}
                     <AvisosDoAtor>
                         <ReacaoPrompt />
+                        <DefesaEscolhaBarra />
                         <ComboPrompt />
                     </AvisosDoAtor>
                     <IdentificacaoAtaque />
