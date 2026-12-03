@@ -427,7 +427,7 @@ describe('escopo', () => {
     const rel = (f) => path.relative(RAIZ, f).split(path.sep).join('/');
     // WHITELIST atual (relativa a app/src). Um novo consumidor deve ser revisado de forma explicita antes de entrar aqui.
     const PERMITIDOS = new Set([
-        'core/danoDados.js', 'core/formulaDano.js', 'core/engine.js', 'core/importadorIA.js', 'core/sextaFeiraCriacao.js', 'core/rascunhoPoder.js',
+        'core/danoDados.js', 'core/formulaDano.js', 'core/engine.js', 'core/importadorIA.js', 'core/sextaFeiraCriacao.js', 'core/rascunhoPoder.js', 'core/configGolpe.js',
     ]);
     it('N×atributo só vale no dano: statusFatores/fatoresDaFonte só nos arquivos permitidos', () => {
         varrer(RAIZ);

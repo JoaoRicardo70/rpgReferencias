@@ -4055,3 +4055,15 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .defesa-escolha-botoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .defesa-escolha-botoes .btn-neon { width: auto; margin: 0; padding: 8px 16px; }
 .defesa-escolha-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 0.9em; }
+
+/* ❤️ Sugerir HP (aba Mestre) */
+.sugerir-hp { padding: 14px; margin: 12px 0; }
+.sugerir-hp summary { cursor: pointer; font-weight: bold; color: #ff6b8a; }
+.sugerir-hp-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 12px 0; align-items: end; }
+.sugerir-hp-campo { display: flex; flex-direction: column; gap: 3px; font-size: 0.8em; color: #aaa; }
+.sugerir-hp-campo .input-neon { margin: 0; padding: 4px 6px; width: 100%; }
+.sugerir-hp-marca { display: flex; gap: 6px; align-items: center; font-size: 0.85em; color: #00ffcc; cursor: pointer; }
+.sugerir-hp .btn-neon { width: auto; margin: 0 8px 0 0; padding: 8px 16px; }
+.sugerir-hp-resultado { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); border: 1px solid #ff6b8a; }
+.sugerir-hp-valor { font-size: 1.5em; font-weight: bold; color: #ff6b8a; }
+.sugerir-hp-nota { font-size: 0.8em; color: #aaa; margin: 6px 0; }

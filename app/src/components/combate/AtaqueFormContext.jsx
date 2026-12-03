@@ -5,9 +5,9 @@ import { poderBloqueado } from '../../core/racas';
 import { getEfeitosDeClasse } from '../../core/attributes';
 import { getVitalMxDisplay, getVidaTotalMaxDisplay, danoExibidoParaBruto, FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
 import { calcularDano } from '../../core/engine';
+import { montarHabilidadesDoGolpe, temFatores } from '../../core/configGolpe';
 import { escalarEfeitosPorEstagio } from '../../core/estagios';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
-import { dadosLimitadosDaTecnica } from '../../core/limiteDados';
 import { tiposRastreadosDe, acoesEmFalta, gastarAcoes, avisosDoGasto } from '../../core/acoesTecnica';
 import { reacaoAguardandoDano, getReacaoDaTecnica } from '../../core/reacoes';
 import { montarAtaqueSalvo, resolverAtaqueSalvo, VERSAO_ATAQUE_SALVO } from '../../core/ataquesSalvos';
@@ -53,8 +53,6 @@ function comDefesaEscolhida(alvo, acerto) {
 
 const AtaqueFormContext = createContext(null);
 
-// Habilidade com N x atributo (statusFatores): o 1x implícito de Força NÃO vale (só o que o jogador marcou de verdade).
-const temFatores = (p) => !!p && !!p.statusFatores && typeof p.statusFatores === 'object' && Object.keys(p.statusFatores).length > 0;
 
 export const STATS_LIST = [
     { value: 'forca', label: 'Forca' }, { value: 'destreza', label: 'Destreza' }, { value: 'inteligencia', label: 'Inteligencia' },
@@ -621,55 +619,12 @@ export function AtaqueFormProvider({ children }) {
         const skillCfg = opcoes ? aplicarOpcoesNasHabilidades(skillCfgBase, [...poderesDoGolpe, ...magiasDoGolpe], minhaFicha, opcoes) : skillCfgBase;
         const golpeVerdadeiro = resolverDanoVerdadeiroDoGolpe([...poderesDoGolpe, ...magiasDoGolpe], danoVerdadeiro);
 
-        const elementosInatos = [];
-        (minhaFicha.poderes || []).forEach(p => {
-            if (p.ativa && (p.vertente || '').toLowerCase().includes('elemental') && p.elemento) {
-                elementosInatos.push(p.elemento.toLowerCase().trim());
-            }
-        });
-        const h = minhaFicha.hierarquia || {};
-        if (h.poder && (h.poderVertente || '').toLowerCase().includes('elemental') && h.poderElemento) {
-            elementosInatos.push(h.poderElemento.toLowerCase().trim());
-        }
-        if (h.infinity && (h.infinityVertente || '').toLowerCase().includes('elemental') && h.infinityElemento) {
-            elementosInatos.push(h.infinityElemento.toLowerCase().trim());
-        }
-
         // 🔁 Reuso no modo chance: o dado `extra` entra SÓ neste golpe e SÓ no Poder dono da reutilização (core/reutilizacao.js).
         const dadosExtraDoPoder = (p) => {
             const base = Array.isArray(p.dadosExtra) ? p.dadosExtra : [];
             return ehReuso && reuso.dadoExtra && String(p.id) === String(reuso.fonteId) ? [...base, { qtd: reuso.dadoExtra.qtd, faces: reuso.dadoExtra.faces }] : base;
         };
-        const configHabilidades = poderesDoGolpe.map(p => ({
-            id: p.id, nome: p.nome, dadosQtd: p.dadosQtd || 0, dadosFaces: p.dadosFaces || 20, custoPercentual: p.custoPercentual || 0,
-            custoPercentualMax: p.custoPercentualMax, semComoPoder: !!p.semComoPoder,
-            comoPoder: !!skillCfg[p.id]?.comoPoder, percComoPoder: skillCfg[p.id]?.percComoPoder,
-            armaVinculada: p.armaVinculada || '', statusUsados: skillCfg[p.id]?.statusUsados || p.statusUsados || (temFatores(p) ? [] : ['forca']),
-            // 🎲 Fórmula de dano (core/danoDados.js): outros tipos de dado e N x atributo, só no dano.
-            ...(dadosExtraDoPoder(p).length > 0 ? { dadosExtra: dadosExtraDoPoder(p) } : {}),
-            ...(p.statusFatores && typeof p.statusFatores === 'object' && Object.keys(p.statusFatores).length > 0 ? { statusFatores: p.statusFatores } : {}),
-            energiaCombustao: skillCfg[p.id]?.energiaCombustao || p.energiaCombustao || 'mana', efeitos: escalarEfeitosPorEstagio(p.efeitos, p),
-            vertente: p.vertente || '', elemento: p.elemento || '' 
-        }));
-
-        const configMagias = magiasDoGolpe.map(m => {
-            const efs = [];
-            if (m.bonusTipo && m.bonusTipo !== 'nenhum') efs.push({ atributo: 'todos_status', propriedade: m.bonusTipo, valor: m.bonusValor });
-            const isInato = elementosInatos.includes((m.elemento || 'Neutro').toLowerCase().trim());
-            // 🎲 Limite de dados do nível do elemento (core/limiteDados.js): passou do limite, os dados excedentes não rolam.
-            const dadosM = dadosLimitadosDaTecnica(m, m.dadosExtraQtd, m.dadosExtraFaces || 20);
-            
-            return {
-                id: m.id, nome: m.nome, dadosQtd: dadosM.qtd, dadosFaces: dadosM.faces || 20, custoPercentual: m.custoValor || 0,
-                custoPercentualMax: m.custoValorMax, semComoPoder: !!m.semComoPoder,
-                comoPoder: !!skillCfg[m.id]?.comoPoder, percComoPoder: skillCfg[m.id]?.percComoPoder,
-                armaVinculada: '', statusUsados: skillCfg[m.id]?.statusUsados || m.statusUsados || ['inteligencia'],
-                energiaCombustao: skillCfg[m.id]?.energiaCombustao || m.energiaCombustao || 'mana', efeitos: efs,
-                vertente: isInato ? 'elemental' : 'magia', elemento: m.elemento || 'Neutro'
-            };
-        });
-
-        const todasHabilidades = configHabilidades.concat(configMagias);
+        const todasHabilidades = montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDoGolpe, magias: magiasDoGolpe, skillCfg, dadosExtraDoPoder });
         const configArma = salvoResolvido
             ? { statusUsados: salvoResolvido.armaStatusUsados, energiaCombustao: energiaDaArmaNoGolpe(salvoResolvido.armaEnergiaCombustao, opcoes), percEnergia: salvoResolvido.armaPercEnergia }
             : { statusUsados: armaStatusUsados, energiaCombustao: armaEnergiaCombustao, percEnergia: parseFloat(armaPercEnergia) || 0 };

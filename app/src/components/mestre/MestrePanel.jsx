@@ -8,6 +8,7 @@ import {
 } from './MestreSubComponents';
 import MestreControleTurno from './MestreControleTurno';
 import EquipesRelacoes from './EquipesRelacoes';
+import SugerirHpPainel from './SugerirHpPainel';
 import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
@@ -26,6 +27,7 @@ function MestreConteudoSeguro() {
                 <SecaoMestreAncora id="turnos"><MestreControleTurno /></SecaoMestreAncora>
                 {/* 🛡️ Equipes nomeadas, relações entre elas e quem está em qual lado */}
                 <EquipesRelacoes />
+                <SugerirHpPainel />
                 {/* ⏳ Quantas Ações cada um pode segurar (Hold Action) */}
                 <SecaoMestreAncora id="segurar"><MestreSegurarAcao /></SecaoMestreAncora>
             </>
