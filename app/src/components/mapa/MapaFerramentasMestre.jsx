@@ -4,6 +4,7 @@ import { useMapaForm } from './MapaFormContext';
 import { calcularDisputaPoder, getPoderDeEntidade, formatarPoderDisputa } from '../../core/disputaPoder';
 import { getPontosVidaTotal } from '../../core/danoProporcional';
 import { calcularDanoRapido } from '../../core/danoRapido';
+import { fatorVidaCombate } from '../../core/vidaCombate';
 import { iconeTipoPersonagem } from '../../core/tipoPersonagem';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { agruparNpcsPorFamilia, cenarioComTokensOcultos, posicoesLivres, getVidaMaxBrutaNpc, camposPosicaoNaCena, nomeDaCopia, fichaCopiaDeNpc } from '../../core/gavetaNpc';
@@ -305,6 +306,7 @@ function PreviaDanoRapido({ previa, nomeAlvo }) {
                 <div className="dano-previa-vida">
                     ❤️ Vida: {fmtNum(previa.vidaAntes)} → <strong>{fmtNum(previa.vidaDepois)}</strong> / {fmtNum(previa.vidaMax)}
                     {previa.absorvidoEscudo > 0 && <span> (🛡️ escudo absorve {fmtNum(previa.absorvidoEscudo)})</span>}
+                    {previa.fatorVida !== 1 && previa.naBarra > 0 && <span> (❤️‍🔥 Vida de Combate: {fmtNum(previa.naBarra)} na barra)</span>}
                     {previa.vidaDepois <= 0 && <span className="dano-previa-morto"> (💀 cai a 0)</span>}
                 </div>
             )}
@@ -366,7 +368,8 @@ export function MapaMestreDanoRapido() {
             alvo: alvoPrev, fichaDoAlvo, dano: valorDano, elemento: elementoDano || null,
             nivelDominioOverride: nivelDominioDano === '' ? null : nivelDominioDano,
             nivelDominioAtacante: nivelAtacanteDano === '' ? 0 : nivelAtacanteDano,
-            atacante: atacantePrev, danoDeDado: ehDado, verdadeiro: danoVerdadeiro, divisorMesa: divisorPoderMesa, pontosVida: getPontosVidaTotal(cenarioCtx)
+            atacante: atacantePrev, danoDeDado: ehDado, verdadeiro: danoVerdadeiro, divisorMesa: divisorPoderMesa, pontosVida: getPontosVidaTotal(cenarioCtx),
+            fatorVida: fatorVidaCombate(fichaDoAlvo, cenarioCtx)
         });
     }, [alvos, alvoId, atacanteId, valorDano, elementoDano, nivelDominioDano, nivelAtacanteDano, ehDado, danoVerdadeiro, divisorPoderMesa, minhaFichaCtx, meuNomeCtx, cenarioCtx]);
 

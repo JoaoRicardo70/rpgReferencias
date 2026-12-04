@@ -5,6 +5,7 @@
 import useStore from '../stores/useStore';
 import { aplicarDanoNaVida, novoEventoId, preverPerguntasDeDano } from '../core/danoVida';
 import { alvoDoGatilhoPorNome, usaCondicaoDeAlvo } from './alvoDoGatilho';
+import { fatorDaFicha } from './vidaCombate';
 
 export function cenaAtualDaMesa() {
     try {
@@ -21,7 +22,8 @@ export function aplicarDanoNaVidaDaFicha(ficha, danoExibido, ctx = {}) {
         const a = alvoDoGatilhoPorNome(ctx.atacante.nome);
         if (a) extra = { alvoDoEvento: a };
     }
-    return aplicarDanoNaVida(ficha, danoExibido, { cenaId: cenaAtualDaMesa(), ...ctx, ...extra });
+    // ❤️‍🔥 Vida de Combate: sem `fatorVida` explícito, vale o fator desta ficha na mesa atual (dado proporcional à Vida passa fatorVida: 1).
+    return aplicarDanoNaVida(ficha, danoExibido, { cenaId: cenaAtualDaMesa(), fatorVida: fatorDaFicha(ficha), ...ctx, ...extra });
 }
 
 // 🔔 Modo opcional com `perguntar` (core/gatilhos.js): ANTES de gravar o dano na minha ficha, pergunta ao dono (window.confirm: Sim/Não; cancelar = Não)
@@ -33,7 +35,7 @@ export function perguntarGatilhosDeDano(ficha, danoExibido, ctx = {}, confirmar)
     try {
         const perguntar = typeof confirmar === 'function' ? confirmar : (typeof window !== 'undefined' && typeof window.confirm === 'function' ? (t) => window.confirm(t) : () => true);
         for (let rodada = 0; rodada < 4; rodada++) {
-            const novas = preverPerguntasDeDano(ficha, danoExibido, { cenaId: cenaAtualDaMesa(), ...ctx, decisoes: { ...decisoes } }).filter(p => decisoes[p.chave] === undefined);
+            const novas = preverPerguntasDeDano(ficha, danoExibido, { cenaId: cenaAtualDaMesa(), fatorVida: fatorDaFicha(ficha), ...ctx, decisoes: { ...decisoes } }).filter(p => decisoes[p.chave] === undefined);
             if (novas.length === 0) break;
             novas.forEach((p) => { decisoes[p.chave] = perguntar(`Usar ${p.nome}${p.fonte ? ` (${p.fonte})` : ''}?
 

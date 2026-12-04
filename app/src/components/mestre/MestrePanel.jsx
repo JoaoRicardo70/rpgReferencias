@@ -9,6 +9,7 @@ import {
 import MestreControleTurno from './MestreControleTurno';
 import EquipesRelacoes from './EquipesRelacoes';
 import SugerirHpPainel from './SugerirHpPainel';
+import VidaCombatePainel from './VidaCombatePainel';
 import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
@@ -27,6 +28,8 @@ function MestreConteudoSeguro() {
                 <SecaoMestreAncora id="turnos"><MestreControleTurno /></SecaoMestreAncora>
                 {/* 🛡️ Equipes nomeadas, relações entre elas e quem está em qual lado */}
                 <EquipesRelacoes />
+                {/* ❤️‍🔥 Régua que iguala a resistência dos personagens sem mexer na Vida nem no Poder */}
+                <VidaCombatePainel />
                 <SugerirHpPainel />
                 {/* ⏳ Quantas Ações cada um pode segurar (Hold Action) */}
                 <SecaoMestreAncora id="segurar"><MestreSegurarAcao /></SecaoMestreAncora>

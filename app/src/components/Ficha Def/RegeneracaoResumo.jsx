@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { useFichaAtiva } from './FichaAlvoContext';
 import { detalharRegeneracao } from '../../core/regeneracaoFontes';
+import useStore from '../../stores/useStore';
+import { fatorVidaCombate } from '../../core/vidaCombate';
 
 const ROTULOS = { vida: 'Vida', mana: 'Mana', aura: 'Aura', chakra: 'Chakra', corpo: 'Corpo' };
 const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('pt-BR');
@@ -8,7 +10,8 @@ const fmt = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('pt
 // 💖 Regeneração total por turno de cada vital, com o que aumenta (+) e o que diminui (−).
 export default function RegeneracaoResumo() {
     const { ficha } = useFichaAtiva();
-    const detalhe = useMemo(() => (ficha ? detalharRegeneracao(ficha) : null), [ficha]);
+    const cenario = useStore(s => s.cenario);
+    const detalhe = useMemo(() => (ficha ? detalharRegeneracao(ficha, { fatorVida: fatorVidaCombate(ficha, cenario) }) : null), [ficha, cenario]);
     if (!detalhe) return null;
     const chaves = Object.keys(detalhe);
 

@@ -44,6 +44,8 @@ import { resolverAtorCombate } from '../../core/atorCombate';
 import { getPosicaoEntidade, getAlcanceMaximo, verificarAlvoNoAlcance } from '../../core/alcance';
 import { aplicarDanoEmPersonagem } from '../../services/danoAlvo';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, cenaAtualDaMesa, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
+import { paraBarra, paraPontos, vidaMaxEmPontos, textoNaBarra } from '../../core/vidaCombate';
+import { fatorDaFicha } from '../../services/vidaCombate';
 import { passarTurnoDaImunidadeTotal, camposDeGatilhosAlterados, camposParaGravar, dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from '../../core/ataquesNoTurno';
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
@@ -184,11 +186,13 @@ function aplicarCuraPassivaDaVida(ficha) {
     const maxBruto = getVidaMaxBrutaNpc(ficha);
     const atual = Number(ficha.vida.atual);
     if (!(maxBruto > 0) || !Number.isFinite(atual)) return '';
-    const r = curaPassivaDoTurno(ficha, { vidaMaxExibida: maxBruto / FATOR_EXIBICAO_VITAIS });
+    // ❤️‍🔥 Vida de Combate: a cura é contada em pontos de golpe e entra na barra pelo fator (a parte em % continua a mesma fração).
+    const fatorVida = fatorDaFicha(ficha);
+    const r = curaPassivaDoTurno(ficha, { vidaMaxExibida: vidaMaxEmPontos(maxBruto / FATOR_EXIBICAO_VITAIS, fatorVida) });
     if (r.total <= 0) return '';
     const total = Math.floor(r.total * calcularEficaciaCura(ficha));
     if (total <= 0) return '';
-    ficha.vida.atual = Math.max(atual, Math.min(maxBruto, atual + danoExibidoParaBruto(total)));
+    ficha.vida.atual = Math.max(atual, Math.min(maxBruto, atual + danoExibidoParaBruto(paraBarra(total, fatorVida))));
     return r.partes.map(p => p.nome).join(', ') + ': +' + total.toLocaleString('pt-BR');
 }
 
@@ -592,6 +596,8 @@ export function MapaFormProvider({ children }) {
         if(!window.confirm("Tem certeza que deseja apagar esta cena?")) return;
         const novoCenario = JSON.parse(JSON.stringify(cenario));
         delete novoCenario.lista[id];
+        // Um combate esquecido numa cena apagada manteria a Vida de Combate ('só com combate') ligada sem ter como encerrar.
+        if (novoCenario.combates) delete novoCenario.combates[id];
         if(novoCenario.ativa === id) novoCenario.ativa = 'default';
         salvarCenarioCompleto(novoCenario);
         if(cenaVisualizadaId === id) setCenaVisualizadaId(null);
@@ -786,9 +792,10 @@ export function MapaFormProvider({ children }) {
     // 🎲 Zona que nasceu de um golpe de dado (zona.danoDeDados): o dano vira proporcional à Vida máxima
     // do alvo ANTES da Disputa de Poder (core/danoProporcional.js). Zona criada à mão pelo Mestre
     // (sem a marca) continua com o dano exato que ele digitou.
-    const aplicarDisputaDaZona = useCallback((din, poderAlvo, vidaAlvo, proporcional) => {
+    const aplicarDisputaDaZona = useCallback((din, poderAlvo, vidaAlvo, proporcional, fichaAlvo) => {
         const disputa = calcularDisputaPoder(din.poderConjurador, poderAlvo);
-        const base = proporcional ? escalarDanoPelaVida(din.dano, vidaAlvo, getPontosVidaTotal(useStore.getState().cenario)) : din.dano;
+        // ❤️‍🔥 Dado proporcional à Vida vira pontos de golpe aqui; a barra recebe a mesma fração pelo caminho normal.
+        const base = proporcional ? paraPontos(escalarDanoPelaVida(din.dano, vidaAlvo, getPontosVidaTotal(useStore.getState().cenario)), fatorDaFicha(fichaAlvo)) : din.dano;
         return { dano: aplicarDisputaAoDano(base, disputa), disputa, escalado: !!proporcional };
     }, []);
 
@@ -816,20 +823,21 @@ export function MapaFormProvider({ children }) {
             
             if (Math.max(dX, dY, dZ) <= zona.raio) {
                 if (nome === meuNome) {
-                    const { dano, disputa, escalado } = aplicarDisputaDaZona(din, getPoderParaDisputa(minhaFicha, useStore.getState().divisorPoderMesa), getVidaMaxExibidaFicha(minhaFicha), zona.danoDeDados);
+                    const { dano, disputa, escalado } = aplicarDisputaDaZona(din, getPoderParaDisputa(minhaFicha, useStore.getState().divisorPoderMesa), getVidaMaxExibidaFicha(minhaFicha), zona.danoDeDados, minhaFicha);
                     if (disputa.ativa || escalado) houveDisputa = true;
                     hitLog.push(nome);
                     if (disputa.ativa || escalado) hitLogMestre.push(`${nome}: ${dano.toLocaleString('pt-BR')}`);
                     let textoEscudoZona = ''; let textoGatilhosZona = '';
-                    const decisoesZona = perguntarGatilhosDeDano(useStore.getState().minhaFicha, dano, { nome, nomeEscudo: nome });
+                    const ctxZona = { nome, nomeEscudo: nome };
+                    const decisoesZona = perguntarGatilhosDeDano(useStore.getState().minhaFicha, dano, ctxZona);
                     const escolhaDoDono = criarEscolhaDoDono();
-                    updateFicha(f => { if (f.vida) { const r = aplicarDanoNaVidaDaFicha(f, dano, { nome, nomeEscudo: nome, decisoes: decisoesZona, escolher: escolhaDoDono }); textoEscudoZona = r.textoEscudo; textoGatilhosZona = textoDosGatilhos(r); } });
+                    updateFicha(f => { if (f.vida) { const r = aplicarDanoNaVidaDaFicha(f, dano, { ...ctxZona, decisoes: decisoesZona, escolher: escolhaDoDono }); textoEscudoZona = r.textoEscudo; textoGatilhosZona = textoDosGatilhos(r); } });
                     salvarFichaSilencioso();
                     if (textoEscudoZona) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🛡️ ${textoEscudoZona}` });
                     if (textoGatilhosZona) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: textoGatilhosZona });
                 } else if (fichaOutro && fichaOutro.vida) {
                     const divisorZona = useStore.getState().divisorPoderMesa;
-                    const { dano, disputa, escalado } = aplicarDisputaDaZona(din, getPoderParaDisputa(fichaOutro, divisorZona), getVidaMaxExibidaFicha(fichaOutro), zona.danoDeDados);
+                    const { dano, disputa, escalado } = aplicarDisputaDaZona(din, getPoderParaDisputa(fichaOutro, divisorZona), getVidaMaxExibidaFicha(fichaOutro), zona.danoDeDados, fichaOutro);
                     if (disputa.ativa || escalado) houveDisputa = true;
                     hitLog.push(nome);
                     if (disputa.ativa || escalado) hitLogMestre.push(`${nome}: ${dano.toLocaleString('pt-BR')}`);
@@ -887,7 +895,7 @@ export function MapaFormProvider({ children }) {
                 const din = getDanoDinamicoZona(zona);
                 const poderAlvo = entidadeNome === meuNome ? getPoderParaDisputa(useStore.getState().minhaFicha, useStore.getState().divisorPoderMesa) : null;
                 const vidaAlvoZona = entidadeNome === meuNome ? getVidaMaxExibidaFicha(useStore.getState().minhaFicha) : null;
-                const { dano: danoAtual, disputa, escalado } = aplicarDisputaDaZona(din, poderAlvo, vidaAlvoZona, zona.danoDeDados);
+                const { dano: danoAtual, disputa, escalado } = aplicarDisputaDaZona(din, poderAlvo, vidaAlvoZona, zona.danoDeDados, entidadeNome === meuNome ? useStore.getState().minhaFicha : null);
                 const letalAtual = din.letalidade;
                 const letalStr = letalAtual > 0 ? ` (+${letalAtual} Letalidade)` : '';
                 const textoDisputa = disputa.ativa ? ` | ${descreverDisputa(disputa)}` : '';
@@ -896,9 +904,10 @@ export function MapaFormProvider({ children }) {
 
                 if (entidadeNome === meuNome) {
                     let textoEscudoPisar = ''; let textoGatilhosPisar = '';
-                    const decisoesPisar = perguntarGatilhosDeDano(useStore.getState().minhaFicha, danoAtual, { nome: entidadeNome, nomeEscudo: entidadeNome });
+                    const ctxPisar = { nome: entidadeNome, nomeEscudo: entidadeNome };
+                    const decisoesPisar = perguntarGatilhosDeDano(useStore.getState().minhaFicha, danoAtual, ctxPisar);
                     const escolhaDoDono = criarEscolhaDoDono();
-                    updateFicha(f => { if (f.vida) { const r = aplicarDanoNaVidaDaFicha(f, danoAtual, { nome: entidadeNome, nomeEscudo: entidadeNome, decisoes: decisoesPisar, escolher: escolhaDoDono }); textoEscudoPisar = r.textoEscudo; textoGatilhosPisar = textoDosGatilhos(r); } });
+                    updateFicha(f => { if (f.vida) { const r = aplicarDanoNaVidaDaFicha(f, danoAtual, { ...ctxPisar, decisoes: decisoesPisar, escolher: escolhaDoDono }); textoEscudoPisar = r.textoEscudo; textoGatilhosPisar = textoDosGatilhos(r); } });
                     salvarFichaSilencioso();
                     if (textoEscudoPisar) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🛡️ ${textoEscudoPisar}` });
                     if (textoGatilhosPisar) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: textoGatilhosPisar });
@@ -1233,7 +1242,8 @@ export function MapaFormProvider({ children }) {
         // core/danoRapido.js, o MESMO que alimenta a prévia do Mestre.
         const calculo = calcularDanoRapido({
             alvo, fichaDoAlvo, dano: valorDigitado, elemento, nivelDominioOverride, nivelDominioAtacante, atacante, danoDeDado, verdadeiro: danoVerdadeiro === true,
-            divisorMesa: useStore.getState().divisorPoderMesa, pontosVida: getPontosVidaTotal(useStore.getState().cenario)
+            divisorMesa: useStore.getState().divisorPoderMesa, pontosVida: getPontosVidaTotal(useStore.getState().cenario),
+            fatorVida: fatorDaFicha(fichaDoAlvo)
         });
         const { disputa, valorBruto, reduzido, valor, valorRaw, nivelOverride } = calculo;
         // valor/valorBruto estão na escala EXIBIDA; vida.atual/hpAtual são gravados na escala BRUTA
@@ -1246,7 +1256,7 @@ export function MapaFormProvider({ children }) {
             return;
         }
 
-        let textoEscudo = ''; let textoGatilhos = '';
+        let textoEscudo = ''; let textoGatilhos = ''; let textoBarra = '';
         if (alvo.nome === meuNome) {
             const decisoesRapido = perguntarGatilhosDeDano(useStore.getState().minhaFicha, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, golpe: GOLPE_DANO_RAPIDO });
             const escolhaDoDono = criarEscolhaDoDono();
@@ -1255,6 +1265,7 @@ export function MapaFormProvider({ children }) {
                 // 🔔 Ponto único de dano na Vida (core/danoVida.js): Imunidade total, escudo e gatilhos.
                 const r = aplicarDanoNaVidaDaFicha(f, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, decisoes: decisoesRapido, escolher: escolhaDoDono, golpe: GOLPE_DANO_RAPIDO, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) }); // 💥 Zenkai: dano em si mesmo não conta
                 textoEscudo = r.textoEscudo; textoGatilhos = textoDosGatilhos(r);
+                textoBarra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
                 if (!f.combate) f.combate = {};
                 f.combate.ultimoElementoRecebido = elemento || null;
                 f.combate.ultimoElementoRecebidoNivel = nivelOverride;
@@ -1265,6 +1276,7 @@ export function MapaFormProvider({ children }) {
             // 🛡️ Escudos e Vida temporária do alvo absorvem antes (services/danoAlvo.js).
             const r = aplicarDanoEmPersonagem(alvo.nome, alvo.ficha, valor, valorRaw, { elemento, nivelOverride, golpe: GOLPE_DANO_RAPIDO, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) });
             textoEscudo = r.texto;
+            textoBarra = r.anulado ? '' : textoNaBarra(r.sobra, r.naBarra);
             if (r.textos.length > 0) textoGatilhos = `🔔 ${r.textos.join(' · ')}`;
         }
 
@@ -1274,8 +1286,9 @@ export function MapaFormProvider({ children }) {
         // Com Disputa de Poder o número que chegou no alvo (e o digitado) é só do Mestre.
         enviarParaFeed({
             tipo: 'sistema', nome: 'SISTEMA',
-            texto: (houveDisputaRapida ? `⚔️ O Mestre aplicou dano em ${alvo.nome}${deQuem}!` : `⚔️ O Mestre aplicou ${valor} de dano em ${alvo.nome}${deQuem}!${textoReducao}`) + (textoEscudo ? ` 🛡️ ${textoEscudo}` : '') + (textoGatilhos ? ` ${textoGatilhos}` : ''),
-            ...(houveDisputaRapida ? { textoMestre: `Aplicado: ${valor} (digitado ${valorDigitado})${textoReducao}${disputa && disputa.ativa ? ` | ${descreverDisputa(disputa)}` : ''}` } : {}),
+            texto: (houveDisputaRapida ? `⚔️ O Mestre aplicou dano em ${alvo.nome}${deQuem}!` : `⚔️ O Mestre aplicou ${valor} de dano em ${alvo.nome}${deQuem}!${textoReducao}`) + (textoEscudo ? ` 🛡️ ${textoEscudo}` : '') + (textoGatilhos ? ` ${textoGatilhos}` : '') ,
+            // O número na barra revela a régua do alvo: só o Mestre lê.
+            ...(houveDisputaRapida ? { textoMestre: `Aplicado: ${valor} (digitado ${valorDigitado})${textoReducao}${disputa && disputa.ativa ? ` | ${descreverDisputa(disputa)}` : ''}${textoBarra ? ` | ${textoBarra}` : ''}` } : (textoBarra ? { textoMestre: textoBarra } : {})),
         });
     }, [isMestre, meuNome, updateFicha, minhaFicha]);
 

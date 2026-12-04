@@ -11,6 +11,7 @@ import { coletarGatilhos, avaliarGatilhos } from './gatilhos.js';
 import { aplicarAcoesNoRascunho, temImunidadeTotal, dispararEventoNaFicha } from './gatilhosAplicar.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { zenkaiLigado, registrarDanoZenkai } from './zenkai.js';
+import { paraBarra } from './vidaCombate.js';
 
 export { camposParaGravar } from './gatilhosAplicar.js';
 
@@ -44,6 +45,8 @@ export function preverPerguntasDeDano(ficha, danoExibido, ctx = {}) {
 export const novoEventoId = () => `ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 // aplicarDanoNaVida(ficha, danoExibido, ctx) -> { vidaAntes, vidaNova, restante, textoEscudo, textos, caminhos, imune, anulado }
+//   ctx.fatorVida (Vida de Combate, core/vidaCombate.js): quanto cada ponto do golpe (depois do escudo) tira da barra; ctx.danoRecebido: dano em
+//   pontos de golpe quando danoExibido já vem na escala da barra.
 //   danoExibido: dano na escala da tela (já depois de Reduções). ctx: { nome, nomeEscudo, semEscudo, jaAbsorvido, eventoId, cenaId, vidaMaxBruta }
 //   semEscudo: dano direto (aoDesligar); jaAbsorvido: o escudo já foi consumido antes (Ataque em outro jogador) e danoExibido é o que sobrou.
 //   profundidade/jaDisparados: cadeia de gatilhos (danoEmSi). golpe: { nivel } = dano de um GOLPE (Ataque/Defesa): depois do dano dispara o evento `atingido`.
@@ -73,7 +76,8 @@ export function aplicarDanoNaVida(ficha, danoExibido, ctx = {}) {
         if (abs.absorvido > 0) caminhos.add('escudos');
     }
     res.restante = restante;
-    const danoBruto = danoExibidoParaBruto(restante);
+    res.danoNaBarra = paraBarra(restante, ctx.fatorVida);
+    const danoBruto = danoExibidoParaBruto(res.danoNaBarra);
 
     const coletados = coletarGatilhos(ficha);
     if (coletados.length === 0) {
@@ -87,7 +91,7 @@ export function aplicarDanoNaVida(ficha, danoExibido, ctx = {}) {
     const cenaId = ctx.cenaId || 'default';
     const vidaMaxBruta = Number(ctx.vidaMaxBruta) > 0 ? Number(ctx.vidaMaxBruta) : getVidaMaxBrutaNpc(ficha);
     const profundidade = Number(ctx.profundidade) || 0;
-    const base = { eventoId, cenaId, vidaMaxBruta, profundidade, nome, rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, danoRecebido: dano };
+    const base = { eventoId, cenaId, vidaMaxBruta, profundidade, nome, rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, danoRecebido: ctx.danoRecebido ?? dano };
     const jaDisparados = Array.isArray(ctx.jaDisparados) ? [...ctx.jaDisparados] : [];
     const aplicar = (avaliacao) => {
         if (avaliacao.acoes.length === 0) return { anulado: false };
@@ -115,7 +119,7 @@ export function aplicarDanoNaVida(ficha, danoExibido, ctx = {}) {
     }
     // 🎯 Golpe que causou dano (God Mode já saiu antes): evento `atingido` de quem sofreu, com o nível do golpe.
     if (ctx.golpe && danoBruto > 0 && !anulado) {
-        const g = dispararEventoNaFicha(ficha, { tipo: 'atingido', nivel: ctx.golpe.nivel || 'normal' }, { cenaId, nome, eventoId: eventoId ? `${eventoId}:atingido` : undefined, profundidade, jaDisparados, rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, alvo: ctx.alvoDoEvento, danoRecebido: dano });
+        const g = dispararEventoNaFicha(ficha, { tipo: 'atingido', nivel: ctx.golpe.nivel || 'normal' }, { cenaId, nome, eventoId: eventoId ? `${eventoId}:atingido` : undefined, profundidade, jaDisparados, rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, alvo: ctx.alvoDoEvento, danoRecebido: ctx.danoRecebido ?? dano });
         g.textos.forEach(t => res.textos.push(t));
         g.caminhos.forEach(c => caminhos.add(c));
         (g.externos || []).forEach(e => { if (!res.externos) res.externos = []; res.externos.push(e); });

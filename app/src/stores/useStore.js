@@ -7,6 +7,22 @@ import { migrarEsteticaGrimorio } from '../core/grimorioEstetica.js';
 import { migrarHabilidadesDeRaca } from '../core/racas.js';
 import { lerModoNavegacao, salvarModoNavegacao, lerLarguraGaveta, CHAVE_LARGURA_GAVETA, ABA_HUB } from '../core/modoNavegacao.js';
 
+// Campos que carregarDadosFicha trata um a um (com padrão ou migração). Todo o resto fora de `fichaPadrao` é copiado como veio.
+const CAMPOS_COM_CARGA_PROPRIA = new Set(['donoDaFicha', 'ascensaoBase', 'iniciativa', 'proficienciaBase', 'proficiencias', 'proficienciaPorEnergia', 'divisores',
+    'statusPoolAlocado', 'combate', 'ataqueConfig', 'avatar', 'bio', 'afinidades', 'condicoes', 'duracaoEstados', 'estetica', 'labels', 'pv', 'pm',
+    'multiplicadorVida', 'multiplicadorMorte', 'multiplicadorForcaPrestigio', 'multiplicadorForcaAscensao', 'esteticaGrimorio', 'habilidades', 'formas',
+    'armaEspiritual', 'notas', 'posicao', 'inventario', 'poderes', 'ataquesElementais', 'passivas', 'seresSelados', 'hierarquia', 'cores', 'dominios', 'acoes']);
+
+// Campo que a carga copia como veio (fora da ficha padrão e sem tratamento próprio).
+const campoSemPadrao = (ch) => !Object.prototype.hasOwnProperty.call(fichaPadrao, ch) && !CAMPOS_COM_CARGA_PROPRIA.has(ch);
+
+// 💾 Importar/restaurar uma ficha: os campos sem padrão que a ficha NOVA não traz continuam como estão na ATUAL (senão a carga os apagaria).
+export function preservarCamposSemPadrao(nova, atual) {
+    const saida = { ...nova };
+    Object.keys(atual || {}).forEach((ch) => { if (campoSemPadrao(ch) && saida[ch] === undefined && atual[ch] !== undefined) saida[ch] = JSON.parse(JSON.stringify(atual[ch])); });
+    return saida;
+}
+
 export const fichaPadrao = {
     donoDaFicha: "", 
     ascensaoBase: 1, poderes: [], inventario: [], ataquesElementais: [], passivas: [], seresSelados: [],
@@ -515,6 +531,12 @@ const useStore = create(
                     } else { state.minhaFicha[ch] = dados[ch]; }
                 }
             }
+
+            // 🧷 Campos que NÃO estão na ficha padrão (escudos, buffs, ganhos, raça, posições, Vida de Combate...) são copiados como vieram:
+            // se ficassem de fora, o próximo salvamento mandaria `null` e APAGARIA o campo no servidor. O que a ficha anterior tinha e esta
+            // não tem sai, para nada vazar de um personagem para outro.
+            Object.keys(state.minhaFicha).forEach((ch) => { if (campoSemPadrao(ch) && dados[ch] === undefined) delete state.minhaFicha[ch]; });
+            Object.keys(dados).forEach((ch) => { if (campoSemPadrao(ch) && dados[ch] !== undefined) state.minhaFicha[ch] = deepClone(dados[ch]); });
 
             if (!dados.statusPoolUnidadeV2 && dados.statusPoolGasto === undefined) {
                 const poolAntigo = parseFloat(dados.statusPool) || 0;

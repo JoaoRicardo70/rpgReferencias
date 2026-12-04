@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { calcularMaximoAcoes } from '../../core/acoes';
+import { vidaCombateValendo, participaDaVidaCombate } from '../../core/vidaCombate';
 import { contarAtaques, simularDanoMedio, sugerirVida, vidaMaximaExibida, LIMITE_ROUNDS } from '../../core/sugerirHp';
 import { salvarCamposPersonagem } from '../../services/firebase-sync';
 
@@ -83,6 +84,7 @@ export default function SugerirHpPainel() {
         <details className="glass-panel ativo sugerir-hp">
             <summary>❤️ Sugerir HP de um NPC / Boss</summary>
             <p className="sugerir-hp-nota">Usa as fichas como estão agora: ligue antes as Formas e Poderes que costumam estar ativos nos dois lados.</p>
+            {npc && vidaCombateValendo(cenario) && participaDaVidaCombate(npc) && <p className="sugerir-hp-nota" role="alert">⚠️ Este NPC está usando a Vida de Combate: a duração dele é ajustada no painel da Vida de Combate, e esta sugestão não considera a régua.</p>}
             <div className="sugerir-hp-grade">
                 <Campo rotulo="NPC / Boss">
                     <select className="input-neon" value={nomeNpc} onChange={e => escolherNpc(e.target.value)}>

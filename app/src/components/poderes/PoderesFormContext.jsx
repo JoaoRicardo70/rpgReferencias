@@ -14,6 +14,7 @@ import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
 import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao } from '../../core/custoPorTurno';
 import { normalizarRecarga, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
 import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
+import { fatorDaFicha } from '../../services/vidaCombate';
 import React, { createContext, useContext, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import useStore from '../../stores/useStore';
 import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
@@ -803,7 +804,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             rescalarVitaisProporcional(ficha, oldM);
             // 💥 Zenkai: a energia paga ao ativar entra no gasto (só com combate ativo, como o custo por turno).
             if (gastosAtivacao.length > 0 && Number(ficha.iniciativa) > 0) registrarGastoDeEnergia(ficha, { drenos: gastosAtivacao });
-            if (danoAoDesligar > 0 && !p.ativa) danoAplicado = aplicarDanoEmSiMesmo(ficha, danoAoDesligar, { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar });
+            if (danoAoDesligar > 0 && !p.ativa) danoAplicado = aplicarDanoEmSiMesmo(ficha, danoAoDesligar, { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar, fatorVida: fatorDaFicha(ficha) });
             // 🔔 Gatilhos poderLigou / poderDesligou (core/gatilhos.js).
             // Desligar por edição/exclusão (semAoDesligar) não é um desligar "de verdade": não dispara gatilhos.
             if (p.ativa || !(opcoes && opcoes.semAoDesligar)) {

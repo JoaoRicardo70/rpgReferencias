@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import useStore from '../../stores/useStore';
+import useStore, { preservarCamposSemPadrao } from '../../stores/useStore';
 import { salvarFirebaseImediato, remotoConfirmado } from '../../services/firebase-sync';
 import { listarBackups, lerBackup, backupAntesDeImportar } from '../../services/backup-ficha';
 import {
@@ -79,7 +79,7 @@ export default function BackupFichaPanel() {
                 adicionarAviso('Você trocou de personagem ou de mesa durante a operação, então NÃO substituí nada.', 'alerta');
                 return;
             }
-            const paraCarregar = JSON.parse(JSON.stringify(fichaNova));
+            const paraCarregar = preservarCamposSemPadrao(JSON.parse(JSON.stringify(fichaNova)), minhaFicha);
             // O dono da ficha é sempre o da ficha atual (um arquivo de outra conta não pode trocar o dono).
             if (minhaFicha && minhaFicha.donoDaFicha) paraCarregar.donoDaFicha = minhaFicha.donoDaFicha;
             carregarDadosFicha(paraCarregar);

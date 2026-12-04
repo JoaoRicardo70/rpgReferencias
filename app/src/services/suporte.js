@@ -13,6 +13,8 @@ import { danoExibidoParaBruto, getVitalMxDisplay } from '../core/vitals';
 import { descreverBuff } from '../core/combos';
 import { gastarAcoes, acoesEmFalta } from '../core/acoesTecnica';
 import { registrarGastoDeEnergia } from '../core/zenkaiMedicao';
+import { paraBarra, vidaMaxEmPontos } from '../core/vidaCombate';
+import { fatorDaFicha } from './vidaCombate';
 
 // Quem recebe o quê. `fichas` = { nome: ficha } de todos (inclui a minha). Devolve { erro } ou { receptores, custo }.
 export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora = Date.now(), rolar }) {
@@ -27,13 +29,16 @@ export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora 
         const ficha = fichas[nome];
         if (!ficha) return;
         const r = { nome, vidaNova: null, cura: null, buffsNovos: null, escudo: null, escudosNovos: null };
+        // ❤️‍🔥 Vida de Combate: cura e escudo são contados em pontos de golpe (a parte em % da Vida continua a mesma fração da barra).
+        const fatorVida = fatorDaFicha(ficha);
+        const vidaEmPontos = vidaMaxEmPontos(getVidaMaxExibidaFicha(ficha) || 0, fatorVida);
         if (s.cura) {
-            const cura = calcularCuraSuporte(s, { vidaMaxExibida: getVidaMaxExibidaFicha(ficha) || 0, eficacia: calcularEficaciaCura(ficha), rolar });
+            const cura = calcularCuraSuporte(s, { vidaMaxExibida: vidaEmPontos, eficacia: calcularEficaciaCura(ficha), rolar });
             const maxBruto = getVidaMaxBrutaNpc(ficha);
             const atual = Number(ficha.vida && ficha.vida.atual);
             if (Number.isFinite(atual) && maxBruto > 0) {
                 // Curar nunca baixa a Vida (ela pode estar acima do teto, por Forma ou buff que acabou).
-                r.vidaNova = Math.max(atual, Math.min(maxBruto, atual + danoExibidoParaBruto(cura.total)));
+                r.vidaNova = Math.max(atual, Math.min(maxBruto, atual + danoExibidoParaBruto(paraBarra(cura.total, fatorVida))));
                 r.cura = cura;
             }
         }
@@ -42,7 +47,7 @@ export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora 
         }
         if (s.escudo) {
             // 🛡️ Escudo/Vida temporária para o aliado (core/escudos.js): valor fixo + % da Vida máxima DELE. Mesmo id = renova (não soma); lista cheia = sem espaço.
-            const e = calcularEscudoSuporte(s, getVidaMaxExibidaFicha(ficha) || 0);
+            const e = calcularEscudoSuporte(s, vidaEmPontos);
             if (e.total > 0) {
                 const id = `esc_sup_${sanitizarNome(meuNome)}_${item.id}`;
                 const tmp = { escudos: Array.isArray(ficha.escudos) ? JSON.parse(JSON.stringify(ficha.escudos)) : undefined };

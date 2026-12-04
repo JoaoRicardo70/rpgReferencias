@@ -4067,3 +4067,21 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .sugerir-hp-resultado { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); border: 1px solid #ff6b8a; }
 .sugerir-hp-valor { font-size: 1.5em; font-weight: bold; color: #ff6b8a; }
 .sugerir-hp-nota { font-size: 0.8em; color: #aaa; margin: 6px 0; }
+
+/* ❤️‍🔥 Vida de Combate (aba Mestre) */
+.vida-combate { padding: 14px; margin: 12px 0; }
+.vida-combate summary { cursor: pointer; font-weight: bold; color: #ffcc00; }
+.vida-combate-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; align-items: end; }
+.vida-combate-campo { display: flex; flex-direction: column; gap: 3px; font-size: 0.8em; color: #aaa; }
+.vida-combate-campo .input-neon { margin: 0; padding: 4px 6px; width: 100%; }
+.vida-combate-marca { display: flex; gap: 6px; align-items: center; font-size: 0.85em; color: #00ffcc; cursor: pointer; margin: 8px 0; }
+.vida-combate-nota { font-size: 0.8em; color: #aaa; margin: 6px 0; }
+.vida-combate .btn-neon.vida-combate-botao { width: auto; margin: 0 0 0 10px; padding: 4px 10px; font-size: 0.95em; }
+.vida-combate-lista { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+.vida-combate-linha { display: grid; grid-template-columns: minmax(130px, 1.2fr) minmax(90px, 0.8fr) minmax(200px, 2fr) 130px 120px; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.4); border-left: 3px solid #ffcc00; }
+.vida-combate-linha--fora { border-left-color: #555; opacity: 0.75; }
+.vida-combate-linha .input-neon { margin: 0; padding: 3px 5px; width: 100%; }
+.vida-combate-linha .vida-combate-nota { margin: 0; }
+.vida-combate-nome { font-weight: bold; color: #fff; overflow-wrap: anywhere; }
+.vida-combate-ajuste { display: flex; gap: 4px; align-items: center; font-size: 0.8em; color: #aaa; }
+@media (max-width: 760px) { .vida-combate-linha { grid-template-columns: 1fr 1fr; } }

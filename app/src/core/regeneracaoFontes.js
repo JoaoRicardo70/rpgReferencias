@@ -11,6 +11,7 @@ import { getTetoExibidoComFator, FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { modificadoresDeEstados, stacksDe, nomeDoEstado, cortesDeCuraDosEstadosNovos } from './condicoes.js';
 import { curaPassivaDoTurno, curaEnergiasPassivaDoTurno } from './suporte.js';
 import { calcularEficaciaCura } from './engine.js';
+import { paraBarra, vidaMaxEmPontos } from './vidaCombate.js';
 
 export const VITAIS_DETALHE_REGEN = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
 const ENERGIAS = ['mana', 'aura', 'chakra', 'corpo'];
@@ -86,7 +87,8 @@ function coletarFontes(ficha, key) {
     return lista;
 }
 
-export function detalharRegeneracaoVital(ficha, key) {
+// `fatorVida` (Vida de Combate, core/vidaCombate.js): a cura passiva de valor fixo entra na barra por este fator.
+export function detalharRegeneracaoVital(ficha, key, { fatorVida = 1 } = {}) {
     const avisos = [];
     let teto = 0;
     try { teto = getTetoExibidoComFator(key, ficha); } catch (e) { /* ficha incompleta */ }
@@ -134,9 +136,9 @@ export function detalharRegeneracaoVital(ficha, key) {
     if (key === 'vida') {
         try {
             // Dados entram pela MÉDIA (o valor do turno é sorteado) e a Eficácia de Cura (estados, efetividade_cura) corta como na cura real do turno.
-            const c = curaPassivaDoTurno(ficha, { vidaMaxExibida: tetoExibido, rolar: (faces) => (faces + 1) / 2 });
+            const c = curaPassivaDoTurno(ficha, { vidaMaxExibida: vidaMaxEmPontos(tetoExibido, fatorVida), rolar: (faces) => (faces + 1) / 2 });
             const eficacia = calcularEficaciaCura(ficha);
-            curaPassiva = { total: Math.floor((c.total || 0) * eficacia), partes: c.partes || [], estimativa: true, eficacia };
+            curaPassiva = { total: Math.floor(paraBarra(Math.floor((c.total || 0) * eficacia), fatorVida)), partes: (c.partes || []).map(x => ({ ...x, valor: paraBarra(x.valor, fatorVida) })), estimativa: true, eficacia };
         } catch (e) { /* sem suporte passivo */ }
     } else if (ENERGIAS.includes(key)) {
         try {
@@ -167,8 +169,8 @@ export function detalharRegeneracaoVital(ficha, key) {
     };
 }
 
-export function detalharRegeneracao(ficha) {
+export function detalharRegeneracao(ficha, opcoes) {
     const out = {};
-    VITAIS_DETALHE_REGEN.forEach((k) => { out[k] = detalharRegeneracaoVital(ficha || {}, k); });
+    VITAIS_DETALHE_REGEN.forEach((k) => { out[k] = detalharRegeneracaoVital(ficha || {}, k, opcoes); });
     return out;
 }

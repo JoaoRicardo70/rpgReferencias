@@ -11,6 +11,7 @@ import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, eh
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto } from './vitals.js';
 import { absorverDano } from './escudos.js';
+import { paraBarra, paraPontos } from './vidaCombate.js';
 
 // Vida atual/máxima do alvo na escala EXIBIDA (a da barra de HP na tela): vida.atual e o teto de Vida da ficha.
 export function getVidaDoAlvoExibida(alvo, fichaDoAlvo) {
@@ -22,10 +23,10 @@ export function getVidaDoAlvoExibida(alvo, fichaDoAlvo) {
 }
 
 // Entrada: { alvo, fichaDoAlvo, dano, elemento, nivelDominioOverride, nivelDominioAtacante, atacante,
-//            danoDeDado, divisorMesa, pontosVida }
+//            danoDeDado, divisorMesa, pontosVida, fatorVida } (fatorVida: Vida de Combate do alvo)
 // `alvo` = { nome, ficha } (como na lista do Dano Rápido); `fichaDoAlvo` = a ficha mais
 // atual do alvo (a minha, se o alvo sou eu); `atacante` opcional, mesmo formato de `alvo`.
-export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, nivelDominioOverride = null, nivelDominioAtacante = 0, verdadeiro = false, atacante = null, danoDeDado = false, divisorMesa, pontosVida }) {
+export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, nivelDominioOverride = null, nivelDominioAtacante = 0, verdadeiro = false, atacante = null, danoDeDado = false, divisorMesa, pontosVida, fatorVida = 1 }) {
     const valorDigitado = Math.max(0, Math.floor(Number(dano)) || 0);
     if (!alvo) return null;
 
@@ -35,7 +36,7 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
         : null;
 
     const vidaMaxAlvoExibida = getVidaMaxExibidaFicha(fichaDoAlvo);
-    const baseDano = danoDeDado ? escalarDanoPelaVida(valorDigitado, vidaMaxAlvoExibida, pontosVida) : valorDigitado;
+    const baseDano = danoDeDado ? paraPontos(escalarDanoPelaVida(valorDigitado, vidaMaxAlvoExibida, pontosVida), fatorVida) : valorDigitado;
     const valorBruto = aplicarDisputaAoDano(baseDano, disputa);
 
     const nivelOverride = (nivelDominioOverride === '' || nivelDominioOverride === undefined || nivelDominioOverride === null) ? null : nivelDominioOverride;
@@ -57,7 +58,8 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     const vida = getVidaDoAlvoExibida(alvo, fichaDoAlvo);
     // 🛡️ Escudos/Vida temporária do alvo-personagem absorvem antes da Vida (core/escudos.js): a prévia bate com o resultado real.
     const absorvidoEscudo = anulado ? 0 : absorverDano(fichaDoAlvo, valor).absorvido;
-    const vidaDepois = vida.atual === null ? null : Math.max(0, vida.atual - (valor - absorvidoEscudo));
+    const naBarra = paraBarra(valor - absorvidoEscudo, fatorVida);
+    const vidaDepois = vida.atual === null ? null : Math.max(0, vida.atual - naBarra);
 
     return {
         valorDigitado, baseDano, valorBruto, disputa, nivelOverride, nivelAtacante,
@@ -65,6 +67,6 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
         verdadeiro: ehVerdadeiro,
         textoReducao: ehVerdadeiro ? ' (Dano Verdadeiro)' : (reduzido.detalhe.length > 0 ? ` (${descreverReducoes(reduzido)})` : ''),
         textoDisputa: disputa && disputa.ativa ? descreverDisputa(disputa) : '',
-        vidaAntes: vida.atual, vidaDepois, vidaMax: vida.max, absorvidoEscudo,
+        vidaAntes: vida.atual, vidaDepois, vidaMax: vida.max, absorvidoEscudo, naBarra, fatorVida,
     };
 }

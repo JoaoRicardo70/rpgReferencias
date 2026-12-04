@@ -125,7 +125,7 @@ function ganhoBruto(entrada, atual, max) {
 }
 
 // Aplica NO RASCUNHO da ficha (use dentro de updateFicha). Devolve as frases para o feed. Nada muda sem Vida/energia válida.
-export function aplicarAoAcertarNoRascunho(ficha, entradas, { critico = false } = {}) {
+export function aplicarAoAcertarNoRascunho(ficha, entradas, { critico = false, fatorVida = 1 } = {}) {
     const textos = [];
     if (!ficha) return textos;
     (Array.isArray(entradas) ? entradas : []).forEach((e) => {
@@ -136,7 +136,8 @@ export function aplicarAoAcertarNoRascunho(ficha, entradas, { critico = false } 
             const atual = Number(ficha.vida.atual) || 0;
             const max = getVidaMaxBrutaNpc(ficha);
             if (!(max > 0)) return;
-            const ganho = ganhoBruto(e, atual, max) * calcularEficaciaCura(ficha);
+            // ❤️‍🔥 Vida de Combate: a cura de valor FIXO é em pontos de golpe; a percentual já é fração da barra.
+            const ganho = ganhoBruto(e, atual, max) * (e.modo === 'fixo' && fatorVida > 0 ? fatorVida : 1) * calcularEficaciaCura(ficha);
             const novo = Math.max(atual, Math.min(max, atual + ganho));
             if (novo <= atual) return;
             ficha.vida.atual = novo;

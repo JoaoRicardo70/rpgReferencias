@@ -14,6 +14,8 @@ import { aplicarEstadoComDuracao } from '../../core/duracaoEstados';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { danoExibidoParaBruto } from '../../core/vitals';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, novoEventoId, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
+import { paraBarra, paraPontos, textoNaBarra } from '../../core/vidaCombate';
+import { fatorDaFicha } from '../../services/vidaCombate';
 import { aplicarExternosDeGatilhos } from '../../services/gatilhosEventos';
 import { temImunidadeTotal } from '../../core/gatilhosAplicar';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
@@ -238,7 +240,8 @@ export function DefesaFormProvider({ children }) {
 
         const { disputa, nomeAtacante } = disputaDefesa;
         const danoBase = danoDeDado
-            ? escalarDanoPelaVida(dano, getVidaMaxExibidaFicha(minhaFicha), getPontosVidaTotal(useStore.getState().cenario))
+            // ❤️‍🔥 O dado proporcional vira pontos de golpe (a barra recebe a mesma fração; escudos e gatilhos veem pontos).
+            ? paraPontos(escalarDanoPelaVida(dano, getVidaMaxExibidaFicha(minhaFicha), getPontosVidaTotal(useStore.getState().cenario)), fatorDaFicha(minhaFicha))
             : dano;
         const danoDisputa = aplicarDisputaAoDano(danoBase, disputa);
         // 🏹 O tipo do golpe (projétil/golpe) só vale se o atacante efetivo escolhido é o AUTOR do último golpe recebido; senão '' (a redução por tipo não vale).
@@ -272,7 +275,8 @@ export function DefesaFormProvider({ children }) {
                 aplicarNoAtacante = () => {
                     if (!alvoAtacante || calculo.danoNoAtacante <= 0) return;
                     const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { verdadeiro: danoVerdadeiro }).final;
-                    const gv = gravarVidaDoAlvo(idAtacante, alvoAtacante, Math.max(0, (Number(alvoAtacante.hpAtual) || 0) - danoExibidoParaBruto(final)), { elemento: elementoInc });
+                    const fatorVida = fatorDaFicha(alvoAtacante.ficha);
+                    const gv = gravarVidaDoAlvo(idAtacante, alvoAtacante, Math.max(0, (Number(alvoAtacante.hpAtual) || 0) - danoExibidoParaBruto(paraBarra(final, fatorVida))), { elemento: elementoInc, ...(fatorVida !== 1 && { pontos: final }) });
                     textosGatilhosAtacante = (gv && gv.textos) || [];
                 };
                 custoPago = custo;
@@ -290,6 +294,7 @@ export function DefesaFormProvider({ children }) {
         const nivelDoGolpe = golpeDoDano && ['normal', 'critico', 'fatal'].includes(golpeDoDano.golpeNivel) ? golpeDoDano.golpeNivel : (golpeDoDano && golpeDoDano.golpeCritico ? 'critico' : 'normal');
         let textoEscudo = '';
         let textoGatilhos = '';
+        let textoBarra = '';
         let externosDano = [];
         // 🔔 Quem me atacou (só personagem com ficha): habilita a ação "dano no atacante" dos gatilhos. Desconhecido = sem atacante.
         const escolhaDoGolpe = atacanteInc === ATACANTE_AUTO ? (ultimoGolpeRecebido ? `p:${ultimoGolpeRecebido.nome}` : ATACANTE_NENHUM) : atacanteInc;
@@ -319,6 +324,7 @@ export function DefesaFormProvider({ children }) {
                 // 🔔 Ponto único de dano na Vida (core/danoVida.js): Imunidade total, escudo, gatilhos de morte e de faixas de Vida.
                 const r = aplicarDanoNaVidaDaFicha(ficha, danoFinal, { ...ctxDano, decisoes: decisoesGatilhos, escolher: escolhaDoDono });
                 textoEscudo = r.textoEscudo;
+                textoBarra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
                 externosDano = r.externos || [];
                 textoGatilhos = textoDosGatilhos(r);
             }
@@ -345,7 +351,9 @@ export function DefesaFormProvider({ children }) {
         if (textosGatilhosAtacante.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${nomeAtacante || 'O atacante'}: ${textosGatilhosAtacante.join(' · ')}` });
 
         // Quem leva vantagem na Disputa de Poder é informação do Mestre (textoMestre).
-        const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(disputa && disputa.ativa ? { textoMestre: descreverDisputa(disputa) } : {}) };
+        // O número na barra revela a régua de quem defende: vai junto das informações do Mestre.
+        const textoMestre = [disputa && disputa.ativa ? descreverDisputa(disputa) : '', textoBarra].filter(Boolean).join(' | ');
+        const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(textoMestre ? { textoMestre } : {}) };
         enviarParaFeed(feedData);
         
         setDanoRecebidoInc('');

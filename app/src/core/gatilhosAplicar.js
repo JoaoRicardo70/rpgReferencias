@@ -14,6 +14,7 @@ import useStore from '../stores/useStore';
 import { ligarPoderNoRascunho, desligarPoderNoRascunho } from './custoPorTurno.js';
 import { registrarGastoDeEnergia } from './zenkaiMedicao.js';
 import { aplicarDanoNaVida } from './danoVida.js';
+import { fatorVidaCombate, paraBarra } from './vidaCombate.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { calcularEficaciaCura } from './engine.js';
 import { adicionarEscudo, removerEscudo } from './escudos.js';
@@ -172,7 +173,9 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 const total = Math.floor(base * (Number.isFinite(eficacia) ? eficacia : 1));
                 if (total <= 0) { textos.push(`${nome} tentou curar, mas a cura foi anulada`); break; }
                 const teto = vidaMax > 0 ? vidaMax : Infinity;
-                ficha.vida.atual = Math.max(atual, Math.min(teto, atual + total * FATOR_EXIBICAO_VITAIS));
+                // ❤️‍🔥 Vida de Combate: a cura de valor FIXO é em pontos de golpe; a percentual já é fração da barra.
+                const fatorVida = a.modo === 'percMax' || a.modo === 'percAtual' ? 1 : fatorVidaCombate(ficha, ctx.cenario || (useStore.getState?.() || {}).cenario);
+                ficha.vida.atual = Math.max(atual, Math.min(teto, atual + paraBarra(total, fatorVida) * FATOR_EXIBICAO_VITAIS));
                 caminhos.add('vida/atual');
                 textos.push(`${nome} curou ${fmtN(total)}`);
                 break;
@@ -280,7 +283,9 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 danoExibido = Math.floor(danoExibido);
                 if (!(danoExibido > 0)) break;
                 // Ponto único de dano (core/danoVida.js), direto na Vida (sem escudo): God Mode zera; gatilhos de Vida podem disparar (cadeia + 1).
-                const r = aplicarDanoNaVida(ficha, danoExibido, { nome: ctx.nome || '', semEscudo: true, autoInfligido: true, cenaId: ctx.cenaId, vidaMaxBruta: vidaMax, profundidade: (Number(ctx.profundidade) || 0) + 1, jaDisparados: chavesNaCadeia, rng: ctx.rng, decisoes: ctx.decisoes, perguntas: ctx.perguntas, escolher: ctx.escolher });
+                // ❤️‍🔥 Vida de Combate: custo FIXO é em pontos de golpe, como o resto; o percentual já é fração da barra.
+                const fatorVida = a.modo === 'percMax' || a.modo === 'percAtual' ? 1 : fatorVidaCombate(ficha, ctx.cenario || (useStore.getState?.() || {}).cenario);
+                const r = aplicarDanoNaVida(ficha, danoExibido, { nome: ctx.nome || '', fatorVida, semEscudo: true, autoInfligido: true, cenaId: ctx.cenaId, vidaMaxBruta: vidaMax, profundidade: (Number(ctx.profundidade) || 0) + 1, jaDisparados: chavesNaCadeia, rng: ctx.rng, decisoes: ctx.decisoes, perguntas: ctx.perguntas, escolher: ctx.escolher });
                 r.caminhos.forEach(p => caminhos.add(p));
                 (r.externos || []).forEach(e => externos.push(e));
                 if (!r.imune && !r.anulado) textos.push(`${nome} custou ${fmtN(danoExibido)} de vida`);

@@ -37,6 +37,8 @@ import { montarNarrativa } from '../../core/descricaoAtaque';
 import { calcularFaixasCritico, classificarCritico, maiorDadoDaRolagem, explicarCritico } from '../../core/critico';
 import { escaparHtml } from '../../core/escaparHtml';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
+import { paraBarra, paraPontos } from '../../core/vidaCombate';
+import { fatorDaFicha } from '../../services/vidaCombate';
 import { dispararEventoMeu } from '../../services/gatilhosEventos';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { coletarAoAcertar, aplicarAoAcertarNoRascunho, aplicarRoubadoNoRascunho } from '../../core/aoAcertar';
@@ -491,20 +493,24 @@ export function AtaqueFormProvider({ children }) {
                 const vidaAlvo = getVidaMaxExibidaAlvo(alvoAtaque);
                 const pontosVida = getPontosVidaTotal(useStore.getState().cenario);
                 fatorVidaAlvo = getFatorVida(vidaAlvo, pontosVida);
-                const danoAposDisputa = aplicarDisputaAoDano(escalarDanoPelaVida(danoReduzido, vidaAlvo, pontosVida), disputa);
+                // ❤️‍🔥 O dado proporcional vira pontos de golpe; a barra recebe a mesma fração depois do escudo.
+                const fatorVidaCombateAlvo = fatorDaFicha(alvoAtaque.ficha);
+                const danoAposDisputa = aplicarDisputaAoDano(paraPontos(escalarDanoPelaVida(danoReduzido, vidaAlvo, pontosVida), fatorVidaCombateAlvo), disputa);
                 // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
                 const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha) });
                 const danoNoAlvo = posGolpeLivre.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
                 // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
                 const hpAnterior = alvoAtaque.hpAtual || 0;
-                const novoHp = Math.max(0, hpAnterior - danoExibidoParaBruto(danoNoAlvo));
+                const naBarra = paraBarra(danoNoAlvo, fatorVidaCombateAlvo);
+                const novoHp = Math.max(0, hpAnterior - danoExibidoParaBruto(naBarra));
                 const hpAnteriorExibido = hpAnterior / FATOR_EXIBICAO_VITAIS;
-                const resGravacao = gravarVidaDoAlvo(alvoSelecionado, posGolpeLivre.alvoParaGravar(alvoSelecionado, alvoAtaque), novoHp, { elemento: elementoAtivo, golpe: posGolpeLivre.golpe() });
+                const resGravacao = gravarVidaDoAlvo(alvoSelecionado, posGolpeLivre.alvoParaGravar(alvoSelecionado, alvoAtaque), novoHp, { elemento: elementoAtivo, golpe: posGolpeLivre.golpe(), ...(naBarra !== danoNoAlvo && { pontos: danoNoAlvo }) });
                 posGolpeLivre.adicionarTextos(resGravacao);
                 // Se um gatilho do alvo (Negar morte etc.) mudou o desfecho, o feed usa a Vida FINAL (sem gatilhos: idêntico ao cálculo de antes).
                 const hpFinal = resGravacao && resGravacao.textos && resGravacao.textos.length > 0 && Number.isFinite(resGravacao.vidaFinalBruta) ? resGravacao.vidaFinalBruta : novoHp;
                 extraFeed = {
-                    alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (danoNoAlvo > hpAnteriorExibido ? Math.floor(danoNoAlvo - hpAnteriorExibido) : 0),
+                    alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (naBarra > hpAnteriorExibido ? Math.floor(naBarra - hpAnteriorExibido) : 0),
+                    ...(naBarra !== danoNoAlvo ? { danoNaBarra: Math.floor(naBarra) } : {}),
                     danoAplicado: danoNoAlvo, fatorVida: fatorVidaAlvo, ...(reducaoAlvo.texto ? { textoReducao: reducaoAlvo.texto } : {}), ...(disputa.ativa ? { textoDisputa: descreverDisputa(disputa), efetividade: classificarEfetividade(disputa) } : {})
                 };
             }
@@ -545,7 +551,7 @@ export function AtaqueFormProvider({ children }) {
         // 💚 Ao acertar (core/aoAcertar.js): cura/energia de quem acertou, UMA vez por golpe e só se algum alvo sofreu Dano.
         if (aoAcertar && aoAcertar.length > 0) {
             let frases = [];
-            updateFicha(ficha => { frases = aplicarAoAcertarNoRascunho(ficha, aoAcertar, { critico }); });
+            updateFicha(ficha => { frases = aplicarAoAcertarNoRascunho(ficha, aoAcertar, { critico, fatorVida: fatorDaFicha(ficha) }); });
             if (frases.length > 0) { salvarFichaSilencioso(); frases.forEach(t => textos.push(t)); }
         }
         // 🕳️ Dreno com `roubar`: o que saiu dos alvos entra em quem acertou.
@@ -738,8 +744,10 @@ export function AtaqueFormProvider({ children }) {
                         const danoEscalado = result.dano;
                         const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(danoEscalado, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha) }).final);
                         const hpAntesD = hpDe(idD, dData);
-                        const gravouD = gravarVidaDoAlvo(idD, posGolpe.alvoParaGravar(idD, dData), Math.max(0, hpAntesD - danoExibidoParaBruto(danoNoAlvo)), { elemento: elementoAtivo, golpe: posGolpe.golpe() });
-                        rastroHp[idD] = gravouD && Number.isFinite(gravouD.vidaFinalBruta) ? gravouD.vidaFinalBruta : Math.max(0, hpAntesD - danoExibidoParaBruto(danoNoAlvo));
+                        const fatorVidaD = fatorDaFicha(dData.ficha);
+                        const naBarraD = paraBarra(danoNoAlvo, fatorVidaD);
+                        const gravouD = gravarVidaDoAlvo(idD, posGolpe.alvoParaGravar(idD, dData), Math.max(0, hpAntesD - danoExibidoParaBruto(naBarraD)), { elemento: elementoAtivo, golpe: posGolpe.golpe(), ...(naBarraD !== danoNoAlvo && { pontos: danoNoAlvo }) });
+                        rastroHp[idD] = gravouD && Number.isFinite(gravouD.vidaFinalBruta) ? gravouD.vidaFinalBruta : Math.max(0, hpAntesD - danoExibidoParaBruto(naBarraD));
                         posGolpe.adicionarTextos(gravouD);
                         const alvoGravado = posGolpe.alvoParaGravar(idD, dData);
                         if (Array.isArray(alvoGravado.escudosNovos)) rastroEsc[idD] = alvoGravado.escudosNovos;
@@ -769,9 +777,11 @@ export function AtaqueFormProvider({ children }) {
             const danoNoAlvo = posGolpe.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
             // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
             const hpAnterior = hpDe(alvoSelecionado, alvoAtaque);
-            const novoHp = Math.max(0, hpAnterior - danoExibidoParaBruto(danoNoAlvo));
+            const fatorVidaCombateAlvo = fatorDaFicha(alvoAtaque.ficha);
+            const naBarra = paraBarra(danoNoAlvo, fatorVidaCombateAlvo);
+            const novoHp = Math.max(0, hpAnterior - danoExibidoParaBruto(naBarra));
             const hpAnteriorExibido = hpAnterior / FATOR_EXIBICAO_VITAIS;
-            const resGravacao = gravarVidaDoAlvo(alvoSelecionado, posGolpe.alvoParaGravar(alvoSelecionado, alvoAtaque), novoHp, { elemento: elementoAtivo, golpe: posGolpe.golpe() });
+            const resGravacao = gravarVidaDoAlvo(alvoSelecionado, posGolpe.alvoParaGravar(alvoSelecionado, alvoAtaque), novoHp, { elemento: elementoAtivo, golpe: posGolpe.golpe(), ...(naBarra !== danoNoAlvo && { pontos: danoNoAlvo }) });
             posGolpe.adicionarTextos(resGravacao);
             // Se um gatilho do alvo (Negar morte etc.) mudou o desfecho, o feed usa a Vida FINAL (sem gatilhos: idêntico ao cálculo de antes).
             const hpFinal = resGravacao && resGravacao.textos && resGravacao.textos.length > 0 && Number.isFinite(resGravacao.vidaFinalBruta) ? resGravacao.vidaFinalBruta : novoHp;
@@ -779,7 +789,8 @@ export function AtaqueFormProvider({ children }) {
             const alvoGravadoU = posGolpe.alvoParaGravar(alvoSelecionado, alvoAtaque);
             if (Array.isArray(alvoGravadoU.escudosNovos)) rastroEsc[alvoSelecionado] = alvoGravadoU.escudosNovos;
             extraFeed = {
-                alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (danoNoAlvo > hpAnteriorExibido ? Math.floor(danoNoAlvo - hpAnteriorExibido) : 0),
+                alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (naBarra > hpAnteriorExibido ? Math.floor(naBarra - hpAnteriorExibido) : 0),
+                ...(naBarra !== danoNoAlvo ? { danoNaBarra: Math.floor(naBarra) } : {}),
                 danoAplicado: danoNoAlvo, fatorVida: fatorVidaAlvo, ...(reducaoAlvo.texto ? { textoReducao: golpeVerdadeiro.nomePoder && golpeVerdadeiro.verdadeiro ? textoDanoVerdadeiroDoPoder(golpeVerdadeiro.nomePoder) : reducaoAlvo.texto } : {}), ...(disputa.ativa ? { textoDisputa: descreverDisputa(disputa), efetividade: classificarEfetividade(disputa) } : {})
             };
         }
