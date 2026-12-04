@@ -1,5 +1,5 @@
 // ==========================================
-// ❤️ SUGERIR HP — quanta Vida um NPC/Boss precisa para aguentar N rounds contra um atacante.
+// ❤️ SUGERIR HP — quanta Vida um NPC/Boss precisa para aguentar N rounds contra um atacante (solo) ou vários (grupo, combinarAtacantes).
 //   HP = ataques do atacante na luta × fração que acerta × dano médio de um ataque (já com Críticos, Disputa de Poder
 //   e, se pedido, as Reduções da ficha do próprio NPC). A Vida só muda se o Mestre aplicar.
 // O dano sai de simulações com core/engine.js > calcularDano, com as fichas como estão AGORA.
@@ -138,6 +138,22 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
 export function sugerirHp({ ataques, taxaAcertoPct, danoEsperado }) {
     const hp = numero(ataques) * (limitar(numero(taxaAcertoPct), 0, 100) / 100) * Math.max(0, numero(danoEsperado));
     return Number.isFinite(hp) ? Math.round(hp) : 0;
+}
+
+// 👥 Luta em grupo: junta vários atacantes num "dano" só, que é o TOTAL causado no NPC na luta inteira (Σ ataques × acerto × dano médio
+// de cada um). `lista` = [{ nome, dano (simularDanoMedio), ataques, taxaAcertoPct }]. O resultado vai para sugerirVida com 1 ataque a 100%.
+// → { esperado, poderNpc, partes: [{ nome, ataques, semCritico, critico, fatal, esperado, total }], avaliar }
+export function combinarAtacantes(lista, npc) {
+    const validos = (Array.isArray(lista) ? lista : []).filter(a => a && a.dano);
+    const montar = (avaliacoes) => {
+        const partes = validos.map((a, i) => {
+            const av = avaliacoes[i];
+            return { nome: a.nome, ataques: numero(a.ataques), semCritico: av.semCritico, critico: av.critico, fatal: av.fatal, esperado: av.esperado, total: sugerirHp({ ataques: a.ataques, taxaAcertoPct: a.taxaAcertoPct, danoEsperado: av.esperado }) };
+        });
+        return { partes, esperado: partes.reduce((s, x) => s + x.total, 0), poderNpc: avaliacoes.length ? avaliacoes[0].poderNpc : 0 };
+    };
+    const avaliar = (fichaNpc) => montar(validos.map(a => a.dano.avaliar(fichaNpc)));
+    return { ...(npc ? avaliar(npc) : montar(validos.map(a => a.dano))), avaliar };
 }
 
 export const vidaMaximaExibida = (ficha) => Math.round(getVidaMaxBrutaNpc(ficha) / FATOR_EXIBICAO_VITAIS);

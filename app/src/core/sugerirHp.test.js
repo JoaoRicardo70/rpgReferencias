@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { chancesDeCritico, contarAtaques, simularDanoMedio, sugerirHp, ajustarVidaMaxima, vidaMaximaExibida, vidaAlcancavel, sugerirVida, LIMITE_ROUNDS, LIMITE_ACOES } from './sugerirHp';
+import { chancesDeCritico, contarAtaques, simularDanoMedio, sugerirHp, ajustarVidaMaxima, vidaMaximaExibida, vidaAlcancavel, sugerirVida, combinarAtacantes, LIMITE_ROUNDS, LIMITE_ACOES } from './sugerirHp';
 import { classificarCritico, FAIXAS_CRITICO_PADRAO } from './critico';
 import { getVidaMaxBrutaNpc } from './gavetaNpc';
 import { FATOR_EXIBICAO_VITAIS } from './vitals';
@@ -277,5 +277,20 @@ describe('sugerirVida', () => {
         const dano = { esperado: 100, avaliar: (f) => ({ esperado: f.vida.base * f.vida.base }) };
         const r = sugerirVida({ dano, npc: npcBase(), ataques: 10, taxaAcertoPct: 100 });
         expect(r.erro).toBeTruthy();
+    });
+});
+
+describe('combinarAtacantes', () => {
+    const fixo = (valor) => ({ esperado: valor, semCritico: valor, critico: valor * 2, fatal: valor * 4, poderNpc: 7, avaliar: () => ({ esperado: valor, semCritico: valor, critico: valor * 2, fatal: valor * 4, poderNpc: 7 }) });
+    it('soma ataques x acerto x dano de cada um', () => {
+        const t = combinarAtacantes([{ nome: 'Ana', dano: fixo(100), ataques: 10, taxaAcertoPct: 50 }, { nome: 'Bia', dano: fixo(200), ataques: 4, taxaAcertoPct: 100 }], {});
+        expect(t.partes.map(x => x.total)).toEqual([500, 800]);
+        expect(t.esperado).toBe(1300);
+        expect(t.poderNpc).toBe(7);
+        expect(t.avaliar({}).esperado).toBe(1300);
+    });
+    it('lista vazia não quebra', () => {
+        expect(combinarAtacantes([], {}).esperado).toBe(0);
+        expect(combinarAtacantes(null, {}).esperado).toBe(0);
     });
 });

@@ -165,3 +165,76 @@ describe('SugerirHpPainel', () => {
         expect(hpSugerido()).toBeGreaterThan(0);
     });
 });
+
+describe('SugerirHpPainel: luta em grupo', () => {
+    const aliada = () => ficha({ inventario: [arma] });
+    function montar(extra = {}) {
+        const personagens = preparar();
+        useStore.setState({ personagens: { ...personagens, Aliada: aliada(), ...extra } });
+        render(<SugerirHpPainel />);
+        mudar(/^NPC \/ Boss/, 'Chefe');
+    }
+    const grupoCom = (...nomes) => { mudar(/^Tipo de luta/, 'grupo'); nomes.forEach(n => mudar(/^Adicionar ao grupo/, n)); };
+
+    it('dois atacantes pedem mais Vida que um, e cada um mostra a sua parte', () => {
+        montar();
+        mudar(/^Atacante principal/, 'Atacante');
+        fireEvent.click(botaoCalcular());
+        const solo = hpSugerido();
+        grupoCom('Aliada');
+        fireEvent.click(botaoCalcular());
+        expect(hpSugerido()).toBeGreaterThan(solo);
+        expect(screen.getByText(/contra 2 atacante\(s\)/)).toBeTruthy();
+        expect(screen.getByLabelText(/Quanto cada atacante contribui/).children.length).toBe(2);
+    });
+
+    it('o atacante do solo entra no grupo; sem ninguém não calcula', () => {
+        montar();
+        mudar(/^Tipo de luta/, 'grupo');
+        expect(botaoCalcular().disabled).toBe(true);
+        mudar(/^Adicionar ao grupo/, 'Aliada');
+        expect(botaoCalcular().disabled).toBe(false);
+        fireEvent.click(screen.getByLabelText('Tirar Aliada do grupo'));
+        expect(botaoCalcular().disabled).toBe(true);
+    });
+
+    it('atacante sem fonte de dano é apontado pelo nome', () => {
+        montar({ Vazia: ficha() });
+        grupoCom('Aliada', 'Vazia');
+        fireEvent.click(botaoCalcular());
+        expect(screen.getByRole('alert').textContent).toMatch(/^Vazia: /);
+    });
+
+    it('avisa quando o Poder novo do NPC derruba o dano', () => {
+        montar();
+        grupoCom('Atacante', 'Aliada');
+        fireEvent.click(botaoCalcular());
+        expect(screen.getByRole('status').textContent).toMatch(/dano causado nele cai \d+%/);
+    });
+
+    it('o que foi ajustado no solo vai junto para o grupo', () => {
+        montar();
+        mudar(/^Atacante principal/, 'Atacante');
+        mudar(/^Ataques que acertam/, '40');
+        mudar(/^Tipo de luta/, 'grupo');
+        expect(screen.getByLabelText('Acerta (%) (Atacante)').value).toBe('40');
+    });
+
+    it('não aplica se a ficha de alguém do grupo mudou depois da conta', () => {
+        montar();
+        grupoCom('Atacante', 'Aliada');
+        fireEvent.click(botaoCalcular());
+        const atuais = useStore.getState().personagens;
+        act(() => { useStore.setState({ personagens: { ...atuais, Aliada: { ...atuais.Aliada, forca: stat(5) } } }); });
+        fireEvent.click(botaoAplicar());
+        expect(salvarCamposPersonagem).not.toHaveBeenCalled();
+    });
+
+    it('Aplicar no grupo grava a Vida do NPC', async () => {
+        montar();
+        grupoCom('Atacante', 'Aliada');
+        fireEvent.click(botaoCalcular());
+        await act(async () => { fireEvent.click(botaoAplicar()); });
+        expect(salvarCamposPersonagem).toHaveBeenCalledWith('Chefe', expect.objectContaining({ 'vida/base': expect.any(Number) }));
+    });
+});

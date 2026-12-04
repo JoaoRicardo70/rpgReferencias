@@ -4103,3 +4103,11 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .cenario-dano-linha .input-neon { margin: 0; padding: 4px 6px; width: auto; }
 .cenario-dano-linha .input-neon.cenario-dano-bonus { width: 80px; }
 .cenario-dano .btn-neon { width: auto; margin: 6px 0 0 0; padding: 6px 12px; }
+
+/* 👥 Sugerir HP em grupo */
+.sugerir-hp-grupo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.sugerir-hp-atacante { padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.4); border-left: 3px solid #ff6b8a; }
+.sugerir-hp-atacante-topo { display: flex; justify-content: space-between; align-items: center; color: #fff; }
+.sugerir-hp .sugerir-hp-atacante-topo .btn-neon { padding: 2px 9px; margin: 0; }
+.sugerir-hp-atacante .sugerir-hp-grade { margin: 6px 0 0 0; }
+.sugerir-hp-partes { margin: 6px 0; padding-left: 18px; }
