@@ -8,6 +8,7 @@ import { calcularDano } from './engine';
 import { calcularFaixasCritico } from './critico';
 import { menorValorDeEfeitos, valoresDeEfeitos, montarContextoDeCombate } from './efeitosCondicionais';
 import { resolverDanoVerdadeiroDoGolpe } from './reducaoDano';
+import { juntarTiposDano } from './tiposDano';
 import { montarHabilidadesDoGolpe, temFatores } from './configGolpe';
 import { resolverAtaqueSalvo } from './ataquesSalvos';
 import { montarAlvoPersonagem, reduzirDanoNoAlvo } from './alvoCombate';
@@ -86,6 +87,7 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
     const itens = (atacante.inventario || []).filter(i => i.equipado);
     const tipoGolpe = tipoDoGolpeDaFicha(atacante);
     const verdadeiro = resolverDanoVerdadeiroDoGolpe([...golpe.poderes, ...golpe.magias], false).verdadeiro;
+    const tiposDano = juntarTiposDano([...golpe.poderes, ...golpe.magias, ...(atacante.inventario || []).filter(i => i && i.equipado && i.tipo === 'arma')]);
     const poderes = new Map(); // Poder do atacante por custo do golpe (cálculo caro)
     const poderDoGolpe = (custoBruto) => {
         if (!poderes.has(custoBruto)) poderes.set(custoBruto, getPoderParaDisputa(atacante, divisorPoderMesa, { ...golpeEquipado(atacante), custoBruto }));
@@ -121,7 +123,7 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
         const poderNpc = getPoderDoAlvo(alvoNpc);
         const media = ({ lista }) => lista.reduce((soma, a) => {
             let dano = aplicarDisputaAoDano(a.dano, calcularDisputaPoder(poderDoGolpe(a.custo), poderNpc));
-            if (usarReducoes) dano = reduzirDanoNoAlvo(alvoNpc, dano, '', { tipoGolpe, verdadeiro }).final;
+            if (usarReducoes) dano = reduzirDanoNoAlvo(alvoNpc, dano, '', { tipoGolpe, verdadeiro, tiposDano }).final;
             return soma + (Number(dano) || 0);
         }, 0) / lista.length;
         const semCritico = media(nenhum);

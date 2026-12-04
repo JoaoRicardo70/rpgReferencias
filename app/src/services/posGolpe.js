@@ -70,7 +70,8 @@ export function resolverReflexoAutomatico({ alvo, danoNoAlvo, danoOriginal, nome
         }
         const calculo = calcularReflexo(item.reflexo, { danoChega: danoNoAlvo, danoOriginal });
         if (Object.keys(campos).length > 0) salvarCamposPersonagem(alvo.personagemNome, campos);
-        return { danoNoAlvo: calculo.danoNoDefensor, danoNoAtacante: calculo.danoNoAtacante, texto: descreverReflexo(item, calculo, nomeAtacante || 'o atacante') };
+        // 'contra' devolve o golpe ORIGINAL (antes das defesas e da Cena); os outros modos devolvem o que chegou ao defensor (já com a Cena).
+        return { danoNoAlvo: calculo.danoNoDefensor, danoNoAtacante: calculo.danoNoAtacante, antesDaCena: item.reflexo.modo === 'contra', texto: descreverReflexo(item, calculo, nomeAtacante || 'o atacante') };
     }
     return neutro;
 }
@@ -82,6 +83,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
     const textos = [];
     const escudosPosAbsorcao = new Map(); // alvo-personagem: lista de escudos gravada após a absorção
     let danoAtacante = 0;
+    let danoAtacanteAntesDaCena = 0; // parte devolvida que ainda não passou pelos modificadores da Cena
     let atingiuComDano = false;
     let primeiroAlvoAtingido = null; // alvo (já com estados do golpe) do 1º que sofreu Dano: é o "alvo" do evento `acertou` do atacante
     // 🕳️ Efeitos 'Ao acertar' que mexem no ALVO (dreno de energia, debuff): valem em cada alvo-personagem que sofreu Dano.
@@ -101,7 +103,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
             let devolveu = false;
             if (alvo.isPersonagem) {
                 const r = resolverReflexoAutomatico({ alvo, danoNoAlvo: dano, danoOriginal, nomeAtacante, custoGolpeTotal });
-                if (r.texto) { dano = r.danoNoAlvo; danoAtacante += r.danoNoAtacante; textos.push(r.texto); devolveu = true; }
+                if (r.texto) { dano = r.danoNoAlvo; danoAtacante += r.danoNoAtacante; if (r.antesDaCena) danoAtacanteAntesDaCena += r.danoNoAtacante; textos.push(r.texto); devolveu = true; }
             }
             if (estados.length > 0 && (devolveu ? dano > 0 : true)) {
                 const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico, fonte: nomeAtacante });
@@ -136,7 +138,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
         golpe() { return { nivel }; },
         // 🔔 Frases dos gatilhos do alvo (Negar morte etc.), vindas de gravarVidaDoAlvo, entram no resumo do golpe.
         adicionarTextos(r) { ((r && r.textos) || []).forEach(t => textos.push(`🔔 ${t}`)); },
-        resultado() { return { textos: [...textos], danoAtacante, aoAcertar: atingiuComDano ? aoAcertar : [], critico, ...(Object.keys(roubado).length > 0 ? { roubado: { ...roubado } } : {}) }; },
+        resultado() { return { textos: [...textos], danoAtacante, ...(danoAtacanteAntesDaCena > 0 ? { danoAtacanteAntesDaCena } : {}), aoAcertar: atingiuComDano ? aoAcertar : [], critico, ...(Object.keys(roubado).length > 0 ? { roubado: { ...roubado } } : {}) }; },
         // 🔔 Algum alvo sofreu Dano? (dispara o evento `acertou` do atacante) e o nível do golpe.
         causouDano() { return atingiuComDano; },
         // 🎯 O alvo para as condições alvo_* dos gatilhos `acertou` (null se ninguém sofreu Dano).

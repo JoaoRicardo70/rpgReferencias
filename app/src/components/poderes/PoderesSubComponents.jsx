@@ -1,5 +1,6 @@
 import { TIPOS_ACAO_TECNICA } from '../../core/acoesTecnica';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
+import TiposDanoEditor from '../shared/TiposDanoEditor';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import AoAcertarEditor from '../shared/AoAcertarEditor';
 import SuporteEditor from '../shared/SuporteEditor';
@@ -1017,6 +1018,7 @@ export function PoderesLista() {
                             </div>
                             
                             <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
+                            <TiposDanoEditor colecao="poderes" itemId={p.id} />
                             <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />
                             <SuporteEditor colecao="poderes" itemId={p.id} />
                             <AoAcertarEditor colecao="poderes" itemId={p.id} />

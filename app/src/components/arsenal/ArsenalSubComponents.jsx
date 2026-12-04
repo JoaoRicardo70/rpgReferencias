@@ -1,5 +1,6 @@
 import React from 'react';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
+import TiposDanoEditor from '../shared/TiposDanoEditor';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import SuporteEditor from '../shared/SuporteEditor';
 import ToggleEfeitosAtivos from './ToggleEfeitosAtivos';
@@ -302,6 +303,7 @@ export function ArsenalInventarioList() {
                             </div>
                             <ToggleEfeitosAtivos itemId={p.id} />
                             {p.tipo === 'arma' && <DescricoesAtaqueEditor colecao="inventario" itemId={p.id} />}
+                            {p.tipo === 'arma' && <TiposDanoEditor colecao="inventario" itemId={p.id} />}
                             <EstadosGolpeEditor colecao="inventario" itemId={p.id} />
                             <SuporteEditor colecao="inventario" itemId={p.id} />
                             {p.tipo === 'arma' && (

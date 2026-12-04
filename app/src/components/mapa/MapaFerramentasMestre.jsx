@@ -4,6 +4,7 @@ import { useMapaForm } from './MapaFormContext';
 import { calcularDisputaPoder, getPoderDeEntidade, formatarPoderDisputa } from '../../core/disputaPoder';
 import { getPontosVidaTotal } from '../../core/danoProporcional';
 import { calcularDanoRapido } from '../../core/danoRapido';
+import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { fatorVidaCombate } from '../../core/vidaCombate';
 import { iconeTipoPersonagem } from '../../core/tipoPersonagem';
 import { rotuloComPolaridade } from '../../core/polaridade';
@@ -293,6 +294,7 @@ function PreviaDanoRapido({ previa, nomeAlvo }) {
     previa.reduzido.detalhe.forEach((d, i) => (
         passos.push(<li key={`red${i}`}>🛡️ {d.nome} ({d.percentual >= 0 ? `−${d.percentual}%` : `+${Math.abs(d.percentual)}%`}): {fmtNum(d.antes)} → <strong>{fmtNum(d.depois)}</strong></li>)
     ));
+    if (previa.atravessou) passos.push(<li key="atr">🗡️ {previa.atravessou}</li>);
     return (
         <div className="dano-previa">
             <strong className="dano-previa-titulo">👁️ Prévia — {nomeAlvo}</strong>
@@ -338,6 +340,8 @@ export function MapaMestreDanoRapido() {
     // 🎲 O número digitado é uma rolagem de dado: vira proporcional à Vida do alvo (core/danoProporcional.js).
     const [ehDado, setEhDado] = useState(false);
     const [danoVerdadeiro, setDanoVerdadeiro] = useState(false);
+    const [tiposDano, setTiposDano] = useState([]); // 🗡️ Tipos de Dano deste golpe
+    const [ajusteDano, setAjusteDano] = useState(''); // ajuste de circunstância (%)
     const [pontosInput, setPontosInput] = useState('');
     const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
 
@@ -369,9 +373,10 @@ export function MapaMestreDanoRapido() {
             nivelDominioOverride: nivelDominioDano === '' ? null : nivelDominioDano,
             nivelDominioAtacante: nivelAtacanteDano === '' ? 0 : nivelAtacanteDano,
             atacante: atacantePrev, danoDeDado: ehDado, verdadeiro: danoVerdadeiro, divisorMesa: divisorPoderMesa, pontosVida: getPontosVidaTotal(cenarioCtx),
-            fatorVida: fatorVidaCombate(fichaDoAlvo, cenarioCtx)
+            fatorVida: fatorVidaCombate(fichaDoAlvo, cenarioCtx),
+            tiposDano, ajuste: parseFloat(ajusteDano) || 0, cenario: cenarioCtx
         });
-    }, [alvos, alvoId, atacanteId, valorDano, elementoDano, nivelDominioDano, nivelAtacanteDano, ehDado, danoVerdadeiro, divisorPoderMesa, minhaFichaCtx, meuNomeCtx, cenarioCtx]);
+    }, [alvos, alvoId, atacanteId, valorDano, elementoDano, nivelDominioDano, nivelAtacanteDano, ehDado, danoVerdadeiro, tiposDano, ajusteDano, divisorPoderMesa, minhaFichaCtx, meuNomeCtx, cenarioCtx]);
 
     // Os returns ficam DEPOIS de todos os hooks: o Mestre alterna o modo RP com o painel aberto,
     // e um hook a menos entre renders derruba a tela.
@@ -386,8 +391,8 @@ export function MapaMestreDanoRapido() {
 
     const aplicar = () => {
         if (!alvoAtual) return alert('Escolha um alvo primeiro.');
-        aplicarDanoRapido(alvoAtual, valorDano, elementoDano || null, nivelDominioDano === '' ? null : nivelDominioDano, nivelAtacanteDano === '' ? 0 : nivelAtacanteDano, atacanteAtual, ehDado, danoVerdadeiro);
-        setDanoVerdadeiro(false);
+        aplicarDanoRapido(alvoAtual, valorDano, elementoDano || null, nivelDominioDano === '' ? null : nivelDominioDano, nivelAtacanteDano === '' ? 0 : nivelAtacanteDano, atacanteAtual, ehDado, danoVerdadeiro, { tiposDano, ajuste: parseFloat(ajusteDano) || 0 });
+        setDanoVerdadeiro(false); setTiposDano([]); setAjusteDano('');
     };
 
     // Escala da mesa: quantos pontos de dado equivalem à Vida inteira (padrão 200). Fica no cenário.
@@ -443,6 +448,10 @@ export function MapaMestreDanoRapido() {
                 </div>
             )}
             <div className="dano-escala">
+                <TiposDanoSelecao valor={tiposDano} aoMudar={setTiposDano} />
+                <label className="tipos-dano-ajuste" title="Circunstância do momento: positivo causa mais, negativo causa menos. Vale só para este golpe.">
+                    Ajuste de circunstância (%) <input type="number" className="input-neon" value={ajusteDano} onChange={e => setAjusteDano(e.target.value)} placeholder="0" />
+                </label>
                 <label className="dano-de-dado-check" title="Marcado: o número vira proporcional à Vida máxima do alvo (1 ponto = Vida ÷ pontos da mesa). Desmarcado: entra exatamente como digitado.">
                     <input type="checkbox" checked={ehDado} onChange={e => setEhDado(e.target.checked)} /> 🎲 É rolagem de dado (proporcional à Vida do alvo)
                 </label>

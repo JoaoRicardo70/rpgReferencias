@@ -11,7 +11,7 @@ import { calcularCA } from './engine.js';
 import { BASE_CA } from './utils.js';
 import { getPoderParaDisputa } from './disputaPoder.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
-import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, TEXTO_DANO_VERDADEIRO } from './reducaoDano.js';
+import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, TEXTO_DANO_VERDADEIRO, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { ehNpc, getTipoPersonagem, TIPO_JOGADOR } from './tipoPersonagem.js';
 
@@ -94,19 +94,21 @@ export function resolverAlvoCombate(idAlvo, { personagens, meuNome, divisorPoder
 
 // Reduções/Resistências do PERSONAGEM atingido (ficha) + Domínio elemental, em sequência.
 // Sem redução nenhuma devolve o dano como veio. nivelAtacante = Domínio de quem golpeou.
-export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '' } = {}) {
+export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0 } = {}) {
     const inicial = Math.max(0, Number(dano) || 0);
     if (ehDanoVerdadeiro(verdadeiro)) return { final: inicial, detalhe: [], texto: TEXTO_DANO_VERDADEIRO };
     if (!alvo || !alvo.isPersonagem) return { final: inicial, detalhe: [], texto: '' };
-    const passos = getPassosReducaoDano(alvo.ficha, elemento, undefined, tipoGolpe);
+    const passos = getPassosReducaoDano(alvo.ficha, elemento, undefined, tipoGolpe, tiposDano);
     if (elemento) {
         const nivelDefensor = nivelDefensorOverride !== null && nivelDefensorOverride !== undefined && nivelDefensorOverride !== ''
             ? Number(nivelDefensorOverride) || 0
             : getNivelDominio(alvo.ficha, elemento);
         const reducaoDominio = calcularReducaoDanoElemental(nivelDefensor, Number(nivelAtacante) || 0);
-        if (reducaoDominio > 0) passos.push({ nome: `Domínio (${elemento})`, percentual: reducaoDominio * 100, origem: 'dominio' });
+        acrescentarPassoDominio(passos, `Domínio (${elemento})`, reducaoDominio * 100, tiposDano);
     }
-    if (passos.length === 0) return { final: inicial, detalhe: [], texto: '' };
+    passos.push(...passosDoCenario(cenario, { elemento, tipoGolpe, tiposDano, ajuste }));
+    const atravessou = textoAtravessadas(passos, tiposDano);
+    if (passos.length === 0) return { final: inicial, detalhe: [], texto: atravessou };
     const r = aplicarReducoesSequenciais(inicial, passos);
-    return { final: r.final, detalhe: r.detalhe, texto: descreverReducoes(r) };
+    return { final: r.final, detalhe: r.detalhe, texto: [descreverReducoes(r), atravessou].filter(Boolean).join(' · ') };
 }

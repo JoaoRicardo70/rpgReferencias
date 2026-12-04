@@ -1,4 +1,5 @@
 import React from 'react';
+import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { useAtaqueForm, STATS_LIST, ENERGIA_LIST } from './AtaqueFormContext';
 import DisputaPoderResumo from './DisputaPoderResumo';
 import { formulaDesatualizada } from '../../core/ataquesSalvos';
@@ -11,7 +12,7 @@ const PROVIDER_FALLBACK = (
 export function AtaqueElementoSelector() {
     const ctx = useAtaqueForm();
     if (!ctx) return null;
-    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro } = ctx;
+    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre } = ctx;
 
     return (
         <div className="def-box fade-in" style={{ marginBottom: 15, borderLeft: '4px solid #00ffcc' }}>
@@ -37,6 +38,13 @@ export function AtaqueElementoSelector() {
             <label className="dano-de-dado-check dano-verdadeiro-check" title="Dano Verdadeiro ignora QUAISQUER resistências e imunidades do alvo.">
                 <input type="checkbox" checked={!!danoVerdadeiro} onChange={e => setDanoVerdadeiro(e.target.checked)} /> 💀 Dano Verdadeiro (ignora resistências e imunidades)
             </label>
+            {/* 🗡️ Tipos de Dano deste golpe (somam aos declarados nos Poderes, Técnicas e arma) */}
+            {setTiposDanoGolpe && <TiposDanoSelecao valor={tiposDanoGolpe} aoMudar={setTiposDanoGolpe} rotulo="Tipo de Dano deste golpe" />}
+            {souMestre && setAjusteGolpe && (
+                <label className="tipos-dano-ajuste" title="Circunstância do momento: positivo causa mais, negativo causa menos. Vale só para este golpe.">
+                    Ajuste de circunstância (%) <input type="number" className="input-neon" value={ajusteGolpe} onChange={e => setAjusteGolpe(e.target.value)} placeholder="0" />
+                </label>
+            )}
         </div>
     );
 }

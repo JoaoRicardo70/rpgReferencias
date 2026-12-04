@@ -21,6 +21,9 @@ import { listarEfeitosDeAtributo } from './percepcaoPoder.js';
 import { getPolaridadeElemento } from './polaridade.js';
 import { chaveElemento } from './elementos.js';
 import { normalizarTipoGolpe } from './tipoGolpe.js';
+import {
+    PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
+} from './tiposDano.js';
 
 export const ATRIBUTO_REDUCAO_DANO = 'reducao_dano';
 export const ELEMENTO_TODOS = 'todos';
@@ -72,7 +75,8 @@ export function alternarAlvoReducao(alvos, alvo, adicionar) {
     if (adicionar) {
         if (a === ELEMENTO_TODOS) return [ELEMENTO_TODOS];
         lista = lista.filter(x => x !== ELEMENTO_TODOS);
-        if (!lista.some(x => x === a || (!x.startsWith(PREFIXO_POLARIDADE) && !a.startsWith(PREFIXO_POLARIDADE) && !x.startsWith(PREFIXO_TIPO_GOLPE) && !a.startsWith(PREFIXO_TIPO_GOLPE) && chaveElemento(x) === chaveElemento(a)))) lista.push(a);
+        const ehElemento = (v) => !v.startsWith(PREFIXO_POLARIDADE) && !v.startsWith(PREFIXO_TIPO_GOLPE) && !v.startsWith(PREFIXO_TIPO_DANO);
+        if (!lista.some(x => x === a || (ehElemento(x) && ehElemento(a) && chaveElemento(x) === chaveElemento(a)))) lista.push(a);
         return lista.slice(0, 30);
     }
     lista = lista.filter(x => x !== a);
@@ -86,8 +90,11 @@ export function habilidadeEstaLigada(r) {
     return r.ativa !== false;
 }
 
-function alvoCombina(alvo, elemento, el, tipoGolpe = '') {
+function alvoCombina(alvo, elemento, el, tipoGolpe = '', tipos = []) {
     if (alvo === ELEMENTO_TODOS) return true;
+    if (alvo.startsWith(PREFIXO_TIPO_DANO)) return tipos.includes(alvo.slice(PREFIXO_TIPO_DANO.length));
+    // Golpe só Mágico/Energético sem elemento não é "físico" (core/tiposDano.js).
+    if (chaveElemento(alvo) === 'fisico' && ehGolpeSemFisico(tipos)) return false;
     if (alvo.startsWith(PREFIXO_TIPO_GOLPE)) return !!tipoGolpe && normalizarTipoGolpe(alvo.slice(PREFIXO_TIPO_GOLPE.length)) === tipoGolpe;
     if (alvo.startsWith(PREFIXO_POLARIDADE)) {
         return (getPolaridadeElemento(elemento) || null) === alvo.slice(PREFIXO_POLARIDADE.length);
@@ -100,40 +107,93 @@ function inteiroSeguro(v) {
     return Math.floor(v + Math.max(1e-9, Math.abs(v) * 1e-12));
 }
 
+// Não enumerável: a lista de passos continua igual a um array comum.
+function comListaDeAtravessadas(passos) {
+    return Object.defineProperty(passos, 'atravessadas', { value: [], enumerable: false, writable: true });
+}
+
 // Lista ORDENADA de passos que valem contra um golpe do `elemento` (vazio/'fisico' = sem elemento).
 // `tipoGolpe` (opcional): 'projetil' | 'golpe' (core/tipoGolpe.js), para as reduções com alvo `tipo:...`.
-export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = '') {
-    const passos = [];
+// `tiposDano` (opcional, core/tiposDano.js): reduções com alvo `dano:...` e os tipos que ATRAVESSAM defesas (Lacerante/Necrótico).
+// A lista devolvida tem a propriedade `atravessadas` (nomes das defesas que o golpe ignorou).
+export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = '', tiposDano = []) {
+    const passos = comListaDeAtravessadas([]);
     if (!ficha || ehDanoVerdadeiro(elemento)) return passos;
     // Golpe sem elemento (o Mapa manda null) é dano Físico.
     const el = chaveElemento(elemento) || 'fisico';
     const tipo = normalizarTipoGolpe(tipoGolpe);
+    const tipos = normalizarTiposDano(tiposDano);
+    const atravessa = naturezasAtravessadas(tipos);
     const elementoComPolaridade = getPolaridadeElemento(elemento) ? elemento : (nomeElemento || elemento);
+    // Só uma DEFESA (percentual positivo) é atravessada; fraqueza continua valendo.
+    const empurrar = (passo, natureza) => {
+        if (passo.percentual > 0 && atravessa.has(natureza)) passos.atravessadas.push(passo.nome);
+        else passos.push(passo);
+    };
 
     (Array.isArray(ficha.reducoesDano) ? ficha.reducoesDano : []).forEach((r) => {
         if (!habilidadeEstaLigada(r)) return;
         const alvos = getAlvosReducao(r);
-        if (!alvos.some(a => alvoCombina(a, elementoComPolaridade, el, tipo))) return;
+        const combinados = alvos.filter(a => alvoCombina(a, elementoComPolaridade, el, tipo, tipos));
+        if (combinados.length === 0) return;
         const alvo = alvos.length === 1 ? alvos[0] : 'varios';
         const p = limitarPercentualReducao(r.percentual);
         if (p === 0) return;
-        passos.push({ nome: String(r.nome || '').trim() || (alvo === ELEMENTO_TODOS ? 'Redução de Dano' : 'Resistência'), percentual: p, origem: 'ficha' });
+        empurrar({ nome: String(r.nome || '').trim() || (alvo === ELEMENTO_TODOS ? 'Redução de Dano' : 'Resistência'), percentual: p, origem: 'ficha' }, naturezaDaReducao(r, alvos));
     });
 
     listarEfeitosDeAtributo(ficha, ATRIBUTO_REDUCAO_DANO).forEach((e) => {
         const p = limitarPercentualReducao(e.valor);
         if (p === 0) return;
-        passos.push({ nome: e.nome || 'Redução (efeito)', percentual: p, origem: 'efeito' });
+        const nome = e.nome || 'Redução (efeito)';
+        empurrar({ nome, percentual: p, origem: 'efeito' }, naturezaDoEfeito(ficha, nome));
     });
 
     const af = ficha.afinidades;
     if (af && el && el !== 'fisico') {
         const tem = (lista) => (lista || []).some(id => chaveElemento(id) === el);
-        if (tem(af.imunidades)) passos.push({ nome: 'IMUNE', percentual: 100, origem: 'afinidade' });
-        else if (tem(af.vulnerabilidades)) passos.push({ nome: 'VULNERÁVEL', percentual: -100, origem: 'afinidade' });
-        else if (tem(af.resistencias)) passos.push({ nome: 'RESISTENTE', percentual: 50, origem: 'afinidade' });
+        if (tem(af.imunidades)) empurrar({ nome: 'IMUNE', percentual: 100, origem: 'afinidade' }, NATUREZA_ENERGETICA);
+        else if (tem(af.vulnerabilidades)) empurrar({ nome: 'VULNERÁVEL', percentual: -100, origem: 'afinidade' }, NATUREZA_ENERGETICA);
+        else if (tem(af.resistencias)) empurrar({ nome: 'RESISTENTE', percentual: 50, origem: 'afinidade' }, NATUREZA_ENERGETICA);
     }
     return passos;
+}
+
+// O Domínio elemental é uma defesa energética: entra nos passos ou na lista das atravessadas.
+export function acrescentarPassoDominio(passos, nome, percentual, tiposDano) {
+    if (!(percentual > 0)) return passos;
+    if (naturezasAtravessadas(tiposDano).has(NATUREZA_ENERGETICA)) (passos.atravessadas || comListaDeAtravessadas(passos).atravessadas).push(nome);
+    else passos.push({ nome, percentual, origem: 'dominio' });
+    return passos;
+}
+
+// 🌦️ Cenário e circunstâncias: modificadores da Cena ativa (cenario.lista[cena].modificadoresDano = [{ id, nome, alvo, bonus }], bonus
+// positivo = o golpe causa MAIS) e o ajuste manual do golpe (`ajuste`, em %). Não são defesas: nenhum tipo os atravessa.
+export function passosDoCenario(cenario, { elemento, nomeElemento, tipoGolpe = '', tiposDano = [], ajuste = 0 } = {}) {
+    const passos = [];
+    const el = chaveElemento(elemento) || 'fisico';
+    const tipos = normalizarTiposDano(tiposDano);
+    const elementoComPolaridade = getPolaridadeElemento(elemento) ? elemento : (nomeElemento || elemento);
+    const cena = cenario && cenario.lista && cenario.lista[cenario.ativa || 'default'];
+    const lista = cena && Array.isArray(cena.modificadoresDano) ? cena.modificadoresDano : [];
+    lista.forEach((m) => {
+        if (!m || m.ligado === false) return;
+        const alvo = normalizarElemento(m.alvo) || ELEMENTO_TODOS;
+        if (!alvoCombina(alvo, elementoComPolaridade, el, normalizarTipoGolpe(tipoGolpe), tipos)) return;
+        const p = limitarPercentualReducao(-(parseFloat(m.bonus) || 0));
+        if (p !== 0) passos.push({ nome: String(m.nome || '').trim() || 'Cenário', percentual: p, origem: 'cenario' });
+    });
+    const manual = limitarPercentualReducao(-(parseFloat(ajuste) || 0));
+    if (manual !== 0) passos.push({ nome: 'Circunstância', percentual: manual, origem: 'circunstancia' });
+    return passos;
+}
+
+// Frase das defesas atravessadas ('' quando nada foi ignorado).
+export function textoAtravessadas(passos, tiposDano) {
+    const nomes = (passos && passos.atravessadas) || [];
+    if (nomes.length === 0) return '';
+    const quem = normalizarTiposDano(tiposDano).filter(id => naturezasAtravessadas([id]).size > 0).map(rotuloTipoDano).join(' e ');
+    return `${quem} atravessou: ${nomes.join(', ')}`;
 }
 
 // Aplica os passos em sequência. Guarda o valor fracionado entre os passos e só arredonda

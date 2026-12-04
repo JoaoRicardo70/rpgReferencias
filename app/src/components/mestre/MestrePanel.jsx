@@ -10,6 +10,7 @@ import MestreControleTurno from './MestreControleTurno';
 import EquipesRelacoes from './EquipesRelacoes';
 import SugerirHpPainel from './SugerirHpPainel';
 import VidaCombatePainel from './VidaCombatePainel';
+import CenarioDanoPainel from './CenarioDanoPainel';
 import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
@@ -30,6 +31,8 @@ function MestreConteudoSeguro() {
                 <EquipesRelacoes />
                 {/* ❤️‍🔥 Régua que iguala a resistência dos personagens sem mexer na Vida nem no Poder */}
                 <VidaCombatePainel />
+                {/* 🌦️ Cenário que fortalece ou enfraquece Tipos de Dano na cena ativa */}
+                <CenarioDanoPainel />
                 <SugerirHpPainel />
                 {/* ⏳ Quantas Ações cada um pode segurar (Hold Action) */}
                 <SecaoMestreAncora id="segurar"><MestreSegurarAcao /></SecaoMestreAncora>

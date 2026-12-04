@@ -4085,3 +4085,21 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .vida-combate-nome { font-weight: bold; color: #fff; overflow-wrap: anywhere; }
 .vida-combate-ajuste { display: flex; gap: 4px; align-items: center; font-size: 0.8em; color: #aaa; }
 @media (max-width: 760px) { .vida-combate-linha { grid-template-columns: 1fr 1fr; } }
+
+/* 🗡️ Tipos de Dano */
+.tipos-dano { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 8px 0; }
+.tipos-dano-rotulo { font-size: 0.8em; color: #aaa; margin-right: 4px; }
+.tipos-dano-chip { background: rgba(0, 0, 0, 0.45); border: 1px solid #555; color: #bbb; border-radius: 12px; padding: 3px 9px; font-size: 0.75em; cursor: pointer; }
+.tipos-dano-chip--ligado { border-color: #ffcc00; color: #fff; background: rgba(255, 204, 0, 0.2); box-shadow: 0 0 6px rgba(255, 204, 0, 0.5); }
+.tipos-dano-ajuste { display: flex; gap: 8px; align-items: center; font-size: 0.8em; color: #aaa; margin: 4px 0; }
+.tipos-dano-ajuste .input-neon { width: 80px; margin: 0; padding: 3px 6px; }
+.feed-tipos-dano { font-size: 0.8em; color: #ffcc00; margin-top: 4px; }
+.reducao-natureza { display: flex; gap: 8px; align-items: center; font-size: 0.8em; color: #aaa; margin: 6px 0; }
+.reducao-natureza .input-neon { width: auto; margin: 0; padding: 3px 6px; }
+.cenario-dano { padding: 14px; margin: 12px 0; }
+.cenario-dano summary { cursor: pointer; font-weight: bold; color: #7ec8ff; }
+.cenario-dano-nota { font-size: 0.8em; color: #aaa; margin: 6px 0; }
+.cenario-dano-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.cenario-dano-linha .input-neon { margin: 0; padding: 4px 6px; width: auto; }
+.cenario-dano-linha .input-neon.cenario-dano-bonus { width: 80px; }
+.cenario-dano .btn-neon { width: auto; margin: 6px 0 0 0; padding: 6px 12px; }

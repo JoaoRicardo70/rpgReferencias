@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ELEMENTOS_SISTEMA } from '../../core/elementos';
 import useStore from '../../stores/useStore';
 import { calcularReducao, calcularCA } from '../../core/engine';
 import { aplicarReacoesAoDano, reacoesPendentesValidas } from '../../core/reacoes';
-import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes } from '../../core/reducaoDano';
+import { passosDoCenario, textoAtravessadas, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes } from '../../core/reducaoDano';
+import { normalizarTiposDano, descreverTiposDano } from '../../core/tiposDano';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { gastarAcoes } from '../../core/acoesTecnica';
 import { montarAlvoPersonagem, reduzirDanoNoAlvo } from '../../core/alvoCombate';
@@ -70,6 +71,8 @@ export function DefesaFormProvider({ children }) {
     const [danoDeDado, setDanoDeDado] = useState(false);
     // 💀 Dano Verdadeiro (simulado pelo Mestre): ignora Reduções, Resistências, Imunidades e Domínio.
     const [danoVerdadeiro, setDanoVerdadeiro] = useState(false);
+    // 🗡️ Tipos de Dano do golpe recebido: null = os do golpe no Feed; uma lista = o que o jogador marcou.
+    const [tiposDanoInc, setTiposDanoInc] = useState(null);
     // ↩️ Reflexo (core/reflexo.js) que vou usar neste Dano: '' (nenhum) ou 'poder:<id>' / 'tecnica:<id>'.
     const [reflexoEscolhido, setReflexoEscolhido] = useState('');
     const reflexosUsaveis = useMemo(() => reflexosDisponiveis(minhaFicha), [minhaFicha]);
@@ -107,6 +110,10 @@ export function DefesaFormProvider({ children }) {
         if (!nome) return { nomeAtacante: null, disputa: null };
         return { nomeAtacante: nome, disputa: calcularDisputaPoder(poder, getPoderParaDisputa(minhaFicha, divisorPoderMesa)) };
     }, [atacanteInc, ultimoGolpeRecebido, personagens, minhaFicha, divisorPoderMesa]);
+
+    // 🗡️ Golpe novo no Feed ou outro atacante: os Tipos voltam a vir do golpe.
+    const tsUltimoGolpe = ultimoGolpeRecebido ? ultimoGolpeRecebido.ts : null;
+    useEffect(() => { setTiposDanoInc(null); }, [tsUltimoGolpe, atacanteInc]);
 
     // 🔥 LEITURA DINÂMICA DO COMPÊNDIO COM CORREÇÃO DE VARREDURA 🔥
     const overridesCompendio = useMemo(() => {
@@ -248,7 +255,16 @@ export function DefesaFormProvider({ children }) {
         const escolhaTipo = atacanteInc === ATACANTE_AUTO ? (ultimoGolpeRecebido ? `p:${ultimoGolpeRecebido.nome}` : ATACANTE_NENHUM) : atacanteInc;
         const tipoGolpeDoAtacante = ultimoGolpeRecebido && escolhaTipo === `p:${ultimoGolpeRecebido.nome}` ? (ultimoGolpeRecebido.tipoGolpe || '') : '';
         // 🛡️ Reduções/Resistências aplicadas em SEQUÊNCIA, uma de cada vez (core/reducaoDano.js).
-        const reduzido = aplicarReducoesSequenciais(danoDisputa, danoVerdadeiro ? [] : getPassosReducaoDano(minhaFicha, elementoInc, elementosDinamicos.find(e => e.id === elementoInc)?.nome, tipoGolpeDoAtacante));
+        const golpeDoAutor = ultimoGolpeRecebido && escolhaTipo === `p:${ultimoGolpeRecebido.nome}` ? ultimoGolpeRecebido : null;
+        const tiposRecebidos = normalizarTiposDano(tiposDanoInc ?? (golpeDoAutor ? golpeDoAutor.tiposDano : []));
+        const nomeElementoInc = elementosDinamicos.find(e => e.id === elementoInc)?.nome;
+        // O ajuste de circunstância vale UMA vez por golpe do Feed (um dano digitado depois não o herda).
+        const ajusteRecebido = !danoVerdadeiro && golpeDoAutor && golpeDoAutor.ajusteGolpe && !(minhaFicha.combate && minhaFicha.combate.ajusteGolpeTs === golpeDoAutor.ts) ? golpeDoAutor.ajusteGolpe : 0;
+        const passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(minhaFicha, elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos);
+        // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).
+        if (!danoVerdadeiro) passosDefesa.push(...passosDoCenario(useStore.getState?.()?.cenario, { elemento: elementoInc, nomeElemento: nomeElementoInc, tipoGolpe: tipoGolpeDoAtacante, tiposDano: tiposRecebidos, ajuste: ajusteRecebido }));
+        const atravessou = textoAtravessadas(passosDefesa, tiposRecebidos);
+        const reduzido = aplicarReducoesSequenciais(danoDisputa, passosDefesa);
         let danoFinal = reduzido.final;
 
         // ↩️ Reflexo escolhido: devolve (ou divide) o Dano com quem me atacou. Precisa saber quem foi e ter como pagar.
@@ -274,7 +290,7 @@ export function DefesaFormProvider({ children }) {
                 textoReflexo = descreverReflexo(usado, calculo, nomeAtacante || 'o atacante');
                 aplicarNoAtacante = () => {
                     if (!alvoAtacante || calculo.danoNoAtacante <= 0) return;
-                    const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { verdadeiro: danoVerdadeiro }).final;
+                    const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { verdadeiro: danoVerdadeiro, tiposDano: tiposRecebidos, cenario: usado.reflexo.modo === 'contra' ? useStore.getState?.()?.cenario : null }).final;
                     const fatorVida = fatorDaFicha(alvoAtacante.ficha);
                     const gv = gravarVidaDoAlvo(idAtacante, alvoAtacante, Math.max(0, (Number(alvoAtacante.hpAtual) || 0) - danoExibidoParaBruto(paraBarra(final, fatorVida))), { elemento: elementoInc, ...(fatorVida !== 1 && { pontos: final }) });
                     textosGatilhosAtacante = (gv && gv.textos) || [];
@@ -308,6 +324,7 @@ export function DefesaFormProvider({ children }) {
         const decisoesGatilhos = imune || souEuMesmo === false ? {} : perguntarGatilhosDeDano(minhaFicha, danoFinal, ctxDano);
         const escolhaDoDono = imune || souEuMesmo === false ? undefined : criarEscolhaDoDono();
         updateFicha((ficha) => {
+            if (ajusteRecebido) { if (!ficha.combate) ficha.combate = {}; ficha.combate.ajusteGolpeTs = golpeDoAutor.ts; }
             if (resolucao) {
                 juntarAplicados(resolucao.aplicados).forEach(a => aplicarEstadoComDuracao(ficha, a.id, a.stacks, nomeAtacante || '', a.duracao));
                 if (!ficha.combate) ficha.combate = {};
@@ -331,7 +348,7 @@ export function DefesaFormProvider({ children }) {
         });
         salvarFichaSilencioso();
 
-        const mensagemElemental = (danoVerdadeiro ? ' [💀 Dano Verdadeiro: ignora reduções, resistências e imunidades]' : '') + (reduzido.detalhe.length > 0 ? ` [${descreverReducoes(reduzido)}]` : '') + (aplicadas.detalhes.length > 0 ? ` ↩️ [${aplicadas.detalhes.join(' · ')}]` : '');
+        const mensagemElemental = (danoVerdadeiro ? ' [💀 Dano Verdadeiro: ignora reduções, resistências e imunidades]' : '') + (reduzido.detalhe.length > 0 && !ajusteRecebido ? ` [${descreverReducoes(reduzido)}]` : '') + (tiposRecebidos.length > 0 ? ` [${descreverTiposDano(tiposRecebidos)}]` : '') + (atravessou ? ` [${atravessou}]` : '') + (aplicadas.detalhes.length > 0 ? ` ↩️ [${aplicadas.detalhes.join(' · ')}]` : '');
 
         const nomeElemento = elementosDinamicos.find(e => e.id === elementoInc)?.nome || elementoInc;
 
@@ -342,7 +359,7 @@ export function DefesaFormProvider({ children }) {
         if (imune) {
             // Só o aviso (o texto de Imunidade total vem do ponto único de dano na Vida).
             enviarParaFeed({ tipo: 'sistema', nome: meuNome, texto: `${meuNome} está com Imunidade total: o golpe não surtiu efeito` });
-            setDanoRecebidoInc(''); setElementoInc('fisico'); setAtacanteInc(ATACANTE_AUTO); setDanoDeDado(false); setDanoVerdadeiro(false);
+            setDanoRecebidoInc(''); setElementoInc('fisico'); setAtacanteInc(ATACANTE_AUTO); setDanoDeDado(false); setDanoVerdadeiro(false); setTiposDanoInc(null);
             return;
         }
         // Ordem: primeiro o Reflexo (aplicarNoAtacante, acima), depois os efeitos de gatilhos no atacante: o Reflexo é a reação já escolhida ao golpe e o gatilho é consequência de a Vida ter sido tocada.
@@ -352,7 +369,7 @@ export function DefesaFormProvider({ children }) {
 
         // Quem leva vantagem na Disputa de Poder é informação do Mestre (textoMestre).
         // O número na barra revela a régua de quem defende: vai junto das informações do Mestre.
-        const textoMestre = [disputa && disputa.ativa ? descreverDisputa(disputa) : '', textoBarra].filter(Boolean).join(' | ');
+        const textoMestre = [disputa && disputa.ativa ? descreverDisputa(disputa) : '', ajusteRecebido ? descreverReducoes(reduzido) : '', textoBarra].filter(Boolean).join(' | ');
         const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(textoMestre ? { textoMestre } : {}) };
         enviarParaFeed(feedData);
         
@@ -361,17 +378,17 @@ export function DefesaFormProvider({ children }) {
         setAtacanteInc(ATACANTE_AUTO);
         // Volta ao padrão (dano já na escala da Vida): a caixa marcada vale só pra este golpe.
         setDanoDeDado(false);
-        setDanoVerdadeiro(false);
+        setDanoVerdadeiro(false); setTiposDanoInc(null);
         setReflexoEscolhido('');
         setAbaAtiva('aba-log');
-    }, [danoRecebidoInc, elementoInc, minhaFicha, meuNome, souEuMesmo, updateFicha, salvarFichaSilencioso, setAbaAtiva, elementosDinamicos, disputaDefesa, danoDeDado, danoVerdadeiro, reflexoEscolhido, reflexosUsaveis, atacanteInc, ultimoGolpeRecebido, personagens, divisorPoderMesa]);
+    }, [danoRecebidoInc, elementoInc, minhaFicha, meuNome, souEuMesmo, updateFicha, salvarFichaSilencioso, setAbaAtiva, elementosDinamicos, disputaDefesa, danoDeDado, danoVerdadeiro, tiposDanoInc, reflexoEscolhido, reflexosUsaveis, atacanteInc, ultimoGolpeRecebido, personagens, divisorPoderMesa]);
 
     const value = useMemo(() => ({
         evaDados, setEvaDados, evaFaces, setEvaFaces, evaProf, setEvaProf, evaBonus, setEvaBonus,
         resDados, setResDados, resFaces, setResFaces, resProf, setResProf, resBonus, setResBonus,
         redEnergia, setRedEnergia, redPerc, setRedPerc, redMult, setRedMult,
         elementoInc, setElementoInc, danoRecebidoInc, setDanoRecebidoInc,
-        atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, danoVerdadeiro, setDanoVerdadeiro,
+        atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, tiposDanoInc, setTiposDanoInc, danoVerdadeiro, setDanoVerdadeiro,
         reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis,
         caEvasiva, caResistencia,
         elementosDinamicos, 
@@ -379,7 +396,7 @@ export function DefesaFormProvider({ children }) {
     }), [
         evaDados, evaFaces, evaProf, evaBonus, resDados, resFaces, resProf, resBonus,
         redEnergia, redPerc, redMult, elementoInc, danoRecebidoInc, caEvasiva, caResistencia,
-        atacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, danoVerdadeiro, reflexoEscolhido, reflexosUsaveis,
+        atacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, tiposDanoInc, danoVerdadeiro, reflexoEscolhido, reflexosUsaveis,
         elementosDinamicos, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     ]);
 

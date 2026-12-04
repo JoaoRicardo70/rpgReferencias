@@ -1,5 +1,6 @@
 import { getLimiteDadosTecnica, danoMaximoDosDados } from '../../core/limiteDados';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
+import TiposDanoEditor from '../shared/TiposDanoEditor';
 import EnsinarBotao from '../shared/EnsinarBotao';
 import EnsinamentosRecebidos from '../shared/EnsinamentosRecebidos';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
@@ -462,6 +463,7 @@ export function ElementosMagiaCard({ magia }) {
                 </div>
             </div>
             <DescricoesAtaqueEditor colecao="ataquesElementais" itemId={magia.id} />
+            <TiposDanoEditor colecao="ataquesElementais" itemId={magia.id} />
             <EstadosGolpeEditor colecao="ataquesElementais" itemId={magia.id} comReflexo />
             <SuporteEditor colecao="ataquesElementais" itemId={magia.id} />
             <AoAcertarEditor colecao="ataquesElementais" itemId={magia.id} />

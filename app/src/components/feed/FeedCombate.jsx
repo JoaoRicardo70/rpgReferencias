@@ -1,4 +1,5 @@
 import React from 'react';
+import { descreverTiposDano } from '../../core/tiposDano';
 import useStore from '../../stores/useStore';
 import { getPercepcaoPoder, enxergaEfetividade, descreverEfetividade } from '../../core/percepcaoPoder';
 import { entradaVisivel } from '../../core/dadosMestre';
@@ -204,6 +205,8 @@ export default function FeedCombate({ className }) {
                             return ef ? <div key={i} className={`feed-efetividade feed-efetividade--${ef.nivel}`}>{a.nome}: {ef.texto}</div> : null;
                         })}
 
+                        {Array.isArray(d.tiposDano) && d.tiposDano.length > 0 && <div className="feed-tipos-dano">{descreverTiposDano(d.tiposDano)}</div>}
+                        {isMestre && !!d.ajusteGolpe && <div className="feed-disputa-poder">🔒 Circunstância {d.ajusteGolpe > 0 ? '+' : ''}{d.ajusteGolpe}%</div>}
                         {/* 🔥 FEEDBACK VISUAL DO DANO E DO OVERKILL NO ALVO */}
                         {Array.isArray(d.textoPosGolpe) && d.textoPosGolpe.map((t, i) => <div key={i} className="feed-pos-golpe">{t}</div>)}
                         {d.alvoNome && (

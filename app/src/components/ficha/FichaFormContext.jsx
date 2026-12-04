@@ -8,6 +8,7 @@ import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { ELEMENTOS_SISTEMA } from '../../core/elementos.js';
 import { alternarAlvoReducao, TIPO_HABILIDADE_ATIVA, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano.js';
+import { NATUREZAS_DEFESA, NATUREZA_OUTRA, chaveNaturezaEfeito } from '../../core/tiposDano.js';
 import useStore from '../../stores/useStore';
 import { getMaximo, getBuffs, getEfeitosDeClasse } from '../../core/attributes.js';
 import { capturarMaximosAtuais, rescalarVitaisProporcional, getVidaTotalMaxDisplay, getTetoExibidoComFator } from '../../core/vitals.js';
@@ -178,6 +179,7 @@ export function FichaFormProvider({ children }) {
             else if (campo === 'tipo') r.tipo = valor === TIPO_HABILIDADE_PASSIVA ? TIPO_HABILIDADE_PASSIVA : TIPO_HABILIDADE_ATIVA;
             else if (campo === 'nome') r.nome = String(valor || '').slice(0, 60);
             else if (campo === 'tipoAcao') r.tipoAcao = normalizarTipoAcao(valor);
+            else if (campo === 'natureza') { if (NATUREZAS_DEFESA.some(n => n.id === valor)) r.natureza = valor; else delete r.natureza; }
             else if (campo === 'elemento') { r.elemento = String(valor || 'todos'); r.elementos = [r.elemento]; }
         });
         salvarFichaSilencioso();
@@ -202,6 +204,16 @@ export function FichaFormProvider({ children }) {
             const atuais = Array.isArray(r.elementos) && r.elementos.length ? r.elementos : [r.elemento || 'todos'];
             r.elementos = alternarAlvoReducao(atuais, alvo, false);
             r.elemento = r.elementos[0];
+        });
+        salvarFichaSilencioso();
+    }, [updateFicha]);
+
+    // 🗡️ Natureza de uma Redução que vem de EFEITO (não tem cartão próprio): guardada na ficha pelo nome (core/tiposDano.js).
+    const definirNaturezaEfeito = useCallback((nome, valor) => {
+        updateFicha(f => {
+            const mapa = { ...(f.naturezaReducoes || {}) };
+            if (NATUREZAS_DEFESA.some(n => n.id === valor) && valor !== NATUREZA_OUTRA) mapa[chaveNaturezaEfeito(nome)] = valor; else delete mapa[chaveNaturezaEfeito(nome)];
+            f.naturezaReducoes = mapa;
         });
         salvarFichaSilencioso();
     }, [updateFicha]);
@@ -579,7 +591,7 @@ export function FichaFormProvider({ children }) {
         addSerEfeito, removeSerEfeito, addSerEfeitoPassivo, removeSerEfeitoPassivo,
         addSerSelado, editarSerSelado, removeSerSelado, toggleSerSelado, cancelarEdicaoSer,
         salvarFormaSer, deletarFormaSer, ativarFormaSer,
-        modificarCondicao, definirDuracaoEstadoFicha, removerBuffTemporario, adicionarEscudoFicha, removerEscudoFicha, atualizarEscudoFicha, toggleAfinidade, condicoesDinamicas, elementosDinamicos, adicionarReducaoDano, atualizarReducaoDano, removerReducaoDano, adicionarAlvoReducao, removerAlvoReducao
+        modificarCondicao, definirDuracaoEstadoFicha, removerBuffTemporario, adicionarEscudoFicha, removerEscudoFicha, atualizarEscudoFicha, toggleAfinidade, condicoesDinamicas, elementosDinamicos, adicionarReducaoDano, atualizarReducaoDano, removerReducaoDano, definirNaturezaEfeito, adicionarAlvoReducao, removerAlvoReducao
     }), [
         minhaFicha, updateFicha, personagens, meuNome, mesa, raca, classe, subClasse, alterEgoSlot1, alterEgoSerId, classesMemorizadas,
         idade, fisico, sangue, alinhamento, afiliacao, dinheiro, salvandoBio, overridesCompendio, grands, isGrand, grandIcone,
@@ -591,7 +603,7 @@ export function FichaFormProvider({ children }) {
         serNovoNomeEfeitoPassivo, serNovoAtrPassivo, serNovoPropPassivo, serNovoValPassivo,
         addSerEfeito, removeSerEfeito, addSerEfeitoPassivo, removeSerEfeitoPassivo,
         addSerSelado, editarSerSelado, removeSerSelado, toggleSerSelado, cancelarEdicaoSer,
-        salvarFormaSer, deletarFormaSer, ativarFormaSer, modificarCondicao, definirDuracaoEstadoFicha, removerBuffTemporario, adicionarEscudoFicha, removerEscudoFicha, atualizarEscudoFicha, toggleAfinidade, condicoesDinamicas, elementosDinamicos, adicionarReducaoDano, atualizarReducaoDano, removerReducaoDano, adicionarAlvoReducao, removerAlvoReducao
+        salvarFormaSer, deletarFormaSer, ativarFormaSer, modificarCondicao, definirDuracaoEstadoFicha, removerBuffTemporario, adicionarEscudoFicha, removerEscudoFicha, atualizarEscudoFicha, toggleAfinidade, condicoesDinamicas, elementosDinamicos, adicionarReducaoDano, atualizarReducaoDano, removerReducaoDano, definirNaturezaEfeito, adicionarAlvoReducao, removerAlvoReducao
     ]);
 
     return (

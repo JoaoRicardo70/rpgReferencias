@@ -13,7 +13,7 @@ describe('Dano Verdadeiro é zerado depois do golpe', () => {
     it('MapaFerramentasMestre repassa o flag à prévia e ao aplicar, e zera', () => {
         const src = ler('../mapa/MapaFerramentasMestre.jsx');
         expect(src).toMatch(/verdadeiro: danoVerdadeiro/);
-        expect(src).toMatch(/atacanteAtual, ehDado, danoVerdadeiro\)/);
+        expect(src).toMatch(/atacanteAtual, ehDado, danoVerdadeiro[,)]/);
         expect(src).toMatch(/setDanoVerdadeiro\(false\)/);
     });
 });

@@ -94,7 +94,7 @@ export default function ReacaoPrompt() {
             // que consumam antes de o Firebase sincronizar podem aplicar duas vezes; se a aba cair entre gravar e aplicar, o dano daquela Deflexão se perde.
             Promise.resolve(salvarFirebaseImediato()).catch(() => {}).then(() => {
                 const st = useStore.getState();
-                const r = aplicarDanoDeflexao({ atacante: d.atacante, dano: golpeDano.dano, elemento: golpeDano.elemento, personagens: st.personagens, divisorPoderMesa: st.divisorPoderMesa });
+                const r = aplicarDanoDeflexao({ atacante: d.atacante, dano: golpeDano.dano, elemento: golpeDano.elemento, tiposDano: golpeDano.tiposDano, ajuste: golpeDano.ajusteGolpe, personagens: st.personagens, divisorPoderMesa: st.divisorPoderMesa });
                 const texto = r.ok
                     ? `🔁 Deflexão de ${meuNome}: o golpe voltou e ${d.atacante} recebeu ${Math.floor(r.final).toLocaleString('pt-BR')} de dano.`
                     : `🔁 Deflexão de ${meuNome} acertou, mas ${r.motivo} (dano do golpe: ${Math.floor(Number(golpeDano.dano) || 0).toLocaleString('pt-BR')}; peça ao Mestre para aplicar).`;

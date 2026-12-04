@@ -7,7 +7,7 @@
 import { calcularDisputaPoder, getPoderDeEntidade, aplicarDisputaAoDano, descreverDisputa } from './disputaPoder.js';
 import { escalarDanoPelaVida, getVidaMaxExibidaFicha } from './danoProporcional.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
-import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro } from './reducaoDano.js';
+import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto } from './vitals.js';
 import { absorverDano } from './escudos.js';
@@ -26,7 +26,7 @@ export function getVidaDoAlvoExibida(alvo, fichaDoAlvo) {
 //            danoDeDado, divisorMesa, pontosVida, fatorVida } (fatorVida: Vida de Combate do alvo)
 // `alvo` = { nome, ficha } (como na lista do Dano Rápido); `fichaDoAlvo` = a ficha mais
 // atual do alvo (a minha, se o alvo sou eu); `atacante` opcional, mesmo formato de `alvo`.
-export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, nivelDominioOverride = null, nivelDominioAtacante = 0, verdadeiro = false, atacante = null, danoDeDado = false, divisorMesa, pontosVida, fatorVida = 1 }) {
+export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, nivelDominioOverride = null, nivelDominioAtacante = 0, verdadeiro = false, atacante = null, danoDeDado = false, divisorMesa, pontosVida, fatorVida = 1, tiposDano = [], cenario = null, ajuste = 0 }) {
     const valorDigitado = Math.max(0, Math.floor(Number(dano)) || 0);
     if (!alvo) return null;
 
@@ -45,12 +45,14 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     // 🛡️ Reduções/Resistências da ficha do alvo + Domínio elemental, em SEQUÊNCIA (core/reducaoDano.js).
     const fichaReducao = fichaDoAlvo;
     const ehVerdadeiro = ehDanoVerdadeiro(verdadeiro);
-    const passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento);
+    const passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento, undefined, '', tiposDano);
     if (elemento && !ehVerdadeiro) {
         const nivelDefensor = nivelOverride !== null ? nivelOverride : getNivelDominio(fichaReducao, elemento);
         const reducaoDominio = calcularReducaoDanoElemental(nivelDefensor, nivelAtacante);
-        if (reducaoDominio > 0) passos.push({ nome: `Domínio (${elemento})`, percentual: reducaoDominio * 100, origem: 'dominio' });
+        acrescentarPassoDominio(passos, `Domínio (${elemento})`, reducaoDominio * 100, tiposDano);
     }
+    if (!ehVerdadeiro) passos.push(...passosDoCenario(cenario, { elemento, tiposDano, ajuste }));
+    const atravessou = ehVerdadeiro ? '' : textoAtravessadas(passos, tiposDano);
     const reduzido = aplicarReducoesSequenciais(valorBruto, passos);
     const valor = reduzido.final;
 
@@ -64,8 +66,8 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     return {
         valorDigitado, baseDano, valorBruto, disputa, nivelOverride, nivelAtacante,
         reduzido, valor, valorRaw: danoExibidoParaBruto(valor), anulado,
-        verdadeiro: ehVerdadeiro,
-        textoReducao: ehVerdadeiro ? ' (Dano Verdadeiro)' : (reduzido.detalhe.length > 0 ? ` (${descreverReducoes(reduzido)})` : ''),
+        verdadeiro: ehVerdadeiro, atravessou,
+        textoReducao: ehVerdadeiro ? ' (Dano Verdadeiro)' : (reduzido.detalhe.length > 0 || atravessou ? ` (${[descreverReducoes(reduzido), atravessou].filter(Boolean).join(' · ')})` : ''),
         textoDisputa: disputa && disputa.ativa ? descreverDisputa(disputa) : '',
         vidaAntes: vida.atual, vidaDepois, vidaMax: vida.max, absorvidoEscudo, naBarra, fatorVida,
     };
