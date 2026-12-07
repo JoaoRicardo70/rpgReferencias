@@ -26,7 +26,7 @@ export function prepararItemEnsinado(item) {
     delete copia.bloqueio;
     delete copia.manipulaDNA;
     // Estado de INSTÂNCIA do dono (Forma/Config ligada, recarga, estágio, usos gastos) não viaja: o aluno começa do zero.
-    ['formaAtivaId', 'configAtivaId', 'recargaRestante', 'estagioAtual', 'usosRestantes', 'armado', 'mestreDesligou'].forEach(k => { delete copia[k]; });
+    ['concedidoEm', 'formaAtivaId', 'configAtivaId', 'recargaRestante', 'estagioAtual', 'usosRestantes', 'armado', 'mestreDesligou'].forEach(k => { delete copia[k]; });
     // Gatilhos: o consentimento (armado) e o desligar do Mestre são da ficha de origem (também nos gatilhos das Formas).
     const limparGatilhos = (lista) => (Array.isArray(lista) ? lista.map((g) => { if (!g || typeof g !== 'object') return g; const { armado, mestreDesligou, ...resto } = g; return resto; }) : lista);
     if (Array.isArray(copia.gatilhos)) copia.gatilhos = limparGatilhos(copia.gatilhos);

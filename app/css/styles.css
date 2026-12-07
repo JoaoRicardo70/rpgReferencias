@@ -4142,3 +4142,16 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .ilusoes-mapa-linha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
 .ilusoes-mapa-linha input[type="number"] { width: 64px; }
 .ilusoes-mapa-item { display: flex; gap: 8px; align-items: center; color: #bbb; }
+
+/* 🎁 Dar / Ensinar pelo Grimório Supremo */
+.conceder-painel { margin-top: 8px; border-top: 1px dashed #444; padding-top: 4px; }
+.conceder-formas { border: 1px solid #333; border-radius: 6px; margin: 8px 0 0; padding: 4px 10px; font-size: 0.8em; color: #ccc; }
+.conceder-forma { padding: 2px 0; }
+.conceder-modos { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 0 22px; color: #99a; }
+.conceder-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.conceder-linha label { display: flex; align-items: center; gap: 4px; font-size: 0.8em; color: #aaa; }
+.conceder-linha .input-neon { width: 80px; margin: 0; padding: 2px 6px; }
+.conceder-linha .btn-neon, .conceder-confirmar .btn-neon { width: auto; }
+.conceder-confirmar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; border: 1px solid #ffcc00; border-radius: 6px; padding: 6px 10px; }
+.conceder-confirmar p { flex-basis: 100%; margin: 0; font-size: 0.8em; color: #ffcc00; }
+.conceder-resultado { margin: 6px 0 0; font-size: 0.8em; color: #00ffcc; }

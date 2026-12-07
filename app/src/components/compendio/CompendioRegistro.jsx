@@ -6,6 +6,7 @@ import {
     indexarCapacidades, jogadorVeCapacidade, liberacaoDe, montarLiberacao, montarPedido, pedidosPendentes,
     jaPediu, totalPedidosDe, jogadorJaTem, filtrarCapacidades, categoriasPresentes, LIMITE_PEDIDOS_POR_JOGADOR,
 } from '../../core/registroCapacidades';
+import ConcederPainel from './ConcederPainel';
 
 // 📚 REGISTRO DE CAPACIDADES (seção do Compêndio). O catálogo vem das fichas da mesa (core/registroCapacidades.js).
 // Mestre/Co-Mestre: vê tudo, escolhe quem enxerga cada item e aprova os pedidos (a aprovação manda uma oferta de ensinamento
@@ -14,6 +15,7 @@ const NIVEL_PADRAO_APROVACAO = 50;
 
 function LinhaMestre({ cap, liberacao, jogadores, aoMudar }) {
     const [aberta, setAberta] = useState(false);
+    const [concedendo, setConcedendo] = useState(false);
     const info = liberacaoDe(liberacao, cap.chave);
     const resumo = info.todos ? '🌍 Todos' : (info.para.length ? `👁️ ${info.para.join(', ')}` : '🔒 Só o Mestre');
     const alternarTodos = () => aoMudar(cap.chave, montarLiberacao({ todos: !info.todos, para: info.para }));
@@ -30,6 +32,7 @@ function LinhaMestre({ cap, liberacao, jogadores, aoMudar }) {
                 {!cap.copiavel && <span className="registro-tag registro-nao-copia" title="Singularidade não pode ser copiada nem ensinada">🚫 não copiável</span>}
                 <span className="registro-resumo">{resumo}</span>
                 <button type="button" className="registro-botao" onClick={() => setAberta(v => !v)} aria-expanded={aberta}>{aberta ? 'Fechar' : 'Liberar…'}</button>
+                {cap.copiavel && <button type="button" className="registro-botao" onClick={() => setConcedendo(v => !v)} aria-expanded={concedendo}>{concedendo ? 'Fechar' : 'Dar / Ensinar…'}</button>}
             </div>
             {cap.descricao && <p className="registro-desc">{cap.descricao}</p>}
             {aberta && (
@@ -41,6 +44,7 @@ function LinhaMestre({ cap, liberacao, jogadores, aoMudar }) {
                     {jogadores.length === 0 && <span className="registro-vazio">Nenhum jogador na mesa.</span>}
                 </div>
             )}
+            {concedendo && <ConcederPainel cap={cap} />}
         </div>
     );
 }
@@ -122,7 +126,7 @@ export default function CompendioRegistro() {
             </div>
             <p className="registro-explica">
                 {isMestre
-                    ? 'Tudo o que existe nas fichas da mesa (Habilidades, Formas, Poderes, Infinities, Técnicas...). Escolha quem enxerga cada item; os jogadores pedem e você aprova.'
+                    ? 'Tudo o que existe nas fichas da mesa (Habilidades, Formas, Poderes, Infinities, Técnicas...). Dê ou ensine qualquer item, escolha quem enxerga cada um e aprove os pedidos.'
                     : 'Capacidades que o Mestre liberou para você. Solicite o que seu personagem copiou ou aprendeu; o Mestre decide.'}
             </p>
             {aviso && <div className="registro-aviso" role="alert">{aviso}</div>}

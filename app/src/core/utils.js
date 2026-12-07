@@ -171,8 +171,30 @@ export function mesclarComRemoto(base, local, remoto) {
         }
         return resultado;
     }
-    const alteradoLocalmente = JSON.stringify(local) !== JSON.stringify(base);
-    return alteradoLocalmente ? local : remoto;
+    if (JSON.stringify(local) === JSON.stringify(base)) return remoto;
+    // O Firebase devolve as chaves em outra ordem e apaga null, [] e {}: isso sozinho não é edição local. Sem esta
+    // checagem, um item que outra pessoa acabou de gravar numa lista era descartado e apagado no próximo save.
+    const baseCanonica = canonico(base);
+    if (canonico(local) === baseCanonica) return canonico(remoto) === baseCanonica ? local : remoto;
+    return comConcedidos(base, local, remoto);
+}
+
+function limparVazios(v) {
+    if (v === null || v === undefined) return undefined;
+    if (Array.isArray(v)) return v.length ? v.map(x => limparVazios(x) ?? null) : undefined;
+    if (typeof v !== 'object') return v;
+    const saida = {};
+    Object.keys(v).sort().forEach((k) => { const x = limparVazios(v[k]); if (x !== undefined) saida[k] = x; });
+    return Object.keys(saida).length ? saida : undefined;
+}
+const canonico = (v) => JSON.stringify(limparVazios(v));
+
+// Lista editada localmente: o local vence, mas um item que o Mestre acabou de DAR (marca concedidoEm) não se perde.
+function comConcedidos(base, local, remoto) {
+    if (!Array.isArray(local) || !Array.isArray(remoto)) return local;
+    const conhecidos = new Set([...(Array.isArray(base) ? base : []), ...local].filter(Boolean).map(i => String(i.id)));
+    const novos = remoto.filter(i => i && i.concedidoEm && i.id != null && !conhecidos.has(String(i.id)));
+    return novos.length ? [...local, ...novos] : local;
 }
 
 export function isFisico(s) {
