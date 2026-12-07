@@ -4,7 +4,7 @@
 // ==========================================
 import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarCenarioCompleto } from './firebase-sync';
-import { aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO } from '../core/ilusoes';
+import { aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
 
 // Os alvos vão como MAPA por nome (e não lista): o diff do cenário trata lista como um bloco só, e duas gravações quase juntas
 // (ex.: dois alvos de um golpe em área) se desfariam. Assim cada alvo é um caminho próprio. normalizarMapaIlusoes lê os dois formatos.
@@ -95,3 +95,5 @@ export const adicionarEfeitoMapa = (ilusaoId, efeito) => atualizarIlusao(ilusaoI
 export const removerEfeitoMapa = (ilusaoId, efeitoId) => atualizarIlusao(ilusaoId, il => semItem(il, 'mapa', efeitoId));
 export const adicionarMensagemIlusao = (ilusaoId, mensagem) => atualizarIlusao(ilusaoId, il => (mensagem ? comItem(il, 'mensagens', mensagem, LIMITE_MENSAGENS_ILUSAO) : il));
 export const removerMensagemIlusao = (ilusaoId, mensagemId) => atualizarIlusao(ilusaoId, il => semItem(il, 'mensagens', mensagemId));
+export const adicionarFeedFalso = (ilusaoId, entrada) => atualizarIlusao(ilusaoId, il => (entrada ? comItem(il, 'feedFalso', entrada, LIMITE_FEED_FALSO) : il));
+export const removerFeedFalso = (ilusaoId, entradaId) => atualizarIlusao(ilusaoId, il => semItem(il, 'feedFalso', entradaId));

@@ -7,6 +7,7 @@ import { revelarEntradaFeed } from '../../services/firebase-sync';
 import useDadosMestrePrivados, { useAcertoOculto } from '../../hooks/useDadosMestre';
 import { escaparHtml as esc, sanitizarHtml } from '../../core/escaparHtml';
 import { marcaPoderAcerto, marcaNaturalAcerto } from '../../core/disputaPoder';
+import { aplicarFeedEnganado } from '../../core/ilusoes';
 
 // Toda string HTML do feed passa pela whitelist (entradas antigas/de outros clientes podem trazer HTML malicioso);
 // os campos de texto puro (nomes) são escapados antes de entrar nos templates.
@@ -16,11 +17,18 @@ export default function FeedCombate({ className }) {
     const feedCombate = useStore(s => s.feedCombate);
     const isMestre = useStore(s => s.isMestre);
     const minhaFicha = useStore(s => s.minhaFicha);
+    const meuNome = useStore(s => s.meuNome);
+    const ilusoes = useStore(s => s.cenario && s.cenario.ilusoes);
+    const cenaAtiva = useStore(s => s.cenario && s.cenario.ativa);
+    // Só assina as fichas se há alguma ilusão na mesa (senão o feed renderizaria a cada mudança de qualquer personagem).
+    const personagens = useStore(s => (s.cenario && s.cenario.ilusoes ? s.personagens : null));
     const [dadosPrivados, definirDadosPrivados] = useDadosMestrePrivados();
     const [acertoOculto, definirAcertoOculto] = useAcertoOculto();
 
     // Rolagens privadas do Mestre (core/dadosMestre.js): só ele as vê, com a opção de revelar aos jogadores.
-    const visiveis = feedCombate.filter(e => entradaVisivel(e, isMestre));
+    const visiveisReais = feedCombate.filter(e => entradaVisivel(e, isMestre));
+    // 🌀 Quem está sob uma ilusão (core/ilusoes.js) vê linhas falsas e não vê as dos personagens escondidos dele.
+    const visiveis = aplicarFeedEnganado(visiveisReais, { ilusoes, meuNome, cenaId: cenaAtiva, personagens, isMestre });
     const cabecalho = isMestre ? (
         <>
         <label className="feed-privado-toggle" title="Quando ligado, o número do seu Dado de Acerto como Mestre fica escondido dos jogadores; eles continuam vendo se foram atingidos, então Reações e Defesas funcionam normalmente. O Dano continua público.">

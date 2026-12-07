@@ -317,3 +317,49 @@ export function aplicarVisaoEnganada(jogadores, { ilusoes, meuNome, cenaId, pers
     });
     return saida;
 }
+
+// ==========================================
+// 📜 ETAPA 3 — o feed de combate do alvo enganado
+// `feedFalso` (por id): linhas que SÓ o enganado vê no feed (ex.: "Kai acertou você!"), no estilo das mensagens do sistema.
+// Quem foi escondido no Mapa (`esconder`) também some das linhas do feed dele. Só a EXIBIÇÃO muda: o feed real, os turnos e o
+// dano continuam como são. A Vida e as barras não são alteradas (a ficha é editável e gravaria o valor falso).
+// ==========================================
+export const LIMITE_FEED_FALSO = 20;
+export const LIMITE_TEXTO_FEED_FALSO = 160;
+
+export function listarFeedFalso(il) {
+    return listaDe(il && il.feedFalso).filter(m => m.id && m.texto).sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0));
+}
+
+export function criarEntradaFeedFalsa({ texto, agora = Date.now() }) {
+    const t = String(texto || '').trim().slice(0, LIMITE_TEXTO_FEED_FALSO);
+    return t ? { id: idCurto('ff'), texto: t, criadoEm: agora } : null;
+}
+
+// Nome como palavra inteira ("Kai" não pega "Kaito").
+const escaparRegex = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const citaNome = (texto, nome) => typeof texto === 'string' && new RegExp('(?<![\\p{L}\\p{N}_])' + escaparRegex(nome) + '(?![\\p{L}\\p{N}_])', 'u').test(texto);
+const entradaMencionaOculto = (d, nomes) => nomes.some(n => d && (d.nome === n || d.alvoNome === n
+    || (Array.isArray(d.alvosArea) && d.alvosArea.some(a => a && a.nome === n))
+    || (d.tipo === 'sistema' && citaNome(d.texto, n))));
+
+// Feed que `meuNome` enxerga. Sem ilusão (ou Mestre) devolve o MESMO array.
+export function aplicarFeedEnganado(entradas, { ilusoes, meuNome, cenaId, personagens, isMestre } = {}) {
+    if (isMestre || !meuNome || !ilusoes || !Array.isArray(entradas)) return entradas;
+    const enganam = ilusoesQueEnganam(ilusoes, meuNome, personagens);
+    if (enganam.length === 0) return entradas;
+    const cena = String(cenaId || 'default');
+    const ocultos = enganam.flatMap(il => listarEfeitosMapa(il).filter(e => e.tipo === 'esconder' && String(e.cena || 'default') === cena && e.quem !== meuNome).map(e => e.quem));
+    const falsas = enganam.flatMap(il => listarFeedFalso(il).map(m => ({ tipo: 'sistema', nome: 'SISTEMA', texto: m.texto, ts: m.criadoEm || 0, _chave: `ilusao-${il.id}-${m.id}` })));
+    if (ocultos.length === 0 && falsas.length === 0) return entradas;
+    const reais = ocultos.length > 0 ? entradas.filter(d => !entradaMencionaOculto(d, ocultos)) : entradas;
+    if (falsas.length === 0) return reais;
+    // As falsas entram na ordem do horário entre as reais (entradas sem horário ficam onde estão).
+    const saida = [...reais];
+    falsas.sort((a, b) => a.ts - b.ts).forEach((f) => {
+        let pos = saida.length;
+        while (pos > 0 && Number(saida[pos - 1].ts) > f.ts) pos -= 1;
+        saida.splice(pos, 0, f);
+    });
+    return saida;
+}

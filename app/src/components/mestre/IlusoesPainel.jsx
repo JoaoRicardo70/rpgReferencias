@@ -5,9 +5,9 @@ import {
     ehGenjutsu, normalizarGenjutsu, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
     resolverTeste, resolverDesconfianca, revelarAlvo, quebrarAlvo, quebrarTodos, chanceManterAoLevarDano, maestriaDa,
     ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU, LIMITE_ALVOS_ILUSAO,
-    SENTIDOS, rotuloSentido, listarEfeitosMapa, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao
+    SENTIDOS, rotuloSentido, listarEfeitosMapa, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao, listarFeedFalso, criarEntradaFeedFalsa
 } from '../../core/ilusoes';
-import { adicionarIlusao, atualizarIlusao, removerIlusao, adicionarEfeitoMapa, removerEfeitoMapa, adicionarMensagemIlusao, removerMensagemIlusao } from '../../services/ilusoes';
+import { adicionarIlusao, atualizarIlusao, removerIlusao, adicionarEfeitoMapa, removerEfeitoMapa, adicionarMensagemIlusao, removerMensagemIlusao, adicionarFeedFalso, removerFeedFalso } from '../../services/ilusoes';
 
 const ROTULO_ESTADO = {
     [ESTADO_PENDENTE]: '⏳ Sabe da tentativa (falta o teste)',
@@ -29,7 +29,9 @@ function EnganosIlusao({ il, nomes, cenaId }) {
     const [y, setY] = useState('');
     const [texto, setTexto] = useState('');
     const [sentido, setSentido] = useState('audicao');
+    const [textoFeed, setTextoFeed] = useState('');
     const efeitos = listarEfeitosMapa(il);
+    const feedFalso = listarFeedFalso(il);
     const mensagens = listarMensagensIlusao(il);
     const alvosNomes = il.alvos.map(a => a.nome);
 
@@ -44,6 +46,12 @@ function EnganosIlusao({ il, nomes, cenaId }) {
         if (!m) { adicionarAviso?.('Escreva o que o alvo vê, ouve ou sente.', 'alerta'); return; }
         if ((await adicionarMensagemIlusao(il.id, m)) === false) { adicionarAviso?.('Não foi possível gravar a mensagem (limite ou servidor).', 'alerta'); return; }
         setTexto('');
+    };
+    const addFeed = async () => {
+        const f = criarEntradaFeedFalsa({ texto: textoFeed });
+        if (!f) { adicionarAviso?.('Escreva a linha que o alvo verá no feed.', 'alerta'); return; }
+        if ((await adicionarFeedFalso(il.id, f)) === false) { adicionarAviso?.('Não foi possível gravar a linha (limite ou servidor).', 'alerta'); return; }
+        setTextoFeed('');
     };
     return (
         <div className="ilusoes-mapa">
@@ -92,6 +100,17 @@ function EnganosIlusao({ il, nomes, cenaId }) {
                 </select>
                 <input className="input-neon" aria-label="O que o alvo percebe" placeholder="O que o alvo vê, ouve ou sente" maxLength={200} value={texto} onChange={e => setTexto(e.target.value)} />
                 <button type="button" className="btn-neon" onClick={addMensagem}>+ Mensagem</button>
+            </div>
+            <div className="ilusoes-nota">📜 Linhas falsas no feed de combate dos enganados (a Vida e as barras dele não mudam). Quem foi escondido no Mapa também some do feed dele.</div>
+            {feedFalso.map(m => (
+                <div key={m.id} className="ilusoes-mapa-item">
+                    <span>📜 {m.texto}</span>
+                    <button type="button" className="btn-neon btn-red" aria-label="Remover linha do feed" onClick={() => removerFeedFalso(il.id, m.id)}>✖</button>
+                </div>
+            ))}
+            <div className="ilusoes-mapa-linha">
+                <input className="input-neon" aria-label="Linha falsa do feed" placeholder="Ex.: Kai acertou você! Você sofreu 3.000 de dano." maxLength={160} value={textoFeed} onChange={e => setTextoFeed(e.target.value)} />
+                <button type="button" className="btn-neon" onClick={addFeed}>+ Linha no feed</button>
             </div>
         </div>
     );
