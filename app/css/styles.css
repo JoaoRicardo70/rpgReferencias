@@ -4135,3 +4135,10 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .ilusoes-dica { color: #888; font-size: 0.85em; }
 .ilusoes-rodape { display: flex; gap: 8px; margin: 8px 0 0 12px; }
 .ilusao-aviso { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10001; max-width: min(92vw, 520px); background: rgba(20, 8, 40, 0.92); border: 1px solid #8a5cff; color: #e2d4ff; border-radius: 10px; padding: 8px 14px; font-size: 0.85em; box-shadow: 0 0 14px rgba(138, 92, 255, 0.45); pointer-events: none; }
+.ilusao-sentidos { position: fixed; bottom: 70px; left: 14px; z-index: 10001; display: flex; flex-direction: column; gap: 6px; max-width: min(88vw, 380px); }
+.ilusao-sentido { display: flex; gap: 8px; align-items: flex-start; background: rgba(0, 0, 0, 0.82); border: 1px solid #555; color: #eee; border-radius: 10px; padding: 7px 12px; font-size: 0.85em; }
+.ilusao-sentido-fechar { background: none; border: none; color: #aaa; cursor: pointer; }
+.ilusoes-mapa { margin: 6px 0 0 12px; font-size: 0.85em; }
+.ilusoes-mapa-linha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.ilusoes-mapa-linha input[type="number"] { width: 64px; }
+.ilusoes-mapa-item { display: flex; gap: 8px; align-items: center; color: #bbb; }

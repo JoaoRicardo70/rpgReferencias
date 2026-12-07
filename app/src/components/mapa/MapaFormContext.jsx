@@ -28,6 +28,7 @@ import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { normalizarFundo } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
+import { aplicarVisaoEnganada } from '../../core/ilusoes';
 import { getPoderParaDisputa, getPoderDoAlvo, getPoderDeEntidade, calcularDisputaPoder, aplicarDisputaAoDano, descreverDisputa, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { aplicarRegeneracaoDeTurno, descansarCompleto, VITAIS_REGENERAVEIS, FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto, getTetoExibidoComFator } from '../../core/vitals';
 import { calcularGanhoFadigaDinamico } from '../../core/fadiga';
@@ -643,7 +644,7 @@ export function MapaFormProvider({ children }) {
     }, []);
 
     // 🔥 COLETA TODOS OS JOGADORES NA SALA (O Filtro de Cena é feito no TokenMap!) 🔥
-    const jogadores = useMemo(() => {
+    const jogadoresReais = useMemo(() => {
         const result = {};
         if (meuNome && minhaFicha) result[meuNome] = minhaFicha;
         if (personagens) {
@@ -654,6 +655,9 @@ export function MapaFormProvider({ children }) {
         }
         return result;
     }, [meuNome, minhaFicha, personagens]);
+
+    // 🌀 Quem está sob uma ilusão (core/ilusoes.js) vê o Mapa alterado: personagens escondidos, deslocados ou figuras que não existem.
+    const jogadores = useMemo(() => aplicarVisaoEnganada(jogadoresReais, { ilusoes: cenario?.ilusoes, meuNome, cenaId: cenaRenderId, personagens, isMestre }), [jogadoresReais, cenario?.ilusoes, meuNome, cenaRenderId, personagens, isMestre]);
 
     // 👁️ Personagem inspecionado (clique no token ou na Ordem de Turno) já resolvido pra uma entidade
     // viva desta cena. Some sozinho se o token for removido, sair da cena ou o Mestre o ocultar de
@@ -723,11 +727,12 @@ export function MapaFormProvider({ children }) {
 
     const ordemIniciativa = useMemo(() => {
         const lista = [];
-        if (jogadores) {
-            const nomes = Object.keys(jogadores);
+        // O turno é MECÂNICA REAL: usa as fichas de verdade, nunca a visão enganada de uma ilusão (ela só mexe no que se vê no Mapa).
+        if (jogadoresReais) {
+            const nomes = Object.keys(jogadoresReais);
             for (let i = 0; i < nomes.length; i++) {
                 const n = nomes[i];
-                const f = jogadores[n];
+                const f = jogadoresReais[n];
                 
                 let pos = f.posicoes ? f.posicoes[cenaRenderId] : null;
                 if (!pos && f.posicao && (f.posicao.cenaId || 'default') === cenaRenderId) pos = f.posicao;
@@ -741,7 +746,7 @@ export function MapaFormProvider({ children }) {
         
         // 🔀 Ordem arrumada à mão pelo Mestre (cenario.ordemTurnoManual) — core/turnos.js.
         return ordenarOrdemTurno(lista, cenario?.ordemTurnoManual?.[cenaRenderId]);
-    }, [jogadores, cenaRenderId, cenario?.ordemTurnoManual]);
+    }, [jogadoresReais, cenaRenderId, cenario?.ordemTurnoManual]);
 
     // ⚖️ Sem Multiplicadores de Dano (agora só no Poder Calculado): a Zona acompanha só o que
     // muda o dano PURO do conjurador (Status, Dano Bruto, Letalidade). O Poder dele vai junto pra

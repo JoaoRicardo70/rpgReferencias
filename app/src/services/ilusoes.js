@@ -4,7 +4,7 @@
 // ==========================================
 import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarCenarioCompleto } from './firebase-sync';
-import { aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES } from '../core/ilusoes';
+import { aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO } from '../core/ilusoes';
 
 // Os alvos vão como MAPA por nome (e não lista): o diff do cenário trata lista como um bloco só, e duas gravações quase juntas
 // (ex.: dois alvos de um golpe em área) se desfariam. Assim cada alvo é um caminho próprio. normalizarMapaIlusoes lê os dois formatos.
@@ -75,3 +75,23 @@ export function avisarIlusoesDoDano(nome) {
         Promise.resolve(gravando).catch(() => {});
     } catch (e) { /* percepção por dano é um extra: falhar não pode atrapalhar o golpe */ }
 }
+
+// ---------- Etapa 2: efeitos no Mapa e mensagens dos sentidos (guardados como mapas por id: cada um é um caminho próprio no diff) ----------
+const comItem = (il, campo, item, limite) => {
+    const atual = { ...(il[campo] && typeof il[campo] === 'object' && !Array.isArray(il[campo]) ? il[campo] : {}) };
+    if (Object.keys(atual).length >= limite) return il;
+    atual[item.id] = item;
+    return { ...il, [campo]: atual };
+};
+const semItem = (il, campo, itemId) => {
+    const atual = { ...(il[campo] && typeof il[campo] === 'object' && !Array.isArray(il[campo]) ? il[campo] : {}) };
+    if (!(itemId in atual)) return il;
+    delete atual[itemId];
+    const novo = { ...il };
+    if (Object.keys(atual).length > 0) novo[campo] = atual; else delete novo[campo];
+    return novo;
+};
+export const adicionarEfeitoMapa = (ilusaoId, efeito) => atualizarIlusao(ilusaoId, il => (efeito ? comItem(il, 'mapa', efeito, LIMITE_EFEITOS_MAPA) : il));
+export const removerEfeitoMapa = (ilusaoId, efeitoId) => atualizarIlusao(ilusaoId, il => semItem(il, 'mapa', efeitoId));
+export const adicionarMensagemIlusao = (ilusaoId, mensagem) => atualizarIlusao(ilusaoId, il => (mensagem ? comItem(il, 'mensagens', mensagem, LIMITE_MENSAGENS_ILUSAO) : il));
+export const removerMensagemIlusao = (ilusaoId, mensagemId) => atualizarIlusao(ilusaoId, il => semItem(il, 'mensagens', mensagemId));

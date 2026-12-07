@@ -228,3 +228,92 @@ export function descreverSentidos(lista) {
     const l = normalizarSentidos(lista);
     return l.length ? l.map(rotuloSentido).join(' · ') : 'sentidos não definidos';
 }
+
+// ==========================================
+// 🗺️ ETAPA 2 — o Mapa e os sentidos do alvo enganado
+// Cada ilusão pode ter `mapa` (efeitos no Mapa DESTE alvo, por id) e `mensagens` (coisas que ele "ouve/vê/sente", por id).
+// Só quem está enganado (oculta ou detectada) com o Poder do usuário LIGADO vê o Mapa alterado; o Mestre nunca.
+//   esconder : o personagem `quem` não aparece no Mapa dele;
+//   deslocar : `quem` aparece em (x, y) em vez de onde está;
+//   fantasma : aparece uma figura que não existe (`nome`, com o rosto de `imitar`, se houver) em (x, y).
+// A figura falsa leva uma marca invisível no fim do nome (MARCA_FANTASMA): nada é gravado em fichas com essa marca.
+// ==========================================
+export const MARCA_FANTASMA = String.fromCharCode(0x200b);
+export const TIPOS_EFEITO_MAPA = ['esconder', 'deslocar', 'fantasma'];
+export const LIMITE_EFEITOS_MAPA = 12;
+export const LIMITE_MENSAGENS_ILUSAO = 12;
+export const LIMITE_TEXTO_MENSAGEM = 200;
+
+export const ehNomeFantasma = (nome) => String(nome || '').endsWith(MARCA_FANTASMA);
+
+const idCurto = (p) => `${p}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+const listaDe = (v) => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : [])).filter(Boolean);
+const coordenada = (v) => { if (v === '' || v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) return null; const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(999, Math.max(0, n)) : null; };
+
+export function listarEfeitosMapa(il) {
+    return listaDe(il && il.mapa).filter(e => e.id && TIPOS_EFEITO_MAPA.includes(e.tipo));
+}
+export function listarMensagensIlusao(il) {
+    return listaDe(il && il.mensagens).filter(m => m.id && m.texto).sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0));
+}
+
+// Valida um efeito do Mapa. Devolve null se faltar algo.
+export function criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, cena, agora = Date.now() }) {
+    if (!TIPOS_EFEITO_MAPA.includes(tipo)) return null;
+    const cx = coordenada(x);
+    const cy = coordenada(y);
+    const base = { id: idCurto('em'), tipo, cena: String(cena || 'default'), criadoEm: agora };
+    if (tipo === 'esconder') return quem ? { ...base, quem: String(quem) } : null;
+    if (cx === null || cy === null) return null;
+    if (tipo === 'deslocar') return quem ? { ...base, quem: String(quem), x: cx, y: cy } : null;
+    const rotulo = String(nome || '').trim().slice(0, 40);
+    return rotulo ? { ...base, nome: rotulo, ...(imitar ? { imitar: String(imitar) } : {}), x: cx, y: cy } : null;
+}
+
+export function criarMensagemIlusao({ texto, sentido, agora = Date.now() }) {
+    const t = String(texto || '').trim().slice(0, LIMITE_TEXTO_MENSAGEM);
+    if (!t) return null;
+    return { id: idCurto('ms'), texto: t, sentido: SENTIDOS.some(s => s.id === sentido) ? sentido : 'visao', criadoEm: agora };
+}
+
+const ESTADOS_ENGANADO = [ESTADO_OCULTA, ESTADO_DETECTADA];
+// Ilusões que enganam `nome` agora (o alvo está sob efeito e o usuário mantém o Poder ligado).
+export function ilusoesQueEnganam(ilusoes, nome, personagens) {
+    return Object.values(normalizarMapaIlusoes(ilusoes)).filter(il => ilusaoMantida(il, (personagens || {})[il.usuario]) && (il.alvos || []).some(a => a.nome === nome && ESTADOS_ENGANADO.includes(a.estado)));
+}
+
+// Mensagens que `nome` enxerga: só as das ilusões que o enganam. Nada diz que são falsas.
+export function mensagensDoAlvo(ilusoes, nome, personagens) {
+    const saida = [];
+    ilusoesQueEnganam(ilusoes, nome, personagens).forEach(il => listarMensagensIlusao(il).forEach(m => saida.push({ id: `${il.id}:${m.id}`, texto: m.texto, sentido: m.sentido, criadoEm: m.criadoEm || 0 })));
+    return saida.sort((a, b) => a.criadoEm - b.criadoEm);
+}
+
+// O que o jogador `meuNome` vê dos personagens no Mapa da cena `cenaId`, com as ilusões aplicadas. Sem ilusão devolve o MESMO objeto.
+export function aplicarVisaoEnganada(jogadores, { ilusoes, meuNome, cenaId, personagens, isMestre } = {}) {
+    if (isMestre || !meuNome || !jogadores || !ilusoes) return jogadores;
+    const enganam = ilusoesQueEnganam(ilusoes, meuNome, personagens);
+    const cena = String(cenaId || 'default');
+    const efeitos = enganam.flatMap(il => listarEfeitosMapa(il).filter(e => String(e.cena || 'default') === cena));
+    if (efeitos.length === 0) return jogadores;
+    const saida = { ...jogadores };
+    efeitos.forEach((e) => {
+        if (e.tipo === 'esconder') {
+            if (e.quem !== meuNome) delete saida[e.quem];
+        } else if (e.tipo === 'deslocar') {
+            const f = saida[e.quem];
+            if (!f || e.quem === meuNome) return;
+            const atual = (f.posicoes && f.posicoes[cena]) || (f.posicao && (f.posicao.cenaId || 'default') === cena ? f.posicao : null);
+            if (!atual) return; // quem não está nesta cena não aparece só por ser deslocado
+            saida[e.quem] = { ...f, posicoes: { ...(f.posicoes || {}), [cena]: { ...atual, x: e.x, y: e.y, cenaId: cena } } };
+        } else if (e.tipo === 'fantasma') {
+            const molde = e.imitar && (jogadores[e.imitar] || (personagens || {})[e.imitar]);
+            const ficha = molde ? JSON.parse(JSON.stringify(molde)) : { bio: {} };
+            delete ficha.iniciativa;
+            delete ficha.posicao;
+            ficha.posicoes = { [cena]: { x: e.x, y: e.y, z: 0, cenaId: cena } };
+            saida[`${e.nome}${MARCA_FANTASMA}`] = ficha;
+        }
+    });
+    return saida;
+}

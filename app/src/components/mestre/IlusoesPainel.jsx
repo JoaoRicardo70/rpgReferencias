@@ -4,9 +4,10 @@ import { getPoderParaDisputa } from '../../core/disputaPoder';
 import {
     ehGenjutsu, normalizarGenjutsu, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
     resolverTeste, resolverDesconfianca, revelarAlvo, quebrarAlvo, quebrarTodos, chanceManterAoLevarDano, maestriaDa,
-    ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU, LIMITE_ALVOS_ILUSAO
+    ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU, LIMITE_ALVOS_ILUSAO,
+    SENTIDOS, rotuloSentido, listarEfeitosMapa, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao
 } from '../../core/ilusoes';
-import { adicionarIlusao, atualizarIlusao, removerIlusao } from '../../services/ilusoes';
+import { adicionarIlusao, atualizarIlusao, removerIlusao, adicionarEfeitoMapa, removerEfeitoMapa, adicionarMensagemIlusao, removerMensagemIlusao } from '../../services/ilusoes';
 
 const ROTULO_ESTADO = {
     [ESTADO_PENDENTE]: '⏳ Sabe da tentativa (falta o teste)',
@@ -15,6 +16,87 @@ const ROTULO_ESTADO = {
     [ESTADO_QUEBRADA]: '✅ Livre da ilusão',
     [ESTADO_RESISTIU]: '🛡️ Resistiu'
 };
+const ROTULO_TIPO_MAPA = { esconder: '🙈 Esconder', deslocar: '↔️ Deslocar', fantasma: '👻 Figura falsa' };
+
+// 🗺️ O que o alvo enganado vê no Mapa e o que ele "vê/ouve/sente" (só a tela dele; o Mestre vê tudo como é).
+function EnganosIlusao({ il, nomes, cenaId }) {
+    const adicionarAviso = useStore(s => s.adicionarAviso);
+    const [tipo, setTipo] = useState('fantasma');
+    const [quem, setQuem] = useState('');
+    const [nome, setNome] = useState('');
+    const [imitar, setImitar] = useState('');
+    const [x, setX] = useState('');
+    const [y, setY] = useState('');
+    const [texto, setTexto] = useState('');
+    const [sentido, setSentido] = useState('audicao');
+    const efeitos = listarEfeitosMapa(il);
+    const mensagens = listarMensagensIlusao(il);
+    const alvosNomes = il.alvos.map(a => a.nome);
+
+    const addEfeito = async () => {
+        const ef = criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, cena: cenaId });
+        if (!ef) { adicionarAviso?.('Preencha os campos do efeito (quem, nome e a casa X/Y, conforme o tipo).', 'alerta'); return; }
+        if (alvosNomes.includes(ef.quem)) { adicionarAviso?.('Quem está enganado não pode ser escondido ou deslocado no próprio Mapa.', 'alerta'); return; }
+        if ((await adicionarEfeitoMapa(il.id, ef)) === false) adicionarAviso?.('Não foi possível gravar (limite de efeitos ou servidor).', 'alerta');
+    };
+    const addMensagem = async () => {
+        const m = criarMensagemIlusao({ texto, sentido });
+        if (!m) { adicionarAviso?.('Escreva o que o alvo vê, ouve ou sente.', 'alerta'); return; }
+        if ((await adicionarMensagemIlusao(il.id, m)) === false) { adicionarAviso?.('Não foi possível gravar a mensagem (limite ou servidor).', 'alerta'); return; }
+        setTexto('');
+    };
+    return (
+        <div className="ilusoes-mapa">
+            <div className="ilusoes-nota">🗺️ No Mapa dos enganados (cena atual). Quem ainda não foi enganado, ou já se livrou, vê tudo normal.</div>
+            {efeitos.map(e => (
+                <div key={e.id} className="ilusoes-mapa-item">
+                    <span>{ROTULO_TIPO_MAPA[e.tipo]} {e.tipo === 'fantasma' ? `"${e.nome}"${e.imitar ? ` (rosto de ${e.imitar})` : ''}` : e.quem}{e.tipo !== 'esconder' ? ` em ${e.x},${e.y}` : ''}{e.cena !== cenaId ? ' · outra cena' : ''}</span>
+                    <button type="button" className="btn-neon btn-red" aria-label="Remover efeito do Mapa" onClick={() => removerEfeitoMapa(il.id, e.id)}>✖</button>
+                </div>
+            ))}
+            <div className="ilusoes-mapa-linha">
+                <select className="input-neon" aria-label="Tipo de efeito no Mapa" value={tipo} onChange={e => setTipo(e.target.value)}>
+                    {Object.entries(ROTULO_TIPO_MAPA).map(([id, r]) => <option key={id} value={id}>{r}</option>)}
+                </select>
+                {tipo === 'fantasma' ? (
+                    <>
+                        <input className="input-neon" aria-label="Nome da figura falsa" placeholder="Nome exibido" maxLength={40} value={nome} onChange={e => setNome(e.target.value)} />
+                        <select className="input-neon" aria-label="Rosto da figura falsa" value={imitar} onChange={e => setImitar(e.target.value)}>
+                            <option value="">Sem rosto</option>
+                            {nomes.map(n => <option key={n} value={n}>Rosto de {n}</option>)}
+                        </select>
+                    </>
+                ) : (
+                    <select className="input-neon" aria-label="Quem é afetado no Mapa" value={quem} onChange={e => setQuem(e.target.value)}>
+                        <option value="">Quem…</option>
+                        {nomes.filter(n => !alvosNomes.includes(n)).map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                )}
+                {tipo !== 'esconder' && (
+                    <>
+                        <input className="input-neon" type="number" min="0" max="999" aria-label="Casa X" placeholder="X" value={x} onChange={e => setX(e.target.value)} />
+                        <input className="input-neon" type="number" min="0" max="999" aria-label="Casa Y" placeholder="Y" value={y} onChange={e => setY(e.target.value)} />
+                    </>
+                )}
+                <button type="button" className="btn-neon" onClick={addEfeito}>+ Efeito no Mapa</button>
+            </div>
+            {mensagens.map(m => (
+                <div key={m.id} className="ilusoes-mapa-item">
+                    <span>{rotuloSentido(m.sentido)}: {m.texto}</span>
+                    <button type="button" className="btn-neon btn-red" aria-label="Remover mensagem" onClick={() => removerMensagemIlusao(il.id, m.id)}>✖</button>
+                </div>
+            ))}
+            <div className="ilusoes-mapa-linha">
+                <select className="input-neon" aria-label="Sentido da mensagem" value={sentido} onChange={e => setSentido(e.target.value)}>
+                    {SENTIDOS.map(s => <option key={s.id} value={s.id}>{s.icone} {s.nome}</option>)}
+                </select>
+                <input className="input-neon" aria-label="O que o alvo percebe" placeholder="O que o alvo vê, ouve ou sente" maxLength={200} value={texto} onChange={e => setTexto(e.target.value)} />
+                <button type="button" className="btn-neon" onClick={addMensagem}>+ Mensagem</button>
+            </div>
+        </div>
+    );
+}
+
 const ROTULO_VIA = { instinto: 'por um recurso de detecção', dano: 'ao levar Dano', percepcao: 'no teste de Percepção', mestre: 'por decisão do Mestre' };
 
 // 🌀 Ilusões (Genjutsu) — só o Mestre: aplicar um Genjutsu e acompanhar quem está enganado, quem percebeu e quem se livrou.
@@ -120,6 +202,7 @@ export default function IlusoesPainel() {
                                 {a.notaAposDano && a.estado === ESTADO_OCULTA && <span className="ilusoes-dica">percebe ao levar Dano</span>}
                             </div>
                         ))}
+                        {!acabou && <EnganosIlusao il={il} nomes={nomes} cenaId={(cenario && cenario.ativa) || 'default'} />}
                         <div className="ilusoes-rodape">
                             <button type="button" className="btn-neon" onClick={() => usuarioLevouDano(il)}>Usuário levou Dano ({chanceManterAoLevarDano(il.rank, il.maestria)}% de manter)</button>
                             <button type="button" className="btn-neon btn-red" onClick={() => removerIlusao(il.id)}>{acabou ? 'Limpar' : 'Encerrar tudo'}</button>

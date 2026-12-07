@@ -4,6 +4,7 @@ import { auth, db, storage } from './firebase-config';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
 import useStore, { sanitizarNome, registrarAoDescartarFicha } from '../stores/useStore';
 import { calcularDiffFirebase, mesclarComRemoto } from '../core/utils.js';
+import { ehNomeFantasma } from '../core/ilusoes.js';
 import { deveSerPrivada, lerDadosMestrePrivados, acertoDeveFicarOculto, lerAcertoOculto } from '../core/dadosMestre.js';
 
 let _modoPlasmic = false;
@@ -709,7 +710,7 @@ export function zerarIniciativaGlobal(nomesArray) {
 export function aplicarDanoDireto(nome, novoValorVidaAtual, opcoes = {}) {
     if (isInPlasmicCanvas()) return;
     const { mesaId } = useStore.getState();
-    if (!db || !mesaId || !nome) return;
+    if (!db || !mesaId || !nome || ehNomeFantasma(nome)) return;
     const nomeSanitizado = sanitizarNome(nome);
     const refVida = ref(db, `mesas/${mesaId}/personagens/${nomeSanitizado}/vida/atual`);
     const textoErro = `Não foi possível gravar o dano em ${nome} no servidor: a Vida dele pode não ter mudado.`;
@@ -735,7 +736,7 @@ export function aplicarDanoDireto(nome, novoValorVidaAtual, opcoes = {}) {
 export function salvarCamposPersonagem(nome, campos) {
     if (isInPlasmicCanvas()) return Promise.resolve(false);
     const { mesaId } = useStore.getState();
-    if (!db || !mesaId || !nome || !campos) return Promise.resolve(false);
+    if (!db || !mesaId || !nome || ehNomeFantasma(nome) || !campos) return Promise.resolve(false);
     const nomeSanitizado = sanitizarNome(nome);
     const updates = {};
     Object.keys(campos).forEach((caminho) => {
@@ -752,7 +753,7 @@ export function salvarCamposPersonagem(nome, campos) {
 export function aplicarFadigaDireta(nome, novoFadigaExtra, opcoes = {}) {
     if (isInPlasmicCanvas()) return;
     const { mesaId } = useStore.getState();
-    if (!db || !mesaId || !nome) return;
+    if (!db || !mesaId || !nome || ehNomeFantasma(nome)) return;
     const nomeSanitizado = sanitizarNome(nome);
     const refFadiga = ref(db, `mesas/${mesaId}/personagens/${nomeSanitizado}/combate/fadigaExtra`);
     const textoErro = `Não foi possível gravar a Fadiga de ${nome} no servidor.`;
@@ -772,7 +773,7 @@ export function aplicarFadigaDireta(nome, novoFadigaExtra, opcoes = {}) {
 export function aplicarElementoDireto(nome, elemento) {
     if (isInPlasmicCanvas()) return;
     const { mesaId } = useStore.getState();
-    if (!db || !mesaId || !nome) return;
+    if (!db || !mesaId || !nome || ehNomeFantasma(nome)) return;
     const nomeSanitizado = sanitizarNome(nome);
     // `elemento` falsy (Mestre não marcou nenhum, golpe físico) LIMPA o campo — a resistência
     // elemental é sempre sobre o ÚLTIMO golpe, nunca deve "grudar" de um golpe elemental antigo
@@ -787,7 +788,7 @@ export function aplicarElementoDireto(nome, elemento) {
 export function aplicarElementoNivelDireto(nome, nivel) {
     if (isInPlasmicCanvas()) return;
     const { mesaId } = useStore.getState();
-    if (!db || !mesaId || !nome) return;
+    if (!db || !mesaId || !nome || ehNomeFantasma(nome)) return;
     const nomeSanitizado = sanitizarNome(nome);
     set(ref(db, `mesas/${mesaId}/personagens/${nomeSanitizado}/combate/ultimoElementoRecebidoNivel`), (nivel === '' || nivel === undefined) ? null : nivel).catch(() => {});
 }
