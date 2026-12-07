@@ -110,7 +110,7 @@ export function jogadorJaTem(ficha, capacidade) {
 
 // Filtros do Grimório Supremo. `filtros` = texto de busca (nome, dono, categoria) OU { busca, categoria, dono, origem, liberacao, liberacoes }:
 //   categoria — id da categoria (habilidade, forma, poder, infinity, tecnica...) ou ''/'todas';
-//   dono — nome do dono ou ''; origem — 'jogador' | 'npc' | ''; liberacao — 'liberado' | 'oculto' | '' (usa `liberacoes`).
+//   dono — nome do dono ou ''; origem — 'jogador' | 'npc' | 'modelo' | ''; liberacao — 'liberado' | 'oculto' | '' (usa `liberacoes`).
 export function filtrarCapacidades(lista, filtros) {
     const f = typeof filtros === 'string' ? { busca: filtros } : (filtros || {});
     const t = String(f.busca || '').trim().toLowerCase();
@@ -119,7 +119,8 @@ export function filtrarCapacidades(lista, filtros) {
         if (f.categoria && f.categoria !== 'todas' && c.categoria !== f.categoria) return false;
         if (f.dono && c.dono !== f.dono) return false;
         if (f.origem === 'npc' && !c.ehNpc) return false;
-        if (f.origem === 'jogador' && c.ehNpc) return false;
+        if (f.origem === 'jogador' && (c.ehNpc || c.ehModelo)) return false;
+        if (f.origem === 'modelo' && !c.ehModelo) return false;
         if (f.liberacao) {
             const l = liberacaoDe(f.liberacoes, c.chave);
             const liberado = l.todos || l.para.length > 0;

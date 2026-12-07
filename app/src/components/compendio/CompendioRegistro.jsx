@@ -7,13 +7,16 @@ import {
     jaPediu, totalPedidosDe, jogadorJaTem, filtrarCapacidades, categoriasPresentes, LIMITE_PEDIDOS_POR_JOGADOR,
 } from '../../core/registroCapacidades';
 import ConcederPainel from './ConcederPainel';
+import { NovoModelo, TornarGenerica, AcoesModelo } from './ModelosControles';
+import { listarModelos, capacidadeDoModelo } from '../../core/modelosCapacidade';
+import { professorDaOferta } from '../../services/concessaoCapacidades';
 
 // 📚 REGISTRO DE CAPACIDADES (seção do Compêndio). O catálogo vem das fichas da mesa (core/registroCapacidades.js).
 // Mestre/Co-Mestre: vê tudo, escolhe quem enxerga cada item e aprova os pedidos (a aprovação manda uma oferta de ensinamento
 // comum ao jogador, que aceita como qualquer outra). Jogador: vê só o que foi liberado a ele e pode solicitar.
 const NIVEL_PADRAO_APROVACAO = 50;
 
-function LinhaMestre({ cap, liberacao, jogadores, aoMudar }) {
+function LinhaMestre({ cap, liberacao, jogadores, aoMudar, modelos }) {
     const [aberta, setAberta] = useState(false);
     const [concedendo, setConcedendo] = useState(false);
     const info = liberacaoDe(liberacao, cap.chave);
@@ -28,11 +31,12 @@ function LinhaMestre({ cap, liberacao, jogadores, aoMudar }) {
             <div className="registro-item-topo">
                 <strong>{cap.nome}</strong>
                 <span className="registro-tag">{cap.rotuloCategoria}</span>
-                <span className="registro-tag registro-dono">{cap.ehNpc ? '👹' : '🧑'} {cap.dono}</span>
+                <span className="registro-tag registro-dono">{cap.ehModelo ? cap.dono : `${cap.ehNpc ? '👹' : '🧑'} ${cap.dono}`}</span>
                 {!cap.copiavel && <span className="registro-tag registro-nao-copia" title="Singularidade não pode ser copiada nem ensinada">🚫 não copiável</span>}
                 <span className="registro-resumo">{resumo}</span>
                 <button type="button" className="registro-botao" onClick={() => setAberta(v => !v)} aria-expanded={aberta}>{aberta ? 'Fechar' : 'Liberar…'}</button>
                 {cap.copiavel && <button type="button" className="registro-botao" onClick={() => setConcedendo(v => !v)} aria-expanded={concedendo}>{concedendo ? 'Fechar' : 'Dar / Ensinar…'}</button>}
+                {cap.ehModelo ? <AcoesModelo cap={cap} modelos={modelos} /> : <TornarGenerica cap={cap} modelos={modelos} />}
             </div>
             {cap.descricao && <p className="registro-desc">{cap.descricao}</p>}
             {aberta && (
@@ -53,7 +57,7 @@ export default function CompendioRegistro() {
     const isMestre = useStore(s => s.isMestre);
     const meuNome = useStore(s => s.meuNome);
     const personagens = useStore(s => s.personagens);
-    const [registro, setRegistro] = useState({ liberacoes: {}, pedidos: {} });
+    const [registro, setRegistro] = useState({ liberacoes: {}, pedidos: {}, modelos: {} });
     const [busca, setBusca] = useState('');
     const [categoria, setCategoria] = useState('todas');
     const [dono, setDono] = useState('');
@@ -66,7 +70,8 @@ export default function CompendioRegistro() {
 
     useEffect(() => iniciarListenerRegistro(setRegistro, () => setAviso('Não consegui ler o Registro (sem conexão ou o servidor recusou).')), []);
 
-    const todas = useMemo(() => indexarCapacidades(personagens), [personagens]);
+    // O catálogo = o que está nas fichas + os modelos genéricos (sem dono).
+    const todas = useMemo(() => [...indexarCapacidades(personagens), ...listarModelos(registro.modelos).map(capacidadeDoModelo)], [personagens, registro.modelos]);
     const porChave = useMemo(() => Object.fromEntries(todas.map(c => [c.chave, c])), [todas]);
     const jogadores = useMemo(
         () => Object.keys(personagens || {}).filter(n => { const f = personagens[n]; return f && !(f.isNPC || (f.bio && f.bio.mesa === 'npc')); }).sort((a, b) => a.localeCompare(b, 'pt-BR')),
@@ -113,7 +118,8 @@ export default function CompendioRegistro() {
             if (!cap.copiavel) { setAviso('Singularidade não pode ser copiada nem ensinada.'); return; }
             const digitado = niveis[pedido.id];
             const nivel = digitado === undefined || String(digitado).trim() === '' ? NIVEL_PADRAO_APROVACAO : digitado;
-            const r = await enviarEnsinamento({ professor: cap.dono, tipo: cap.tipo, item: cap.item, nivel, alunos: [pedido.de] });
+            const professor = professorDaOferta(cap, cap.item, personagens && personagens[cap.dono]);
+            const r = await enviarEnsinamento({ professor, tipo: cap.tipo, item: cap.item, nivel, alunos: [pedido.de] });
             if (!r.ok) { setAviso(r.erro || 'Não consegui enviar o ensinamento.'); return; }
             if (!(await removerPedido(pedido.id))) setAviso('Enviei o ensinamento, mas não consegui apagar o pedido. NÃO aprove de novo: apague-o com Negar.');
         } finally { aprovando.current.delete(pedido.id); }
@@ -130,6 +136,7 @@ export default function CompendioRegistro() {
                     : 'Capacidades que o Mestre liberou para você. Solicite o que seu personagem copiou ou aprendeu; o Mestre decide.'}
             </p>
             {aviso && <div className="registro-aviso" role="alert">{aviso}</div>}
+            {isMestre && <NovoModelo modelos={registro.modelos} />}
 
             {isMestre && pendentes.length > 0 && (
                 <div className="registro-pedidos">
@@ -158,7 +165,7 @@ export default function CompendioRegistro() {
                 </div>
                 <div className="registro-selects">
                     <select className="input-neon" value={origem} onChange={e => setOrigem(e.target.value)} aria-label="Filtrar por tipo de dono">
-                        <option value="">Jogadores e NPCs</option><option value="jogador">🧑 Só jogadores</option><option value="npc">👹 Só NPCs</option>
+                        <option value="">Fichas e modelos</option><option value="modelo">📐 Só modelos</option><option value="jogador">🧑 Só jogadores</option><option value="npc">👹 Só NPCs</option>
                     </select>
                     <select className="input-neon" value={dono} onChange={e => setDono(e.target.value)} aria-label="Filtrar por dono">
                         <option value="">Todos os donos</option>
@@ -177,7 +184,7 @@ export default function CompendioRegistro() {
             {visiveis.length === 0 && <p className="registro-vazio">{isMestre ? 'Nada encontrado nas fichas.' : 'O Mestre ainda não liberou nada para você.'}</p>}
 
             {isMestre
-                ? visiveis.map(c => <LinhaMestre key={c.chave} cap={c} liberacao={registro.liberacoes} jogadores={jogadores} aoMudar={mudarLiberacao} />)
+                ? visiveis.map(c => <LinhaMestre key={c.chave} cap={c} liberacao={registro.liberacoes} jogadores={jogadores} aoMudar={mudarLiberacao} modelos={registro.modelos} />)
                 : visiveis.map(c => {
                     const tem = jogadorJaTem(personagens && personagens[minhaChave], c);
                     const pediu = jaPediu(registro.pedidos, minhaChave, c.chave);

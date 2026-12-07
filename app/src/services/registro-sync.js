@@ -11,7 +11,7 @@ export function iniciarListenerRegistro(callback, aoErro) {
     if (!db || !mesaId) return () => {};
     return onValue(ref(db, caminho(mesaId)), (snap) => {
         const v = snap.val() || {};
-        callback({ liberacoes: v.liberacoes || {}, pedidos: v.pedidos || {} });
+        callback({ liberacoes: v.liberacoes || {}, pedidos: v.pedidos || {}, modelos: v.modelos || {} });
     }, (erro) => { if (aoErro) aoErro(erro); });
 }
 
@@ -29,3 +29,6 @@ const gravar = async (resto, valor) => {
 export const definirLiberacao = (chave, valor) => gravar(`liberacoes/${chave}`, valor);
 export const criarPedido = (pedido) => (pedido && pedido.id ? gravar(`pedidos/${pedido.id}`, pedido) : Promise.resolve(false));
 export const removerPedido = (id) => (id ? gravar(`pedidos/${id}`, null) : Promise.resolve(false));
+// 📐 Modelos genéricos (core/modelosCapacidade.js). JSON limpa `undefined`, que o servidor recusa.
+export const salvarModelo = (modelo) => (modelo && modelo.id ? gravar(`modelos/${modelo.id}`, JSON.parse(JSON.stringify(modelo))) : Promise.resolve(false));
+export const removerModelo = (id) => (id ? gravar(`modelos/${id}`, null) : Promise.resolve(false));

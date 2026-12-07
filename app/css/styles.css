@@ -4155,3 +4155,12 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .conceder-confirmar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; border: 1px solid #ffcc00; border-radius: 6px; padding: 6px 10px; }
 .conceder-confirmar p { flex-basis: 100%; margin: 0; font-size: 0.8em; color: #ffcc00; }
 .conceder-resultado { margin: 6px 0 0; font-size: 0.8em; color: #00ffcc; }
+
+/* 📐 Modelos genéricos do Grimório Supremo */
+.modelo-novo { margin-bottom: 10px; }
+.modelo-form { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; align-items: flex-start; margin-top: 8px; }
+.modelo-form .input-neon { width: auto; margin: 0; padding: 3px 8px; font-size: 0.8em; }
+.modelo-form textarea.input-neon { flex-basis: 100%; min-height: 60px; }
+.modelo-form .btn-neon { width: auto; }
+.modelo-dica { flex-basis: 100%; margin: 0; font-size: 0.75em; color: #889; }
+.registro-item-topo .conceder-confirmar { flex-basis: 100%; }

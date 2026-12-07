@@ -69,7 +69,7 @@ export async function darCapacidade({ cap, item, nivel, alvos, excecaoConfirmada
         const liberacao = liberacaoNecessaria(item, cap.tipo, ficha);
         const m = montarItemConcedido({
             item, tipo: cap.tipo, dono: cap.dono, fichaDono: fichaDe(cap.dono), ficha, nivel,
-            cenario: st.cenario, id: novoIdPara(ficha[campo]), excecaoConfirmada,
+            cenario: st.cenario, id: novoIdPara(ficha[campo]), excecaoConfirmada, ehModelo: !!cap.ehModelo,
         });
         if (!m.ok) { falhar(m.erro); continue; }
         if (ehEu) {
@@ -91,6 +91,9 @@ export async function darCapacidade({ cap, item, nivel, alvos, excecaoConfirmada
     return saida;
 }
 
+// De um modelo ou de um NPC a oferta sai em nome do "Mestre". Habilidade de Raça precisa do dono real (é de lá que vêm as Raças com acesso).
+export const professorDaOferta = (cap, item, fichaDono) => (cap.ehModelo || (ehNpc(fichaDono) && !(cap.tipo !== TIPO_REGISTRO_TECNICA && ehHabilidadeDeRaca(item))) ? 'Mestre' : cap.dono);
+
 const temOfertaPendente = (ficha, cap) => Object.values((ficha && ficha.ensinamentos) || {})
     .some(o => o && o.tipo === cap.tipo && o.item && String(o.item.nome || '').trim().toLowerCase() === cap.nome.toLowerCase());
 
@@ -109,8 +112,7 @@ export async function ensinarCapacidade({ cap, item, nivel, alvos }) {
         const liberacao = liberacaoNecessaria(item, cap.tipo, ficha);
         const motivo = motivoSemAcessoDeRaca({ item, tipo: cap.tipo, ficha, dono: cap.dono, fichaDono: fichaDe(cap.dono), cenario: st.cenario, liberacao });
         if (motivo) { falhar('sem acesso pela Raça, use "Dar" para conceder como exceção'); continue; }
-        // De um NPC a oferta sai em nome do "Mestre". Habilidade de Raça precisa do dono real (é de lá que vêm as Raças com acesso).
-        const professor = ehNpc(fichaDe(cap.dono)) && !(cap.tipo !== TIPO_REGISTRO_TECNICA && ehHabilidadeDeRaca(item)) ? 'Mestre' : cap.dono;
+        const professor = professorDaOferta(cap, item, fichaDe(cap.dono));
         const r = await enviarEnsinamento({ professor, tipo: cap.tipo, item, nivel, alunos: [nome], semFeed: true });
         if (!r.ok) { falhar(r.erro); continue; }
         saida.dados.push(nome);

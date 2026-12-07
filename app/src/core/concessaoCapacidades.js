@@ -79,7 +79,7 @@ export function motivoSemAcessoDeRaca({ item, tipo, ficha, dono, fichaDono, cena
 }
 
 // O item final que "Dar" grava na ficha: { ok, item } ou { ok: false, erro, precisaExcecao? }.
-export function montarItemConcedido({ item, tipo, dono, fichaDono, ficha, nivel, cenario, id, excecaoConfirmada, agora = Date.now() }) {
+export function montarItemConcedido({ item, tipo, dono, fichaDono, ficha, nivel, cenario, id, excecaoConfirmada, agora = Date.now(), ehModelo = false }) {
     if (!ficha) return { ok: false, erro: 'Ficha não encontrada.' };
     if (tipo === TIPO_PODER && !poderEhCopiavel(item)) return { ok: false, erro: MENSAGEM_SINGULARIDADE_NAO_COPIA };
     const m = montarOferta({ professor: dono, tipo, item, nivel });
@@ -91,10 +91,11 @@ export function montarItemConcedido({ item, tipo, dono, fichaDono, ficha, nivel,
     const novo = aceitarOferta(rascunho, m.oferta, id, contexto);
     if (!novo) return { ok: false, erro: acesso.mensagem || 'Não foi possível montar a cópia.' };
     // De um NPC, o nome não vai para a ficha de quem recebe.
-    const donoSecreto = ehNpcFicha(fichaDono);
+    const donoSecreto = ehModelo || ehNpcFicha(fichaDono);
     // Técnica não tem Maestria: o nível de aprendizado fica registrado na nota.
     const nota = tipo === TIPO_PODER ? '' : ` — nível ${m.oferta.nivel}%`;
-    const origem = `${donoSecreto ? 'Concedido pelo Mestre' : `Concedido pelo Mestre (de ${dono})`}${nota}`;
+    const base = ehModelo ? 'Concedido pelo Mestre (modelo do Grimório Supremo)' : (donoSecreto ? 'Concedido pelo Mestre' : `Concedido pelo Mestre (de ${dono})`);
+    const origem = `${base}${nota}`;
     if (donoSecreto) novo.ensinadoPor = 'Mestre';
     novo.concedidoEm = agora;
     const anteriores = String((prepararItemEnsinado(item).notasIA) || '');
