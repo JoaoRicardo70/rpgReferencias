@@ -15,6 +15,7 @@ import { zenkaiAposRegistrar, registrarDanoZenkai, camposZenkaiAlterados } from 
 import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { paraBarra } from '../core/vidaCombate';
 import { fatorDaFicha } from './vidaCombate';
+import { avisarIlusoesDoDano } from './ilusoes';
 
 // 🛡️ Escudos e Vida Temporária (core/escudos.js) de OUTRO personagem: tira do escudo dele o que der do Dano FINAL (escala exibida) e grava só
 // o campo `escudos` (null apaga). Usa a ficha mais recente do store. Devolve { restante, absorvido, texto }; sem escudos, nada é gravado.
@@ -76,6 +77,8 @@ function gravarEfeitosDoDano(nome, ficha, vidaFinalBruta, { elemento = null, niv
 
     const vidaMax = getVidaMaxBrutaNpc(fichaAlvo);
     aplicarDanoDireto(nome, novaVida, Number.isFinite(vidaBase) ? { base: vidaBase, ...(vidaMax > 0 ? { max: vidaMax } : {}) } : undefined);
+    // 🌀 Quem estava sob ilusão e tem detecção "após Dano" (core/ilusoes.js) percebe agora que algo está errado.
+    if (Number.isFinite(vidaBase) && vidaBase - novaVida > 0) avisarIlusoesDoDano(nome);
     aplicarFadigaDireta(nome, novaFadigaExtra, Number.isFinite(fadigaBase) ? { base: fadigaBase } : undefined);
     aplicarElementoDireto(nome, elemento || null);
     aplicarElementoNivelDireto(nome, nivelOverride);

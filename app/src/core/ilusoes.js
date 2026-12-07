@@ -1,0 +1,230 @@
+// ==========================================
+// 🌀 ILUSÕES (Genjutsu) — regras puras. Um Genjutsu é uma técnica PRÓPRIA (Poder/Habilidade com `genjutsu: { rank 1-10, sentidos }`)
+// que engana os Sentidos do alvo mexendo nas Energias dele. Normalmente o alvo não sabe.
+//
+// Aplicação:
+//   • alvo NÃO sabe que alguém tenta → cai sozinho (sem disputa);
+//   • alvo sabe → teste de Sabedoria contra a CD da ilusão (o Mestre confere o resultado no painel).
+// Detecção (efeitos da própria técnica, como as Reações e a Identificação):
+//   • `detectar_ilusao`      (estilo Instinto Superior) → percebe NA HORA que há algo errado, sem saber o quê;
+//   • `detectar_ilusao_dano` (estilo Instinto Bestial)  → percebe depois de LEVAR DANO (da ilusão ou de quem a aplicou).
+//   O valor do efeito é o NÍVEL da detecção (1 a 10). Efeito ativo só vale com a técnica LIGADA; com Maestria 100% vale sempre.
+// Ter detecção não é imunidade: a força do Genjutsu (Rank + Maestria + vantagem de Poder do usuário) disputa a da detecção.
+// A ilusão fica em `cenario.ilusoes[id]` (a mesa inteira lê; só a TELA esconde — ver o painel do Mestre e IlusaoAviso).
+// ==========================================
+
+export const RANK_MIN = 1;
+export const RANK_MAX = 10;
+export const MAESTRIA_PASSIVA = 100;
+export const ATRIBUTO_DETECTA_IMEDIATO = 'detectar_ilusao';
+export const ATRIBUTO_DETECTA_APOS_DANO = 'detectar_ilusao_dano';
+export const LIMITE_ILUSOES = 30;
+export const LIMITE_ALVOS_ILUSAO = 12;
+
+export const SENTIDOS = [
+    { id: 'visao', nome: 'Visão', icone: '👁️' },
+    { id: 'audicao', nome: 'Audição', icone: '👂' },
+    { id: 'tato', nome: 'Tato', icone: '✋' },
+    { id: 'olfato', nome: 'Olfato', icone: '👃' },
+    { id: 'paladar', nome: 'Paladar', icone: '👅' }
+];
+
+// Estados de um alvo dentro de uma ilusão.
+export const ESTADO_PENDENTE = 'pendente'; // sabia da tentativa: falta o teste de Sabedoria
+export const ESTADO_OCULTA = 'oculta'; // enganado e sem saber
+export const ESTADO_DETECTADA = 'detectada'; // sabe que há algo errado (ainda sob efeito)
+export const ESTADO_QUEBRADA = 'quebrada'; // livre da ilusão
+export const ESTADO_RESISTIU = 'resistiu'; // passou no teste, nunca foi enganado
+const ESTADOS = [ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU];
+export const ESTADOS_FINAIS = [ESTADO_QUEBRADA, ESTADO_RESISTIU];
+
+const limitar = (n, min, max) => Math.min(max, Math.max(min, n));
+const numero = (v, padrao = 0) => { const n = Number(v); return Number.isFinite(n) ? n : padrao; };
+
+export const rotuloSentido = (id) => { const s = SENTIDOS.find(x => x.id === id); return s ? `${s.icone} ${s.nome}` : String(id || ''); };
+
+export function normalizarSentidos(lista) {
+    const marcados = new Set((Array.isArray(lista) ? lista : []).map(x => String(x || '').trim().toLowerCase()));
+    return SENTIDOS.filter(s => marcados.has(s.id)).map(s => s.id);
+}
+
+// Lê o `genjutsu` de uma técnica: { rank, sentidos } ou null (não é Genjutsu).
+export function normalizarGenjutsu(bruto) {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+    return { rank: limitar(Math.round(numero(bruto.rank, RANK_MIN)), RANK_MIN, RANK_MAX), sentidos: normalizarSentidos(bruto.sentidos) };
+}
+export const ehGenjutsu = (tecnica) => !!(tecnica && normalizarGenjutsu(tecnica.genjutsu));
+
+export const maestriaDa = (tecnica) => limitar(numero(tecnica && tecnica.maestria), 0, 100);
+
+// ---------- Forças ----------
+// Escala única (pontos): Rank/Nível x10 (10 a 100) + Maestria x0,5 (0 a 50) +/- vantagem de Poder (até 30).
+export const forcaBaseGenjutsu = (rank, maestria) => limitar(Math.round(numero(rank, RANK_MIN)), RANK_MIN, RANK_MAX) * 10 + limitar(numero(maestria), 0, 100) * 0.5;
+export const forcaBaseDeteccao = (nivel, maestria) => limitar(Math.round(numero(nivel)), 0, RANK_MAX) * 10 + limitar(numero(maestria), 0, 100) * 0.5;
+
+// Vantagem de Poder do USUÁRIO sobre o ALVO, em pontos (escala logarítmica: dez vezes mais Poder = +15). Poder desconhecido = 0.
+export function bonusDePoder(poderUsuario, poderAlvo) {
+    const a = Number(poderUsuario);
+    const d = Number(poderAlvo);
+    if (!(a > 0) || !(d > 0)) return 0;
+    return limitar(15 * Math.log10(a / d), -30, 30);
+}
+
+// CD do teste de Sabedoria do alvo que sabe da tentativa (8 a 30).
+export const cdDoTeste = (forca) => limitar(Math.round(8 + (numero(forca) - 10) * (22 / 140)), 8, 30);
+
+// Chance (%) de o USUÁRIO manter a ilusão ao levar Dano: depende do Rank e da Maestria dele (5 a 95).
+export const chanceManterAoLevarDano = (rank, maestria) => limitar(Math.round(numero(maestria) * 0.6 + numero(rank) * 4), 5, 95);
+
+// ---------- Detecção do alvo ----------
+// { imediata, aposDano }: cada um null ou { nivel, maestria, nome, passiva }. Efeito passivo vale sempre; ativo só com a técnica LIGADA
+// ou com Maestria 100% (domínio completo = detecta sozinho). Escolhe a técnica de maior força de cada tipo.
+export function getDeteccoesIlusao(ficha) {
+    const r = { imediata: null, aposDano: null };
+    const tecnicas = [...(Array.isArray(ficha && ficha.poderes) ? ficha.poderes : []), ...(Array.isArray(ficha && ficha.habilidades) ? ficha.habilidades : [])];
+    const considerar = (chave, t, e, passiva) => {
+        const nivel = limitar(numero(parseFloat(e.valor)), 0, RANK_MAX);
+        if (!(nivel > 0)) return;
+        const cand = { nivel, maestria: maestriaDa(t), nome: String(t.nome || '').trim(), passiva };
+        if (!r[chave] || forcaBaseDeteccao(cand.nivel, cand.maestria) > forcaBaseDeteccao(r[chave].nivel, r[chave].maestria)) r[chave] = cand;
+    };
+    tecnicas.forEach((t) => {
+        if (!t) return;
+        const dominio = maestriaDa(t) >= MAESTRIA_PASSIVA;
+        const lidos = [
+            ...(Array.isArray(t.efeitosPassivos) ? t.efeitosPassivos.map(e => [e, true]) : []),
+            ...(Array.isArray(t.efeitos) && (t.ativa === true || dominio) ? t.efeitos.map(e => [e, dominio && t.ativa !== true]) : [])
+        ];
+        lidos.forEach(([e, passiva]) => {
+            if (!e) return;
+            if (e.atributo === ATRIBUTO_DETECTA_IMEDIATO) considerar('imediata', t, e, passiva);
+            if (e.atributo === ATRIBUTO_DETECTA_APOS_DANO) considerar('aposDano', t, e, passiva);
+        });
+    });
+    return r;
+}
+
+// A força da ilusão contra a detecção do alvo. `detecta` = a detecção do alvo é pelo menos tão forte quanto a ilusão.
+export function disputarDeteccao({ rank, maestria, poderUsuario, poderAlvo, deteccoes }) {
+    const bonus = bonusDePoder(poderUsuario, poderAlvo);
+    const forca = forcaBaseGenjutsu(rank, maestria) + bonus;
+    const contra = (d) => {
+        if (!d) return null;
+        const forcaDeteccao = forcaBaseDeteccao(d.nivel, d.maestria) - bonus;
+        return { forca: forcaDeteccao, detecta: forca <= forcaDeteccao, nome: d.nome };
+    };
+    return { forca, bonus, cd: cdDoTeste(forca), imediata: contra(deteccoes && deteccoes.imediata), aposDano: contra(deteccoes && deteccoes.aposDano) };
+}
+
+// ---------- A ilusão em andamento ----------
+function idNovo() { return `il_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`; }
+
+// `alvos`: [{ nome, ciente, poder, deteccoes }]. Devolve o registro a gravar em cenario.ilusoes[id] (sem campos undefined).
+export function criarIlusao({ usuario, poder, poderUsuario, alvos, agora = Date.now() }) {
+    const g = normalizarGenjutsu(poder && poder.genjutsu);
+    if (!g) return null;
+    const maestria = maestriaDa(poder);
+    const lista = (Array.isArray(alvos) ? alvos : []).filter(a => a && a.nome).slice(0, LIMITE_ALVOS_ILUSAO).map((a) => {
+        const d = disputarDeteccao({ rank: g.rank, maestria, poderUsuario, poderAlvo: a.poder, deteccoes: a.deteccoes });
+        const detectaNaHora = !!(d.imediata && d.imediata.detecta);
+        const detectaDepois = !!(d.aposDano && d.aposDano.detecta);
+        return {
+            nome: String(a.nome),
+            estado: a.ciente ? ESTADO_PENDENTE : (detectaNaHora ? ESTADO_DETECTADA : ESTADO_OCULTA),
+            cd: d.cd,
+            ...(detectaNaHora ? { notaNaHora: true } : {}),
+            ...(detectaDepois ? { notaAposDano: true } : {}),
+            ...(!a.ciente && detectaNaHora ? { via: 'instinto' } : {})
+        };
+    });
+    if (lista.length === 0) return null;
+    return {
+        id: idNovo(),
+        usuario: String(usuario || ''),
+        poderId: poder.id === undefined ? '' : String(poder.id),
+        poderNome: String(poder.nome || 'Genjutsu'),
+        rank: g.rank,
+        maestria,
+        sentidos: g.sentidos,
+        criadoEm: agora,
+        alvos: lista
+    };
+}
+
+const trocar = (il, nome, fn) => {
+    let mudou = false;
+    const alvos = (il.alvos || []).map((a) => {
+        if (a.nome !== nome) return a;
+        const nova = fn(a);
+        if (nova && nova !== a) mudou = true;
+        return nova || a;
+    });
+    return mudou ? { ...il, alvos } : il;
+};
+const semNota = (a) => { const { notaNaHora, notaAposDano, ...resto } = a; return resto; };
+
+// O alvo que sabia da tentativa fez o teste: passou = resistiu; falhou = foi enganado (e a detecção "na hora" dele, se vencer, avisa já).
+export function resolverTeste(il, nome, passou) {
+    return trocar(il, nome, (a) => {
+        if (a.estado !== ESTADO_PENDENTE) return null;
+        if (passou) return { ...a, estado: ESTADO_RESISTIU };
+        return a.notaNaHora ? { ...a, estado: ESTADO_DETECTADA, via: 'instinto' } : { ...a, estado: ESTADO_OCULTA };
+    });
+}
+
+// O alvo levou Dano: com detecção "após dano" que venceu a ilusão, ele percebe que há algo errado.
+export function aoAlvoLevarDano(il, nome) {
+    return trocar(il, nome, (a) => (a.estado === ESTADO_OCULTA && a.notaAposDano ? { ...a, estado: ESTADO_DETECTADA, via: 'dano' } : null));
+}
+
+// O alvo desconfiou e fez o teste de Percepção (Sabedoria): passou = percebe.
+export function resolverDesconfianca(il, nome, passou) {
+    return trocar(il, nome, (a) => (a.estado === ESTADO_OCULTA && passou ? { ...a, estado: ESTADO_DETECTADA, via: 'percepcao' } : null));
+}
+
+// Mestre marca à mão que o alvo percebeu.
+export function revelarAlvo(il, nome) {
+    return trocar(il, nome, (a) => (a.estado === ESTADO_OCULTA || a.estado === ESTADO_PENDENTE ? { ...semNota(a), estado: ESTADO_DETECTADA, via: 'mestre' } : null));
+}
+
+export function quebrarAlvo(il, nome) {
+    return trocar(il, nome, (a) => (ESTADOS_FINAIS.includes(a.estado) ? null : { ...semNota(a), estado: ESTADO_QUEBRADA }));
+}
+
+export function quebrarTodos(il) {
+    return (il.alvos || []).reduce((acc, a) => quebrarAlvo(acc, a.nome), il);
+}
+
+export const alvoAfetado = (a) => !!a && (a.estado === ESTADO_OCULTA || a.estado === ESTADO_DETECTADA || a.estado === ESTADO_PENDENTE);
+export const ilusaoAcabou = (il) => !il || (il.alvos || []).every(a => !alvoAfetado(a));
+
+// A técnica do usuário continua LIGADA (a ilusão só dura enquanto ele a mantém e paga o custo por turno)?
+export function ilusaoMantida(il, fichaUsuario) {
+    if (!il || !fichaUsuario) return false;
+    const p = (fichaUsuario.poderes || []).find(x => x && String(x.id) === String(il.poderId));
+    return !!(p && p.ativa === true);
+}
+
+// ---------- O que cada um enxerga ----------
+// Alvos que enxergam o aviso: só quem está sob efeito E percebeu. (Quem ainda está enganado não vê NADA.)
+// `personagens` (nome -> ficha): a ilusão só vale enquanto o usuário mantém o Poder ligado.
+export function avisosDoAlvo(ilusoes, nome, personagens) {
+    const lista = ilusoes && typeof ilusoes === 'object' ? Object.values(ilusoes) : [];
+    return lista.filter(il => il && ilusaoMantida(il, (personagens || {})[il.usuario]) && (il.alvos || []).some(a => a.nome === nome && a.estado === ESTADO_DETECTADA)).map(il => ({ id: il.id }));
+}
+
+export function normalizarMapaIlusoes(bruto) {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return {};
+    const saida = {};
+    Object.entries(bruto).forEach(([id, il]) => {
+        if (!il || typeof il !== 'object') return;
+        const alvos = (Array.isArray(il.alvos) ? il.alvos : Object.values(il.alvos || {})).filter(a => a && a.nome && ESTADOS.includes(a.estado));
+        saida[id] = { ...il, id, alvos, sentidos: normalizarSentidos(il.sentidos) };
+    });
+    return saida;
+}
+
+export function descreverSentidos(lista) {
+    const l = normalizarSentidos(lista);
+    return l.length ? l.map(rotuloSentido).join(' · ') : 'sentidos não definidos';
+}

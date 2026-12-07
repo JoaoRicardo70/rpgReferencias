@@ -24,6 +24,7 @@ export const TIPOS_DANO = [
     { id: 'contundente', nome: 'Contundente', icone: '🔨', natureza: NATUREZA_FISICA },
     { id: 'magico', nome: 'Mágico', icone: '✨', natureza: NATUREZA_ENERGETICA },
     { id: 'energetico', nome: 'Energético', icone: '⚡', natureza: NATUREZA_ENERGETICA },
+    { id: 'psiquico', nome: 'Psíquico', icone: '🌀', natureza: NATUREZA_OUTRA, descricao: 'dano de Genjutsu: só Reduções de Psíquico ou de Todo dano o reduzem' },
     { id: 'lacerante', nome: 'Lacerante', icone: '🩸', atravessa: NATUREZA_FISICA, descricao: 'atravessa quaisquer defesas físicas' },
     { id: 'necrotico', nome: 'Necrótico', icone: '💀', atravessa: NATUREZA_ENERGETICA, descricao: 'atravessa quaisquer defesas energéticas' }
 ];
@@ -56,11 +57,11 @@ export function naturezasAtravessadas(tipos) {
     return new Set(normalizarTiposDano(tipos).map(id => POR_ID.get(id).atravessa).filter(Boolean));
 }
 
-// "fisico" como alvo de Redução = golpe sem elemento. Um golpe declarado só Mágico/Energético, mesmo sem elemento, não é físico.
+// "fisico" como alvo de Redução = golpe sem elemento. Um golpe declarado só Mágico/Energético/Psíquico, mesmo sem elemento, não é físico.
 export function ehGolpeSemFisico(tipos) {
     const lista = normalizarTiposDano(tipos);
     const tem = (natureza) => lista.some(id => POR_ID.get(id).natureza === natureza);
-    return tem(NATUREZA_ENERGETICA) && !tem(NATUREZA_FISICA);
+    return (tem(NATUREZA_ENERGETICA) || lista.includes('psiquico')) && !tem(NATUREZA_FISICA);
 }
 
 function naturezaDoAlvo(alvo) {

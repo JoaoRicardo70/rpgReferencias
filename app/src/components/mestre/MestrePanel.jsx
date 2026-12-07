@@ -11,6 +11,7 @@ import EquipesRelacoes from './EquipesRelacoes';
 import SugerirHpPainel from './SugerirHpPainel';
 import VidaCombatePainel from './VidaCombatePainel';
 import CenarioDanoPainel from './CenarioDanoPainel';
+import IlusoesPainel from './IlusoesPainel';
 import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
@@ -33,6 +34,8 @@ function MestreConteudoSeguro() {
                 <VidaCombatePainel />
                 {/* 🌦️ Cenário que fortalece ou enfraquece Tipos de Dano na cena ativa */}
                 <CenarioDanoPainel />
+                {/* 🌀 Ilusões (Genjutsu): aplicar, acompanhar quem percebeu e quebrar */}
+                <IlusoesPainel />
                 <SugerirHpPainel />
                 {/* ⏳ Quantas Ações cada um pode segurar (Hold Action) */}
                 <SecaoMestreAncora id="segurar"><MestreSegurarAcao /></SecaoMestreAncora>

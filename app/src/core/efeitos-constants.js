@@ -73,6 +73,14 @@ export const ATRIBUTOS_AGRUPADOS = [
     {
         label: '👁️ PERCEPÇÃO DE PODER',
         options: ['percepcao_poder', 'ocultacao_poder']
+    },
+    // 🌀 Detecção de Ilusões (core/ilusoes.js): propriedade BASE; o valor é o NÍVEL da detecção (1 a 10).
+    //   detectar_ilusao — percebe na hora que algo está errado (estilo Instinto Superior)
+    //   detectar_ilusao_dano — percebe depois de levar Dano (estilo Instinto Bestial)
+    // Efeito ativo só vale com a técnica ligada; com Maestria 100% vale sempre.
+    {
+        label: '🌀 DETECÇÃO DE ILUSÕES',
+        options: ['detectar_ilusao', 'detectar_ilusao_dano']
     }
 ];
 
@@ -110,7 +118,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'dano_dados', 'movimento', 'velocidade_zero']);
+const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'dano_dados', 'movimento', 'velocidade_zero']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

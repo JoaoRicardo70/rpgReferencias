@@ -134,7 +134,9 @@ export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = 
     (Array.isArray(ficha.reducoesDano) ? ficha.reducoesDano : []).forEach((r) => {
         if (!habilidadeEstaLigada(r)) return;
         const alvos = getAlvosReducao(r);
-        const combinados = alvos.filter(a => alvoCombina(a, elementoComPolaridade, el, tipo, tipos));
+        // 🌀 Golpe Psíquico sem elemento: só vale Redução de Todo dano ou de um Tipo de Dano (nunca por tipo de golpe, Físico etc.).
+        const soPorTipo = tipos.includes('psiquico') && el === 'fisico';
+        const combinados = alvos.filter(a => alvoCombina(a, elementoComPolaridade, el, tipo, tipos) && (!soPorTipo || a === ELEMENTO_TODOS || a.startsWith(PREFIXO_TIPO_DANO)));
         if (combinados.length === 0) return;
         const alvo = alvos.length === 1 ? alvos[0] : 'varios';
         const p = limitarPercentualReducao(r.percentual);

@@ -4111,3 +4111,27 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .sugerir-hp .sugerir-hp-atacante-topo .btn-neon { padding: 2px 9px; margin: 0; }
 .sugerir-hp-atacante .sugerir-hp-grade { margin: 6px 0 0 0; }
 .sugerir-hp-partes { margin: 6px 0; padding-left: 18px; }
+/* 🌀 Ilusões (Genjutsu) */
+.genjutsu-editor { margin: 8px 0; padding: 8px 10px; border: 1px dashed #8a5cff; border-radius: 8px; }
+.genjutsu-editor-liga { display: flex; gap: 6px; align-items: center; color: #c9b0ff; cursor: pointer; }
+.genjutsu-editor-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.genjutsu-editor-linha label { display: flex; gap: 6px; align-items: center; font-size: 0.85em; color: #bbb; }
+.genjutsu-editor-nota { font-size: 0.78em; color: #999; margin: 6px 0 0 0; }
+.ilusoes-painel { padding: 14px; margin: 12px 0; }
+.ilusoes-painel summary { cursor: pointer; font-weight: bold; color: #c9b0ff; }
+.ilusoes-nota { font-size: 0.8em; color: #aaa; margin: 6px 0; }
+.ilusoes-aplicar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.ilusoes-alvos { display: flex; flex-wrap: wrap; gap: 10px; flex-basis: 100%; font-size: 0.85em; }
+.ilusoes-alvo-escolha { display: inline-flex; gap: 6px; align-items: center; }
+.ilusoes-ciente { color: #ffcc00; font-size: 0.9em; }
+.ilusoes-item { border-top: 1px solid #444; padding: 8px 0; margin-top: 8px; }
+.ilusoes-cabeca { font-size: 0.9em; color: #ddd; }
+.ilusoes-selo { margin-left: 8px; font-size: 0.75em; padding: 1px 8px; border-radius: 10px; border: 1px solid #8a5cff; color: #c9b0ff; }
+.ilusoes-selo--fim { border-color: #888; color: #aaa; }
+.ilusoes-alvo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 4px 12px; font-size: 0.85em; }
+.ilusoes-alvo-nome { font-weight: bold; color: #fff; }
+.ilusoes-alvo-estado { color: #bbb; }
+.ilusoes-acoes { display: inline-flex; gap: 6px; align-items: center; color: #ffcc00; }
+.ilusoes-dica { color: #888; font-size: 0.85em; }
+.ilusoes-rodape { display: flex; gap: 8px; margin: 8px 0 0 12px; }
+.ilusao-aviso { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10001; max-width: min(92vw, 520px); background: rgba(20, 8, 40, 0.92); border: 1px solid #8a5cff; color: #e2d4ff; border-radius: 10px; padding: 8px 14px; font-size: 0.85em; box-shadow: 0 0 14px rgba(138, 92, 255, 0.45); pointer-events: none; }

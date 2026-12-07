@@ -16,6 +16,7 @@ import DockComunicacao from './components/comunicacao/DockComunicacao';
 import AvisosAcao from './components/combate/AvisosAcao';
 import { ConfirmarExcecaoRacaHost } from './components/shared/ConfirmarExcecaoRaca';
 import ReacaoPrompt from './components/combate/ReacaoPrompt';
+import IlusaoAviso from './components/combate/IlusaoAviso';
 import DefesaEscolhaBarra from './components/combate/DefesaEscolhaBarra';
 import ComboPrompt from './components/combos/ComboPrompt';
 import { AvisosDoAtor } from './components/combate/AvisosDoAtor';
@@ -140,6 +141,7 @@ function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
                         <ComboPrompt />
                     </AvisosDoAtor>
                     <IdentificacaoAtaque />
+                    <IlusaoAviso />
                     <EfeitosDeFundo />
                 </LimiteDeErro>
             </ChatContext.Provider>
