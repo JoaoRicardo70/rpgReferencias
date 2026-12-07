@@ -430,6 +430,8 @@ export function ElementosFormProvider({ children }) {
                     if (ficha.ataquesElementais[ix].reflexo) novaMagia.reflexo = ficha.ataquesElementais[ix].reflexo;
                     if (ficha.ataquesElementais[ix].suporte) novaMagia.suporte = ficha.ataquesElementais[ix].suporte;
                     if (ficha.ataquesElementais[ix].tiposDano) novaMagia.tiposDano = ficha.ataquesElementais[ix].tiposDano;
+                    // O Genjutsu da Técnica também é editado na lista (GenjutsuEditor): preserva.
+                    if (ficha.ataquesElementais[ix].genjutsu) novaMagia.genjutsu = ficha.ataquesElementais[ix].genjutsu;
                     // "Ao acertar" (core/aoAcertar.js) também é editado na lista (AoAcertarEditor): preserva.
                     if (ficha.ataquesElementais[ix].aoAcertar) novaMagia.aoAcertar = ficha.ataquesElementais[ix].aoAcertar;
                     ficha.ataquesElementais[ix] = novaMagia;

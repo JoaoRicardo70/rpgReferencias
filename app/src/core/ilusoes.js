@@ -1,6 +1,9 @@
 // ==========================================
-// 🌀 ILUSÕES (Genjutsu) — regras puras. Um Genjutsu é uma técnica PRÓPRIA (Poder/Habilidade com `genjutsu: { rank 1-10, sentidos }`)
-// que engana os Sentidos do alvo mexendo nas Energias dele. Normalmente o alvo não sabe.
+// 🌀 ILUSÕES (Genjutsu) — regras puras. Um Genjutsu engana os Sentidos do alvo mexendo nas Energias dele. Normalmente o alvo não sabe.
+// Pode ser marcado com `genjutsu: { rank 1-10, sentidos }` em três lugares, e cada um dura de um jeito:
+//   • Poder/Habilidade inteiro → enquanto o Poder estiver ligado;
+//   • uma Forma de um Poder    → enquanto essa Forma estiver ligada;
+//   • Técnica elemental        → até ser quebrado ou o Mestre encerrar (a Maestria fica em `genjutsu.maestria`).
 //
 // Aplicação:
 //   • alvo NÃO sabe que alguém tenta → cai sozinho (sem disputa);
@@ -48,10 +51,39 @@ export function normalizarSentidos(lista) {
     return SENTIDOS.filter(s => marcados.has(s.id)).map(s => s.id);
 }
 
-// Lê o `genjutsu` de uma técnica: { rank, sentidos } ou null (não é Genjutsu).
+// Lê o `genjutsu` de uma técnica: { rank, sentidos, maestria? } ou null (não é Genjutsu).
 export function normalizarGenjutsu(bruto) {
     if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
-    return { rank: limitar(Math.round(numero(bruto.rank, RANK_MIN)), RANK_MIN, RANK_MAX), sentidos: normalizarSentidos(bruto.sentidos) };
+    const temMaestria = bruto.maestria !== undefined && bruto.maestria !== null && String(bruto.maestria).trim() !== '';
+    return {
+        rank: limitar(Math.round(numero(bruto.rank, RANK_MIN)), RANK_MIN, RANK_MAX),
+        sentidos: normalizarSentidos(bruto.sentidos),
+        ...(temMaestria ? { maestria: limitar(numero(bruto.maestria), 0, 100) } : {})
+    };
+}
+
+export const ORIGEM_PODER = 'poder';
+export const ORIGEM_FORMA = 'forma';
+export const ORIGEM_TECNICA = 'tecnica';
+
+// Tudo o que a ficha tem de Genjutsu, no formato que `criarIlusao` recebe:
+// { chave, origem, id (do Poder ou da Técnica), formaId, nome, genjutsu, maestria, ligado }.
+export function listarGenjutsus(ficha) {
+    const saida = [];
+    const listaDe = (v) => (Array.isArray(v) ? v : []).filter(Boolean);
+    listaDe(ficha && ficha.poderes).forEach((p) => {
+        if (ehGenjutsu(p)) saida.push({ chave: String(p.id), origem: ORIGEM_PODER, id: p.id, formaId: '', nome: String(p.nome || 'Genjutsu'), genjutsu: p.genjutsu, maestria: maestriaDa(p), ligado: p.ativa === true });
+        listaDe(p.formas).forEach((f) => {
+            if (!ehGenjutsu(f) || f.id === undefined) return;
+            saida.push({ chave: `f:${p.id}:${f.id}`, origem: ORIGEM_FORMA, id: p.id, formaId: String(f.id), nome: `${p.nome || 'Poder'} › ${f.nome || 'Forma'}`, genjutsu: f.genjutsu, maestria: maestriaDa(p), ligado: String(p.formaAtivaId ?? '') === String(f.id) });
+        });
+    });
+    listaDe(ficha && ficha.ataquesElementais).forEach((t) => {
+        const g = normalizarGenjutsu(t.genjutsu);
+        if (!g) return;
+        saida.push({ chave: `t:${t.id}`, origem: ORIGEM_TECNICA, id: t.id, formaId: '', nome: String(t.nome || 'Técnica'), genjutsu: t.genjutsu, maestria: g.maestria ?? maestriaDa(t), ligado: true });
+    });
+    return saida;
 }
 export const ehGenjutsu = (tecnica) => !!(tecnica && normalizarGenjutsu(tecnica.genjutsu));
 
@@ -119,11 +151,12 @@ export function disputarDeteccao({ rank, maestria, poderUsuario, poderAlvo, dete
 // ---------- A ilusão em andamento ----------
 function idNovo() { return `il_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`; }
 
-// `alvos`: [{ nome, ciente, poder, deteccoes }]. Devolve o registro a gravar em cenario.ilusoes[id] (sem campos undefined).
+// `poder`: um Poder da ficha ou um item de `listarGenjutsus`. `alvos`: [{ nome, ciente, poder, deteccoes }]. Devolve o registro a gravar em cenario.ilusoes[id] (sem campos undefined).
 export function criarIlusao({ usuario, poder, poderUsuario, alvos, agora = Date.now() }) {
     const g = normalizarGenjutsu(poder && poder.genjutsu);
     if (!g) return null;
-    const maestria = maestriaDa(poder);
+    const maestria = g.maestria ?? maestriaDa(poder);
+    const origem = poder.origem === ORIGEM_FORMA || poder.origem === ORIGEM_TECNICA ? poder.origem : '';
     const lista = (Array.isArray(alvos) ? alvos : []).filter(a => a && a.nome).slice(0, LIMITE_ALVOS_ILUSAO).map((a) => {
         const d = disputarDeteccao({ rank: g.rank, maestria, poderUsuario, poderAlvo: a.poder, deteccoes: a.deteccoes });
         const detectaNaHora = !!(d.imediata && d.imediata.detecta);
@@ -143,6 +176,8 @@ export function criarIlusao({ usuario, poder, poderUsuario, alvos, agora = Date.
         usuario: String(usuario || ''),
         poderId: poder.id === undefined ? '' : String(poder.id),
         poderNome: String(poder.nome || 'Genjutsu'),
+        ...(origem ? { origem } : {}),
+        ...(origem === ORIGEM_FORMA ? { formaId: String(poder.formaId ?? '') } : {}),
         rank: g.rank,
         maestria,
         sentidos: g.sentidos,
@@ -198,16 +233,18 @@ export function quebrarTodos(il) {
 export const alvoAfetado = (a) => !!a && (a.estado === ESTADO_OCULTA || a.estado === ESTADO_DETECTADA || a.estado === ESTADO_PENDENTE);
 export const ilusaoAcabou = (il) => !il || (il.alvos || []).every(a => !alvoAfetado(a));
 
-// A técnica do usuário continua LIGADA (a ilusão só dura enquanto ele a mantém e paga o custo por turno)?
+// O usuário continua sustentando a ilusão? Poder: ligado. Forma: essa Forma ligada. Técnica elemental: dura até quebrarem/encerrarem.
 export function ilusaoMantida(il, fichaUsuario) {
     if (!il || !fichaUsuario) return false;
+    if (il.origem === ORIGEM_TECNICA) return true;
     const p = (fichaUsuario.poderes || []).find(x => x && String(x.id) === String(il.poderId));
+    if (il.origem === ORIGEM_FORMA) return !!(p && il.formaId && String(p.formaAtivaId ?? '') === String(il.formaId));
     return !!(p && p.ativa === true);
 }
 
 // ---------- O que cada um enxerga ----------
 // Alvos que enxergam o aviso: só quem está sob efeito E percebeu. (Quem ainda está enganado não vê NADA.)
-// `personagens` (nome -> ficha): a ilusão só vale enquanto o usuário mantém o Poder ligado.
+// `personagens` (nome -> ficha): a ilusão só vale enquanto o usuário a sustenta (ver `ilusaoMantida`).
 export function avisosDoAlvo(ilusoes, nome, personagens) {
     const lista = ilusoes && typeof ilusoes === 'object' ? Object.values(ilusoes) : [];
     return lista.filter(il => il && ilusaoMantida(il, (personagens || {})[il.usuario]) && (il.alvos || []).some(a => a.nome === nome && a.estado === ESTADO_DETECTADA)).map(il => ({ id: il.id }));

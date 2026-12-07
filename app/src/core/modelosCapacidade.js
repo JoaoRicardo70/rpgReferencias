@@ -36,6 +36,7 @@ export function limparParaModelo(item, tipo) {
     ['armaVinculada', 'pasta', 'ensinadoPor', 'notasIA', 'maestria', 'origemBiblioteca', 'racasAcesso', 'percentualMinimo'].forEach((k) => { delete copia[k]; });
     delete copia.ativa;
     delete copia.equipado;
+    if (copia.genjutsu) { const { maestria, ...semMaestria } = copia.genjutsu; copia.genjutsu = semMaestria; }
     if (tipo === TIPO_PODER) copia.categoria = categoriaDoPoderFicha(copia);
     copia.nome = String(copia.nome || '').trim().slice(0, LIMITE_NOME_MODELO).trim();
     return copia;

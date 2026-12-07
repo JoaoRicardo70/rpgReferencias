@@ -1097,6 +1097,7 @@ export function PoderesLista() {
 
                             {/* O editor de formas também mora no Grimório e herda os tokens do tema. */}
                             <FormasEditor
+                                comGenjutsu
                                 formas={p.formas || []}
                                 formaAtivaId={p.formaAtivaId || null}
                                 configAtivaId={p.configAtivaId || null}

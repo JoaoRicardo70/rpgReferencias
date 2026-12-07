@@ -4164,3 +4164,7 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .modelo-form .btn-neon { width: auto; }
 .modelo-dica { flex-basis: 100%; margin: 0; font-size: 0.75em; color: #889; }
 .registro-item-topo .conceder-confirmar { flex-basis: 100%; }
+
+/* 🌀 Genjutsu em Formas e Técnicas */
+.genjutsu-editor-linha .genjutsu-editor-maestria { width: 70px; margin: 0; padding: 3px 6px; }
+.genjutsu-forma-selo { display: block; margin-top: 4px; font-size: 0.8em; color: #c9b0ff; }

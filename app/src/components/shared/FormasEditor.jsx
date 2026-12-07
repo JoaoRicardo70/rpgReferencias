@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import { normalizarValorDanoDados } from '../../core/danoDados';
+import { normalizarGenjutsu } from '../../core/ilusoes';
+import { GenjutsuCampos } from './GenjutsuEditor';
 
-export default function FormasEditor({ className, itemRaridade, formas, formaAtivaId, configAtivaId, onSalvarForma, onDeletarForma, onAtivarForma }) {
+export default function FormasEditor({ className, itemRaridade, formas, formaAtivaId, configAtivaId, onSalvarForma, onDeletarForma, onAtivarForma, comGenjutsu = false }) {
     const [mostrarFormas, setMostrarFormas] = useState(false);
     const [editando, setEditando] = useState(null);
 
@@ -183,6 +185,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                                 <div>
                                                     <h3 style={{ margin: 0, color: isAtiva ? '#ff8800' : '#aaa', textShadow: isAtiva ? '0 0 10px #ff8800' : 'none' }}>{forma.nome || '(Sem Nome)'}</h3>
                                                     <span style={{ color: 'var(--txt-mudo)', fontSize: '0.85em' }}>{forma.acumulaFormaBase !== false ? '+ Acumula com os bónus base da arma' : 'Substitui os bónus base da arma'}</span>
+                                                    {comGenjutsu && normalizarGenjutsu(forma.genjutsu) && <span className="genjutsu-forma-selo">🌀 Genjutsu · Rank {normalizarGenjutsu(forma.genjutsu).rank}</span>}
                                                     {forma.descricao && <p style={{ color: 'var(--txt-claro)', fontSize: '0.9em', fontStyle: 'italic', margin: '8px 0 0 0', whiteSpace: 'pre-wrap', lineHeight: '1.4' }}>{forma.descricao}</p>}
                                                 </div>
                                             </div>
@@ -253,6 +256,15 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                 <input type="checkbox" checked={editando.acumulaFormaBase !== false} onChange={e => handleFormaChange('acumulaFormaBase', e.target.checked)} />
                                 <span style={{ color: 'var(--txt-ouro)' }}>Acumula com os atributos base da arma</span> (Se desmarcar, a arma perde os buffs normais enquanto transformada)
                             </label>
+
+                            {comGenjutsu && (
+                                <GenjutsuCampos
+                                    valor={editando.genjutsu}
+                                    onChange={novo => handleFormaChange('genjutsu', novo || undefined)}
+                                    rotulo="🌀 Esta Forma é um Genjutsu"
+                                    nota="A ilusão dura enquanto esta Forma estiver ligada."
+                                />
+                            )}
 
                             <label style={{ color: 'var(--txt-teal)', fontSize: '0.8em' }}>Lore / Descrição Visual da Forma</label>
                             <textarea className="input-neon" value={editando.descricao || ''} onChange={e => handleFormaChange('descricao', e.target.value)} placeholder="Descreva como a arma muda fisicamente..." style={{ width: '100%', minHeight: '60px', marginBottom: 20, whiteSpace: 'pre-wrap' }} />

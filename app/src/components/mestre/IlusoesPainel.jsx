@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { getPoderParaDisputa } from '../../core/disputaPoder';
 import {
-    ehGenjutsu, normalizarGenjutsu, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
+    listarGenjutsus, normalizarGenjutsu, ORIGEM_FORMA, ORIGEM_TECNICA, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
     resolverTeste, resolverDesconfianca, revelarAlvo, quebrarAlvo, quebrarTodos, chanceManterAoLevarDano, maestriaDa,
     ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU, LIMITE_ALVOS_ILUSAO,
     SENTIDOS, rotuloSentido, listarEfeitosMapa, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao, listarFeedFalso, criarEntradaFeedFalsa
@@ -116,6 +116,10 @@ function EnganosIlusao({ il, nomes, cenaId }) {
     );
 }
 
+// Como aparece, na lista de escolha, um Genjutsu que não está sendo sustentado.
+const rotuloDesligado = (g) => (g.ligado ? '' : (g.origem === ORIGEM_FORMA ? ', Forma desligada' : ', desligado'));
+const textoEncerrada = (il) => (il.origem === ORIGEM_FORMA ? 'Forma desligada: encerrada' : (il.origem === ORIGEM_TECNICA ? 'sem a ficha do usuário' : 'Poder desligado: encerrada'));
+
 const ROTULO_VIA = { instinto: 'por um recurso de detecção', dano: 'ao levar Dano', percepcao: 'no teste de Percepção', mestre: 'por decisão do Mestre' };
 
 // 🌀 Ilusões (Genjutsu) — só o Mestre: aplicar um Genjutsu e acompanhar quem está enganado, quem percebeu e quem se livrou.
@@ -126,13 +130,13 @@ export default function IlusoesPainel() {
     const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
     const adicionarAviso = useStore(s => s.adicionarAviso);
     const [usuario, setUsuario] = useState('');
-    const [poderId, setPoderId] = useState('');
+    const [chave, setChave] = useState('');
     const [escolhidos, setEscolhidos] = useState({}); // nome -> { ciente }
 
     const nomes = useMemo(() => Object.keys(personagens || {}).sort((a, b) => a.localeCompare(b, 'pt-BR')), [personagens]);
     const fichaUsuario = (personagens || {})[usuario] || null;
-    const genjutsus = useMemo(() => ((fichaUsuario && fichaUsuario.poderes) || []).filter(p => p && ehGenjutsu(p)), [fichaUsuario]);
-    const poder = genjutsus.find(p => String(p.id) === String(poderId)) || null;
+    const genjutsus = useMemo(() => listarGenjutsus(fichaUsuario), [fichaUsuario]);
+    const poder = genjutsus.find(g => g.chave === chave) || null;
     const ilusoes = useMemo(() => Object.values(normalizarMapaIlusoes(cenario && cenario.ilusoes)).sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0)), [cenario]);
 
     if (!isMestre) return null;
@@ -165,16 +169,16 @@ export default function IlusoesPainel() {
     return (
         <details className="glass-panel ativo ilusoes-painel">
             <summary>🌀 Ilusões (Genjutsu){ilusoes.length > 0 ? ` (${ilusoes.length})` : ''}</summary>
-            <p className="ilusoes-nota">Só o Mestre vê esta lista. O alvo só é avisado quando percebe a ilusão (recurso de detecção, Dano ou teste de Percepção) e nunca vê os detalhes. A ilusão dura enquanto o usuário mantém o Poder ligado.</p>
+            <p className="ilusoes-nota">Só o Mestre vê esta lista. O alvo só é avisado quando percebe a ilusão (recurso de detecção, Dano ou teste de Percepção) e nunca vê os detalhes. A ilusão dura enquanto o usuário mantém o Poder ou a Forma ligada; a de Técnica elemental, até ser quebrada ou você encerrar.</p>
 
             <div className="ilusoes-aplicar">
-                <select className="input-neon" aria-label="Quem usa o Genjutsu" value={usuario} onChange={e => { setUsuario(e.target.value); setPoderId(''); }}>
+                <select className="input-neon" aria-label="Quem usa o Genjutsu" value={usuario} onChange={e => { setUsuario(e.target.value); setChave(''); }}>
                     <option value="">Quem usa…</option>
                     {nomes.map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
-                <select className="input-neon" aria-label="Qual Genjutsu" value={poderId} onChange={e => setPoderId(e.target.value)} disabled={!usuario}>
+                <select className="input-neon" aria-label="Qual Genjutsu" value={chave} onChange={e => setChave(e.target.value)} disabled={!usuario}>
                     <option value="">{usuario && genjutsus.length === 0 ? 'Sem Genjutsu na ficha' : 'Qual Genjutsu…'}</option>
-                    {genjutsus.map(p => <option key={p.id} value={p.id}>{p.nome} (Rank {normalizarGenjutsu(p.genjutsu).rank}{p.ativa === true ? '' : ', desligado'})</option>)}
+                    {genjutsus.map(g => <option key={g.chave} value={g.chave}>{g.nome} (Rank {normalizarGenjutsu(g.genjutsu).rank}{rotuloDesligado(g)})</option>)}
                 </select>
                 <div className="ilusoes-alvos" role="group" aria-label="Alvos do Genjutsu">
                     {nomes.filter(n => n !== usuario).map(n => (
@@ -185,7 +189,8 @@ export default function IlusoesPainel() {
                     ))}
                 </div>
                 <button type="button" className="btn-neon" onClick={aplicar} disabled={!poder || Object.keys(escolhidos).length === 0}>🌀 Aplicar Genjutsu</button>
-                {poder && poder.ativa !== true && <p className="ilusoes-nota">Este Poder está desligado: a ilusão aparece como encerrada até ele ser ligado.</p>}
+                {poder && !poder.ligado && <p className="ilusoes-nota">{poder.origem === ORIGEM_FORMA ? 'Esta Forma está desligada: a ilusão aparece como encerrada até ela ser ligada.' : 'Este Poder está desligado: a ilusão aparece como encerrada até ele ser ligado.'}</p>}
+                {poder && poder.origem === ORIGEM_TECNICA && <p className="ilusoes-nota">Técnica elemental: a ilusão dura até ser quebrada ou você encerrar.</p>}
             </div>
 
             {ilusoes.map((il) => {
@@ -195,7 +200,7 @@ export default function IlusoesPainel() {
                     <div key={il.id} className="ilusoes-item">
                         <div className="ilusoes-cabeca">
                             <strong>🌀 {il.poderNome}</strong> · de {il.usuario} · Rank {il.rank} · Maestria {maestriaDa(il)}% · {descreverSentidos(il.sentidos)}
-                            <span className={`ilusoes-selo${mantida ? '' : ' ilusoes-selo--fim'}`}>{acabou ? 'terminou' : (mantida ? 'mantida' : 'Poder desligado: encerrada')}</span>
+                            <span className={`ilusoes-selo${mantida ? '' : ' ilusoes-selo--fim'}`}>{acabou ? 'terminou' : (mantida ? 'mantida' : textoEncerrada(il))}</span>
                         </div>
                         {il.alvos.map((a) => (
                             <div key={a.nome} className="ilusoes-alvo">

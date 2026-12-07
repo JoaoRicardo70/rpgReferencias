@@ -143,6 +143,8 @@ export function aceitarOferta(f, oferta, novoId, opcoes = {}) {
         if (!f.poderes) f.poderes = [];
         f.poderes.push(item);
     } else {
+        // 🌀 A Maestria do Genjutsu da Técnica (core/ilusoes.js) é de quem a usa: quem aprende começa no nível do ensino.
+        if (item.genjutsu) item.genjutsu = { ...item.genjutsu, maestria: limitarNivel(oferta.nivel) };
         item.equipado = false;
         if (!f.ataquesElementais) f.ataquesElementais = [];
         f.ataquesElementais.push(item);
