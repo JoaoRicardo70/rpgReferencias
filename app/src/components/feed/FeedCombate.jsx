@@ -44,7 +44,7 @@ export default function FeedCombate({ className }) {
     const comBarraPrivada = (d, idx, el) => (d.privado && isMestre ? (
         <div key={`priv-${chaveDaEntrada(d, idx)}`} className="feed-privado">
             <div className="feed-privado-barra">
-                <span>🔒 Rolagem do Mestre: só você vê</span>
+                <span>{d.rotuloPrivado || '🔒 Rolagem do Mestre: só você vê'}</span>
                 <button type="button" className="feed-privado-revelar" disabled={!d._chave} onClick={() => revelarEntradaFeed(d._chave)}>📢 Revelar aos jogadores</button>
             </div>
             {el}

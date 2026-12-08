@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { getPoderParaDisputa } from '../../core/disputaPoder';
 import {
-    listarGenjutsus, normalizarGenjutsu, ORIGEM_FORMA, ORIGEM_TECNICA, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
+    listarGenjutsus, normalizarGenjutsu, ORIGEM_FORMA, ORIGEM_TECNICA, duraAteQuebrar, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
     resolverTeste, resolverDesconfianca, revelarAlvo, quebrarAlvo, quebrarTodos, chanceManterAoLevarDano, maestriaDa,
     ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU, LIMITE_ALVOS_ILUSAO,
     SENTIDOS, rotuloSentido, listarEfeitosMapa, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao, listarFeedFalso, criarEntradaFeedFalsa
@@ -118,7 +118,7 @@ function EnganosIlusao({ il, nomes, cenaId }) {
 
 // Como aparece, na lista de escolha, um Genjutsu que não está sendo sustentado.
 const rotuloDesligado = (g) => (g.ligado ? '' : (g.origem === ORIGEM_FORMA ? ', Forma desligada' : ', desligado'));
-const textoEncerrada = (il) => (il.origem === ORIGEM_FORMA ? 'Forma desligada: encerrada' : (il.origem === ORIGEM_TECNICA ? 'sem a ficha do usuário' : 'Poder desligado: encerrada'));
+const textoEncerrada = (il) => (il.origem === ORIGEM_FORMA ? 'Forma desligada: encerrada' : (duraAteQuebrar(il.origem) ? 'sem a ficha do usuário' : 'Poder desligado: encerrada'));
 
 const ROTULO_VIA = { instinto: 'por um recurso de detecção', dano: 'ao levar Dano', percepcao: 'no teste de Percepção', mestre: 'por decisão do Mestre' };
 
@@ -190,7 +190,7 @@ export default function IlusoesPainel() {
                 </div>
                 <button type="button" className="btn-neon" onClick={aplicar} disabled={!poder || Object.keys(escolhidos).length === 0}>🌀 Aplicar Genjutsu</button>
                 {poder && !poder.ligado && <p className="ilusoes-nota">{poder.origem === ORIGEM_FORMA ? 'Esta Forma está desligada: a ilusão aparece como encerrada até ela ser ligada.' : 'Este Poder está desligado: a ilusão aparece como encerrada até ele ser ligado.'}</p>}
-                {poder && poder.origem === ORIGEM_TECNICA && <p className="ilusoes-nota">Técnica elemental: a ilusão dura até ser quebrada ou você encerrar.</p>}
+                {poder && duraAteQuebrar(poder.origem) && <p className="ilusoes-nota">{poder.origem === ORIGEM_TECNICA ? 'Técnica elemental' : 'Habilidade sem ativação'}: a ilusão dura até ser quebrada ou você encerrar.</p>}
             </div>
 
             {ilusoes.map((il) => {

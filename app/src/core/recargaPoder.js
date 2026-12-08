@@ -50,10 +50,20 @@ export function passarTurnoDasRecargas(ficha) {
         if (novo > 0) p.recargaRestante = novo; else delete p.recargaRestante;
         mudou++;
     });
+    // ⚡ Habilidades dentro do Poder (core/habilidadesPoder.js): o mapa fica (vazio) para o início de turno gravar a limpeza no servidor.
+    const mapa = ficha && ficha.combate && ficha.combate.recargasHab;
+    if (mapa) {
+        Object.keys(mapa).forEach((chave) => {
+            const novo = normalizarRecarga(mapa[chave]) - 1;
+            if (novo > 0) mapa[chave] = novo; else delete mapa[chave];
+            mudou++;
+        });
+    }
     return mudou;
 }
 
 // Descanso: zera todas as recargas em andamento.
 export function zerarRecargas(ficha) {
+    if (ficha && ficha.combate && ficha.combate.recargasHab) delete ficha.combate.recargasHab;
     (Array.isArray(ficha && ficha.poderes) ? ficha.poderes : []).forEach((p) => { if (p && p.recargaRestante !== undefined) delete p.recargaRestante; });
 }

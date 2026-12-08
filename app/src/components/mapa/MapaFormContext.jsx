@@ -258,6 +258,8 @@ function camposDeInicioDeTurno(ficha, camposPoderes = {}, escudosMudaram = false
         // ⏳ Ações seguradas expiram no começo do turno de quem segurou (core/acoes.js > restaurarAcoes).
         if (ficha.combate.acoesSeguradas !== undefined) campos['combate/acoesSeguradas'] = ficha.combate.acoesSeguradas;
         if (ficha.combate.acaoSeguradaCredito !== undefined) campos['combate/acaoSeguradaCredito'] = ficha.combate.acaoSeguradaCredito;
+        // ⚡ Recargas das Habilidades dentro do Poder (core/habilidadesPoder.js).
+        if (ficha.combate.recargasHab !== undefined) campos['combate/recargasHab'] = ficha.combate.recargasHab;
     }
     if (ficha.buffsTemporarios !== undefined) campos.buffsTemporarios = ficha.buffsTemporarios;
     // 🛡️ Poder desligado por falta de energia leva o escudo dele junto (null apaga a chave no Firebase).

@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { listarFormas, maximoDeEstagios, apararCapacidade, liberacaoNecessaria, motivoSemAcessoDeRaca, ehNpcFicha as ehNpc } from '../../core/concessaoCapacidades';
 import { jogadorJaTem } from '../../core/registroCapacidades';
+import { listarHabilidades } from '../../core/habilidadesPoder';
 import { darCapacidade, ensinarCapacidade } from '../../services/concessaoCapacidades';
 
 // 🎁 Painel "Dar / Ensinar" de um item do Grimório Supremo (só Mestre/Co-Mestre).
@@ -13,6 +14,7 @@ export default function ConcederPainel({ cap }) {
     const minhaFicha = useStore(s => s.minhaFicha);
     const cenario = useStore(s => s.cenario);
     const formas = useMemo(() => (cap.tipo === 'poder' ? listarFormas(cap.item) : []), [cap]);
+    const habilidades = useMemo(() => (cap.tipo === 'poder' ? listarHabilidades(cap.item) : []), [cap]);
     const estagioMax = useMemo(() => (cap.tipo === 'poder' ? maximoDeEstagios(cap.item) : null), [cap]);
     const [alvos, setAlvos] = useState([]);
     const [nivel, setNivel] = useState(NIVEL_PADRAO);
@@ -35,7 +37,7 @@ export default function ConcederPainel({ cap }) {
     const alternarFora = (chave) => { setConfirmar(null); setFora(f => ({ ...f, [chave]: !f[chave] })); };
 
     const itemEscolhido = () => {
-        const escolha = { estagioMaximo: estagio };
+        const escolha = { estagioMaximo: estagio, habilidadesFora: habilidades.filter(h => fora[`h${h.id}`]).map(h => h.id) };
         if (formas.length > 0) {
             escolha.formas = {};
             formas.forEach((f) => {
@@ -114,6 +116,17 @@ export default function ConcederPainel({ cap }) {
                                     ))}
                                 </div>
                             )}
+                        </div>
+                    ))}
+                </fieldset>
+            )}
+
+            {habilidades.length > 0 && (
+                <fieldset className="conceder-formas">
+                    <legend>Habilidades que vão</legend>
+                    {habilidades.map(h => (
+                        <div key={h.id} className="conceder-forma">
+                            <label><input type="checkbox" checked={!fora[`h${h.id}`]} onChange={() => alternarFora(`h${h.id}`)} /> {h.nome}</label>
                         </div>
                     ))}
                 </fieldset>

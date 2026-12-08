@@ -40,6 +40,8 @@ import { TOTAL_PAGINAS_FICHA } from '../../core/navegacao';
 import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
 import { getAcoesExibicao, alternarAcao, restaurarAcoes, ajustarExtraManualAcao, getExtraManualAcao, TIPOS_ACAO, ACOES_MAXIMO, ROTULO_ACAO } from '../../core/acoes';
+import { restaurarUsos } from '../../core/usosPoder';
+import { zerarRecargas } from '../../core/recargaPoder';
 import BarrasVida from '../shared/BarrasVida';
 import { FONTES_GANHO, ROTULO_FONTE, detalharGanhos, lerHistorico, removerGanhoDeFonte } from '../../core/ganhosFonte';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
@@ -1471,6 +1473,9 @@ export default function MarcadosPanel() {
             });
             f.pv = { ...f.pv, atual: pvMax || 0 }; f.pm = { ...f.pm, atual: pmMax || 0 }; f.energiaForca = { ...f.energiaForca, atual: forcaMax || 0 };
             restaurarAcoes(f);
+            // 🔁⏳ Descansar também devolve os usos limitados e zera as recargas (Poderes e Habilidades), como no descanso do Mapa.
+            restaurarUsos(f);
+            zerarRecargas(f);
             if (f.combate) { f.combate.fadigaTurnos = 0; f.combate.fadigaExtra = 0; }
         });
         callSave();

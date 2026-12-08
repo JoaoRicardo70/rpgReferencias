@@ -4168,3 +4168,24 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 /* 🌀 Genjutsu em Formas e Técnicas */
 .genjutsu-editor-linha .genjutsu-editor-maestria { width: 70px; margin: 0; padding: 3px 6px; }
 .genjutsu-forma-selo { display: block; margin-top: 4px; font-size: 0.8em; color: #c9b0ff; }
+
+/* ⚡ Habilidades dentro do Poder */
+.hab-poder { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(0, 255, 204, 0.35); border-radius: 8px; }
+button.hab-titulo { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.hab-titulo { font-weight: bold; color: #00ffcc; text-align: left; }
+.hab-item { margin-top: 8px; padding-top: 6px; border-top: 1px dotted rgba(255, 255, 255, 0.2); }
+.hab-cabeca { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #eee; }
+.hab-selo { font-size: 0.72em; padding: 1px 7px; border: 1px solid #567; border-radius: 10px; color: #bcd; }
+.hab-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.hab-acoes .btn-neon, .hab-nova { width: auto; margin: 0; padding: 3px 10px; font-size: 0.78em; }
+.hab-nova { margin-top: 8px; }
+.hab-descricao { margin: 4px 0 0 0; font-size: 0.85em; color: #bbb; white-space: pre-wrap; }
+.hab-aviso { margin: 4px 0 0 0; font-size: 0.82em; color: #ffcc66; }
+.hab-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.hab-form label { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 0.82em; color: #ccc; }
+.hab-form .input-neon { width: auto; margin: 0; padding: 3px 8px; font-size: 0.95em; }
+.hab-form .input-neon.hab-form-largo { width: 100%; }
+.hab-form .input-neon.hab-form-curto { width: 80px; }
+.hab-form textarea.input-neon { min-height: 60px; }
+.hab-form-largo { flex-basis: 100%; }
+.hab-form .hab-acoes { margin-left: 0; }

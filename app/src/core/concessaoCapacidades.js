@@ -30,6 +30,7 @@ export function maximoDeEstagios(item) {
 // Cópia do item só com o que foi escolhido.
 //   escolha.formas — { [indiceDaForma]: true | [indicesDosModos] }; ausente = vão todas
 //   escolha.estagioMaximo — número >= 1; vazio/inválido = igual ao original
+//   escolha.habilidadesFora — ids das Habilidades (core/habilidadesPoder.js) que NÃO vão
 export function apararCapacidade(item, tipo, escolha = {}) {
     const copia = JSON.parse(JSON.stringify(item || {}));
     if (tipo !== TIPO_PODER) return copia;
@@ -47,6 +48,10 @@ export function apararCapacidade(item, tipo, escolha = {}) {
             } else lista.push(forma);
             return lista;
         }, []);
+    }
+    if (Array.isArray(escolha.habilidadesFora) && escolha.habilidadesFora.length > 0 && copia.habilidades) {
+        const fora = new Set(escolha.habilidadesFora.map(String));
+        copia.habilidades = comoLista(copia.habilidades).filter(h => !fora.has(String(h.id)));
     }
     const teto = Math.floor(Number(escolha.estagioMaximo));
     if (temEstagios(copia) && Number.isFinite(teto) && teto >= 1) {

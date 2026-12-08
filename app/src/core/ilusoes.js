@@ -3,7 +3,9 @@
 // Pode ser marcado com `genjutsu: { rank 1-10, sentidos }` em três lugares, e cada um dura de um jeito:
 //   • Poder/Habilidade inteiro → enquanto o Poder estiver ligado;
 //   • uma Forma de um Poder    → enquanto essa Forma estiver ligada;
-//   • Técnica elemental        → até ser quebrado ou o Mestre encerrar (a Maestria fica em `genjutsu.maestria`).
+//   • Técnica elemental        → até ser quebrado ou o Mestre encerrar (a Maestria fica em `genjutsu.maestria`);
+//   • Habilidade dentro de um Poder (core/habilidadesPoder.js) → enquanto o Poder estiver ligado; se ela dispensa ativar
+//     (`semPoderLigado`), até ser quebrado ou o Mestre encerrar.
 //
 // Aplicação:
 //   • alvo NÃO sabe que alguém tenta → cai sozinho (sem disputa);
@@ -65,6 +67,8 @@ export function normalizarGenjutsu(bruto) {
 export const ORIGEM_PODER = 'poder';
 export const ORIGEM_FORMA = 'forma';
 export const ORIGEM_TECNICA = 'tecnica';
+export const ORIGEM_LIVRE = 'livre'; // Habilidade que não depende de o Poder estar ligado
+export const duraAteQuebrar = (origem) => origem === ORIGEM_TECNICA || origem === ORIGEM_LIVRE;
 
 // Tudo o que a ficha tem de Genjutsu, no formato que `criarIlusao` recebe:
 // { chave, origem, id (do Poder ou da Técnica), formaId, nome, genjutsu, maestria, ligado }.
@@ -73,6 +77,11 @@ export function listarGenjutsus(ficha) {
     const listaDe = (v) => (Array.isArray(v) ? v : []).filter(Boolean);
     listaDe(ficha && ficha.poderes).forEach((p) => {
         if (ehGenjutsu(p)) saida.push({ chave: String(p.id), origem: ORIGEM_PODER, id: p.id, formaId: '', nome: String(p.nome || 'Genjutsu'), genjutsu: p.genjutsu, maestria: maestriaDa(p), ligado: p.ativa === true });
+        listaDe(p.habilidades && !Array.isArray(p.habilidades) ? Object.values(p.habilidades) : p.habilidades).forEach((h) => {
+            if (!ehGenjutsu(h) || !h.id) return;
+            const livre = h.semPoderLigado === true;
+            saida.push({ chave: `h:${p.id}:${h.id}`, origem: livre ? ORIGEM_LIVRE : ORIGEM_PODER, id: p.id, formaId: '', nome: `${p.nome || 'Poder'} › ${h.nome || 'Habilidade'}`, genjutsu: h.genjutsu, maestria: maestriaDa(p), ligado: livre || p.ativa === true });
+        });
         listaDe(p.formas).forEach((f) => {
             if (!ehGenjutsu(f) || f.id === undefined) return;
             saida.push({ chave: `f:${p.id}:${f.id}`, origem: ORIGEM_FORMA, id: p.id, formaId: String(f.id), nome: `${p.nome || 'Poder'} › ${f.nome || 'Forma'}`, genjutsu: f.genjutsu, maestria: maestriaDa(p), ligado: String(p.formaAtivaId ?? '') === String(f.id) });
@@ -156,7 +165,7 @@ export function criarIlusao({ usuario, poder, poderUsuario, alvos, agora = Date.
     const g = normalizarGenjutsu(poder && poder.genjutsu);
     if (!g) return null;
     const maestria = g.maestria ?? maestriaDa(poder);
-    const origem = poder.origem === ORIGEM_FORMA || poder.origem === ORIGEM_TECNICA ? poder.origem : '';
+    const origem = poder.origem === ORIGEM_FORMA || duraAteQuebrar(poder.origem) ? poder.origem : '';
     const lista = (Array.isArray(alvos) ? alvos : []).filter(a => a && a.nome).slice(0, LIMITE_ALVOS_ILUSAO).map((a) => {
         const d = disputarDeteccao({ rank: g.rank, maestria, poderUsuario, poderAlvo: a.poder, deteccoes: a.deteccoes });
         const detectaNaHora = !!(d.imediata && d.imediata.detecta);
@@ -236,7 +245,7 @@ export const ilusaoAcabou = (il) => !il || (il.alvos || []).every(a => !alvoAfet
 // O usuário continua sustentando a ilusão? Poder: ligado. Forma: essa Forma ligada. Técnica elemental: dura até quebrarem/encerrarem.
 export function ilusaoMantida(il, fichaUsuario) {
     if (!il || !fichaUsuario) return false;
-    if (il.origem === ORIGEM_TECNICA) return true;
+    if (duraAteQuebrar(il.origem)) return true;
     const p = (fichaUsuario.poderes || []).find(x => x && String(x.id) === String(il.poderId));
     if (il.origem === ORIGEM_FORMA) return !!(p && il.formaId && String(p.formaAtivaId ?? '') === String(il.formaId));
     return !!(p && p.ativa === true);

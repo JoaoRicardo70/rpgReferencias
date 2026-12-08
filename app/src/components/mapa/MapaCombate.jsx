@@ -20,6 +20,7 @@ import { emRecarga, mensagemRecarga } from '../../core/recargaPoder';
 import { eventoCombina } from '../../core/atalhos';
 import { temAcessoArmaEspiritual } from '../../core/acessoArmaEspiritual';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
+import HabilidadesDoPoder from '../poderes/HabilidadesDoPoder';
 import { usePoderesForm } from '../poderes/PoderesFormContext';
 import EstagioControle from '../poderes/EstagioControle';
 import { temEstagios } from '../../core/estagios';
@@ -1263,6 +1264,8 @@ export function MapaTecnicasRapidas() {
                     </div>
                 );
             })}
+            {/* ⚡ Habilidades dentro dos Poderes ligados (e as que dispensam ativar): usar direto do Mapa. */}
+            {poderes.filter(p => p && p.habilidades).map(p => <HabilidadesDoPoder key={p.id} poderId={p.id} somenteUso />)}
         </div>
     );
 }

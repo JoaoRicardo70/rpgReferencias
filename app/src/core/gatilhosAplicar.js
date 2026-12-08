@@ -19,6 +19,7 @@ import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { calcularEficaciaCura } from './engine.js';
 import { adicionarEscudo, removerEscudo } from './escudos.js';
 import { gastarUso, limiteDeUsos } from './usosPoder.js';
+import { listarHabilidades, chaveDaHabilidade } from './habilidadesPoder.js';
 import { somarBuffTemporario } from './suporte.js';
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from './ataquesNoTurno.js';
 import { zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from './movimentoNoTurno.js';
@@ -78,6 +79,8 @@ export function restaurarUsosPorCena(ficha) {
     const visao = { ...ficha, poderes: (ficha.poderes || []).map(p => (p && typeof p === 'object' ? { ...p, ativa: true } : p)) };
     coletarGatilhos(visao).forEach(({ gatilho, chave }) => { if (gatilho.limite && gatilho.limite.por === 'cena') chaves.add(chave); });
     (ficha.poderes || []).forEach((p) => { const l = p && typeof p === 'object' ? limiteDeUsos(p) : null; if (l && l.por === 'cena') chaves.add(String(p.id)); });
+    // ⚡ Habilidades dentro do Poder (core/habilidadesPoder.js) com usos "por cena".
+    (ficha.poderes || []).forEach((p) => { listarHabilidades(p).forEach((h) => { const l = limiteDeUsos(h); if (l && l.por === 'cena') chaves.add(chaveDaHabilidade(p.id, h.id)); }); });
     let mudou = false;
     chaves.forEach((k) => { if (usos[k] && usos[k].turno !== true) { delete usos[k]; mudou = true; } });
     if (mudou && Object.keys(usos).length === 0) delete ficha.combate.usosPoderes;
