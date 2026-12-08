@@ -8,7 +8,7 @@ const ef = (atributo, valor) => ({ nome: 'Bônus', atributo, propriedade: 'base'
 const brutos = () => [{
     nome: 'Rinnegan', categoria: 'poder',
     efeitosIncertos: [ef('acerto', 10)],
-    subHabilidades: [{ nome: 'Limbo', efeitos: [ef('forca', 2)], efeitosIncertos: [ef('evasiva', 4)] }, { nome: 'Izanagi' }],
+    subHabilidades: [{ nome: 'Limbo', efeitos: [ef('forca', 2)], efeitosIncertos: [ef('evasiva', 4)] }, { nome: 'Izanagi', efeitos: [ef('forca', 1)] }],
 }];
 
 function montar(itens) {

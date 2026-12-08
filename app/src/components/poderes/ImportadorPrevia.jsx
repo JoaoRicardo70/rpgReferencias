@@ -3,6 +3,7 @@ import { resumirItemImportado, mudarCategoriaImportada, listarEfeitosIncertos, l
 import { descreverGatilho } from '../../core/gatilhos';
 import { CATEGORIAS_PODER } from '../../core/categoriasPoder';
 import { trocarElementoDaPrevia } from '../../core/importadorTecnicas';
+import { selosDaPrevia } from '../../core/importadorHabilidades';
 
 // Opções do seletor de categoria (lista única em core/categoriasPoder.js); `categoriasPermitidas` (ids) restringe às liberadas pro personagem.
 const CATEGORIAS = CATEGORIAS_PODER.map(c => ({ id: c.id, rotulo: c.singular }));
@@ -40,6 +41,8 @@ export default function ImportadorPrevia({ itens, onAtualizar, onRemover, onConf
     const decidirTodosGatilhos = (it, modo) => onAtualizar(it.chave, { ...it, objeto: decidirTodosOsGatilhos(it.objeto, modo) });
     const tirarSub = (it, indice) => onAtualizar(it.chave, { ...it, objeto: { ...it.objeto, formas: it.objeto.formas.filter((_, i) => i !== indice) } });
 
+    const tirarHabilidade = (it, indice) => onAtualizar(it.chave, { ...it, objeto: { ...it.objeto, habilidades: it.objeto.habilidades.filter((_, i) => i !== indice) } });
+
     const trocarNome = (it, nome) => {
         const valido = nome.trim().length > 0;
         onAtualizar(it.chave, { ...it, objeto: { ...it.objeto, nome }, valido, marcado: valido ? it.marcado : false });
@@ -71,7 +74,7 @@ export default function ImportadorPrevia({ itens, onAtualizar, onRemover, onConf
                     <ListaEfeitos titulo="Passivos:" efeitos={it.objeto.efeitosPassivos} />
                     {Array.isArray(it.objeto.formas) && it.objeto.formas.length > 0 && (
                         <div className="importacao-subs">
-                            <div className="importacao-efeitos-titulo">🔱 Habilidades dentro deste Poder (viram Formas Místicas dele):</div>
+                            <div className="importacao-efeitos-titulo">🔱 Com bônus próprios (viram Formas Místicas deste Poder):</div>
                             {it.objeto.formas.map((forma, i) => {
                                 const cfg = (forma.configs && forma.configs[0]) || {};
                                 return (
@@ -85,6 +88,22 @@ export default function ImportadorPrevia({ itens, onAtualizar, onRemover, onConf
                                     </div>
                                 );
                             })}
+                        </div>
+                    )}
+                    {Array.isArray(it.objeto.habilidades) && it.objeto.habilidades.length > 0 && (
+                        <div className="importacao-subs">
+                            <div className="importacao-efeitos-titulo">⚡ Habilidades deste Poder:</div>
+                            {it.objeto.habilidades.map((h, i) => (
+                                <div key={h.id} className="importacao-sub">
+                                    <div className="importacao-sub-topo">
+                                        <strong>{h.nome}</strong>
+                                        {selosDaPrevia(h).map(s => <span key={s} className="importacao-chip">{s}</span>)}
+                                        <button type="button" className="importacao-remover" title="Não importar esta habilidade" aria-label={`Tirar a Habilidade ${h.nome}`} onClick={() => tirarHabilidade(it, i)}>✕</button>
+                                    </div>
+                                    {h.descricao && <p className="hab-descricao">{h.descricao}</p>}
+                                    {h.efeitoMesa && <p className="hab-descricao">🧙 Mestre resolve: {h.efeitoMesa}</p>}
+                                </div>
+                            ))}
                         </div>
                     )}
                     {listarEfeitosIncertos(it.objeto).length > 0 && (

@@ -4,6 +4,8 @@
 // propriedades e estados do sistema), lê a resposta da IA (que costuma vir com ```json e texto em volta), valida cada item com
 // o mesmo normalizarPoder da Sexta-Feira e prepara a PRÉVIA que o jogador revisa antes de gravar.
 // ==========================================
+import { prepararHabilidadeImportada, temDadoDeUso, temConteudo, selosDaPrevia, CAMPOS_HABILIDADE_PROMPT } from './importadorHabilidades';
+import { LIMITE_HABILIDADES } from './habilidadesPoder';
 import { ESTADOS } from './condicoes';
 import { aplicarExcecaoRaca, ehHabilidadeDeRaca, racasAcessoPadraoParaFicha, normalizarRacasAcesso } from './racas';
 import { verificarAcessoHabilidadeRaca } from './racasAcesso';
@@ -60,7 +62,7 @@ CAMPOS DE CADA ITEM
 - "efeitos": efeitos que valem enquanto a habilidade está LIGADA (ativa): o texto diz "ao usar", "ao ativar", "enquanto ativo".
 - "efeitosPassivos": efeitos que valem SEMPRE, SOMENTE se o texto disser isso com todas as letras (seção "Passivas", "passivo", "sempre ativo", "permanente", "sem precisar ativar"). NUNCA coloque aqui um bônus só porque o texto o lista.
 - "efeitosIncertos": bônus que o texto lista mas NÃO deixa claro se valem sempre ou só com a habilidade ligada (ex.: uma lista solta "Aumenta a rolagem de ataque em +10"). NA DÚVIDA, use este campo: o jogador decide depois. Mesmo formato dos outros efeitos.
-- "subHabilidades": quando o texto tem uma habilidade PRINCIPAL (um título, ex.: "Rinnegan Supremo (Olho esquerdo):") e, abaixo dela, itens com nome próprio que são habilidades DELA (ex.: "- Limbo: ...", "- Izanagi: ..."), crie UM item só para a principal e ponha esses itens aqui, SEM criar itens separados para eles: [{"nome","descricao","tipoAcao","usosMax","usosPor","recargaTurnos","custoPorTurno","efeitos","efeitosPassivos","efeitosIncertos","multiplicadores","gatilhos","naoAplicado"}] (mesmas regras dos campos acima). Observações soltas da principal (ex.: "x800 em todo dano") ficam na principal, em "naoAplicado". Textos de prints seguidos sobre a mesma habilidade principal são UM item só. Sem sub-habilidades, use [].
+- "subHabilidades": quando o texto tem uma habilidade PRINCIPAL (um título, ex.: "Rinnegan Supremo (Olho esquerdo):") e, abaixo dela, itens com nome próprio que são habilidades DELA (ex.: "- Limbo: ...", "- Izanagi: ..."), crie UM item só para a principal e ponha esses itens aqui, SEM criar itens separados para eles: use a lista [{...}], cada objeto com os campos ${CAMPOS_HABILIDADE_PROMPT}, e ainda "custoPorTurno", "efeitos", "efeitosPassivos", "efeitosIncertos", "multiplicadores", "gatilhos" e "naoAplicado" (mesmas regras dos campos acima; os efeitos numéricos só se forem enquanto a habilidade está ligada ou sempre). Observações soltas da principal (ex.: "x800 em todo dano") ficam na principal, em "naoAplicado". Textos de prints seguidos sobre a mesma habilidade principal são UM item só. Sem sub-habilidades, use [].
   Cada efeito: {"nome": "...", "atributo": "...", "propriedade": "...", "valor": 0}. "valor" é SEMPRE um número puro, EXCETO no atributo "dano_dados" (bônus de DADO no dano, ex.: "+20d6 de dano"): {"atributo":"dano_dados","propriedade":"base","valor":"20d6"} (texto NdM; aceita "quando"). Multiplicadores (x3 no dano) NÃO são dano_dados.
 - "aplicaEstados": estados que a habilidade causa em quem ela atinge: [{"id": "...", "stacks": 1, "duracao": 2}]. Ids válidos: ${ESTADOS.map(e => e.id).join(', ')}. "duracao": SÓ se o texto disser por quantos turnos o estado dura ("imobilizado por 1 turno" = 1; "congela por 4 turnos" = 4; "por 1d12+1 turnos" = "1d12+1"): número de 1 a 99 OU dado "NdM" / "NdM+K". Sem prazo no texto, omita (o estado fica até ser removido). Só estados dos ids válidos; qualquer outro efeito vai para as notas.
 - "usosMax" e "usosPor": se o texto limita os usos ("1 vez por cena", "3 usos por descanso"), coloque o número em "usosMax" e "cena" ou "descanso" em "usosPor". Sem limite, omita os dois.
@@ -363,12 +365,49 @@ export function prepararItemImportado(bruto, categoriaPadrao = 'habilidade', fic
     // Efeitos sem ativação clara esperam o jogador decidir (Ao ativar x Sempre) na prévia: nada é aplicado antes disso.
     const incertos = [...separarEfeitosImportaveis(semMultiplicadores(p.efeitosIncertos), naoAplicado).map(e => ({ ...e, destino: '' })), ...multiplicadores];
     if (incertos.length) objeto.efeitosIncertos = incertos;
-    // Sub-habilidades: viram Formas Místicas do próprio Poder (id definido só na hora de gravar).
-    const subs = (Array.isArray(p.subHabilidades) ? p.subHabilidades : []).map(s => prepararSubHabilidade(s, avisos)).filter(Boolean);
-    if (subs.length) objeto.formas = subs;
+    // Sub-habilidades: Habilidades do próprio Poder e/ou Formas dele (ids das Formas definidos só na hora de gravar).
+    const subs = separarSubHabilidades(p.subHabilidades, avisos, naoAplicado);
+    if (subs.formas.length) objeto.formas = subs.formas;
+    if (subs.habilidades.length) objeto.habilidades = subs.habilidades;
     objeto.naoAplicado = naoAplicado;
     objeto.notasIA = juntarNotas(objeto.notasIA, naoAplicado);
     return { objeto, avisos, naoAplicado, valido };
+}
+
+const textoDoCustoPorTurno = (bruto) => lerCustosPorTurno(bruto).custos.map(c => `${c.valor}${c.modo === 'percMax' ? '%' : ''} de ${c.energia}`).join(' e ') || (typeof bruto === 'string' ? bruto : JSON.stringify(bruto)).slice(0, 160);
+
+// Separa as sub-habilidades da IA: as que só têm efeitos numéricos/gatilhos viram Forma (é onde eles funcionam); as sem eles viram
+// Habilidade do Poder; as que têm as duas coisas viram as duas, com o mesmo nome (a Forma liga o bônus, a Habilidade é o uso).
+function separarSubHabilidades(lista, avisos, naoAplicado) {
+    const formas = [];
+    const habilidades = [];
+    const sobraram = [];
+    (Array.isArray(lista) ? lista : []).forEach((bruto) => {
+        const s = bruto && typeof bruto === 'object' ? bruto : null;
+        if (!s || !String(s.nome || '').trim()) return;
+        const temEfeitos = ['efeitos', 'efeitosPassivos', 'efeitosIncertos', 'multiplicadores', 'gatilhos'].some(k => Array.isArray(s[k]) && s[k].length > 0);
+        // Sem efeitos numéricos, o custo por turno vai anotado na Habilidade (ela só cobra ao usar).
+        const custoTurno = !temEfeitos && temConteudo(s.custoPorTurno) ? `Custo por turno: ${textoDoCustoPorTurno(s.custoPorTurno)}` : '';
+        const r = prepararHabilidadeImportada(temEfeitos ? { ...s, naoAplicado: [] } : { ...s, naoAplicado: [...textoLista(s.naoAplicado), ...(custoTurno ? [custoTurno] : [])] });
+        const ehHabilidade = !temEfeitos || temDadoDeUso(r.habilidade) || r.perdas.length > 0;
+        const cabe = habilidades.length < LIMITE_HABILIDADES;
+        if (temEfeitos) {
+            // Sem vaga, a Forma fica com os usos e a recarga no texto dela, como antes.
+            const forma = prepararSubHabilidade(ehHabilidade && cabe ? { ...s, usosMax: undefined, recargaTurnos: undefined } : s, avisos);
+            if (forma) formas.push(forma);
+        }
+        if (!ehHabilidade || !r.habilidade) return;
+        if (!cabe) { sobraram.push(r.habilidade); return; }
+        habilidades.push({ ...r.habilidade, id: `${r.habilidade.id}_${habilidades.length}` });
+        avisos.push(...r.avisos.map(a => `${r.habilidade.nome}: ${a}`));
+        if (custoTurno) avisos.push(`${r.habilidade.nome}: ${custoTurno} não é cobrado numa Habilidade; confira o custo ao usar.`);
+    });
+    if (sobraram.length) {
+        // Os nomes vão primeiro e juntos: as notas têm limite de tamanho e o fim pode ser cortado.
+        naoAplicado.unshift(`Habilidades que não couberam (limite de ${LIMITE_HABILIDADES}): ${sobraram.map(h => h.nome).join(', ')}`);
+        sobraram.forEach(h => naoAplicado.push(`${h.nome} [${selosDaPrevia(h).join(', ')}]: ${h.descricao}`.slice(0, 300)));
+    }
+    return { formas, habilidades };
 }
 
 // Uma sub-habilidade da IA -> Forma Mística com um Modo ("Padrão") que carrega os efeitos. Ação e usos entram no texto do Modo.

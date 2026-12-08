@@ -156,13 +156,14 @@ describe('prepararItemImportado: pai e sub-habilidades', () => {
     it('sem gatilhos: nada pendente, sem campo gatilhos', () => {
         const { objeto } = prepararItemImportado({ nome: 'X', subHabilidades: [{ nome: 'S' }] });
         expect(objeto.gatilhos).toBeUndefined();
-        expect(objeto.formas[0].gatilhos).toBeUndefined();
+        expect(objeto.formas).toBeUndefined();
+        expect(objeto.habilidades.map(h => h.nome)).toEqual(['S']);
         expect(contarPendentes(objeto)).toBe(0);
         expect(listarGatilhosImportados(objeto)).toEqual([]);
     });
     it('pai e sub com gatilhos: todos pendentes e listados com onde correto', () => {
         const { objeto } = prepararItemImportado({ nome: 'X', gatilhos: [volta(), turno()], subHabilidades: [{ nome: 'A', gatilhos: [volta()] }, { nome: 'B' }, { nome: 'C', gatilhos: [turno()] }] });
-        expect(listarGatilhosImportados(objeto).map(i => i.onde)).toEqual(['pai', 'pai', 0, 2]);
+        expect(listarGatilhosImportados(objeto).map(i => i.onde)).toEqual(['pai', 'pai', 0, 1]);
         expect(contarGatilhosPendentes(objeto)).toBe(4);
         expect(contarPendentes(objeto)).toBe(4);
         listarGatilhosImportados(objeto).forEach(i => { expect(i.gatilho.modoPendente).toBe(true); expect(i.gatilho.modo).toBe('opcional'); expect(i.gatilho.armado).toBe(false); });

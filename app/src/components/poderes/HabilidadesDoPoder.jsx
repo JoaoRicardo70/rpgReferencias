@@ -7,6 +7,7 @@ import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ENERGIAS_CUSTO, lerCustosPorTurno } from '../../core/custoPorTurno';
 import { PERIODOS_DE_USO } from '../../core/usosPoder';
 import { GenjutsuCampos } from '../shared/GenjutsuEditor';
+import ImportarHabilidades from './ImportarHabilidades';
 import EfeitosHabilidadeCampos, { efeitosParaFormulario } from './EfeitosHabilidadeCampos';
 import { aplicarEfeitosDaHabilidade, habilidadeAgride, motivoNaoAgredir } from '../../services/habilidadesEfeitos';
 import { aplicarVisaoEnganada, ehNomeFantasma } from '../../core/ilusoes';
@@ -96,6 +97,7 @@ function Formulario({ inicial, onSalvar, onCancelar }) {
 export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
     const { ficha, updateFicha, nome, souEuMesmo } = useFichaAtiva();
     const personagens = useStore(s => s.personagens);
+    const [importando, setImportando] = useState(false);
     const [mirando, setMirando] = useState({ id: '', alvos: [] });
     const callSave = useCallSaveAtivo();
     const gastarAcao = useGastarAcao();
@@ -129,6 +131,12 @@ export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
         if (!nova) return;
         gravarLista(atual => (atual.some(h => h.id === nova.id) ? atual.map(h => (h.id === nova.id ? nova : h)) : [...atual, nova].slice(0, LIMITE_HABILIDADES)));
         setEditando(null);
+    };
+
+    const gravarImportadas = (novas) => {
+        gravarLista(atual => [...atual, ...novas].slice(0, LIMITE_HABILIDADES));
+        setImportando(false);
+        setAberto(true);
     };
 
     const apagar = (h) => {
@@ -242,10 +250,17 @@ export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
                     {!somenteUso && (editando && !editando.id ? (
                         <Formulario inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
                     ) : (
-                        todas.length < LIMITE_HABILIDADES && <button type="button" className="btn-neon hab-nova" onClick={() => setEditando({ ...VAZIA })}>+ Habilidade</button>
+                        todas.length < LIMITE_HABILIDADES && (
+                            <div className="hab-efeitos-linha">
+                                <button type="button" className="btn-neon hab-nova" onClick={() => setEditando({ ...VAZIA })}>+ Habilidade</button>
+                                <button type="button" className="btn-neon hab-nova" aria-expanded={importando} onClick={() => setImportando(v => !v)}>📋 Importar do texto</button>
+                            </div>
+                        )
                     ))}
                 </>
             )}
+            {/* Fora do bloco recolhível: recolher a lista não perde o texto nem a prévia. */}
+            {!somenteUso && importando && <ImportarHabilidades poder={poder} onGravar={gravarImportadas} onFechar={() => setImportando(false)} />}
         </div>
     );
 }

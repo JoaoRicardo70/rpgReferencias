@@ -190,7 +190,8 @@ describe('sub-habilidades com gatilhos', () => {
     it('a forma carrega os gatilhos, pendentes, e o descartado vai para a descrição da forma', () => {
         const { objeto } = prepararItemImportado(bruto());
         expect(objeto.formas[0].gatilhos).toHaveLength(1);
-        expect(objeto.formas[1].gatilhos).toBeUndefined();
+        expect(objeto.formas).toHaveLength(1);
+        expect(objeto.habilidades.map(h => h.nome)).toEqual(['Izanagi']);
         expect(objeto.formas[0].descricao).toContain('Gatilho não importado (Quebrado)');
         const lista = listarGatilhosImportados(objeto);
         expect(lista.map(i => i.onde)).toEqual(['pai', 0]);
@@ -207,7 +208,7 @@ describe('sub-habilidades com gatilhos', () => {
         expect(final.formas[0].gatilhos[0].modo).toBe('opcional');
         expect(final.formas[0].gatilhos[0].armado).toBe(false);
         expect(final.formas[0].gatilhos[0].modoPendente).toBeUndefined();
-        expect(final.formas[1].gatilhos).toBeUndefined();
+        expect(final.formas).toHaveLength(1);
     });
 
     it('forma ativa entrega seus gatilhos a coletarGatilhos', () => {

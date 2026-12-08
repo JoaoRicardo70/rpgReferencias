@@ -28,20 +28,21 @@ describe('montarPromptImportacao', () => {
 });
 
 describe('prepararItemImportado - subHabilidades e incertos', () => {
-    it('converte subs em formas com configs[0]', () => {
+    it('sub com bônus vira forma com configs[0] e, tendo usos, também Habilidade; sem bônus vira só Habilidade', () => {
         const { objeto, valido } = prepararItemImportado(bruto());
         expect(valido).toBe(true);
-        expect(objeto.formas).toHaveLength(2);
-        const [limbo, izanagi] = objeto.formas;
+        expect(objeto.formas).toHaveLength(1);
+        const [limbo] = objeto.formas;
         expect(limbo.nome).toBe('Limbo');
         expect(limbo.descricao).toContain('Cria ilusão');
         expect(limbo.descricao).toContain('Ação: bonus');
-        expect(limbo.descricao).toContain('Usos: 2 por cena');
         expect(limbo.configs[0].efeitos).toHaveLength(1);
         expect(limbo.configs[0].efeitosPassivos).toHaveLength(1);
         expect(limbo.configs[0].efeitosIncertos).toEqual([expect.objectContaining({ atributo: 'evasiva', destino: '' })]);
         expect(limbo.efeitos).toEqual([]);
-        expect(izanagi.descricao).toContain('Usos: 1 por descanso');
+        expect(objeto.habilidades.map(h => h.nome)).toEqual(['Limbo', 'Izanagi']);
+        expect(objeto.habilidades[0]).toMatchObject({ tipo: 'bonus', usosMax: 2, usosPor: 'cena' });
+        expect(objeto.habilidades[1]).toMatchObject({ usosMax: 1, usosPor: 'descanso' });
     });
 
     it('efeitosIncertos do pai ganham destino vazio', () => {
@@ -72,15 +73,16 @@ describe('prepararItemImportado - subHabilidades e incertos', () => {
         expect(r.objeto.formas).toBeUndefined();
         expect(r.objeto.efeitosIncertos).toBeUndefined();
         const r2 = prepararItemImportado({ nome: 'X', subHabilidades: [{ nome: 'S', efeitos: null, efeitosPassivos: 5, efeitosIncertos: 'x', naoAplicado: null }] });
-        expect(r2.objeto.formas[0].configs[0].efeitosIncertos).toEqual([]);
+        expect(r2.objeto.formas).toBeUndefined();
+        expect(r2.objeto.habilidades.map(h => h.nome)).toEqual(['S']);
         expect(() => prepararItemImportado(null)).not.toThrow();
         expect(() => prepararItemImportado(undefined)).not.toThrow();
     });
 
-    it('usosPor desconhecido cai em descanso; usosMax invalido omite Usos', () => {
+    it('usosPor desconhecido cai em descanso; usosMax invalido fica sem limite', () => {
         const { objeto } = prepararItemImportado({ nome: 'X', subHabilidades: [{ nome: 'A', usosMax: 3, usosPor: 'xx' }, { nome: 'B', usosMax: 'abc', usosPor: 'cena' }] });
-        expect(objeto.formas[0].descricao).toContain('Usos: 3 por descanso');
-        expect(objeto.formas[1].descricao).not.toContain('Usos');
+        expect(objeto.habilidades[0]).toMatchObject({ usosMax: 3, usosPor: 'descanso' });
+        expect(objeto.habilidades[1].usosMax).toBeUndefined();
     });
 
     it('item sem subs/incertos nao ganha campos novos', () => {
@@ -180,16 +182,16 @@ describe('montarPoderFinal', () => {
         expect(f.formas[0].configs[0].efeitos.map(e => e.atributo)).toEqual(['acerto', 'evasiva']);
     });
 
+    const duasFormas = () => ({ nome: 'X', subHabilidades: [{ nome: 'A', efeitos: [ef('acerto', 1)] }, { nome: 'B', efeitos: [ef('forca', 1)] }] });
+
     it('ids unicos: forma = id*100+i*2+1, config = forma+1', () => {
-        const { objeto } = prepararItemImportado(bruto());
-        const f = montarPoderFinal(objeto, 7);
+        const f = montarPoderFinal(prepararItemImportado(duasFormas()).objeto, 7);
         expect(f.formas.map(x => x.id)).toEqual([701, 703]);
         expect(f.formas.map(x => x.configs[0].id)).toEqual([702, 704]);
     });
 
     it('id nao numerico gera ids string', () => {
-        const { objeto } = prepararItemImportado(bruto());
-        const f = montarPoderFinal(objeto, 'abc');
+        const f = montarPoderFinal(prepararItemImportado(duasFormas()).objeto, 'abc');
         expect(f.formas.map(x => x.id)).toEqual(['abc_f1', 'abc_f2']);
         expect(f.formas.map(x => x.configs[0].id)).toEqual(['abc_f1_m1', 'abc_f2_m1']);
     });

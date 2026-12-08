@@ -4197,3 +4197,9 @@ button.hab-titulo { background: none; border: 0; padding: 0; cursor: pointer; fo
 button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: pointer; color: #00ffcc; font-size: 0.85em; }
 .hab-efeitos-corpo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .hab-efeitos-linha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* 📋 Importar Habilidades do texto */
+.hab-importar { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 8px; border: 1px dashed rgba(0, 255, 204, 0.4); border-radius: 6px; }
+.hab-importar textarea.input-neon { width: 100%; min-height: 90px; margin: 0; }
+.hab-importar .btn-neon { width: auto; margin: 0; padding: 3px 10px; font-size: 0.8em; }
+.hab-importar-manual summary { cursor: pointer; font-size: 0.8em; color: #99a; }
