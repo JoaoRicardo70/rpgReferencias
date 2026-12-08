@@ -2,7 +2,10 @@
 // ⚡ HABILIDADES DENTRO DO PODER — lógica pura. Qualquer Poder do Grimório (Habilidade, Forma, Poder, Ocular, Infinity,
 // Singularidade...) pode ter várias Habilidades próprias, cada uma com nome, uso, limite, dados, Genjutsu e efeito:
 //   poder.habilidades = [{ id, nome, descricao, tipo, dados?, custo?, usosMax?, usosPor?, recargaTurnos?, efeitoMesa?,
-//                          semPoderLigado?, secreta?, genjutsu? }]
+//                          semPoderLigado?, secreta?, genjutsu?,
+//                          alvo?: 'si'|'um'|'varios', maxAlvos?, dano?, estados?, suporte?, suporteEmMim? }]
+// Efeitos automáticos (aplicados por services/habilidadesEfeitos.js): `dano` = { valor: 'NdM+K' ou número, elemento?, tiposDano?,
+// verdadeiro? }; `estados` = formato de core/estadosGolpe.js; `suporte` = Cura/Escudo/Bônus de core/suporte.js.
 // `efeitoMesa` é o que o app não calcula: sai no aviso de uso para o Mestre resolver.
 // O ESTADO (usos gastos e recarga) fica fora do Poder, em ficha.combate, para as cópias (ensinar/dar/modelo) saírem limpas:
 //   combate.usosPoderes[chave] (o mesmo dos Poderes: o descanso apaga) e combate.recargasHab[chave] = turnos que faltam.
@@ -12,6 +15,9 @@ import { normalizarRecarga } from './recargaPoder';
 import { lerCustosPorTurno, cobrarCustoDeAtivacao, ENERGIAS_CUSTO } from './custoPorTurno';
 import { normalizarGenjutsu } from './ilusoes';
 import { poderBloqueado } from './racas';
+import { normalizarSuporte } from './suporte';
+import { normalizarAplicaEstados } from './estadosGolpe';
+import { normalizarTiposDano } from './tiposDano';
 
 export const LIMITE_HABILIDADES = 30;
 export const LIMITE_NOME_HABILIDADE = 60;
@@ -29,6 +35,43 @@ export const TIPOS_HABILIDADE = [
 export const rotuloTipoHabilidade = (id) => (TIPOS_HABILIDADE.find(t => t.id === id) || TIPOS_HABILIDADE[0]).rotulo;
 
 const texto = (v, limite) => String(v ?? '').trim().slice(0, limite).trim();
+
+export const ALVOS_HABILIDADE = [{ id: 'si', rotulo: 'Só em mim' }, { id: 'um', rotulo: 'Um alvo' }, { id: 'varios', rotulo: 'Vários alvos' }];
+export const LIMITE_ALVOS_HABILIDADE = 10;
+export const LIMITE_DANO_FIXO = 1e12;
+
+// '4d10+20' ou '300' limpos; '' se não for um valor de dano.
+export function normalizarValorDano(v) {
+    const dado = normalizarDados(v);
+    if (dado) return dado;
+    // "1.000" é mil (ponto de milhar), não um.
+    let t = String(v ?? '').trim();
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.split('.').join('');
+    t = t.replace(',', '.');
+    const n = /^\d+(\.\d+)?$/.test(t) ? Math.floor(Number(t)) : 0;
+    return n > 0 ? String(Math.min(LIMITE_DANO_FIXO, n)) : '';
+}
+
+export function normalizarDano(bruto) {
+    const valor = normalizarValorDano(bruto && bruto.valor);
+    if (!valor) return null;
+    const elemento = texto(bruto.elemento, 30);
+    const tiposDano = normalizarTiposDano(bruto.tiposDano);
+    return { valor, ...(elemento ? { elemento } : {}), ...(tiposDano.length ? { tiposDano } : {}), ...(bruto.verdadeiro === true ? { verdadeiro: true } : {}) };
+}
+
+// { total, texto, ehDado } ou null. Dado conta como dano proporcional à Vida (como nos golpes); número fixo entra como está.
+export function rolarDanoDaHabilidade(dano, rng = Math.random) {
+    const valor = normalizarValorDano(dano && dano.valor);
+    if (!valor) return null;
+    const rolagem = rolarDados(valor, rng);
+    return rolagem ? { total: rolagem.total, texto: `${rolagem.dados} = ${rolagem.total}`, ehDado: true } : { total: Number(valor), texto: valor, ehDado: false };
+}
+
+export const temEfeitosAutomaticos = (h) => !!(h && h.tipo !== 'passiva' && (h.dano || (h.estados && h.estados.length) || h.suporte));
+// Precisa perguntar quem são os alvos antes de usar?
+export const precisaDeAlvos = (h) => temEfeitosAutomaticos(h) && h.alvo !== 'si' && !!(h.dano || (h.estados && h.estados.length) || (h.suporte && !h.suporteEmMim));
+export const maximoDeAlvos = (h) => (h && h.alvo === 'varios' ? Math.max(1, Math.min(LIMITE_ALVOS_HABILIDADE, Math.floor(Number(h.maxAlvos)) || LIMITE_ALVOS_HABILIDADE)) : 1);
 
 // "1d4", "2D6+3", "d20" -> "1d4", "2d6+3", "1d20"; '' se não for um dado válido.
 export function normalizarDados(v) {
@@ -64,6 +107,20 @@ export function normalizarHabilidade(bruto) {
     if (bruto.secreta === true) h.secreta = true;
     const g = normalizarGenjutsu(bruto.genjutsu);
     if (g) h.genjutsu = g;
+    // Efeitos automáticos: Habilidade passiva não tem (nada a "usar").
+    if (h.tipo !== 'passiva') {
+        const dano = normalizarDano(bruto.dano);
+        const estados = normalizarAplicaEstados(bruto.estados).map(({ apenasCritico, ...e }) => e); // não há crítico numa Habilidade
+        const suporte = bruto.suporte ? normalizarSuporte({ ...bruto.suporte, modo: 'uso', custoPercentual: 0, acao: 'nenhuma' }) : null;
+        if (dano) h.dano = dano;
+        if (estados.length) h.estados = estados;
+        if (suporte) h.suporte = suporte;
+        if (dano || estados.length || suporte) {
+            h.alvo = ALVOS_HABILIDADE.some(a => a.id === bruto.alvo) ? bruto.alvo : 'um';
+            if (h.alvo === 'varios') h.maxAlvos = maximoDeAlvos({ alvo: 'varios', maxAlvos: bruto.maxAlvos || 3 }); // campo apagado = o padrão do formulário
+            if (suporte && bruto.suporteEmMim === true) h.suporteEmMim = true;
+        }
+    }
     return h;
 }
 
@@ -137,6 +194,11 @@ export function descreverLimites(ficha, poder, hab, cenaId = 'default') {
     else if (normalizarRecarga(hab.recargaTurnos) > 0) selos.push(`⏳ recarga de ${hab.recargaTurnos} turno${hab.recargaTurnos === 1 ? '' : 's'}`);
     const g = normalizarGenjutsu(hab.genjutsu);
     if (g) selos.push(`🌀 Genjutsu Rank ${g.rank}`);
+    if (temEfeitosAutomaticos(hab)) {
+        if (hab.dano) selos.push(`💥 ${hab.dano.valor}`);
+        if (hab.estados && hab.estados.length) selos.push('🩸 estado');
+        if (hab.suporte) selos.push('✨ cura/escudo/bônus');
+    }
     if (hab.semPoderLigado) selos.push('sem precisar ativar');
     return selos;
 }

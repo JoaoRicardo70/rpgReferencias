@@ -1,0 +1,203 @@
+// ==========================================
+// ⚡ EFEITOS AUTOMÁTICOS DE UMA HABILIDADE (core/habilidadesPoder.js) — Dano, Estados e Cura/Escudo/Bônus nos alvos escolhidos.
+// Usa as MESMAS regras do resto do app: Dano pelo cálculo do Dano Rápido (Disputa de Poder, Reduções, Domínio, escudo e gatilhos),
+// Estados com teste de resistência e Imunidade, Cura/Escudo/Bônus pelo Suporte. Não há teste de Acerto nem Reflexo.
+// Quem é "local" grava pela própria ficha; os outros recebem só os campos que mudam.
+// ==========================================
+import useStore from '../stores/useStore';
+import { salvarCamposPersonagem, salvarFichaSilencioso, aplicarDanoDireto } from './firebase-sync';
+import { aplicarDanoEmPersonagem } from './danoAlvo';
+import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, criarEscolhaDoDono } from './danoVida';
+import { gravarEstadosNoAlvo } from './posGolpe';
+import { planejarUsoSuporte } from './suporte';
+import { fatorDaFicha } from './vidaCombate';
+import { calcularDanoRapido } from '../core/danoRapido';
+import { getPontosVidaTotal } from '../core/danoProporcional';
+import { getNivelDominio } from '../core/dominios';
+import { descreverDisputa } from '../core/disputaPoder';
+import { montarAlvoPersonagem, motivoBloqueioAlvo } from '../core/alvoCombate';
+import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../core/estadosGolpe';
+import { aplicarEstadoComDuracao } from '../core/duracaoEstados';
+import { temImunidadeTotal } from '../core/gatilhosAplicar';
+import { textoNaBarra } from '../core/vidaCombate';
+import { calcularGanhoFadigaDinamico } from '../core/fadiga';
+import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
+import { descreverBuff } from '../core/combos';
+import { chaveDaHabilidade, rolarDanoDaHabilidade } from '../core/habilidadesPoder';
+
+const GOLPE = { nivel: 'normal' };
+
+// A Habilidade faz mal a quem recebe? (Dano, Estado ou bônus negativo = penalidade)
+// Multiplicador abaixo de 1 também enfraquece (x0,5 corta pela metade).
+const MULTIPLICADORES = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'];
+const enfraquece = (b) => { const v = parseFloat(b.valor); return v < 0 || (MULTIPLICADORES.includes(String(b.propriedade || '').toLowerCase()) && v < 1); };
+const temPenalidade = (hab) => !!(hab.suporte && (hab.suporte.buffs || []).some(enfraquece));
+export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || temPenalidade(hab)));
+
+// 🛡️ Regra de PvP: por que `usuario` não pode agredir `alvo` agora ('' = pode).
+export function motivoNaoAgredir(usuario, alvo) {
+    const st = useStore.getState();
+    const fichaDe = (n) => (n === st.meuNome ? st.minhaFicha : (st.personagens || {})[n]);
+    if (usuario === alvo || !fichaDe(alvo)) return '';
+    return motivoBloqueioAlvo({ fichaAtor: fichaDe(usuario), atorEhMestre: !!st.isMestre, alvo: montarAlvoPersonagem(alvo, fichaDe(alvo), st.divisorPoderMesa) }) || '';
+}
+
+// Cura/escudo em % da Vida do alvo revelam o tamanho da barra dele: o número vai só para o Mestre.
+function descreverSuporte(plano, usuario, textos, textosMestre) {
+    const s = plano.suporte;
+    const escondeNumero = !!((s.cura && s.cura.percVida > 0) || (s.escudo && s.escudo.percVida > 0));
+    const duracao = s.duracao > 0 ? ` por ${s.duracao} turno(s)` : (s.duracaoModo === 'combate' ? ' até o fim do combate' : '');
+    plano.receptores.forEach((r) => {
+        const partes = [];
+        const secretas = [];
+        const secreto = escondeNumero && r.nome !== usuario;
+        if (r.cura) { partes.push(secreto ? 'curado' : `curou ${r.cura.total.toLocaleString('pt-BR')}`); if (secreto) secretas.push(`cura ${r.cura.total.toLocaleString('pt-BR')}`); }
+        if (r.escudo) {
+            const tipo = r.escudo.tipo === 'vidaTemporaria' ? 'Vida temporária' : 'escudo';
+            if (r.escudo.semEspaco) partes.push('sem espaço para o escudo');
+            else { partes.push(secreto ? tipo : `${tipo} de ${r.escudo.total.toLocaleString('pt-BR')}`); if (secreto) secretas.push(`${tipo} ${r.escudo.total.toLocaleString('pt-BR')}`); }
+        }
+        if (r.buffsNovos && s.buffs.length > 0) partes.push(`${s.buffs.map(descreverBuff).join('; ')}${duracao}`);
+        if (partes.length) textos.push(`✨ ${r.nome}: ${partes.join(' + ')}`);
+        if (secretas.length) textosMestre.push(`${r.nome}: ${secretas.join(', ')}`);
+    });
+}
+
+// `usuario` = { nome, souEuMesmo, updateFicha, salvar } (a ficha ativa de quem usa).
+// Devolve { textos, textosMestre }: o que vai no aviso de uso e o que só o Mestre lê (números que revelam a régua do alvo).
+export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rng }) {
+    const textos = [];
+    const textosMestre = [];
+    const estado = () => useStore.getState();
+    const meuNome = estado().meuNome;
+
+    const fichaDe = (n) => {
+        if (n === meuNome) return estado().minhaFicha;
+        return (estado().personagens || {})[n];
+    };
+    // Como gravar numa ficha: a de quem usa, a minha (Mestre conduzindo um NPC que mira em mim) ou a de outro (só os campos).
+    const mutar = (n, mutacao, campos) => {
+        if (n === usuario.nome) { usuario.updateFicha(mutacao); usuario.salvar(); return; }
+        if (n === meuNome) { estado().updateFicha(mutacao); salvarFichaSilencioso(); return; }
+        salvarCamposPersonagem(n, campos());
+    };
+
+    const fichaUsuario = fichaDe(usuario.nome);
+    const lista = [...new Set(alvos)].filter(n => fichaDe(n));
+    const vidaDepoisDoDano = new Map(); // alvo remoto: a gravação do dano é transacional e o store só muda depois
+
+    // 🛡️ Regra de PvP: jogador não machuca jogador fora de combate.
+    const liberados = lista.filter((n) => {
+        const motivo = habilidadeAgride(hab) ? motivoNaoAgredir(usuario.nome, n) : '';
+        if (motivo) textos.push(`${n}: ${motivo}`);
+        return !motivo;
+    });
+
+    if (hab.dano) {
+        const rolagem = rolarDanoDaHabilidade(hab.dano, rng);
+        if (rolagem && rolagem.total > 0) {
+            textos.push(`💥 Dano: ${rolagem.texto}`);
+            liberados.forEach((n) => {
+                const ficha = fichaDe(n);
+                const proprio = n === usuario.nome;
+                const elemento = hab.dano.elemento || null;
+                const calculo = calcularDanoRapido({
+                    alvo: { nome: n, ficha }, fichaDoAlvo: ficha, dano: rolagem.total, danoDeDado: rolagem.ehDado, elemento,
+                    verdadeiro: hab.dano.verdadeiro === true, tiposDano: hab.dano.tiposDano,
+                    atacante: proprio ? null : { nome: usuario.nome, ficha: fichaUsuario },
+                    nivelDominioAtacante: elemento && fichaUsuario ? getNivelDominio(fichaUsuario, elemento) : 0,
+                    divisorMesa: estado().divisorPoderMesa, pontosVida: getPontosVidaTotal(estado().cenario), fatorVida: fatorDaFicha(ficha), cenario: estado().cenario,
+                });
+                if (!calculo || calculo.anulado || calculo.valor <= 0) {
+                    textos.push(`${n}: o golpe não surtiu efeito`);
+                    if (calculo && calculo.textoDisputa) textosMestre.push(`${n}: ${calculo.textoDisputa}`);
+                    return;
+                }
+                const { valor, valorRaw, disputa } = calculo;
+                let extra = '';
+                let barra = '';
+                if (n === usuario.nome || n === meuNome) {
+                    let r = null;
+                    const ctx = { nome: n, nomeEscudo: n, golpe: GOLPE, ...(proprio ? { autoInfligido: true } : {}) };
+                    // Gatilhos que perguntam ao dono só perguntam quando o dono é quem está nesta tela.
+                    const pergunta = n === meuNome ? { decisoes: perguntarGatilhosDeDano(ficha, valor, ctx), escolher: criarEscolhaDoDono() } : {};
+                    mutar(n, (f) => {
+                        r = aplicarDanoNaVidaDaFicha(f, valor, { ...ctx, ...pergunta });
+                        if (!f.combate) f.combate = {};
+                        f.combate.ultimoElementoRecebido = elemento;
+                        f.combate.ultimoElementoRecebidoNivel = null;
+                        f.combate.fadigaExtra = Math.max(0, (Number(f.combate.fadigaExtra) || 0) + calcularGanhoFadigaDinamico(f));
+                    });
+                    if (r) {
+                        extra = [r.textoEscudo ? `🛡️ ${r.textoEscudo}` : '', textoDosGatilhos(r)].filter(Boolean).join(' ');
+                        barra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
+                    }
+                } else {
+                    const r = aplicarDanoEmPersonagem(n, ficha, valor, valorRaw, { elemento, golpe: GOLPE });
+                    if (Number.isFinite(r.vidaFinalBruta)) vidaDepoisDoDano.set(n, r.vidaFinalBruta);
+                    extra = [r.texto ? `🛡️ ${r.texto}` : '', r.textos.length ? `🔔 ${r.textos.join(' · ')}` : ''].filter(Boolean).join(' ');
+                    barra = r.anulado ? '' : textoNaBarra(r.sobra, r.naBarra);
+                }
+                // Com Disputa de Poder ou dado proporcional o número que chegou no alvo é só do Mestre (como no Dano Rápido).
+                const escondido = !!(disputa && disputa.ativa) || rolagem.ehDado;
+                textos.push(`${n} ${escondido ? 'sofreu o golpe' : `sofreu ${valor} de dano${calculo.textoReducao}`}${extra ? ` ${extra}` : ''}`);
+                const mestre = [escondido ? `${n}: ${valor}${calculo.textoReducao}` : '', disputa && disputa.ativa ? descreverDisputa(disputa) : '', barra].filter(Boolean).join(' | ');
+                if (mestre) textosMestre.push(mestre);
+            });
+        }
+    }
+
+    if (hab.estados && hab.estados.length) {
+        liberados.forEach((n) => {
+            const ficha = fichaDe(n);
+            if (n !== usuario.nome && temImunidadeTotal(ficha)) { textos.push(`${n} está com Imunidade total: nenhum estado entrou`); return; }
+            const r = resolverEstadosNoAlvo(hab.estados, ficha, { critico: false });
+            if (r.aplicados.length > 0) {
+                if (n === usuario.nome || n === meuNome) mutar(n, (f) => { juntarAplicados(r.aplicados).forEach(a => aplicarEstadoComDuracao(f, a.id, a.stacks, usuario.nome, a.duracao)); });
+                else gravarEstadosNoAlvo(null, { isPersonagem: true, personagemNome: n, ficha }, r.aplicados, usuario.nome);
+            }
+            const texto = descreverResolucao(r, n);
+            if (texto) textos.push(texto);
+        });
+    }
+
+    if (hab.suporte) {
+        const escolhidos = hab.suporteEmMim || hab.alvo === 'si' ? [usuario.nome] : lista;
+        // Penalidade é agressão: respeita o PvP e a Imunidade total como o Dano e os Estados.
+        const destinos = temPenalidade(hab) ? escolhidos.filter(n => n === usuario.nome || (liberados.includes(n) && !temImunidadeTotal(fichaDe(n)))) : escolhidos;
+        // Quem a Imunidade total livrou da penalidade (o PvP já avisou acima).
+        if (!hab.dano && !(hab.estados && hab.estados.length)) escolhidos.filter(n => liberados.includes(n) && !destinos.includes(n)).forEach(n => textos.push(`${n} está com Imunidade total: a penalidade não entrou`));
+        const aliados = destinos.filter(n => n !== usuario.nome);
+        const comigo = destinos.includes(usuario.nome);
+        const item = {
+            id: chaveDaHabilidade(poder.id, hab.id), nome: hab.nome,
+            suporte: { ...hab.suporte, modo: 'uso', custoPercentual: 0, acao: 'nenhuma', maxAlvos: 10, alvos: comigo ? (aliados.length ? 'ambos' : 'si') : 'aliados' },
+        };
+        const fichas = {};
+        destinos.concat(usuario.nome).forEach((n) => {
+            const f = fichaDe(n);
+            // A cura parte da Vida já com o Dano desta mesma Habilidade.
+            fichas[n] = f && vidaDepoisDoDano.has(n) ? { ...f, vida: { ...f.vida, atual: vidaDepoisDoDano.get(n) } } : f;
+        });
+        const rolarCura = rng ? (faces) => 1 + Math.floor(rng() * faces) : undefined;
+        const plano = destinos.length ? planejarUsoSuporte({ item, meuNome: usuario.nome, fichas, aliados, rolar: rolarCura }) : { erro: 'Sem destinatário.' };
+        if (!plano.erro) {
+            plano.receptores.forEach((r) => {
+                const local = r.nome === usuario.nome || r.nome === meuNome;
+                // Em outro personagem a Vida vai como soma (transação), para não apagar um dano ainda a caminho.
+                if (!local && r.vidaNova !== null) aplicarDanoDireto(r.nome, r.vidaNova, { base: Number(fichas[r.nome].vida.atual), max: getVidaMaxBrutaNpc(fichas[r.nome]) });
+                const campos = { ...(r.buffsNovos ? { buffsTemporarios: r.buffsNovos } : {}), ...(r.escudosNovos ? { escudos: r.escudosNovos } : {}) };
+                if (local) {
+                    mutar(r.nome, (f) => {
+                        if (r.vidaNova !== null && f.vida) f.vida.atual = r.vidaNova;
+                        if (r.buffsNovos) f.buffsTemporarios = r.buffsNovos;
+                        if (r.escudosNovos) f.escudos = r.escudosNovos;
+                    });
+                } else if (Object.keys(campos).length > 0) salvarCamposPersonagem(r.nome, campos);
+            });
+            descreverSuporte(plano, usuario.nome, textos, textosMestre);
+        }
+    }
+
+    return { textos, textosMestre };
+}

@@ -6,7 +6,7 @@ import { lerAlvoDeEditor, acharAlvoParaGravar } from './alvoDeEditor';
 import { MODOS_REFLEXO, MODOS_CUSTO_REFLEXO, ENERGIAS_REFLEXO, normalizarReflexo } from '../../core/reflexo';
 
 // 🩸 Lista de "estados que este golpe aplica" (core/estadosGolpe.js): estado, stacks, teste de resistência opcional e "só em crítico".
-export function ListaAplicaEstados({ lista, onChange }) {
+export function ListaAplicaEstados({ lista, onChange, semCritico = false }) {
     const itens = Array.isArray(lista) ? lista : [];
     const alterar = (i, patch) => onChange(itens.map((e, j) => (j === i ? { ...e, ...patch } : e)));
     return (
@@ -23,7 +23,7 @@ export function ListaAplicaEstados({ lista, onChange }) {
                         {ATRIBUTOS_TESTE.map(a => <option key={a} value={a}>Teste de {ROTULO_ATRIBUTO[a]}</option>)}
                     </select>
                     {e.teste && <input className="input-neon estados-golpe-num" type="number" min="1" max={LIMITES_ESTADOS.cdMax} aria-label="CD do teste" title="CD do teste do alvo" value={e.teste.cd} onChange={ev => alterar(i, { teste: { ...e.teste, cd: Math.max(1, parseInt(ev.target.value) || 1) } })} />}
-                    <label className="estados-golpe-check"><input type="checkbox" checked={!!e.apenasCritico} onChange={ev => alterar(i, { apenasCritico: ev.target.checked })} /> só em crítico</label>
+                    {!semCritico && <label className="estados-golpe-check"><input type="checkbox" checked={!!e.apenasCritico} onChange={ev => alterar(i, { apenasCritico: ev.target.checked })} /> só em crítico</label>}
                     <button type="button" className="descricoes-ataque-remover" aria-label="Remover estado" onClick={() => onChange(itens.filter((_, j) => j !== i))}>✖</button>
                 </div>
             ))}

@@ -4189,3 +4189,11 @@ button.hab-titulo { background: none; border: 0; padding: 0; cursor: pointer; fo
 .hab-form textarea.input-neon { min-height: 60px; }
 .hab-form-largo { flex-basis: 100%; }
 .hab-form .hab-acoes { margin-left: 0; }
+
+/* ⚡ Efeitos automáticos e alvos das Habilidades */
+.hab-alvos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.hab-alvos-rotulo { font-size: 0.82em; color: #ccc; }
+.hab-efeitos { border: 1px dashed rgba(0, 255, 204, 0.3); border-radius: 6px; padding: 6px 8px; }
+button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: pointer; color: #00ffcc; font-size: 0.85em; }
+.hab-efeitos-corpo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.hab-efeitos-linha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
