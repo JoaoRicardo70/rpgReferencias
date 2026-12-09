@@ -143,9 +143,15 @@ export const ESTADOS_NOVOS = [
     },
     {
         id: 'surdo', nome: 'Surdo', icone: '🔇', cor: '#9a9a9a', suposicao: true,
-        desc: '• Desvantagem em testes de Sabedoria (percepção); 3+ stacks: 1 desvantagem em todos os testes.\n• 2+ stacks: Evasiva a 75% (não ouve o golpe chegar).',
+        desc: '• Desvantagem em testes de Sabedoria (percepção); 3+ stacks: 1 desvantagem em todos os testes.\n• 2+ stacks: Evasiva a 75% (não ouve o golpe chegar).\n• Na call do app, só ouve o Mestre.',
         inspiracao: 'Metade do Cego/Surdo antigo: sem penalidade de acerto, só percepção e reação.',
-        efeito: (s) => ({ desvAtr: { sabedoria: 1 }, desvTestes: s >= 3 ? 1 : 0, evasiva: s >= 2 ? 0.75 : 1 })
+        efeito: (s) => ({ desvAtr: { sabedoria: 1 }, desvTestes: s >= 3 ? 1 : 0, evasiva: s >= 2 ? 0.75 : 1, nota: 'na call, só ouve o Mestre' })
+    },
+    {
+        id: 'mudo', nome: 'Mudo', icone: '🤐', cor: '#bb99bb', suposicao: false,
+        desc: '• Não consegue falar na call do app (o chat escrito continua: na história, é escrita ou sinais).\n• Sem efeito numérico; o Mestre decide o que depende de voz.\n• O Mestre nunca é calado.',
+        inspiracao: 'Pedido do Mestre: calar o personagem na call.',
+        efeito: () => ({ nota: 'não fala na call (o chat escrito continua)' })
     },
     // ---- Estados-flag (marcadores de situação do portador): sem regra numérica própria, o Mestre/jogador aplica à mão. Só Flanqueado
     // tem efeito automático (quem o ataca ganha vantagem). Valem também como condição `eu_com_estado:<id>` / `alvo_com_estado:<id>`

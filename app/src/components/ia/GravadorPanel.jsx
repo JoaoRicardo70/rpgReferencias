@@ -7,6 +7,7 @@ import {
 } from '../../core/clipes';
 import { criarPipelineDeVideo } from '../../core/pipelineVideo';
 import { eventoCombina } from '../../core/atalhos';
+import { idDeVoz } from '../../core/volumesVoz';
 
 function sanitizarNomeArquivo(nome) {
     return (nome || 'Anonimo').replace(/[^a-zA-Z0-9_-]+/g, '_');
@@ -149,6 +150,8 @@ export default function GravadorPanel() {
 
     const meuNome = useStore(s => s.meuNome);
     const voz = useContext(VoiceContext);
+    // Quem está marcado como Mestre na call: a gravação de um personagem Surdo muda junto com a marca.
+    const chaveMestres = useStore(s => { const m = (s.cenario && s.cenario.tavernaMestres) || {}; return Object.keys(m).filter(n => m[n]).sort().join('|'); });
 
     const addLog = (msg) => {
         const hora = new Date().toLocaleTimeString();
@@ -184,7 +187,9 @@ export default function GravadorPanel() {
         if (!ganho) return;
         // Com o áudio da página na gravação, as vozes só entram pela mixagem se você estiver surdo
         // (surdo = mudo no seu alto-falante, então elas não estariam no áudio da página).
-        ganho.gain.value = (paginaTemAudioRef.current && !(voz && voz.surdo)) ? 0 : 1;
+        // Personagem Surdo (surdoForcado): o Mestre já está no áudio da página e as outras vozes não entram.
+        const surdoPeloBotao = voz && voz.surdo && !voz.surdoForcado;
+        ganho.gain.value = (paginaTemAudioRef.current && !surdoPeloBotao) ? 0 : 1;
     };
 
     const desligarAudioDaPagina = () => {
@@ -249,7 +254,11 @@ export default function GravadorPanel() {
         const desejadas = new Map();
         const local = (voz && voz.meuStream) || micProprioRef.current;
         if (local) desejadas.set(`local:${local.id}`, { stream: local, rotulo: 'seu microfone' });
+        // 🔇 Personagem Surdo: a gravação também só leva a voz do Mestre (não dá para ouvir depois o que não ouviu).
+        const marcasMestre = (voz && voz.surdoForcado && (useStore.getState().cenario || {}).tavernaMestres) || {};
+        const idsMestre = Object.keys(marcasMestre).filter(n => marcasMestre[n]).map(idDeVoz);
         ((voz && voz.conexoes) || []).forEach(c => {
+            if (voz && voz.surdoForcado && !idsMestre.includes(c.id)) return;
             if (c.stream) desejadas.set(`${c.id}:${c.stream.id}`, { stream: c.stream, rotulo: c.id.replace(/^anime-rpg-/, '') });
         });
 
@@ -288,11 +297,11 @@ export default function GravadorPanel() {
 
     useEffect(() => {
         if (gravando) sincronizarVozes();
-    }, [gravando, voz && voz.meuStream, voz && voz.conexoes]);
+    }, [gravando, voz && voz.meuStream, voz && voz.conexoes, voz && voz.surdoForcado, chaveMestres]);
 
     useEffect(() => {
         if (gravando) atualizarGanhoDasVozesRemotas();
-    }, [gravando, voz && voz.surdo]);
+    }, [gravando, voz && voz.surdo, voz && voz.surdoForcado]);
 
     const iniciarVisualizador = (stream) => {
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();

@@ -152,7 +152,10 @@ export function PlayerDeAudioRemoto({ stream, volume, surdo, sinkId }) {
     useEffect(() => {
         const alvo = surdo ? 0 : Math.min(VOLUME_MAXIMO_VOZ, Math.max(0, volume));
         if (ganhoRef.current) ganhoRef.current.gain.value = alvo;
-        else if (audioRef.current) audioRef.current.volume = Math.min(1, alvo);
+        else if (audioRef.current) {
+            audioRef.current.volume = Math.min(1, alvo);
+            audioRef.current.muted = !!surdo; // o iOS ignora `volume`: sem isto o Surdo continuaria ouvindo
+        }
     }, [volume, surdo, stream]);
 
     useEffect(() => {
@@ -384,8 +387,8 @@ export function MapaSessaoRP({ chatCtx, meuNome, minhaFicha, personagens, cenari
                     )}
                     
                     <div style={{ display: 'flex', gap: '15px', marginBottom: '30px' }}>
-                        <button onClick={chatCtx.toggleMute} disabled={!isPresenteNaTaverna} style={{ opacity: isPresenteNaTaverna ? 1 : 0.3, width: '45px', height: '45px', borderRadius: '50%', background: chatCtx.mutado ? '#ff003c' : '#00ffcc', color: '#000', cursor: 'pointer', border: 'none', boxShadow: `0 0 10px ${chatCtx.mutado ? '#ff003c' : '#00ffcc'}` }}>{chatCtx.mutado ? '🔇' : '🎙️'}</button>
-                        <button onClick={chatCtx.toggleDeafen} disabled={!isPresenteNaTaverna} style={{ opacity: isPresenteNaTaverna ? 1 : 0.3, width: '45px', height: '45px', borderRadius: '50%', background: chatCtx.surdo ? '#ff003c' : 'rgba(255,255,255,0.1)', color: '#fff', cursor: 'pointer', border: 'none' }}>{chatCtx.surdo ? '🔕' : '🎧'}</button>
+                        <button onClick={chatCtx.toggleMute} disabled={!isPresenteNaTaverna || chatCtx.mudoForcado} title={chatCtx.mudoForcado ? 'Personagem Mudo: microfone fechado' : undefined} style={{ opacity: !isPresenteNaTaverna ? 0.3 : chatCtx.mudoForcado ? 0.6 : 1, width: '45px', height: '45px', borderRadius: '50%', background: chatCtx.mutado ? '#ff003c' : '#00ffcc', color: '#000', cursor: chatCtx.mudoForcado ? 'not-allowed' : 'pointer', border: 'none', boxShadow: `0 0 10px ${chatCtx.mutado ? '#ff003c' : '#00ffcc'}` }}>{chatCtx.mutado ? '🔇' : '🎙️'}</button>
+                        <button onClick={chatCtx.toggleDeafen} disabled={!isPresenteNaTaverna || chatCtx.surdoForcado} title={chatCtx.surdoForcado ? 'Personagem Surdo: você só ouve o Mestre' : undefined} style={{ opacity: !isPresenteNaTaverna ? 0.3 : chatCtx.surdoForcado ? 0.6 : 1, width: '45px', height: '45px', borderRadius: '50%', background: chatCtx.surdo ? '#ff003c' : 'rgba(255,255,255,0.1)', color: '#fff', cursor: chatCtx.surdoForcado ? 'not-allowed' : 'pointer', border: 'none' }}>{chatCtx.surdo ? '🔕' : '🎧'}</button>
                         <button className={`btn-neon ${isPresenteNaTaverna ? 'btn-red' : 'btn-green'}`} onClick={togglePresencaTaverna}>{isPresenteNaTaverna ? 'SAIR DA TAVERNA' : 'SENTAR NA MESA'}</button>
                     </div>
 

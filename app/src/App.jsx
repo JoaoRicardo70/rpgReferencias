@@ -9,6 +9,7 @@ import { usePreferenciasDaConta } from './hooks/usePreferenciasDaConta';
 
 // 🔥 IMPORTANDO O MOTOR DE VOZ PARA O TOPO DO APP 🔥
 import { useVoiceChat } from './hooks/useVoiceChat';
+import { bloqueiosDeVoz } from './core/vozSentidos';
 import { VoiceContext } from './hooks/VoiceContext';
 import { ChatContext } from './hooks/ChatContext';
 import { useChats } from './hooks/useChats';
@@ -88,8 +89,14 @@ function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
     const tavernaAtivos = Array.isArray(cenario?.tavernaAtivos) ? cenario.tavernaAtivos : [];
     const isPresenteNaTaverna = tavernaAtivos.includes(meuNome);
     
+    // 🔇 Estados Mudo/Surdo do personagem valem na call (core/vozSentidos.js); o Mestre nunca é calado.
+    const condicoes = useStore(s => s.minhaFicha && s.minhaFicha.condicoes);
+    const isMestre = useStore(s => s.isMestre);
+    const souMestreReal = useStore(s => s.souMestreReal);
+    const bloqueios = bloqueiosDeVoz({ condicoes }, isMestre || souMestreReal);
+
     // O motor nasce aqui de forma segura com o ID correto (Ex: Natsu)
-    const chatCtx = useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna);
+    const chatCtx = useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloqueios);
     const mesaId = useStore(s => s.mesaId);
     const chats = useChats(mesaId, meuNome);
 
@@ -109,8 +116,6 @@ function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
 
     // 👑 Destaque do Mestre na Sala da Party: quem está na call como Mestre (e não em Modo Jogador) fica marcado em
     // `cenario.tavernaMestres`; ao entrar em Modo Jogador, sair da call ou trocar de personagem a marca sai.
-    const isMestre = useStore(s => s.isMestre);
-    const souMestreReal = useStore(s => s.souMestreReal);
     // Só aparelhos de Mestre escrevem a marca e cada um só tira a que ele mesmo pôs (o valor é o id do aparelho): assim o
     // jogador de verdade, ou outra aba em Modo Jogador, nunca apaga a marca do Mestre e os dois não ficam brigando.
     const marcaMestre = cenario && cenario.tavernaMestres ? cenario.tavernaMestres[meuNome] : undefined;

@@ -80,7 +80,10 @@ const getAudioConstraints = (deviceId, supressor) => ({
     googAudioMirroring: false
 });
 
-export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna) {
+// `bloqueios` ({ semFala, semAudicao }) vem dos estados do personagem (core/vozSentidos.js) e vale por cima dos botões.
+export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloqueios) {
+    const semFala = !!(bloqueios && bloqueios.semFala);
+    const semAudicao = !!(bloqueios && bloqueios.semAudicao);
     const [peerObj, setPeerObj] = useState(null);
     const [tentativaPeer, setTentativaPeer] = useState(0);
     const [meuStream, setMeuStream] = useState(null);
@@ -128,6 +131,8 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna) {
     const sensibilidadeRef = useRef(sensibilidadeVoz);
     useEffect(() => { sensibilidadeRef.current = sensibilidadeVoz; }, [sensibilidadeVoz]);
     const mutadoRef = useRef(false);
+    const semFalaRef = useRef(false);
+    semFalaRef.current = semFala;
 
     // Trocar o filtro vale já para o microfone aberto (antes só na próxima vez que ele fosse aberto).
     useEffect(() => {
@@ -410,7 +415,13 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna) {
     // uma margem (com histerese e tempo de espera), em vez de comparar a média de todas as frequências
     // com um limiar fixo baixo. Regras e números em core/audioVoz.js.
     // Atualizado no próprio render (não em efeito): o laço do portão nunca vê o mute com um quadro de atraso.
-    mutadoRef.current = mutado;
+    mutadoRef.current = mutado || semFala;
+
+    // Ficar Mudo (ou deixar de estar) vale na hora para o microfone aberto; o botão de Mute do jogador continua guardado.
+    useEffect(() => {
+        const trilha = meuStreamRef.current && meuStreamRef.current.getAudioTracks()[0];
+        if (trilha) trilha.enabled = !mutadoRef.current;
+    }, [semFala]);
     useEffect(() => {
         if (!streamAnalisador || !meuStreamRef.current) return;
 
@@ -506,6 +517,7 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna) {
     const trocarSpeaker = useCallback((deviceId) => { setSelectedSpeaker(deviceId); }, []);
 
     const toggleMute = useCallback(() => {
+        if (semFalaRef.current) return;
         setMutado(prev => {
             const isMutedNow = !prev;
             if (meuStreamRef.current && meuStreamRef.current.getAudioTracks()[0]) {
@@ -518,7 +530,8 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna) {
     const toggleDeafen = useCallback(() => setSurdo(s => !s), []);
 
     return {
-        meuStream, streamAnalisador, conexoes, mutado, surdo, voiceStatus, 
+        meuStream, streamAnalisador, conexoes, voiceStatus,
+        mutado: mutado || semFala, surdo: surdo || semAudicao, mudoForcado: semFala, surdoForcado: semAudicao,
         mics, selectedMic, trocarMicrofone, 
         speakers, selectedSpeaker, trocarSpeaker,
         supressorAtivo, toggleMute, toggleDeafen, setSupressorAtivo, fazerChamada,

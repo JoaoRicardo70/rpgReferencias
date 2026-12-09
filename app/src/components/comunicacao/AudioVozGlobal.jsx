@@ -3,8 +3,14 @@ import { VoiceContext } from '../../hooks/VoiceContext';
 import { PlayerDeAudioRemoto } from '../mapa/MapaVoz';
 import { assinarVolumesVoz, idDeVoz, lerVolumeVoz } from '../../core/volumesVoz';
 import { assinarConfig, fracaoVolumeVozes } from '../../core/configuracoes';
+import useStore from '../../stores/useStore';
+import { avisoDeVoz, vozSilenciada } from '../../core/vozSentidos';
 
-function PlayerDeUmJogador({ nome, stream, surdo, sinkId }) {
+function PlayerDeUmJogador({ nome, stream, voz }) {
+    // Surdo pelo estado do personagem: só o Mestre na call continua audível.
+    const ehMestreNaCall = useStore(s => !!(s.cenario && s.cenario.tavernaMestres && s.cenario.tavernaMestres[nome]));
+    const surdo = vozSilenciada(voz, ehMestreNaCall);
+    const sinkId = voz.selectedSpeaker;
     const [volume, setVolume] = useState(() => lerVolumeVoz(nome));
     // Volume geral das vozes (Configurações): multiplica o volume de cada jogador.
     const [geral, setGeral] = useState(() => fracaoVolumeVozes());
@@ -19,13 +25,18 @@ function PlayerDeUmJogador({ nome, stream, surdo, sinkId }) {
 // Toca a voz de todos na Sala da Party em qualquer aba do app (antes só tocava dentro do Mapa).
 export default function AudioVozGlobal({ tavernaAtivos }) {
     const voz = useContext(VoiceContext);
+    const meuNome = useStore(s => s.meuNome);
     if (!voz || !Array.isArray(voz.conexoes)) return null;
     const nomes = Array.isArray(tavernaAtivos) ? tavernaAtivos : [];
+    const avisos = nomes.includes(meuNome) ? avisoDeVoz(voz) : [];
     return (
         <>
+            {avisos.length > 0 && (
+                <div className="aviso-voz-sentidos" role="status">{avisos.map(a => <span key={a}>{a}</span>)}</div>
+            )}
             {voz.conexoes.filter(c => c && c.stream).map(c => {
                 const nome = nomes.find(n => idDeVoz(n) === c.id) || c.id.replace(/^anime-rpg-/, '');
-                return <PlayerDeUmJogador key={c.id} nome={nome} stream={c.stream} surdo={voz.surdo} sinkId={voz.selectedSpeaker} />;
+                return <PlayerDeUmJogador key={c.id} nome={nome} stream={c.stream} voz={voz} />;
             })}
         </>
     );
