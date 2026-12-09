@@ -49,6 +49,37 @@ export function ocultarNomes(texto, nomes, meuNome = '', rotulo = 'vulto') {
     return saida;
 }
 
+// Uma linha do Feed com os nomes dos outros trocados por `rotulo`. Vale para TODO texto da entrada (inclusive
+// os cálculos em HTML: só o que está fora das tags é trocado), menos as chaves técnicas. Devolve a MESMA entrada se nada mudou.
+const CHAVES_TECNICAS = new Set(['tipo', '_chave', 'ts', 'privado', 'rotuloPrivado', 'textoMestre', 'detalheDisputa', 'textoDisputa', 'textoReducao']);
+export function mascararEntradaFeed(d, nomes, meuNome = '', rotulo = 'vulto') {
+    if (!d || typeof d !== 'object' || !Array.isArray(nomes) || nomes.length === 0) return d;
+    const mascarar = (v, chave) => {
+        if (typeof v === 'string') {
+            if (!v) return v;
+            return v.includes('<')
+                ? v.split(/(<[^>]*>)/).map(p => (p.startsWith('<') && p.endsWith('>') ? p : ocultarNomes(p, nomes, meuNome, rotulo))).join('')
+                : ocultarNomes(v, nomes, meuNome, rotulo);
+        }
+        if (Array.isArray(v)) {
+            let mudou = false;
+            const r = v.map((x) => { const y = mascarar(x); if (y !== x) mudou = true; return y; });
+            return mudou ? r : v;
+        }
+        if (v && typeof v === 'object') {
+            let mudou = false;
+            const r = {};
+            Object.keys(v).forEach((k) => { r[k] = CHAVES_TECNICAS.has(k) ? v[k] : mascarar(v[k], k); if (r[k] !== v[k]) mudou = true; });
+            return mudou ? r : v;
+        }
+        return v;
+    };
+    let mudou = false;
+    const novo = {};
+    Object.keys(d).forEach((k) => { novo[k] = CHAVES_TECNICAS.has(k) ? d[k] : mascarar(d[k], k); if (novo[k] !== d[k]) mudou = true; });
+    return mudou ? novo : d;
+}
+
 export function textoDaPercepcao(nivel) {
     if (nivel === PERCEPCAO_NADA) return '🕶️ Você está Cego: não enxerga nada à sua volta.';
     if (nivel === PERCEPCAO_VULTOS) return '🕶️ Você está Cego: percebe vultos, sem saber quem são.';

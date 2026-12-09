@@ -8,6 +8,8 @@ import useDadosMestrePrivados, { useAcertoOculto } from '../../hooks/useDadosMes
 import { escaparHtml as esc, sanitizarHtml } from '../../core/escaparHtml';
 import { marcaPoderAcerto, marcaNaturalAcerto } from '../../core/disputaPoder';
 import { aplicarFeedEnganado } from '../../core/ilusoes';
+import { mascararEntradaFeed } from '../../core/percepcaoCega';
+import useCegueira, { useNomesEscondidos } from '../shared/useCegueira';
 
 // Toda string HTML do feed passa pela whitelist (entradas antigas/de outros clientes podem trazer HTML malicioso);
 // os campos de texto puro (nomes) são escapados antes de entrar nos templates.
@@ -21,14 +23,26 @@ export default function FeedCombate({ className }) {
     const ilusoes = useStore(s => s.cenario && s.cenario.ilusoes);
     const cenaAtiva = useStore(s => s.cenario && s.cenario.ativa);
     // Só assina as fichas se há alguma ilusão na mesa (senão o feed renderizaria a cada mudança de qualquer personagem).
-    const personagens = useStore(s => (s.cenario && s.cenario.ilusoes ? s.personagens : null));
+    const cegueira = useCegueira();
+    const escondidosPorIlusao = useNomesEscondidos();
+    const estouCego = cegueira !== null && cegueira < 2;
+    const personagens = useStore(s => ((s.cenario && s.cenario.ilusoes) || estouCego ? s.personagens : null));
     const [dadosPrivados, definirDadosPrivados] = useDadosMestrePrivados();
     const [acertoOculto, definirAcertoOculto] = useAcertoOculto();
 
     // Rolagens privadas do Mestre (core/dadosMestre.js): só ele as vê, com a opção de revelar aos jogadores.
     const visiveisReais = feedCombate.filter(e => entradaVisivel(e, isMestre));
     // 🌀 Quem está sob uma ilusão (core/ilusoes.js) vê linhas falsas e não vê as dos personagens escondidos dele.
-    const visiveis = aplicarFeedEnganado(visiveisReais, { ilusoes, meuNome, cenaId: cenaAtiva, personagens, isMestre });
+    const filtradas = aplicarFeedEnganado(visiveisReais, { ilusoes, meuNome, cenaId: cenaAtiva, personagens, isMestre });
+    // 🕶️ Cego que não distingue os outros vê "vulto"; 🌀 enganado não vê o nome de quem a ilusão escondeu ("alguém").
+    const nomesDosOutros = estouCego ? Object.keys(personagens || {}) : [];
+    const visiveis = (estouCego || escondidosPorIlusao.length > 0)
+        ? filtradas.map((d) => {
+            let e = estouCego ? mascararEntradaFeed(d, nomesDosOutros, meuNome, 'vulto') : d;
+            if (escondidosPorIlusao.length > 0) e = mascararEntradaFeed(e, escondidosPorIlusao, meuNome, 'alguém');
+            return e;
+        })
+        : filtradas;
     const cabecalho = isMestre ? (
         <>
         <label className="feed-privado-toggle" title="Quando ligado, o número do seu Dado de Acerto como Mestre fica escondido dos jogadores; eles continuam vendo se foram atingidos, então Reações e Defesas funcionam normalmente. O Dano continua público.">
@@ -40,7 +54,7 @@ export default function FeedCombate({ className }) {
         </>
     ) : null;
     // Key estável por entrada (chave do Firebase, senão horário+tipo+autor): o índice da lista invertida muda a cada entrada nova e remontaria tudo.
-    const chaveDaEntrada = (d, idx) => d._chave || (d.ts ? `${d.ts}-${d.tipo || ''}-${d.nome || ''}` : idx);
+    const chaveDaEntrada = (d, idx) => d._chave || (d.ts ? `${d.ts}-${d.tipo || ''}-${d.nomeOriginal ?? d.nome ?? ''}` : idx);
     const comBarraPrivada = (d, idx, el) => (d.privado && isMestre ? (
         <div key={`priv-${chaveDaEntrada(d, idx)}`} className="feed-privado">
             <div className="feed-privado-barra">
