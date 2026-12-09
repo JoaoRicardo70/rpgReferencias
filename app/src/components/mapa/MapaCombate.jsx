@@ -41,7 +41,7 @@ import { formatarPoderCosmico } from '../../core/utils';
 import { categoriaDoPoderFicha } from '../../core/categoriasPoder';
 import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
 import { useNomeNaTela, useNomesEscondidos, mascararNomesAgora } from '../shared/useCegueira';
-import { ehNomeFantasma, ilusaoDoFantasma } from '../../core/ilusoes';
+import { ehNomeFantasma, ilusaoDoFantasma, vidaFalsaPara } from '../../core/ilusoes';
 import { anunciarGolpeNoClone } from '../../services/ilusoes';
 import { ehNpc, getTipoPersonagem, rotuloTipoPersonagem } from '../../core/tipoPersonagem';
 import { NIVEIS_ROLAGEM, indiceFaceDoDado, textoDaFace } from '../../core/rolagemDado';
@@ -1597,6 +1597,15 @@ export function MapaHologramaAcao() {
     let infoBase = getAvatarInfo(fichaBase);
     const idBase = inspecionando ? inspecao.id : (jogadorDaVez ? jogadorDaVez.id : nomeBase);
     // Quem vê tudo exato: o Mestre e o dono do personagem. Os outros jogadores só veem estimativa.
+    // ❤️ Vida falsa (ilusão): o enganado vê a Vida de outro personagem (ou da figura falsa) como a ilusão manda; a ficha real não muda.
+    if (fichaBase && !isMestre && idBase !== meuNome) {
+        const stIlusao = useStore.getState();
+        const pctFalso = vidaFalsaPara(stIlusao.cenario && stIlusao.cenario.ilusoes, meuNome, stIlusao.personagens, idBase);
+        if (pctFalso !== null) {
+            const maximoReal = getVitalMax('vida', fichaBase) * calcularFatorMultiplicadorForca(fichaBase, 'vida');
+            fichaBase = { ...fichaBase, vida: { ...(fichaBase.vida || {}), atual: (maximoReal * pctFalso) / 100 } };
+        }
+    }
     const verTudo = !!isMestre || nomeBase === meuNome;
 
     // 🔥 Poder Atual (o mesmo número do Scouter na ficha), pra saber a força do alvo sem sair do mapa

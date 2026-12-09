@@ -285,7 +285,7 @@ export function descreverSentidos(lista) {
 // A figura falsa leva uma marca invisível no fim do nome (MARCA_FANTASMA): nada é gravado em fichas com essa marca.
 // ==========================================
 export const MARCA_FANTASMA = String.fromCharCode(0x200b);
-export const TIPOS_EFEITO_MAPA = ['esconder', 'deslocar', 'fantasma'];
+export const TIPOS_EFEITO_MAPA = ['esconder', 'deslocar', 'fantasma', 'vida'];
 export const LIMITE_EFEITOS_MAPA = 12;
 export const LIMITE_MENSAGENS_ILUSAO = 12;
 export const LIMITE_TEXTO_MENSAGEM = 200;
@@ -304,12 +304,17 @@ export function listarMensagensIlusao(il) {
 }
 
 // Valida um efeito do Mapa. Devolve null se faltar algo.
-export function criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, cena, agora = Date.now() }) {
+export function criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, pct, cena, agora = Date.now() }) {
     if (!TIPOS_EFEITO_MAPA.includes(tipo)) return null;
     const cx = coordenada(x);
     const cy = coordenada(y);
     const base = { id: idCurto('em'), tipo, cena: String(cena || 'default'), criadoEm: agora };
     if (tipo === 'esconder') return quem ? { ...base, quem: String(quem) } : null;
+    // ❤️ Vida falsa: `pct` (0 a 100) da Vida máxima de `quem` que o enganado enxerga. Só a exibição; a ficha de ninguém é alterada.
+    if (tipo === 'vida') {
+        const p = pct === '' || pct === null || pct === undefined ? NaN : Math.round(Number(pct));
+        return quem && Number.isFinite(p) ? { ...base, quem: String(quem), pct: Math.min(100, Math.max(0, p)) } : null;
+    }
     if (cx === null || cy === null) return null;
     if (tipo === 'deslocar') return quem ? { ...base, quem: String(quem), x: cx, y: cy } : null;
     const rotulo = String(nome || '').trim().slice(0, 40);
@@ -442,4 +447,15 @@ export function textoGolpeNoClone({ atacante, clone, usuario, golpes }) {
     if (golpes && Number.isFinite(numero(golpes.dano))) partes.push(`Dano rolado: ${Math.floor(numero(golpes.dano))}`);
     partes.push('Resolva: o clone não se desfaz sozinho (remova-o em Mestre > Combate > Ilusões, se quiser).');
     return partes.join(' · ');
+}
+
+// ❤️ Vida falsa: a porcentagem da Vida máxima de `quem` que o enganado `meuNome` enxerga (0 a 100), ou null se nenhuma ilusão a falseia.
+// `quem` é o nome do personagem ou o id da figura falsa. A mais recente vence. Nunca vale para a própria Vida.
+export function vidaFalsaPara(ilusoes, meuNome, personagens, quem) {
+    if (!ilusoes || !meuNome || !quem || quem === meuNome) return null;
+    let achada = null;
+    ilusoesQueEnganam(ilusoes, meuNome, personagens).forEach(il => listarEfeitosMapa(il).forEach((e) => {
+        if (e.tipo === 'vida' && e.quem === quem && e.pct !== null && e.pct !== '' && e.pct !== undefined && Number.isFinite(Number(e.pct)) && (!achada || (e.criadoEm || 0) >= (achada.criadoEm || 0))) achada = e;
+    }));
+    return achada ? Math.min(100, Math.max(0, Number(achada.pct))) : null;
 }

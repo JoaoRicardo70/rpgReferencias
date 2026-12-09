@@ -4,7 +4,9 @@ import { MapaOlhoSextaFeira } from './MapaSextaFeira';
 import { imagensDaFicha } from '../../core/avatar';
 import { useImagemQueCarrega } from '../../hooks/useImagemQueCarrega';
 import { VOLUME_MAXIMO_VOZ, lerVolumeVoz, salvarVolumeVoz } from '../../core/volumesVoz';
-import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
+import { FATOR_EXIBICAO_VITAIS, getVitalMax } from '../../core/vitals';
+import { calcularFatorMultiplicadorForca } from '../../core/poder';
+import { vidaFalsaPara } from '../../core/ilusoes';
 import {
     FFT_SIZE, LIMIAR_FALA_REMOTA, NIVEL_MAXIMO_EXIBIDO, SENSIBILIDADE_MAX, SENSIBILIDADE_MIN, SENSIBILIDADE_PADRAO,
     estadoPortao, faixaDeVoz, medirNivelDeVoz
@@ -229,6 +231,8 @@ export function CalibradorDeVoz({ stream, sensibilidade, setSensibilidade }) {
 
 export function AvatarCardVoz({ nome, info, ficha, isMe, isConnected, streamParaTocar, iceState, streamAnalisador, mutado, surdo, fazerChamada, cardSize, fmt, selectedSpeaker }) {
     const [isSpeakingRemote, setIsSpeakingRemote] = useState(false);
+    // ❤️ Vida falsa (ilusão): o enganado vê a Vida deste participante como a ilusão manda (só a exibição).
+    const pctVidaFalsa = useStore(s => (s.isMestre || isMe ? null : vidaFalsaPara(s.cenario && s.cenario.ilusoes, s.meuNome, s.personagens, nome)));
     // 👑 Quem está na call como Mestre ganha moldura e selo dourados (some em Modo Jogador: ver App.jsx).
     const ehMestreNaCall = useStore(s => !!(s.cenario && s.cenario.tavernaMestres && s.cenario.tavernaMestres[nome]));
     // Usa a primeira imagem que carrega (Forma/poder/base): um link quebrado não deixa mais o cartão preto.
@@ -327,7 +331,7 @@ export function AvatarCardVoz({ nome, info, ficha, isMe, isConnected, streamPara
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
                     <span style={{ color: '#ff003c', fontSize: '0.6em', fontWeight: 'bold', width: '15px' }}>HP</span>
                     <div style={{ flex: 1, background: '#300', height: 6, border: '1px solid #000', position: 'relative' }}><div style={{ width: '100%', height: '100%', background: '#ff003c', boxShadow: '0 0 5px #ff003c' }}></div></div>
-                    <span style={{ color: '#fff', fontSize: '0.6em', fontWeight: 'bold', minWidth: '35px', textAlign: 'right' }}>{fmt(Math.floor((Number(ficha?.vida?.atual) || 0) / FATOR_EXIBICAO_VITAIS))}</span>
+                    <span style={{ color: '#fff', fontSize: '0.6em', fontWeight: 'bold', minWidth: '35px', textAlign: 'right' }}>{fmt(Math.floor(((pctVidaFalsa !== null && pctVidaFalsa !== undefined && ficha ? (getVitalMax('vida', ficha) * calcularFatorMultiplicadorForca(ficha, 'vida') * pctVidaFalsa) / 100 : Number(ficha?.vida?.atual)) || 0) / FATOR_EXIBICAO_VITAIS))}</span>
                 </div>
             </div>
         </div>
