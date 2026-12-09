@@ -16,6 +16,8 @@ import {
     temEfeitosAutomaticos, precisaDeAlvos, maximoDeAlvos, normalizarValorDano,
     TIPOS_HABILIDADE, LIMITE_HABILIDADES, LIMITE_NOME_HABILIDADE, LIMITE_DESCRICAO_HABILIDADE, LIMITE_EFEITO_MESA
 } from '../../core/habilidadesPoder';
+import useCegueira, { useNomeNaTela, mascararNomesAgora } from '../shared/useCegueira';
+import { idAlvoPersonagem } from '../../core/alvoCombate';
 
 const VAZIA = { id: '', nome: '', descricao: '', tipo: 'acao', dados: '', custoValor: '', custoModo: 'fixo', custoEnergia: 'mana', usosMax: '', usosPor: 'descanso', recargaTurnos: '', efeitoMesa: '', semPoderLigado: false, secreta: false, genjutsu: null, ...efeitosParaFormulario({}) };
 
@@ -102,6 +104,8 @@ export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
     const callSave = useCallSaveAtivo();
     const gastarAcao = useGastarAcao();
     const cenario = useStore(s => s.cenario);
+    const cegueira = useCegueira();
+    const nomeNaTela = useNomeNaTela();
     const cenaId = cenario?.ativa || 'default';
     const [aberto, setAberto] = useState(null);
     const [editando, setEditando] = useState(null); // { ...formulário } ou null
@@ -167,10 +171,13 @@ export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
     };
     // O jogador não vê na lista quem está oculto no Mapa nem quem uma ilusão escondeu dele.
     const possiveisAlvos = () => {
-        const { isMestre, meuNome } = useStore.getState();
+        const { isMestre, meuNome, alvoSelecionado } = useStore.getState();
         const visiveis = aplicarVisaoEnganada(personagens || {}, { ilusoes: cenario?.ilusoes, meuNome, cenaId, personagens, isMestre }) || {};
         const ocultos = isMestre ? [] : (cenario?.tokensOcultos || []);
-        return [nome, ...Object.keys(visiveis).filter(n => n && n !== nome && visiveis[n] && !ehNomeFantasma(n) && !ocultos.includes(n)).sort((a, b) => a.localeCompare(b, 'pt-BR'))];
+        const outros = Object.keys(visiveis).filter(n => n && n !== nome && visiveis[n] && !ehNomeFantasma(n) && !ocultos.includes(n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        // 🕶️ Cego sem distinguir: só eu e o vulto mirado no Mapa (quem não percebe nada não tem vulto).
+        if (cegueira !== null && cegueira < 2) return [nome, ...outros.filter(n => cegueira === 1 && alvoSelecionado === idAlvoPersonagem(n))];
+        return [nome, ...outros];
     };
 
     const usar = (h, alvos = []) => {
@@ -236,7 +243,7 @@ export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
                                 <div className="hab-alvos" role="group" aria-label={`Alvos de ${h.nome}`}>
                                     <span className="hab-alvos-rotulo">{maximoDeAlvos(h) === 1 ? 'Quem é o alvo?' : `Alvos (até ${maximoDeAlvos(h)}):`}</span>
                                     {possiveisAlvos().map(n => (
-                                        <button key={n} type="button" className={`registro-chip${mirando.alvos.includes(n) ? ' ativo' : ''}`} aria-pressed={mirando.alvos.includes(n)} onClick={() => marcarAlvo(h, n)}>{n === nome ? `${n} (eu)` : n}</button>
+                                        <button key={n} type="button" className={`registro-chip${mirando.alvos.includes(n) ? ' ativo' : ''}`} aria-pressed={mirando.alvos.includes(n)} onClick={() => marcarAlvo(h, n)}>{n === nome ? `${n} (eu)` : nomeNaTela(n)}</button>
                                     ))}
                                     <span className="hab-acoes">
                                         <button type="button" className="btn-neon btn-green" disabled={mirando.alvos.length === 0} onClick={() => confirmarAlvos(h)}>Confirmar</button>
@@ -244,7 +251,7 @@ export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
                                     </span>
                                 </div>
                             )}
-                            {aviso.id === h.id && <p className="hab-aviso" role="status">{aviso.texto}</p>}
+                            {aviso.id === h.id && <p className="hab-aviso" role="status">{mascararNomesAgora(aviso.texto)}</p>}
                         </div>
                     )))}
                     {!somenteUso && (editando && !editando.id ? (

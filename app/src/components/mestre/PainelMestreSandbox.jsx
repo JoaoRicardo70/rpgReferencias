@@ -1,4 +1,5 @@
 import { imuneAoEstado } from '../../core/efeitosCondicionais';
+import AjustePercepcao from './AjustePercepcao';
 import { ESTADOS_NOVOS } from '../../core/estadosNovos';
 import { nomeDoEstado } from '../../core/condicoes';
 import { sincronizarDuracoes, definirDuracaoManual } from '../../core/duracaoEstados';
@@ -338,6 +339,7 @@ export default function PainelMestreSandbox({ personagemId, ficha, condicoesGlob
                             })}
                         </div>
                         <DuracaoEstadosEditor ficha={ficha} onDefinir={definirDuracaoSandbox} />
+                        <AjustePercepcao nome={personagemId} ficha={ficha} />
                     </div>
 
                 </div>

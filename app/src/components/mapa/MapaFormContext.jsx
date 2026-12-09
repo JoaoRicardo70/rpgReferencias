@@ -29,6 +29,7 @@ import { ehNpc } from '../../core/tipoPersonagem';
 import { normalizarFundo } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
 import { aplicarVisaoEnganada } from '../../core/ilusoes';
+import useCegueira from '../shared/useCegueira';
 import { getPoderParaDisputa, getPoderDoAlvo, getPoderDeEntidade, calcularDisputaPoder, aplicarDisputaAoDano, descreverDisputa, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { aplicarRegeneracaoDeTurno, descansarCompleto, VITAIS_REGENERAVEIS, FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto, getTetoExibidoComFator } from '../../core/vitals';
 import { calcularGanhoFadigaDinamico } from '../../core/fadiga';
@@ -661,6 +662,12 @@ export function MapaFormProvider({ children }) {
     // 🌀 Quem está sob uma ilusão (core/ilusoes.js) vê o Mapa alterado: personagens escondidos, deslocados ou figuras que não existem.
     const jogadores = useMemo(() => aplicarVisaoEnganada(jogadoresReais, { ilusoes: cenario?.ilusoes, meuNome, cenaId: cenaRenderId, personagens, isMestre }), [jogadoresReais, cenario?.ilusoes, meuNome, cenaRenderId, personagens, isMestre]);
 
+    // 🕶️ Personagem Cego (core/percepcaoCega.js): null = enxerga; 0 = nada, 1 = vultos, 2 = distingue. Só mexe no que se VÊ.
+    const cegueira = useCegueira();
+    const naoDistingue = cegueira !== null && cegueira < 2;
+    // Quem aparece no tabuleiro: sem perceber nada, só o próprio personagem.
+    const jogadoresPercebidos = useMemo(() => (cegueira === 0 ? (jogadores[meuNome] ? { [meuNome]: jogadores[meuNome] } : {}) : jogadores), [cegueira, jogadores, meuNome]);
+
     // 👁️ Personagem inspecionado (clique no token ou na Ordem de Turno) já resolvido pra uma entidade
     // viva desta cena. Some sozinho se o token for removido, sair da cena ou o Mestre o ocultar de
     // quem não é Mestre — a moldura volta ao normal, nunca mostra um personagem que o jogador não vê.
@@ -668,13 +675,14 @@ export function MapaFormProvider({ children }) {
         if (!entidadeInspecionada) return null;
         const { tipo, id } = entidadeInspecionada;
         if (!isMestre && (cenario?.tokensOcultos || []).includes(id)) return null;
+        if (naoDistingue && id !== meuNome) return null;
         const f = jogadores?.[id];
         if (!f) return null;
         // Mesma regra da Ordem de Turno: só quem está nesta cena (posição nova ou legada).
         const naCena = !!(f.posicoes && f.posicoes[cenaRenderId]) || !!(f.posicao && (f.posicao.cenaId || 'default') === cenaRenderId);
         if (!naCena) return null;
         return { id, nome: id, ficha: f };
-    }, [entidadeInspecionada, isMestre, cenario, jogadores, cenaRenderId]);
+    }, [entidadeInspecionada, isMestre, cenario, jogadores, cenaRenderId, naoDistingue, meuNome]);
 
     // Clicar de novo no mesmo personagem fecha a inspeção.
     const inspecionar = useCallback((tipo, id) => {
@@ -693,10 +701,10 @@ export function MapaFormProvider({ children }) {
     // 🔥 MAPA DE TOKENS INDEPENDENTES POR CENA 🔥
     const tokenMap = useMemo(() => {
         const map = {};
-        const nomes = Object.keys(jogadores);
+        const nomes = Object.keys(jogadoresPercebidos);
         for (let i = 0; i < nomes.length; i++) {
             const nome = nomes[i];
-            const ficha = jogadores[nome];
+            const ficha = jogadoresPercebidos[nome];
             
             // Puxa a posição ESPECÍFICA DESTA CENA
             let pos = ficha.posicoes ? ficha.posicoes[cenaRenderId] : null;
@@ -713,19 +721,22 @@ export function MapaFormProvider({ children }) {
             }
         }
         return map;
-    }, [jogadores, cenaRenderId]);
+    }, [jogadoresPercebidos, cenaRenderId]);
 
 
     const tokens3D = useMemo(() => {
-        return Object.entries(jogadores)
+        return Object.entries(jogadoresPercebidos)
             .map(([nome, ficha]) => {
                 let pos = ficha.posicoes ? ficha.posicoes[cenaRenderId] : null;
                 if (!pos && ficha.posicao && (ficha.posicao.cenaId || 'default') === cenaRenderId) pos = ficha.posicao;
                 return { nome, pos, ficha };
             })
-            .filter(tk => tk.pos && tk.pos.x !== undefined)
-            .map(tk => ({ nome: tk.nome, x: tk.pos.x || 0, y: tk.pos.y || 0, z: tk.pos.z || 0, cor: corDoJogador(tk.nome) }));
-    }, [jogadores, cenaRenderId, corDoJogador]);
+            .filter(tk => tk.pos && tk.pos.x !== undefined && (isMestre || !(cenario?.tokensOcultos || []).includes(tk.nome)))
+            .map(tk => {
+                const vulto = naoDistingue && tk.nome !== meuNome;
+                return { nome: tk.nome, x: tk.pos.x || 0, y: tk.pos.y || 0, z: vulto ? 0 : (tk.pos.z || 0), cor: vulto ? '#444444' : corDoJogador(tk.nome), ...(vulto ? { vulto: true } : {}) };
+            });
+    }, [jogadoresPercebidos, cenaRenderId, corDoJogador, naoDistingue, meuNome, isMestre, cenario?.tokensOcultos]);
 
     const ordemIniciativa = useMemo(() => {
         const lista = [];
@@ -1831,7 +1842,7 @@ export function MapaFormProvider({ children }) {
         tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         toggleModoRP, togglePresencaTaverna, changeVantagem, changeDesvantagem,
         handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
-        cells, jogadores, playersNaTaverna, ordemIniciativa, handleCellClick,
+        cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, handleCellClick,
         alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         rolarAcertoRapido, tokenMap, tokens3D, jogadorDaVez, infoDaVez, fmt, deletarZona, toggleActionDot,
@@ -1845,7 +1856,7 @@ export function MapaFormProvider({ children }) {
         novaCenaNome, novaCenaEscala, novaCenaUnidade, novaCenaApenasCriador, uploadingMap, dadoAnim,
         cenaVisualizadaId, cenaAtivaIdGlobal, cenaRenderId, cenaAtual, isModoRP,
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
-        cells, jogadores, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
+        cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
         jogadorDaVez, infoDaVez, fmt, toggleModoRP, togglePresencaTaverna, changeVantagem,
         changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido,
         getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno,

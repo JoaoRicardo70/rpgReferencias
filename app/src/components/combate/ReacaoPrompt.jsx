@@ -12,6 +12,7 @@ import { useAtorDosAvisos } from './AvisosDoAtor';
 import AjustePoderBarra from './AjustePoderBarra';
 import { OPCAO_AJUSTAR_PODER, ID_OPCAO_AJUSTAR_PODER, TEXTO_DESCRICAO_AJUSTAR_PODER, iniciarAjustePoder, ajusteEmAndamento } from '../../core/ajustePoderReacao';
 import { getPoderParaDisputa } from '../../core/disputaPoder';
+import { mascararNomesAgora } from '../shared/useCegueira';
 
 // ↩️ Aviso de Reação: quando um ataque (Acerto no feed) tem VOCÊ como alvo — ou um aliado, se você tem técnica de ajuda —
 // pergunta se quer usar suas Reações (core/reacoes.js). Reagir gasta 1 Reação por opção escolhida, avisa no feed e guarda
@@ -34,6 +35,8 @@ export default function ReacaoPrompt() {
     const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
     const cenario = useStore(s => s.cenario);
     const adicionarAviso = useStore(s => s.adicionarAviso);
+    // 🕶️ Cego sem distinguir quem é: o aviso não entrega o nome de ninguém.
+    const avisar = (texto, tipo) => adicionarAviso(mascararNomesAgora(texto), tipo);
     const vistos = useRef(new Set());
     const deflexoesProcessando = useRef(new Set());
     const montadoEm = useRef(Date.now());
@@ -70,7 +73,7 @@ export default function ReacaoPrompt() {
 
             const reacoesRestantes = getAcoesExibicao(minhaFicha).reacao.atual;
             if (reacoesRestantes <= 0) {
-                adicionarAviso(`${f.nome} atacou ${meu ? (ehAtor ? nomeFeed : 'você') : alvoAtingido.nome}, mas ${ehAtor ? nomeFeed : 'você'} não tem mais Reações.`, 'alerta');
+                avisar(`${f.nome} atacou ${meu ? (ehAtor ? nomeFeed : 'você') : alvoAtingido.nome}, mas ${ehAtor ? nomeFeed : 'você'} não tem mais Reações.`, 'alerta');
                 continue;
             }
             setMarcadas([]);
@@ -114,7 +117,7 @@ export default function ReacaoPrompt() {
                 updateFichaReal((f) => { expirou = expirarDeflexao(f, d.chave); });
                 if (!expirou) return;
                 salvarFichaSilencioso();
-                adicionarAviso(`A Deflexão contra ${d.atacante} acertou, mas ele não rolou o Dano daquele golpe a tempo: nada foi devolvido (a Reação foi gasta).`, 'alerta');
+                avisar(`A Deflexão contra ${d.atacante} acertou, mas ele não rolou o Dano daquele golpe a tempo: nada foi devolvido (a Reação foi gasta).`, 'alerta');
             });
         };
         conferir();
@@ -141,7 +144,7 @@ export default function ReacaoPrompt() {
             const st = useStore.getState();
             const golpe = pedido.golpe;
             const atac = golpe && golpe.dados && golpe.chave ? resolverAtacanteParaDeflexao(pedido.atacante, { personagens: st.personagens, divisorPoderMesa: st.divisorPoderMesa }) : null;
-            if (!atac) adicionarAviso(!golpe || !golpe.dados ? 'Este golpe não trouxe o bônus de acerto no Feed (versão antiga): a Deflexão não pode re-rolar.' : `Não consegui a CA de ${pedido.atacante} (ausente da mesa ou sem CA válida): a Deflexão não foi usada e a Reação não foi gasta.`, 'alerta');
+            if (!atac) avisar(!golpe || !golpe.dados ? 'Este golpe não trouxe o bônus de acerto no Feed (versão antiga): a Deflexão não pode re-rolar.' : `Não consegui a CA de ${pedido.atacante} (ausente da mesa ou sem CA válida): a Deflexão não foi usada e a Reação não foi gasta.`, 'alerta');
             else rolagemDeflexao = { chave: golpe.chave, golpeTs: golpe.ts, atacante: pedido.atacante, roll: rolarDeflexao({ ...golpe.dados, defesa: atac.defesa }) };
             let jaTem = false;
             escolhidas = escolhidas.filter(o => { if (o.efeito !== 'rerolar_ataque') return true; if (!rolagemDeflexao || jaTem) return false; jaTem = true; return true; });
@@ -170,29 +173,29 @@ export default function ReacaoPrompt() {
         if (querAjustePoder && !ehAtor) { try { salvarFirebaseImediato(); } catch (e) { /* sem Firebase: segue com o salvamento normal */ } }
 
         if (rolagemDeflexao && !deflexaoRegistrada) {
-            adicionarAviso('Você já usou a Deflexão neste golpe.', 'alerta');
+            avisar('Você já usou a Deflexão neste golpe.', 'alerta');
             escolhidas = escolhidas.filter(o => o.efeito !== 'rerolar_ataque');
             if (escolhidas.length === 0) { setPedido(null); setMarcadas([]); return; }
         }
         if (deflexaoRegistrada) {
             const r = rolagemDeflexao.roll;
             enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `🔁 Deflexão de ${nomeFeed}: re-rolou o ataque de ${pedido.atacante} contra a defesa do próprio atacante (${r.soma} + bônus = ${r.total}${r.natural === 20 ? ', 20 natural' : r.natural === 1 ? ', 1 natural' : ''}): ${r.acertou ? 'ACERTOU' : 'ERROU'}.`, ts: Date.now() });
-            adicionarAviso('A Deflexão re-rola o ataque como um ataque simples (sem vantagem nem Diferença de Poder).', 'info');
-            adicionarAviso(r.acertou ? `A Deflexão acertou! O dano do golpe volta a ${pedido.atacante} quando ele rolar o Dano (até 10 min).` : 'A Deflexão errou.', r.acertou ? 'info' : 'alerta');
+            avisar('A Deflexão re-rola o ataque como um ataque simples (sem vantagem nem Diferença de Poder).', 'info');
+            avisar(r.acertou ? `A Deflexão acertou! O dano do golpe volta a ${pedido.atacante} quando ele rolar o Dano (até 10 min).` : 'A Deflexão errou.', r.acertou ? 'info' : 'alerta');
         }
         if (querAjustePoder) {
             enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `⚡ ${nomeFeed} está ajustando o Poder Calculado (Reação) antes de levar o golpe de ${pedido.atacante}. O Dano aguarda a confirmação.`, ts: Date.now() });
-            adicionarAviso('Ajuste o seu Poder (Ficha, Formas, Poderes) e use a barra ⚡ para CONFIRMAR. O Dano só é aplicado depois.', 'info');
+            avisar('Ajuste o seu Poder (Ficha, Formas, Poderes) e use a barra ⚡ para CONFIRMAR. O Dano só é aplicado depois.', 'info');
         }
         if (escolhidas.length === 0) { setPedido(null); setMarcadas([]); return; }
         const descricao = escolhidas.map(o => `${o.nome} (${getRotuloEfeito(o.efeito)}${o.efeito === 'reduzir_dano' ? ` ${o.valor}%` : o.efeito === 'aumentar_ca' ? ` +${o.valor}` : ''})`).join(', ');
         enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `↩️ ${nomeFeed} usou ${escolhidas.length > 1 ? `${escolhidas.length} Reações` : 'Reação'} contra o ataque de ${pedido.atacante}${pedido.alvoEhAliado ? ` em ${pedido.alvoNome}` : ''}: ${descricao}`, ts: Date.now() });
 
         const restam = Math.max(0, pedido.restantes - escolhidas.length);
-        adicionarAviso(`Gastou ${escolhidas.length} ${escolhidas.length > 1 ? 'Reações' : 'Reação'} (restam ${restam}).`, 'info');
-        if (restam === 0) adicionarAviso('Suas Reações acabaram.', 'alerta');
-        if (escolhidas.some(o => o.efeito === 'atacar_ataque')) adicionarAviso('Role o seu Dano (aba Ataque ou Livro de Combate): ele será comparado ao Dano que você receberia.', 'info');
-        if (escolhidas.some(o => o.efeito === 'contra_ataque' || o.efeito === 'atacar_atacante')) adicionarAviso(`Role seu ataque contra ${pedido.atacante} (a Reação já foi gasta).`, 'info');
+        avisar(`Gastou ${escolhidas.length} ${escolhidas.length > 1 ? 'Reações' : 'Reação'} (restam ${restam}).`, 'info');
+        if (restam === 0) avisar('Suas Reações acabaram.', 'alerta');
+        if (escolhidas.some(o => o.efeito === 'atacar_ataque')) avisar('Role o seu Dano (aba Ataque ou Livro de Combate): ele será comparado ao Dano que você receberia.', 'info');
+        if (escolhidas.some(o => o.efeito === 'contra_ataque' || o.efeito === 'atacar_atacante')) avisar(`Role seu ataque contra ${pedido.atacante} (a Reação já foi gasta).`, 'info');
         setPedido(null);
         setMarcadas([]);
     }, [pedido, marcadas, updateFicha, salvarAtivo, nomeFeed, ehAtor, adicionarAviso, divisorPoderMesa]);
@@ -211,7 +214,7 @@ export default function ReacaoPrompt() {
         <div className="reacao-fundo" role="dialog" aria-label="Usar Reação">
             <div className="reacao-caixa">
                 <h3 className="reacao-titulo">↩️ Usar Reação?</h3>
-                <p className="reacao-contexto">{rotuloGatilho} Você tem <strong>{pedido.restantes}</strong> {pedido.restantes > 1 ? 'Reações' : 'Reação'}.</p>
+                <p className="reacao-contexto">{mascararNomesAgora(rotuloGatilho)} Você tem <strong>{pedido.restantes}</strong> {pedido.restantes > 1 ? 'Reações' : 'Reação'}.</p>
                 <div className="reacao-opcoes">
                     {pedido.opcoes.map(o => (
                         <label key={o.id} className={`reacao-opcao${marcadas.includes(o.id) ? ' marcada' : ''}`}>

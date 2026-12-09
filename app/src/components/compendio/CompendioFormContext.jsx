@@ -41,7 +41,7 @@ const CONDICOES_BASE = [
     { id: 'criogenia', nome: 'Criogenia', icone: '❄️', cor: '#00ffff', desc: '• 50% de corta cura por stack.\n• 5d4 de dano a mais por stack.\n• O alvo fica Lento e depois de X stacks fica imobilizado.' },
     { id: 'necrosado', nome: 'Necrosado', icone: '💀', cor: '#222222', desc: 'O tecido celular do alvo está a apodrecer rapidamente.' },
     { id: 'lento', nome: 'Lento', icone: '🐢', cor: '#aadd00', desc: '• O alvo perde metade do movimento.\n• O alvo perde metade da Evasiva.\n• Desvantagem em teste de Destreza.' },
-    { id: 'cegosurdo', nome: 'Cego/Surdo', icone: '🙈', cor: '#dddddd', desc: 'Perda de sentidos vitais. Desvantagens severas de perceção e acerto. Na call do app, conta como Surdo (só ouve o Mestre).' },
+    { id: 'cegosurdo', nome: 'Cego/Surdo', icone: '🙈', cor: '#dddddd', desc: 'Perda de sentidos vitais. Desvantagens severas de perceção e acerto. No Mapa conta como Cego (tela escura); na call, como Surdo (só ouve o Mestre).' },
     { id: 'petrificado', nome: 'Petrificado', icone: '🗿', cor: '#555555', desc: 'Início: Lento -> Vulnerável -> Imobilizado -> Petrificado (Incapacitado).' },
     { id: 'charmado', nome: 'Charmado', icone: '💖', cor: '#ff66b2', desc: '• O alvo não ataca o ser que o Charmou.\n• O alvo defende o ser que o Charmou.' },
     { id: 'provocado', nome: 'Provocado', icone: '💢', cor: '#ff5500', desc: '• O alvo foca apenas no ser que lhe Provocou.' },

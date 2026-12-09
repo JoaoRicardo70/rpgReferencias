@@ -4,7 +4,7 @@ import { OrbitControls, Grid, Html, Sky } from '@react-three/drei';
 import { TextureLoader as THREE_TextureLoader } from 'three';
 
 // 🔥 AGORA ELE RECEBE O "mapUrl" DIRETAMENTE DO PAINEL DO MESTRE
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken }) {
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
 
@@ -15,6 +15,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             return;
         }
 
+        // Carga atrasada não pode repor o chão que já foi tirado (ex.: o personagem ficou Cego no meio).
+        let cancelado = false;
         setStatusMundo('carregando');
         const loader = new THREE_TextureLoader();
         // Permite carregar imagens do Discord/Imgur sem bloqueios de segurança (CORS)
@@ -23,17 +25,20 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         loader.load(
             mapUrl,
             (texture) => {
+                if (cancelado) return;
                 texture.anisotropy = 16;
                 setMapTexture(texture);
                 setStatusMundo('pronto');
             },
             undefined,
             (erro) => {
+                if (cancelado) return;
                 console.warn("Imagem não encontrada ou link inválido. A usar o chão padrão.");
                 setMapTexture(null);
                 setStatusMundo('pronto'); 
             }
         );
+        return () => { cancelado = true; };
     }, [mapUrl]);
 
     const displacementScale = mapTexture ? 2.5 : 0; 
@@ -58,10 +63,12 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
 
     return (
         <Canvas camera={{ position: [0, 15, 20], fov: 50 }}>
-            <fog attach="fog" args={['#1a1a24', 30, 100]} />
-            <Sky distance={450000} sunPosition={[0, -0.5, 0]} inclination={0} azimuth={0.25} />
-            <ambientLight intensity={0.5} />
-            <directionalLight position={[10, 20, 10]} intensity={1.5} castShadow />
+            {/* 🕶️ Personagem Cego: sem céu, quase sem luz. */}
+            {escuro && <color attach="background" args={['#000000']} />}
+            <fog attach="fog" args={[escuro ? '#000000' : '#1a1a24', 30, 100]} />
+            {!escuro && <Sky distance={450000} sunPosition={[0, -0.5, 0]} inclination={0} azimuth={0.25} />}
+            <ambientLight intensity={escuro ? 0.25 : 0.5} />
+            <directionalLight position={[10, 20, 10]} intensity={escuro ? 0.3 : 1.5} castShadow />
             <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.02} />
 
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.2, 0]} receiveShadow onClick={handleChaoClick}>
@@ -109,7 +116,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                                 color: '#fff', fontSize: '12px', fontWeight: 'bold', border: `1px solid ${tk.cor}`,
                                 textShadow: '0 0 5px #000'
                             }}>
-                                {tk.nome} {tk.z > 0 ? `☁️ ${tk.z}m` : ''}
+                                {tk.vulto ? '?' : `${tk.nome} ${tk.z > 0 ? `☁️ ${tk.z}m` : ''}`}
                             </div>
                         </Html>
                     </mesh>

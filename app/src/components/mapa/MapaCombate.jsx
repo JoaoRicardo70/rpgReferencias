@@ -40,6 +40,7 @@ import BarrasVida from '../shared/BarrasVida';
 import { formatarPoderCosmico } from '../../core/utils';
 import { categoriaDoPoderFicha } from '../../core/categoriasPoder';
 import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
+import { useNomeNaTela, mascararNomesAgora } from '../shared/useCegueira';
 import { ehNpc, getTipoPersonagem, rotuloTipoPersonagem } from '../../core/tipoPersonagem';
 import { NIVEIS_ROLAGEM, indiceFaceDoDado, textoDaFace } from '../../core/rolagemDado';
 import useBotaoArrastavel from '../../hooks/useBotaoArrastavel';
@@ -356,6 +357,7 @@ function DadoFisico3D({ isLanded, cor, valor, nivel, fisica }) {
 const DADO_FECHADO = { ativo: false, numero: 20, finalResult: null, cor: '#00ffcc', nivel: 'normal', quemRolou: '' };
 
 export function MapaDadoAnimado() {
+    const nomeNaTela = useNomeNaTela();
     const ctx = useMapaForm();
     const { dadoAnim, abaAtiva, setDadoAnim } = ctx || {};
 
@@ -413,7 +415,7 @@ export function MapaDadoAnimado() {
             {isLanded && comEfeitos && <div className="dado-onda" />}
             {isLanded && comEfeitos && intensos && nivel === 'fatal' && <div className="dado-clarao" />}
 
-            {dadoAnim.quemRolou && <div className="dado-quem">{dadoAnim.quemRolou} {isLanded ? 'rolou' : (segurando ? 'vai lançar o dado' : 'está rolando...')}</div>}
+            {dadoAnim.quemRolou && <div className="dado-quem">{nomeNaTela(dadoAnim.quemRolou)} {isLanded ? 'rolou' : (segurando ? 'vai lançar o dado' : 'está rolando...')}</div>}
 
             <div className="dado-palco">
                 <div className="dado-canvas">
@@ -525,8 +527,10 @@ export function MapaIniciativaTracker() {
         minhaFicha, iniciativaInput, setIniciativaInput, isMestre, sairDoCombate, encerrarCombate, descansar,
         setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, ordemIniciativa, turnoAtualIndex, jogadorHistory,
         setJogadorHistory, feedCombate, getAvatarInfo, fmt, jogadorDaVez, infoDaVez, cenario,
-        jogadores, cenaRenderId, inspecao, inspecionar
+        jogadores, cenaRenderId, inspecao, inspecionar, meuNome, cegueira = null
     } = ctx || {};
+    // 🕶️ Cego sem distinguir (core/percepcaoCega.js): a barra só mostra o próprio personagem.
+    const naoDistingue = cegueira !== null && cegueira < 2;
 
     const todasEntidades = useMemo(() => {
         // Jogador pode ter a posição no sistema novo (posicoes[cenaId]) ou no antigo (posicao.cenaId) —
@@ -584,6 +588,7 @@ export function MapaIniciativaTracker() {
                     todasEntidades.map((entidade) => {
                         const isOculto = cenario?.tokensOcultos?.includes(entidade.id);
                         if (!isMestre && isOculto) return null;
+                        if (naoDistingue && entidade.nome !== meuNome) return null;
 
                         const info = getAvatarInfo(entidade.ficha);
                         const isRolled = entidade.init > 0;
@@ -609,9 +614,11 @@ export function MapaIniciativaTracker() {
                 )}
             </div>
 
+            {naoDistingue && <p className="mapa-cego-nota">🕶️ Você não consegue identificar os outros.</p>}
+
             <MapaEconomiaAcoes />
 
-            {jogadorHistory && (
+            {jogadorHistory && (!naoDistingue || jogadorHistory === meuNome) && (
                 <div style={{ marginTop: 15, padding: 15, background: 'rgba(0, 20, 40, 0.8)', border: '1px solid #0088ff', borderRadius: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                         <h4 style={{ margin: 0, color: '#0088ff' }}>Histórico: {jogadorHistory}</h4>
@@ -627,7 +634,9 @@ export function MapaIniciativaTracker() {
                 </div>
             )}
 
-            {jogadorDaVez && (
+            {jogadorDaVez && naoDistingue && jogadorDaVez.nome !== meuNome && <p className="mapa-cego-nota">⏳ Alguém está agindo.</p>}
+
+            {jogadorDaVez && (!naoDistingue || jogadorDaVez.nome === meuNome) && (
                 <div style={{ marginTop: 15, display: 'flex', gap: 15, alignItems: 'center' }}>
                     <div style={{ width: 60, height: 60, borderRadius: '50%', border: '3px solid #00ffcc', backgroundImage: urlSeguraParaCss(infoDaVez?.img) || 'none', backgroundSize: 'cover', backgroundPosition: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5em', fontWeight: 'bold', color: '#fff' }}>{(!infoDaVez || !infoDaVez.img) && jogadorDaVez.nome.charAt(0)}</div>
                     <div>
@@ -686,6 +695,7 @@ export function MapaRolagemRapida() {
 // além do que já vem do Zustand (minhaFicha, alvoSelecionado).
 export function MapaAtaquesSalvos() {
     const ataqueCtx = useAtaqueForm();
+    const nomeNaTela = useNomeNaTela();
     // ⚙️ Janelinha de opções do golpe (energia, débito, como Poder): abre ao clicar num atalho, e só aquele golpe usa o que foi escolhido.
     const [escolhendo, setEscolhendo] = useState(null);
     if (!ataqueCtx) return null;
@@ -705,7 +715,7 @@ export function MapaAtaquesSalvos() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <h4 style={{ color: '#ff00ff', margin: 0 }}>⚔️ Meus Ataques Salvos</h4>
                 <span style={{ color: alvoAtaque ? '#0f0' : '#888', fontSize: '0.8em', fontStyle: 'italic' }}>
-                    {alvoAtaque ? `🎯 Alvo: ${alvoAtaque.nome}` : 'Nenhum alvo selecionado'}
+                    {alvoAtaque ? `🎯 Alvo: ${nomeNaTela(alvoAtaque.nome)}` : 'Nenhum alvo selecionado'}
                 </span>
             </div>
 
@@ -802,6 +812,7 @@ export function MapaAtalhoAtaques() {
     // O botão do Livro é arrastável (e lembra o lugar): o jogador o tira da frente de qualquer outro botão do Mapa.
     const flutuante = useBotaoArrastavel('rpg_livro_combate_pos', { largura: 64, altura: 38, topoReservado: 60 });
     const ataqueCtx = useAtaqueForm();
+    const nomeNaTela = useNomeNaTela();
     const [aberto, setAberto] = useState(false);
     // ⚙️ Carta escolhida: abre a janelinha de opções do golpe (energia, débito, como Poder) antes de rolar. Shift+clique rola direto, sem janelinha.
     const [escolhendo, setEscolhendo] = useState(null);
@@ -917,7 +928,7 @@ export function MapaAtalhoAtaques() {
                         {abaEfetiva === 'defesas' && <div className="atalho-livro-modulo"><MapaLivroDefesas /></div>}
                         {abaEfetiva === 'ataques' && (<>
                         <div className="atalho-livro-topo">
-                            <span className={alvo ? 'atalho-ataques-alvo' : 'atalho-ataques-sem-alvo'}>{alvo ? '🎯 ' + alvo.nome : 'Sem alvo'}</span>
+                            <span className={alvo ? 'atalho-ataques-alvo' : 'atalho-ataques-sem-alvo'}>{alvo ? '🎯 ' + nomeNaTela(alvo.nome) : 'Sem alvo'}</span>
                             {!liberado && <span className="atalho-ataques-aviso">Acerto necessário antes de rolar o dano.</span>}
                             <span className="atalho-livro-dica">Clique numa carta ou aperte 1-9 para escolher energia e usar (Shift+clique rola direto).</span>
                         </div>
@@ -986,6 +997,7 @@ export function MapaAtaqueArma({ aoRolar }) {
     const ataqueCtx = useAtaqueForm();
     const arsenalCtx = useArsenalForm();
     const isMestre = useStore(s => s.isMestre);
+    const nomeNaTela = useNomeNaTela();
     if (!ataqueCtx) return null;
     const { armaEquipada, podeRolarDano, ignorarTravaAcerto, setIgnorarTravaAcerto, rolarDano, alvoAtaque, minhaFicha } = ataqueCtx;
     const podeAtacar = podeRolarDano || ignorarTravaAcerto;
@@ -1038,7 +1050,7 @@ export function MapaAtaqueArma({ aoRolar }) {
             </label>
 
             <button className="livro-arma-rolar" onClick={rolar} disabled={!podeAtacar}>
-                {alvoAtaque ? (podeAtacar ? `⚔️ ATACAR ${String(alvoAtaque.nome || 'alvo').toUpperCase()}` : 'ACERTO NECESSÁRIO PRIMEIRO') : '⚔️ ROLAR DANO'}
+                {alvoAtaque ? (podeAtacar ? `⚔️ ATACAR ${String(nomeNaTela(alvoAtaque.nome) || 'alvo').toUpperCase()}` : 'ACERTO NECESSÁRIO PRIMEIRO') : '⚔️ ROLAR DANO'}
             </button>
             {!podeAtacar && (
                 <p className="livro-arma-aviso">
@@ -1517,8 +1529,9 @@ export function MapaHologramaAcao() {
     const setLivroEntidadeMapa = useStore(s => s.setLivroEntidadeMapa);
     const setAtorCombate = useStore(s => s.setAtorCombate);
     const atorCombateAtual = useStore(s => s.atorCombate);
+    const nomeNaTela = useNomeNaTela();
     if (!ctx) return null;
-    const { ordemIniciativa, feedCombate, feedIndexTurnoAtual, jogadorDaVez, jogadores, overridesCompendio, getAvatarInfo, fmt, meuNome, minhaFicha, isMestre, inspecao, limparInspecao, removerTokenDoMapa, feedDescartados = 0 } = ctx;
+    const { ordemIniciativa, feedCombate, feedIndexTurnoAtual, jogadorDaVez, jogadores, overridesCompendio, getAvatarInfo, fmt, meuNome, minhaFicha, isMestre, inspecao, limparInspecao, removerTokenDoMapa, feedDescartados = 0, cegueira = null } = ctx;
 
     const feedSeguro = feedCombate || [];
     const ordemSegura = ordemIniciativa || [];
@@ -1536,7 +1549,13 @@ export function MapaHologramaAcao() {
     const bloqueioMirar = inspecionando
         ? motivoBloqueioAlvo({ fichaAtor: minhaFicha, atorEhMestre: isMestre, alvo: { isPersonagem: true, tipoPersonagem: getTipoPersonagem(inspecao.ficha), ficha: inspecao.ficha } })
         : null;
-    const acaoExibir = inspecionando ? null : (emCombate ? acaoNovaNoTurno : acaoGeralForaDeCombate);
+    // 🕶️ Sem distinguir, a moldura não mostra ações (nem avisos) de outros: eles trazem nomes.
+    const semDistinguir = cegueira !== null && cegueira < 2;
+    const acaoVista = inspecionando ? null : (emCombate ? acaoNovaNoTurno : acaoGeralForaDeCombate);
+    // As minhas próprias linhas podem citar outros (ex.: Deflexão): o nome sai do texto.
+    const acaoExibir = !semDistinguir || !acaoVista ? acaoVista
+        : acaoVista.nome !== meuNome ? null
+            : { ...acaoVista, ...(acaoVista.texto ? { texto: mascararNomesAgora(acaoVista.texto) } : {}), ...(acaoVista.alvoNome ? { alvoNome: mascararNomesAgora(acaoVista.alvoNome) } : {}) };
     // 🙈 Ocultar/Revelar o token (personagem ou entidade) no Mapa: a invisibilidade é por id/nome em cenario.tokensOcultos.
     const tokenOculto = inspecionando && (cenarioStore?.tokensOcultos || []).includes(inspecao.id);
     const alternarOcultoToken = (id) => {
@@ -1552,6 +1571,10 @@ export function MapaHologramaAcao() {
 
     let nomeBase = inspecionando ? inspecao.nome : (jogadorDaVez ? jogadorDaVez.nome : (acaoExibir ? acaoExibir.nome : ''));
     let fichaBase = inspecionando ? inspecao.ficha : (jogadorDaVez ? jogadorDaVez.ficha : (acaoExibir ? jogadores[acaoExibir.nome] : null));
+    // 🕶️ Cego sem distinguir (core/percepcaoCega.js): a moldura não mostra rosto nem condição de outro personagem.
+    if (semDistinguir && nomeBase !== meuNome) {
+        return <div className="mapa-cego-moldura">🕶️ Você não consegue ver quem está agindo.</div>;
+    }
     let infoBase = getAvatarInfo(fichaBase);
     const idBase = inspecionando ? inspecao.id : (jogadorDaVez ? jogadorDaVez.id : nomeBase);
     // Quem vê tudo exato: o Mestre e o dono do personagem. Os outros jogadores só veem estimativa.
@@ -1784,7 +1807,7 @@ export function MapaHologramaAcao() {
                                     {acaoExibir.areaEf > 0 && <div style={{ color: '#00ccff', fontSize: '0.85em', marginBottom: 6, fontWeight: 'bold', textTransform: 'uppercase' }}>💥 Explosão atingiu {acaoExibir.alvosArea.length} alvo(s):</div>}
                                     {acaoExibir.alvosArea.map((a, i) => (
                                         <div key={i} style={{ color: a.acertou ? '#0f0' : '#f00', fontWeight: 'bold', fontSize: '0.9em', marginBottom: 2 }}>
-                                            {a.acertou ? `🎯 Superou ${a.nome} (Def: ${a.defesa})!` : `❌ Falhou vs ${a.nome} (Def: ${a.defesa})!`}{(isMestre || enxergaEfetividade(getPercepcaoPoder(minhaFicha))) && marcaPoderAcerto(a)}{marcaNaturalAcerto(a)}
+                                            {a.acertou ? `🎯 Superou ${nomeNaTela(a.nome)} (Def: ${a.defesa})!` : `❌ Falhou vs ${nomeNaTela(a.nome)} (Def: ${a.defesa})!`}{(isMestre || enxergaEfetividade(getPercepcaoPoder(minhaFicha))) && marcaPoderAcerto(a)}{marcaNaturalAcerto(a)}
                                         </div>
                                     ))}
                                 </div>

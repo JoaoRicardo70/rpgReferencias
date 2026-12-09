@@ -2,6 +2,7 @@ import React from 'react';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { useAtaqueForm, STATS_LIST, ENERGIA_LIST } from './AtaqueFormContext';
 import DisputaPoderResumo from './DisputaPoderResumo';
+import { useNomeNaTela } from '../shared/useCegueira';
 import { formulaDesatualizada } from '../../core/ataquesSalvos';
 import { getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder } from '../../core/custoPoder';
 
@@ -443,6 +444,7 @@ export function AtaquesSalvosChips({ comExcluir = true, aoEscolher = null }) {
 
 export function AtaqueBotoesAcao() {
     const ctx = useAtaqueForm();
+    const nomeNaTela = useNomeNaTela();
     if (!ctx) return PROVIDER_FALLBACK;
 
     const { podeRolarDano, alvoAtaque, disputaAlvo, ignorarTravaAcerto, setIgnorarTravaAcerto, salvarConfigAtaque, rolarDano, salvarAtaque } = ctx;
@@ -453,7 +455,7 @@ export function AtaqueBotoesAcao() {
                 <DisputaPoderResumo
                     disputa={disputaAlvo}
                     nomeAtacante="Você"
-                    nomeDefensor={alvoAtaque.nome || 'Alvo'}
+                    nomeDefensor={nomeNaTela(alvoAtaque.nome) || 'Alvo'}
                     semPoderTexto="Esta entidade não tem Poder definido (o Mestre define no token): o dano entra inteiro (x1)."
                 />
             )}
@@ -473,7 +475,7 @@ export function AtaqueBotoesAcao() {
                     style={{ flex: 1, opacity: (podeRolarDano || ignorarTravaAcerto) ? 1 : 0.5 }}
                     disabled={!podeRolarDano && !ignorarTravaAcerto}
                 >
-                    {alvoAtaque ? ((podeRolarDano || ignorarTravaAcerto) ? `ATACAR ${String(alvoAtaque.nome || 'alvo').toUpperCase()}` : 'ACERTO NECESSARIO') : 'ROLAR DANO'}
+                    {alvoAtaque ? ((podeRolarDano || ignorarTravaAcerto) ? `ATACAR ${String(nomeNaTela(alvoAtaque.nome) || 'alvo').toUpperCase()}` : 'ACERTO NECESSARIO') : 'ROLAR DANO'}
                 </button>
             </div>
             <AtaquesSalvosChips />

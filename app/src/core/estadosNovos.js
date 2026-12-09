@@ -137,7 +137,7 @@ export const ESTADOS_NOVOS = [
     },
     {
         id: 'cego', nome: 'Cego', icone: '🕶️', cor: '#cccccc', suposicao: false,
-        desc: '• 2 desvantagens em ataques e 1 em testes.\n• Quem o ataca tem vantagem.\n(Cego/Surdo antigo continua como estava: 1 desv. em testes, 2 em ataques.)',
+        desc: '• 2 desvantagens em ataques e 1 em testes.\n• Quem o ataca tem vantagem.\n• No Mapa do app, a tela fica escura; efeitos de Percepção sem visão mostram vultos ou quem é quem.\n(Cego/Surdo antigo continua como estava: 1 desv. em testes, 2 em ataques.)',
         inspiracao: 'Cego/Surdo existente (mesmos números de acerto/testes) + vantagem para quem ataca, já que o alvo não vê o golpe.',
         efeito: () => ({ desvAtaque: 2, desvTestes: 1, vantContra: 1 })
     },

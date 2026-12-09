@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAcertoForm, STATS_LIST } from './AcertoFormContext';
+import { useNomeNaTela } from '../shared/useCegueira';
 
 const PROVIDER_FALLBACK = (
     <div style={{ color: '#888', padding: 10 }}>Acerto provider não encontrado</div>
@@ -84,6 +85,7 @@ export function AcertoArsenalScanner() {
 // 🔥 HUD ATUALIZADO COM OS OPÇÕES DE ORIGEM E FILTRO 🔥
 export function AcertoDistanciaHUD() {
     const ctx = useAcertoForm();
+    const nomeNaTela = useNomeNaTela();
     if (!ctx) return PROVIDER_FALLBACK;
 
     const { 
@@ -91,7 +93,7 @@ export function AcertoDistanciaHUD() {
         origemArea, setOrigemArea, coordLivreX, setCoordLivreX, coordLivreY, setCoordLivreY, alvoFiltro, setAlvoFiltro
     } = ctx;
 
-    const alvoTexto = origemArea === 'alvo' ? (alvoAcerto?.nome || 'Nenhum Alvo!') : origemArea === 'self' ? 'Meu Personagem' : `Célula Livre [${coordLivreX}, ${coordLivreY}]`;
+    const alvoTexto = origemArea === 'alvo' ? (nomeNaTela(alvoAcerto?.nome) || 'Nenhum Alvo!') : origemArea === 'self' ? 'Meu Personagem' : `Célula Livre [${coordLivreX}, ${coordLivreY}]`;
 
     return (
         <div style={{ marginTop: 15, padding: '15px', background: isForaDeAlcance ? 'rgba(255,0,0,0.1)' : 'rgba(0,136,255,0.1)', border: `2px solid ${isForaDeAlcance ? '#ff003c' : '#0088ff'}`, borderRadius: '5px' }}>

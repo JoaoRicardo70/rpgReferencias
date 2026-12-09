@@ -45,6 +45,7 @@ import { dispararEventoMeu } from '../../services/gatilhosEventos';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { coletarAoAcertar, aplicarAoAcertarNoRascunho, aplicarRoubadoNoRascunho } from '../../core/aoAcertar';
 import { valoresDeEfeitos, menorValorDeEfeitos, montarContextoDeCombate, fontesDoEfeito } from '../../core/efeitosCondicionais';
+import { mascararNomesAgora } from '../shared/useCegueira';
 
 const AVISO_DEFESA_PENDENTE = '🛡️ Aguardando a escolha de defesa (Esquiva ou Bloqueio) do alvo. Role o Dano depois do resultado do Acerto.';
 
@@ -676,7 +677,7 @@ export function AtaqueFormProvider({ children }) {
         // Dano que vou receber (não atinge o alvo e não cobra Ação de novo: a Reação já foi gasta). Pergunta antes; recusar
         // segue o ataque normal.
         const reacaoEsperando = salvoResolvido || ehReuso ? null : reacaoAguardandoDano(minhaFicha);
-        if (reacaoEsperando && window.confirm(`Usar este Dano (${Math.floor(result.dano).toLocaleString('pt-BR')}) como a sua REAÇÃO contra o ataque de ${reacaoEsperando.atacante || 'seu oponente'}?\n\nOK = reação (não ataca o alvo). Cancelar = ataque normal.`)) {
+        if (reacaoEsperando && window.confirm(`Usar este Dano (${Math.floor(result.dano).toLocaleString('pt-BR')}) como a sua REAÇÃO contra o ataque de ${mascararNomesAgora(reacaoEsperando.atacante) || 'seu oponente'}?\n\nOK = reação (não ataca o alvo). Cancelar = ataque normal.`)) {
             const danoReacao = Math.floor(result.dano);
             updateFicha(ficha => {
                 if (result.drenos) result.drenos.forEach(d => { if (ficha[d.key]) ficha[d.key].atual -= d.valor; });

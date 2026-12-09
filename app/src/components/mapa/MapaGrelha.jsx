@@ -6,6 +6,10 @@ import MapaMundi from './MapaMundi';
 import { urlDoFundoDaCena } from './cenarioCanvas';
 import { fundoGeradoDaCena } from '../../core/cenariosGerados';
 import { MapaSessaoRP } from './MapaVoz';
+import useStore from '../../stores/useStore';
+import { getTipoPersonagem } from '../../core/tipoPersonagem';
+import { textoDaPercepcao } from '../../core/percepcaoCega';
+import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
 
 // 🔥 NOVO: CONSUMINDO A VOZ GLOBAL DO APP 🔥
 import { VoiceContext } from '../../hooks/VoiceContext'; 
@@ -105,14 +109,29 @@ export function MapaControlesSuperiores() {
 
 export function MapaVisao() {
     const ctx = useMapaForm();
+    const setAlvoSelecionado = useStore(s => s.setAlvoSelecionado);
     if (!ctx) return FALLBACK;
     const {
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
-        meuNome, nomeMovimento, corDoJogador, overridesCompendio, cenario, isMestre, inspecionar, inspecao, alvoSelecionado
+        meuNome, nomeMovimento, corDoJogador, overridesCompendio, cenario, isMestre, inspecionar, inspecao, alvoSelecionado,
+        cegueira = null
     } = ctx;
+    const cego = cegueira !== null;
+    const naoDistingue = cego && cegueira < 2;
+    // 🎯 Dá para mirar num vulto (as mesmas regras de quem pode ser alvo); o nome continua escondido (useCegueira.js).
+    const mirarVulto = (nome) => {
+        const id = idAlvoPersonagem(nome);
+        if (alvoSelecionado === id) { setAlvoSelecionado(null); return; }
+        const ficha = ctx.jogadores?.[nome];
+        const bloqueio = motivoBloqueioAlvo({ fichaAtor: ctx.minhaFicha, atorEhMestre: isMestre, alvo: { isPersonagem: true, tipoPersonagem: getTipoPersonagem(ficha), ficha } });
+        if (bloqueio) { alert('Não dá para mirar nesse vulto.'); return; }
+        setAlvoSelecionado(id);
+    };
 
-    const zonasCena = (cenario?.zonas || []).filter(z => (z.cenaId || 'default') === cenaRenderId);
+    // 🕶️ Cego: sem perceber nada não há zonas; com vultos elas aparecem sem nome.
+    const zonasCena = cegueira === 0 ? [] : (cenario?.zonas || []).filter(z => (z.cenaId || 'default') === cenaRenderId);
+    const avisoCego = cego ? <div className="mapa-cego-aviso" role="status">{textoDaPercepcao(cegueira)}</div> : null;
 
     const barraConfirmacao = movimentoPendente ? (
         <div className="movimento-pendente" role="alertdialog" aria-label="Confirmar movimento">
@@ -125,9 +144,10 @@ export function MapaVisao() {
     if (modo3D) {
         return (
             <>
+            {avisoCego}
             {barraConfirmacao}
             <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={urlDoFundoDaCena(cenaAtual)} inspecionarToken={(nome) => inspecionar('jogador', nome)} />
+                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
             </div>
             </>
         );
@@ -139,11 +159,12 @@ export function MapaVisao() {
     const ladoGrade = MAP_SIZE * tamanhoCelula + (MAP_SIZE - 1);
     return (
         <>
+        {avisoCego}
         {barraConfirmacao}
-        <div id="combat-grid" className="fade-in" style={{
+        <div id="combat-grid" className={`fade-in${cego ? ' mapa-cego' : ''}`} style={{
             display: 'grid', gridTemplateColumns: `repeat(${MAP_SIZE}, ${tamanhoCelula}px)`, gap: 1,
             overflow: 'auto', maxHeight: '60vh', background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
-            backgroundImage: urlSeguraParaCss(urlDoFundoDaCena(cenaAtual)), 
+            backgroundImage: cego ? 'none' : urlSeguraParaCss(urlDoFundoDaCena(cenaAtual)), 
             backgroundSize: fundoGerado ? `${ladoGrade}px ${ladoGrade}px` : '100% 100%',
             backgroundRepeat: 'no-repeat',
             backgroundPosition: fundoGerado ? '5px 5px' : 'center',
@@ -164,7 +185,7 @@ export function MapaVisao() {
                     display: 'flex', alignItems: 'flex-start', justifyContent: 'center'
                 }}>
                     <span style={{ background: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '0.7em', padding: '2px 8px', borderRadius: '0 0 8px 8px', borderBottom: `1px solid rgba(${z.rgb}, 0.8)`, borderLeft: `1px solid rgba(${z.rgb}, 0.8)`, borderRight: `1px solid rgba(${z.rgb}, 0.8)`, fontWeight: 'bold' }}>
-                        {z.nome}
+                        {naoDistingue ? '?' : z.nome}
                     </span>
                 </div>
             ))}
@@ -178,6 +199,11 @@ export function MapaVisao() {
                     <div key={key} className={`map-cell${movimentoPendente && movimentoPendente.x === cell.x && movimentoPendente.y === cell.y ? ' map-cell--pendente' : ''}`} data-x={cell.x} data-y={cell.y} onClick={() => pedirMovimento(cell.x, cell.y)} style={{ width: tamanhoCelula, height: tamanhoCelula, border: '1px solid rgba(255,255,255,0.1)', position: 'relative', cursor: 'pointer' }}>
                         
                         {visivelTokens.map((tk) => {
+                            // 🕶️ Vulto: há alguém ali, sem rosto, nome, cor ou altura.
+                            if (naoDistingue && tk.nome !== meuNome) {
+                                const mirado = alvoSelecionado === idAlvoPersonagem(tk.nome);
+                                return <div key={tk.nome} className={`player-token token-vulto${mirado ? ' token-alvo' : ''}`} title={mirado ? 'Um vulto (alvo) — clique para soltar' : 'Um vulto — clique para mirar'} style={{ width: tamanhoCelula - 4, height: tamanhoCelula - 4 }} onClick={(e) => { e.stopPropagation(); mirarVulto(tk.nome); }}>?</div>;
+                            }
                             const info = getAvatarInfo(tk.ficha);
                             const isMe = tk.nome === meuNome;
                             const isOculto = cenario?.tokensOcultos?.includes(tk.nome);

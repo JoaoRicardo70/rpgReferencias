@@ -5,6 +5,7 @@ import { enviarParaFeed } from '../../services/firebase-sync';
 import { getAcoesExibicao, alternarAcao } from '../../core/acoes';
 import { ajusteEmAndamento, confirmarAjustePoder, cancelarAjustePoder } from '../../core/ajustePoderReacao';
 import { getPoderParaDisputa, calcularDisputaPoder, classificarEfetividade, formatarFatorDisputa, formatarPoderDisputa } from '../../core/disputaPoder';
+import { mascararNomesAgora } from '../shared/useCegueira';
 
 const ROTULO_EFETIVIDADE = { nula: 'o golpe não surtiria efeito', reduzida: 'o dano seria reduzido', normal: 'o dano seria o normal', alta: 'o dano seria maior' };
 
@@ -56,7 +57,7 @@ export default function AjustePoderBarra({ ficha, updateFicha, salvar, nomeFeed 
 
     return createPortal(
         <div className="ajuste-poder-barra" role="region" aria-label="Ajustar Poder Calculado">
-            <div className="ajuste-poder-titulo">⚡ Ajustando o Poder — {ajuste.atacante} te acertou</div>
+            <div className="ajuste-poder-titulo">⚡ Ajustando o Poder — {mascararNomesAgora(ajuste.atacante)} te acertou</div>
             <div className="ajuste-poder-linha">
                 <span>Poder Calculado agora:</span>
                 <strong className="ajuste-poder-valor">{formatarPoderDisputa(poderAgora)}</strong>

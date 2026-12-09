@@ -4,6 +4,7 @@ import useStore from '../../stores/useStore';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { DEFESAS, mesmoNome } from '../../core/escolhaDefesa';
 import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa } from '../../services/escolhaDefesa';
+import { useNomeNaTela } from '../shared/useCegueira';
 
 // 🛡️ Quem é atacado escolhe aqui Esquiva ou Bloqueio, SEM ver o Acerto (core/escolhaDefesa.js). O Mestre escolhe pelos NPCs e pode
 // resolver por um jogador; o atacante vê o que está esperando (e é o aparelho dele que publica o resultado).
@@ -21,6 +22,7 @@ function Opcoes({ alvo, aoEscolher }) {
 }
 
 export default function DefesaEscolhaBarra() {
+    const nomeNaTela = useNomeNaTela();
     const feed = useStore(s => s.feedCombate);
     const meuNome = useStore(s => s.meuNome);
     const isMestre = useStore(s => s.isMestre);
@@ -59,14 +61,14 @@ export default function DefesaEscolhaBarra() {
             <div key={pedido.id} className="defesa-escolha-cartao">
                 {minhas.map(alvo => (
                     <div key={alvo}>
-                        <div className="defesa-escolha-titulo">{pedido.atacante} atacou {mesmoNome(alvo, meuNome) ? 'você' : alvo}. Como {mesmoNome(alvo, meuNome) ? 'você se defende' : 'se defende'}?</div>
+                        <div className="defesa-escolha-titulo">{nomeNaTela(pedido.atacante)} atacou {mesmoNome(alvo, meuNome) ? 'você' : nomeNaTela(alvo)}. Como {mesmoNome(alvo, meuNome) ? 'você se defende' : 'se defende'}?</div>
                         <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, !mesmoNome(alvo, meuNome))} />
                     </div>
                 ))}
                 {acompanho && dosOutros.map(alvo => (
                     <div key={alvo}>
                         <div className="defesa-escolha-linha">
-                            <span>⏳ Ataque de {pedido.atacante}: aguardando a defesa de <strong>{alvo}</strong></span>
+                            <span>⏳ Ataque de {nomeNaTela(pedido.atacante)}: aguardando a defesa de <strong>{nomeNaTela(alvo)}</strong></span>
                             {isMestre && <button type="button" className="btn-neon btn-small" onClick={() => setResolvendoPor(resolvendoPor === `${pedido.id}|${alvo}` ? '' : `${pedido.id}|${alvo}`)}>Resolver por {alvo}</button>}
                         </div>
                         {isMestre && resolvendoPor === `${pedido.id}|${alvo}` && <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, true)} />}
@@ -74,7 +76,7 @@ export default function DefesaEscolhaBarra() {
                 ))}
                 {(souAtacanteAqui || isMestre) && (
                     <div className="defesa-escolha-linha">
-                        <span>{faltam.length === 0 ? `⏳ Ataque de ${pedido.atacante}: escolhas feitas, aguardando o aparelho de quem atacou publicar o resultado.` : ''}</span>
+                        <span>{faltam.length === 0 ? `⏳ Ataque de ${nomeNaTela(pedido.atacante)}: escolhas feitas, aguardando o aparelho de quem atacou publicar o resultado.` : ''}</span>
                         <button type="button" className="btn-neon btn-small" onClick={() => cancelarPedido(pedido.id, { nome: meuNome })}>{souAtacanteAqui ? 'Cancelar ataque' : 'Descartar ataque'}</button>
                     </div>
                 )}
