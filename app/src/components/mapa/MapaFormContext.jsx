@@ -30,6 +30,7 @@ import { normalizarFundo } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
 import { aplicarVisaoEnganada } from '../../core/ilusoes';
 import useCegueira from '../shared/useCegueira';
+import { posicionarEfeitoPorClique } from '../../services/ilusoes';
 import { getPoderParaDisputa, getPoderDoAlvo, getPoderDeEntidade, calcularDisputaPoder, aplicarDisputaAoDano, descreverDisputa, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { aplicarRegeneracaoDeTurno, descansarCompleto, VITAIS_REGENERAVEIS, FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto, getTetoExibidoComFator } from '../../core/vitals';
 import { calcularGanhoFadigaDinamico } from '../../core/fadiga';
@@ -970,12 +971,19 @@ export function MapaFormProvider({ children }) {
     // ninguém.
     const [movimentoPendente, setMovimentoPendente] = useState(null);
     const pedirMovimento = useCallback((x, y) => {
+        // 📍 O Mestre escolhendo a casa de um efeito de ilusão: o clique vale como escolha, não como movimento.
+        const escolha = useStore.getState().escolhendoCasa;
+        if (escolha && isMestre) {
+            useStore.getState().setEscolhendoCasa(null);
+            posicionarEfeitoPorClique(escolha, x, y, cenaRenderId);
+            return;
+        }
         const fichaMov = atorAtivo ? atorAtivo.ficha : minhaFicha;
         const pos = fichaMov?.posicoes?.[cenaRenderId] || ((fichaMov?.posicao && (fichaMov.posicao.cenaId || 'default') === cenaRenderId) ? fichaMov.posicao : null);
         // Mesma casa e mesma altitude: nada a confirmar (mudar só a altitude Z continua valendo como movimento).
         if (pos && pos.x === x && pos.y === y && (pos.z || 0) === (parseInt(altitudeInput) || 0)) { setMovimentoPendente(null); return; }
         setMovimentoPendente({ x, y });
-    }, [atorAtivo, minhaFicha, cenaRenderId, handleCellClick, altitudeInput]);
+    }, [atorAtivo, minhaFicha, cenaRenderId, handleCellClick, altitudeInput, isMestre]);
     const confirmarMovimento = useCallback(() => {
         if (movimentoPendente) handleCellClick(movimentoPendente.x, movimentoPendente.y);
         setMovimentoPendente(null);

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { getIdentificacoes, montarTextoIdentificacao } from '../../core/identificacao';
+import { mascararNomesAgora } from '../shared/useCegueira';
 
 // 🔍 Quando um ataque NOVO (Dano no feed) tem VOCÊ como alvo e você tem uma técnica com o efeito "identificar tipo do ataque"
 // e/ou "identificar energia" (core/identificacao.js), avisa na tela o que você percebeu. Só olha entradas novas (com `ts` de depois
@@ -33,7 +34,7 @@ export default function IdentificacaoAtaque() {
             if (!sou(f.alvoNome, eu) && !alvos.some(a => sou(a, eu))) continue;
 
             const texto = montarTextoIdentificacao(f.nome, f.tipoAtaque, f.energiasUsadas, getIdentificacoes(minhaFicha));
-            if (texto) adicionarAviso(texto, 'info');
+            if (texto) adicionarAviso(mascararNomesAgora(texto), 'info');
         }
     }, [feed, meuNome, minhaFicha, adicionarAviso]);
 

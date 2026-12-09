@@ -40,7 +40,9 @@ import BarrasVida from '../shared/BarrasVida';
 import { formatarPoderCosmico } from '../../core/utils';
 import { categoriaDoPoderFicha } from '../../core/categoriasPoder';
 import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
-import { useNomeNaTela, mascararNomesAgora } from '../shared/useCegueira';
+import { useNomeNaTela, useNomesEscondidos, mascararNomesAgora } from '../shared/useCegueira';
+import { ehNomeFantasma, ilusaoDoFantasma } from '../../core/ilusoes';
+import { anunciarGolpeNoClone } from '../../services/ilusoes';
 import { ehNpc, getTipoPersonagem, rotuloTipoPersonagem } from '../../core/tipoPersonagem';
 import { NIVEIS_ROLAGEM, indiceFaceDoDado, textoDaFace } from '../../core/rolagemDado';
 import useBotaoArrastavel from '../../hooks/useBotaoArrastavel';
@@ -358,6 +360,7 @@ const DADO_FECHADO = { ativo: false, numero: 20, finalResult: null, cor: '#00ffc
 
 export function MapaDadoAnimado() {
     const nomeNaTela = useNomeNaTela();
+    const escondidosDoDado = useNomesEscondidos();
     const ctx = useMapaForm();
     const { dadoAnim, abaAtiva, setDadoAnim } = ctx || {};
 
@@ -383,6 +386,8 @@ export function MapaDadoAnimado() {
     const isAbaMapa = String(abaAtiva || '').toLowerCase().includes('map');
 
     if (!ctx || !dadoAnim?.ativo || (!mapaVisivel && !isAbaMapa && !dadoAnim.forcar)) return null;
+    // 🌀 Quem uma ilusão escondeu de mim não rola dados na minha tela (nem como "alguém").
+    if (dadoAnim.quemRolou && escondidosDoDado.includes(dadoAnim.quemRolou)) return null;
 
     const fisica = !!dadoAnim.fisica;
     const isLanded = fisica ? !!dadoAnim.pousou : dadoAnim.finalResult != null;
@@ -531,6 +536,8 @@ export function MapaIniciativaTracker() {
     } = ctx || {};
     // 🕶️ Cego sem distinguir (core/percepcaoCega.js): a barra só mostra o próprio personagem.
     const naoDistingue = cegueira !== null && cegueira < 2;
+    const escondidos = useNomesEscondidos();
+    const vezOculta = !!jogadorDaVez && ((naoDistingue && jogadorDaVez.nome !== meuNome) || escondidos.includes(jogadorDaVez.nome));
 
     const todasEntidades = useMemo(() => {
         // Jogador pode ter a posição no sistema novo (posicoes[cenaId]) ou no antigo (posicao.cenaId) —
@@ -634,9 +641,9 @@ export function MapaIniciativaTracker() {
                 </div>
             )}
 
-            {jogadorDaVez && naoDistingue && jogadorDaVez.nome !== meuNome && <p className="mapa-cego-nota">⏳ Alguém está agindo.</p>}
+            {vezOculta && <p className="mapa-cego-nota">⏳ Alguém está agindo.</p>}
 
-            {jogadorDaVez && (!naoDistingue || jogadorDaVez.nome === meuNome) && (
+            {jogadorDaVez && !vezOculta && (
                 <div style={{ marginTop: 15, display: 'flex', gap: 15, alignItems: 'center' }}>
                     <div style={{ width: 60, height: 60, borderRadius: '50%', border: '3px solid #00ffcc', backgroundImage: urlSeguraParaCss(infoDaVez?.img) || 'none', backgroundSize: 'cover', backgroundPosition: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5em', fontWeight: 'bold', color: '#fff' }}>{(!infoDaVez || !infoDaVez.img) && jogadorDaVez.nome.charAt(0)}</div>
                     <div>
@@ -1529,7 +1536,9 @@ export function MapaHologramaAcao() {
     const setLivroEntidadeMapa = useStore(s => s.setLivroEntidadeMapa);
     const setAtorCombate = useStore(s => s.setAtorCombate);
     const atorCombateAtual = useStore(s => s.atorCombate);
+    const miradoFantasma = useStore(s => s.miradoFantasma);
     const nomeNaTela = useNomeNaTela();
+    const escondidosPorIlusao = useNomesEscondidos();
     if (!ctx) return null;
     const { ordemIniciativa, feedCombate, feedIndexTurnoAtual, jogadorDaVez, jogadores, overridesCompendio, getAvatarInfo, fmt, meuNome, minhaFicha, isMestre, inspecao, limparInspecao, removerTokenDoMapa, feedDescartados = 0, cegueira = null } = ctx;
 
@@ -1546,14 +1555,24 @@ export function MapaHologramaAcao() {
     const atorValorInspecao = inspecionando ? atorValorDoToken(inspecao, jogadores) : null;
     const atorInspecaoAtivo = !!(atorValorInspecao && atorCombateAtual && atorValorInspecao === `n:${atorCombateAtual.nome}`);
     // 🛡️ Regra de PvP: jogador só mira outro jogador durante um combate (core/alvoCombate.js).
+    // 🌀 A figura falsa segue as regras do personagem que ela imita (a cópia dele não tem iniciativa): o botão não pode se comportar diferente.
+    let fichaParaMirar = inspecionando ? inspecao.ficha : null;
+    if (inspecionando && ehNomeFantasma(inspecao.id)) {
+        const st = useStore.getState();
+        const achada = ilusaoDoFantasma(st.cenario && st.cenario.ilusoes, meuNome, st.personagens, inspecao.id);
+        const molde = achada && achada.efeito.imitar && st.personagens && st.personagens[achada.efeito.imitar];
+        if (molde) fichaParaMirar = molde;
+    }
     const bloqueioMirar = inspecionando
-        ? motivoBloqueioAlvo({ fichaAtor: minhaFicha, atorEhMestre: isMestre, alvo: { isPersonagem: true, tipoPersonagem: getTipoPersonagem(inspecao.ficha), ficha: inspecao.ficha } })
+        ? motivoBloqueioAlvo({ fichaAtor: minhaFicha, atorEhMestre: isMestre, alvo: { isPersonagem: true, tipoPersonagem: getTipoPersonagem(fichaParaMirar), ficha: fichaParaMirar } })
         : null;
     // 🕶️ Sem distinguir, a moldura não mostra ações (nem avisos) de outros: eles trazem nomes.
     const semDistinguir = cegueira !== null && cegueira < 2;
     const acaoVista = inspecionando ? null : (emCombate ? acaoNovaNoTurno : acaoGeralForaDeCombate);
     // As minhas próprias linhas podem citar outros (ex.: Deflexão): o nome sai do texto.
-    const acaoExibir = !semDistinguir || !acaoVista ? acaoVista
+    // 🌀 Golpe de quem uma ilusão escondeu de mim também não aparece.
+    const acaoExibir = acaoVista && escondidosPorIlusao.includes(acaoVista.nome) ? null
+        : !semDistinguir || !acaoVista ? acaoVista
         : acaoVista.nome !== meuNome ? null
             : { ...acaoVista, ...(acaoVista.texto ? { texto: mascararNomesAgora(acaoVista.texto) } : {}), ...(acaoVista.alvoNome ? { alvoNome: mascararNomesAgora(acaoVista.alvoNome) } : {}) };
     // 🙈 Ocultar/Revelar o token (personagem ou entidade) no Mapa: a invisibilidade é por id/nome em cenario.tokensOcultos.
@@ -1572,8 +1591,8 @@ export function MapaHologramaAcao() {
     let nomeBase = inspecionando ? inspecao.nome : (jogadorDaVez ? jogadorDaVez.nome : (acaoExibir ? acaoExibir.nome : ''));
     let fichaBase = inspecionando ? inspecao.ficha : (jogadorDaVez ? jogadorDaVez.ficha : (acaoExibir ? jogadores[acaoExibir.nome] : null));
     // 🕶️ Cego sem distinguir (core/percepcaoCega.js): a moldura não mostra rosto nem condição de outro personagem.
-    if (semDistinguir && nomeBase !== meuNome) {
-        return <div className="mapa-cego-moldura">🕶️ Você não consegue ver quem está agindo.</div>;
+    if ((semDistinguir && nomeBase !== meuNome) || escondidosPorIlusao.includes(nomeBase)) {
+        return <div className="mapa-cego-moldura">{semDistinguir ? '🕶️ Você não consegue ver quem está agindo.' : '❔ Alguém está agindo.'}</div>;
     }
     let infoBase = getAvatarInfo(fichaBase);
     const idBase = inspecionando ? inspecao.id : (jogadorDaVez ? jogadorDaVez.id : nomeBase);
@@ -1745,11 +1764,23 @@ export function MapaHologramaAcao() {
                     </button>
                 )}
                 {/* 🎯 Mirar neste personagem: vira o alvo dos seus ataques (acerto + dano na ficha dele), */}
-                {inspecionando && inspecao.id !== meuNome && (
-                    <button type="button" className="moldura-alvo-token" disabled={!!bloqueioMirar && alvoSelecionado !== idAlvoPersonagem(inspecao.id)} onClick={() => setAlvoSelecionado(alvoSelecionado === idAlvoPersonagem(inspecao.id) ? null : idAlvoPersonagem(inspecao.id))} title={bloqueioMirar || `Escolher este ${inspecao.ficha ? rotuloTipoPersonagem(inspecao.ficha) : 'personagem'} como alvo dos seus ataques`}>
-                        {alvoSelecionado === idAlvoPersonagem(inspecao.id) ? '🎯 Alvo (soltar)' : '🎯 Mirar'}
-                    </button>
-                )}
+                {/* 🌀 Figura falsa (ilusão): o botão é IDÊNTICO ao dos outros (não pode denunciar a ilusão); o Mestre é avisado e resolve. */}
+                {inspecionando && inspecao.id !== meuNome && (() => {
+                    const falsa = ehNomeFantasma(inspecao.id);
+                    const mirado = falsa ? miradoFantasma === inspecao.id : alvoSelecionado === idAlvoPersonagem(inspecao.id);
+                    const aoMirar = () => {
+                        if (!falsa) { setAlvoSelecionado(mirado ? null : idAlvoPersonagem(inspecao.id)); return; }
+                        const st = useStore.getState();
+                        if (st.setMiradoFantasma) st.setMiradoFantasma(mirado ? null : inspecao.id);
+                        if (!mirado) { setAlvoSelecionado(null); anunciarGolpeNoClone({ atacante: meuNome, idFantasma: inspecao.id }); }
+                    };
+                    // 🌀 A figura falsa tem o MESMO botão, rótulo e bloqueios dos reais (não pode denunciar a ilusão); só o aviso ao Mestre muda.
+                    return (
+                        <button type="button" className="moldura-alvo-token" disabled={!!bloqueioMirar && !mirado} onClick={aoMirar} title={bloqueioMirar || `Escolher este ${inspecao.ficha ? rotuloTipoPersonagem(inspecao.ficha) : 'personagem'} como alvo dos seus ataques`}>
+                            {mirado ? '🎯 Alvo (soltar)' : '🎯 Mirar'}
+                        </button>
+                    );
+                })()}
                 {/* 🌀 Entropia da Entidade ligada em quem foi clicado (token da Gaveta usa a ficha de origem) */}
                 {inspecionando && <EntropiaSelo compacto isMestre={isMestre} ficha={nomeFichaInspecao && jogadores ? jogadores[nomeFichaInspecao] : null} />}
                 {/* 📖 Acesso rápido do Mestre: abre a ficha de quem foi clicado e passa a atuar como ele, sem sair do Mapa */}

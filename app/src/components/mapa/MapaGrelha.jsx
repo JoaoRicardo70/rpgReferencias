@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect } from 'react';
 import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
@@ -110,6 +110,14 @@ export function MapaControlesSuperiores() {
 export function MapaVisao() {
     const ctx = useMapaForm();
     const setAlvoSelecionado = useStore(s => s.setAlvoSelecionado);
+    const escolhendoCasa = useStore(s => s.escolhendoCasa);
+    const miradoFantasma = useStore(s => s.miradoFantasma);
+    const setEscolhendoCasa = useStore(s => s.setEscolhendoCasa);
+    const ehMestreAgora = useStore(s => s.isMestre);
+    // A escolha de casa não pode ficar "armada" depois de sair do Mapa ou de deixar de ser Mestre.
+    const limparEscolha = () => { if (typeof setEscolhendoCasa === 'function') setEscolhendoCasa(null); };
+    useEffect(() => limparEscolha, []); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { if (!ehMestreAgora) limparEscolha(); }, [ehMestreAgora]); // eslint-disable-line react-hooks/exhaustive-deps
     if (!ctx) return FALLBACK;
     const {
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
@@ -131,6 +139,12 @@ export function MapaVisao() {
 
     // 🕶️ Cego: sem perceber nada não há zonas; com vultos elas aparecem sem nome.
     const zonasCena = cegueira === 0 ? [] : (cenario?.zonas || []).filter(z => (z.cenaId || 'default') === cenaRenderId);
+    const avisoEscolha = isMestre && escolhendoCasa ? (
+        <div className="mapa-escolher-casa" role="status">
+            📍 Clique numa casa para posicionar o efeito da ilusão.
+            <button type="button" className="btn-neon btn-red" onClick={limparEscolha}>Cancelar</button>
+        </div>
+    ) : null;
     const avisoCego = cego ? <div className="mapa-cego-aviso" role="status">{textoDaPercepcao(cegueira)}</div> : null;
 
     const barraConfirmacao = movimentoPendente ? (
@@ -144,6 +158,7 @@ export function MapaVisao() {
     if (modo3D) {
         return (
             <>
+            {avisoEscolha}
             {avisoCego}
             {barraConfirmacao}
             <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
@@ -159,6 +174,7 @@ export function MapaVisao() {
     const ladoGrade = MAP_SIZE * tamanhoCelula + (MAP_SIZE - 1);
     return (
         <>
+        {avisoEscolha}
         {avisoCego}
         {barraConfirmacao}
         <div id="combat-grid" className={`fade-in${cego ? ' mapa-cego' : ''}`} style={{
@@ -234,12 +250,14 @@ export function MapaVisao() {
                             return (
                                 <div
                                     key={tk.nome}
-                                    className={`player-token${isMe ? ' my-token' : ''}${inspecao && inspecao.id === tk.nome ? ' token-inspecionado' : ''}${alvoSelecionado === `pj:${tk.nome}` ? ' token-alvo' : ''}`}
+                                    className={`player-token${isMe ? ' my-token' : ''}${inspecao && inspecao.id === tk.nome ? ' token-inspecionado' : ''}${alvoSelecionado === `pj:${tk.nome}` || miradoFantasma === tk.nome ? ' token-alvo' : ''}`}
                                     title={`${tk.nome} | Altura: ${altitude}m — clique para ver o resumo`}
                                     style={style}
                                     onClick={(e) => {
                                         // Clicar num token SEMPRE abre a moldura dele (não move ninguém): pra mover, clique na casa.
                                         e.stopPropagation();
+                                        // 📍 Escolhendo a casa de um efeito de ilusão: o clique vale para a casa, mesmo com token em cima.
+                                        if (isMestre && escolhendoCasa) { pedirMovimento(cell.x, cell.y); return; }
                                         inspecionar('jogador', tk.nome);
                                     }}
                                 >

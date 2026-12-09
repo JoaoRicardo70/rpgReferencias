@@ -2,11 +2,13 @@ import React from 'react';
 import { useDefesaForm, ATACANTE_AUTO, ATACANTE_NENHUM } from './DefesaFormContext';
 import DisputaPoderResumo from './DisputaPoderResumo';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
+import { useNomeNaTela } from '../shared/useCegueira';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Defesa provider não encontrado</div>;
 
 export function DefesaSofrerDanoBox() {
     const ctx = useDefesaForm();
+    const nomeNaTela = useNomeNaTela();
     if (!ctx) return FALLBACK;
 
     const { elementoInc, setElementoInc, danoRecebidoInc, setDanoRecebidoInc, sofrerDanoBruto, elementosDinamicos, atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, danoVerdadeiro, setDanoVerdadeiro, tiposDanoInc, setTiposDanoInc, reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis } = ctx;
@@ -20,13 +22,13 @@ export function DefesaSofrerDanoBox() {
             <div className="disputa-atacante">
                 <label htmlFor="defesa-atacante">Quem atacou?</label>
                 <select id="defesa-atacante" className="input-neon" value={atacanteInc} onChange={e => setAtacanteInc(e.target.value)}>
-                    <option value={ATACANTE_AUTO}>{ultimoGolpeRecebido ? `Último ataque: ${ultimoGolpeRecebido.nome}` : 'Último ataque (nenhum no feed)'}</option>
-                    {opcoesAtacante.map(o => <option key={o.valor} value={o.valor}>🧑 {o.nome}</option>)}
+                    <option value={ATACANTE_AUTO}>{ultimoGolpeRecebido ? `Último ataque: ${nomeNaTela(ultimoGolpeRecebido.nome)}` : 'Último ataque (nenhum no feed)'}</option>
+                    {opcoesAtacante.map(o => <option key={o.valor} value={o.valor}>🧑 {nomeNaTela(o.nome)}</option>)}
                     <option value={ATACANTE_NENHUM}>Sem Disputa de Poder (x1)</option>
                 </select>
             </div>
             {disputaDefesa.disputa && (
-                <DisputaPoderResumo disputa={disputaDefesa.disputa} nomeAtacante={disputaDefesa.nomeAtacante} nomeDefensor="Você" />
+                <DisputaPoderResumo disputa={disputaDefesa.disputa} nomeAtacante={nomeNaTela(disputaDefesa.nomeAtacante)} nomeDefensor="Você" />
             )}
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '15px' }}>

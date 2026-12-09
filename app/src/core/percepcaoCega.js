@@ -39,12 +39,12 @@ export function percepcaoDoCego(ficha, nome = '', ajusteMestre = '') {
 }
 
 // Sem distinguir quem é quem, os nomes dos outros viram "vulto" nos textos que aparecem na tela do cego.
-export function ocultarNomes(texto, nomes, meuNome = '') {
+export function ocultarNomes(texto, nomes, meuNome = '', rotulo = 'vulto') {
     let saida = String(texto ?? '');
     const outros = [...(nomes || [])].filter(n => n && n !== meuNome).sort((a, b) => b.length - a.length);
     outros.forEach((n) => {
         const seguro = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        saida = saida.replace(new RegExp(`(?<![\\p{L}\\p{N}])${seguro}(?![\\p{L}\\p{N}])`, 'giu'), 'vulto');
+        saida = saida.replace(new RegExp(`(?<![\\p{L}\\p{N}])${seguro}(?![\\p{L}\\p{N}])`, 'giu'), rotulo);
     });
     return saida;
 }

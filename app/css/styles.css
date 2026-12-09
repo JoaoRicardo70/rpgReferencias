@@ -4138,6 +4138,7 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .ilusao-sentidos { position: fixed; bottom: 70px; left: 14px; z-index: 10001; display: flex; flex-direction: column; gap: 6px; max-width: min(88vw, 380px); }
 .ilusao-sentido { display: flex; gap: 8px; align-items: flex-start; background: rgba(0, 0, 0, 0.82); border: 1px solid #555; color: #eee; border-radius: 10px; padding: 7px 12px; font-size: 0.85em; }
 .ilusao-sentido-fechar { background: none; border: none; color: #aaa; cursor: pointer; }
+.mapa-escolher-casa { display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(0, 40, 60, 0.9); border: 1px solid #00ffcc; color: #00ffcc; border-radius: 8px; padding: 6px 12px; margin-bottom: 6px; font-size: 0.9em; }
 .mapa-cego { background-color: #000 !important; }
 .mapa-cego .map-cell { border-color: rgba(255, 255, 255, 0.04) !important; }
 .mapa-cego .player-token { filter: grayscale(0.8) brightness(0.6); }

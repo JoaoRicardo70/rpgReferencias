@@ -409,3 +409,37 @@ export function aplicarFeedEnganado(entradas, { ilusoes, meuNome, cenaId, person
     });
     return saida;
 }
+
+// ==========================================
+// 🎭 ETAPA 4 — imersão: o golpe real não pode denunciar a ilusão, e o clone pode ser "atacado"
+// ==========================================
+// Quem foi escondido (`esconder`) do Mapa de `meuNome` por uma ilusão que o engana. Sem `cenaId`, vale para todas as cenas.
+export function nomesEscondidosPara(ilusoes, meuNome, personagens, cenaId) {
+    if (!ilusoes || !meuNome) return [];
+    const cena = cenaId === undefined ? null : String(cenaId || 'default');
+    const nomes = new Set();
+    ilusoesQueEnganam(ilusoes, meuNome, personagens).forEach(il => listarEfeitosMapa(il).forEach((e) => {
+        if (e.tipo === 'esconder' && e.quem && e.quem !== meuNome && (cena === null || String(e.cena || 'default') === cena)) nomes.add(e.quem);
+    }));
+    return [...nomes].sort();
+}
+
+// A figura falsa (id = nome + marca invisível) que engana `meuNome`: { ilusao, efeito } ou null.
+export function ilusaoDoFantasma(ilusoes, meuNome, personagens, idFantasma) {
+    if (!ilusoes || !meuNome || !ehNomeFantasma(idFantasma)) return null;
+    for (const il of ilusoesQueEnganam(ilusoes, meuNome, personagens)) {
+        const efeito = listarEfeitosMapa(il).find(e => e.tipo === 'fantasma' && `${e.nome}${MARCA_FANTASMA}` === idFantasma);
+        if (efeito) return { ilusao: il, efeito };
+    }
+    return null;
+}
+
+// Aviso privado do Mestre quando um enganado ataca uma figura falsa. `golpes` = { acerto, dano } do que ele rolou há pouco (opcional).
+export function textoGolpeNoClone({ atacante, clone, usuario, golpes }) {
+    const partes = [`🌀⚔️ ${atacante} tomou como alvo (ou atacou) a figura falsa "${clone}"${usuario ? ` (ilusão de ${usuario})` : ''}.`];
+    const numero = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
+    if (golpes && Number.isFinite(numero(golpes.acerto))) partes.push(`Acerto: ${Math.floor(numero(golpes.acerto))}`);
+    if (golpes && Number.isFinite(numero(golpes.dano))) partes.push(`Dano rolado: ${Math.floor(numero(golpes.dano))}`);
+    partes.push('Resolva: o clone não se desfaz sozinho (remova-o em Mestre > Combate > Ilusões, se quiser).');
+    return partes.join(' · ');
+}

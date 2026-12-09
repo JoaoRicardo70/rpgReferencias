@@ -35,6 +35,17 @@ function EnganosIlusao({ il, nomes, cenaId }) {
     const mensagens = listarMensagensIlusao(il);
     const alvosNomes = il.alvos.map(a => a.nome);
 
+    // 📍 Em vez de digitar X/Y: monta o efeito aqui e o Mestre clica a casa no Mapa (o efeito é gravado no clique).
+    const escolherNoMapa = () => {
+        const rascunho = { tipo, quem, nome, imitar };
+        const teste = criarEfeitoMapa({ ...rascunho, x: 0, y: 0, cena: cenaId });
+        if (tipo === 'esconder' || !teste) { adicionarAviso?.('Preencha o tipo e os campos do efeito (quem ou nome) antes de escolher a casa no Mapa.', 'alerta'); return; }
+        if (alvosNomes.includes(teste.quem)) { adicionarAviso?.('Quem está enganado não pode ser deslocado no próprio Mapa.', 'alerta'); return; }
+        const st = useStore.getState();
+        st.setEscolhendoCasa({ ilusaoId: il.id, rascunho });
+        st.setAbaAtiva('aba-mapa');
+    };
+
     const addEfeito = async () => {
         const ef = criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, cena: cenaId });
         if (!ef) { adicionarAviso?.('Preencha os campos do efeito (quem, nome e a casa X/Y, conforme o tipo).', 'alerta'); return; }
@@ -86,6 +97,7 @@ function EnganosIlusao({ il, nomes, cenaId }) {
                         <input className="input-neon" type="number" min="0" max="999" aria-label="Casa Y" placeholder="Y" value={y} onChange={e => setY(e.target.value)} />
                     </>
                 )}
+                {tipo !== 'esconder' && <button type="button" className="btn-neon" onClick={escolherNoMapa} title="Abre o Mapa: clique na casa onde o efeito deve ficar">📍 Escolher no Mapa</button>}
                 <button type="button" className="btn-neon" onClick={addEfeito}>+ Efeito no Mapa</button>
             </div>
             {mensagens.map(m => (
