@@ -3,8 +3,8 @@ import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
 import MapaMundi from './MapaMundi';
+import MapaViewport from './MapaViewport';
 import { urlDoFundoDaCena } from './cenarioCanvas';
-import { fundoGeradoDaCena } from '../../core/cenariosGerados';
 import { MapaSessaoRP } from './MapaVoz';
 import useStore from '../../stores/useStore';
 import { getTipoPersonagem } from '../../core/tipoPersonagem';
@@ -44,7 +44,7 @@ export function MapaControlesSuperiores() {
     if (!ctx) return FALLBACK;
     
     const {
-        modo3D, setModo3D, alterarZoom, tamanhoCelula, isMestre, souCriador,
+        modo3D, setModo3D, isMestre, souCriador,
         cenaVisualizadaId, cenaAtivaIdGlobal, cenaAtual,
         altitudeInput, setAltitudeInput, cenario, ativarCena, estouNoMapa, removerTokenDoMapa, meuNome, nomeMovimento, alvoSelecionado, minhaFicha
     } = ctx;
@@ -53,20 +53,15 @@ export function MapaControlesSuperiores() {
     // O Mestre com uma Entidade selecionada move a Entidade ao clicar numa casa: a dica/botão do próprio personagem não se aplica.
     
     return (
-        <div style={{ display: 'flex', gap: 15, marginBottom: 10, alignItems: 'center', background: 'rgba(0,0,0,0.6)', padding: '6px 12px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)', fontSize: '0.85em', flexWrap: 'wrap', position: 'relative', zIndex: 100 }}>
-            <div style={{ display: 'flex', gap: 5, alignItems: 'center', opacity: modo3D ? 0.3 : 1 }}>
-                <button className="btn-neon" onClick={() => alterarZoom(-1)} style={{ padding: '2px 8px', margin: 0 }} disabled={modo3D}>-</button>
-                <span style={{ color: '#aaa', minWidth: '80px', textAlign: 'center' }}>Zoom: {tamanhoCelula}px</span>
-                <button className="btn-neon" onClick={() => alterarZoom(1)} style={{ padding: '2px 8px', margin: 0 }} disabled={modo3D}>+</button>
-            </div>
-            
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', borderLeft: '1px solid #444', paddingLeft: 15 }}>
+        <div className="mapa-barra">
+            <div className="mapa-barra-grupo">
                 <span style={{ color: isMestre && cenaVisualizadaId && cenaVisualizadaId !== cenaAtivaIdGlobal ? '#0088ff' : '#ffcc00', fontWeight: 'bold' }}>
                     {isMestre && cenaVisualizadaId && cenaVisualizadaId !== cenaAtivaIdGlobal ? '👁️ Previsão:' : 'Cena:'}
                 </span>
                 
                 {isMestre ? (
                     <select 
+                        title="Para criar cenas novas, abra a aba 🎬 Cenas acima"
                         className="input-neon" 
                         value={cenaAtivaIdGlobal} 
                         onChange={(e) => ativarCena(e.target.value)}
@@ -81,15 +76,9 @@ export function MapaControlesSuperiores() {
                 )}
                 
                 <span style={{color: '#888', fontWeight: 'normal'}}>(1Q = {cenaAtual.escala}{cenaAtual.unidade})</span>
-                
-                {isMestre && (
-                    <span style={{ color: '#00ccff', fontStyle: 'italic', marginLeft: '5px', fontSize: '0.85em' }}>
-                        (Abra a aba 🎬 Cenas acima para criar novas)
-                    </span>
-                )}
             </div>
 
-            <div style={{ display: 'flex', gap: 5, alignItems: 'center', borderLeft: '1px solid #444', paddingLeft: 15, marginLeft: 'auto' }}>
+            <div className="mapa-barra-grupo mapa-barra-fim">
                 <span style={{ color: '#00ccff', fontWeight: 'bold' }}>Z:</span>
                 <input className="input-neon" type="number" value={altitudeInput} onChange={e => setAltitudeInput(e.target.value)} style={{ width: 50, padding: 2, height: 24, borderColor: '#00ccff', color: '#fff', margin: 0 }} title="Altitude" />
                 <span style={{ color: '#888' }}>m</span>
@@ -123,8 +112,11 @@ export function MapaVisao() {
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
         meuNome, nomeMovimento, corDoJogador, overridesCompendio, cenario, isMestre, inspecionar, inspecao, alvoSelecionado,
-        cegueira = null
+        cegueira = null, setTamanhoCelula
     } = ctx;
+    // Onde está quem eu movo, para o botão "ir até o meu personagem".
+    const casaDeQuemMovo = Object.entries(tokenMap || {}).find(([, lista]) => (lista || []).some(tk => tk.nome === (nomeMovimento || meuNome)));
+    const foco = casaDeQuemMovo ? (([x, y]) => ({ x, y }))(casaDeQuemMovo[0].split(',').map(Number)) : null;
     const cego = cegueira !== null;
     const naoDistingue = cego && cegueira < 2;
     // 🎯 Dá para mirar num vulto (as mesmas regras de quem pode ser alvo); o nome continua escondido (useCegueira.js).
@@ -168,30 +160,29 @@ export function MapaVisao() {
         );
     }
 
-    // 🏞️ Cenário pronto: a imagem é QUADRADA e cobre exatamente as casas (alinhada a elas e rolando junto com a grade). Imagem enviada pelo
-    // Mestre continua esticada na caixa, como sempre foi.
-    const fundoGerado = fundoGeradoDaCena(cenaAtual);
+    // 🏞️ A imagem da cena (pronta ou enviada pelo Mestre) cobre exatamente as casas e rola junto com elas: todos veem o mesmo
+    // alinhamento, em qualquer tamanho de tela.
     const ladoGrade = MAP_SIZE * tamanhoCelula + (MAP_SIZE - 1);
     return (
         <>
         {avisoEscolha}
         {avisoCego}
         {barraConfirmacao}
+        <MapaViewport mapSize={MAP_SIZE} tamanhoCelula={tamanhoCelula} setTamanhoCelula={setTamanhoCelula} foco={foco}>
         <div id="combat-grid" className={`fade-in${cego ? ' mapa-cego' : ''}`} style={{
             display: 'grid', gridTemplateColumns: `repeat(${MAP_SIZE}, ${tamanhoCelula}px)`, gap: 1,
-            overflow: 'auto', maxHeight: '60vh', background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
+            width: ladoGrade + 10, background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
             backgroundImage: cego ? 'none' : urlSeguraParaCss(urlDoFundoDaCena(cenaAtual)), 
-            backgroundSize: fundoGerado ? `${ladoGrade}px ${ladoGrade}px` : '100% 100%',
+            backgroundSize: `${ladoGrade}px ${ladoGrade}px`,
             backgroundRepeat: 'no-repeat',
-            backgroundPosition: fundoGerado ? '5px 5px' : 'center',
-            backgroundAttachment: fundoGerado ? 'local' : 'scroll',
+            backgroundPosition: '5px 5px',
             position: 'relative'
         }}>
             {zonasCena.map(z => (
                 <div key={z.id} style={{
                     position: 'absolute', pointerEvents: 'none', zIndex: 3,
-                    left: (z.x - z.raio) * tamanhoCelula,
-                    top: (z.y - z.raio) * tamanhoCelula,
+                    left: 5 + (z.x - z.raio) * (tamanhoCelula + 1),
+                    top: 5 + (z.y - z.raio) * (tamanhoCelula + 1),
                     width: (z.raio * 2 + 1) * tamanhoCelula + (z.raio * 2), 
                     height: (z.raio * 2 + 1) * tamanhoCelula + (z.raio * 2),
                     background: `rgba(${z.rgb || '255,0,0'}, 0.2)`,
@@ -270,6 +261,7 @@ export function MapaVisao() {
                 );
             })}
         </div>
+        </MapaViewport>
         </>
     );
 }

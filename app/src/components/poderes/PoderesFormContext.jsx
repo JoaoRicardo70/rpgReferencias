@@ -19,7 +19,8 @@ import React, { createContext, useContext, useState, useRef, useMemo, useEffect,
 import useStore from '../../stores/useStore';
 import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
 import { getMaximo } from '../../core/attributes';
-import { uploadImagem, enviarParaFeed } from '../../services/firebase-sync';
+import { enviarParaFeed } from '../../services/firebase-sync';
+import { imagemParaFicha } from '../../services/imagemFicha';
 import { useFichaAtiva, useCallSaveAtivo, useSalvarImediatoAtivo } from '../Ficha Def/FichaAlvoContext';
 import { normalizarPasta, listarCaminhosPastas, renomearCaminhoPasta, migrarChavesPastasAbertas, chavesComPastasMae, chavePastaAberta, NOME_SEM_PASTA } from '../../core/pastas';
 // 🔥 CORREÇÃO: a matemática "segura" que substituiu capturarMaximosAtuais/rescalarVitaisProporcional
@@ -296,20 +297,21 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     }, [efeitosTempPassivos, setEfeitosTempPassivos]);
 
     const handleImageUpload = useCallback(async (e) => {
-        const file = e.target.files[0];
+        const campo = e.target;
+        const file = campo.files[0];
         if (!file) return;
         
         setUploadingImg(true);
         try {
-            const urlPermanente = await uploadImagem(file, `poderes/${meuNome || 'desconhecido'}`);
-            setImagemUrl(urlPermanente);
+            setImagemUrl(await imagemParaFicha(file));
         } catch (err) {
             console.error(err);
-            alert('Erro ao enviar a imagem!');
+            alert(err?.message || 'Erro ao enviar a imagem!');
         } finally {
             setUploadingImg(false);
+            campo.value = ''; // permite anexar o mesmo arquivo de novo
         }
-    }, [meuNome]);
+    }, []);
 
     // Aplica um rascunho completo em TODOS os campos do formulário (vazio = limpa tudo).
     const aplicarRascunho = useCallback((bruto) => {

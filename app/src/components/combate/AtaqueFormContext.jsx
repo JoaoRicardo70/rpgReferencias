@@ -46,6 +46,13 @@ import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { coletarAoAcertar, aplicarAoAcertarNoRascunho, aplicarRoubadoNoRascunho } from '../../core/aoAcertar';
 import { valoresDeEfeitos, menorValorDeEfeitos, montarContextoDeCombate, fontesDoEfeito } from '../../core/efeitosCondicionais';
 import { mascararNomesAgora } from '../shared/useCegueira';
+import { resolverGolpeNoClone } from '../../services/ilusoes';
+
+// 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
+function golpearCloneMirado(dano) {
+    const st = useStore.getState?.();
+    if (st && st.miradoFantasma) resolverGolpeNoClone({ atacante: st.meuNome, idFantasma: st.miradoFantasma, dano });
+}
 
 const AVISO_DEFESA_PENDENTE = '🛡️ Aguardando a escolha de defesa (Esquiva ou Bloqueio) do alvo. Role o Dano depois do resultado do Acerto.';
 
@@ -537,6 +544,7 @@ export function AtaqueFormProvider({ children }) {
             };
 
             enviarParaFeed(feedData);
+            golpearCloneMirado(feedData.dano);
             // 🔥 Só força a troca pra aba do Log se quem rolou não estiver já no Mapa — lá o
             // resultado já aparece ao vivo na Moldura de combate (MapaHologramaAcao), então
             // arrancar o jogador pro Log no meio de um combate no Mapa (ver
@@ -900,6 +908,7 @@ export function AtaqueFormProvider({ children }) {
         };
 
         enviarParaFeed(feedData);
+        golpearCloneMirado(feedData.dano);
         setAbaAtiva('aba-log');
 
         // 🔁 Reutilização (core/reutilizacao.js): o 1º golpe acabou; o Poder do golpe pode ganhar golpes extras SEM custo (por nº de alvos atingidos ou por chance).

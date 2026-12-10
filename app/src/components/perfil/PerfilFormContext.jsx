@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
-import { lerFichaDoFirebaseSeguro, confirmarLeituraRemota, resetSincronizacaoFicha, salvarFichaSilencioso, salvarFirebaseImediato, uploadImagem } from '../../services/firebase-sync';
+import { lerFichaDoFirebaseSeguro, confirmarLeituraRemota, resetSincronizacaoFicha, salvarFichaSilencioso, salvarFirebaseImediato } from '../../services/firebase-sync';
+import { imagemParaFicha } from '../../services/imagemFicha';
 import { auth } from '../../services/firebase-config';
 
 const PerfilFormContext = createContext(null);
@@ -152,12 +153,12 @@ export function PerfilFormProvider({ children }) {
         const file = e.target.files[0]; if (!file) return;
         setUploadingImg(true);
         try {
-            const url = await uploadImagem(file, `avatars/${meuNome || 'desconhecido'}`);
+            const url = await imagemParaFicha(file);
             updateFicha(ficha => { if (!ficha.avatar) ficha.avatar = { base: "" }; ficha.avatar.base = url; });
             await salvarFirebaseImediato();
-        } catch (err) { alert('Erro ao sincronizar o avatar!'); } 
+        } catch (err) { alert(err?.message || 'Erro ao sincronizar o avatar!'); } 
         finally { setUploadingImg(false); }
-    }, [meuNome, updateFicha]);
+    }, [updateFicha]);
 
     const value = useMemo(() => ({ minhaFicha, meuNome, isMestre, nomeInput, setNomeInput, listaLocal, uploadingImg, trocarPersonagem, carregarPersonagemExistente, abrirModalDelete, alterarAvatarBase, handleImageUpload }), [ minhaFicha, meuNome, isMestre, nomeInput, listaLocal, uploadingImg, trocarPersonagem, carregarPersonagemExistente, abrirModalDelete, alterarAvatarBase, handleImageUpload ]);
     return <PerfilFormContext.Provider value={value}>{children}</PerfilFormContext.Provider>;

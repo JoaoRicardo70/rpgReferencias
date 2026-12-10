@@ -10,6 +10,7 @@ import {
     safeGetMaximo, safeGetRawBase, safeGetRank,
 } from './StatusFormContext';
 import { calcularBarrasVida, FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
+import useMinhaVidaFalsa from '../shared/useVidaFalsa';
 import { calcularFatorMultiplicadorForca } from '../../core/poder';
 import { getRegeneracaoManualPct } from '../../core/regeneracao';
 import { salvarFichaSilencioso } from '../../services/firebase-sync.js';
@@ -127,6 +128,7 @@ export function StatusAtributosLista({ isAtual }) {
 
 export function StatusVitalBar({ vitalKey, label, color, borderC, isSpecial, gridStyle }) {
     const ctx = useStatusForm();
+    const pctVidaFalsa = useMinhaVidaFalsa();
     if (!ctx) return FALLBACK;
     const { ficha, getVitalMax, getVitalMaxEstavel } = ctx;
     if (!ficha) return null;
@@ -157,7 +159,11 @@ export function StatusVitalBar({ vitalKey, label, color, borderC, isSpecial, gri
     // barras); cada barra abaixo é só DERIVADA dele por calcularBarrasVida (core/vitals.js, ÚNICA
     // fonte de verdade dessa conta) — a da frente (índice 0) esvazia primeiro, o excesso
     // transborda pra próxima.
-    const { p, mxDisplay, numBarras, barras } = calcularBarrasVida(rawMx, vitalKey, ficha[vitalKey]?.atual, rawMxEstavel);
+    // ❤️ Vida falsa (ilusão sobre mim): só o que é desenhado muda.
+    const atualDaTela = vitalKey === 'vida' && pctVidaFalsa !== null
+        ? (calcularBarrasVida(rawMx, vitalKey, ficha[vitalKey]?.atual, rawMxEstavel).totalMax * pctVidaFalsa) / 100
+        : ficha[vitalKey]?.atual;
+    const { p, mxDisplay, numBarras, barras } = calcularBarrasVida(rawMx, vitalKey, atualDaTela, rawMxEstavel);
 
     // 🔥 Reformulação de Vida/Energias: só os 5 vitais principais dividem por FATOR_EXIBICAO_VITAIS
     // na exibição — pv/pm ficam FORA desta reformulação (calcularBarrasVida é compartilhada com

@@ -4215,3 +4215,29 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .hab-importar textarea.input-neon { width: 100%; min-height: 90px; margin: 0; }
 .hab-importar .btn-neon { width: auto; margin: 0; padding: 3px 10px; font-size: 0.8em; }
 .hab-importar-manual summary { cursor: pointer; font-size: 0.8em; color: #99a; }
+
+/* ==========================================
+   🗺️ MAPA — barra compacta e janela com zoom (components/mapa/MapaViewport.jsx)
+   ========================================== */
+.mapa-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 15px; margin-bottom: 8px; padding: 6px 12px; font-size: 0.85em; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; position: relative; z-index: 100; }
+.mapa-barra .btn-neon { width: auto !important; flex: 0 0 auto; }
+.mapa-barra-grupo { display: flex; align-items: center; gap: 8px; }
+.mapa-barra-fim { margin-left: auto; }
+.mapa-viewport { position: relative; min-width: 0; }
+.mapa-viewport-janela { display: flex; overflow: auto; scrollbar-gutter: stable; height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 360px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; }
+.mapa-viewport-janela > * { margin: auto; flex: 0 0 auto; }
+.mapa-viewport-janela.arrastando, .mapa-viewport-janela.arrastando * { cursor: grabbing !important; user-select: none; }
+.mapa-zoom { position: absolute; right: 22px; bottom: 22px; z-index: 40; display: flex; flex-direction: column; gap: 4px; }
+.mapa-zoom-btn { width: 34px; height: 34px; padding: 0; font-size: 1.05em; line-height: 1; color: #e6f2ff; background: rgba(5, 8, 20, 0.88); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; cursor: pointer; }
+.mapa-zoom-btn:hover { border-color: #00ffcc; }
+.mapa-zoom-btn.ativo { border-color: #00ffcc; color: #00ffcc; }
+@media (max-width: 768px) {
+    .mapa-viewport-janela { height: 70vh; height: 70dvh; }
+    .mapa-zoom { right: 8px; bottom: 8px; }
+}
+
+/* 🖼️ Imagem de Poder/Habilidade/Forma no Grimório */
+.grimorio-form-anexada { flex: 1 1 180px; font-size: 0.85em; opacity: 0.85; }
+.grimorio-form-previa { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--cor-primaria); }
+.grimorio-form-dica { display: block; margin-top: 4px; font-size: 0.75em; opacity: 0.65; }
+.grimorio-poder-img { width: 72px; height: 72px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; border: 1px solid var(--border-primary); }

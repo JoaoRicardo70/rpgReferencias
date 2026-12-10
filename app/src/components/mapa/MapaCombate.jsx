@@ -1598,8 +1598,8 @@ export function MapaHologramaAcao() {
     const idBase = inspecionando ? inspecao.id : (jogadorDaVez ? jogadorDaVez.id : nomeBase);
     // Quem vê tudo exato: o Mestre e o dono do personagem. Os outros jogadores só veem estimativa.
     // ❤️ Vida falsa (ilusão): o enganado vê a Vida de outro personagem (ou da figura falsa) como a ilusão manda; a ficha real não muda.
-    if (fichaBase && !isMestre && idBase !== meuNome) {
-        const stIlusao = useStore.getState();
+    if (fichaBase && !isMestre) {
+        const stIlusao = (useStore.getState && useStore.getState()) || {};
         const pctFalso = vidaFalsaPara(stIlusao.cenario && stIlusao.cenario.ilusoes, meuNome, stIlusao.personagens, idBase);
         if (pctFalso !== null) {
             const maximoReal = getVitalMax('vida', fichaBase) * calcularFatorMultiplicadorForca(fichaBase, 'vida');

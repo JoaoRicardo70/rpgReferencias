@@ -57,9 +57,9 @@ describe('vidaFalsaPara', () => {
         expect(vidaFalsaPara(base, 'Carla', pers, 'Bruno')).toBeNull();
         expect(vidaFalsaPara(base, 'Alice', pers, 'Mestre1')).toBeNull();
     });
-    it('nunca para a propria Vida', () => {
+    it('vale tambem para a propria Vida do enganado', () => {
         const il = { i1: ilusao('i1', 10, [{ quem: 'Alice', pct: 5 }]) };
-        expect(vidaFalsaPara(il, 'Alice', pers, 'Alice')).toBeNull();
+        expect(vidaFalsaPara(il, 'Alice', pers, 'Alice')).toBe(5);
     });
     it('a mais recente vence (dentro da mesma ilusao e entre ilusoes)', () => {
         const il = { i1: ilusao('i1', 10, [{ quem: 'Bruno', pct: 25, criadoEm: 3 }, { quem: 'Bruno', pct: 60, criadoEm: 9 }]), i2: ilusao('i2', 5, [{ quem: 'Bruno', pct: 80, criadoEm: 7 }]) };

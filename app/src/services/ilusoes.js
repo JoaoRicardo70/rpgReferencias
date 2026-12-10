@@ -4,7 +4,7 @@
 // ==========================================
 import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarCenarioCompleto, enviarParaFeed } from './firebase-sync';
-import { criarEfeitoMapa, ilusaoDoFantasma, textoGolpeNoClone, aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
+import { criarEfeitoMapa, ilusaoDoFantasma, textoGolpeNoClone, resolverGolpeClone, criarEntradaFeedFalsa, listarFeedFalso, aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
 
 // Os alvos vão como MAPA por nome (e não lista): o diff do cenário trata lista como um bloco só, e duas gravações quase juntas
 // (ex.: dois alvos de um golpe em área) se desfariam. Assim cada alvo é um caminho próprio. normalizarMapaIlusoes lê os dois formatos.
@@ -113,7 +113,50 @@ export async function posicionarEfeitoPorClique(pick, x, y, cenaId) {
     return true;
 }
 
-// ⚔️ Um enganado atacou uma figura falsa: o Mestre recebe um aviso PRIVADO (o app não resolve o golpe) e quem atacou vê só uma confirmação.
+const avisarMestreDoClone = (texto) => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), privado: true, rotuloPrivado: '🌀 Golpe numa figura falsa: só o Mestre vê', texto });
+
+// 💥 O enganado rolou Dano com a figura falsa mirada: aplica a reação escolhida pelo Mestre (core/ilusoes.js > resolverGolpeClone).
+// A figura muda ou some, o enganado lê a linha no feed dele e o Mestre recebe o resumo privado. Devolve false se não era um clone.
+export function resolverGolpeNoClone({ atacante, idFantasma, dano }) {
+    try {
+        const st = useStore.getState();
+        const achou = ilusaoDoFantasma((st.cenario || {}).ilusoes, atacante, st.personagens, idFantasma);
+        if (!achou) return false;
+        const { ilusao, efeito } = achou;
+        const r = resolverGolpeClone(efeito, atacante);
+        const golpes = { dano };
+        if (!r) {
+            avisarMestreDoClone(textoGolpeNoClone({ atacante, clone: efeito.nome, usuario: ilusao.usuario, golpes }));
+            return true;
+        }
+        const linha = criarEntradaFeedFalsa({ texto: r.linha });
+        const gravando = atualizarIlusao(ilusao.id, (il) => {
+            const mapa = { ...(il.mapa || {}) };
+            if (!mapa[efeito.id]) return il;
+            if (r.efeito) mapa[efeito.id] = r.efeito;
+            else {
+                delete mapa[efeito.id];
+                Object.values(mapa).forEach((e) => { if (e && e.tipo === 'vida' && e.quem === idFantasma) delete mapa[e.id]; });
+            }
+            const novo = { ...il, mapa };
+            if (Object.keys(mapa).length === 0) delete novo.mapa;
+            if (!linha) return novo;
+            // Feed falso cheio: a linha mais antiga sai para a nova entrar.
+            const antigas = listarFeedFalso(il);
+            const feed = { ...(il.feedFalso || {}) };
+            antigas.slice(0, Math.max(0, antigas.length - LIMITE_FEED_FALSO + 1)).forEach((m) => { delete feed[m.id]; });
+            feed[linha.id] = linha;
+            return { ...novo, feedFalso: feed };
+        });
+        Promise.resolve(gravando).catch(() => {});
+        if (!r.efeito) st.setMiradoFantasma?.(null);
+        st.adicionarAviso?.(r.linha, 'info');
+        avisarMestreDoClone(textoGolpeNoClone({ atacante, clone: efeito.nome, usuario: ilusao.usuario, golpes, resumo: r.resumo }));
+        return true;
+    } catch (e) { return false; /* a ilusão é um extra: falhar não pode atrapalhar o golpe */ }
+}
+
+// ⚔️ Um enganado mirou numa figura falsa: o Mestre recebe um aviso PRIVADO e quem mirou vê só uma confirmação.
 const ultimoAnuncioNoClone = {};
 export function anunciarGolpeNoClone({ atacante, idFantasma }) {
     const st = useStore.getState();
@@ -127,10 +170,7 @@ export function anunciarGolpeNoClone({ atacante, idFantasma }) {
     const meus = (st.feedCombate || []).filter(f => f && f.nome === atacante && Number(f.ts) >= recente);
     const ultimo = (tipo) => [...meus].reverse().find(f => f.tipo === tipo);
     const golpes = { acerto: (ultimo('acerto') || {}).acertoTotal, dano: (ultimo('dano') || {}).dano };
-    enviarParaFeed({
-        tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), privado: true, rotuloPrivado: '🌀 Golpe numa figura falsa: só o Mestre vê',
-        texto: textoGolpeNoClone({ atacante, clone: achou.efeito.nome, usuario: achou.ilusao.usuario, golpes }),
-    });
+    avisarMestreDoClone(textoGolpeNoClone({ atacante, clone: achou.efeito.nome, usuario: achou.ilusao.usuario, golpes, automatico: !!achou.efeito.reacao }));
     st.adicionarAviso?.(`🎯 Você mirou em ${achou.efeito.nome}.`, 'info');
     return true;
 }

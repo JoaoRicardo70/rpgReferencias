@@ -37,7 +37,7 @@ describe('IlusoesPainel - Escolher no Mapa', () => {
         mudar(/Rosto da figura falsa/, 'Bruno');
         fireEvent.click(botao());
         const st = useStore.getState();
-        expect(st.escolhendoCasa).toEqual({ ilusaoId: 'i1', rascunho: { tipo: 'fantasma', quem: '', nome: 'Sombra', imitar: 'Bruno' } });
+        expect(st.escolhendoCasa).toEqual({ ilusaoId: 'i1', rascunho: { tipo: 'fantasma', quem: '', nome: 'Sombra', imitar: 'Bruno', reacao: 'mestre', aguenta: '' } });
         expect(st.abaAtiva).toBe('aba-mapa');
         expect(aviso).not.toHaveBeenCalled();
     });

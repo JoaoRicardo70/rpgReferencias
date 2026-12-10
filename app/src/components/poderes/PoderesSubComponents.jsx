@@ -469,12 +469,21 @@ export function PoderesFormEditor() {
                     <div className="grimorio-form-campo grimorio-form-span-tudo">
                         <span className="grimorio-form-rotulo">Imagem</span>
                         <div className="grimorio-form-imagem">
-                            <input type="text" placeholder="URL da Imagem..." value={imagemUrl} onChange={e => setImagemUrl(e.target.value)} />
+                            {String(imagemUrl || '').startsWith('data:')
+                                ? <span className="grimorio-form-anexada">✅ Imagem anexada</span>
+                                : <input type="text" placeholder="URL da Imagem..." value={imagemUrl} onChange={e => setImagemUrl(e.target.value)} />}
                             <label className={`grimorio-form-anexar${uploadingImg ? ' enviando' : ''}`}>
                                 {uploadingImg ? 'Enviando...' : '📁 Anexar'}
                                 <input type="file" accept="image/png, image/jpeg, image/gif, image/webp" onChange={handleImageUpload} className="grimorio-form-arquivo" disabled={uploadingImg} />
                             </label>
+                            {imagemUrl && (
+                                <>
+                                    <img className="grimorio-form-previa" src={imagemUrl} alt="Prévia da imagem" />
+                                    <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" onClick={() => setImagemUrl('')}>✖ Tirar imagem</button>
+                                </>
+                            )}
                         </div>
+                        <span className="grimorio-form-dica">Enquanto estiver ligado, esta imagem substitui o rosto do personagem no Mapa e na call.</span>
                     </div>
                     <label className="grimorio-form-campo grimorio-form-span-tudo">
                         <span className="grimorio-form-rotulo">Descrição</span>
@@ -873,6 +882,7 @@ export function PoderesLista() {
                             )}
 
                             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 15 }}>
+                                {p.imagemUrl && <img className="grimorio-poder-img" src={p.imagemUrl} alt="" loading="lazy" />}
                                 <div style={{ flex: 1 }}>
                                     <h3 style={{ margin: 0, fontSize: '1.4em', fontWeight: 'bold' }}>
                                         {p.nome || 'Poder'} 

@@ -53,11 +53,11 @@ describe('AvatarCardVoz - vida falsa', () => {
         const { container } = montar('Bruno', f);
         expect(container.textContent).toContain(real(f));
     });
-    it('dono/isMe ve a propria Vida real', () => {
+    it('enganado ve a Vida falsa no proprio cartao', () => {
         base({ cenario: { ativa: 'default', ilusoes: { i1: ilusao([{ quem: 'Alice', pct: 10 }]) } } });
         const f = fichaBruno(777000);
         const { container } = montar('Alice', f, true);
-        expect(container.textContent).toContain(real(f));
+        expect(container.textContent).not.toContain(real(f));
     });
     it('jogador nao enganado (fora de alvos) ve real', () => {
         base({ meuNome: 'Carla', personagens: { Carla: fichaBruno(), Bruno: fichaBruno(400000), Mestre1: { ...fichaBruno(), poderes: [{ id: 'p1', ativa: true }] } } });

@@ -304,7 +304,7 @@ export function listarMensagensIlusao(il) {
 }
 
 // Valida um efeito do Mapa. Devolve null se faltar algo.
-export function criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, pct, cena, agora = Date.now() }) {
+export function criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, pct, reacao, aguenta, cena, agora = Date.now() }) {
     if (!TIPOS_EFEITO_MAPA.includes(tipo)) return null;
     const cx = coordenada(x);
     const cy = coordenada(y);
@@ -318,7 +318,34 @@ export function criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, pct, cena, ago
     if (cx === null || cy === null) return null;
     if (tipo === 'deslocar') return quem ? { ...base, quem: String(quem), x: cx, y: cy } : null;
     const rotulo = String(nome || '').trim().slice(0, 40);
-    return rotulo ? { ...base, nome: rotulo, ...(imitar ? { imitar: String(imitar) } : {}), x: cx, y: cy } : null;
+    if (!rotulo) return null;
+    const r = REACOES_CLONE.some(o => o.id === reacao) && reacao !== 'mestre' ? reacao : null;
+    return { ...base, nome: rotulo, ...(imitar ? { imitar: String(imitar) } : {}), ...(r ? { reacao: r } : {}), ...(r === 'apanha' ? { aguenta: limparAguenta(aguenta) } : {}), x: cx, y: cy };
+}
+
+// ⚔️ Como a figura falsa reage quando o enganado rola Dano nela. 'mestre' (padrão) = o app só avisa o Mestre.
+export const REACOES_CLONE = [
+    { id: 'mestre', nome: 'Mestre resolve' },
+    { id: 'apanha', nome: 'Parece ser atingida' },
+    { id: 'esquiva', nome: 'Esquiva' },
+    { id: 'atravessa', nome: 'O golpe atravessa e ela some' }
+];
+export const AGUENTA_PADRAO = 3;
+const limparAguenta = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(10, n) : AGUENTA_PADRAO; };
+
+// O que acontece com a figura `efeito` atingida por `atacante`. Devolve null se quem resolve é o Mestre; senão
+// { efeito: figura atualizada (ou null = some), linha: o que o enganado lê, resumo: o que o Mestre lê }.
+export function resolverGolpeClone(efeito, atacante, agora = Date.now()) {
+    if (!efeito || efeito.tipo !== 'fantasma') return null;
+    const nome = efeito.nome;
+    if (efeito.reacao === 'esquiva') return { efeito, linha: `💨 ${nome} esquivou do golpe de ${atacante}!`, resumo: 'A figura esquivou.' };
+    if (efeito.reacao === 'atravessa') return { efeito: null, linha: `🌫️ O golpe de ${atacante} atravessou ${nome}, que se desfez como fumaça.`, resumo: 'O golpe atravessou e a figura sumiu.' };
+    if (efeito.reacao !== 'apanha') return null;
+    const aguenta = limparAguenta(efeito.aguenta);
+    const levados = Math.max(0, Math.round(Number(efeito.levados) || 0)) + 1;
+    if (levados >= aguenta) return { efeito: null, linha: `💥 ${nome} caiu com o golpe de ${atacante} e desapareceu.`, resumo: `A figura levou ${levados} de ${aguenta} golpes e sumiu.` };
+    const vidaPct = Math.round(((aguenta - levados) / aguenta) * 100);
+    return { efeito: { ...efeito, aguenta, levados, vidaPct, golpeEm: agora }, linha: `🩸 Golpe de ${atacante} em ${nome}!`, resumo: `A figura levou ${levados} de ${aguenta} golpes (parece com ${vidaPct}% da Vida).` };
 }
 
 export function criarMensagemIlusao({ texto, sentido, agora = Date.now() }) {
@@ -440,22 +467,39 @@ export function ilusaoDoFantasma(ilusoes, meuNome, personagens, idFantasma) {
 }
 
 // Aviso privado do Mestre quando um enganado ataca uma figura falsa. `golpes` = { acerto, dano } do que ele rolou há pouco (opcional).
-export function textoGolpeNoClone({ atacante, clone, usuario, golpes }) {
+export function textoGolpeNoClone({ atacante, clone, usuario, golpes, resumo, automatico }) {
     const partes = [`🌀⚔️ ${atacante} tomou como alvo (ou atacou) a figura falsa "${clone}"${usuario ? ` (ilusão de ${usuario})` : ''}.`];
     const numero = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
     if (golpes && Number.isFinite(numero(golpes.acerto))) partes.push(`Acerto: ${Math.floor(numero(golpes.acerto))}`);
     if (golpes && Number.isFinite(numero(golpes.dano))) partes.push(`Dano rolado: ${Math.floor(numero(golpes.dano))}`);
-    partes.push('Resolva: o clone não se desfaz sozinho (remova-o em Mestre > Combate > Ilusões, se quiser).');
+    if (resumo) partes.push(`Resolvido pelo app: ${resumo}`);
+    else if (automatico) partes.push('O app resolve quando o Dano for rolado.');
+    else partes.push('Resolva: o clone não se desfaz sozinho (remova-o em Mestre > Combate > Ilusões, se quiser).');
     return partes.join(' · ');
 }
 
 // ❤️ Vida falsa: a porcentagem da Vida máxima de `quem` que o enganado `meuNome` enxerga (0 a 100), ou null se nenhuma ilusão a falseia.
-// `quem` é o nome do personagem ou o id da figura falsa. A mais recente vence. Nunca vale para a própria Vida.
+// `quem` é o nome do personagem (inclusive o do próprio enganado) ou o id da figura falsa. A mais recente vence.
+// Uma figura falsa que já apanhou (`vidaPct`) conta como Vida falsa dela a partir da hora do golpe.
 export function vidaFalsaPara(ilusoes, meuNome, personagens, quem) {
-    if (!ilusoes || !meuNome || !quem || quem === meuNome) return null;
-    let achada = null;
+    if (!ilusoes || !meuNome || !quem) return null;
+    let pct = null;
+    let quando = -1;
+    const considerar = (valor, em) => {
+        if (valor === null || valor === '' || valor === undefined || !Number.isFinite(Number(valor))) return;
+        if ((em || 0) >= quando) { pct = Number(valor); quando = em || 0; }
+    };
     ilusoesQueEnganam(ilusoes, meuNome, personagens).forEach(il => listarEfeitosMapa(il).forEach((e) => {
-        if (e.tipo === 'vida' && e.quem === quem && e.pct !== null && e.pct !== '' && e.pct !== undefined && Number.isFinite(Number(e.pct)) && (!achada || (e.criadoEm || 0) >= (achada.criadoEm || 0))) achada = e;
+        if (e.tipo === 'vida' && e.quem === quem) considerar(e.pct, e.criadoEm);
+        else if (e.tipo === 'fantasma' && `${e.nome}${MARCA_FANTASMA}` === quem) considerar(e.vidaPct, e.golpeEm);
     }));
-    return achada ? Math.min(100, Math.max(0, Number(achada.pct))) : null;
+    return pct === null ? null : Math.min(100, Math.max(0, pct));
+}
+
+// Edição da própria Vida enquanto a tela mostra um valor falso: aplica na Vida REAL só a diferença que o jogador digitou
+// (digitou "menos 10" no número falso = tira 10 do real), sem nunca gravar o número falso.
+export function aplicarEdicaoSobVidaFalsa(real, mostrado, digitado, maximo) {
+    const r = Number.isFinite(Number(real)) ? Number(real) : Number(maximo) || 0;
+    const novo = r + ((Number(digitado) || 0) - (Number(mostrado) || 0));
+    return Math.min(Number(maximo) > 0 ? Number(maximo) : novo, Math.max(0, novo));
 }

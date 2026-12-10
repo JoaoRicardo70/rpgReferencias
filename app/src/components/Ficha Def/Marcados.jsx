@@ -27,6 +27,8 @@ import { planejarAjustePrestigioStatus, aplicarAjustePrestigioStatus, recolherPo
 import { getPontosPrestigioDisponiveis, getPontosDistribuidos, calcularBaseDoPrestigio, validarDistribuicaoPrestigio, registrarDistribuicaoPrestigio, podeAscender, prestigioAposAscensao, aplicarAscensao, CATEGORIAS_PRESTIGIO, PRESTIGIO_PARA_ASCENDER } from '../../core/prestigioDistribuicao';
 import { getFracaoDominio, calcularReducaoDanoElemental } from '../../core/dominios';
 import { calcularBarrasVida, aplicarEdicaoBarraVida, getTetoVida, getTetoExibidoComFator, FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
+import { aplicarEdicaoSobVidaFalsa } from '../../core/ilusoes';
+import useMinhaVidaFalsa from '../shared/useVidaFalsa';
 import { getRegeneracaoManualPct, limitarRegeneracaoPct } from '../../core/regeneracao';
 
 import ClassificacaoPanel from './ClassificacaoPanel';
@@ -360,11 +362,12 @@ const CampoNumeroConfirmavel = ({ valor, onConfirmar, styleExtra = {} }) => {
     );
 };
 
-const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "text", isNumber = false, onFocusChange, displayOverride }) => {
+const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "text", isNumber = false, onFocusChange, displayOverride, soAoSair = false }) => {
     const [focused, setFocused] = useState(false);
+    // soAoSair: o que se digita fica num rascunho e só é aplicado ao sair do campo (ou Enter). Campo vazio não muda nada.
+    const [rascunho, setRascunho] = useState(null);
     const callSave = useCallSaveAtivo();
-    const handleChange = (e) => {
-        let val = e.target.value;
+    const aplicar = (val) => {
         if (isNumber && val !== '') {
             val = val.replace(',', '.');
             let num = Number(val);
@@ -372,8 +375,17 @@ const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "te
         }
         onChange(val);
     };
-    
+    const handleChange = (e) => (soAoSair ? setRascunho(e.target.value) : aplicar(e.target.value));
+    const sair = () => {
+        setFocused(false);
+        if (onFocusChange) onFocusChange(false);
+        if (rascunho !== null && rascunho !== '') aplicar(rascunho);
+        setRascunho(null);
+        callSave();
+    };
+
     let displayValue = displayOverride !== undefined && displayOverride !== '' ? displayOverride : (valor !== undefined && valor !== null ? String(valor) : '');
+    if (rascunho !== null) displayValue = rascunho;
     let currentType = type;
     if (isNumber && !focused && displayValue !== '' && displayOverride === undefined) {
         let num = Number(displayValue);
@@ -384,7 +396,8 @@ const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "te
     return (
         <input type={currentType} step={isNumber ? "any" : undefined} value={displayValue} onChange={handleChange}
             onFocus={() => { setFocused(true); if (onFocusChange) onFocusChange(true); }}
-            onBlur={() => { setFocused(false); if (onFocusChange) onFocusChange(false); callSave(); }}
+            onBlur={sair}
+            onKeyDown={soAoSair ? (e) => { if (e.key === 'Enter') e.currentTarget.blur(); } : undefined}
             placeholder={placeholder}
             style={{ background: 'transparent', border: 'none', borderBottom: '1px dashed currentColor', fontFamily: 'inherit', fontSize: 'inherit', color: 'inherit', fontWeight: 'inherit', fontStyle: 'inherit', outline: 'none', padding: '0 5px', width: '100px', ...styleExtra }}
         />
@@ -474,7 +487,7 @@ const LinhaAtributoCru = ({ labelKey, fallbackLabel, attrKey, isAtual, ficha, ge
     );
 };
 
-const BarraVital = ({ atual, maximo, pVit, cor, corTexto = "#fff", onChangeAtual }) => {
+const BarraVital = ({ atual, maximo, pVit, cor, corTexto = "#fff", onChangeAtual, soAoSair }) => {
     let maxSafe = Number(maximo) || 0;
     let atSafe = Number(atual) || 0;
     const pct = maxSafe > 0 ? Math.min(100, Math.max(0, (atSafe / maxSafe) * 100)) : 0;
@@ -485,7 +498,7 @@ const BarraVital = ({ atual, maximo, pVit, cor, corTexto = "#fff", onChangeAtual
             <div style={{ flex: 1, position: 'relative' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: cor, transition: 'width 0.3s ease' }} />
                 <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1.2em', color: corTexto, textShadow: isDark ? '1px 1px 3px #000, -1px -1px 3px #000' : 'none' }}>
-                    <CampoMagico valor={atSafe} onChange={onChangeAtual} isNumber={true} styleExtra={{ width: '120px', textAlign: 'right', color: corTexto, textShadow: 'inherit', borderBottom: `1px dashed ${isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)'}` }} />
+                    <CampoMagico valor={atSafe} onChange={onChangeAtual} soAoSair={soAoSair} isNumber={true} styleExtra={{ width: '120px', textAlign: 'right', color: corTexto, textShadow: 'inherit', borderBottom: `1px dashed ${isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)'}` }} />
                     <span style={{ margin: '0 8px' }}>/</span>
                     <span>{maxSafe.toLocaleString('pt-BR')}</span>
                 </div>
@@ -568,7 +581,14 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
     // barras individuais são só DERIVADAS dele por calcularBarrasVida (core/vitals.js, ÚNICA fonte
     // de verdade dessa conta, reaproveitada por toda a Ficha/Mapa/Mestre): a barra da frente
     // (índice 0) esvazia primeiro, o excesso da mesma pancada transborda pra próxima.
-    const { mxDisplay, p: pVit, numBarras, totalMax, atual: atualTotal, barras } = calcularBarrasVida(rawMaximo, vitalKey, ficha?.[vitalKey]?.atual, rawMaximoEstavel);
+    // ❤️ Vida falsa (ilusão sobre mim): a tela mostra o valor falso; uma edição aplica só a diferença na Vida real.
+    const minhaVidaFalsa = useMinhaVidaFalsa();
+    const vidaReal = calcularBarrasVida(rawMaximo, vitalKey, ficha?.[vitalKey]?.atual, rawMaximoEstavel);
+    const falseada = vitalKey === 'vida' && minhaVidaFalsa !== null;
+    const { mxDisplay, p: pVit, numBarras, totalMax, atual: atualTotal, barras } = falseada
+        ? calcularBarrasVida(rawMaximo, vitalKey, (vidaReal.totalMax * minhaVidaFalsa) / 100, rawMaximoEstavel)
+        : vidaReal;
+    const salvarAtual = (editado) => salvar(`${vitalKey}.atual`, falseada ? aplicarEdicaoSobVidaFalsa(vidaReal.atual, atualTotal, editado, vidaReal.totalMax) : editado);
 
     const poderVerdadeiro = getPoderVerdadeiro(vitalKey, ficha, true, supressao);
 
@@ -609,7 +629,7 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
                     altura={35}
                     renderTexto={(atualSeguro, maxSeguro, i) => (
                         <>
-                            <CampoMagico valor={Math.floor(atualSeguro / FATOR_EXIBICAO_VITAIS)} onChange={(v) => salvar(`${vitalKey}.atual`, aplicarEdicaoBarraVida(barras, maxSeguro, i, (parseFloat(v) || 0) * FATOR_EXIBICAO_VITAIS))} isNumber={true} styleExtra={{ width: '120px', textAlign: 'right', color: corTextoBarra, textShadow: 'inherit', borderBottom: `1px dashed ${corTextoBarra === '#fff' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)'}` }} />
+                            <CampoMagico valor={Math.floor(atualSeguro / FATOR_EXIBICAO_VITAIS)} onChange={(v) => salvarAtual(aplicarEdicaoBarraVida(barras, maxSeguro, i, (parseFloat(v) || 0) * FATOR_EXIBICAO_VITAIS))} soAoSair={falseada} isNumber={true} styleExtra={{ width: '120px', textAlign: 'right', color: corTextoBarra, textShadow: 'inherit', borderBottom: `1px dashed ${corTextoBarra === '#fff' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.5)'}` }} />
                             <span style={{ margin: '0 8px' }}>/</span>
                             <span>{Math.floor(maxSeguro / FATOR_EXIBICAO_VITAIS).toLocaleString('pt-BR')}</span>
                         </>
@@ -625,7 +645,8 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
                     pVit={pVit}
                     cor={corBarra}
                     corTexto={corTextoBarra}
-                    onChangeAtual={(v) => salvar(`${vitalKey}.atual`, aplicarEdicaoBarraVida(barras, barras[0].max, 0, (parseFloat(v) || 0) * FATOR_EXIBICAO_VITAIS))}
+                    soAoSair={falseada}
+                    onChangeAtual={(v) => salvarAtual(aplicarEdicaoBarraVida(barras, barras[0].max, 0, (parseFloat(v) || 0) * FATOR_EXIBICAO_VITAIS))}
                 />
             )}
 

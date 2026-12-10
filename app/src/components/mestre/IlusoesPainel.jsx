@@ -5,7 +5,8 @@ import {
     listarGenjutsus, normalizarGenjutsu, ORIGEM_FORMA, ORIGEM_TECNICA, duraAteQuebrar, getDeteccoesIlusao, criarIlusao, normalizarMapaIlusoes, ilusaoMantida, ilusaoAcabou, descreverSentidos,
     resolverTeste, resolverDesconfianca, revelarAlvo, quebrarAlvo, quebrarTodos, chanceManterAoLevarDano, maestriaDa,
     ESTADO_PENDENTE, ESTADO_OCULTA, ESTADO_DETECTADA, ESTADO_QUEBRADA, ESTADO_RESISTIU, LIMITE_ALVOS_ILUSAO,
-    SENTIDOS, rotuloSentido, listarEfeitosMapa, MARCA_FANTASMA, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao, listarFeedFalso, criarEntradaFeedFalsa
+    SENTIDOS, rotuloSentido, listarEfeitosMapa, MARCA_FANTASMA, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao, listarFeedFalso, criarEntradaFeedFalsa,
+    REACOES_CLONE, AGUENTA_PADRAO
 } from '../../core/ilusoes';
 import { adicionarIlusao, atualizarIlusao, removerIlusao, adicionarEfeitoMapa, removerEfeitoMapa, adicionarMensagemIlusao, removerMensagemIlusao, adicionarFeedFalso, removerFeedFalso } from '../../services/ilusoes';
 
@@ -28,6 +29,8 @@ function EnganosIlusao({ il, nomes, cenaId }) {
     const [x, setX] = useState('');
     const [y, setY] = useState('');
     const [pct, setPct] = useState('');
+    const [reacao, setReacao] = useState('mestre');
+    const [aguenta, setAguenta] = useState('');
     const [texto, setTexto] = useState('');
     const [sentido, setSentido] = useState('audicao');
     const [textoFeed, setTextoFeed] = useState('');
@@ -38,7 +41,7 @@ function EnganosIlusao({ il, nomes, cenaId }) {
 
     // 📍 Em vez de digitar X/Y: monta o efeito aqui e o Mestre clica a casa no Mapa (o efeito é gravado no clique).
     const escolherNoMapa = () => {
-        const rascunho = { tipo, quem, nome, imitar };
+        const rascunho = { tipo, quem, nome, imitar, reacao, aguenta };
         const teste = criarEfeitoMapa({ ...rascunho, x: 0, y: 0, cena: cenaId });
         if (tipo === 'esconder' || tipo === 'vida' || !teste) { adicionarAviso?.('Preencha o tipo e os campos do efeito (quem ou nome) antes de escolher a casa no Mapa.', 'alerta'); return; }
         if (alvosNomes.includes(teste.quem)) { adicionarAviso?.('Quem está enganado não pode ser deslocado no próprio Mapa.', 'alerta'); return; }
@@ -48,9 +51,9 @@ function EnganosIlusao({ il, nomes, cenaId }) {
     };
 
     const addEfeito = async () => {
-        const ef = criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, pct, cena: cenaId });
+        const ef = criarEfeitoMapa({ tipo, quem, nome, imitar, x, y, pct, reacao, aguenta, cena: cenaId });
         if (!ef) { adicionarAviso?.('Preencha os campos do efeito (quem, nome, a casa X/Y ou a % de Vida, conforme o tipo).', 'alerta'); return; }
-        if (alvosNomes.includes(ef.quem)) { adicionarAviso?.('Quem está enganado não pode ser escondido, deslocado nem ter a Vida falseada no próprio Mapa.', 'alerta'); return; }
+        if (ef.tipo !== 'vida' && alvosNomes.includes(ef.quem)) { adicionarAviso?.('Quem está enganado não pode ser escondido nem deslocado no próprio Mapa.', 'alerta'); return; }
         if ((await adicionarEfeitoMapa(il.id, ef)) === false) { adicionarAviso?.('Não foi possível gravar (limite de efeitos ou servidor).', 'alerta'); return; }
         if (tipo === 'vida') setPct('');
     };
@@ -68,10 +71,10 @@ function EnganosIlusao({ il, nomes, cenaId }) {
     };
     return (
         <div className="ilusoes-mapa">
-            <div className="ilusoes-nota">🗺️ No Mapa dos enganados (cena atual). Quem ainda não foi enganado, ou já se livrou, vê tudo normal. A ❤️ Vida falsa só muda o que o enganado vê da Vida de OUTRO personagem (resumo do Mapa e cartão da call); a ficha real não muda. Em figura falsa só faz efeito se ela tiver um rosto (rosto de alguém).</div>
+            <div className="ilusoes-nota">🗺️ No Mapa dos enganados (cena atual). Quem ainda não foi enganado, ou já se livrou, vê tudo normal. A ❤️ Vida falsa só muda o que o enganado VÊ: a Vida de outro personagem ou a dele mesmo (Mapa, cartão da call e barras da ficha); a ficha real não muda. Em figura falsa só faz efeito se ela tiver um rosto (rosto de alguém).</div>
             {efeitos.map(e => (
                 <div key={e.id} className="ilusoes-mapa-item">
-                    <span>{ROTULO_TIPO_MAPA[e.tipo]} {e.tipo === 'fantasma' ? `"${e.nome}"${e.imitar ? ` (rosto de ${e.imitar})` : ''}` : String(e.quem).split(MARCA_FANTASMA).join('')}{e.tipo === 'vida' ? ` com ${e.pct}% da Vida` : (e.tipo !== 'esconder' ? ` em ${e.x},${e.y}` : '')}{e.cena !== cenaId ? ' · outra cena' : ''}</span>
+                    <span>{ROTULO_TIPO_MAPA[e.tipo]} {e.tipo === 'fantasma' ? `"${e.nome}"${e.imitar ? ` (rosto de ${e.imitar})` : ''}${e.reacao ? ` · se atacada: ${(REACOES_CLONE.find(r => r.id === e.reacao) || {}).nome || e.reacao}${e.reacao === 'apanha' ? ` (${e.levados || 0}/${e.aguenta})` : ''}` : ''}` : String(e.quem).split(MARCA_FANTASMA).join('')}{e.tipo === 'vida' ? ` com ${e.pct}% da Vida` : (e.tipo !== 'esconder' ? ` em ${e.x},${e.y}` : '')}{e.cena !== cenaId ? ' · outra cena' : ''}</span>
                     <button type="button" className="btn-neon btn-red" aria-label="Remover efeito do Mapa" onClick={() => removerEfeitoMapa(il.id, e.id)}>✖</button>
                 </div>
             ))}
@@ -86,11 +89,15 @@ function EnganosIlusao({ il, nomes, cenaId }) {
                             <option value="">Sem rosto</option>
                             {nomes.map(n => <option key={n} value={n}>Rosto de {n}</option>)}
                         </select>
+                        <select className="input-neon" aria-label="O que acontece se a figura for atacada" value={reacao} onChange={e => setReacao(e.target.value)}>
+                            {REACOES_CLONE.map(r => <option key={r.id} value={r.id}>Se atacada: {r.nome}</option>)}
+                        </select>
+                        {reacao === 'apanha' && <input className="input-neon" type="number" min="1" max="10" aria-label="Quantos golpes a figura aguenta" placeholder={`Golpes (${AGUENTA_PADRAO})`} value={aguenta} onChange={e => setAguenta(e.target.value)} />}
                     </>
                 ) : (
                     <select className="input-neon" aria-label="Quem é afetado no Mapa" value={quem} onChange={e => setQuem(e.target.value)}>
                         <option value="">Quem…</option>
-                        {nomes.filter(n => !alvosNomes.includes(n)).map(n => <option key={n} value={n}>{n}</option>)}
+                        {nomes.filter(n => tipo === 'vida' || !alvosNomes.includes(n)).map(n => <option key={n} value={n}>{n}{alvosNomes.includes(n) ? ' (a própria Vida do enganado)' : ''}</option>)}
                         {tipo === 'vida' && efeitos.filter(e => e.tipo === 'fantasma').map(e => <option key={`f-${e.id}`} value={`${e.nome}${MARCA_FANTASMA}`}>👻 {e.nome} (figura falsa)</option>)}
                     </select>
                 )}

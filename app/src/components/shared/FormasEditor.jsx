@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { imagemParaFicha } from '../../services/imagemFicha';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import { normalizarValorDanoDados } from '../../core/danoDados';
 import { normalizarGenjutsu } from '../../core/ilusoes';
@@ -63,24 +64,29 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
 
     const handleFormaChange = (campo, valor) => setEditando({ ...editando, [campo]: valor });
 
-    // 🔥 SISTEMA DE UPLOAD DE ARQUIVO (BASE64) 🔥
-    const handleFormaImageUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => handleFormaChange('imagemUrl', reader.result);
-            reader.readAsDataURL(file);
+    // 🔥 UPLOAD DE IMAGEM: reduzida no navegador antes de ir para a ficha (services/imagemFicha.js) 🔥
+    // Atualiza por função: a redução leva um instante e o jogador pode continuar digitando enquanto isso.
+    const anexarImagem = async (e, aplicar) => {
+        const campo = e.target;
+        const file = campo.files[0];
+        if (!file) return;
+        const idDaForma = editando?.id;
+        try {
+            const url = await imagemParaFicha(file);
+            // Se o jogador abriu outra Forma enquanto a imagem era reduzida, ela não vai parar na errada.
+            setEditando(atual => (atual && atual.id === idDaForma ? aplicar(atual, url) : atual));
+        } catch (err) {
+            alert(err?.message || 'Erro ao enviar a imagem!');
+        } finally {
+            campo.value = '';
         }
     };
 
-    const handleConfigImageUpload = (cIdx, e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => handleConfigChange(cIdx, 'imagemUrl', reader.result);
-            reader.readAsDataURL(file);
-        }
-    };
+    const handleFormaImageUpload = (e) => anexarImagem(e, (atual, url) => ({ ...atual, imagemUrl: url }));
+
+    const handleConfigImageUpload = (cIdx, e) => anexarImagem(e, (atual, url) => ({
+        ...atual, configs: (atual.configs || []).map((c, i) => (i === cIdx ? { ...c, imagemUrl: url } : c))
+    }));
 
     const addConfig = () => {
         setEditando({

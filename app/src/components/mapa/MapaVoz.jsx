@@ -231,8 +231,8 @@ export function CalibradorDeVoz({ stream, sensibilidade, setSensibilidade }) {
 
 export function AvatarCardVoz({ nome, info, ficha, isMe, isConnected, streamParaTocar, iceState, streamAnalisador, mutado, surdo, fazerChamada, cardSize, fmt, selectedSpeaker }) {
     const [isSpeakingRemote, setIsSpeakingRemote] = useState(false);
-    // ❤️ Vida falsa (ilusão): o enganado vê a Vida deste participante como a ilusão manda (só a exibição).
-    const pctVidaFalsa = useStore(s => (s.isMestre || isMe ? null : vidaFalsaPara(s.cenario && s.cenario.ilusoes, s.meuNome, s.personagens, nome)));
+    // ❤️ Vida falsa (ilusão): o enganado vê a Vida deste participante (ou a própria) como a ilusão manda (só a exibição).
+    const pctVidaFalsa = useStore(s => (s.isMestre ? null : vidaFalsaPara(s.cenario && s.cenario.ilusoes, s.meuNome, s.personagens, isMe ? s.meuNome : nome)));
     // 👑 Quem está na call como Mestre ganha moldura e selo dourados (some em Modo Jogador: ver App.jsx).
     const ehMestreNaCall = useStore(s => !!(s.cenario && s.cenario.tavernaMestres && s.cenario.tavernaMestres[nome]));
     // Usa a primeira imagem que carrega (Forma/poder/base): um link quebrado não deixa mais o cartão preto.

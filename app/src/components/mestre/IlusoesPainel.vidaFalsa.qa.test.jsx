@@ -74,15 +74,15 @@ describe('IlusoesPainel - Vida falsa', () => {
         expect(adicionarEfeitoMapa).not.toHaveBeenCalled();
         expect(aviso).toHaveBeenCalled();
     });
-    it('enganado (Alice) nao e opcao de quem', () => {
+    it('enganado (Alice) e opcao de quem no tipo vida (a propria Vida)', () => {
         preparar();
         render(<IlusoesPainel />);
         mudar('Tipo de efeito no Mapa', 'vida');
         const ops = [...sel('Quem é afetado no Mapa').options].map(o => o.value).filter(Boolean);
-        expect(ops).not.toContain('Alice');
+        expect(ops).toContain('Alice');
         expect(ops).toEqual(expect.arrayContaining(['Bruno', 'Carla', 'Mestre1']));
     });
-    it('selecao forcada do enganado e recusada', async () => {
+    it('a Vida falsa do proprio enganado e gravada', async () => {
         preparar();
         render(<IlusoesPainel />);
         mudar('Tipo de efeito no Mapa', 'vida');
@@ -90,7 +90,7 @@ describe('IlusoesPainel - Vida falsa', () => {
         mudar('Porcentagem de Vida que o enganado vê', '10');
         clicar(/\+ Efeito no Mapa/);
         await Promise.resolve();
-        expect(adicionarEfeitoMapa).not.toHaveBeenCalled();
+        expect(adicionarEfeitoMapa).toHaveBeenCalled();
     });
     it('oferece as figuras falsas da mesma ilusao (valor com marca invisivel) so no tipo vida', async () => {
         const f = { id: 'f1', tipo: 'fantasma', nome: 'Vulto', x: 1, y: 1, cena: 'cena-x', criadoEm: 1 };
