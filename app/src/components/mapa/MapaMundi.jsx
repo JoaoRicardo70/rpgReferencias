@@ -914,7 +914,7 @@ export default function MapaMundi({ children }) {
         const backgroundUrl = mapaAtivoObj ? mapaAtivoObj.img : (urlDoFundoDaCena(ctxMapa?.cenaAtual) || '');
 
         return (
-            <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', height: '85vh' }}>
+            <div className="fade-in mapa-reino">
                 <div style={{ background: '#111', padding: '12px 20px', borderRadius: '10px 10px 0 0', border: '1px solid #333', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
                     <div style={{ display: 'flex', gap: '15px' }}>
                         <button onClick={voltarCamera} style={{ background: '#ff4444', color: '#fff', border: 'none', padding: '7px 18px', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold' }}>⬅ SAIR</button>
@@ -926,7 +926,7 @@ export default function MapaMundi({ children }) {
                 <div className="fade-in" style={{ flex: 1, position: 'relative', backgroundColor: '#050508', backgroundImage: urlSeguraParaCss(backgroundUrl) || 'none', backgroundSize: 'cover', backgroundPosition: 'center', border: '1px solid #333', borderTop: 'none', borderRadius: '0 0 10px 10px', overflow: 'hidden' }}>
                     
                     {/* A GRELHA DE COMBATE (OVERLAY) */}
-                    <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 5 }}>{children}</div>
+                    <div className="mapa-reino-conteudo">{children}</div>
                     
                     {modoEdicaoMapa && (
                         <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 25, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>

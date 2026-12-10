@@ -112,6 +112,13 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         vi.restoreAllMocks();
     });
 
+    it('Layout: os filhos na tela do reino ficam dentro de .mapa-reino-conteudo', () => {
+        const { container } = renderNaTelaReino();
+
+        const conteudo = container.querySelector('.mapa-reino .mapa-reino-conteudo');
+        expect(conteudo.contains(screen.getByTestId('grelha-de-batalha'))).toBe(true);
+    });
+
     it('Happy Path: upload de arquivo bem-sucedido chama imagemParaCenario com o arquivo e fecha o modal', async () => {
         const arquivo = criarArquivoFake();
         imagemParaCenario.mockResolvedValue('https://storage.exemplo.com/mapas/foto.png');

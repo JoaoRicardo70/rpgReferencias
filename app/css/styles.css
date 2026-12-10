@@ -4227,13 +4227,18 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .mapa-viewport-janela { display: flex; overflow: auto; scrollbar-gutter: stable; height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 360px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; }
 .mapa-viewport-janela > * { margin: auto; flex: 0 0 auto; }
 .mapa-viewport-janela.arrastando, .mapa-viewport-janela.arrastando * { cursor: grabbing !important; user-select: none; }
-.mapa-zoom { position: absolute; right: 22px; bottom: 22px; z-index: 40; display: flex; flex-direction: column; gap: 4px; }
+.mapa-zoom { position: absolute; right: 22px; top: 8px; z-index: 40; display: flex; gap: 4px; }
+/* A tela da cena tem altura própria: o mapa ocupa só o que sobra dela (senão o rodapé é cortado). */
+.mapa-reino { display: flex; flex-direction: column; height: 85vh; height: 85dvh; min-height: 480px; }
+.mapa-reino-conteudo { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; overflow-y: auto; }
+.mapa-reino-conteudo > * { flex: 0 0 auto; }
+.mapa-reino-conteudo > .mapa-viewport { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; }
+.mapa-reino-conteudo .mapa-viewport-janela { flex: 1 1 0; height: auto; min-height: 0; }
 .mapa-zoom-btn { width: 34px; height: 34px; padding: 0; font-size: 1.05em; line-height: 1; color: #e6f2ff; background: rgba(5, 8, 20, 0.88); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; cursor: pointer; }
 .mapa-zoom-btn:hover { border-color: #00ffcc; }
 .mapa-zoom-btn.ativo { border-color: #00ffcc; color: #00ffcc; }
 @media (max-width: 768px) {
-    .mapa-viewport-janela { height: 70vh; height: 70dvh; }
-    .mapa-zoom { right: 8px; bottom: 8px; }
+    .mapa-zoom { right: 8px; top: 6px; }
 }
 
 /* 🖼️ Imagem de Poder/Habilidade/Forma no Grimório */
