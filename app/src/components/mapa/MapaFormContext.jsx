@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
-import { salvarFichaSilencioso, enviarParaFeed, uploadImagem, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
+import { salvarFichaSilencioso, enviarParaFeed, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
+import { imagemParaCenario } from '../../services/imagemFicha';
 import { calcularAcerto, calcularEficaciaCura, somarBonusBase } from '../../core/engine';
 import { montarContextoDeCombate } from '../../core/efeitosCondicionais';
 import { classificarRolagem } from '../../core/rolagemDado';
@@ -551,7 +552,7 @@ export function MapaFormProvider({ children }) {
         if (!novaCenaNome.trim()) return alert('Por favor, dê um nome à cena antes de anexar o mapa!');
         setUploadingMap(true);
         try {
-            const urlPermanente = await uploadImagem(file, `mapas/${Date.now()}`);
+            const urlPermanente = await imagemParaCenario(file);
             const novaCenaId = 'cena_' + Date.now();
             const novoCenario = JSON.parse(JSON.stringify(cenario));
             if (!novoCenario.lista) novoCenario.lista = {};
@@ -561,7 +562,10 @@ export function MapaFormProvider({ children }) {
                 // no Gerenciador — enquanto ela não for publicada pra mesa toda.
                 ...(souCriador && novaCenaApenasCriador ? { apenasCriador: true } : {})
             };
-            salvarCenarioCompleto(novoCenario);
+            // Com a imagem dentro do cenário a gravação é maior: se falhar, o Mestre precisa saber.
+            Promise.resolve(salvarCenarioCompleto(novoCenario)).then((ok) => {
+                if (ok === false) alert('⚠️ Não foi possível salvar a cena no servidor — ela pode não aparecer para os outros jogadores. Verifique sua conexão e tente de novo.');
+            });
             setCenaVisualizadaId(novaCenaId);
             // Cena "só o Mestre Supremo vê" não avisa ninguém no feed — senão entregaria que algo
             // está sendo preparado escondido.
@@ -571,7 +575,7 @@ export function MapaFormProvider({ children }) {
             setNovaCenaNome('');
             setNovaCenaApenasCriador(false);
         } catch (err) {
-            alert('Erro ao enviar a imagem para o Mapa. Verifique o Firebase Storage.');
+            alert(err?.paraJogador ? err.message : 'Erro ao enviar a imagem para o Mapa. Verifique sua conexão ou tente uma imagem menor.');
         } finally {
             setUploadingMap(false);
         }

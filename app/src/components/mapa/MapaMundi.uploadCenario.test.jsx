@@ -2,7 +2,8 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MapaMundi from './MapaMundi';
 import useStore from '../../stores/useStore';
-import { salvarCenarioCompleto, uploadImagem } from '../../services/firebase-sync';
+import { salvarCenarioCompleto } from '../../services/firebase-sync';
+import { imagemParaCenario } from '../../services/imagemFicha';
 
 // ==========================================================================
 // NOTA DE ESCOPO (mesmo padrão de MapaMundi.sincronizacaoCena.test.jsx):
@@ -14,15 +15,15 @@ import { salvarCenarioCompleto, uploadImagem } from '../../services/firebase-syn
 // real (que arrastaria @react-three/fiber/three.js).
 //
 // `../../services/firebase-sync` é mockado por inteiro: os testes abaixo
-// controlam manualmente as Promises de `uploadImagem`/`salvarCenarioCompleto`
+// controlam manualmente as Promises de `imagemParaCenario`/`salvarCenarioCompleto`
 // para exercitar sucesso, falha e o estado pendente (`salvandoCenario`).
 //
 // Cobertura:
-//   1) Upload de arquivo bem-sucedido -> uploadImagem chamado com o arquivo,
+//   1) Upload de arquivo bem-sucedido -> imagemParaCenario chamado com o arquivo,
 //      modal fecha ao final.
-//   2) uploadImagem rejeita -> alerta genérico de erro de upload, modal
+//   2) imagemParaCenario rejeita -> alerta genérico de erro de upload, modal
 //      permanece aberto.
-//   3) uploadImagem resolve mas salvarCenarioCompleto resolve `false` (nunca
+//   3) imagemParaCenario resolve mas salvarCenarioCompleto resolve `false` (nunca
 //      rejeita, ver firebase-sync.js) -> alerta ESPECÍFICO de "não foi
 //      possível salvar" (não o genérico), modal permanece aberto.
 //   4) Input de arquivo e botão "SALVAR CENÁRIO" ficam desabilitados
@@ -30,7 +31,7 @@ import { salvarCenarioCompleto, uploadImagem } from '../../services/firebase-syn
 //   5) Reabrir o modal (fechar com "X" e clicar "⚙️ EDITAR CENÁRIO" de novo)
 //      reseta um `salvandoCenario` travado (upload que nunca resolve).
 //   6) Colar URL e clicar "💾 SALVAR CENÁRIO" (`salvarUrl`) -> chama
-//      salvarCenarioCompleto com a URL colada, SEM passar por uploadImagem,
+//      salvarCenarioCompleto com a URL colada, SEM passar por imagemParaCenario,
 //      e fecha o modal em caso de sucesso.
 //
 // Fora de escopo aqui: o restante das telas cósmicas (sistema_solar,
@@ -44,7 +45,10 @@ vi.mock('../../stores/useStore', () => ({
 
 vi.mock('../../services/firebase-sync', () => ({
     salvarCenarioCompleto: vi.fn(),
-    uploadImagem: vi.fn(),
+}));
+
+vi.mock('../../services/imagemFicha', () => ({
+    imagemParaCenario: vi.fn(),
 }));
 
 function mockUseStore(state) {
@@ -108,9 +112,9 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         vi.restoreAllMocks();
     });
 
-    it('Happy Path: upload de arquivo bem-sucedido chama uploadImagem com o arquivo e fecha o modal', async () => {
+    it('Happy Path: upload de arquivo bem-sucedido chama imagemParaCenario com o arquivo e fecha o modal', async () => {
         const arquivo = criarArquivoFake();
-        uploadImagem.mockResolvedValue('https://storage.exemplo.com/mapas/foto.png');
+        imagemParaCenario.mockResolvedValue('https://storage.exemplo.com/mapas/foto.png');
         salvarCenarioCompleto.mockResolvedValue(true);
 
         const { container } = renderNaTelaReino();
@@ -120,10 +124,9 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         fireEvent.change(inputArquivo, { target: { files: [arquivo] } });
 
         await waitFor(() => {
-            expect(uploadImagem).toHaveBeenCalledTimes(1);
+            expect(imagemParaCenario).toHaveBeenCalledTimes(1);
         });
-        expect(uploadImagem.mock.calls[0][0]).toBe(arquivo);
-        expect(uploadImagem.mock.calls[0][1]).toMatch(/^mapas\//);
+        expect(imagemParaCenario.mock.calls[0][0]).toBe(arquivo);
 
         expect(salvarCenarioCompleto).toHaveBeenCalledTimes(1);
         const dadosSalvos = salvarCenarioCompleto.mock.calls[0][0];
@@ -134,9 +137,9 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         });
     });
 
-    it('Error Case: uploadImagem rejeita -> mostra alerta genérico de erro de upload e mantém o modal aberto', async () => {
+    it('Error Case: imagemParaCenario rejeita -> mostra alerta genérico de erro de upload e mantém o modal aberto', async () => {
         const arquivo = criarArquivoFake();
-        uploadImagem.mockRejectedValue(new Error('Falha de rede'));
+        imagemParaCenario.mockRejectedValue(new Error('Falha de rede'));
 
         const { container } = renderNaTelaReino();
         abrirModalCenario();
@@ -154,9 +157,26 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         expect(screen.getByText('Configurar Cenário')).toBeDefined();
     });
 
-    it('Error Case: uploadImagem resolve mas salvarCenarioCompleto resolve false (falha ao gravar) -> mostra o alerta ESPECÍFICO de falha ao salvar (não o genérico)', async () => {
+    it('Error Case: erro com paraJogador mostra a própria mensagem (e não a genérica), mantém o modal aberto e libera o botão', async () => {
+        imagemParaCenario.mockRejectedValue(Object.assign(new Error('Essa imagem é pesada demais. Tente uma menor.'), { paraJogador: true }));
+
+        const { container } = renderNaTelaReino();
+        abrirModalCenario();
+
+        fireEvent.change(getInputArquivo(container), { target: { files: [criarArquivoFake()] } });
+
+        await waitFor(() => {
+            expect(window.alert).toHaveBeenCalledWith('Essa imagem é pesada demais. Tente uma menor.');
+        });
+        expect(window.alert).toHaveBeenCalledTimes(1);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+        expect(screen.getByText('Configurar Cenário')).toBeDefined();
+        await waitFor(() => expect(getBotaoSalvar().disabled).toBe(false));
+    });
+
+    it('Error Case: imagemParaCenario resolve mas salvarCenarioCompleto resolve false (falha ao gravar) -> mostra o alerta ESPECÍFICO de falha ao salvar (não o genérico)', async () => {
         const arquivo = criarArquivoFake();
-        uploadImagem.mockResolvedValue('https://storage.exemplo.com/mapas/foto.png');
+        imagemParaCenario.mockResolvedValue('https://storage.exemplo.com/mapas/foto.png');
         // salvarCenarioCompleto nunca rejeita (ver firebase-sync.js) — sinaliza falha resolvendo `false`.
         salvarCenarioCompleto.mockResolvedValue(false);
 
@@ -183,7 +203,7 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
     it('Edge Case: input de arquivo e botão SALVAR CENÁRIO ficam desabilitados enquanto o upload está pendente, e voltam ao normal depois', async () => {
         const arquivo = criarArquivoFake();
         let resolveUpload;
-        uploadImagem.mockImplementation(() => new Promise((resolve) => { resolveUpload = resolve; }));
+        imagemParaCenario.mockImplementation(() => new Promise((resolve) => { resolveUpload = resolve; }));
         salvarCenarioCompleto.mockResolvedValue(true);
 
         const { container } = renderNaTelaReino();
@@ -211,7 +231,7 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
     it('Edge Case: reabrir o modal (fechar com X e clicar EDITAR CENÁRIO de novo) destrava um salvandoCenario preso (upload que nunca resolve)', async () => {
         const arquivo = criarArquivoFake();
         // Upload nunca resolve nem rejeita — simula uma rede travada.
-        uploadImagem.mockImplementation(() => new Promise(() => {}));
+        imagemParaCenario.mockImplementation(() => new Promise(() => {}));
 
         const { container } = renderNaTelaReino();
         abrirModalCenario();
@@ -234,7 +254,7 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         expect(getBotaoSalvar().textContent).toContain('SALVAR CENÁRIO');
     });
 
-    it('Happy Path: colar URL e clicar SALVAR CENÁRIO chama salvarCenarioCompleto com a URL, sem passar por uploadImagem, e fecha o modal', async () => {
+    it('Happy Path: colar URL e clicar SALVAR CENÁRIO chama salvarCenarioCompleto com a URL, sem passar por imagemParaCenario, e fecha o modal', async () => {
         salvarCenarioCompleto.mockResolvedValue(true);
 
         renderNaTelaReino();
@@ -250,7 +270,7 @@ describe('MapaMundi - upload/salvamento de Cenário (tela reino)', () => {
         });
         const dadosSalvos = salvarCenarioCompleto.mock.calls[0][0];
         expect(dadosSalvos.lista['cena-x'].img).toBe('https://exemplo.com/cenario-colado.png');
-        expect(uploadImagem).not.toHaveBeenCalled();
+        expect(imagemParaCenario).not.toHaveBeenCalled();
 
         await waitFor(() => {
             expect(screen.queryByText('Configurar Cenário')).toBeNull();

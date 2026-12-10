@@ -12,6 +12,10 @@ vi.mock('../../core/engine', async (importOriginal) => ({
     ...(await importOriginal()),
     calcularAcerto: vi.fn(() => ({ acertoTotal: 50, rolagem: '1d20' })),
 }));
+vi.mock('../../services/imagemFicha', () => ({
+    imagemParaCenario: vi.fn(() => Promise.resolve('https://exemplo.com/img.png')),
+}));
+
 vi.mock('../../services/firebase-sync', () => ({
     salvarFichaSilencioso: vi.fn(),
     enviarParaFeed: vi.fn(),

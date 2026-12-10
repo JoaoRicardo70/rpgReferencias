@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo, useCallback, lazy, Suspens
 import useStore from '../../stores/useStore';
 import { useMapaForm, urlSeguraParaCss } from './MapaFormContext';
 import { urlDoFundoDaCena } from './cenarioCanvas';
-import { salvarCenarioCompleto, uploadImagem } from '../../services/firebase-sync';
+import { salvarCenarioCompleto } from '../../services/firebase-sync';
+import { imagemParaCenario } from '../../services/imagemFicha';
 
 // 🔥 AS IMAGENS DO MUNDO MATERIAL 🔥
 import mapaClean from '../../assets/runeterra-clean.jpg';
@@ -491,11 +492,9 @@ export default function MapaMundi({ children }) {
         });
     };
 
-    // 🔥 Sobe a imagem pro Firebase Storage (como o Gerenciador de Cenas já faz) em vez de embutir
-    // o arquivo inteiro em base64 direto no Cenário do Firebase — uma foto de alguns MB em base64
-    // podia estourar o limite de payload do Realtime Database e falhar em silêncio, fazendo o
-    // cenário "sumir" pros outros mesmo com o Mestre vendo tudo certo na própria tela.
-    // `salvandoCenario` cobre tanto esse upload quanto a gravação no Firebase de atualizarImagemMapa
+    // 🔥 A imagem é reduzida no navegador (services/imagemFicha.js) antes de ir para o Cenário: o Storage está fechado e uma
+    // foto de alguns MB em base64 estouraria o Realtime Database, fazendo o cenário "sumir" pros outros.
+    // `salvandoCenario` cobre tanto a redução quanto a gravação no Firebase de atualizarImagemMapa
     // (e é resetado sempre que o modal "Configurar Cenário" é reaberto — se um upload travar numa
     // rede ruim, fechar e abrir o modal de novo destrava o botão/input em vez de ficar preso pra sempre).
     const handleImageUpload = async (e) => {
@@ -503,10 +502,10 @@ export default function MapaMundi({ children }) {
         if (!file) return;
         setSalvandoCenario(true);
         try {
-            const url = await uploadImagem(file, `mapas/${Date.now()}`);
+            const url = await imagemParaCenario(file);
             await atualizarImagemMapa(url);
         } catch (err) {
-            alert('Erro ao enviar a imagem para o Mapa. Verifique sua conexão ou tente uma imagem menor.');
+            alert(err?.paraJogador ? err.message : 'Erro ao enviar a imagem para o Mapa. Verifique sua conexão ou tente uma imagem menor.');
         } finally {
             setSalvandoCenario(false);
         }
@@ -919,7 +918,7 @@ export default function MapaMundi({ children }) {
                 <div style={{ background: '#111', padding: '12px 20px', borderRadius: '10px 10px 0 0', border: '1px solid #333', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
                     <div style={{ display: 'flex', gap: '15px' }}>
                         <button onClick={voltarCamera} style={{ background: '#ff4444', color: '#fff', border: 'none', padding: '7px 18px', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold' }}>⬅ SAIR</button>
-                        {souMestre && <button onClick={() => { setUrlInput(backgroundUrl || ''); setSalvandoCenario(false); setModoEdicaoMapa(true); }} style={{ background: 'transparent', color: '#0088ff', border: '1px solid #0088ff', padding: '7px 18px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>⚙️ EDITAR CENÁRIO</button>}
+                        {souMestre && <button onClick={() => { setUrlInput(String(backgroundUrl || '').startsWith('data:') ? '' : backgroundUrl || ''); setSalvandoCenario(false); setModoEdicaoMapa(true); }} style={{ background: 'transparent', color: '#0088ff', border: '1px solid #0088ff', padding: '7px 18px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>⚙️ EDITAR CENÁRIO</button>}
                     </div>
                     <span style={{ color: '#ffcc00', fontWeight: 'bold', textTransform: 'uppercase' }}>{(localAtual.reino || regiaoDaCena(ctxMapa?.cenaAtual)) ? `${localAtual.reino || regiaoDaCena(ctxMapa?.cenaAtual)} : ` : ''}{localAtual.mapaNome || nomeDaCenaNaRegiao(ctxMapa?.cenaAtual)}</span>
                 </div>

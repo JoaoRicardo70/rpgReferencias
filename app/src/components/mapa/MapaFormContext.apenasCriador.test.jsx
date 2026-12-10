@@ -5,6 +5,7 @@ import { MapaFormProvider, useMapaForm } from './MapaFormContext';
 import { MapaMestreGerenciadorCenas } from './MapaFerramentasMestre';
 import useStore from '../../stores/useStore';
 import { salvarCenarioCompleto, enviarParaFeed } from '../../services/firebase-sync';
+import { imagemParaCenario } from '../../services/imagemFicha';
 
 // ==========================================================================
 // NOTA DE ESCOPO:
@@ -22,6 +23,10 @@ import { salvarCenarioCompleto, enviarParaFeed } from '../../services/firebase-s
 
 vi.mock('../../stores/useStore', () => ({
     default: vi.fn(),
+}));
+
+vi.mock('../../services/imagemFicha', () => ({
+    imagemParaCenario: vi.fn(() => Promise.resolve('https://exemplo.com/img.png')),
 }));
 
 vi.mock('../../services/firebase-sync', () => ({
@@ -249,5 +254,68 @@ describe('handleUploadNovaCena - defesa em profundidade do "apenasCriador" (Mapa
         const novaCena = Object.values(novoCenario.lista).find(c => c.nome === 'Cena Normal');
         expect(novaCena.apenasCriador).toBeUndefined();
         expect(enviarParaFeed).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('handleUploadNovaCena - imagem do fundo e mensagens de erro', () => {
+    const GENERICA = 'Erro ao enviar a imagem para o Mapa. Verifique sua conexão ou tente uma imagem menor.';
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        probe = undefined;
+        vi.spyOn(window, 'alert').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.mocked(window.alert).mockRestore();
+    });
+
+    async function enviar(arquivo) {
+        mockUseStore(baseState({ cenario: { ativa: 'default', lista: {} } }));
+        render(<MapaFormProvider><Harness /></MapaFormProvider>);
+        act(() => { probe.setNovaCenaNome('Cena de Teste'); });
+        await act(async () => {
+            await probe.handleUploadNovaCena({ target: { files: [arquivo] } });
+        });
+    }
+
+    it('Happy Path: passa o arquivo para imagemParaCenario e grava o resultado como img da cena', async () => {
+        const arquivo = { name: 'fundo.png', type: 'image/png' };
+        imagemParaCenario.mockResolvedValueOnce('data:image/webp;base64,AAAA');
+
+        await enviar(arquivo);
+
+        expect(imagemParaCenario).toHaveBeenCalledWith(arquivo);
+        const cenas = Object.values(salvarCenarioCompleto.mock.calls[0][0].lista);
+        expect(cenas.find(c => c.nome === 'Cena de Teste').img).toBe('data:image/webp;base64,AAAA');
+        expect(window.alert).not.toHaveBeenCalled();
+    });
+
+    it('Error Case: erro com paraJogador mostra a própria mensagem e não cria a cena', async () => {
+        imagemParaCenario.mockRejectedValueOnce(Object.assign(new Error('GIF muito grande: o máximo é 500 KB.'), { paraJogador: true }));
+
+        await enviar({});
+
+        expect(window.alert).toHaveBeenCalledTimes(1);
+        expect(window.alert).toHaveBeenCalledWith('GIF muito grande: o máximo é 500 KB.');
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+        expect(enviarParaFeed).not.toHaveBeenCalled();
+        expect(probe.uploadingMap).toBe(false);
+        expect(probe.novaCenaNome).toBe('Cena de Teste');
+    });
+
+    it.each([
+        ['um Error comum', new Error('detalhe técnico')],
+        ['nulo', null],
+    ])('Error Case: rejeição sem paraJogador (%s) mostra a mensagem genérica', async (_rotulo, erro) => {
+        imagemParaCenario.mockRejectedValueOnce(erro);
+
+        await enviar({});
+
+        expect(window.alert).toHaveBeenCalledTimes(1);
+        expect(window.alert).toHaveBeenCalledWith(GENERICA);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+        expect(probe.uploadingMap).toBe(false);
     });
 });
