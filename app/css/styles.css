@@ -4266,6 +4266,9 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .obst-fraco.obst-medio { background: rgba(255, 170, 0, 0.18) !important; }
 .obst-fraco.obst-duro { background: rgba(255, 55, 55, 0.18) !important; }
 .map-cell.arr-rota { box-shadow: inset 0 0 0 100px rgba(0, 220, 255, 0.55); }
+.map-cell.arr-quebra { box-shadow: inset 0 0 0 100px rgba(255, 120, 0, 0.7); }
+/* 💥 Escombros do que foi destruído: todos veem, por cima do desenho do cenário. */
+.map-cell--escombros { background-color: rgba(48, 40, 34, 0.88); background-image: radial-gradient(circle at 25% 30%, #9b8d7d 0 12%, transparent 14%), radial-gradient(circle at 68% 62%, #7d7064 0 17%, transparent 19%), radial-gradient(circle at 72% 22%, #b3a592 0 7%, transparent 9%), radial-gradient(circle at 30% 76%, #66594e 0 11%, transparent 13%); }
 .map-cell.arr-origem { outline: 2px solid #00ccff; outline-offset: -2px; }
 .map-cell.arr-destino { outline: 2px dashed #00ffcc; outline-offset: -2px; }
 .map-cell.arr-impacto { outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 10px 3px #ff3030; z-index: 5; }

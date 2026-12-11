@@ -3,7 +3,7 @@ import { render, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MapaFormProvider, useMapaForm } from './MapaFormContext';
 import useStore from '../../stores/useStore';
-import { salvarFichaSilencioso, enviarParaFeed, aplicarDanoDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
+import { salvarFichaSilencioso, enviarParaFeed, aplicarDanoDireto, salvarCamposPersonagem, salvarCenarioCompleto } from '../../services/firebase-sync';
 import { getVidaMaxExibidaFicha } from '../../core/danoProporcional';
 
 vi.mock('../../stores/useStore', () => ({ default: vi.fn() }));
@@ -116,5 +116,58 @@ describe('arremessarPersonagem', () => {
         montar({ tokensOcultos: ['Bruno'] });
         arremessar('Alice', voo(), 20);
         textos().forEach(m => expect(m.privado).toBeUndefined());
+    });
+});
+
+describe('arremessarPersonagem - destruição', () => {
+    const vooQuebrando = (extra = {}) => ({
+        destino: { x: 4, y: 5, z: 0 }, impacto: null,
+        atravessou: [{ nome: 'Muro', classe: 'duro', pct: 15 }], destruidas: [{ x: 2, y: 5 }, { x: 3, y: 5 }], ...extra,
+    });
+    const comMarcas = () => {
+        state.cenario.lista.default.obstaculos = { '2_5': { t: 'duro', h: 20 }, '9_9': { t: 'leve', h: 6 } };
+        state.cenario.lista.outra = { nome: 'Outra' };
+    };
+
+    it('grava os escombros na cena com salvarCenarioCompleto, sem perder o resto', () => {
+        montar();
+        comMarcas();
+        arremessar('Alice', vooQuebrando(), 15);
+        expect(salvarCenarioCompleto).toHaveBeenCalledTimes(1);
+        const salvo = salvarCenarioCompleto.mock.calls[0][0];
+        expect(salvo.lista.default.obstaculos).toEqual({
+            '2_5': { t: 'escombros', antes: { t: 'duro', h: 20 } }, '3_5': { t: 'escombros' }, '9_9': { t: 'leve', h: 6 },
+        });
+        expect(salvo.lista.default.nome).toBe('Cena');
+        expect(salvo.lista.outra).toEqual({ nome: 'Outra' });
+        expect(salvo.ativa).toBe('default');
+        expect(state.cenario.lista.default.obstaculos['2_5']).toEqual({ t: 'duro', h: 20 });
+    });
+    it('só atravessou (sem impacto final): manda o feed e aplica o dano', () => {
+        const { alice } = montar();
+        arremessar('Alice', vooQuebrando(), 15);
+        expect(textos()[0].texto).toBe('💥 Alice voou pelos ares e atravessou: Muro!');
+        expect(aplicarDanoDireto).toHaveBeenCalledTimes(1);
+        expect(VIDA - aplicarDanoDireto.mock.calls[0][1]).toBe(perdaEsperada(alice, 15));
+    });
+    it('atravessou e bateu: o feed cita os dois', () => {
+        montar();
+        arremessar('Alice', vooQuebrando({ impacto: { tipo: 'obstaculo', nome: 'Rocha' } }), 30);
+        expect(textos()[0].texto).toContain('atravessou: Muro e se chocou contra: Rocha');
+    });
+    it('sem nada destruído não grava o cenário', () => {
+        montar();
+        arremessar('Alice', voo(), 20);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+    it('não-Mestre não destrói nada', () => {
+        montar({ isMestre: false });
+        expect(arremessar('Alice', vooQuebrando(), 15)).toBe(false);
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+    it('token oculto que atravessa: mensagens privadas', () => {
+        montar({ tokensOcultos: ['Alice'] });
+        arremessar('Alice', vooQuebrando(), 15);
+        textos().forEach(m => expect(m.privado).toBe(true));
     });
 });

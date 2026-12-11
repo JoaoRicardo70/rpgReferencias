@@ -29,6 +29,7 @@ import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { normalizarFundo } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
+import { aplicarDestruicao } from '../../core/obstaculos';
 import { aplicarVisaoEnganada } from '../../core/ilusoes';
 import useCegueira from '../shared/useCegueira';
 import { posicionarEfeitoPorClique } from '../../services/ilusoes';
@@ -1326,7 +1327,7 @@ export function MapaFormProvider({ children }) {
 
     // 💥 Arremesso (core/obstaculos.js): leva o token até onde o voo parou e, se bateu em algo, aplica o Dano de impacto
     // como Dano Físico (contundente), passando pelas Resistências, escudos e gatilhos do personagem como qualquer golpe.
-    const arremessarPersonagem = useCallback((nome, { destino, impacto }, pct) => {
+    const arremessarPersonagem = useCallback((nome, { destino, impacto, atravessou = [], destruidas = [] }, pct) => {
         if (!isMestre || !nome || !destino) return false;
         const ficha = nome === meuNome ? minhaFicha : jogadores[nome];
         if (!ficha) return false;
@@ -1340,7 +1341,16 @@ export function MapaFormProvider({ children }) {
         } else {
             salvarCamposPersonagem(nome, camposPosicaoNaCena(cenaRenderId, destino));
         }
-        const batida = !impacto ? '' : (impacto.tipo === 'chao' ? 'se chocou contra o chão' : `se chocou contra: ${impacto.nome}`);
+        // 💣 O que foi atravessado vira escombros na cena, para todos.
+        if (destruidas.length > 0) {
+            const atual = useStore.getState().cenario || {};
+            const cena = atual.lista?.[cenaRenderId];
+            if (cena) salvarCenarioCompleto({ ...atual, lista: { ...atual.lista, [cenaRenderId]: { ...cena, obstaculos: aplicarDestruicao(cena.obstaculos, destruidas) } } });
+        }
+        const batida = [
+            atravessou.length > 0 ? `atravessou: ${atravessou.map(a => a.nome).join(', ')}` : '',
+            !impacto ? '' : (impacto.tipo === 'chao' ? 'se chocou contra o chão' : `se chocou contra: ${impacto.nome}`),
+        ].filter(Boolean).join(' e ');
         // Token escondido, ou cena que o Mestre está só preparando (não é a publicada): os jogadores não são avisados.
         const oculto = !!cenario?.tokensOcultos?.includes(nome) || cenaRenderId !== (cenario?.ativa || 'default'); // token escondido: nem o voo nem o dano aparecem para os jogadores
         enviarParaFeed({
@@ -1349,7 +1359,7 @@ export function MapaFormProvider({ children }) {
             ...(oculto ? { privado: true } : {}),
         });
         const percentual = Math.min(100, Math.max(0, Number(pct) || 0));
-        if (!impacto || percentual <= 0) return true;
+        if ((!impacto && atravessou.length === 0) || percentual <= 0) return true;
         const vidaMax = getVidaMaxExibidaFicha(ficha);
         if (!vidaMax) { alert(`Não sei a Vida máxima de ${nome}: aplique o dano de impacto pelo Dano Rápido.`); return true; }
         const dano = Math.max(1, Math.floor(paraPontos((vidaMax * percentual) / 100, fatorDaFicha(ficha))));

@@ -254,3 +254,76 @@ describe('Estruturas - arremesso', () => {
         expect(ferramenta()).toBeNull();
     });
 });
+
+describe('Estruturas - destruição', () => {
+    const comCerca = { ...CENA, obstaculos: { '2_0': { t: 'leve', h: 6, n: 'Cerca' } } };
+    const mirar = () => {
+        fireEvent.click(botao(/💥 Arremessar/));
+        fireEvent.click(document.querySelector('.player-token'));
+        fireEvent.click(casa(7, 0));
+    };
+    const caixa = () => screen.getByRole('checkbox', { name: /Quebra estruturas/ });
+
+    it('ligado por padrão: a prévia lista o que atravessa, marca a casa e envia o dano', () => {
+        montar({ cena: comCerca });
+        mirar();
+        expect(caixa().checked).toBe(true);
+        expect(screen.getByRole('status').textContent).toBe('Atravessa Cerca. ');
+        expect(casa(2, 0).className).toContain('arr-quebra');
+        expect(casa(2, 0).className).not.toContain('arr-impacto');
+        expect(screen.getByLabelText(/Dano de impacto/).value).toBe('5');
+        fireEvent.click(botao(/✅ Arremessar/));
+        const [, resultado, pct] = arremessarPersonagem.mock.calls[0];
+        expect(resultado.destruidas).toEqual([{ x: 2, y: 0 }]);
+        expect(resultado.impacto).toBeNull();
+        expect(pct).toBe(5);
+    });
+    it('desmarcar desliga a destruição: bate na estrutura e recalcula o dano', () => {
+        montar({ cena: comCerca });
+        mirar();
+        fireEvent.change(screen.getByLabelText(/Dano de impacto/), { target: { value: '44' } });
+        fireEvent.click(caixa());
+        expect(caixa().checked).toBe(false);
+        expect(screen.getByRole('status').textContent).toBe('Bate em Cerca.');
+        expect(casa(2, 0).className).toContain('arr-impacto');
+        expect(casa(2, 0).className).not.toContain('arr-quebra');
+        expect(screen.getByLabelText(/Dano de impacto/).value).not.toBe('44');
+        fireEvent.click(botao(/✅ Arremessar/));
+        expect(arremessarPersonagem.mock.calls[0][1].destruidas).toEqual([]);
+    });
+    it('marcar de novo volta a atravessar', () => {
+        montar({ cena: comCerca });
+        mirar();
+        fireEvent.click(caixa());
+        fireEvent.click(caixa());
+        expect(screen.getByRole('status').textContent).toContain('Atravessa Cerca');
+    });
+    it('sem escombros não há botão Consertar', () => {
+        montar({ cena: comCerca });
+        fireEvent.click(botao(/Obstáculos/));
+        expect(screen.queryByRole('button', { name: /Consertar escombros/ })).toBeNull();
+    });
+    it('Consertar escombros restaura o `antes` e Salvar grava', async () => {
+        montar({ cena: { ...CENA, obstaculos: { '2_0': { t: 'escombros', antes: { t: 'leve', h: 6 } }, '3_0': { t: 'escombros' }, '5_5': { t: 'duro', h: 20 } } } });
+        fireEvent.click(botao(/Obstáculos/));
+        fireEvent.click(botao(/Consertar escombros/));
+        expect(screen.queryByRole('button', { name: /Consertar escombros/ })).toBeNull();
+        expect(casa(2, 0).className).toContain('obst-leve');
+        await act(async () => { fireEvent.click(botao(/Salvar/)); });
+        expect(salvarCenarioCompleto.mock.calls[0][0].lista.default.obstaculos).toEqual({ '2_0': { t: 'leve', h: 6 }, '5_5': { t: 'duro', h: 20 } });
+    });
+});
+
+describe('Mapa - escombros na grade', () => {
+    const comEscombros = { ...CENA, obstaculos: { '3_3': { t: 'escombros' }, '4_4': { t: 'duro', h: 20 } } };
+
+    it.each([[true], [false]])('visível (isMestre=%s) só nas casas destruídas', (isMestre) => {
+        montar({ isMestre, cena: comEscombros });
+        expect(casa(3, 3).classList.contains('map-cell--escombros')).toBe(true);
+        expect(document.querySelectorAll('.map-cell--escombros')).toHaveLength(1);
+    });
+    it.each([[0], [1], [2]])('jogador cego (nível %i) não vê', (cegueira) => {
+        montar({ isMestre: false, cena: comEscombros, extra: { cegueira } });
+        expect(document.querySelectorAll('.map-cell--escombros')).toHaveLength(0);
+    });
+});

@@ -6,7 +6,7 @@ import { fundoGeradoDaCena } from '../../core/cenariosGerados';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
-import { CLASSES_OBSTACULO, SEM_OBSTACULO, chaveCasa, obstaculosDaCena, pintarCasa, calcularArremesso } from '../../core/obstaculos';
+import { CLASSES_OBSTACULO, SEM_OBSTACULO, ESCOMBROS, chaveCasa, obstaculosDaCena, pintarCasa, consertarEscombros, calcularArremesso } from '../../core/obstaculos';
 
 // 🧱💥 Ferramentas do Mestre no Mapa 2D: marcar obstáculos (à mão ou com sugestão da IA) e arremessar um personagem.
 // O estado da ferramenta aberta fica em `useStore.ferramentaMapa`.
@@ -36,7 +36,7 @@ function useArremesso(ctx, ferramenta) {
         [ferramenta, ctx?.cenaAtual]);
     const zFinal = ferramenta?.z === '' || ferramenta?.z === '-' ? 0 : Number(ferramenta?.z) || 0;
     const resultado = de && ferramenta.casa
-        ? calcularArremesso({ de, para: { ...ferramenta.casa, z: zFinal }, obstaculos, escala: ctx.cenaAtual?.escala })
+        ? calcularArremesso({ de, para: { ...ferramenta.casa, z: zFinal }, obstaculos, escala: ctx.cenaAtual?.escala, quebrar: ferramenta.quebrar !== false })
         : null;
     return { de, obstaculos, resultado };
 }
@@ -47,6 +47,7 @@ export function useEstruturasNaGrade() {
     const { de, obstaculos, resultado } = useArremesso(ctx, ferramenta);
     if (!ferramenta) return null;
     const rota = new Set((resultado?.casas || []).map(([x, y]) => chaveCasa(x, y)));
+    const quebradas = new Set((resultado?.destruidas || []).map(({ x, y }) => chaveCasa(x, y)));
     const pintar = (x, y) => {
         const atual = useStore.getState?.()?.ferramentaMapa;
         if (atual?.tipo !== 'obstaculos') return;
@@ -61,6 +62,7 @@ export function useEstruturasNaGrade() {
             let classe = obs ? ` obst obst-${obs.classe}${ferramenta.tipo === 'arremesso' ? ' obst-fraco' : ''}` : '';
             if (ferramenta.tipo === 'arremesso' && resultado) {
                 if (rota.has(chave)) classe += ' arr-rota';
+                if (quebradas.has(chave)) classe += ' arr-quebra';
                 if (resultado.impacto && resultado.impacto.casa.x === x && resultado.impacto.casa.y === y) classe += ' arr-impacto';
                 if (resultado.destino.x === x && resultado.destino.y === y) classe += ' arr-destino';
             }
@@ -155,6 +157,9 @@ function PainelObstaculos({ ctx, ferramenta, definir, mudar }) {
                 <label className="estrutura-campo">Altura <input type="number" min="1" max="1000" className="input-neon" value={ferramenta.altura} onChange={e => mudar({ altura: e.target.value })} /> m</label>
             )}
             {!pronto && url && <button type="button" className="btn-neon estrutura-botao" onClick={detectar} disabled={lendo}>{lendo ? '✨ Olhando o mapa…' : '✨ Detectar com IA'}</button>}
+            {Object.values(ferramenta.marcas || {}).some(m => m?.t === ESCOMBROS) && (
+                <button type="button" className="btn-neon estrutura-botao" onClick={() => mudar({ marcas: consertarEscombros(ferramenta.marcas) })} title="Reconstrói o que foi destruído por arremessos">🔧 Consertar escombros</button>
+            )}
             <button type="button" className="btn-neon estrutura-botao" onClick={() => mudar({ marcas: {} })} title={pronto ? 'Volta aos obstáculos originais do cenário pronto' : 'Apaga todas as marcas'}>{pronto ? '↺ Restaurar' : '🗑️ Limpar'}</button>
             <button type="button" className="btn-neon btn-green estrutura-botao" onClick={salvar}>💾 Salvar</button>
             <button type="button" className="btn-neon btn-red estrutura-botao" onClick={() => definir(null)}>Cancelar</button>
@@ -167,10 +172,12 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
     const { resultado } = useArremesso(ctx, ferramenta);
     const nomes = Object.keys(ctx.jogadores || {}).filter(n => posicaoNaCena(ctx.jogadores[n], ctx.cenaRenderId)).sort();
     const impacto = resultado?.impacto || null;
-    const pct = ferramenta.pct ?? impacto?.pct ?? 0;
+    const atravessou = resultado?.atravessou || [];
+    const machuca = !!impacto || atravessou.length > 0;
+    const pct = ferramenta.pct ?? resultado?.pctTotal ?? 0;
     const confirmar = () => {
         if (!resultado) return;
-        ctx.arremessarPersonagem(ferramenta.nome, resultado, impacto ? pct : 0);
+        ctx.arremessarPersonagem(ferramenta.nome, resultado, machuca ? pct : 0);
         definir(null);
     };
     return (
@@ -186,13 +193,18 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
                     <input type="number" className="input-neon" aria-label="Altura final do arremesso em metros" value={ferramenta.z} onChange={e => mudar({ z: e.target.value, pct: null })} /> m
                 </label>
             )}
+            <label className="estrutura-campo" title="Com força suficiente (voo longo), ele atravessa a estrutura, que vira escombros">
+                <input type="checkbox" checked={ferramenta.quebrar !== false} onChange={e => mudar({ quebrar: e.target.checked, pct: null })} /> 💣 Quebra estruturas
+            </label>
             <span className="estrutura-aviso" role="status">
                 {!ferramenta.nome && 'Clique num personagem no Mapa.'}
                 {ferramenta.nome && !ferramenta.casa && 'Agora clique na casa para onde ele voaria.'}
+                {atravessou.length > 0 && <>Atravessa <strong>{atravessou.map(a => a.nome).join(', ')}</strong>. </>}
                 {resultado && impacto && <>Bate em <strong>{impacto.nome}</strong>.</>}
-                {resultado && !impacto && 'Voo livre: não atinge nada.'}
+                {resultado && !machuca && 'Voo livre: não atinge nada.'}
+                {resultado?.destruidas?.length > 0 && ctx.cenario?.tokensOcultos?.includes(ferramenta.nome) && ' ⚠️ Ele está escondido, mas os escombros aparecem para todos.'}
             </span>
-            {impacto && (
+            {machuca && (
                 <label className="estrutura-campo" title="Dano Físico: as Resistências e os escudos do personagem ainda reduzem">Impacto
                     <input type="number" min="0" max="100" className="input-neon" aria-label="Dano de impacto em porcentagem da Vida" value={pct} onChange={e => mudar({ pct: e.target.value })} /> % da Vida
                 </label>

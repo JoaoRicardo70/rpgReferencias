@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     obstaculosAutomaticos, obstaculosDaCena, pintarCasa, calcularArremesso, marcasDaRespostaIA, limitarAltura,
+    aplicarDestruicao, consertarEscombros, ESCOMBROS, DANO_TOTAL_MAXIMO,
     chaveCasa, SEM_OBSTACULO, DANO_CHAO, DANO_IMPACTO_MAXIMO, ALTURA_MAXIMA,
 } from './obstaculos';
 import { descreverCenario } from './cenariosGerados';
@@ -149,7 +150,7 @@ describe('calcularArremesso', () => {
     });
     it('sem movimento: nada acontece', () => {
         const r = calcularArremesso({ de: { x: 2, y: 2, z: 0 }, para: { x: 2, y: 2, z: 0 }, obstaculos: muro(2, 2) });
-        expect(r).toEqual({ destino: { x: 2, y: 2, z: 0 }, casas: [], impacto: null });
+        expect(r).toEqual({ destino: { x: 2, y: 2, z: 0 }, casas: [], impacto: null, atravessou: [], destruidas: [], pctTotal: 0 });
     });
     it('teto de 60% no chao e no obstaculo', () => {
         const chao = calcularArremesso({ de: { x: 0, y: 0, z: 300 }, para: { x: 0, y: 0, z: 0 }, obstaculos: new Map() });
@@ -200,5 +201,156 @@ describe('marcasDaRespostaIA', () => {
         ['JSON sem a chave', '{"outra":1}'],
     ])('%s -> Error', (_, texto) => {
         expect(() => marcasDaRespostaIA(texto)).toThrow(Error);
+    });
+});
+
+// Voo horizontal na linha y=5, saindo de x=0, com `n` casas de força.
+const voarReto = (obstaculos, n, quebrar = true) => calcularArremesso({ de: { x: 0, y: 5, z: 0 }, para: { x: n, y: 5, z: 0 }, obstaculos, quebrar });
+const estruturas = (...lista) => new Map(lista.map(([x, classe, extra = {}]) => [chaveCasa(x, 5), { classe, nome: `Bloco ${x}`, altura: 20, ...extra }]));
+
+describe('calcularArremesso com destruição (quebrar: true)', () => {
+    it.each([['leve', 5, 3, 5], ['medio', 8, 6, 10], ['duro', 12, 10, 15]])('atravessa %s com %i casas de voo; o voo encurta em %i', (classe, n, forca, dano) => {
+        const r = voarReto(estruturas([2, classe]), n);
+        expect(r.impacto).toBeNull();
+        expect(r.atravessou).toEqual([{ nome: 'Bloco 2', classe, pct: dano }]);
+        expect(r.destruidas).toEqual([{ x: 2, y: 5 }]);
+        expect(r.destino).toEqual({ x: n - forca, y: 5, z: 0 });
+        expect(r.pctTotal).toBe(dano);
+    });
+    it.each([['leve', 4], ['medio', 7], ['duro', 11]])('não atravessa %s com só %i casas de voo: bate e para antes', (classe, n) => {
+        const r = voarReto(estruturas([2, classe]), n);
+        expect(r.impacto).toMatchObject({ tipo: 'obstaculo', classe, casa: { x: 2, y: 5 } });
+        expect(r.atravessou).toEqual([]);
+        expect(r.destruidas).toEqual([]);
+        expect(r.destino.x).toBe(1);
+        expect(r.pctTotal).toBe(r.impacto.pct);
+    });
+    it('atravessa várias em sequência, na ordem', () => {
+        const r = voarReto(estruturas([2, 'leve'], [5, 'medio']), 20);
+        expect(r.atravessou.map(a => a.nome)).toEqual(['Bloco 2', 'Bloco 5']);
+        expect(r.destruidas).toEqual([{ x: 2, y: 5 }, { x: 5, y: 5 }]);
+        expect(r.destino.x).toBe(20 - 3 - 6);
+        expect(r.pctTotal).toBe(15);
+        expect(r.impacto).toBeNull();
+    });
+    it('atravessa duas e bate na terceira: pctTotal soma tudo', () => {
+        const r = voarReto(estruturas([2, 'leve'], [5, 'medio'], [8, 'duro']), 20);
+        expect(r.atravessou).toHaveLength(2);
+        expect(r.impacto).toMatchObject({ nome: 'Bloco 8', casa: { x: 8, y: 5 } });
+        expect(r.destino.x).toBe(7);
+        expect(r.pctTotal).toBe(5 + 10 + r.impacto.pct);
+    });
+    it('estrutura de várias casas custa força e dano uma vez só, e todas as casas são destruídas', () => {
+        const bloco = { classe: 'leve', nome: 'Galpão', altura: 20 };
+        const r = voarReto(new Map([2, 3, 4].map(x => [chaveCasa(x, 5), bloco])), 12);
+        expect(r.atravessou).toEqual([{ nome: 'Galpão', classe: 'leve', pct: 5 }]);
+        expect(r.destruidas).toEqual([{ x: 2, y: 5 }, { x: 3, y: 5 }, { x: 4, y: 5 }]);
+        expect(r.destino.x).toBe(9);
+    });
+    it('duas estruturas iguais separadas por um vão custam duas vezes', () => {
+        const bloco = { classe: 'leve', nome: 'Árvore', altura: 20 };
+        const r = voarReto(new Map([2, 4].map(x => [chaveCasa(x, 5), bloco])), 12);
+        expect(r.atravessou).toHaveLength(2);
+        expect(r.destino.x).toBe(6);
+    });
+    it('sem força para ir além, termina nos escombros', () => {
+        const r = voarReto(estruturas([2, 'leve']), 5);
+        expect(r.destino).toEqual({ x: 2, y: 5, z: 0 });
+        expect(r.destruidas).toContainEqual({ x: 2, y: 5 });
+        expect(r.casas.at(-1)).toEqual([2, 5]);
+    });
+    it('indestrutível bloqueia mesmo com força de sobra', () => {
+        const r = voarReto(estruturas([2, 'duro', { indestrutivel: true }]), 25);
+        expect(r.impacto?.casa).toEqual({ x: 2, y: 5 });
+        expect(r.atravessou).toEqual([]);
+        expect(r.destruidas).toEqual([]);
+    });
+    it('montanha do cenário pronto é marcada como indestrutível', () => {
+        const todos = [...obstaculosAutomaticos({ fundo: { bioma: 'montanhas', semente: 5, detalhe: 'simples' } }).values()];
+        const montanhas = todos.filter(o => o.nome === 'Montanha');
+        expect(montanhas.length).toBeGreaterThan(0);
+        montanhas.forEach(m => expect(m.indestrutivel).toBe(true));
+        todos.filter(o => o.nome !== 'Montanha').forEach(o => expect(o.indestrutivel).toBeUndefined());
+    });
+    it('pctTotal tem teto de 80%', () => {
+        const obstaculos = estruturas(...[2, 4, 6, 8, 10, 12].map(x => [x, 'duro', { altura: 1000 }]));
+        const r = calcularArremesso({ de: { x: 0, y: 5, z: 0 }, para: { x: 29, y: 5, z: 300 }, obstaculos, quebrar: true });
+        expect(r.atravessou).toHaveLength(6);
+        expect(r.atravessou.reduce((s, a) => s + a.pct, 0)).toBe(90);
+        expect(r.pctTotal).toBe(DANO_TOTAL_MAXIMO);
+        expect(DANO_TOTAL_MAXIMO).toBe(80);
+    });
+    it('queda quebra o telhado e termina no chão, entre os escombros', () => {
+        const r = calcularArremesso({ de: { x: 5, y: 5, z: 60 }, para: { x: 5, y: 5, z: 0 }, obstaculos: muro(5, 5, 6, 'leve'), quebrar: true });
+        expect(r.atravessou).toEqual([{ nome: 'Muro', classe: 'leve', pct: 5 }]);
+        expect(r.destruidas).toEqual([{ x: 5, y: 5 }]);
+        expect(r.destino).toEqual({ x: 5, y: 5, z: 0 });
+        // Depois do telhado ele ainda cai alguns metros: o chão machuca.
+        expect(r.impacto?.tipo).toBe('chao');
+        expect(r.pctTotal).toBe(5 + r.impacto.pct);
+    });
+    it('fileira longa de estruturas iguais cobra mais de uma quebra', () => {
+        const arvore = { classe: 'leve', nome: 'Árvore', altura: 6 };
+        const fileira = new Map(Array.from({ length: 8 }, (_, i) => [chaveCasa(i + 2, 5), arvore]));
+        const r = calcularArremesso({ de: { x: 0, y: 5, z: 0 }, para: { x: 25, y: 5, z: 0 }, obstaculos: fileira, quebrar: true });
+        expect(r.atravessou).toHaveLength(2);
+        expect(r.destruidas).toHaveLength(8);
+    });
+    it('queda sem força para o telhado: para em cima dele', () => {
+        const r = calcularArremesso({ de: { x: 5, y: 5, z: 60 }, para: { x: 5, y: 5, z: 0 }, obstaculos: muro(5, 5, 6, 'medio'), quebrar: true });
+        expect(r.destino).toEqual({ x: 5, y: 5, z: 6 });
+        expect(r.impacto?.tipo).toBe('obstaculo');
+        expect(r.destruidas).toEqual([]);
+    });
+    it('força que acaba por cima de uma estrutura inteira deixa o personagem no topo dela, não dentro', () => {
+        // Quebra a torre no começo e a força acaba quando está a ~3m, sobre um bloco inteiro de 2m.
+        const bloco = { classe: 'duro', nome: 'Bloco baixo', altura: 2 };
+        const obstaculos = new Map([[chaveCasa(2, 5), { classe: 'leve', nome: 'Torre', altura: 100 }], [chaveCasa(17, 5), bloco], [chaveCasa(18, 5), bloco]]);
+        const r = calcularArremesso({ de: { x: 0, y: 5, z: 30 }, para: { x: 20, y: 5, z: 0 }, obstaculos, quebrar: true });
+        expect(r.atravessou.map(a => a.nome)).toEqual(['Torre']);
+        expect(r.destruidas).toEqual([{ x: 2, y: 5 }]);
+        expect([17, 18]).toContain(r.destino.x);
+        expect(r.destino.z).toBe(2);
+    });
+    it.each([[undefined], [false]])('quebrar=%j: bate como antes, nada é destruído', (quebrar) => {
+        const r = calcularArremesso({ de: { x: 0, y: 5, z: 0 }, para: { x: 20, y: 5, z: 0 }, obstaculos: estruturas([2, 'leve']), quebrar });
+        expect(r.impacto).toMatchObject({ casa: { x: 2, y: 5 } });
+        expect(r.destino.x).toBe(1);
+        expect(r.atravessou).toEqual([]);
+        expect(r.destruidas).toEqual([]);
+        expect(r.pctTotal).toBe(r.impacto.pct);
+    });
+});
+
+describe('aplicarDestruicao / consertarEscombros', () => {
+    it('guarda a marca anterior em `antes`, sem mutar a original', () => {
+        const marcas = { '1_1': { t: 'duro', h: 15, n: 'Muralha' }, '9_9': { t: 'leve', h: 6 } };
+        const copia = JSON.parse(JSON.stringify(marcas));
+        const novo = aplicarDestruicao(marcas, [{ x: 1, y: 1 }, { x: 2, y: 2 }]);
+        expect(novo).toEqual({ '1_1': { t: ESCOMBROS, antes: copia['1_1'] }, '2_2': { t: ESCOMBROS }, '9_9': copia['9_9'] });
+        expect(marcas).toEqual(copia);
+    });
+    it('destruir de novo preserva o `antes` original', () => {
+        const uma = aplicarDestruicao({ '1_1': { t: 'medio', h: 8 } }, [{ x: 1, y: 1 }]);
+        expect(aplicarDestruicao(uma, [{ x: 1, y: 1 }])).toEqual(uma);
+    });
+    it('consertar restaura a marca manual e remove o entulho sem `antes`', () => {
+        const marcas = { '1_1': { t: 'duro', h: 15 }, '3_3': { t: SEM_OBSTACULO } };
+        const destruido = aplicarDestruicao(marcas, [{ x: 1, y: 1 }, { x: 2, y: 2 }]);
+        expect(consertarEscombros(destruido)).toEqual(marcas);
+    });
+    it('entradas vazias', () => {
+        expect(aplicarDestruicao(undefined, undefined)).toEqual({});
+        expect(aplicarDestruicao(null, [])).toEqual({});
+        expect(consertarEscombros(undefined)).toEqual({});
+    });
+    it('obstaculosDaCena ignora escombros, inclusive sobre obstáculo automático', () => {
+        const [x, y] = umaCasaAutomatica();
+        const chave = chaveCasa(x, y);
+        const destruida = { ...CIDADE, obstaculos: aplicarDestruicao({ '0_0': { t: 'duro', h: 5 } }, [{ x, y }, { x: 0, y: 0 }]) };
+        const m = obstaculosDaCena(destruida);
+        expect(m.has(chave)).toBe(false);
+        expect(m.has('0_0')).toBe(false);
+        expect(obstaculosDaCena({ ...CIDADE, obstaculos: consertarEscombros(destruida.obstaculos) }).has(chave)).toBe(true);
     });
 });

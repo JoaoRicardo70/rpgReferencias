@@ -6,15 +6,21 @@
 //     A marca manual vale por cima do cenário; `t: 'nada'` apaga um obstáculo automático.
 // Um arremesso segue uma linha reta (com altura): quem passa ACIMA da altura de um obstáculo não o atinge, e quem é
 // jogado para baixo pode bater no chão.
+// 💣 Destruição: se ainda sobra força para atravessar (mais casas de voo do que a `forca` da classe), a estrutura quebra,
+// o voo continua mais curto e as casas atravessadas viram `t: 'escombros'` (que não atrapalham mais ninguém).
 // ==========================================
 import { descreverCenario, fundoGeradoDaCena, TAMANHO_CENARIO } from './cenariosGerados';
 
 export const CLASSES_OBSTACULO = [
-    { id: 'leve', nome: 'Leve', exemplo: 'árvore, cerca', dano: 5, altura: 6 },
-    { id: 'medio', nome: 'Médio', exemplo: 'casa, carro', dano: 10, altura: 8 },
-    { id: 'duro', nome: 'Duro', exemplo: 'prédio, rocha', dano: 15, altura: 20 },
+    { id: 'leve', nome: 'Leve', exemplo: 'árvore, cerca', dano: 5, altura: 6, forca: 3 },
+    { id: 'medio', nome: 'Médio', exemplo: 'casa, carro', dano: 10, altura: 8, forca: 6 },
+    { id: 'duro', nome: 'Duro', exemplo: 'prédio, rocha', dano: 15, altura: 20, forca: 10 },
 ];
 export const SEM_OBSTACULO = 'nada';
+export const ESCOMBROS = 'escombros';
+export const DANO_TOTAL_MAXIMO = 80; // teto somando tudo o que foi atravessado e o impacto final
+export const CASAS_POR_QUEBRA = 4; // até quantas casas iguais e seguidas uma mesma quebra atravessa (uma fileira longa custa mais)
+export const QUEDA_QUE_MACHUCA = 3; // metros de queda a partir dos quais há dano
 export const DANO_CHAO = 10; // % da Vida ao bater no chão, antes da força que sobrou
 export const DANO_IMPACTO_MAXIMO = 60; // teto do dano sugerido (o Mestre pode mudar)
 export const ALTURA_MAXIMA = 1000;
@@ -36,7 +42,7 @@ const OBJETOS = {
     pinheiro: { classe: 'leve', nome: 'Pinheiro', altura: () => 8 },
     carro: { classe: 'medio', nome: 'Carro', altura: () => 1.5 },
     pedra: { classe: 'duro', nome: 'Rocha', altura: (t) => t * 2, minimo: 0.5 },
-    pico: { classe: 'duro', nome: 'Montanha', altura: (t) => t * 10 },
+    pico: { classe: 'duro', nome: 'Montanha', altura: (t) => t * 10, indestrutivel: true },
     cristal: { classe: 'medio', nome: 'Cristal', altura: (t) => t * 3 },
     estalagmite: { classe: 'duro', nome: 'Estalagmite', altura: (t) => t * 3 },
     cacto: { classe: 'leve', nome: 'Cacto', altura: () => 3 },
@@ -56,7 +62,7 @@ export function obstaculosAutomaticos(cena) {
         const regra = OBJETOS[o.tipo];
         if (!regra || (regra.minimo && o.tamanho < regra.minimo)) return;
         const raio = o.tamanho * (regra.quadrado ? 0.5 : 0.4);
-        const obstaculo = { classe: regra.classe, nome: regra.nome, altura: limitarAltura(regra.altura(o.tamanho)) };
+        const obstaculo = { classe: regra.classe, nome: regra.nome, altura: limitarAltura(regra.altura(o.tamanho)), ...(regra.indestrutivel ? { indestrutivel: true } : {}) };
         const marcar = (x, y) => {
             if (!dentro(x, y)) return;
             const atual = mapa.get(chaveCasa(x, y));
@@ -82,7 +88,7 @@ export function obstaculosDaCena(cena, manuais) {
     const marcas = manuais !== undefined ? manuais : cena?.obstaculos;
     Object.entries(marcas || {}).forEach(([chave, m]) => {
         if (!m) return;
-        if (m.t === SEM_OBSTACULO) { mapa.delete(chave); return; }
+        if (m.t === SEM_OBSTACULO || m.t === ESCOMBROS) { mapa.delete(chave); return; }
         const classe = classePorId(m.t);
         if (classe) mapa.set(chave, { classe: classe.id, nome: `Obstáculo ${classe.nome.toLowerCase()}`, altura: limitarAltura(m.h, classe.altura), ...(m.n ? { nome: String(m.n).slice(0, 30) } : {}) });
     });
@@ -105,9 +111,31 @@ export function pintarCasa(manuais, cena, x, y, pincel, altura) {
     return novo;
 }
 
+// As casas atravessadas viram escombros. Guarda a marca que havia (`antes`) para o Mestre poder consertar.
+export function aplicarDestruicao(manuais, destruidas) {
+    const novo = { ...(manuais || {}) };
+    (destruidas || []).forEach(({ x, y }) => {
+        const chave = chaveCasa(x, y);
+        const antes = novo[chave];
+        if (antes?.t === ESCOMBROS) return;
+        novo[chave] = { t: ESCOMBROS, ...(antes ? { antes } : {}) };
+    });
+    return novo;
+}
+
+export function consertarEscombros(manuais) {
+    const novo = {};
+    Object.entries(manuais || {}).forEach(([chave, m]) => {
+        if (m?.t !== ESCOMBROS) novo[chave] = m;
+        else if (m.antes) novo[chave] = m.antes;
+    });
+    return novo;
+}
+
 // A trajetória de um arremesso de `de` {x,y,z} até `para` {x,y,z} (casas; z em metros). `escala` = metros por casa.
-// Devolve { destino: {x,y,z}, casas: [[x,y]...] por onde passou, impacto: null | { tipo: 'obstaculo'|'chao', nome, classe, casa, sobra, pct } }.
-export function calcularArremesso({ de, para, obstaculos, escala = 1.5 }) {
+// Devolve { destino: {x,y,z}, casas: [[x,y]...] por onde passou, impacto: null | { tipo: 'obstaculo'|'chao', nome, classe, casa, sobra, pct },
+//           atravessou: [{ nome, classe, pct }], destruidas: [{x,y}], pctTotal }. `quebrar`: estruturas podem ser atravessadas.
+export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar = false }) {
     const metrosPorCasa = Number(escala) > 0 ? Number(escala) : 1.5;
     // Alturas com teto: um número absurdo no campo faria a conta dar bilhões de passos e travar o navegador.
     const z0 = Math.min(ALTURA_MAXIMA, Math.max(0, Number(de?.z) || 0));
@@ -120,7 +148,15 @@ export function calcularArremesso({ de, para, obstaculos, escala = 1.5 }) {
     const passos = Math.max(1, Math.ceil(Math.max(horizontal, vertical) * 12));
     const casas = [];
     let anterior = { x: de.x, y: de.y, z: z0 };
-    const fim = (destino, impacto) => ({ destino: { x: destino.x, y: destino.y, z: Math.max(0, Math.round(destino.z)) }, casas, impacto });
+    const atravessou = [];
+    const destruidas = [];
+    let gasto = 0; // força (em casas de voo) consumida quebrando coisas
+    let rompendo = null; // { assinatura, casas }: a estrutura sendo atravessada agora (as casas dela só custam uma vez)
+    const fim = (destino, impacto) => ({
+        destino: { x: destino.x, y: destino.y, z: Math.max(0, Math.round(destino.z)) }, casas, impacto, atravessou, destruidas,
+        pctTotal: Math.min(DANO_TOTAL_MAXIMO, atravessou.reduce((s, a) => s + a.pct, 0) + (impacto?.pct || 0)),
+    });
+    const quebrarCasa = (x, y) => { if (!destruidas.some(c => c.x === x && c.y === y)) destruidas.push({ x, y }); };
     if (total === 0) return fim(anterior, null);
     // De pé em cima de uma estrutura e jogado para fora dela: sai pelo telhado sem bater no próprio prédio.
     const telhado = obstaculos?.get(chaveCasa(de.x, de.y));
@@ -133,8 +169,25 @@ export function calcularArremesso({ de, para, obstaculos, escala = 1.5 }) {
         const y = Math.floor(de.y + 0.5 + dy * t);
         const z = z0 + (z1 - z0) * t;
         if (!dentro(x, y)) return fim(anterior, null); // a borda do mapa só para o voo
+        let sobra = total * (1 - t) - gasto;
+        // A força acabou quebrando coisas: o voo termina antes (e quem ia para o chão cai ali, nos escombros).
+        if (gasto > 0 && sobra <= 0) {
+            if (z1 > 0) return fim(anterior, null);
+            // Se ali embaixo há uma estrutura inteira (ele passava por cima), pousa no topo dela, não dentro.
+            const embaixo = obstaculos.get(chaveCasa(anterior.x, anterior.y));
+            const inteira = embaixo && !destruidas.some(c => c.x === anterior.x && c.y === anterior.y);
+            const emCima = !!inteira && anterior.z >= embaixo.altura;
+            const piso = emCima ? Math.ceil(embaixo.altura) : 0;
+            // Se ainda estava alto, a queda machuca como qualquer outra.
+            const queda = anterior.z - piso;
+            const base = emCima ? (classePorId(embaixo.classe)?.dano ?? DANO_CHAO) : DANO_CHAO;
+            return fim({ ...anterior, z: piso }, queda < QUEDA_QUE_MACHUCA ? null : {
+                tipo: emCima ? 'obstaculo' : 'chao', nome: emCima ? embaixo.nome : 'Chão', classe: emCima ? embaixo.classe : 'duro',
+                casa: { x: anterior.x, y: anterior.y }, sobra: 0,
+                pct: Math.min(DANO_IMPACTO_MAXIMO, base + Math.round(queda / metrosPorCasa)),
+            });
+        }
         if (x !== anterior.x || y !== anterior.y) casas.push([x, y]);
-        const sobra = total * (1 - t);
         const saida = x === de.x && y === de.y;
         const obs = obstaculos?.get(chaveCasa(x, y));
         if (noTelhado) {
@@ -142,7 +195,23 @@ export function calcularArremesso({ de, para, obstaculos, escala = 1.5 }) {
             noTelhado = false;
         }
         // Na casa de saída só conta se estava por cima e desceu sobre ela (quem já está dentro está saindo).
-        if (obs && z < obs.altura && (!saida || z0 >= obs.altura)) {
+        let bate = !!obs && z < obs.altura && (!saida || z0 >= obs.altura);
+        if (!bate) rompendo = null;
+        else {
+            const assinatura = `${obs.classe}|${obs.nome}|${obs.altura}`;
+            const classe = classePorId(obs.classe);
+            if (destruidas.some(c => c.x === x && c.y === y)) bate = false;
+            else if (rompendo?.assinatura === assinatura && rompendo.casas < CASAS_POR_QUEBRA) { rompendo.casas += 1; quebrarCasa(x, y); bate = false; }
+            else if (quebrar && !obs.indestrutivel && classe && sobra >= classe.forca) {
+                gasto += classe.forca;
+                sobra -= classe.forca;
+                rompendo = { assinatura, casas: 1 };
+                atravessou.push({ nome: obs.nome, classe: obs.classe, pct: classe.dano });
+                quebrarCasa(x, y);
+                bate = false;
+            }
+        }
+        if (bate) {
             const porCima = x === anterior.x && y === anterior.y && anterior.z >= obs.altura;
             // Em cima do telhado a altura arredonda para cima, senão ficaria "dentro" da estrutura.
             const destino = porCima ? { x, y, z: Math.ceil(obs.altura) } : { x: anterior.x, y: anterior.y, z: anterior.z };
