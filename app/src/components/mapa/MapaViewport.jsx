@@ -5,7 +5,7 @@ const ARRASTO_MINIMO = 6; // px: abaixo disso é um clique, não um arrasto
 
 // 🗺️ Janela do Mapa 2D: por padrão o mapa inteiro cabe na tela, centralizado. Dá para aproximar (botões ou Ctrl + roda),
 // arrastar com o mouse e voltar a "Ajustar". A escolha fica guardada neste navegador.
-export default function MapaViewport({ mapSize, tamanhoCelula, setTamanhoCelula, foco, children }) {
+export default function MapaViewport({ mapSize, tamanhoCelula, setTamanhoCelula, foco, semArrasto = false, children }) {
     const janelaRef = useRef(null);
     const [area, setArea] = useState({ largura: 0, altura: 0 });
     const [zoom, setZoom] = useState(lerZoomMapa); // 'ajustar' | 'largura' | número (px por casa)
@@ -95,7 +95,8 @@ export default function MapaViewport({ mapSize, tamanhoCelula, setTamanhoCelula,
     // 🖐️ Arrastar com o mouse move o mapa (no toque, a rolagem do próprio navegador já faz isso).
     const aoApertar = (e) => {
         arrastou.current = false;
-        if (e.pointerType === 'touch' || e.button !== 0 || !janelaRef.current) return;
+        // `semArrasto`: o Mestre está pintando casas, então arrastar o mouse pinta em vez de mover o mapa.
+        if (semArrasto || e.pointerType === 'touch' || e.button !== 0 || !janelaRef.current) return;
         arrasto.current = { x: e.clientX, y: e.clientY, esq: janelaRef.current.scrollLeft, topo: janelaRef.current.scrollTop };
     };
     useEffect(() => {

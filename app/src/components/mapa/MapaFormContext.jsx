@@ -1317,11 +1317,45 @@ export function MapaFormProvider({ children }) {
         // Com Disputa de Poder o número que chegou no alvo (e o digitado) é só do Mestre.
         enviarParaFeed({
             tipo: 'sistema', nome: 'SISTEMA',
+            ...(extras.privado ? { privado: true } : {}),
             texto: (houveDisputaRapida ? `⚔️ O Mestre aplicou dano em ${alvo.nome}${deQuem}!` : `⚔️ O Mestre aplicou ${valor} de dano em ${alvo.nome}${deQuem}!${textoReducao}`) + (textoEscudo ? ` 🛡️ ${textoEscudo}` : '') + (textoGatilhos ? ` ${textoGatilhos}` : '') ,
             // O número na barra revela a régua do alvo: só o Mestre lê.
             ...(houveDisputaRapida ? { textoMestre: `Aplicado: ${valor} (digitado ${valorDigitado})${textoReducao}${disputa && disputa.ativa ? ` | ${descreverDisputa(disputa)}` : ''}${textoBarra ? ` | ${textoBarra}` : ''}` } : (textoBarra ? { textoMestre: textoBarra } : {})),
         });
     }, [isMestre, meuNome, updateFicha, minhaFicha]);
+
+    // 💥 Arremesso (core/obstaculos.js): leva o token até onde o voo parou e, se bateu em algo, aplica o Dano de impacto
+    // como Dano Físico (contundente), passando pelas Resistências, escudos e gatilhos do personagem como qualquer golpe.
+    const arremessarPersonagem = useCallback((nome, { destino, impacto }, pct) => {
+        if (!isMestre || !nome || !destino) return false;
+        const ficha = nome === meuNome ? minhaFicha : jogadores[nome];
+        if (!ficha) return false;
+        if (nome === meuNome) {
+            updateFicha((f) => {
+                if (!f.posicoes) f.posicoes = {};
+                f.posicoes[cenaRenderId] = { ...destino, cenaId: cenaRenderId };
+                f.posicao = { ...(f.posicao || {}), ...destino, cenaId: cenaRenderId };
+            });
+            salvarFichaSilencioso();
+        } else {
+            salvarCamposPersonagem(nome, camposPosicaoNaCena(cenaRenderId, destino));
+        }
+        const batida = !impacto ? '' : (impacto.tipo === 'chao' ? 'se chocou contra o chão' : `se chocou contra: ${impacto.nome}`);
+        // Token escondido, ou cena que o Mestre está só preparando (não é a publicada): os jogadores não são avisados.
+        const oculto = !!cenario?.tokensOcultos?.includes(nome) || cenaRenderId !== (cenario?.ativa || 'default'); // token escondido: nem o voo nem o dano aparecem para os jogadores
+        enviarParaFeed({
+            tipo: 'sistema', nome: 'SISTEMA',
+            texto: batida ? `💥 ${nome} voou pelos ares e ${batida}!` : `💨 ${nome} voou pelos ares!`,
+            ...(oculto ? { privado: true } : {}),
+        });
+        const percentual = Math.min(100, Math.max(0, Number(pct) || 0));
+        if (!impacto || percentual <= 0) return true;
+        const vidaMax = getVidaMaxExibidaFicha(ficha);
+        if (!vidaMax) { alert(`Não sei a Vida máxima de ${nome}: aplique o dano de impacto pelo Dano Rápido.`); return true; }
+        const dano = Math.max(1, Math.floor(paraPontos((vidaMax * percentual) / 100, fatorDaFicha(ficha))));
+        aplicarDanoRapido({ nome, ficha }, dano, null, '', 0, null, false, false, { tiposDano: ['contundente'], privado: oculto });
+        return true;
+    }, [isMestre, meuNome, minhaFicha, jogadores, cenaRenderId, cenario?.tokensOcultos, updateFicha, aplicarDanoRapido]);
 
     // ⚔️ INICIAR O COMBATE da cena que está na tela (só Mestre/Co-Mestre). Precisa de ≥ 1 na ordem de iniciativa. Rodada 1; dispara o gatilho
     // `inicioDeLuta` em todo jogador/NPC com ficha da ordem; o primeiro da ordem começa o turno (mesmo início de turno de avancarTurno).
@@ -1855,7 +1889,7 @@ export function MapaFormProvider({ children }) {
         toggleModoRP, togglePresencaTaverna, changeVantagem, changeDesvantagem,
         handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, handleCellClick,
-        alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido,
+        alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido, arremessarPersonagem,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         rolarAcertoRapido, tokenMap, tokens3D, jogadorDaVez, infoDaVez, fmt, deletarZona, toggleActionDot,
         inspecao, inspecionar, limparInspecao, modoJogador,
@@ -1870,7 +1904,7 @@ export function MapaFormProvider({ children }) {
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
         jogadorDaVez, infoDaVez, fmt, toggleModoRP, togglePresencaTaverna, changeVantagem,
-        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido,
+        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido, arremessarPersonagem,
         getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno,
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,

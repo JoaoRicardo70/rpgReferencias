@@ -214,7 +214,7 @@ const useStore = create(
         // Importador de IA do Livro dos Poderes (core/transcricaoIA.js > chaveImportadorIA): texto colado, prévia e partes que falharam; só em memória.
         importadoresIA: {},
         formaEditandoId: null, poderEditandoId: null, itemEditandoId: null, elemEditandoId: null, personagemParaDeletar: '',
-        alvoSelecionado: null, escolhendoCasa: null, miradoFantasma: null, atorCombate: null, livroEntidadeMapa: null, livroMapaOpcoes: null,
+        alvoSelecionado: null, escolhendoCasa: null, ferramentaMapa: null, miradoFantasma: null, atorCombate: null, livroEntidadeMapa: null, livroMapaOpcoes: null,
         // ⏱️ Avisos curtos (toasts) sobre Ações/Reações: [{ id, texto, tipo: 'info' | 'alerta' }]; somem sozinhos (components/combate/AvisosAcao.jsx).
         avisosAcao: [],
         // 👁️ Personagem inspecionado na moldura do Mapa: { tipo: 'jogador', id } ou null.
@@ -311,6 +311,8 @@ const useStore = create(
         // 🌀 Figura falsa (ilusão) que o jogador "mirou": faz o botão se comportar como o de um alvo real, sem alvo de verdade.
         setMiradoFantasma: (id) => set((state) => { state.miradoFantasma = id || null; }),
         setEscolhendoCasa: (pick) => set((state) => { state.escolhendoCasa = pick || null; }),
+        // 🧱💥 Ferramenta de estruturas aberta pelo Mestre no Mapa (components/mapa/FerramentasEstruturas.jsx).
+        setFerramentaMapa: (f) => set((state) => { state.ferramentaMapa = f || null; }),
         // 🎭 Ator de combate do Mestre (core/atorCombate.js): { nome } do NPC em que ele está atuando, ou null.
         setAtorCombate: (ator) => set((state) => { state.atorCombate = ator || null; }),
         // 📖 Ficha (Livro da entidade) aberta pelo Mapa, pelo acesso rápido do Mestre: nome da ficha ou null.

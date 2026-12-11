@@ -4,6 +4,7 @@ import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
 import MapaMundi from './MapaMundi';
 import MapaViewport from './MapaViewport';
+import { BotoesEstruturas, PainelEstruturas, useEstruturasNaGrade } from './FerramentasEstruturas';
 import { urlDoFundoDaCena } from './cenarioCanvas';
 import { MapaSessaoRP } from './MapaVoz';
 import useStore from '../../stores/useStore';
@@ -89,6 +90,7 @@ export function MapaControlesSuperiores() {
             ) : (
                 <span className="mapa-entrar-dica">📍 Clique numa casa para colocar {nomeMovimento && nomeMovimento !== meuNome ? nomeMovimento : 'o seu personagem'}</span>
             )}
+            <BotoesEstruturas />
             <button className={`btn-neon ${modo3D ? 'btn-gold' : ''}`} onClick={() => setModo3D(!modo3D)} style={{ padding: '2px 10px', margin: 0, borderColor: modo3D ? '#ffcc00' : '#00ffcc' }}>
                 {modo3D ? '🌌 2D' : '🌌 3D'}
             </button>
@@ -108,6 +110,12 @@ export function MapaVisao() {
     useEffect(() => limparEscolha, []); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { if (!ehMestreAgora) limparEscolha(); }, [ehMestreAgora]); // eslint-disable-line react-hooks/exhaustive-deps
     if (!ctx) return FALLBACK;
+    return <MapaVisaoGrade ctx={ctx} setAlvoSelecionado={setAlvoSelecionado} escolhendoCasa={escolhendoCasa} miradoFantasma={miradoFantasma} limparEscolha={limparEscolha} />;
+}
+
+function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasma, limparEscolha }) {
+    // 🧱💥 Marcar obstáculos / arremessar (só Mestre): enquanto abertas, os cliques nas casas são delas.
+    const estruturas = useEstruturasNaGrade();
     const {
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
@@ -168,7 +176,8 @@ export function MapaVisao() {
         {avisoEscolha}
         {avisoCego}
         {barraConfirmacao}
-        <MapaViewport mapSize={MAP_SIZE} tamanhoCelula={tamanhoCelula} setTamanhoCelula={setTamanhoCelula} foco={foco}>
+        <PainelEstruturas />
+        <MapaViewport mapSize={MAP_SIZE} tamanhoCelula={tamanhoCelula} setTamanhoCelula={setTamanhoCelula} foco={foco} semArrasto={!!estruturas?.pintando}>
         <div id="combat-grid" className={`fade-in${cego ? ' mapa-cego' : ''}`} style={{
             display: 'grid', gridTemplateColumns: `repeat(${MAP_SIZE}, ${tamanhoCelula}px)`, gap: 1,
             width: ladoGrade + 10, background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
@@ -203,7 +212,11 @@ export function MapaVisao() {
                 const visivelTokens = tokensNestaCelula.filter(tk => isMestre || !(cenario?.tokensOcultos?.includes(tk.nome)));
 
                 return (
-                    <div key={key} className={`map-cell${movimentoPendente && movimentoPendente.x === cell.x && movimentoPendente.y === cell.y ? ' map-cell--pendente' : ''}`} data-x={cell.x} data-y={cell.y} onClick={() => pedirMovimento(cell.x, cell.y)} style={{ width: tamanhoCelula, height: tamanhoCelula, border: '1px solid rgba(255,255,255,0.1)', position: 'relative', cursor: 'pointer' }}>
+                    <div key={key} className={`map-cell${movimentoPendente && movimentoPendente.x === cell.x && movimentoPendente.y === cell.y ? ' map-cell--pendente' : ''}${estruturas ? estruturas.classeDaCasa(cell.x, cell.y) : ''}`} data-x={cell.x} data-y={cell.y} title={estruturas?.tituloDaCasa(cell.x, cell.y)}
+                        onClick={() => (estruturas && !(isMestre && escolhendoCasa) ? estruturas.aoClicar(cell.x, cell.y) : pedirMovimento(cell.x, cell.y))}
+                        onPointerDown={estruturas?.pintando && !escolhendoCasa ? (e) => { if (!e.button) estruturas.aoApertar(cell.x, cell.y); } : undefined}
+                        onPointerEnter={estruturas?.pintando ? (e) => estruturas.aoEntrar(cell.x, cell.y, e) : undefined}
+                        style={{ width: tamanhoCelula, height: tamanhoCelula, border: '1px solid rgba(255,255,255,0.1)', position: 'relative', cursor: 'pointer' }}>
                         
                         {visivelTokens.map((tk) => {
                             // 🕶️ Vulto: há alguém ali, sem rosto, nome, cor ou altura.
@@ -249,6 +262,7 @@ export function MapaVisao() {
                                         e.stopPropagation();
                                         // 📍 Escolhendo a casa de um efeito de ilusão: o clique vale para a casa, mesmo com token em cima.
                                         if (isMestre && escolhendoCasa) { pedirMovimento(cell.x, cell.y); return; }
+                                        if (estruturas) { estruturas.aoClicar(cell.x, cell.y, tk.nome); return; }
                                         inspecionar('jogador', tk.nome);
                                     }}
                                 >
