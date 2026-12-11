@@ -40,7 +40,7 @@ export function rascunhoVazio() {
         escudo: { nome: '', valor: '', tipo: 'escudo' },
         gatilhos: [], gatilhosDescartados: [],
         contadoresRascunho: [],
-        alcance: 1, area: 0, arma: '',
+        alcance: 1, area: 0, arma: '', empurrao: '',
         maestria: 0, fadigaPorUso: 15, maestriaRequerida: 0,
         pasta: '',
         estagios: estagiosVazio(),
@@ -123,6 +123,7 @@ export function rascunhoDoPoder(p, contadoresDaFicha) {
     r.gatilhosDescartados = clonar(normG.descartados);
     r.contadoresRascunho = contadoresDoPoder({ contadores: contadoresDaFicha }, p.id).map(normalizarContadorRascunho).filter(Boolean);
     r.alcance = p.alcance || 1;
+    r.empurrao = p.empurrao || '';
     r.area = p.area || 0;
     r.arma = p.armaVinculada || '';
     r.maestria = p.maestria || 0;

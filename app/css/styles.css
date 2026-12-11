@@ -4253,6 +4253,9 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .estrutura-botao { width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 3px 10px !important; font-size: 0.85em; }
 .estrutura-botao.ativo { background: rgba(0, 255, 204, 0.18); border-color: #00ffcc; }
 .estrutura-painel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; padding: 6px 12px; font-size: 0.85em; color: #ddd; background: rgba(0, 20, 40, 0.92); border: 1px solid #00ffcc; border-radius: 8px; position: relative; z-index: 100; }
+.estrutura-pedidos { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; position: relative; z-index: 100; }
+.estrutura-pedido { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 12px; font-size: 0.85em; color: #fff; background: rgba(60, 30, 0, 0.92); border: 1px solid #ffaa00; border-radius: 8px; }
+.estrutura-pedido.ativo { border-color: #00ffcc; }
 .estrutura-pincel { padding: 3px 10px; color: #fff; background: rgba(255, 255, 255, 0.08); border: 2px solid transparent; border-radius: 6px; cursor: pointer; font-weight: bold; }
 .estrutura-pincel.ativo { border-color: #fff; }
 .estrutura-campo { display: flex; align-items: center; gap: 5px; }

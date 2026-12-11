@@ -18,6 +18,7 @@ import { poderBloqueado } from './racas';
 import { normalizarSuporte } from './suporte';
 import { normalizarAplicaEstados } from './estadosGolpe';
 import { normalizarTiposDano } from './tiposDano';
+import { normalizarEmpurrao } from './empurrao';
 
 export const LIMITE_HABILIDADES = 30;
 export const LIMITE_NOME_HABILIDADE = 60;
@@ -68,9 +69,9 @@ export function rolarDanoDaHabilidade(dano, rng = Math.random) {
     return rolagem ? { total: rolagem.total, texto: `${rolagem.dados} = ${rolagem.total}`, ehDado: true } : { total: Number(valor), texto: valor, ehDado: false };
 }
 
-export const temEfeitosAutomaticos = (h) => !!(h && h.tipo !== 'passiva' && (h.dano || (h.estados && h.estados.length) || h.suporte));
+export const temEfeitosAutomaticos = (h) => !!(h && h.tipo !== 'passiva' && (h.dano || (h.estados && h.estados.length) || h.suporte || h.empurrao));
 // Precisa perguntar quem são os alvos antes de usar?
-export const precisaDeAlvos = (h) => temEfeitosAutomaticos(h) && h.alvo !== 'si' && !!(h.dano || (h.estados && h.estados.length) || (h.suporte && !h.suporteEmMim));
+export const precisaDeAlvos = (h) => temEfeitosAutomaticos(h) && h.alvo !== 'si' && !!(h.dano || (h.estados && h.estados.length) || h.empurrao || (h.suporte && !h.suporteEmMim));
 export const maximoDeAlvos = (h) => (h && h.alvo === 'varios' ? Math.max(1, Math.min(LIMITE_ALVOS_HABILIDADE, Math.floor(Number(h.maxAlvos)) || LIMITE_ALVOS_HABILIDADE)) : 1);
 
 // "1d4", "2D6+3", "d20" -> "1d4", "2d6+3", "1d20"; '' se não for um dado válido.
@@ -115,7 +116,9 @@ export function normalizarHabilidade(bruto) {
         if (dano) h.dano = dano;
         if (estados.length) h.estados = estados;
         if (suporte) h.suporte = suporte;
-        if (dano || estados.length || suporte) {
+        const empurrao = normalizarEmpurrao(bruto.empurrao);
+        if (empurrao) h.empurrao = empurrao;
+        if (dano || estados.length || suporte || empurrao) {
             h.alvo = ALVOS_HABILIDADE.some(a => a.id === bruto.alvo) ? bruto.alvo : 'um';
             if (h.alvo === 'varios') h.maxAlvos = maximoDeAlvos({ alvo: 'varios', maxAlvos: bruto.maxAlvos || 3 }); // campo apagado = o padrão do formulário
             if (suporte && bruto.suporteEmMim === true) h.suporteEmMim = true;
@@ -198,6 +201,7 @@ export function descreverLimites(ficha, poder, hab, cenaId = 'default') {
         if (hab.dano) selos.push(`💥 ${hab.dano.valor}`);
         if (hab.estados && hab.estados.length) selos.push('🩸 estado');
         if (hab.suporte) selos.push('✨ cura/escudo/bônus');
+        if (hab.empurrao) selos.push(`👊 empurra ${hab.empurrao}`);
     }
     if (hab.semPoderLigado) selos.push('sem precisar ativar');
     return selos;

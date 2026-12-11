@@ -12,7 +12,7 @@ const ESCUDO_VAZIO = { valor: 0, percVida: 0, tipo: 'escudo' };
 export function efeitosParaFormulario(h) {
     const s = h.suporte || {};
     return {
-        alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim,
+        alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim, empurrao: h.empurrao || '',
         dano: { valor: '', elemento: '', tiposDano: [], verdadeiro: false, ...(h.dano || {}) },
         estados: h.estados || [],
         suporte: { cura: { ...CURA_VAZIA, ...(s.cura || {}) }, escudo: { ...ESCUDO_VAZIO, ...(s.escudo || {}) }, buffs: s.buffs || [], duracaoModo: s.duracaoModo || 'turnos', duracao: s.duracao || 3 },
@@ -22,7 +22,7 @@ export function efeitosParaFormulario(h) {
 // ⚙️ Editor dos efeitos automáticos (dentro do formulário da Habilidade).
 export default function EfeitosHabilidadeCampos({ f, mudar }) {
     const s = f.suporte;
-    const configurado = !!(String(f.dano.valor).trim() || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida);
+    const configurado = !!(String(f.dano.valor).trim() || f.empurrao || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida);
     const [aberto, setAberto] = useState(configurado);
     const dano = (patch) => mudar('dano', { ...f.dano, ...patch });
     const suporte = (patch) => mudar('suporte', { ...s, ...patch });
@@ -34,7 +34,7 @@ export default function EfeitosHabilidadeCampos({ f, mudar }) {
 
     return (
         <div className="hab-form-largo hab-efeitos">
-            <button type="button" className="hab-efeitos-titulo" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>{aberto ? '▼' : '▶'} ⚙️ Efeitos automáticos (dano, estados, cura, escudo, bônus){configurado ? ' ✔' : ''}</button>
+            <button type="button" className="hab-efeitos-titulo" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>{aberto ? '▼' : '▶'} ⚙️ Efeitos automáticos (dano, empurrão, estados, cura, escudo, bônus){configurado ? ' ✔' : ''}</button>
             {aberto && (
                 <div className="hab-efeitos-corpo">
                     <div className="hab-efeitos-linha">
@@ -51,6 +51,11 @@ export default function EfeitosHabilidadeCampos({ f, mudar }) {
                         </label>
                         <input className="input-neon" aria-label="Elemento do dano" placeholder="Elemento (opcional)" maxLength={30} value={f.dano.elemento} onChange={e => dano({ elemento: e.target.value })} />
                         <label><input type="checkbox" checked={!!f.dano.verdadeiro} onChange={e => dano({ verdadeiro: e.target.checked })} /> Dano Verdadeiro</label>
+                    </div>
+                    <div className="hab-efeitos-linha">
+                        <label title="Quantas casas o alvo é arremessado. O Mestre confirma o arremesso no Mapa.">👊 Empurra
+                            <input className="input-neon hab-form-curto" type="number" min="0" max="30" aria-label="Empurrão em casas" placeholder="0" value={f.empurrao} onChange={e => mudar('empurrao', e.target.value)} /> casa(s)
+                        </label>
                     </div>
                     {String(f.dano.valor).trim() !== '' && <TiposDanoSelecao valor={f.dano.tiposDano} aoMudar={tiposDano => dano({ tiposDano })} />}
                     <div>

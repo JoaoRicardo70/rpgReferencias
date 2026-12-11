@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import useStore from '../../stores/useStore';
-import { salvarCenarioCompleto } from '../../services/firebase-sync';
+import { salvarCenarioCompleto, salvarCaminhosDoCenario } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
 import { MapaVisao, MapaControlesSuperiores } from './MapaGrelha';
 import { BotoesEstruturas, PainelEstruturas } from './FerramentasEstruturas';
@@ -17,6 +17,7 @@ vi.mock('../../App', async () => {
 vi.mock('../../services/firebase-sync', async (original) => ({
     ...(await original()),
     salvarCenarioCompleto: vi.fn(() => Promise.resolve(true)),
+    salvarCaminhosDoCenario: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock('../../services/detectarObstaculos', () => ({ sugerirObstaculos: vi.fn() }));
 
@@ -325,5 +326,140 @@ describe('Mapa - escombros na grade', () => {
     it.each([[0], [1], [2]])('jogador cego (nível %i) não vê', (cegueira) => {
         montar({ isMestre: false, cena: comEscombros, extra: { cegueira } });
         expect(document.querySelectorAll('.map-cell--escombros')).toHaveLength(0);
+    });
+});
+
+describe('Estruturas - pedidos de empurrão', () => {
+    const noMapa = (x, y, z = 0) => ({ posicao: { x, y, z, cenaId: 'default' } });
+    const pedido = (id, extra = {}) => ({ id, atacante: 'Alice', alvo: 'Bruno', casas: 3, fonte: 'Palma', cenaId: 'default', criadoEm: 1, ...extra });
+    const doisPedidos = () => [pedido('e1'), pedido('e2', { atacante: 'Bruno', alvo: 'Alice', criadoEm: 2 })];
+    // Alice em (1,2), Bruno em (2,2): ele voa para a direita.
+    function comPedidos(lista = [pedido('e1')], { isMestre = true, jogadores, extra = {}, so } = {}) {
+        const quem = jogadores || { Alice: noMapa(1, 2), Bruno: noMapa(2, 2) };
+        const tela = so || <><BotoesEstruturas /><MapaVisao /></>;
+        const r = montar({ isMestre, extra: { jogadores: quem, tokenMap: {}, ...extra }, so: <div /> });
+        act(() => { useStore.setState({ cenario: { ativa: 'default', lista: { default: CENA }, empurroes: Object.fromEntries(lista.map(p => [p.id, p])) } }); });
+        r.rerender(tela);
+        return r;
+    }
+    // imita o eco do Firebase
+    beforeEach(() => salvarCaminhosDoCenario.mockImplementation((alteracoes) => {
+        const c = { ...useStore.getState().cenario, empurroes: { ...(useStore.getState().cenario.empurroes || {}) } };
+        Object.entries(alteracoes).forEach(([caminho, v]) => {
+            const id = caminho.replace(/^empurroes\//, '');
+            if (v === null) delete c.empurroes[id]; else c.empurroes[id] = v;
+        });
+        useStore.setState({ cenario: c });
+        return Promise.resolve(true);
+    }));
+    afterEach(() => salvarCaminhosDoCenario.mockImplementation(() => Promise.resolve(true)));
+    const regiao = () => screen.queryByRole('region', { name: 'Empurrões esperando' });
+    const pendentes = () => Object.keys(useStore.getState().cenario.empurroes || {});
+    const verPrimeiro = () => fireEvent.click(screen.getAllByRole('button', { name: /Ver arremesso/ })[0]);
+
+    it('o Mestre vê quem empurra quem, quantas casas e a fonte', () => {
+        comPedidos();
+        expect(regiao().textContent).toContain('Alice empurra Bruno 3 casa(s) · Palma');
+        expect(botao(/Ver arremesso/).disabled).toBe(false);
+    });
+    it('jogador não vê o pedido', () => {
+        comPedidos([pedido('e1')], { isMestre: false });
+        expect(regiao()).toBeNull();
+        expect(screen.queryByRole('button', { name: /Ver arremesso/ })).toBeNull();
+    });
+    it('pedido de outra cena não aparece', () => {
+        comPedidos([pedido('e1', { cenaId: 'outra' })]);
+        expect(regiao()).toBeNull();
+    });
+    it('"Ver arremesso" abre a ferramenta com o alvo e o destino certos', () => {
+        comPedidos();
+        verPrimeiro();
+        expect(ferramenta()).toMatchObject({ tipo: 'arremesso', cenaId: 'default', nome: 'Bruno', casa: { x: 5, y: 2 }, z: 0, pedidoId: 'e1' });
+        expect(screen.getByLabelText('Quem é arremessado').value).toBe('Bruno');
+        expect(casa(5, 2).className).toContain('arr-destino');
+        expect(casa(2, 2).className).toContain('arr-origem');
+        expect(arremessarPersonagem).not.toHaveBeenCalled();
+        expect(pendentes()).toEqual(['e1']);
+    });
+    it('mantém a altura de quem está voando', () => {
+        comPedidos([pedido('e1')], { jogadores: { Alice: noMapa(1, 2), Bruno: noMapa(2, 2, 9) } });
+        verPrimeiro();
+        expect(ferramenta().z).toBe(9);
+    });
+    it.each([
+        ['na mesma casa', { Alice: noMapa(2, 2), Bruno: noMapa(2, 2) }],
+        ['com o atacante fora do Mapa', { Bruno: noMapa(2, 2) }],
+    ])('%s: abre sem destino e o Mestre escolhe a casa', (_, jogadores) => {
+        comPedidos([pedido('e1')], { jogadores });
+        verPrimeiro();
+        expect(ferramenta()).toMatchObject({ nome: 'Bruno', casa: null, pedidoId: 'e1' });
+        expect(botao(/✅ Arremessar/).disabled).toBe(true);
+        fireEvent.click(casa(6, 2));
+        expect(botao(/✅ Arremessar/).disabled).toBe(false);
+        expect(ferramenta().pedidoId).toBe('e1');
+    });
+    it('empurrão para fora do Mapa para na borda', () => {
+        comPedidos([pedido('e1', { casas: 30 })]);
+        verPrimeiro();
+        fireEvent.click(botao(/✅ Arremessar/));
+        expect(arremessarPersonagem.mock.calls[0][1].destino).toEqual({ x: 29, y: 2, z: 0 }); // o Mapa real tem 30 casas
+    });
+    it('confirmar arremessa e remove só o pedido atendido', () => {
+        comPedidos(doisPedidos());
+        verPrimeiro();
+        fireEvent.click(botao(/✅ Arremessar/));
+        expect(arremessarPersonagem).toHaveBeenCalledTimes(1);
+        expect(arremessarPersonagem.mock.calls[0][0]).toBe('Bruno');
+        expect(arremessarPersonagem.mock.calls[0][1].destino).toEqual({ x: 5, y: 2, z: 0 });
+        expect(pendentes()).toEqual(['e2']);
+        expect(ferramenta()).toBeNull();
+    });
+    it('Cancelar o arremesso mantém o pedido', () => {
+        comPedidos();
+        verPrimeiro();
+        fireEvent.click(botao('Cancelar'));
+        expect(pendentes()).toEqual(['e1']);
+        expect(regiao()).toBeTruthy();
+        expect(salvarCenarioCompleto).not.toHaveBeenCalled();
+    });
+    it('arremesso aberto à mão não apaga pedido nenhum', () => {
+        comPedidos();
+        fireEvent.click(botao(/💥 Arremessar/));
+        fireEvent.change(screen.getByLabelText('Quem é arremessado'), { target: { value: 'Bruno' } });
+        fireEvent.click(casa(6, 2));
+        fireEvent.click(botao(/✅ Arremessar/));
+        expect(arremessarPersonagem).toHaveBeenCalledTimes(1);
+        expect(pendentes()).toEqual(['e1']);
+    });
+    it('Ignorar remove o pedido sem arremessar', () => {
+        comPedidos();
+        fireEvent.click(botao('Ignorar o empurrão em Bruno'));
+        expect(pendentes()).toEqual([]);
+        expect(regiao()).toBeNull();
+        expect(arremessarPersonagem).not.toHaveBeenCalled();
+    });
+    it('Ignorar o pedido aberto fecha a ferramenta', () => {
+        comPedidos();
+        verPrimeiro();
+        fireEvent.click(botao('Ignorar o empurrão em Bruno'));
+        expect(ferramenta()).toBeNull();
+    });
+    it('Ignorar outro pedido não fecha a ferramenta aberta', () => {
+        comPedidos(doisPedidos());
+        verPrimeiro();
+        fireEvent.click(botao('Ignorar o empurrão em Alice'));
+        expect(ferramenta().pedidoId).toBe('e1');
+        expect(pendentes()).toEqual(['e1']);
+    });
+    it('alvo que saiu do Mapa: avisa, não deixa ver, mas deixa ignorar', () => {
+        comPedidos([pedido('e1')], { jogadores: { Alice: noMapa(1, 2) } });
+        expect(regiao().textContent).toContain('saiu do Mapa');
+        expect(botao(/Ver arremesso/).disabled).toBe(true);
+        fireEvent.click(botao('Ignorar o empurrão em Bruno'));
+        expect(pendentes()).toEqual([]);
+    });
+    it('no 3D o botão de ver fica desligado', () => {
+        comPedidos([pedido('e1')], { extra: { modo3D: true }, so: <PainelEstruturas /> });
+        expect(botao(/Ver arremesso/).disabled).toBe(true);
     });
 });

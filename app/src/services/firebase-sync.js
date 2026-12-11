@@ -630,6 +630,17 @@ export function iniciarListenerCenario(callback) {
         if (callback) callback(dados);
     });
 }
+// Grava só os caminhos dados dentro do cenário (ex.: { 'empurroes/abc': pedido | null }). Para listas que vários jogadores
+// escrevem ao mesmo tempo: o diff do cenário inteiro poderia gravar o nó pai e apagar o que o outro acabou de criar.
+export function salvarCaminhosDoCenario(alteracoes) {
+    if (isInPlasmicCanvas()) return Promise.resolve(true);
+    const { mesaId } = useStore.getState();
+    if (!db || !mesaId) return Promise.resolve(true);
+    return update(ref(db, `mesas/${mesaId}/cenario`), alteracoes).then(() => true).catch((err) => {
+        console.warn('Falha ao sincronizar o Cenário com o Firebase:', err);
+        return false;
+    });
+}
 export function salvarCenarioCompleto(dadosCenario) {
     if (isInPlasmicCanvas()) return Promise.resolve(true);
     const { mesaId } = useStore.getState();

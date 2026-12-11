@@ -5,6 +5,8 @@ import { urlDoFundoDaCena } from './cenarioCanvas';
 import { fundoGeradoDaCena } from '../../core/cenariosGerados';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
+import { removerEmpurrao } from '../../services/empurrao';
+import { listarPedidos, destinoDoEmpurrao } from '../../core/empurrao';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
 import { CLASSES_OBSTACULO, SEM_OBSTACULO, ESCOMBROS, chaveCasa, obstaculosDaCena, pintarCasa, consertarEscombros, calcularArremesso } from '../../core/obstaculos';
 
@@ -178,12 +180,14 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
     const confirmar = () => {
         if (!resultado) return;
         ctx.arremessarPersonagem(ferramenta.nome, resultado, machuca ? pct : 0);
+        // Veio de um empurrão: o pedido foi atendido.
+        if (ferramenta.pedidoId) removerEmpurrao(ferramenta.pedidoId);
         definir(null);
     };
     return (
         <div className="estrutura-painel" role="region" aria-label="Arremessar personagem">
             <label className="estrutura-campo">💥 Quem voa
-                <select className="input-neon" aria-label="Quem é arremessado" value={ferramenta.nome} onChange={e => mudar({ nome: e.target.value, casa: null, pct: null, z: posicaoNaCena(ctx.jogadores?.[e.target.value], ctx.cenaRenderId)?.z || 0 })}>
+                <select className="input-neon" aria-label="Quem é arremessado" value={ferramenta.nome} onChange={e => mudar({ nome: e.target.value, casa: null, pct: null, pedidoId: null, z: posicaoNaCena(ctx.jogadores?.[e.target.value], ctx.cenaRenderId)?.z || 0 })}>
                     <option value="">Escolha…</option>
                     {nomes.map(n => <option key={n} value={n}>{n}</option>)}
                 </select>
@@ -215,13 +219,45 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
     );
 }
 
+// 👊 Empurrões que os golpes pediram nesta cena (core/empurrao.js): um clique monta o arremesso para o Mestre conferir.
+function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
+    const cenario = useStore(s => s.cenario);
+    if (!ctx?.isMestre) return null;
+    const pedidos = listarPedidos(cenario, ctx.cenaRenderId);
+    if (pedidos.length === 0) return null;
+    const montar = (p) => {
+        const alvo = posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
+        if (!alvo) return;
+        const casa = destinoDoEmpurrao(posicaoNaCena(ctx.jogadores?.[p.atacante], ctx.cenaRenderId), alvo, p.casas);
+        definir?.({ tipo: 'arremesso', cenaId: ctx.cenaRenderId, nome: p.alvo, casa, z: alvo.z, pct: null, pedidoId: p.id });
+    };
+    return (
+        <div className="estrutura-pedidos" role="region" aria-label="Empurrões esperando">
+            {pedidos.map(p => {
+                const noMapa = !!posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
+                return (
+                    <div key={p.id} className={`estrutura-pedido${ferramenta?.pedidoId === p.id ? ' ativo' : ''}`}>
+                        <span>👊 <strong>{p.atacante}</strong> empurra <strong>{p.alvo}</strong> {p.casas} casa(s) · {p.fonte}{noMapa ? '' : ' (saiu do Mapa)'}</span>
+                        <button type="button" className="btn-neon estrutura-botao" onClick={() => montar(p)} disabled={!noMapa || ctx.modo3D}>💥 Ver arremesso</button>
+                        <button type="button" className="btn-neon btn-red estrutura-botao" aria-label={`Ignorar o empurrão em ${p.alvo}`} onClick={() => { removerEmpurrao(p.id); if (ferramenta?.pedidoId === p.id) definir?.(null); }}>Ignorar</button>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
 export function PainelEstruturas() {
     const { ctx, ferramenta, definir, mudar } = useFerramenta();
     const bruta = useStore(s => s.ferramentaMapa);
     // Trocar de cena ou deixar de ser Mestre fecha a ferramenta.
     const sobrando = !!bruta && !ferramenta;
     useEffect(() => { if (sobrando) definir?.(null); }, [sobrando, definir]);
-    if (!ferramenta) return null;
     const props = { ctx, ferramenta, definir, mudar };
-    return ferramenta.tipo === 'obstaculos' ? <PainelObstaculos {...props} /> : <PainelArremesso {...props} />;
+    return (
+        <>
+            <PedidosDeEmpurrao {...props} />
+            {ferramenta && (ferramenta.tipo === 'obstaculos' ? <PainelObstaculos {...props} /> : <PainelArremesso {...props} />)}
+        </>
+    );
 }

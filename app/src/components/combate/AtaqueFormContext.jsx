@@ -47,6 +47,8 @@ import { coletarAoAcertar, aplicarAoAcertarNoRascunho, aplicarRoubadoNoRascunho 
 import { valoresDeEfeitos, menorValorDeEfeitos, montarContextoDeCombate, fontesDoEfeito } from '../../core/efeitosCondicionais';
 import { mascararNomesAgora } from '../shared/useCegueira';
 import { resolverGolpeNoClone } from '../../services/ilusoes';
+import { pedirEmpurrao } from '../../services/empurrao';
+import { maiorEmpurrao } from '../../core/empurrao';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
 function golpearCloneMirado(dano) {
@@ -909,6 +911,9 @@ export function AtaqueFormProvider({ children }) {
 
         enviarParaFeed(feedData);
         golpearCloneMirado(feedData.dano);
+        // 👊 Poder com empurrão que acertou alguém: o Mestre recebe o arremesso pronto no Mapa (core/empurrao.js).
+        const empurrao = ehReuso ? null : maiorEmpurrao(poderesDoGolpe);
+        if (empurrao && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao.casas, fonte: empurrao.nome });
         setAbaAtiva('aba-log');
 
         // 🔁 Reutilização (core/reutilizacao.js): o 1º golpe acabou; o Poder do golpe pode ganhar golpes extras SEM custo (por nº de alvos atingidos ou por chance).

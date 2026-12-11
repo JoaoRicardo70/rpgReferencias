@@ -9,6 +9,7 @@ import { salvarCamposPersonagem, salvarFichaSilencioso, aplicarDanoDireto } from
 import { aplicarDanoEmPersonagem } from './danoAlvo';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, criarEscolhaDoDono } from './danoVida';
 import { gravarEstadosNoAlvo } from './posGolpe';
+import { pedirEmpurrao } from './empurrao';
 import { planejarUsoSuporte } from './suporte';
 import { fatorDaFicha } from './vidaCombate';
 import { calcularDanoRapido } from '../core/danoRapido';
@@ -32,7 +33,7 @@ const GOLPE = { nivel: 'normal' };
 const MULTIPLICADORES = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'];
 const enfraquece = (b) => { const v = parseFloat(b.valor); return v < 0 || (MULTIPLICADORES.includes(String(b.propriedade || '').toLowerCase()) && v < 1); };
 const temPenalidade = (hab) => !!(hab.suporte && (hab.suporte.buffs || []).some(enfraquece));
-export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || temPenalidade(hab)));
+export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || hab.empurrao || temPenalidade(hab)));
 
 // 🛡️ Regra de PvP: por que `usuario` não pode agredir `alvo` agora ('' = pode).
 export function motivoNaoAgredir(usuario, alvo) {
@@ -159,6 +160,13 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             const texto = descreverResolucao(r, n);
             if (texto) textos.push(texto);
         });
+    }
+
+    // 👊 Empurrão: vira um pedido de arremesso para o Mestre (services/empurrao.js).
+    if (hab.empurrao) {
+        const vitimas = liberados.filter(n => n !== usuario.nome && !temImunidadeTotal(fichaDe(n)));
+        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao, fonte: hab.nome });
+        if (empurrados.length > 0) textos.push(`👊 ${empurrados.join(', ')}: empurrão de ${hab.empurrao} casa(s), o Mestre confirma no Mapa`);
     }
 
     if (hab.suporte) {
