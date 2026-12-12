@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-    metrosPorCasa, metrosEmCasas, relevoDaCena, agruparPorTipo, casaDoPonto,
-    CORES_RELEVO, ALTURA_ESCOMBROS, ESCALA_PADRAO,
+    metrosPorCasa, metrosEmCasas, relevoDaCena, agruparPorForma, casaDoPonto,
+    FORMAS_RELEVO, ALTURA_ESCOMBROS, ESCALA_PADRAO,
 } from './relevo3D';
 import { obstaculosDaCena } from './obstaculos';
 
@@ -11,7 +11,7 @@ describe('relevo3D - constantes', () => {
     it('valores esperados', () => {
         expect(ESCALA_PADRAO).toBe(1.5);
         expect(ALTURA_ESCOMBROS).toBe(0.15);
-        expect(Object.keys(CORES_RELEVO).sort()).toEqual(['duro', 'escombros', 'leve', 'medio', 'montanha']);
+        ['manual_leve', 'manual_medio', 'manual_duro', 'escombros', 'pico', 'predio'].forEach((f) => expect(FORMAS_RELEVO[f]).toBeTruthy());
     });
 });
 
@@ -66,7 +66,7 @@ describe('relevoDaCena - caminho feliz', () => {
     });
     it('escombros', () => {
         const r = relevoDaCena({ obstaculos: { '2_2': { t: 'escombros' } } }, 30);
-        expect(r).toEqual([{ x: 2, y: 2, altura: ALTURA_ESCOMBROS, metros: 0, tipo: 'escombros', nome: 'Escombros' }]);
+        expect(r).toEqual([{ x: 2, y: 2, altura: ALTURA_ESCOMBROS, metros: 0, tipo: 'escombros', forma: 'escombros', nome: 'Escombros' }]);
     });
     it('escombros com "antes" continua só escombros', () => {
         const r = relevoDaCena({ obstaculos: { '2_2': { t: 'escombros', antes: { t: 'duro', h: 20 } } } }, 30);
@@ -167,17 +167,17 @@ describe('relevoDaCena - bordas', () => {
     });
 });
 
-describe('agruparPorTipo', () => {
-    it.each([[null], [undefined], [[]]])('vazio para %s', (v) => expect(agruparPorTipo(v)).toEqual({}));
-    it('agrupa e ignora tipos desconhecidos / itens nulos', () => {
-        const a = { tipo: 'duro' }, b = { tipo: 'leve' }, c = { tipo: 'duro' };
-        const g = agruparPorTipo([a, b, c, { tipo: 'zzz' }, null, undefined, {}]);
-        expect(Object.keys(g).sort()).toEqual(['duro', 'leve']);
-        expect(g.duro).toEqual([a, c]);
-        expect(g.leve).toEqual([b]);
+describe('agruparPorForma', () => {
+    it.each([[null], [undefined], [[]]])('vazio para %s', (v) => expect(agruparPorForma(v)).toEqual({}));
+    it('agrupa e ignora formas desconhecidas / itens nulos', () => {
+        const a = { forma: 'pico' }, b = { forma: 'casa' }, c = { forma: 'pico' };
+        const g = agruparPorForma([a, b, c, { forma: 'zzz' }, null, undefined, {}]);
+        expect(Object.keys(g).sort()).toEqual(['casa', 'pico']);
+        expect(g.pico).toEqual([a, c]);
+        expect(g.casa).toEqual([b]);
     });
-    it('só os tipos presentes', () => {
-        expect(Object.keys(agruparPorTipo([{ tipo: 'montanha' }, { tipo: 'escombros' }])).sort()).toEqual(['escombros', 'montanha']);
+    it('só as formas presentes', () => {
+        expect(Object.keys(agruparPorForma([{ forma: 'pico_neve' }, { forma: 'escombros' }])).sort()).toEqual(['escombros', 'pico_neve']);
     });
 });
 

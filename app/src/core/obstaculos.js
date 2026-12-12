@@ -62,7 +62,8 @@ export function obstaculosAutomaticos(cena) {
         const regra = OBJETOS[o.tipo];
         if (!regra || (regra.minimo && o.tamanho < regra.minimo)) return;
         const raio = o.tamanho * (regra.quadrado ? 0.5 : 0.4);
-        const obstaculo = { classe: regra.classe, nome: regra.nome, altura: limitarAltura(regra.altura(o.tamanho)), ...(regra.indestrutivel ? { indestrutivel: true } : {}) };
+        // `objeto` (e `neve`) só dizem o que está desenhado ali, para o 3D dar a forma certa; as regras não os usam.
+        const obstaculo = { classe: regra.classe, nome: regra.nome, altura: limitarAltura(regra.altura(o.tamanho)), objeto: o.tipo, ...(o.neve ? { neve: true } : {}), ...(regra.indestrutivel ? { indestrutivel: true } : {}) };
         const marcar = (x, y) => {
             if (!dentro(x, y)) return;
             const atual = mapa.get(chaveCasa(x, y));
