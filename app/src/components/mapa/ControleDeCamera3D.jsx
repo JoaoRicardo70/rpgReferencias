@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
     CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, SENSIBILIDADE_DO_OLHAR, LONGE_DEMAIS_AO_FOCAR,
-    ALTURA_DOS_OLHOS, fracaoDeSeguir, limitarInclinacao, giroAoEntrar, posicaoAtras,
+    ALTURA_DOS_OLHOS, fracaoDeSeguir, limitarInclinacao, giroAoEntrar, posicaoAtras, alturaMinimaDaCamera, alturaParaVerOAlvo,
 } from '../../core/camera3D';
 
 const FOV_PRIMEIRA_PESSOA = 70;
@@ -12,7 +12,9 @@ const INCLINACAO_AO_ENTRAR = -0.12; // olha um pouquinho para baixo, para ver o 
 // agora ([x, altura, z], escrito por TokenAnimado3D a cada quadro); `focoNome` = o personagem que eu movo.
 // - seguir: o alvo da câmera vai junto com o personagem (ainda dá para girar e aproximar);
 // - primeira pessoa: a câmera fica nos olhos dele; arrastar olha em volta, Esc volta para seguir.
-export default function ControleDeCamera3D({ modo, focoNome, posicoes, aoSairDaPrimeiraPessoa }) {
+// Fora da primeira pessoa, a câmera nunca fica dentro do relevo (`alturas`): se cair dentro de um prédio, sobe por cima dele.
+// Seguindo, se um prédio fica entre a câmera e o personagem, ela sobe até ver por cima.
+export default function ControleDeCamera3D({ modo, focoNome, posicoes, aoSairDaPrimeiraPessoa, alturas = null }) {
     const { camera, gl, controls } = useThree();
     const olhar = useRef({ giro: 0, inclinacao: INCLINACAO_AO_ENTRAR });
     const modoAnterior = useRef(modo);
@@ -111,6 +113,14 @@ export default function ControleDeCamera3D({ modo, focoNome, posicoes, aoSairDaP
     }, [camera]);
 
     useFrame((_, delta) => {
+        // Câmera de fora (livre ou seguindo) dentro de um prédio: sobe para cima dele.
+        if (camera && modo !== CAMERA_PRIMEIRA_PESSOA && alturas) {
+            const minimo = alturaMinimaDaCamera(alturas, camera.position.x, camera.position.z);
+            if (camera.position.y < minimo) {
+                camera.position.y = minimo;
+                if (modo !== CAMERA_SEGUIR) controls?.update?.();
+            }
+        }
         const pos = ondeEsta();
         if (!pos || !camera) return;
         // Cópia: o vetor do registro é reaproveitado e some quando o token desmonta.
@@ -127,6 +137,9 @@ export default function ControleDeCamera3D({ modo, focoNome, posicoes, aoSairDaP
             const dx = (pos[0] - alvo.x) * f; const dy = (pos[1] - alvo.y) * f; const dz = (pos[2] - alvo.z) * f;
             alvo.set(alvo.x + dx, alvo.y + dy, alvo.z + dz);
             camera.position.set(camera.position.x + dx, camera.position.y + dy, camera.position.z + dz);
+            // Um prédio entre a câmera e ele: a câmera sobe aos poucos até enxergar por cima.
+            const precisa = alturaParaVerOAlvo(alturas, [camera.position.x, camera.position.y, camera.position.z], [alvo.x, alvo.y, alvo.z]);
+            if (camera.position.y < precisa) camera.position.y += (precisa - camera.position.y) * fracaoDeSeguir(delta, 4);
             controls.update?.();
         }
     });

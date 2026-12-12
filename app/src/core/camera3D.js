@@ -70,6 +70,42 @@ export function posicaoAtras(personagem, giro, distancia = DISTANCIA_AO_FOCAR, a
     return [numero(personagem?.[0]) - fx * distancia, numero(personagem?.[1]) + altura, numero(personagem?.[2]) - fz * distancia];
 }
 
+export const FOLGA_DA_CAMERA = 0.6; // casas acima do relevo: a câmera de fora nunca fica dentro de um prédio ou morro
+
+// A altura mínima da câmera de fora sobre o ponto (x, z) do chão: o relevo daquela casa mais a folga. `alturas` vem de
+// alturasDoRelevo (em casas, chave "x_y").
+export function alturaMinimaDaCamera(alturas, x, z) {
+    const cx = Math.floor(numero(x)); const cz = Math.floor(numero(z));
+    const relevo = alturas && typeof alturas.get === 'function' ? numero(alturas.get(`${cx}_${cz}`)) : 0;
+    return relevo + FOLGA_DA_CAMERA;
+}
+
+export const AMOSTRAS_DA_VISTA = 24; // pontos testados na linha câmera → personagem
+export const SUBIDA_MAXIMA_PARA_VER = 14; // casas acima do personagem: teto da subida automática (mais que isso fica longe demais)
+export const PERTO_DEMAIS_PARA_TAPAR = 0.15; // fração da linha junto ao personagem que não conta (a quina de um prédio colado nele)
+
+// Seguindo: a que altura a câmera precisa estar para a linha até o personagem passar por cima de todo o relevo do meio
+// (prédio entre os dois tapa a vista). Devolve a altura mínima da câmera; se nada tapa, -Infinity.
+export function alturaParaVerOAlvo(alturas, camera, alvo) {
+    if (!alturas || typeof alturas.get !== 'function' || !camera || !alvo) return -Infinity;
+    const [cx, cy, cz] = [numero(camera[0]), numero(camera[1]), numero(camera[2])];
+    const [ax, ay, az] = [numero(alvo[0]), numero(alvo[1]), numero(alvo[2])];
+    const casaDoAlvo = `${Math.floor(ax)}_${Math.floor(az)}`;
+    let precisa = -Infinity;
+    for (let i = 1; i <= AMOSTRAS_DA_VISTA; i++) {
+        const u = i / AMOSTRAS_DA_VISTA; // 0 = personagem, 1 = câmera
+        if (u < PERTO_DEMAIS_PARA_TAPAR) continue;
+        const x = ax + (cx - ax) * u; const z = az + (cz - az) * u;
+        const casa = `${Math.floor(x)}_${Math.floor(z)}`;
+        if (casa === casaDoAlvo) continue; // a casa dele mesmo (em cima de um telhado) não tapa
+        const h = numero(alturas.get(casa));
+        if (!(h > 0)) continue;
+        // A linha passa a esta altura neste ponto: ay + (cy − ay)·u. Para passar acima de h + folga, a câmera precisa de:
+        precisa = Math.max(precisa, ay + (h + FOLGA_DA_CAMERA - ay) / u);
+    }
+    return Math.min(precisa, ay + SUBIDA_MAXIMA_PARA_VER);
+}
+
 // Um clique depois de arrastar (girar a câmera) não conta como clique na casa. `delta` = pixels andados (evento do R3F).
 export function foiArraste(delta) {
     return numero(delta) > ARRASTE_QUE_NAO_E_CLIQUE;

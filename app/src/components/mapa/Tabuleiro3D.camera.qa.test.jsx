@@ -88,13 +88,13 @@ describe('Tabuleiro3D - barra da câmera', () => {
 });
 
 describe('Tabuleiro3D - dica da primeira pessoa', () => {
-    it('só aparece em 1ª pessoa', () => {
+    it('só aparece em 1ª pessoa (sem teclado: sem a parte do WASD)', () => {
         const { container } = montar();
         expect(container.querySelector('.camera3d-dica')).toBeNull();
         fireEvent.click(seguir());
         expect(container.querySelector('.camera3d-dica')).toBeNull();
         fireEvent.click(primeira());
-        expect(container.querySelector('.camera3d-dica').textContent).toBe('Arraste para olhar em volta · clique no chão para andar · Esc volta');
+        expect(container.querySelector('.camera3d-dica').textContent).toBe('arraste para olhar · clique no chão para andar · Esc volta');
         fireEvent.click(livre());
         expect(container.querySelector('.camera3d-dica')).toBeNull();
     });

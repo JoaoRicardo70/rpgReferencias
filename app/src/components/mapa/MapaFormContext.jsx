@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { vooNaMesmaCasa } from '../../core/altitudeNoMapa';
 import useStore, { sanitizarNome } from '../../stores/useStore';
-import { salvarFichaSilencioso, enviarParaFeed, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
+import { salvarFichaSilencioso, salvarFirebaseImediato, enviarParaFeed, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
 import { imagemParaCenario } from '../../services/imagemFicha';
 import { calcularAcerto, calcularEficaciaCura, somarBonusBase } from '../../core/engine';
 import { montarContextoDeCombate } from '../../core/efeitosCondicionais';
@@ -939,8 +939,9 @@ export function MapaFormProvider({ children }) {
     }, [cenario, cenaRenderId, meuNome, updateFicha, getDanoDinamicoZona, aplicarDisputaDaZona]);
 
     // 🔥 SALVAMENTO ISOLADO DE POSIÇÕES POR CENA 🔥
-    const handleCellClick = useCallback((x, y) => {
-        const z = parseInt(altitudeInput) || 0;
+    // `zForcado` (metros): o teclado do 3D já diz a altura do passo; sem ele vale o campo Z.
+    const handleCellClick = useCallback((x, y, zForcado) => {
+        const z = Number.isFinite(zForcado) ? Math.round(zForcado) : (parseInt(altitudeInput) || 0);
         
         // 🎭 Atuando como um NPC: o clique move a ficha DELE (só os campos de posição), não a do Mestre.
         if (atorAtivo) {
@@ -993,6 +994,25 @@ export function MapaFormProvider({ children }) {
         setMovimentoPendente(null);
     }, [movimentoPendente, handleCellClick]);
     const cancelarMovimento = useCallback(() => setMovimentoPendente(null), []);
+    // ⌨️ Passo pelo teclado do 3D (WASD/Espaço/Shift, core/teclado3D.js): é deliberado, uma casa por vez, então vai direto,
+    // sem a barra "Ir para lá" (que existe para um clique sem querer não teleportar ninguém). Conta como movimento normal.
+    // A própria ficha só vai para o servidor 500 ms depois do ÚLTIMO passo (debounce): andando sem parar, os outros só veriam
+    // o fim. Então, andando, grava também no máximo 1 vez por segundo (só o que mudou: a posição). NPC grava direto a cada passo.
+    const ultimaGravacaoDoTeclado = useRef(0);
+    const moverPorTeclado = useCallback((x, y, z) => {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        // O Mestre escolhendo a casa de uma ilusão: o teclado não mexe em ninguém.
+        if (isMestre && useStore.getState().escolhendoCasa) return;
+        setMovimentoPendente(null);
+        handleCellClick(x, y, Number.isFinite(z) ? z : 0);
+        if (!atorAtivo) {
+            const agora = Date.now();
+            if (agora - ultimaGravacaoDoTeclado.current >= 1000) {
+                ultimaGravacaoDoTeclado.current = agora;
+                salvarFirebaseImediato().catch(() => {}); // se falhar, o salvamento normal (debounce) tenta de novo
+            }
+        }
+    }, [handleCellClick, isMestre, atorAtivo]);
 
     // 🚪 Tirar um token de JOGADOR do Mapa (só desta cena): o Mestre tira qualquer um; cada jogador
     // tira só o próprio (e volta clicando numa casa). 
@@ -1788,7 +1808,7 @@ export function MapaFormProvider({ children }) {
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         rolarAcertoRapido, tokenMap, tokens3D, jogadorDaVez, infoDaVez, fmt, deletarZona, toggleActionDot,
         inspecao, inspecionar, limparInspecao, modoJogador,
-        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento, vooAqui, voarAqui
+        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento, vooAqui, voarAqui, moverPorTeclado, movendoNpc: !!atorAtivo
     }), [
         minhaFicha, meuNome, personagens, feedCombate, isMestre, souCriador, alvoSelecionado, cenario, abaAtiva,
         fichaSegura, modo3D, tamanhoCelula, iniciativaInput, altitudeInput,
@@ -1804,7 +1824,7 @@ export function MapaFormProvider({ children }) {
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         inspecao, inspecionar, limparInspecao, modoJogador,
-        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento, vooAqui, voarAqui
+        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento, vooAqui, voarAqui, moverPorTeclado, atorAtivo
     ]);
 
     return (

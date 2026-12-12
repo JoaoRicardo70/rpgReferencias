@@ -16,6 +16,7 @@ import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
 // 🔥 NOVO: CONSUMINDO A VOZ GLOBAL DO APP 🔥
 import { VoiceContext } from '../../hooks/VoiceContext'; 
 import { altitudeDoCampo, textoDoBotaoDeVoo } from '../../core/altitudeNoMapa';
+import { INTERVALO_DO_PASSO_NPC } from '../../core/teclado3D';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Mapa provider não encontrado</div>;
 
@@ -131,7 +132,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
         meuNome, nomeMovimento, corDoJogador, overridesCompendio, cenario, isMestre, inspecionar, inspecao, alvoSelecionado,
-        cegueira = null, setTamanhoCelula, altitudeInput
+        cegueira = null, setTamanhoCelula, altitudeInput, moverPorTeclado, movendoNpc
     } = ctx;
     // Onde está quem eu movo, para o botão "ir até o meu personagem".
     const casaDeQuemMovo = Object.entries(tokenMap || {}).find(([, lista]) => (lista || []).some(tk => tk.nome === (nomeMovimento || meuNome)));
@@ -173,7 +174,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
             {avisoCego}
             {barraConfirmacao}
             <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
+                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
             </div>
             </>
         );

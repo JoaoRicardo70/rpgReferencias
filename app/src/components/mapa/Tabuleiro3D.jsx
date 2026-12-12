@@ -7,6 +7,7 @@ import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
 import ControleDeCamera3D from './ControleDeCamera3D';
 import EfeitosArremesso3D from './EfeitosArremesso3D';
+import MovimentoPorTeclado3D from './MovimentoPorTeclado3D';
 import { relevoDaCena, metrosPorCasa, metrosEmCasas, casaDoPonto, COR_ARREDORES, COR_CHAO_SEM_IMAGEM } from '../../core/relevo3D';
 import { ambienteDaCena, limitesDaCamera, limitarAlvo } from '../../core/arredores3D';
 import { alturasDoRelevo } from '../../core/movimento3D';
@@ -90,17 +91,29 @@ function LuzDoSol({ mapSize, ambiente }) {
 // 🏔️ O relevo é o MESMO do mapa 2D: as alturas das casas que as regras usam (obstáculos do cenário + marcas do Mestre),
 // na escala da cena. A casa (x, y) ocupa [x, x+1] × [y, y+1] no chão; a imagem da cena cobre exatamente as casas, como no 2D.
 // 🎥 `focoNome`: o personagem que eu movo (a câmera pode seguir ele ou ver pelos olhos dele). 💥 `arremesso`: o efeito do
-// último arremesso enquanto é animado (useEfeitoArremessoAtivo), ou null.
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null }) {
+// último arremesso enquanto é animado (useEfeitoArremessoAtivo), ou null. ⌨️ `moverPorTeclado(x, y, z)`: grava um passo do
+// teclado (WASD/Espaço/Shift nos modos Seguir e 1ª pessoa); `intervaloDoTeclado`: segundos entre passos segurando a tecla.
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
     const posicoes = useRef(new Map()); // onde cada token está desenhado agora (TokenAnimado3D escreve, a câmera lê)
-    const focoNoMapa = !!focoNome && (tokens || []).some(tk => tk.nome === focoNome);
+    const tokenDoFoco = focoNome ? (tokens || []).find(tk => tk.nome === focoNome) : null;
+    const focoNoMapa = !!tokenDoFoco;
     const primeiraPessoa = modoCamera === CAMERA_PRIMEIRA_PESSOA;
     // Saiu do Mapa (ou trocou de personagem): a câmera volta a ser livre.
     useEffect(() => { if (!focoNoMapa && modoCamera !== CAMERA_LIVRE) setModoCamera(CAMERA_LIVRE); }, [focoNoMapa, modoCamera]);
     const sairDaPrimeiraPessoa = useCallback(() => setModoCamera(CAMERA_SEGUIR), []);
+    // ⌨️ O teclado só anda com o personagem quando o tabuleiro está em uso: o último clique foi dentro dele. Clicou fora
+    // (no chat, na ficha...), as teclas voltam a ser da página (Espaço rola, setas, botões).
+    const caixa = useRef(null);
+    const [tabuleiroEmUso, setTabuleiroEmUso] = useState(false);
+    useEffect(() => {
+        const tocar = (e) => setTabuleiroEmUso(!!caixa.current && caixa.current.contains(e.target));
+        document.addEventListener('pointerdown', tocar, true);
+        return () => document.removeEventListener('pointerdown', tocar, true);
+    }, []);
+    const tecladoLigado = !!moverPorTeclado && focoNoMapa && modoCamera !== CAMERA_LIVRE;
 
     useEffect(() => {
         if (!mapUrl) {
@@ -169,6 +182,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         );
     }
 
+    // Clicado com o mouse, o botão perde o foco: senão o Espaço (voar) apertaria o botão de novo. Pelo teclado (Tab + Enter,
+    // e.detail 0) o foco fica, para quem navega sem mouse.
     const botaoCamera = (modo, texto, titulo) => (
         <button
             type="button"
@@ -176,21 +191,27 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             aria-pressed={modoCamera === modo}
             disabled={modo !== CAMERA_LIVRE && !focoNoMapa}
             title={modo !== CAMERA_LIVRE && !focoNoMapa ? 'Coloque o seu personagem no Mapa primeiro' : titulo}
-            onClick={() => setModoCamera(modo)}
+            onClick={(e) => { setModoCamera(modo); setTabuleiroEmUso(true); if (e.detail > 0) e.currentTarget.blur(); }}
         >
             {texto}
         </button>
     );
 
     return (
-        <div className="tabuleiro3d">
+        <div className="tabuleiro3d" ref={caixa}>
             {/* 🎥 Câmera: livre, seguindo o meu personagem, ou pelos olhos dele. */}
             <div className="camera3d-barra" role="group" aria-label="Câmera do 3D">
                 {botaoCamera(CAMERA_LIVRE, '🎥 Livre', 'Girar e arrastar à vontade')}
                 {botaoCamera(CAMERA_SEGUIR, '🎯 Seguir', `A câmera acompanha ${focoNome || 'o seu personagem'}`)}
                 {botaoCamera(CAMERA_PRIMEIRA_PESSOA, '👁️ 1ª pessoa', `Ver pelos olhos de ${focoNome || 'o seu personagem'}`)}
             </div>
-            {primeiraPessoa && <div className="camera3d-dica">Arraste para olhar em volta · clique no chão para andar · Esc volta</div>}
+            {(primeiraPessoa || tecladoLigado) && (
+                <div className="camera3d-dica">
+                    {tecladoLigado && !tabuleiroEmUso
+                        ? 'Clique no tabuleiro para andar com WASD'
+                        : `${tecladoLigado ? 'WASD anda · Espaço sobe · Shift desce · ' : ''}${primeiraPessoa ? 'arraste para olhar · clique no chão para andar · Esc volta' : 'para onde a câmera olha'}`}
+                </div>
+            )}
             {/* className: a cena vira um "andar" próprio, então os nomes (Html) não passam por cima da barra da câmera. */}
             <Canvas className="tabuleiro3d-cena" shadows camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
                 {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
@@ -253,8 +274,18 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 {!escuro && arremesso && (
                     <EfeitosArremesso3D key={arremesso.id} efeito={arremesso} alturaFinal={metrosEmCasas(arremesso.destino?.[2] || 0, escala)} />
                 )}
+                {/* ⌨️ Andar pelo teclado, relativo à câmera (só Seguir e 1ª pessoa). */}
+                <MovimentoPorTeclado3D
+                    ativo={tecladoLigado && tabuleiroEmUso}
+                    foco={tokenDoFoco}
+                    alturas={alturas}
+                    mapSize={mapSize}
+                    escala={escala}
+                    intervalo={intervaloDoTeclado}
+                    aoMover={moverPorTeclado}
+                />
                 {/* Depois dos tokens: no mesmo quadro, a câmera já lê onde eles acabaram de ser desenhados. */}
-                <ControleDeCamera3D modo={modoCamera} focoNome={focoNome} posicoes={posicoes} aoSairDaPrimeiraPessoa={sairDaPrimeiraPessoa} />
+                <ControleDeCamera3D modo={modoCamera} focoNome={focoNome} posicoes={posicoes} aoSairDaPrimeiraPessoa={sairDaPrimeiraPessoa} alturas={alturas} />
             </Canvas>
         </div>
     );
