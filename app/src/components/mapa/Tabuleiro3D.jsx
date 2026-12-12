@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Grid, Html } from '@react-three/drei';
+import { OrbitControls, Grid } from '@react-three/drei';
 import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D } from 'three';
 import Relevo3D from './Relevo3D';
+import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
 import { relevoDaCena, metrosPorCasa, metrosEmCasas, casaDoPonto, COR_ARREDORES, COR_CHAO_SEM_IMAGEM } from '../../core/relevo3D';
 import { ambienteDaCena, limitesDaCamera, limitarAlvo } from '../../core/arredores3D';
+import { alturasDoRelevo } from '../../core/movimento3D';
 import { fundoGeradoDaCena, chaveDoFundo } from '../../core/cenariosGerados';
 import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores } from './cenarioArredores';
 
@@ -127,6 +129,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     const camera = limitesDaCamera(mapSize);
     // 🕶️ Cego não percebe o relevo (no 2D ele também não vê o cenário nem os escombros).
     const relevo = useMemo(() => (escuro ? [] : relevoDaCena(cena, mapSize)), [cena, mapSize, escuro]);
+    const alturas = useMemo(() => alturasDoRelevo(relevo), [relevo]);
 
     const handleChaoClick = useCallback((e) => {
         e.stopPropagation();
@@ -194,29 +197,17 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 fadeDistance={mapSize * 3}
             />
 
-            {tokens.map((tk) => {
-                // Altitude em metros (a mesma do 2D) convertida para casas, para ficar na proporção do relevo.
-                const altura = 0.5 + metrosEmCasas(tk.z, escala);
-
-                return (
-                    <mesh
-                        key={tk.nome} position={[tk.x + 0.5, altura, tk.y + 0.5]} castShadow
-                        onClick={(e) => { if (inspecionarToken) { e.stopPropagation(); inspecionarToken(tk.nome); } }}
-                    >
-                        <cylinderGeometry args={[0.4, 0.4, 1, 32]} />
-                        <meshStandardMaterial color={tk.cor} opacity={0.9} transparent />
-                        <Html position={[0, 1, 0]} center style={{ pointerEvents: 'none' }}>
-                            <div style={{
-                                background: 'rgba(0,0,0,0.8)', padding: '2px 6px', borderRadius: '4px',
-                                color: '#fff', fontSize: '12px', fontWeight: 'bold', border: `1px solid ${tk.cor}`,
-                                textShadow: '0 0 5px #000'
-                            }}>
-                                {tk.vulto ? '?' : `${tk.nome} ${tk.z > 0 ? `☁️ ${tk.z}m` : ''}`}
-                            </div>
-                        </Html>
-                    </mesh>
-                );
-            })}
+            {tokens.map((tk) => (
+                // Altitude em metros (a mesma do 2D) convertida para casas, na proporção do relevo. O token anda/voa até ela.
+                <TokenAnimado3D
+                    key={tk.nome}
+                    tk={tk}
+                    altitude={metrosEmCasas(tk.z, escala)}
+                    alturas={alturas}
+                    mapSize={mapSize}
+                    aoClicar={inspecionarToken}
+                />
+            ))}
         </Canvas>
     );
 }
