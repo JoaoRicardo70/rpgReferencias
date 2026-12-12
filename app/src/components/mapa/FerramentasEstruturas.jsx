@@ -7,7 +7,7 @@ import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
 import { removerEmpurrao, gravarNoCenario } from '../../services/empurrao';
 import { lerRegistro, reverterArremesso } from '../../services/arremesso';
-import { arremessoAutomaticoLigado } from '../../core/arremessoAutomatico';
+import { arremessoAutomaticoLigado, trajetoriaAutomatica } from '../../core/arremessoAutomatico';
 import { VALIDADE_PEDIDO_MS } from './useArremessoAutomatico';
 import { listarPedidos, destinoDoEmpurrao } from '../../core/empurrao';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
@@ -233,13 +233,15 @@ function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
     // No automático só aparece o que ficou para o Mestre: sem direção, ou antigo demais para voar sozinho.
     const pedidos = listarPedidos(cenario, ctx.cenaRenderId).filter(p => !ligado || !p.auto || p.manual
         || Math.abs(Date.now() - (p.criadoEm || 0)) > VALIDADE_PEDIDO_MS
-        || (p.executor && Math.abs(Date.now() - (p.criadoEm || 0)) > RESERVA_ABANDONADA_MS)); // quem reservou caiu antes de executar
+        || (p.executor && !p.tentativa && Math.abs(Date.now() - (p.criadoEm || 0)) > RESERVA_ABANDONADA_MS)); // quem reservou caiu antes de executar
     if (pedidos.length === 0) return null;
     const montar = (p) => {
         const alvo = posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
         if (!alvo) return;
-        const casa = destinoDoEmpurrao(posicaoNaCena(ctx.jogadores?.[p.atacante], ctx.cenaRenderId), alvo, p.casas);
-        definir?.({ tipo: 'arremesso', cenaId: ctx.cenaRenderId, nome: p.alvo, casa, z: alvo.z, pct: null, pedidoId: p.id });
+        const atacante = posicaoNaCena(ctx.jogadores?.[p.atacante], ctx.cenaRenderId);
+        const destino = p.tec?.puxa ? trajetoriaAutomatica(atacante, alvo, p.casas, ctx.cenaAtual?.escala, true) : destinoDoEmpurrao(atacante, alvo, p.casas);
+        const casa = destino ? { x: destino.x, y: destino.y } : null;
+        definir?.({ tipo: 'arremesso', cenaId: ctx.cenaRenderId, nome: p.alvo, casa, z: p.tec?.puxa && destino ? destino.z : alvo.z, pct: null, pedidoId: p.id });
     };
     return (
         <div className="estrutura-pedidos" role="region" aria-label="Empurrões esperando">
@@ -247,7 +249,7 @@ function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
                 const noMapa = !!posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
                 return (
                     <div key={p.id} className={`estrutura-pedido${ferramenta?.pedidoId === p.id ? ' ativo' : ''}`}>
-                        <span>👊 <strong>{p.atacante}</strong> empurra <strong>{p.alvo}</strong> {p.casas} casa(s) · {p.fonte}{noMapa ? '' : ' (saiu do Mapa)'}</span>
+                        <span>👊 <strong>{p.atacante}</strong> {p.tec?.puxa ? 'puxa' : 'empurra'} <strong>{p.alvo}</strong> {p.casas} casa(s) · {p.fonte}{noMapa ? '' : ' (saiu do Mapa)'}</span>
                         <button type="button" className="btn-neon estrutura-botao" onClick={() => montar(p)} disabled={!noMapa || ctx.modo3D}>💥 Ver arremesso</button>
                         <button type="button" className="btn-neon btn-red estrutura-botao" aria-label={`Ignorar o empurrão em ${p.alvo}`} onClick={() => { removerEmpurrao(p.id); if (ferramenta?.pedidoId === p.id) definir?.(null); }}>Ignorar</button>
                     </div>
@@ -259,20 +261,20 @@ function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
 
 const RESERVA_ABANDONADA_MS = 30000;
 
-// Ao religar, o que estava esperando continua com o Mestre: nada voa de surpresa.
+// Ao desligar ou religar, o que estava esperando passa para o Mestre confirmar: nada voa de surpresa.
 function alternarAutomatico(ligado, cenario) {
-    if (ligado) { gravarNoCenario({ arremessoManual: true }); return; }
-    const alteracoes = { arremessoManual: null };
+    const alteracoes = { arremessoManual: ligado ? true : null };
     Object.values(cenario?.empurroes || {}).forEach(p => { if (p?.id && p.auto) alteracoes[`empurroes/${p.id}/manual`] = true; });
     gravarNoCenario(alteracoes);
 }
 
+const AJUDAS = { vantagem: 'vantagem', facil: 'muito facilitado', sucesso: 'sucesso', recusar: 'recusada' };
 const MOTIVOS = { empurra: 'golpe que empurra', golpe: 'golpe forte', poder: 'Poder muito superior' };
 const linhaDoDado = (d) => `d20 ${d.dado} + ${d.mod} = ${d.total}`;
 
 function descreverTeste(teste) {
     if (teste.automatico) return `Falha automática: ${teste.automatico}.`;
-    return `Atacante (Força) ${linhaDoDado(teste.atacante)} × alvo (${teste.alvo.atributo}) ${linhaDoDado(teste.alvo)}${teste.desvantagem ? ', com desvantagem' : ''}.`;
+    return `Atacante (${teste.atacante.atributo || 'Força'}) ${linhaDoDado(teste.atacante)} × alvo (${teste.alvo.atributo}) ${linhaDoDado(teste.alvo)}${teste.desvantagem ? ', com desvantagem' : ''}.`;
 }
 
 const CHAVE_OCULTAR = 'rpgArremessoOcultarValores';
@@ -281,6 +283,7 @@ const lerOcultar = () => { try { return localStorage.getItem(CHAVE_OCULTAR) === 
 // 📜 O que já voou (ou se segurou), com os testes secretos e o Reverter. Vive só no aparelho do Mestre.
 function PainelRegistro({ definir }) {
     const registro = useStore(s => s.registroArremessos);
+    const sempre = useStore(s => s.cenario?.tentativaSempre === true);
     const [ocultar, setOcultar] = useState(lerOcultar);
     useEffect(() => { useStore.getState().setRegistroArremessos?.(lerRegistro()); }, []);
     const alternar = () => {
@@ -292,6 +295,9 @@ function PainelRegistro({ definir }) {
         <div className="estrutura-painel arremesso-registro" role="region" aria-label="Registro de arremessos">
             <div className="arremesso-registro-topo">
                 <strong>📜 Arremessos (só você vê)</strong>
+                <label className="estrutura-campo" title="Desligado: o jogador só é chamado a descrever a tentativa nos casos difíceis.">
+                    <input type="checkbox" checked={sempre} onChange={e => gravarNoCenario({ tentativaSempre: e.target.checked ? true : null })} /> Sempre oferecer a tentativa
+                </label>
                 <button type="button" className="btn-neon estrutura-botao" aria-pressed={ocultar} onClick={alternar}>{ocultar ? '👁️ Mostrar valores' : '🙈 Ocultar valores'}</button>
                 <button type="button" className="btn-neon btn-red estrutura-botao" onClick={() => definir(null)}>Fechar</button>
             </div>
@@ -305,6 +311,7 @@ function PainelRegistro({ definir }) {
                         {e.impacto && ` · bateu em: ${e.impacto}`}
                         {e.desfeito && ' · desfeito'}
                     </span>
+                    {e.tentativa && <span>“{e.tentativa}” → {AJUDAS[e.decisao] || 'recusada'}</span>}
                     {!ocultar && e.teste && <span className="arremesso-valores">{descreverTeste(e.teste)}</span>}
                     {!ocultar && e.dano && <span className="arremesso-valores">Impacto: {e.dano.pct}% da Vida (antes das Resistências).</span>}
                     {!e.resistiu && !e.desfeito && (

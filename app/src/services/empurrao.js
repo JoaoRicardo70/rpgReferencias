@@ -4,7 +4,7 @@
 // ==========================================
 import useStore from '../stores/useStore';
 import { salvarCaminhosDoCenario, enviarParaFeed } from './firebase-sync';
-import { normalizarEmpurrao, posicaoDaFicha, LIMITE_PEDIDOS } from '../core/empurrao';
+import { normalizarEmpurrao, normalizarTecnica, posicaoDaFicha, LIMITE_PEDIDOS } from '../core/empurrao';
 import { ehNomeFantasma } from '../core/ilusoes';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
 import { motivoDoArremesso, casasDoArremesso, arremessoAutomaticoLigado } from '../core/arremessoAutomatico';
@@ -18,9 +18,11 @@ export function gravarNoCenario(alteracoes) {
 // máxima que o golpe tirou), vantagem (core/arremessoAutomatico.js > vantagemDePoder), dano, anulado }.
 // Com o automático ligado entra quem o golpe arremessa; desligado, só os "Empurra" (o Mestre confirma no Mapa).
 // Só vale para quem está no Mapa da cena ativa. Devolve os nomes que entraram. Nunca lança: é um extra do golpe.
-export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {} }) {
+export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {}, tecnica }) {
     try {
         const n = normalizarEmpurrao(casas);
+        const tec = n ? normalizarTecnica(tecnica) : null; // Puxa, atributos, dificuldade e requisito da Técnica
+        const daTecnica = tec ? { tec } : {};
         if (!atacante) return [];
         const st = useStore.getState();
         const auto = arremessoAutomaticoLigado(st.cenario);
@@ -32,10 +34,10 @@ export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {} }) {
         const entram = noMapa.map((alvo) => {
             const d = dados[alvo] || {};
             if (d.anulado) return null; // o golpe não surtiu efeito
-            if (!auto) return { alvo, casas: n };
+            if (!auto) return { alvo, casas: n, ...daTecnica };
             const golpe = { empurrao: n, pctVida: d.pct || 0, vantagem: d.vantagem || 0, dano: d.dano || 0 };
             if (!motivoDoArremesso(golpe)) return null;
-            return { alvo, casas: casasDoArremesso(golpe), auto: true, ...(n ? { empurra: true } : {}), pct: Math.round(golpe.pctVida * 10) / 10, vantagem: golpe.vantagem };
+            return { alvo, casas: casasDoArremesso(golpe), auto: true, ...(n ? { empurra: true } : {}), ...daTecnica, pct: Math.round(golpe.pctVida * 10) / 10, vantagem: golpe.vantagem };
         }).filter(Boolean);
         if (entram.length === 0) return [];
         const agora = Date.now();
@@ -52,7 +54,7 @@ export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {} }) {
         if (auto) return entram.map(e => e.alvo);
         enviarParaFeed({
             tipo: 'sistema', nome: 'SISTEMA', ts: agora, privado: true, rotuloPrivado: '👊 Empurrão esperando você no Mapa',
-            texto: `👊 ${atacante} empurra ${entram.map(e => e.alvo).join(', ')} por ${n} casa(s) (${fonte || 'golpe'}). Confirme o arremesso no Mapa.`,
+            texto: `👊 ${atacante} ${tec?.puxa ? 'puxa' : 'empurra'} ${entram.map(e => e.alvo).join(', ')} por ${n} casa(s) (${fonte || 'golpe'}). Confirme o arremesso no Mapa.`,
         });
         return entram.map(e => e.alvo);
     } catch (e) {

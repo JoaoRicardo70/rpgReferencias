@@ -142,7 +142,7 @@ describe('resolverTesteDeArremesso', () => {
     });
     it('atacante sem ficha rola com modificador 0', () => {
         const r = resolverTesteDeArremesso({ fichaAtacante: undefined, fichaAlvo: ficha(), rolar: dados(20, 1) });
-        expect(r.atacante).toEqual({ dado: 20, mod: 0, total: 20 });
+        expect(r.atacante).toEqual({ dado: 20, mod: 0, total: 20, atributo: 'Força' });
     });
     it('rolador padrão fica entre 1 e 20', () => {
         for (let i = 0; i < 100; i++) {

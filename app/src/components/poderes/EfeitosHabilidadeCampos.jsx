@@ -4,6 +4,7 @@ import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
 import { DURACOES_SUPORTE, TIPOS_ESCUDO_SUPORTE, LIMITES_SUPORTE } from '../../core/suporte';
 import { ALVOS_HABILIDADE, LIMITE_ALVOS_HABILIDADE } from '../../core/habilidadesPoder';
+import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 
 const CURA_VAZIA = { dadosQtd: 0, dadosFaces: 8, fixo: 0, percVida: 0 };
 const ESCUDO_VAZIO = { valor: 0, percVida: 0, tipo: 'escudo' };
@@ -12,7 +13,7 @@ const ESCUDO_VAZIO = { valor: 0, percVida: 0, tipo: 'escudo' };
 export function efeitosParaFormulario(h) {
     const s = h.suporte || {};
     return {
-        alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim, empurrao: h.empurrao || '',
+        alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim, empurrao: h.empurrao || '', arremesso: h.arremesso || null,
         dano: { valor: '', elemento: '', tiposDano: [], verdadeiro: false, ...(h.dano || {}) },
         estados: h.estados || [],
         suporte: { cura: { ...CURA_VAZIA, ...(s.cura || {}) }, escudo: { ...ESCUDO_VAZIO, ...(s.escudo || {}) }, buffs: s.buffs || [], duracaoModo: s.duracaoModo || 'turnos', duracao: s.duracao || 3 },
@@ -53,10 +54,11 @@ export default function EfeitosHabilidadeCampos({ f, mudar }) {
                         <label><input type="checkbox" checked={!!f.dano.verdadeiro} onChange={e => dano({ verdadeiro: e.target.checked })} /> Dano Verdadeiro</label>
                     </div>
                     <div className="hab-efeitos-linha">
-                        <label title="Quantas casas o alvo é arremessado. O Mestre confirma o arremesso no Mapa.">👊 Empurra
+                        <label title="Quantas casas o alvo é empurrado (ou puxado).">👊 Empurra / Puxa
                             <input className="input-neon hab-form-curto" type="number" min="0" max="30" aria-label="Empurrão em casas" placeholder="0" value={f.empurrao} onChange={e => mudar('empurrao', e.target.value)} /> casa(s)
                         </label>
                     </div>
+                    {Number(f.empurrao) > 0 && <ArremessoTecnicaCampos valor={f.arremesso} aoMudar={v => mudar('arremesso', v)} />}
                     {String(f.dano.valor).trim() !== '' && <TiposDanoSelecao valor={f.dano.tiposDano} aoMudar={tiposDano => dano({ tiposDano })} />}
                     <div>
                         <span className="hab-alvos-rotulo">🩸 Estados no alvo</span>

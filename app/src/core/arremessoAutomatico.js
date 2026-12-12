@@ -8,9 +8,12 @@ import { getRawBase } from './attributes.js';
 import { getVidaMaxExibidaFicha } from './danoProporcional.js';
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { modificadorDezena } from './utils.js';
+import { getNivelDominio } from './dominios.js';
+import { assassinOcultando } from './classesMecanicas.js';
+import { ROTULO_ATRIBUTO } from './estadosGolpe.js';
 import { stacksDe } from './condicoes.js';
 import { ALTURA_MAXIMA } from './obstaculos.js';
-import { EMPURRAO_MAXIMO, normalizarEmpurrao } from './empurrao.js';
+import { EMPURRAO_MAXIMO, normalizarEmpurrao, normalizarTecnica, descreverRequisito, DIFICULDADE_DE_TECNICA } from './empurrao.js';
 
 export const PCT_VIDA_QUE_ARREMESSA = 25;
 export const CASAS_MINIMAS = 2;
@@ -64,34 +67,99 @@ export function dadosDoGolpe({ ficha, disputa, dano, vidaAntes, vidaDepois }) {
     };
 }
 
+// No automático o impacto soma a um golpe que já machucou: no máximo metade do que ele tirou (entre 10% e 30% da Vida).
+export const IMPACTO_PISO = 10;
+export const IMPACTO_TETO = 30;
+export function limitarImpacto(pctImpacto, pctGolpe) {
+    const teto = Math.min(IMPACTO_TETO, Math.max(IMPACTO_PISO, (Number(pctGolpe) || 0) / 2));
+    return Math.round(Math.min(Math.max(0, Number(pctImpacto) || 0), teto) * 10) / 10;
+}
+
+// ---------- requisito da Técnica (core/empurrao.js > normalizarTecnica) ----------
+const semAcento = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const lista = (v) => Object.values(v || {}).filter(Boolean);
+
+// O alvo tem o que a Técnica exige para sequer tentar resistir? Variantes valem (o nome só precisa conter o pedido).
+export function atendeRequisito(ficha, req) {
+    if (!req) return true;
+    if (req.tipo === 'dominio') return (Number(getNivelDominio(ficha, req.nome)) || 0) >= req.valor;
+    if (req.tipo === 'atributo') return getRawBase(ficha, req.nome) >= req.valor;
+    const procurado = semAcento(req.nome);
+    const poderes = lista(ficha?.poderes);
+    const nomes = [...poderes, ...poderes.flatMap(p => lista(p.habilidades)), ...lista(ficha?.passivas), ...lista(ficha?.ataquesElementais)];
+    return nomes.some(x => semAcento(x.nome).includes(procurado));
+}
+
+// ---------- o teste ----------
 const d20 = () => Math.floor(Math.random() * 20) + 1;
 const modDe = (ficha, atributo) => modificadorDezena(getRawBase(ficha, atributo));
+const rotulo = (a) => ROTULO_ATRIBUTO[a] || a;
 
-// → { resistiu, automatico: null | motivo da falha, desvantagem, atacante?: {dado,mod,total}, alvo?: {...} }
-export function resolverTesteDeArremesso({ fichaAtacante, fichaAlvo, vantagem = 0, rolar = d20 } = {}) {
-    const tem = (id) => stacksDe(fichaAlvo, id) > 0;
-    const falha = (automatico) => ({ resistiu: false, automatico, desvantagem: false });
-    if (tem('paralisado')) return falha('Paralisado');
-    if (tem('inconsciente')) return falha('Inconsciente');
-    const desprevenido = tem('surpreso') ? 'Surpreso' : (tem('cego') || tem('cegosurdo') ? 'Cego' : '');
-    if (vantagem >= 2) return falha('Poder muito superior');
-    if (desprevenido && vantagem >= 1) return falha(`${desprevenido} e atacante bem mais forte`);
+// Por que o alvo não percebeu o golpe ('' = percebeu).
+export function motivoDeNaoPerceber(fichaAtacante, fichaAlvo) {
+    const tem = (ficha, id) => stacksDe(ficha, id) > 0;
+    if (tem(fichaAlvo, 'surpreso')) return 'Surpreso';
+    if (tem(fichaAlvo, 'cego') || tem(fichaAlvo, 'cegosurdo')) return 'Cego';
+    if (tem(fichaAtacante, 'invisivel')) return 'Atacante invisível';
+    if (tem(fichaAtacante, 'escondido') || (fichaAtacante && assassinOcultando(fichaAtacante))) return 'Atacante escondido';
+    return '';
+}
 
-    const modAtacante = modDe(fichaAtacante, 'forca');
+function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTecnica = false }) {
+    const t = normalizarTecnica(tecnica) || {};
+    const desprevenido = motivoDeNaoPerceber(fichaAtacante, fichaAlvo);
+    let automatico = null;
+    let incapaz = false; // sem como reagir: nem descrevendo
+    if (stacksDe(fichaAlvo, 'paralisado') > 0) { automatico = 'Paralisado'; incapaz = true; }
+    else if (stacksDe(fichaAlvo, 'inconsciente') > 0) { automatico = 'Inconsciente'; incapaz = true; }
+    else if (t.req && !atendeRequisito(fichaAlvo, t.req)) automatico = `Sem ${descreverRequisito(t.req)} para resistir`;
+    else if (vantagem >= 2) automatico = 'Poder muito superior';
+    else if (desprevenido && vantagem >= 1) automatico = `${desprevenido} e atacante bem mais forte`;
+
+    const atributoAtq = t.atq || 'forca';
     const forca = modDe(fichaAlvo, 'forca');
     const constituicao = modDe(fichaAlvo, 'constituicao');
-    const modAlvo = Math.max(forca, constituicao);
+    const atributoDef = t.def || (constituicao > forca ? 'constituicao' : 'forca');
+    return {
+        automatico, incapaz, desprevenido,
+        dificuldade: t.dif ?? (deTecnica ? DIFICULDADE_DE_TECNICA : 0),
+        atributoAtq, atributoDef,
+        modAtacante: modDe(fichaAtacante, atributoAtq), modAlvo: modDe(fichaAlvo, atributoDef),
+    };
+}
+
+// O jogador pode descrever como tenta resistir? Só quem percebeu e pode reagir; e em caso difícil, a não ser que o Mestre
+// ofereça sempre. "Difícil" = falha automática, desvantagem ou o atacante somando 5 ou mais que o alvo.
+export function podeDescreverTentativa(dados, { sempre = false } = {}) {
+    const c = contexto(dados);
+    if (c.incapaz || c.desprevenido) return false;
+    return sempre || !!c.automatico || c.modAtacante + c.dificuldade - c.modAlvo >= 5;
+}
+
+// `ajuda`: o que o Mestre concedeu pela tentativa descrita ('vantagem' | 'facil' | 'sucesso').
+// → { resistiu, automatico, desvantagem, ajuda?, atacante?: {dado,mod,total,atributo}, alvo?: {...} }
+export function resolverTesteDeArremesso({ rolar = d20, ajuda = '', ...dados } = {}) {
+    const c = contexto(dados);
+    const com = ajuda ? { ajuda } : {};
+    if (ajuda === 'sucesso') return { resistiu: true, automatico: null, desvantagem: false, ...com };
+    const concedida = ajuda === 'vantagem' || ajuda === 'facil';
+    // A tentativa aceita abre um teste mesmo onde a falha seria automática (menos para quem não pode reagir).
+    if (c.automatico && (c.incapaz || !concedida)) return { resistiu: false, automatico: c.automatico, desvantagem: false, ...com };
+
     const dadoAtacante = rolar();
-    const dadoAlvo = desprevenido ? Math.min(rolar(), rolar()) : rolar();
-    const atacante = { dado: dadoAtacante, mod: modAtacante, total: dadoAtacante + modAtacante };
-    const alvo = { dado: dadoAlvo, mod: modAlvo, total: dadoAlvo + modAlvo, atributo: constituicao > forca ? 'Constituição' : 'Força' };
-    return { resistiu: alvo.total >= atacante.total, automatico: null, desvantagem: !!desprevenido, atacante, alvo }; // empate: o alvo se segura
+    const desvantagem = !!c.desprevenido && !concedida;
+    const dadoAlvo = concedida ? Math.max(rolar(), rolar()) : (desvantagem ? Math.min(rolar(), rolar()) : rolar());
+    const bonus = ajuda === 'facil' ? 10 : 0;
+    const atacante = { dado: dadoAtacante, mod: c.modAtacante + c.dificuldade, total: dadoAtacante + c.modAtacante + c.dificuldade, atributo: rotulo(c.atributoAtq) };
+    const alvo = { dado: dadoAlvo, mod: c.modAlvo + bonus, total: dadoAlvo + c.modAlvo + bonus, atributo: rotulo(c.atributoDef) };
+    return { resistiu: alvo.total >= atacante.total, automatico: null, desvantagem, ...com, atacante, alvo }; // empate: o alvo se segura
 }
 
 // Para onde voa: na linha do atacante até o alvo, inclusive na altura (golpe de cima joga para baixo). null = sem direção.
-export function trajetoriaAutomatica(posAtacante, posAlvo, casas, escala = 1.5) {
+export function trajetoriaAutomatica(posAtacante, posAlvo, casas, escala = 1.5, puxa = false) {
     const n = normalizarEmpurrao(casas);
     if (!posAtacante || !posAlvo || !n) return null;
+    if (puxa) return trajetoriaDoPuxao(posAtacante, posAlvo, n, Number(escala) > 0 ? Number(escala) : 1.5);
     const metros = Number(escala) > 0 ? Number(escala) : 1.5;
     const dx = posAlvo.x - posAtacante.x;
     const dy = posAlvo.y - posAtacante.y;
@@ -107,5 +175,25 @@ export function trajetoriaAutomatica(posAtacante, posAlvo, casas, escala = 1.5) 
         x: Math.round(posAlvo.x + (dx / horizontal) * n),
         y: Math.round(posAlvo.y + (dy / horizontal) * n),
         z: limitar(z + (dz / horizontal) * n),
+    };
+}
+
+// null = já está ao lado (ou não há para onde puxar). Ao lado no chão mas muito acima ou abaixo, ele é puxado na vertical.
+function trajetoriaDoPuxao(posAtacante, posAlvo, n, metros) {
+    const dx = posAtacante.x - posAlvo.x;
+    const dy = posAtacante.y - posAlvo.y;
+    const horizontal = Math.hypot(dx, dy);
+    const passo = Math.min(n, horizontal - 1);
+    const z = Number(posAlvo.z) || 0;
+    const dz = (Number(posAtacante.z) || 0) - z;
+    const arredondar = (v) => Math.round(v * 10) / 10;
+    if (!(passo >= 0.5)) {
+        if (Math.abs(dz) <= metros) return null;
+        return { x: posAlvo.x, y: posAlvo.y, z: arredondar(z + Math.sign(dz) * Math.min(Math.abs(dz), n * metros)) };
+    }
+    return {
+        x: Math.round(posAlvo.x + (dx / horizontal) * passo),
+        y: Math.round(posAlvo.y + (dy / horizontal) * passo),
+        z: arredondar(z + dz * (passo / horizontal)),
     };
 }

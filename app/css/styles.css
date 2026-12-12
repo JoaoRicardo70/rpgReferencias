@@ -4286,5 +4286,15 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .arremesso-item { padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .arremesso-item.desfeito { opacity: 0.55; }
 .arremesso-valores { color: #9fe; }
+.arremesso-tecnica { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; font-size: 0.85em; }
+.arremesso-tecnica label { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.arremesso-tecnica select, .arremesso-tecnica input { margin: 0; width: auto; }
+.arremesso-tecnica .arremesso-tecnica-num { width: 80px; }
+/* 💨 Tentativa de resistir ao arremesso: o voo espera o jogador e o Mestre. */
+.tentativa-arremesso { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; z-index: 10000; }
+.tentativa-cartao { display: flex; flex-direction: column; gap: 8px; padding: 12px; color: #fff; background: rgba(10, 16, 32, 0.97); border: 2px solid #ffaa00; border-radius: 10px; }
+.tentativa-cartao textarea { width: 100%; min-height: 60px; margin: 0; resize: vertical; }
+.tentativa-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.tentativa-botoes .btn-neon { width: auto; flex: 1 1 130px; min-height: 0; margin: 0; padding: 7px 10px; font-size: 0.82em; }
 .map-cell.arr-destino { outline: 2px dashed #00ffcc; outline-offset: -2px; }
 .map-cell.arr-impacto { outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 10px 3px #ff3030; z-index: 5; }

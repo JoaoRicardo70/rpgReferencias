@@ -51,6 +51,7 @@ import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
 import { ResumoDominioRacial, DominioHabilidadeRaca, DnaDoPoder } from './RacaPoderControles';
 import { ehHabilidadeDeRaca, poderRacaIncompativel, SELO_RACA_INCOMPATIVEL, racasComAcessoTexto, contarRacasComAcesso } from '../../core/racas';
 import { contextoDoViewer, habilidadeRevelaRaca, poderBloqueadoVisivel, nomesRacasOcultas, habilidadeComRacaOcultaDoJogador, AVISO_RACA_OCULTA_MESTRE } from '../../core/racasVisibilidade';
+import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
@@ -387,7 +388,7 @@ export function PoderesFormEditor() {
         imagemUrl, setImagemUrl, uploadingImg, handleImageUpload,
         dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         dadosExtraPoder, setDadosExtraPoder, statusFatoresPoder, setStatusFatoresPoder, formulaDanoTexto, setFormulaDanoTexto, formulaDanoAviso, aplicarFormulaDano,
-        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao,
+        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso,
         poderArea, setPoderArea, armaVinculada, setArmaVinculada,
         maestriaPoder, setMaestriaPoder, fadigaPorUsoPoder, setFadigaPorUsoPoder,
         maestriaRequeridaPoder, setMaestriaRequeridaPoder,
@@ -518,7 +519,8 @@ export function PoderesFormEditor() {
                     <label className="grimorio-form-campo"><span className="grimorio-form-rotulo">Custo (%)</span><input type="number" min="0" value={custoPercentual} onChange={e => setCustoPercentual(e.target.value)} className="grimorio-form-num" /></label>
                     <label className="grimorio-form-campo"><span className="grimorio-form-rotulo">Custo Máx (%)</span><input type="number" min="0" value={custoPercentualMax} onChange={e => setCustoPercentualMax(e.target.value)} title="Margem de Custo: do Custo (%) até este máximo. Vale ao conjurar como Poder." className="grimorio-form-num" /></label>
                     <label className="grimorio-form-campo"><span className="grimorio-form-rotulo">Alcance (Q)</span><input type="number" min="0" step="0.5" value={poderAlcance} onChange={e => setPoderAlcance(e.target.value)} className="grimorio-form-num" /></label>
-                    <label className="grimorio-form-campo" title="Quantas casas o alvo é arremessado quando o golpe acerta. O Mestre confirma o arremesso no Mapa."><span className="grimorio-form-rotulo">👊 Empurra (Q)</span><input type="number" min="0" max="30" placeholder="0" value={poderEmpurrao || ''} onChange={e => setPoderEmpurrao(e.target.value)} className="grimorio-form-num" /></label>
+                    <label className="grimorio-form-campo" title="Quantas casas o alvo é empurrado (ou puxado) quando o golpe acerta."><span className="grimorio-form-rotulo">👊 Empurra/Puxa (Q)</span><input type="number" min="0" max="30" placeholder="0" value={poderEmpurrao || ''} onChange={e => setPoderEmpurrao(e.target.value)} className="grimorio-form-num" /></label>
+                    {Number(poderEmpurrao) > 0 && <div className="grimorio-form-campo grimorio-form-span2"><ArremessoTecnicaCampos valor={poderArremesso} aoMudar={setPoderArremesso} /></div>}
                     <label className="grimorio-form-campo"><span className="grimorio-form-rotulo">Área (Q)</span><input type="number" min="0" step="0.5" value={poderArea} onChange={e => setPoderArea(e.target.value)} className="grimorio-form-num" /></label>
                     <label className="grimorio-form-campo grimorio-form-span2">
                         <span className="grimorio-form-rotulo">Ação gasta</span>

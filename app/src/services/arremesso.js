@@ -9,7 +9,8 @@ import { aplicarDanoRapidoNaMesa } from './danoRapidoMesa';
 import { fatorDaFicha } from './vidaCombate';
 import { gravarNoCenario, removerEmpurrao } from './empurrao';
 import { aplicarDestruicao, calcularArremesso, obstaculosDaCena, chaveCasa } from '../core/obstaculos';
-import { motivoDoArremesso, forcaDoArremesso, resolverTesteDeArremesso, trajetoriaAutomatica } from '../core/arremessoAutomatico';
+import { motivoDoArremesso, forcaDoArremesso, resolverTesteDeArremesso, trajetoriaAutomatica, limitarImpacto, podeDescreverTentativa } from '../core/arremessoAutomatico';
+import { ehNpc } from '../core/tipoPersonagem';
 import { posicaoDaFicha } from '../core/empurrao';
 import { camposPosicaoNaCena, getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
@@ -115,7 +116,7 @@ export function arremessarNaMesa({ nome, ficha, resultado, pct, cenaId, auto = f
             const escudosAntes = copiar(ficha.escudos);
             const pontos = Math.max(1, Math.floor(paraPontos((vidaMax * percentual) / 100, fatorDaFicha(ficha))));
             const r = aplicarDanoRapidoNaMesa({ meuNome: st.meuNome, minhaFicha: st.minhaFicha, updateFicha: st.updateFicha },
-                { nome, ficha }, pontos, null, '', 0, null, false, false, { tiposDano: ['contundente'], privado: oculto });
+                { nome, ficha }, pontos, null, '', 0, null, false, false, { tiposDano: ['contundente'], privado: oculto, soMestre: true });
             if (r && Number.isFinite(r.vidaDepois)) {
                 const simulada = { ...ficha, vida: { ...(ficha.vida || {}), atual: r.vidaDepois }, combate: { ...(ficha.combate || {}), ultimoElementoRecebido: null, ultimoElementoRecebidoNivel: null } };
                 dano = {
@@ -188,7 +189,9 @@ export function reverterArremesso(id) {
 }
 
 // 💨 Decide e executa um pedido automático (cenario.empurroes[id].auto). O teste é rolado aqui e não sai deste aparelho.
-export function processarPedido(pedido) {
+// Caso difícil contra um personagem de jogador: o voo espera ele descrever como resiste (`empurroes[id].tentativa`).
+// `decisao` = o que o Mestre resolveu: 'recusar' (segue as regras) | 'vantagem' | 'facil' | 'sucesso'.
+export function processarPedido(pedido, { decisao = null } = {}) {
     const st = useStore.getState();
     const { id, atacante, alvo, casas, cenaId, fonte } = pedido;
     const fichaAlvo = fichaDe(alvo);
@@ -196,15 +199,27 @@ export function processarPedido(pedido) {
     if (!para || temImunidadeTotal(fichaAlvo)) { removerEmpurrao(id); return null; }
     const cena = st.cenario?.lista?.[cenaId];
     const fichaAtacante = fichaDe(atacante);
-    const destino = trajetoriaAutomatica(posicaoDaFicha(fichaAtacante, cenaId), para, casas, cena?.escala);
+    const de = posicaoDaFicha(fichaAtacante, cenaId);
+    const puxa = !!pedido.tec?.puxa;
+    const destino = trajetoriaAutomatica(de, para, casas, cena?.escala, puxa);
+    // Puxão em quem já está ao lado: não há o que fazer.
+    if (!destino && puxa && de) { removerEmpurrao(id); return null; }
     // Sem direção (atacante fora do Mapa ou na mesma casa): o Mestre escolhe no Mapa.
     if (!destino) { gravarNoCenario({ [`empurroes/${id}/manual`]: true }); return null; }
 
     const vantagem = Number(pedido.vantagem) || 0;
     const pctVida = Number(pedido.pct) || 0;
     const motivo = motivoDoArremesso({ empurrao: pedido.empurra ? casas : 0, pctVida, vantagem, dano: 1 });
-    const teste = resolverTesteDeArremesso({ fichaAtacante, fichaAlvo, vantagem });
-    const detalhes = { atacante, fonte, motivo, casas, pctGolpe: pctVida, teste, resistiu: teste.resistiu };
+    const dados = { fichaAtacante, fichaAlvo, vantagem, tecnica: pedido.tec, deTecnica: !!pedido.empurra };
+    if (decisao === null && alvo !== st.meuNome && !ehNpc(fichaAlvo)) {
+        if (pedido.tentativa) return null; // ainda esperando o jogador ou o Mestre
+        if (podeDescreverTentativa(dados, { sempre: st.cenario?.tentativaSempre === true })) {
+            gravarNoCenario({ [`empurroes/${id}/tentativa`]: { estado: 'aguardando' } });
+            return null;
+        }
+    }
+    const teste = resolverTesteDeArremesso({ ...dados, ajuda: decisao === 'recusar' ? '' : decisao || '' });
+    const detalhes = { atacante, fonte, motivo, casas, puxa, pctGolpe: pctVida, teste, resistiu: teste.resistiu, ...(pedido.tentativa?.texto ? { tentativa: pedido.tentativa.texto, decisao: decisao || 'recusar' } : {}) };
     if (teste.resistiu) {
         registrar({ cenaId, nome: alvo, auto: true, ...detalhes });
     } else {
@@ -212,7 +227,7 @@ export function processarPedido(pedido) {
             de: para, para: destino, obstaculos: obstaculosDaCena(cena), escala: cena?.escala,
             quebrar: true, forca: forcaDoArremesso({ pctVida, vantagem }),
         });
-        arremessarNaMesa({ nome: alvo, ficha: fichaAlvo, resultado, pct: resultado.pctTotal, cenaId, auto: true, detalhes });
+        arremessarNaMesa({ nome: alvo, ficha: fichaAlvo, resultado, pct: limitarImpacto(resultado.pctTotal, pctVida), cenaId, auto: true, detalhes });
     }
     removerEmpurrao(id);
     return teste;

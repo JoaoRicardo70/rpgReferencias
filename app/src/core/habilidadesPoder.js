@@ -18,7 +18,7 @@ import { poderBloqueado } from './racas';
 import { normalizarSuporte } from './suporte';
 import { normalizarAplicaEstados } from './estadosGolpe';
 import { normalizarTiposDano } from './tiposDano';
-import { normalizarEmpurrao } from './empurrao';
+import { normalizarEmpurrao, normalizarTecnica } from './empurrao';
 
 export const LIMITE_HABILIDADES = 30;
 export const LIMITE_NOME_HABILIDADE = 60;
@@ -118,6 +118,8 @@ export function normalizarHabilidade(bruto) {
         if (suporte) h.suporte = suporte;
         const empurrao = normalizarEmpurrao(bruto.empurrao);
         if (empurrao) h.empurrao = empurrao;
+        const arremesso = empurrao ? normalizarTecnica(bruto.arremesso) : null;
+        if (arremesso) h.arremesso = arremesso;
         if (dano || estados.length || suporte || empurrao) {
             h.alvo = ALVOS_HABILIDADE.some(a => a.id === bruto.alvo) ? bruto.alvo : 'um';
             if (h.alvo === 'varios') h.maxAlvos = maximoDeAlvos({ alvo: 'varios', maxAlvos: bruto.maxAlvos || 3 }); // campo apagado = o padrão do formulário
@@ -201,7 +203,7 @@ export function descreverLimites(ficha, poder, hab, cenaId = 'default') {
         if (hab.dano) selos.push(`💥 ${hab.dano.valor}`);
         if (hab.estados && hab.estados.length) selos.push('🩸 estado');
         if (hab.suporte) selos.push('✨ cura/escudo/bônus');
-        if (hab.empurrao) selos.push(`👊 empurra ${hab.empurrao}`);
+        if (hab.empurrao) selos.push(`👊 ${hab.arremesso?.puxa ? 'puxa' : 'empurra'} ${hab.empurrao}`);
     }
     if (hab.semPoderLigado) selos.push('sem precisar ativar');
     return selos;

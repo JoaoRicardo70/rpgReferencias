@@ -920,7 +920,7 @@ export function AtaqueFormProvider({ children }) {
         golpearCloneMirado(feedData.dano);
         // 💨 Arremesso: Poder com Empurra, golpe forte ou Poder muito superior (core/arremessoAutomatico.js). Os reusos não arremessam de novo.
         const empurrao = ehReuso ? null : maiorEmpurrao(poderesDoGolpe);
-        if (!ehReuso && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao?.casas || 0, fonte: empurrao?.nome || armaEquipada?.nome || 'Golpe', dados: dadosArremesso });
+        if (!ehReuso && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao?.casas || 0, fonte: empurrao?.nome || armaEquipada?.nome || 'Golpe', dados: dadosArremesso, tecnica: empurrao?.tecnica });
         setAbaAtiva('aba-log');
 
         // 🔁 Reutilização (core/reutilizacao.js): o 1º golpe acabou; o Poder do golpe pode ganhar golpes extras SEM custo (por nº de alvos atingidos ou por chance).

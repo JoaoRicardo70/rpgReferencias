@@ -140,3 +140,25 @@ describe('painel de registro', () => {
         expect(salvarCaminhosDoCenario).not.toHaveBeenCalled();
     });
 });
+
+describe('puxão no Mapa', () => {
+    const manual = (jogadores) => {
+        const r = montar({ pedidos: [pedido('e1', { auto: undefined, tec: { puxa: true } })], cenario: { arremessoManual: true } });
+        ctxMock.valor = { ...ctxMock.valor, jogadores, arremessarPersonagem: vi.fn() };
+        r.rerender(<><BotoesEstruturas /><PainelEstruturas /></>);
+        return ctxMock.valor;
+    };
+    const em = (x, z) => ({ posicao: { x, y: 0, z, cenaId: 'default' } });
+    const confirmar = () => { fireEvent.click(botao(/Ver arremesso/)); fireEvent.click(botao(/✅ Arremessar/)); };
+    it('diz "puxa" e monta o destino ao lado de quem puxa', () => {
+        const ctx = manual({ Alice: em(1, 0), Bruno: em(6, 0) });
+        expect(esperando().textContent).toContain('Alice puxa Bruno');
+        confirmar();
+        expect(ctx.arremessarPersonagem.mock.calls[0][1].destino).toMatchObject({ x: 3, y: 0 });
+    });
+    it('puxão vertical montado à mão leva o alvo para a altura certa', () => {
+        const ctx = manual({ Alice: em(1, 0), Bruno: em(2, 30) });
+        confirmar();
+        expect(ctx.arremessarPersonagem.mock.calls[0][1].destino.z).toBeLessThan(30);
+    });
+});

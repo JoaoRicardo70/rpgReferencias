@@ -176,9 +176,9 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             const divisor = estado().divisorPoderMesa;
             dadosArremesso[n] = { vantagem: vantagemDePoder(getPoderDeEntidade(fichaUsuario, divisor), getPoderDeEntidade(fichaDe(n), divisor)) };
         });
-        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao || 0, fonte: hab.nome, dados: dadosArremesso });
+        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao || 0, fonte: hab.nome, dados: dadosArremesso, tecnica: hab.arremesso });
         // No automático não há aviso: o resultado aparece no próprio combate.
-        if (empurrados.length > 0 && !arremessoAutomaticoLigado(estado().cenario)) textos.push(`👊 ${empurrados.join(', ')}: empurrão de ${hab.empurrao} casa(s), o Mestre confirma no Mapa`);
+        if (empurrados.length > 0 && !arremessoAutomaticoLigado(estado().cenario)) textos.push(`👊 ${empurrados.join(', ')}: ${hab.arremesso?.puxa ? 'puxão' : 'empurrão'} de ${hab.empurrao} casa(s), o Mestre confirma no Mapa`);
     }
 
     if (hab.suporte) {

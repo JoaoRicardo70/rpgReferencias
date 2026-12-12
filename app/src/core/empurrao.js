@@ -5,6 +5,46 @@
 export const EMPURRAO_MAXIMO = 30; // casas (o Mapa tem 30)
 export const LIMITE_PEDIDOS = 30; // um golpe em área pede um por alvo
 
+// ---------- o que a Técnica define (poder.arremesso / habilidade.arremesso) ----------
+export const DIFICULDADE_DE_TECNICA = 3; // técnica feita para empurrar/puxar é mais difícil de resistir que um golpe comum
+export const DIFICULDADE_MAXIMA = 30;
+export const ATRIBUTOS_DO_ARREMESSO = [
+    ['forca', 'Força'], ['destreza', 'Destreza'], ['constituicao', 'Constituição'], ['stamina', 'Stamina'],
+    ['sabedoria', 'Sabedoria'], ['inteligencia', 'Inteligência'], ['energiaEsp', 'Energia Esp.'], ['carisma', 'Carisma'],
+];
+export const TIPOS_REQUISITO = [
+    { id: 'dominio', rotulo: 'Domínio em (nível mínimo)' },
+    { id: 'atributo', rotulo: 'Atributo mínimo' },
+    { id: 'tecnica', rotulo: 'Técnica ou Habilidade chamada' },
+];
+const atributoValido = (a) => ATRIBUTOS_DO_ARREMESSO.some(([id]) => id === a);
+
+// Só o que foi preenchido; null = tudo padrão.
+export function normalizarTecnica(t) {
+    if (!t || typeof t !== 'object') return null;
+    const r = {};
+    if (t.puxa) r.puxa = true;
+    if (atributoValido(t.atq)) r.atq = t.atq;
+    if (atributoValido(t.def)) r.def = t.def;
+    if (t.dif !== '' && t.dif !== null && t.dif !== undefined && Number.isFinite(Number(t.dif))) r.dif = Math.min(DIFICULDADE_MAXIMA, Math.max(0, Math.floor(Number(t.dif))));
+    const q = t.req;
+    if (q && TIPOS_REQUISITO.some(x => x.id === q.tipo)) {
+        const nome = String(q.nome || '').trim().slice(0, 60);
+        const valor = Math.max(0, Math.floor(Number(q.valor) || 0));
+        if (q.tipo === 'atributo' && atributoValido(nome) && valor > 0) r.req = { tipo: q.tipo, nome, valor };
+        if (q.tipo === 'dominio' && nome) r.req = { tipo: q.tipo, nome, valor: valor || 1 };
+        if (q.tipo === 'tecnica' && nome) r.req = { tipo: q.tipo, nome };
+    }
+    return Object.keys(r).length > 0 ? r : null;
+}
+
+export function descreverRequisito(req) {
+    if (!req) return '';
+    if (req.tipo === 'dominio') return `Domínio em ${req.nome} ${req.valor}+`;
+    if (req.tipo === 'atributo') return `${ATRIBUTOS_DO_ARREMESSO.find(([id]) => id === req.nome)?.[1] || req.nome} ${req.valor}+`;
+    return req.nome;
+}
+
 export function normalizarEmpurrao(v) {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) && n > 0 ? Math.min(EMPURRAO_MAXIMO, n) : 0;
@@ -14,7 +54,7 @@ export function normalizarEmpurrao(v) {
 export function maiorEmpurrao(fontes) {
     return (Array.isArray(fontes) ? fontes : []).reduce((melhor, f) => {
         const casas = normalizarEmpurrao(f?.empurrao);
-        return casas > (melhor?.casas || 0) ? { casas, nome: String(f.nome || 'Golpe') } : melhor;
+        return casas > (melhor?.casas || 0) ? { casas, nome: String(f.nome || 'Golpe'), ...(f.arremesso ? { tecnica: f.arremesso } : {}) } : melhor;
     }, null);
 }
 

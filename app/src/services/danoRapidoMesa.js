@@ -76,6 +76,16 @@ export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, al
     // Com ajuste de circunstância, os números também são só do Mestre.
     const houveDisputaRapida = !!(disputa && disputa.ativa) || !!danoDeDado || !!extras.ajuste;
     const deQuem = atacante ? ` (golpe de ${atacante.nome})` : '';
+    // 💥 Impacto de arremesso: a mesa vê que houve o impacto; o número (e o que o escudo absorveu) é só do Mestre.
+    if (extras.soMestre) {
+        enviarParaFeed({
+            tipo: 'sistema', nome: 'SISTEMA',
+            ...(extras.privado ? { privado: true } : {}),
+            texto: `💥 ${alvo.nome} sofreu o impacto!${textoGatilhos ? ` ${textoGatilhos}` : ''}`,
+            textoMestre: [`Impacto: ${valor}${textoReducao}`, textoEscudo ? `🛡️ ${textoEscudo}` : '', textoBarra].filter(Boolean).join(' | '),
+        });
+        return { vidaAntes, vidaDepois, escudosDepois };
+    }
     // Com Disputa de Poder o número que chegou no alvo (e o digitado) é só do Mestre.
     enviarParaFeed({
         tipo: 'sistema', nome: 'SISTEMA',

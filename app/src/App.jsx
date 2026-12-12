@@ -36,6 +36,7 @@ import GavetaMesa from './components/layout/GavetaMesa';
 import { ABA_HUB, cssLarguraGaveta } from './core/modoNavegacao';
 import lazyComRetry, { importarComRetry } from './components/layout/lazyComRetry';
 import EfeitosDeFundo from './components/combate/EfeitosDeFundo';
+import TentativaDeArremesso from './components/combate/TentativaDeArremesso';
 import { lerTemaSalvo, aplicarTemaNoBody } from './core/temasApp';
 import { lerConfig, aplicarConfigVisual } from './core/configuracoes';
 import ModalConfirm from './components/perfil/ModalConfirm';
@@ -150,6 +151,7 @@ function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
                     <IlusaoAviso />
                     <IlusaoSentidos />
                     <EfeitosDeFundo />
+                    <TentativaDeArremesso />
                 </LimiteDeErro>
             </ChatContext.Provider>
         </VoiceContext.Provider>
