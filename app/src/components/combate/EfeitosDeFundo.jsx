@@ -2,9 +2,11 @@ import { useEffect, useRef } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { novoPicoFuria } from '../../core/furia';
+import useArremessoAutomatico from '../mapa/useArremessoAutomatico';
 
 // ⚙️ Efeitos que precisam rodar o tempo todo, em qualquer aba (as abas fora da tela são desmontadas pra navegação ficar leve):
 //  - Fúria Berserker: o pico de Vida perdida (ficha.combate.furiaMax) acompanha a Vida mesmo com a aba Ataque fechada;
+//  - Arremesso automático (app do Mestre), para acontecer com o Mapa fechado;
 //  - Aviso da decisão do Mestre: "O Mestre aprovou/recusou seu pedido" (Sexta-Feira) aparece onde quer que você esteja.
 export default function EfeitosDeFundo() {
     const minhaFicha = useStore(s => s.minhaFicha);
@@ -12,6 +14,7 @@ export default function EfeitosDeFundo() {
     const meuNome = useStore(s => s.meuNome);
     const sextaFeiraDecisoes = useStore(s => s.sextaFeiraDecisoes);
     const adicionarAviso = useStore(s => s.adicionarAviso);
+    useArremessoAutomatico(); // só age no app do Mestre
 
     useEffect(() => {
         const pico = novoPicoFuria(minhaFicha);

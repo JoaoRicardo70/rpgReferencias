@@ -1,0 +1,219 @@
+// ==========================================
+// 💥 ARREMESSO — executa o voo (manual ou automático), registra o que aconteceu e desfaz.
+// Roda só no aparelho do Mestre. O registro (com os valores dos testes secretos) fica SÓ neste aparelho: nada dele vai para o servidor.
+// Regras puras em core/obstaculos.js e core/arremessoAutomatico.js.
+// ==========================================
+import useStore from '../stores/useStore';
+import { salvarFichaSilencioso, enviarParaFeed, salvarCenarioCompleto, salvarCamposPersonagem, aplicarDanoDireto, aplicarFadigaDireta } from './firebase-sync';
+import { aplicarDanoRapidoNaMesa } from './danoRapidoMesa';
+import { fatorDaFicha } from './vidaCombate';
+import { gravarNoCenario, removerEmpurrao } from './empurrao';
+import { aplicarDestruicao, calcularArremesso, obstaculosDaCena, chaveCasa } from '../core/obstaculos';
+import { motivoDoArremesso, forcaDoArremesso, resolverTesteDeArremesso, trajetoriaAutomatica } from '../core/arremessoAutomatico';
+import { posicaoDaFicha } from '../core/empurrao';
+import { camposPosicaoNaCena, getVidaMaxBrutaNpc } from '../core/gavetaNpc';
+import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
+import { calcularGanhoFadigaDinamico } from '../core/fadiga';
+import { temImunidadeTotal } from '../core/gatilhosAplicar';
+import { paraPontos } from '../core/vidaCombate';
+
+export const LIMITE_REGISTRO = 30;
+const chaveRegistro = () => `rpgArremessos_${useStore.getState().mesaId || 'local'}`;
+const copiar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+// Comparação que ignora a ordem das chaves e os vazios que o Firebase não guarda.
+const assinatura = (v) => JSON.stringify(v ?? [], (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+
+export function lerRegistro() {
+    try {
+        const lista = JSON.parse(localStorage.getItem(chaveRegistro()) || '[]');
+        return Array.isArray(lista) ? lista : [];
+    } catch (e) { return []; }
+}
+
+export function gravarRegistro(lista) {
+    const curta = lista.slice(-LIMITE_REGISTRO);
+    try { localStorage.setItem(chaveRegistro(), JSON.stringify(curta)); } catch (e) { /* sem armazenamento: vale só nesta sessão */ }
+    useStore.getState().setRegistroArremessos?.(curta);
+}
+
+function registrar(entrada) {
+    const ts = Date.now();
+    gravarRegistro([...lerRegistro(), { id: `arr_${ts.toString(36)}_${Math.floor(Math.random() * 1e4).toString(36)}`, ts, ...entrada }]);
+}
+
+const fichaDe = (nome) => {
+    const st = useStore.getState();
+    return nome === st.meuNome ? st.minhaFicha : st.personagens?.[nome];
+};
+
+function moverToken(nome, cenaId, destino) {
+    const st = useStore.getState();
+    if (nome !== st.meuNome) { salvarCamposPersonagem(nome, camposPosicaoNaCena(cenaId, destino)); return; }
+    st.updateFicha((f) => {
+        if (!f.posicoes) f.posicoes = {};
+        f.posicoes[cenaId] = { ...destino, cenaId };
+        f.posicao = { ...(f.posicao || {}), ...destino, cenaId };
+    });
+    salvarFichaSilencioso();
+}
+
+function gravarObstaculos(cenaId, mudar) {
+    const cenario = useStore.getState().cenario || {};
+    const cena = cenario.lista?.[cenaId];
+    if (!cena) return;
+    salvarCenarioCompleto({ ...cenario, lista: { ...cenario.lista, [cenaId]: { ...cena, obstaculos: mudar(cena.obstaculos) } } });
+}
+
+// Aplica um voo já calculado. `ficha` = a ficha atual de quem voa; `pct` = % da Vida do impacto. No automático não há aviso
+// do voo no Feed (o resultado aparece no próprio combate). `detalhes` vai para o registro do Mestre.
+export function arremessarNaMesa({ nome, ficha, resultado, pct, cenaId, auto = false, detalhes = {} }) {
+    const { destino, impacto = null, atravessou = [], destruidas = [], casas = [] } = resultado || {};
+    if (!nome || !destino || !ficha) return false;
+    const st = useStore.getState();
+    const cenario = st.cenario || {};
+    const de = posicaoDaFicha(ficha, cenaId);
+    // Token escondido, ou cena que o Mestre está só preparando (não é a publicada): os jogadores não são avisados.
+    const oculto = !!cenario.tokensOcultos?.includes(nome) || cenaId !== (cenario.ativa || 'default');
+
+    moverToken(nome, cenaId, destino);
+    // 💣 O que foi atravessado vira escombros na cena, para todos.
+    const obstaculosAntes = cenario.lista?.[cenaId]?.obstaculos || {};
+    const quebradas = destruidas.map(({ x, y }) => ({ x, y, antes: copiar(obstaculosAntes[chaveCasa(x, y)]) ?? null }));
+    if (destruidas.length > 0) gravarObstaculos(cenaId, (marcas) => aplicarDestruicao(marcas, destruidas));
+    // ✨ Animação para todos (MapaGrelha.jsx). De quem está escondido só aparecem as estruturas quebrando.
+    if (!oculto || destruidas.length > 0) {
+        gravarNoCenario({
+            efeitoArremesso: {
+                id: `ef_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4).toString(36)}`,
+                cenaId,
+                ts: Date.now(),
+                quebradas: destruidas.map(c => [c.x, c.y]),
+                rota: oculto ? [] : casas,
+                impacto: !oculto && impacto?.casa ? [impacto.casa.x, impacto.casa.y] : null,
+            },
+        });
+    }
+    if (!auto) {
+        const batida = [
+            atravessou.length > 0 ? `atravessou: ${atravessou.map(a => a.nome).join(', ')}` : '',
+            !impacto ? '' : (impacto.tipo === 'chao' ? 'se chocou contra o chão' : `se chocou contra: ${impacto.nome}`),
+        ].filter(Boolean).join(' e ');
+        enviarParaFeed({
+            tipo: 'sistema', nome: 'SISTEMA',
+            texto: batida ? `💥 ${nome} voou pelos ares e ${batida}!` : `💨 ${nome} voou pelos ares!`,
+            ...(oculto ? { privado: true } : {}),
+        });
+    }
+
+    // Dano de impacto como Dano Físico (contundente): Resistências, escudos e gatilhos valem como em qualquer golpe.
+    let dano = null;
+    const percentual = Math.min(100, Math.max(0, Number(pct) || 0));
+    if ((impacto || atravessou.length > 0) && percentual > 0) {
+        const vidaMax = getVidaMaxExibidaFicha(ficha);
+        if (!vidaMax) alert(`Não sei a Vida máxima de ${nome}: aplique o dano de impacto pelo Dano Rápido.`);
+        else {
+            const escudosAntes = copiar(ficha.escudos);
+            const pontos = Math.max(1, Math.floor(paraPontos((vidaMax * percentual) / 100, fatorDaFicha(ficha))));
+            const r = aplicarDanoRapidoNaMesa({ meuNome: st.meuNome, minhaFicha: st.minhaFicha, updateFicha: st.updateFicha },
+                { nome, ficha }, pontos, null, '', 0, null, false, false, { tiposDano: ['contundente'], privado: oculto });
+            if (r && Number.isFinite(r.vidaDepois)) {
+                const simulada = { ...ficha, vida: { ...(ficha.vida || {}), atual: r.vidaDepois }, combate: { ...(ficha.combate || {}), ultimoElementoRecebido: null, ultimoElementoRecebidoNivel: null } };
+                dano = {
+                    pct: percentual,
+                    perdida: Math.max(0, r.vidaAntes - r.vidaDepois),
+                    fadiga: Math.max(0, Number(calcularGanhoFadigaDinamico(simulada)) || 0),
+                    ...(escudosAntes?.length && r.escudosDepois && assinatura(escudosAntes) !== assinatura(r.escudosDepois) ? { escudosAntes, escudosDepois: copiar(r.escudosDepois) } : {}),
+                };
+            }
+        }
+    }
+
+    registrar({
+        cenaId, nome, auto, ...detalhes, de, destino, quebradas,
+        estruturas: atravessou.map(a => a.nome),
+        impacto: impacto ? impacto.nome : null,
+        dano,
+    });
+    return true;
+}
+
+// ↩️ Desfaz um arremesso do registro: posição, Vida/Fadiga/escudos do impacto e as estruturas quebradas.
+// Gatilhos que o dano de impacto disparou não voltam sozinhos.
+export function reverterArremesso(id) {
+    const lista = lerRegistro();
+    const entrada = lista.find(e => e.id === id);
+    if (!entrada || entrada.desfeito || entrada.resistiu) return false;
+    const { nome, cenaId, de, dano, quebradas = [] } = entrada;
+    const st = useStore.getState();
+    const ficha = fichaDe(nome);
+    if (!ficha) return false;
+    if (de) moverToken(nome, cenaId, de);
+    if (quebradas.length > 0) {
+        gravarObstaculos(cenaId, (marcas) => {
+            const novo = { ...(marcas || {}) };
+            quebradas.forEach(({ x, y, antes }) => {
+                if (antes) novo[chaveCasa(x, y)] = antes;
+                else delete novo[chaveCasa(x, y)];
+            });
+            return novo;
+        });
+    }
+    if (dano) {
+        // Escudos só voltam se continuam como o impacto os deixou; se mudaram depois, devolver apagaria o que veio depois.
+        const devolverEscudos = !!dano.escudosAntes && assinatura(ficha.escudos) === assinatura(dano.escudosDepois);
+        if (dano.escudosAntes && !devolverEscudos) st.adicionarAviso?.(`Os escudos de ${nome} mudaram depois do arremesso: ajuste-os à mão.`, 'alerta');
+        const vida = Number(ficha.vida?.atual) || 0;
+        const fadiga = Math.max(0, Number(ficha.combate?.fadigaExtra) || 0);
+        if (nome === st.meuNome) {
+            st.updateFicha((f) => {
+                if (f.vida) f.vida.atual = (Number(f.vida.atual) || 0) + dano.perdida;
+                if (f.combate) f.combate.fadigaExtra = Math.max(0, (Number(f.combate.fadigaExtra) || 0) - dano.fadiga);
+                if (devolverEscudos) f.escudos = copiar(dano.escudosAntes);
+            });
+            salvarFichaSilencioso();
+        } else {
+            // Somas/subtrações por transação: não apagam um golpe que chegou depois do arremesso.
+            if (dano.perdida > 0) aplicarDanoDireto(nome, vida + dano.perdida, { base: vida, max: getVidaMaxBrutaNpc(ficha) });
+            if (dano.fadiga > 0) aplicarFadigaDireta(nome, Math.max(0, fadiga - dano.fadiga), { base: fadiga });
+            if (devolverEscudos) salvarCamposPersonagem(nome, { escudos: copiar(dano.escudosAntes) });
+        }
+    }
+    const cenario = st.cenario || {};
+    enviarParaFeed({
+        tipo: 'sistema', nome: 'SISTEMA', texto: `↩️ O Mestre desfez o arremesso de ${nome}.`,
+        ...(cenario.tokensOcultos?.includes(nome) || cenaId !== (cenario.ativa || 'default') ? { privado: true } : {}),
+    });
+    gravarRegistro(lista.map(e => (e.id === id ? { ...e, desfeito: true } : e)));
+    return true;
+}
+
+// 💨 Decide e executa um pedido automático (cenario.empurroes[id].auto). O teste é rolado aqui e não sai deste aparelho.
+export function processarPedido(pedido) {
+    const st = useStore.getState();
+    const { id, atacante, alvo, casas, cenaId, fonte } = pedido;
+    const fichaAlvo = fichaDe(alvo);
+    const para = posicaoDaFicha(fichaAlvo, cenaId);
+    if (!para || temImunidadeTotal(fichaAlvo)) { removerEmpurrao(id); return null; }
+    const cena = st.cenario?.lista?.[cenaId];
+    const fichaAtacante = fichaDe(atacante);
+    const destino = trajetoriaAutomatica(posicaoDaFicha(fichaAtacante, cenaId), para, casas, cena?.escala);
+    // Sem direção (atacante fora do Mapa ou na mesma casa): o Mestre escolhe no Mapa.
+    if (!destino) { gravarNoCenario({ [`empurroes/${id}/manual`]: true }); return null; }
+
+    const vantagem = Number(pedido.vantagem) || 0;
+    const pctVida = Number(pedido.pct) || 0;
+    const motivo = motivoDoArremesso({ empurrao: pedido.empurra ? casas : 0, pctVida, vantagem, dano: 1 });
+    const teste = resolverTesteDeArremesso({ fichaAtacante, fichaAlvo, vantagem });
+    const detalhes = { atacante, fonte, motivo, casas, pctGolpe: pctVida, teste, resistiu: teste.resistiu };
+    if (teste.resistiu) {
+        registrar({ cenaId, nome: alvo, auto: true, ...detalhes });
+    } else {
+        const resultado = calcularArremesso({
+            de: para, para: destino, obstaculos: obstaculosDaCena(cena), escala: cena?.escala,
+            quebrar: true, forca: forcaDoArremesso({ pctVida, vantagem }),
+        });
+        arremessarNaMesa({ nome: alvo, ficha: fichaAlvo, resultado, pct: resultado.pctTotal, cenaId, auto: true, detalhes });
+    }
+    removerEmpurrao(id);
+    return teste;
+}

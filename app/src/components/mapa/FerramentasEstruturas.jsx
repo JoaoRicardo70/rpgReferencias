@@ -1,11 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { useMapaForm } from './MapaFormContext';
 import { urlDoFundoDaCena } from './cenarioCanvas';
 import { fundoGeradoDaCena } from '../../core/cenariosGerados';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
-import { removerEmpurrao } from '../../services/empurrao';
+import { removerEmpurrao, gravarNoCenario } from '../../services/empurrao';
+import { lerRegistro, reverterArremesso } from '../../services/arremesso';
+import { arremessoAutomaticoLigado } from '../../core/arremessoAutomatico';
+import { VALIDADE_PEDIDO_MS } from './useArremessoAutomatico';
 import { listarPedidos, destinoDoEmpurrao } from '../../core/empurrao';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
 import { CLASSES_OBSTACULO, SEM_OBSTACULO, ESCOMBROS, chaveCasa, obstaculosDaCena, pintarCasa, consertarEscombros, calcularArremesso } from '../../core/obstaculos';
@@ -47,7 +50,7 @@ function useArremesso(ctx, ferramenta) {
 export function useEstruturasNaGrade() {
     const { ctx, ferramenta, mudar } = useFerramenta();
     const { de, obstaculos, resultado } = useArremesso(ctx, ferramenta);
-    if (!ferramenta) return null;
+    if (!ferramenta || ferramenta.tipo === 'registro') return null;
     const rota = new Set((resultado?.casas || []).map(([x, y]) => chaveCasa(x, y)));
     const quebradas = new Set((resultado?.destruidas || []).map(({ x, y }) => chaveCasa(x, y)));
     const pintar = (x, y) => {
@@ -93,6 +96,7 @@ export function useEstruturasNaGrade() {
 export function BotoesEstruturas() {
     const { ctx, ferramenta, definir } = useFerramenta();
     const alvoSelecionado = useStore(s => s.alvoSelecionado);
+    const ligado = useStore(s => arremessoAutomaticoLigado(s.cenario));
     if (!ctx?.isMestre || ctx.modo3D) return null;
     const abrirObstaculos = () => {
         if (ferramenta?.tipo === 'obstaculos') { definir(null); return; }
@@ -108,6 +112,8 @@ export function BotoesEstruturas() {
         <div className="mapa-barra-grupo">
             <button type="button" className={`btn-neon estrutura-botao${ferramenta?.tipo === 'obstaculos' ? ' ativo' : ''}`} onClick={abrirObstaculos}>🧱 Obstáculos</button>
             <button type="button" className={`btn-neon estrutura-botao${ferramenta?.tipo === 'arremesso' ? ' ativo' : ''}`} onClick={abrirArremesso}>💥 Arremessar</button>
+            <button type="button" className={`btn-neon estrutura-botao${ligado ? ' ativo' : ''}`} aria-pressed={ligado} title="Ligado: golpes fortes, Empurrões e Poder muito superior arremessam sozinhos. Desligado: só os Empurrões, e você confirma." onClick={() => alternarAutomatico(ligado, useStore.getState().cenario)}>💨 Automático: {ligado ? 'ligado' : 'desligado'}</button>
+            <button type="button" className={`btn-neon estrutura-botao${ferramenta?.tipo === 'registro' ? ' ativo' : ''}`} onClick={() => definir(ferramenta?.tipo === 'registro' ? null : { tipo: 'registro', cenaId: ctx.cenaRenderId })}>📜 Arremessos</button>
         </div>
     );
 }
@@ -223,7 +229,11 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
 function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
     const cenario = useStore(s => s.cenario);
     if (!ctx?.isMestre) return null;
-    const pedidos = listarPedidos(cenario, ctx.cenaRenderId);
+    const ligado = arremessoAutomaticoLigado(cenario);
+    // No automático só aparece o que ficou para o Mestre: sem direção, ou antigo demais para voar sozinho.
+    const pedidos = listarPedidos(cenario, ctx.cenaRenderId).filter(p => !ligado || !p.auto || p.manual
+        || Math.abs(Date.now() - (p.criadoEm || 0)) > VALIDADE_PEDIDO_MS
+        || (p.executor && Math.abs(Date.now() - (p.criadoEm || 0)) > RESERVA_ABANDONADA_MS)); // quem reservou caiu antes de executar
     if (pedidos.length === 0) return null;
     const montar = (p) => {
         const alvo = posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
@@ -247,6 +257,95 @@ function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
     );
 }
 
+const RESERVA_ABANDONADA_MS = 30000;
+
+// Ao religar, o que estava esperando continua com o Mestre: nada voa de surpresa.
+function alternarAutomatico(ligado, cenario) {
+    if (ligado) { gravarNoCenario({ arremessoManual: true }); return; }
+    const alteracoes = { arremessoManual: null };
+    Object.values(cenario?.empurroes || {}).forEach(p => { if (p?.id && p.auto) alteracoes[`empurroes/${p.id}/manual`] = true; });
+    gravarNoCenario(alteracoes);
+}
+
+const MOTIVOS = { empurra: 'golpe que empurra', golpe: 'golpe forte', poder: 'Poder muito superior' };
+const linhaDoDado = (d) => `d20 ${d.dado} + ${d.mod} = ${d.total}`;
+
+function descreverTeste(teste) {
+    if (teste.automatico) return `Falha automática: ${teste.automatico}.`;
+    return `Atacante (Força) ${linhaDoDado(teste.atacante)} × alvo (${teste.alvo.atributo}) ${linhaDoDado(teste.alvo)}${teste.desvantagem ? ', com desvantagem' : ''}.`;
+}
+
+const CHAVE_OCULTAR = 'rpgArremessoOcultarValores';
+const lerOcultar = () => { try { return localStorage.getItem(CHAVE_OCULTAR) === '1'; } catch (e) { return false; } };
+
+// 📜 O que já voou (ou se segurou), com os testes secretos e o Reverter. Vive só no aparelho do Mestre.
+function PainelRegistro({ definir }) {
+    const registro = useStore(s => s.registroArremessos);
+    const [ocultar, setOcultar] = useState(lerOcultar);
+    useEffect(() => { useStore.getState().setRegistroArremessos?.(lerRegistro()); }, []);
+    const alternar = () => {
+        try { localStorage.setItem(CHAVE_OCULTAR, ocultar ? '0' : '1'); } catch (e) { /* vale só nesta tela */ }
+        setOcultar(!ocultar);
+    };
+    const itens = [...(registro || [])].reverse();
+    return (
+        <div className="estrutura-painel arremesso-registro" role="region" aria-label="Registro de arremessos">
+            <div className="arremesso-registro-topo">
+                <strong>📜 Arremessos (só você vê)</strong>
+                <button type="button" className="btn-neon estrutura-botao" aria-pressed={ocultar} onClick={alternar}>{ocultar ? '👁️ Mostrar valores' : '🙈 Ocultar valores'}</button>
+                <button type="button" className="btn-neon btn-red estrutura-botao" onClick={() => definir(null)}>Fechar</button>
+            </div>
+            {itens.length === 0 && <span className="estrutura-aviso">Nenhum arremesso ainda neste aparelho.</span>}
+            {itens.map(e => (
+                <div key={e.id} className={`arremesso-item${e.desfeito ? ' desfeito' : ''}`}>
+                    <span>
+                        <strong>{e.nome}</strong> {e.resistiu ? 'se segurou' : 'voou'}
+                        {e.atacante ? ` · golpe de ${e.atacante} (${e.fonte}${e.motivo ? `, ${MOTIVOS[e.motivo] || e.motivo}` : ''})` : ' · arremesso manual'}
+                        {e.estruturas?.length > 0 && ` · destruiu: ${e.estruturas.join(', ')} (${e.quebradas.length} casa(s))`}
+                        {e.impacto && ` · bateu em: ${e.impacto}`}
+                        {e.desfeito && ' · desfeito'}
+                    </span>
+                    {!ocultar && e.teste && <span className="arremesso-valores">{descreverTeste(e.teste)}</span>}
+                    {!ocultar && e.dano && <span className="arremesso-valores">Impacto: {e.dano.pct}% da Vida (antes das Resistências).</span>}
+                    {!e.resistiu && !e.desfeito && (
+                        <button type="button" className="btn-neon estrutura-botao" onClick={() => reverterArremesso(e.id)} title="Devolve posição, Vida do impacto e estruturas. O que os gatilhos fizeram não volta.">↩️ Reverter</button>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+// ✨ Animação do último arremesso (cenario.efeitoArremesso), para todos: rastro, impacto e estruturas quebrando.
+export function useAnimacaoArremesso(cenaId) {
+    const efeito = useStore(s => s.cenario?.efeitoArremesso);
+    const visto = useRef(efeito?.id);
+    const ultimo = useRef(efeito);
+    ultimo.current = efeito;
+    const efeitoId = efeito?.id;
+    const [ativo, setAtivo] = useState(null);
+    useEffect(() => {
+        const efeito = ultimo.current;
+        if (!efeitoId || efeitoId === visto.current) return undefined;
+        visto.current = efeitoId;
+        // Um efeito antigo que só chegou agora (a mesa acabou de carregar) não é reencenado.
+        if (Math.abs(Date.now() - (efeito.ts || 0)) > VALIDADE_PEDIDO_MS) return undefined; // folga para relógios diferentes
+        setAtivo(efeito);
+        const t = setTimeout(() => setAtivo(null), 2500);
+        return () => clearTimeout(t);
+    }, [efeitoId]); // pelo id: cada atualização do cenário recria o objeto e cancelaria o fim da animação
+    if (!ativo || ativo.cenaId !== cenaId) return () => '';
+    const rota = new Set((ativo.rota || []).map(([x, y]) => chaveCasa(x, y)));
+    const quebradas = new Set((ativo.quebradas || []).map(([x, y]) => chaveCasa(x, y)));
+    const impacto = ativo.impacto ? chaveCasa(ativo.impacto[0], ativo.impacto[1]) : '';
+    return (x, y) => {
+        const chave = chaveCasa(x, y);
+        if (quebradas.has(chave)) return ' arr-anim-quebra';
+        if (chave === impacto) return ' arr-anim-impacto';
+        return rota.has(chave) ? ' arr-anim-rastro' : '';
+    };
+}
+
 export function PainelEstruturas() {
     const { ctx, ferramenta, definir, mudar } = useFerramenta();
     const bruta = useStore(s => s.ferramentaMapa);
@@ -257,7 +356,9 @@ export function PainelEstruturas() {
     return (
         <>
             <PedidosDeEmpurrao {...props} />
-            {ferramenta && (ferramenta.tipo === 'obstaculos' ? <PainelObstaculos {...props} /> : <PainelArremesso {...props} />)}
+            {ferramenta?.tipo === 'obstaculos' && <PainelObstaculos {...props} />}
+            {ferramenta?.tipo === 'arremesso' && <PainelArremesso {...props} />}
+            {ferramenta?.tipo === 'registro' && <PainelRegistro {...props} />}
         </>
     );
 }

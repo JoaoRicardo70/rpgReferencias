@@ -135,7 +135,8 @@ export function consertarEscombros(manuais) {
 // A trajetória de um arremesso de `de` {x,y,z} até `para` {x,y,z} (casas; z em metros). `escala` = metros por casa.
 // Devolve { destino: {x,y,z}, casas: [[x,y]...] por onde passou, impacto: null | { tipo: 'obstaculo'|'chao', nome, classe, casa, sobra, pct },
 //           atravessou: [{ nome, classe, pct }], destruidas: [{x,y}], pctTotal }. `quebrar`: estruturas podem ser atravessadas.
-export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar = false }) {
+// `forca` (opcional, arremesso automático): força para quebrar separada da distância; sem ela, quem quebra é a distância que sobra.
+export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar = false, forca = null }) {
     const metrosPorCasa = Number(escala) > 0 ? Number(escala) : 1.5;
     // Alturas com teto: um número absurdo no campo faria a conta dar bilhões de passos e travar o navegador.
     const z0 = Math.min(ALTURA_MAXIMA, Math.max(0, Number(de?.z) || 0));
@@ -151,6 +152,7 @@ export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar 
     const atravessou = [];
     const destruidas = [];
     let gasto = 0; // força (em casas de voo) consumida quebrando coisas
+    let forcaRestante = forca === null ? null : Math.max(0, Number(forca) || 0);
     let rompendo = null; // { assinatura, casas }: a estrutura sendo atravessada agora (as casas dela só custam uma vez)
     const fim = (destino, impacto) => ({
         destino: { x: destino.x, y: destino.y, z: Math.max(0, Math.round(destino.z)) }, casas, impacto, atravessou, destruidas,
@@ -202,9 +204,9 @@ export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar 
             const classe = classePorId(obs.classe);
             if (destruidas.some(c => c.x === x && c.y === y)) bate = false;
             else if (rompendo?.assinatura === assinatura && rompendo.casas < CASAS_POR_QUEBRA) { rompendo.casas += 1; quebrarCasa(x, y); bate = false; }
-            else if (quebrar && !obs.indestrutivel && classe && sobra >= classe.forca) {
-                gasto += classe.forca;
-                sobra -= classe.forca;
+            else if (quebrar && !obs.indestrutivel && classe && (forcaRestante ?? sobra) >= classe.forca) {
+                if (forcaRestante === null) { gasto += classe.forca; sobra -= classe.forca; }
+                else forcaRestante -= classe.forca;
                 rompendo = { assinatura, casas: 1 };
                 atravessou.push({ nome: obs.nome, classe: obs.classe, pct: classe.dano });
                 quebrarCasa(x, y);

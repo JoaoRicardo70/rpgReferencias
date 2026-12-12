@@ -10,12 +10,13 @@ import { aplicarDanoEmPersonagem } from './danoAlvo';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, criarEscolhaDoDono } from './danoVida';
 import { gravarEstadosNoAlvo } from './posGolpe';
 import { pedirEmpurrao } from './empurrao';
+import { dadosDoGolpe, arremessoAutomaticoLigado, vantagemDePoder } from '../core/arremessoAutomatico';
 import { planejarUsoSuporte } from './suporte';
 import { fatorDaFicha } from './vidaCombate';
 import { calcularDanoRapido } from '../core/danoRapido';
 import { getPontosVidaTotal } from '../core/danoProporcional';
 import { getNivelDominio } from '../core/dominios';
-import { descreverDisputa } from '../core/disputaPoder';
+import { descreverDisputa, getPoderDeEntidade } from '../core/disputaPoder';
 import { montarAlvoPersonagem, motivoBloqueioAlvo } from '../core/alvoCombate';
 import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../core/estadosGolpe';
 import { aplicarEstadoComDuracao } from '../core/duracaoEstados';
@@ -86,6 +87,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     const fichaUsuario = fichaDe(usuario.nome);
     const lista = [...new Set(alvos)].filter(n => fichaDe(n));
     const vidaDepoisDoDano = new Map(); // alvo remoto: a gravação do dano é transacional e o store só muda depois
+    const dadosArremesso = {};
 
     // 🛡️ Regra de PvP: jogador não machuca jogador fora de combate.
     const liberados = lista.filter((n) => {
@@ -110,11 +112,14 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                     divisorMesa: estado().divisorPoderMesa, pontosVida: getPontosVidaTotal(estado().cenario), fatorVida: fatorDaFicha(ficha), cenario: estado().cenario,
                 });
                 if (!calculo || calculo.anulado || calculo.valor <= 0) {
+                    if (!calculo || calculo.anulado) dadosArremesso[n] = { anulado: true }; // anulado pelo Poder não arremessa, mesmo com Empurra
                     textos.push(`${n}: o golpe não surtiu efeito`);
                     if (calculo && calculo.textoDisputa) textosMestre.push(`${n}: ${calculo.textoDisputa}`);
                     return;
                 }
                 const { valor, valorRaw, disputa } = calculo;
+                const vidaAntes = Number(ficha?.vida?.atual) || 0;
+                const contar = (vidaDepois) => { dadosArremesso[n] = dadosDoGolpe({ ficha, disputa, dano: valor, vidaAntes, vidaDepois }); };
                 let extra = '';
                 let barra = '';
                 if (n === usuario.nome || n === meuNome) {
@@ -130,12 +135,13 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                         f.combate.fadigaExtra = Math.max(0, (Number(f.combate.fadigaExtra) || 0) + calcularGanhoFadigaDinamico(f));
                     });
                     if (r) {
+                        contar(Number(fichaDe(n)?.vida?.atual));
                         extra = [r.textoEscudo ? `🛡️ ${r.textoEscudo}` : '', textoDosGatilhos(r)].filter(Boolean).join(' ');
                         barra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
                     }
                 } else {
                     const r = aplicarDanoEmPersonagem(n, ficha, valor, valorRaw, { elemento, golpe: GOLPE });
-                    if (Number.isFinite(r.vidaFinalBruta)) vidaDepoisDoDano.set(n, r.vidaFinalBruta);
+                    if (Number.isFinite(r.vidaFinalBruta)) { vidaDepoisDoDano.set(n, r.vidaFinalBruta); contar(r.vidaFinalBruta); }
                     extra = [r.texto ? `🛡️ ${r.texto}` : '', r.textos.length ? `🔔 ${r.textos.join(' · ')}` : ''].filter(Boolean).join(' ');
                     barra = r.anulado ? '' : textoNaBarra(r.sobra, r.naBarra);
                 }
@@ -162,11 +168,17 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
         });
     }
 
-    // 👊 Empurrão: vira um pedido de arremesso para o Mestre (services/empurrao.js).
-    if (hab.empurrao) {
+    // 💨 Arremesso: Habilidade que Empurra, ou cujo Dano arremessa (core/arremessoAutomatico.js).
+    if (hab.empurrao || Object.keys(dadosArremesso).length > 0) {
         const vitimas = liberados.filter(n => n !== usuario.nome && !temImunidadeTotal(fichaDe(n)));
-        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao, fonte: hab.nome });
-        if (empurrados.length > 0) textos.push(`👊 ${empurrados.join(', ')}: empurrão de ${hab.empurrao} casa(s), o Mestre confirma no Mapa`);
+        // Sem Dano não há conta do golpe: a vantagem de Poder ainda vale (dobro ou mais = sem teste).
+        vitimas.filter(n => !dadosArremesso[n]).forEach((n) => {
+            const divisor = estado().divisorPoderMesa;
+            dadosArremesso[n] = { vantagem: vantagemDePoder(getPoderDeEntidade(fichaUsuario, divisor), getPoderDeEntidade(fichaDe(n), divisor)) };
+        });
+        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao || 0, fonte: hab.nome, dados: dadosArremesso });
+        // No automático não há aviso: o resultado aparece no próprio combate.
+        if (empurrados.length > 0 && !arremessoAutomaticoLigado(estado().cenario)) textos.push(`👊 ${empurrados.join(', ')}: empurrão de ${hab.empurrao} casa(s), o Mestre confirma no Mapa`);
     }
 
     if (hab.suporte) {

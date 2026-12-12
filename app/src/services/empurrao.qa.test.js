@@ -90,7 +90,8 @@ describe('pedirEmpurrao', () => {
         pedirEmpurrao({ atacante: 'Alice', alvos: ['Bruno'], casas: 1 });
         expect(pedidos()[0].fonte).toBe('Golpe');
     });
-    it('manda um aviso privado no feed', () => {
+    it('com o automático desligado, manda um aviso privado no feed', () => {
+        montar({ cenario: { ativa: 'default', arremessoManual: true } });
         pedirEmpurrao({ atacante: 'Alice', alvos: ['Bruno', 'Carla'], casas: 3, fonte: 'Palma' });
         expect(enviarParaFeed).toHaveBeenCalledTimes(1);
         const msg = enviarParaFeed.mock.calls[0][0];

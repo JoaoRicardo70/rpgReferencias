@@ -29,7 +29,6 @@ import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { normalizarFundo } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
-import { aplicarDestruicao } from '../../core/obstaculos';
 import { aplicarVisaoEnganada } from '../../core/ilusoes';
 import useCegueira from '../shared/useCegueira';
 import { posicionarEfeitoPorClique } from '../../services/ilusoes';
@@ -43,8 +42,9 @@ import { passarTurnoDosEstados } from '../../core/duracaoEstados';
 import { passarTurnoDosBuffs, curaPassivaDoTurno, curaEnergiasPassivaDoTurno } from '../../core/suporte';
 import { getVidaMaxBrutaNpc } from '../../core/gavetaNpc';
 import { getNivelDominio, calcularReducaoDanoElemental } from '../../core/dominios';
-import { calcularDanoRapido } from '../../core/danoRapido';
 import { resolverAtorCombate } from '../../core/atorCombate';
+import { aplicarDanoRapidoNaMesa } from '../../services/danoRapidoMesa';
+import { arremessarNaMesa } from '../../services/arremesso';
 import { getPosicaoEntidade, getAlcanceMaximo, verificarAlvoNoAlcance } from '../../core/alcance';
 import { aplicarDanoEmPersonagem } from '../../services/danoAlvo';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, cenaAtualDaMesa, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
@@ -59,7 +59,6 @@ import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaD
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
 
 // 🎯 O Dano Rápido do Mestre conta como GOLPE (nível normal): dispara o evento `atingido` dos gatilhos de quem o sofre.
-const GOLPE_DANO_RAPIDO = { nivel: 'normal' };
 
 export const MAP_SIZE = 30;
 export const PALETA = ['#ff003c', '#0088ff', '#00ff88', '#ffcc00', '#ff00ff', '#00ffff', '#ff8800', '#88ff00'];
@@ -1223,149 +1222,18 @@ export function MapaFormProvider({ children }) {
         enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `💖 ${meuNome} descansou e recuperou as forças!` });
     }, [updateFicha, meuNome]);
 
-    // ⚔️ Dano Rápido do Mestre: aplica dano direto num jogador ou NPC, sem
-    // precisar que o alvo digite nada manualmente. Jogadores usam aplicarDanoDireto
-    // (escrita pontual em vida/atual, mesma ideia de zerarIniciativaGlobal) quando o alvo NÃO é
-    // quem está clicando — se for o próprio Mestre se auto-aplicando dano, usa o caminho normal
-    // (updateFicha) da própria ficha.
-    //
-    // 🔥 Além do dano, JÁ aplica na hora um ganho de Fadiga dinâmica (calcularGanhoFadigaDinamico,
-    // core/fadiga.js) calculado com a Vida do alvo JÁ reduzida por este golpe, escalado pela
-    // Supressão de Poder ATUAL do alvo — antes disso, dano só virava Fadiga quando o turno do
-    // alvo voltasse na iniciativa do Mapa, o que na prática escondia o efeito da Supressão de
-    // Poder de quem estivesse testando "causar dano com Poder alto vs. Poder suprimido" via este
-    // botão (o dano em si nunca tocava Fadiga nenhuma até um ciclo de turno completo).
-    //
-    // 🛡️ `elemento` (opcional): quando o Mestre marca de qual elemento veio o golpe, grava em
-    // combate.ultimoElementoRecebido — core/fadiga.js > getFatorVidaPerdida e getLimiarSemFadiga
-    // descontam/elevam a Fadiga gerada por ESTE dano se o alvo tiver Domínio (página 3) sobre
-    // aquele elemento. SEMPRE sobrescreve o campo (inclusive limpando quando `elemento` vem vazio/
-    // Físico) — a resistência é sobre o ÚLTIMO golpe recebido, nunca deve "grudar" de um golpe
-    // elemental antigo em cima de golpes físicos/não-marcados que vieram depois.
-    //
-    // 🎚️ `nivelDominioOverride` (opcional, 0-10): o Mestre pode sobrescrever o nível de Domínio
-    // usado no cálculo, em vez de ler o que o próprio alvo tem registrado na Ficha — útil pra
-    // NPCs sem Domínio próprio ou pra simular uma resistência pontual diferente. Vazio/
-    // undefined = "usar o Domínio do próprio personagem" (comportamento normal).
-    //
-    // 🛡️⚔️ `nivelDominioAtacante` (opcional, 0-10, padrão 0): o Domínio de QUEM golpeou nesse
-    // elemento. Quando um elemento é marcado, o dano BRUTO já sai reduzido por
-    // calcularReducaoDanoElemental (core/dominios.js) — o Domínio do ALVO (override acima, ou o
-    // que ele tem na Ficha) só protege NA MEDIDA em que supera o Domínio de quem golpeou; um
-    // golpe vindo de um Domínio igual ou maior atravessa sem nenhuma redução. Isso é uma redução
-    // de DANO de verdade (menos Vida perdida), diferente da Resistência Elemental de Fadiga
-    // (getFracaoResistenciaElemental) que já existia — as duas convivem: o dano já sai menor, e
-    // o pouco que passa ainda gera menos Fadiga se o alvo tiver Domínio ali.
-    //
-    // ⚖️ `atacante` (opcional, { nome, ficha }): quem desferiu o golpe — o dano passa
-    // antes pela Disputa de Poder (core/disputaPoder.js) entre o Poder dele e o do alvo. Sem
-    // atacante, o dano entra como digitado (x1), igual antes.
-    // 🎲 `danoDeDado` (opcional, 7º argumento): o número digitado é uma rolagem de dado — vira proporcional
-    // à Vida máxima do alvo (core/danoProporcional.js) antes da Disputa de Poder. Sem ele, entra como digitado.
-    const aplicarDanoRapido = useCallback((alvo, dano, elemento, nivelDominioOverride, nivelDominioAtacante, atacante, danoDeDado, danoVerdadeiro, extras = {}) => {
-        if (!isMestre || !alvo) return;
-        const valorDigitado = Math.max(0, Math.floor(Number(dano)) || 0);
-        if (valorDigitado <= 0) return;
-
-        const fichaDoAlvo = alvo.nome === meuNome ? minhaFicha : alvo.ficha;
-        // O cálculo inteiro (dado proporcional → Disputa de Poder → reduções em sequência + Domínio) vive em
-        // core/danoRapido.js, o MESMO que alimenta a prévia do Mestre.
-        const calculo = calcularDanoRapido({
-            alvo, fichaDoAlvo, dano: valorDigitado, elemento, nivelDominioOverride, nivelDominioAtacante, atacante, danoDeDado, verdadeiro: danoVerdadeiro === true,
-            divisorMesa: useStore.getState().divisorPoderMesa, pontosVida: getPontosVidaTotal(useStore.getState().cenario),
-            fatorVida: fatorDaFicha(fichaDoAlvo),
-            tiposDano: extras.tiposDano, ajuste: extras.ajuste, cenario: useStore.getState?.()?.cenario
-        });
-        const { disputa, valorBruto, valor, valorRaw, nivelOverride } = calculo;
-        // valor/valorBruto estão na escala EXIBIDA; vida.atual/hpAtual são gravados na escala BRUTA
-        // (FATOR_EXIBICAO_VITAIS maior): valorRaw já é o dano convertido (core/vitals.js > danoExibidoParaBruto).
-
-        // ⚖️ Golpe anulado pela Disputa de Poder: só registra no feed — não mexe na Vida, não gera
-        // Fadiga nem troca o "último elemento recebido" do alvo.
-        if (disputa && disputa.ativa && valorBruto <= 0) {
-            enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `⚔️ O golpe de ${atacante.nome} em ${alvo.nome} não surtiu efeito!`, textoMestre: `${descreverDisputa(disputa)} (digitado: ${valorDigitado})` });
-            return;
-        }
-
-        let textoEscudo = ''; let textoGatilhos = ''; let textoBarra = '';
-        if (alvo.nome === meuNome) {
-            const decisoesRapido = perguntarGatilhosDeDano(useStore.getState().minhaFicha, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, golpe: GOLPE_DANO_RAPIDO });
-            const escolhaDoDono = criarEscolhaDoDono();
-            updateFicha(f => {
-                // 🛡️ Escudos e Vida temporária absorvem antes (core/escudos.js); o que sobra vai para a Vida.
-                // 🔔 Ponto único de dano na Vida (core/danoVida.js): Imunidade total, escudo e gatilhos.
-                const r = aplicarDanoNaVidaDaFicha(f, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, decisoes: decisoesRapido, escolher: escolhaDoDono, golpe: GOLPE_DANO_RAPIDO, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) }); // 💥 Zenkai: dano em si mesmo não conta
-                textoEscudo = r.textoEscudo; textoGatilhos = textoDosGatilhos(r);
-                textoBarra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
-                if (!f.combate) f.combate = {};
-                f.combate.ultimoElementoRecebido = elemento || null;
-                f.combate.ultimoElementoRecebidoNivel = nivelOverride;
-                f.combate.fadigaExtra = Math.max(0, (Number(f.combate.fadigaExtra) || 0) + calcularGanhoFadigaDinamico(f));
-            });
-            salvarFichaSilencioso();
-        } else {
-            // 🛡️ Escudos e Vida temporária do alvo absorvem antes (services/danoAlvo.js).
-            const r = aplicarDanoEmPersonagem(alvo.nome, alvo.ficha, valor, valorRaw, { elemento, nivelOverride, golpe: GOLPE_DANO_RAPIDO, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) });
-            textoEscudo = r.texto;
-            textoBarra = r.anulado ? '' : textoNaBarra(r.sobra, r.naBarra);
-            if (r.textos.length > 0) textoGatilhos = `🔔 ${r.textos.join(' · ')}`;
-        }
-
-        const textoReducao = calculo.textoReducao;
-        // Com ajuste de circunstância, os números também são só do Mestre.
-        const houveDisputaRapida = !!(disputa && disputa.ativa) || !!danoDeDado || !!extras.ajuste;
-        const deQuem = atacante ? ` (golpe de ${atacante.nome})` : '';
-        // Com Disputa de Poder o número que chegou no alvo (e o digitado) é só do Mestre.
-        enviarParaFeed({
-            tipo: 'sistema', nome: 'SISTEMA',
-            ...(extras.privado ? { privado: true } : {}),
-            texto: (houveDisputaRapida ? `⚔️ O Mestre aplicou dano em ${alvo.nome}${deQuem}!` : `⚔️ O Mestre aplicou ${valor} de dano em ${alvo.nome}${deQuem}!${textoReducao}`) + (textoEscudo ? ` 🛡️ ${textoEscudo}` : '') + (textoGatilhos ? ` ${textoGatilhos}` : '') ,
-            // O número na barra revela a régua do alvo: só o Mestre lê.
-            ...(houveDisputaRapida ? { textoMestre: `Aplicado: ${valor} (digitado ${valorDigitado})${textoReducao}${disputa && disputa.ativa ? ` | ${descreverDisputa(disputa)}` : ''}${textoBarra ? ` | ${textoBarra}` : ''}` } : (textoBarra ? { textoMestre: textoBarra } : {})),
-        });
+    // Dano Rápido do Mestre: o cálculo e a gravação vivem em services/danoRapidoMesa.js.
+    const aplicarDanoRapido = useCallback((...args) => {
+        if (!isMestre) return;
+        aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, ...args);
     }, [isMestre, meuNome, updateFicha, minhaFicha]);
 
-    // 💥 Arremesso (core/obstaculos.js): leva o token até onde o voo parou e, se bateu em algo, aplica o Dano de impacto
-    // como Dano Físico (contundente), passando pelas Resistências, escudos e gatilhos do personagem como qualquer golpe.
-    const arremessarPersonagem = useCallback((nome, { destino, impacto, atravessou = [], destruidas = [] }, pct) => {
-        if (!isMestre || !nome || !destino) return false;
+    // 💥 Arremesso manual: leva o token, quebra o que foi atravessado e aplica o Dano de impacto (services/arremesso.js).
+    const arremessarPersonagem = useCallback((nome, resultado, pct) => {
+        if (!isMestre) return false;
         const ficha = nome === meuNome ? minhaFicha : jogadores[nome];
-        if (!ficha) return false;
-        if (nome === meuNome) {
-            updateFicha((f) => {
-                if (!f.posicoes) f.posicoes = {};
-                f.posicoes[cenaRenderId] = { ...destino, cenaId: cenaRenderId };
-                f.posicao = { ...(f.posicao || {}), ...destino, cenaId: cenaRenderId };
-            });
-            salvarFichaSilencioso();
-        } else {
-            salvarCamposPersonagem(nome, camposPosicaoNaCena(cenaRenderId, destino));
-        }
-        // 💣 O que foi atravessado vira escombros na cena, para todos.
-        if (destruidas.length > 0) {
-            const atual = useStore.getState().cenario || {};
-            const cena = atual.lista?.[cenaRenderId];
-            if (cena) salvarCenarioCompleto({ ...atual, lista: { ...atual.lista, [cenaRenderId]: { ...cena, obstaculos: aplicarDestruicao(cena.obstaculos, destruidas) } } });
-        }
-        const batida = [
-            atravessou.length > 0 ? `atravessou: ${atravessou.map(a => a.nome).join(', ')}` : '',
-            !impacto ? '' : (impacto.tipo === 'chao' ? 'se chocou contra o chão' : `se chocou contra: ${impacto.nome}`),
-        ].filter(Boolean).join(' e ');
-        // Token escondido, ou cena que o Mestre está só preparando (não é a publicada): os jogadores não são avisados.
-        const oculto = !!cenario?.tokensOcultos?.includes(nome) || cenaRenderId !== (cenario?.ativa || 'default'); // token escondido: nem o voo nem o dano aparecem para os jogadores
-        enviarParaFeed({
-            tipo: 'sistema', nome: 'SISTEMA',
-            texto: batida ? `💥 ${nome} voou pelos ares e ${batida}!` : `💨 ${nome} voou pelos ares!`,
-            ...(oculto ? { privado: true } : {}),
-        });
-        const percentual = Math.min(100, Math.max(0, Number(pct) || 0));
-        if ((!impacto && atravessou.length === 0) || percentual <= 0) return true;
-        const vidaMax = getVidaMaxExibidaFicha(ficha);
-        if (!vidaMax) { alert(`Não sei a Vida máxima de ${nome}: aplique o dano de impacto pelo Dano Rápido.`); return true; }
-        const dano = Math.max(1, Math.floor(paraPontos((vidaMax * percentual) / 100, fatorDaFicha(ficha))));
-        aplicarDanoRapido({ nome, ficha }, dano, null, '', 0, null, false, false, { tiposDano: ['contundente'], privado: oculto });
-        return true;
-    }, [isMestre, meuNome, minhaFicha, jogadores, cenaRenderId, cenario?.tokensOcultos, updateFicha, aplicarDanoRapido]);
+        return arremessarNaMesa({ nome, ficha, resultado, pct, cenaId: cenaRenderId });
+    }, [isMestre, meuNome, minhaFicha, jogadores, cenaRenderId]);
 
     // ⚔️ INICIAR O COMBATE da cena que está na tela (só Mestre/Co-Mestre). Precisa de ≥ 1 na ordem de iniciativa. Rodada 1; dispara o gatilho
     // `inicioDeLuta` em todo jogador/NPC com ficha da ordem; o primeiro da ordem começa o turno (mesmo início de turno de avancarTurno).

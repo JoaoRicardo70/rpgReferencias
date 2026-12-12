@@ -27,11 +27,12 @@ afterEach(() => useStore.setState({ personagens: {}, cenario: {}, isMestre: fals
 describe('aplicarEfeitosDaHabilidade - empurrão', () => {
     it('empurrar é agressão', () => expect(habilidadeAgride(hab())).toBe(true));
 
-    it('pede o empurrão com atacante, alvos, casas e nome da Habilidade, e avisa no texto', () => {
+    it('com o automático desligado, pede o empurrão com atacante, alvos, casas e nome da Habilidade, e avisa no texto', () => {
         montar({ Golem: npc(), Orc: npc() });
+        useStore.setState({ cenario: { arremessoManual: true } });
         const r = aplicar(hab({ alvo: 'varios' }), ['Golem', 'Orc']);
         expect(pedirEmpurrao).toHaveBeenCalledTimes(1);
-        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Golem', 'Orc'], casas: 4, fonte: 'Palma' });
+        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Golem', 'Orc'], casas: 4, fonte: 'Palma', dados: expect.any(Object) });
         expect(r.textos.join(' ')).toContain('👊 Golem, Orc: empurrão de 4 casa(s)');
     });
     it('PvP: jogador fora de combate não é empurrado', () => {

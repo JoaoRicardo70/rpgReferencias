@@ -94,7 +94,7 @@ export function aplicarDanoEmPersonagem(nome, ficha, danoExibido, valorRaw, { el
     const naBarra = paraBarra(sobra, fatorVida);
     const rawFinal = fatorVida === 1 ? semFator : danoExibidoParaBruto(naBarra);
     const g = gravarDanoEmPersonagem(nome, ficha, Math.max(0, ((ficha && ficha.vida && ficha.vida.atual) || 0) - rawFinal), { elemento, nivelOverride, nomeNoFeed: nome, escudosNovos: abs.escudosNovos, golpe, autoInfligido, ...(naBarra !== sobra && { pontos: sobra }) });
-    return { texto: abs.texto, textos: g.textos, sobra, naBarra, anulado: g.anulado === true, vidaFinalBruta: g.vidaFinalBruta };
+    return { texto: abs.texto, textos: g.textos, escudosNovos: abs.escudosNovos, sobra, naBarra, anulado: g.anulado === true, vidaFinalBruta: g.vidaFinalBruta };
 }
 
 // Grava a Vida do alvo de um Ataque (personagem: gravarDanoEmPersonagem). Devolve { textos } dos gatilhos do alvo.

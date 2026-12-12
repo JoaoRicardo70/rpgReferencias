@@ -48,6 +48,7 @@ import { valoresDeEfeitos, menorValorDeEfeitos, montarContextoDeCombate, fontesD
 import { mascararNomesAgora } from '../shared/useCegueira';
 import { resolverGolpeNoClone } from '../../services/ilusoes';
 import { pedirEmpurrao } from '../../services/empurrao';
+import { dadosDoGolpe } from '../../core/arremessoAutomatico';
 import { maiorEmpurrao } from '../../core/empurrao';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
@@ -504,6 +505,7 @@ export function AtaqueFormProvider({ children }) {
             const tiposLivres = normalizarTiposDano(tiposDanoGolpe);
             const ajusteLivre = souMestre ? (parseFloat(ajusteGolpe) || 0) : 0;
             const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, golpeEquipado(minhaFicha));
+            let arremessoLivre = null; // o que este golpe conta ao arremesso (core/arremessoAutomatico.js)
             const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed });
             if (alvoAtaque && alvoSelecionado) {
                 const disputa = calcularDisputaPoder(meuPoderDisputa, getPoderDoAlvo(alvoAtaque));
@@ -526,6 +528,7 @@ export function AtaqueFormProvider({ children }) {
                 posGolpeLivre.adicionarTextos(resGravacao);
                 // Se um gatilho do alvo (Negar morte etc.) mudou o desfecho, o feed usa a Vida FINAL (sem gatilhos: idêntico ao cálculo de antes).
                 const hpFinal = resGravacao && resGravacao.textos && resGravacao.textos.length > 0 && Number.isFinite(resGravacao.vidaFinalBruta) ? resGravacao.vidaFinalBruta : novoHp;
+                arremessoLivre = dadosDoGolpe({ ficha: alvoAtaque.ficha, disputa, dano: danoNoAlvo, vidaAntes: hpAnterior, vidaDepois: hpFinal });
                 extraFeed = {
                     alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (naBarra > hpAnteriorExibido ? Math.floor(naBarra - hpAnteriorExibido) : 0),
                     ...(naBarra !== danoNoAlvo ? { danoNaBarra: Math.floor(naBarra) } : {}),
@@ -547,6 +550,7 @@ export function AtaqueFormProvider({ children }) {
 
             enviarParaFeed(feedData);
             golpearCloneMirado(feedData.dano);
+            if (arremessoLivre) { const alvoId = String(alvoSelecionado).replace(/^pj:/, ''); pedirEmpurrao({ atacante: nomeNoFeed, alvos: [alvoId], casas: 0, fonte: 'Golpe', dados: { [alvoId]: arremessoLivre } }); }
             // 🔥 Só força a troca pra aba do Log se quem rolou não estiver já no Mapa — lá o
             // resultado já aparece ao vivo na Moldura de combate (MapaHologramaAcao), então
             // arrancar o jogador pro Log no meio de um combate no Mapa (ver
@@ -611,6 +615,7 @@ export function AtaqueFormProvider({ children }) {
         const ehReuso = !!reuso;
         const rastroHp = (reuso && reuso.hp) || {};
         const rastroEsc = (reuso && reuso.esc) || {}; // escudos pós-absorção por alvo-personagem, carregados entre os reusos (sem reler o store)
+        const dadosArremesso = {}; // por alvo: o que o golpe conta ao arremesso
         const idsAlvos = []; // alvos tocados por este golpe (o laço de reusos para quando todos já caíram ou saíram do store)
         // Nos reusos os alvos vêm do store de AGORA (nas chamadas normais, os da tela, como sempre). As constantes abaixo sombreiam as da tela de propósito.
         const estadoAgora = ehReuso ? useStore.getState() : null;
@@ -778,6 +783,7 @@ export function AtaqueFormProvider({ children }) {
                         rastroHp[idD] = gravouD && Number.isFinite(gravouD.vidaFinalBruta) ? gravouD.vidaFinalBruta : Math.max(0, hpAntesD - danoExibidoParaBruto(naBarraD));
                         posGolpe.adicionarTextos(gravouD);
                         const alvoGravado = posGolpe.alvoParaGravar(idD, dData);
+                        dadosArremesso[String(idD).replace(/^pj:/, '')] = dadosDoGolpe({ ficha: dData.ficha, disputa, dano: danoNoAlvo, vidaAntes: hpAntesD, vidaDepois: rastroHp[idD] });
                         if (Array.isArray(alvoGravado.escudosNovos)) rastroEsc[idD] = alvoGravado.escudosNovos;
                         alvosAplicados.push(dData.personagemNome);
                         if (disputa.ativa || danoNoAlvo !== Math.floor(result.dano)) {
@@ -814,6 +820,7 @@ export function AtaqueFormProvider({ children }) {
             // Se um gatilho do alvo (Negar morte etc.) mudou o desfecho, o feed usa a Vida FINAL (sem gatilhos: idêntico ao cálculo de antes).
             const hpFinal = resGravacao && resGravacao.textos && resGravacao.textos.length > 0 && Number.isFinite(resGravacao.vidaFinalBruta) ? resGravacao.vidaFinalBruta : novoHp;
             rastroHp[alvoSelecionado] = hpFinal;
+            dadosArremesso[String(alvoSelecionado).replace(/^pj:/, '')] = dadosDoGolpe({ ficha: alvoAtaque.ficha, disputa, dano: danoNoAlvo, vidaAntes: hpAnterior, vidaDepois: hpFinal });
             const alvoGravadoU = posGolpe.alvoParaGravar(alvoSelecionado, alvoAtaque);
             if (Array.isArray(alvoGravadoU.escudosNovos)) rastroEsc[alvoSelecionado] = alvoGravadoU.escudosNovos;
             extraFeed = {
@@ -911,9 +918,9 @@ export function AtaqueFormProvider({ children }) {
 
         enviarParaFeed(feedData);
         golpearCloneMirado(feedData.dano);
-        // 👊 Poder com empurrão que acertou alguém: o Mestre recebe o arremesso pronto no Mapa (core/empurrao.js).
+        // 💨 Arremesso: Poder com Empurra, golpe forte ou Poder muito superior (core/arremessoAutomatico.js). Os reusos não arremessam de novo.
         const empurrao = ehReuso ? null : maiorEmpurrao(poderesDoGolpe);
-        if (empurrao && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao.casas, fonte: empurrao.nome });
+        if (!ehReuso && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao?.casas || 0, fonte: empurrao?.nome || armaEquipada?.nome || 'Golpe', dados: dadosArremesso });
         setAbaAtiva('aba-log');
 
         // 🔁 Reutilização (core/reutilizacao.js): o 1º golpe acabou; o Poder do golpe pode ganhar golpes extras SEM custo (por nº de alvos atingidos ou por chance).

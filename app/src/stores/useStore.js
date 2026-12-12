@@ -325,6 +325,9 @@ const useStore = create(
             state.fichaPaginaPedida = nome && aba === 'ficha' && pagina ? { pagina, capitulo: null } : null;
         }),
         setCenario: (dados) => set((state) => { state.cenario = dados; }),
+        // 💨 Registro dos arremessos deste aparelho (Mestre), com os testes secretos (services/arremesso.js).
+        registroArremessos: [],
+        setRegistroArremessos: (lista) => set((state) => { state.registroArremessos = lista || []; }),
 
         // ⏭️ CONTROLE DE TURNO FORA DO MAPA (aba Mestre): o MapaFormProvider (sempre montado, ver
         // TabPanel.jsx) publica aqui um resumo leve da ordem de iniciativa da cena que está sendo

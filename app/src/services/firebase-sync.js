@@ -641,6 +641,21 @@ export function salvarCaminhosDoCenario(alteracoes) {
         return false;
     });
 }
+// 💨 Arremesso automático: só UM Mestre conectado executa cada pedido. true = este cliente ficou com ele; false = outro
+// ficou; null = a gravação falhou.
+export function reivindicarEmpurrao(id, nome) {
+    if (isInPlasmicCanvas()) return Promise.resolve(false);
+    const { mesaId } = useStore.getState();
+    if (!db || !mesaId) return Promise.resolve(true);
+    // Sem o nó no cache o 1º passo recebe null: devolve null (só confirma se no servidor também não existir).
+    return runTransaction(ref(db, `mesas/${mesaId}/cenario/empurroes/${id}`), (atual) => {
+        if (atual === null) return atual;
+        return atual.executor ? undefined : { ...atual, executor: nome };
+    }).then((r) => r.committed && r.snapshot.val()?.executor === nome).catch((err) => {
+        console.warn('Falha ao reivindicar o arremesso:', err);
+        return null;
+    });
+}
 export function salvarCenarioCompleto(dadosCenario) {
     if (isInPlasmicCanvas()) return Promise.resolve(true);
     const { mesaId } = useStore.getState();

@@ -4,7 +4,7 @@ import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
 import MapaMundi from './MapaMundi';
 import MapaViewport from './MapaViewport';
-import { BotoesEstruturas, PainelEstruturas, useEstruturasNaGrade } from './FerramentasEstruturas';
+import { BotoesEstruturas, PainelEstruturas, useEstruturasNaGrade, useAnimacaoArremesso } from './FerramentasEstruturas';
 import { chaveCasa, ESCOMBROS } from '../../core/obstaculos';
 import { urlDoFundoDaCena } from './cenarioCanvas';
 import { MapaSessaoRP } from './MapaVoz';
@@ -117,6 +117,7 @@ export function MapaVisao() {
 function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasma, limparEscolha }) {
     // 🧱💥 Marcar obstáculos / arremessar (só Mestre): enquanto abertas, os cliques nas casas são delas.
     const estruturas = useEstruturasNaGrade();
+    const animacaoDe = useAnimacaoArremesso(ctx.cenaRenderId);
     const {
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
@@ -213,7 +214,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
                 const visivelTokens = tokensNestaCelula.filter(tk => isMestre || !(cenario?.tokensOcultos?.includes(tk.nome)));
 
                 return (
-                    <div key={key} className={`map-cell${movimentoPendente && movimentoPendente.x === cell.x && movimentoPendente.y === cell.y ? ' map-cell--pendente' : ''}${!cego && cenaAtual?.obstaculos?.[chaveCasa(cell.x, cell.y)]?.t === ESCOMBROS ? ' map-cell--escombros' : ''}${estruturas ? estruturas.classeDaCasa(cell.x, cell.y) : ''}`} data-x={cell.x} data-y={cell.y} title={estruturas?.tituloDaCasa(cell.x, cell.y)}
+                    <div key={key} className={`map-cell${movimentoPendente && movimentoPendente.x === cell.x && movimentoPendente.y === cell.y ? ' map-cell--pendente' : ''}${!cego && cenaAtual?.obstaculos?.[chaveCasa(cell.x, cell.y)]?.t === ESCOMBROS ? ' map-cell--escombros' : ''}${estruturas ? estruturas.classeDaCasa(cell.x, cell.y) : ''}${cego ? '' : animacaoDe(cell.x, cell.y)}`} data-x={cell.x} data-y={cell.y} title={estruturas?.tituloDaCasa(cell.x, cell.y)}
                         onClick={() => (estruturas && !(isMestre && escolhendoCasa) ? estruturas.aoClicar(cell.x, cell.y) : pedirMovimento(cell.x, cell.y))}
                         onPointerDown={estruturas?.pintando && !escolhendoCasa ? (e) => { if (!e.button) estruturas.aoApertar(cell.x, cell.y); } : undefined}
                         onPointerEnter={estruturas?.pintando ? (e) => estruturas.aoEntrar(cell.x, cell.y, e) : undefined}

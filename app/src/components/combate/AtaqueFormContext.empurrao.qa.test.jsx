@@ -61,7 +61,7 @@ describe('ataque com Poder de empurrão', () => {
         montar();
         atacar();
         expect(pedirEmpurrao).toHaveBeenCalledTimes(1);
-        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Bruno'], casas: 4, fonte: 'Palma' });
+        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Bruno'], casas: 4, fonte: 'Palma', dados: { Bruno: expect.objectContaining({ pct: expect.any(Number), anulado: false }) } });
     });
     it('vários Poderes: vale o maior, sem somar', () => {
         montar({ poderes: [poder(), poder({ id: 'p2', nome: 'Chute', empurrao: 7 })] });
@@ -86,16 +86,16 @@ describe('ataque com Poder de empurrão', () => {
         expect(enviarParaFeed).toHaveBeenCalled();
         expect(pedirEmpurrao).not.toHaveBeenCalled();
     });
-    it('Poder sem empurrão: sem pedido', () => {
+    // O golpe comum também é informado (casas 0): quem decide se ele arremessa é o pedido (core/arremessoAutomatico.js).
+    it('Poder sem empurrão: informa o golpe sem casas', () => {
         montar({ poderes: [poder({ empurrao: undefined })] });
         atacar();
-        expect(enviarParaFeed).toHaveBeenCalled();
-        expect(pedirEmpurrao).not.toHaveBeenCalled();
+        expect(pedirEmpurrao.mock.calls[0][0]).toMatchObject({ casas: 0, alvos: ['Bruno'] });
     });
     it('Poder desligado não empurra', () => {
         montar({ poderes: [poder({ ativa: false })] });
         atacar();
-        expect(pedirEmpurrao).not.toHaveBeenCalled();
+        expect(pedirEmpurrao.mock.calls[0][0].casas).toBe(0);
     });
     it('PvP bloqueado: o golpe nem sai', () => {
         montar({ iniciativaAlvo: 0 });

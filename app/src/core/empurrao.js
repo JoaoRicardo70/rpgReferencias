@@ -3,7 +3,7 @@
 // `cenario.empurroes[id]`; o Mestre o vê no Mapa com o arremesso já montado (core/obstaculos.js) e confirma.
 // ==========================================
 export const EMPURRAO_MAXIMO = 30; // casas (o Mapa tem 30)
-export const LIMITE_PEDIDOS = 12;
+export const LIMITE_PEDIDOS = 30; // um golpe em área pede um por alvo
 
 export function normalizarEmpurrao(v) {
     const n = Math.floor(Number(v));

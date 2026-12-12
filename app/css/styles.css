@@ -4273,5 +4273,18 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 /* 💥 Escombros do que foi destruído: todos veem, por cima do desenho do cenário. */
 .map-cell--escombros { background-color: rgba(48, 40, 34, 0.88); background-image: radial-gradient(circle at 25% 30%, #9b8d7d 0 12%, transparent 14%), radial-gradient(circle at 68% 62%, #7d7064 0 17%, transparent 19%), radial-gradient(circle at 72% 22%, #b3a592 0 7%, transparent 9%), radial-gradient(circle at 30% 76%, #66594e 0 11%, transparent 13%); }
 .map-cell.arr-origem { outline: 2px solid #00ccff; outline-offset: -2px; }
+/* 💨 Animação do arremesso (todos veem). */
+.map-cell.arr-anim-rastro { animation: arr-rastro 1.4s ease-out 1; }
+.map-cell.arr-anim-impacto { animation: arr-impacto-anim 1.2s ease-out 2; z-index: 6; }
+.map-cell.arr-anim-quebra { animation: arr-quebra-anim 1.1s ease-out 2; z-index: 6; }
+@keyframes arr-rastro { 0%, 25% { box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.65); } 100% { box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0); } }
+@keyframes arr-impacto-anim { 0% { box-shadow: 0 0 0 0 #fff; transform: scale(1); } 30% { box-shadow: 0 0 22px 10px #ff5030; transform: scale(1.35); } 100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); } }
+@keyframes arr-quebra-anim { 0% { transform: translate(0, 0) scale(1); filter: brightness(2.6); box-shadow: 0 0 16px 6px #ffaa00; } 20% { transform: translate(-3px, 2px) scale(1.15) rotate(-6deg); } 40% { transform: translate(3px, -2px) scale(1.1) rotate(5deg); } 60% { transform: translate(-2px, -1px) rotate(-3deg); } 100% { transform: translate(0, 0) scale(1); filter: brightness(1); box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .map-cell.arr-anim-rastro, .map-cell.arr-anim-impacto, .map-cell.arr-anim-quebra { animation-duration: 0.01s; } }
+.arremesso-registro { flex-direction: column; align-items: stretch; max-height: 260px; overflow-y: auto; }
+.arremesso-registro-topo, .arremesso-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.arremesso-item { padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.arremesso-item.desfeito { opacity: 0.55; }
+.arremesso-valores { color: #9fe; }
 .map-cell.arr-destino { outline: 2px dashed #00ffcc; outline-offset: -2px; }
 .map-cell.arr-impacto { outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 10px 3px #ff3030; z-index: 5; }
