@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     metrosPorCasa, metrosEmCasas, relevoDaCena, agruparPorForma, casaDoPonto,
-    FORMAS_RELEVO, ALTURA_ESCOMBROS, ESCALA_PADRAO,
+    FORMAS_RELEVO, MODELOS_PREDIO, ALTURA_ESCOMBROS, ESCALA_PADRAO,
 } from './relevo3D';
 import { obstaculosDaCena } from './obstaculos';
 
@@ -11,7 +11,8 @@ describe('relevo3D - constantes', () => {
     it('valores esperados', () => {
         expect(ESCALA_PADRAO).toBe(1.5);
         expect(ALTURA_ESCOMBROS).toBe(0.15);
-        ['manual_leve', 'manual_medio', 'manual_duro', 'escombros', 'pico', 'predio'].forEach((f) => expect(FORMAS_RELEVO[f]).toBeTruthy());
+        ['manual_leve', 'manual_medio', 'manual_duro', 'escombros', 'pico', 'predio_0', 'predio_1', 'predio_2', 'predio_3'].forEach((f) => expect(FORMAS_RELEVO[f]).toBeTruthy());
+        expect(MODELOS_PREDIO).toBe(4);
     });
 });
 

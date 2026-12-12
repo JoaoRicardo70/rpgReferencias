@@ -3,10 +3,11 @@ import {
     BoxGeometry, ConeGeometry, SphereGeometry, CylinderGeometry, OctahedronGeometry, DodecahedronGeometry,
 } from 'three';
 import {
-    FORMAS_RELEVO, formaDoObstaculo, agruparPorForma, encaixeDaParte, materialDaParte, relevoDaCena,
+    FORMAS_RELEVO, MODELOS_PREDIO, formaDoObstaculo, agruparPorForma, encaixeDaParte, materialDaParte, relevoDaCena,
     COR_SEM_BRILHO, COR_PECA_PADRAO,
 } from './relevo3D';
 import { obstaculosDaCena, obstaculosAutomaticos, calcularArremesso } from './obstaculos';
+import { descreverCenario } from './cenariosGerados';
 
 const GEOMETRIAS = ['caixa', 'cone', 'piramide', 'esfera', 'cilindro', 'octaedro', 'dodecaedro'];
 const FORMAS = Object.keys(FORMAS_RELEVO);
@@ -23,7 +24,8 @@ describe('FORMAS_RELEVO - invariantes', () => {
             expect(p.base).toBeLessThan(p.topo);
             expect(p.topo).toBeLessThanOrEqual(1);
             expect(p.largura).toBeGreaterThan(0);
-            expect(p.largura).toBeLessThanOrEqual(1);
+            expect(p.largura).toBeLessThanOrEqual(1.02);
+            if (p.largura > 1) expect(p.topo).toBeLessThan(1); // faixa de fachada nunca chega ao topo
             expect(typeof p.cor).toBe('string');
         });
     });
@@ -81,8 +83,21 @@ describe('geometrias unitárias do Relevo3D têm altura exata 1 (y de -0.5 a 0.5
 });
 
 describe('formaDoObstaculo', () => {
-    it.each(['predio', 'casa', 'arvore', 'pinheiro', 'pedra', 'pico', 'cristal', 'estalagmite', 'cacto', 'tronco', 'poco', 'carro'])('objeto %s', (obj) => {
+    it.each(['casa', 'arvore', 'pinheiro', 'pedra', 'pico', 'cristal', 'estalagmite', 'cacto', 'tronco', 'poco', 'carro'])('objeto %s', (obj) => {
         expect(formaDoObstaculo({ objeto: obj, classe: 'duro' })).toBe(obj);
+    });
+    it('predio sem variante vira predio_0', () => {
+        expect(formaDoObstaculo({ objeto: 'predio' })).toBe('predio_0');
+    });
+    it.each([[0, 'predio_0'], [1, 'predio_1'], [2, 'predio_2'], [3, 'predio_3'], [4, 'predio_0'], [7, 'predio_3']])('predio variante %s -> %s', (v, esperado) => {
+        expect(formaDoObstaculo({ objeto: 'predio', classe: 'duro', variante: v })).toBe(esperado);
+    });
+    it.each([[-1], [1.5], ['x'], [undefined], [null], [NaN]])('predio variante inválida %s -> predio_0', (v) => {
+        expect(formaDoObstaculo({ objeto: 'predio', variante: v })).toBe('predio_0');
+    });
+    it('predio com neve continua predio_N', () => {
+        expect(formaDoObstaculo({ objeto: 'predio', neve: true, variante: 2 })).toBe('predio_2');
+        expect(formaDoObstaculo({ objeto: 'predio', neve: true })).toBe('predio_0');
     });
     it('variantes de neve', () => {
         expect(formaDoObstaculo({ objeto: 'pico', neve: true, classe: 'duro' })).toBe('pico_neve');
@@ -120,7 +135,11 @@ describe('cenas geradas', () => {
             expect(b.altura).toBeCloseTo(obs.get(`${b.x}_${b.y}`).altura / 1.5, 9);
         });
     });
-    it.each([['cidade', 'predio'], ['vila', 'casa'], ['montanhas_nevadas', 'pico_neve']])('%s tem %s', (bioma, forma) => {
+    it('cidade tem predios (predio_N) e usa mais de um modelo', () => {
+        const formas = new Set(relevoDaCena(mk('cidade'), 30).map((b) => b.forma).filter((f) => /^predio_[0-3]$/.test(f)));
+        expect(formas.size).toBeGreaterThan(1);
+    });
+    it.each([['vila', 'casa'], ['montanhas_nevadas', 'pico_neve']])('%s tem %s', (bioma, forma) => {
         expect(relevoDaCena(mk(bioma), 30).some((b) => b.forma === forma)).toBe(true);
     });
     it('topo 3D de cada bloco gerado == altura da regra', () => {
@@ -175,5 +194,59 @@ describe('materialDaParte e agruparPorForma', () => {
     });
     it('agruparPorForma ignora desconhecidos/null', () => {
         expect(agruparPorForma([null, { forma: 'nope' }, { forma: 'casa', x: 1 }])).toEqual({ casa: [{ forma: 'casa', x: 1 }] });
+    });
+});
+
+describe('predio_N - modelos', () => {
+    const NOMES = Array.from({ length: MODELOS_PREDIO }, (_, i) => `predio_${i}`);
+    it('forma "predio" antiga removida', () => expect(FORMAS_RELEVO.predio).toBeUndefined());
+    it.each(NOMES)('%s: coroa topo 1, todas as partes <= 1, coroa cabe na largura', (f) => {
+        const partes = FORMAS_RELEVO[f];
+        expect(partes.at(-1).topo).toBe(1);
+        expect(partes.some((p) => p.topo === 1)).toBe(true);
+        partes.forEach((p) => expect(p.topo).toBeLessThanOrEqual(1));
+        partes.filter((p) => p.topo === 1).forEach((p) => expect(p.largura).toBeLessThanOrEqual(1));
+    });
+    const cases = NOMES.flatMap((f) => [0.5, 3, 12, 40].map((h) => [f, h]));
+    it.each(cases)('%s altura %s: topo 3D == altura', (f, h) => {
+        const bloco = { x: 1, y: 2, altura: h };
+        const topo = Math.max(...FORMAS_RELEVO[f].map((p) => {
+            const e = encaixeDaParte(bloco, p);
+            return e.posicao[1] + (e.deitado ? e.escala[0] : e.escala[1]) / 2;
+        }));
+        expect(topo).toBeCloseTo(h, 9);
+    });
+});
+
+describe('obstaculos: variante dos predios (cidade)', () => {
+    const cena = { fundo: { bioma: 'cidade', semente: 42, detalhe: 'elaborado' } };
+    const auto = obstaculosAutomaticos(cena);
+    const predios = [...auto.entries()].filter(([, o]) => o.objeto === 'predio');
+    it('há predios e variante só existe quando > 0', () => {
+        expect(predios.length).toBeGreaterThan(0);
+        predios.forEach(([, o]) => {
+            if ('variante' in o) expect(o.variante).toBeGreaterThan(0);
+            expect(o.variante).not.toBe(0);
+        });
+        expect(predios.some(([, o]) => o.variante > 0)).toBe(true);
+    });
+    it('variante dos registros vem de objetos predio da descrição', () => {
+        const objs = descreverCenario(cena.fundo).objetos.filter((o) => o.tipo === 'predio');
+        const variantes = new Set(objs.map((o) => o.variante || 0));
+        predios.forEach(([, o]) => expect(variantes.has(o.variante || 0)).toBe(true));
+        expect(variantes.size).toBeGreaterThan(1);
+    });
+    it('casa do centro de cada predio tem o registro (variante igual, salvo sobreposição por obstáculo mais alto)', () => {
+        const objs = descreverCenario(cena.fundo).objetos.filter((o) => o.tipo === 'predio');
+        let iguais = 0;
+        objs.forEach((o) => {
+            const r = auto.get(`${Math.floor(o.x)}_${Math.floor(o.y)}`);
+            if (!r) return;
+            if (r.objeto === 'predio' && (r.variante || 0) === (o.variante || 0)) iguais++;
+        });
+        expect(iguais).toBeGreaterThan(0);
+    });
+    it('consistência 2D/3D: forma == predio_(variante % 4)', () => {
+        predios.forEach(([, o]) => expect(formaDoObstaculo(o)).toBe(`predio_${(o.variante || 0) % 4}`));
     });
 });

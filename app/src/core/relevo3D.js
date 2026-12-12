@@ -18,13 +18,44 @@ export const COR_PECA_PADRAO = '#6b5a48';
 // Formas (three.js não lê classes CSS, então a paleta mora aqui). Cada forma tem partes empilhadas na casa:
 //   geometria: caixa | cone | piramide | esfera | cilindro | octaedro | dodecaedro (todas de tamanho 1, centradas)
 //   base/topo: fração da altura da casa onde a parte começa e termina (a peça mais alta sempre chega a 1 = altura da regra)
-//   largura: fração da casa (1 = encosta na vizinha, para blocos iguais lado a lado virarem um só)
+//   largura: fração da casa (1 = encosta na vizinha, para blocos iguais lado a lado virarem um só; 1.02 = faixa de fachada,
+//            um tiquinho para fora da parede para aparecer, sem passar da altura)
 //   deitado: cilindro deitado (tronco caído); brilho/emissao: luz neon própria da peça.
 const TRONCO = '#5a3e2b';
+export const MODELOS_PREDIO = 4; // as mesmas 4 variantes que o 2D desenha
 export const FORMAS_RELEVO = {
-    predio: [
-        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#343b48', brilho: '#00ccff', emissao: 0.05 },
+    // Prédios: os 4 modelos do 2D (mesmas cores), cada um com sua fachada. Nada passa do topo (sem antena nem recuo):
+    // a altura de todas as casas do prédio continua a da regra.
+    predio_0: [ // escritório de vidro: faixas de janela neon ciano
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#5e6678', brilho: '#00ccff', emissao: 0.05 },
+        { geometria: 'caixa', base: 0.18, topo: 0.21, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
+        { geometria: 'caixa', base: 0.38, topo: 0.41, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
+        { geometria: 'caixa', base: 0.58, topo: 0.61, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
+        { geometria: 'caixa', base: 0.78, topo: 0.81, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
         { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#00ffcc', emissao: 0.22 },
+    ],
+    predio_1: [ // tijolo: várias fileiras de janelas acesas (âmbar)
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#7a665c', brilho: '#ff8844', emissao: 0.04 },
+        { geometria: 'caixa', base: 0.12, topo: 0.15, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+        { geometria: 'caixa', base: 0.27, topo: 0.30, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+        { geometria: 'caixa', base: 0.42, topo: 0.45, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+        { geometria: 'caixa', base: 0.57, topo: 0.60, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+        { geometria: 'caixa', base: 0.72, topo: 0.75, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+        { geometria: 'caixa', base: 0.87, topo: 0.90, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.85, cor: '#4a3a30', brilho: '#ff8844', emissao: 0.08 },
+    ],
+    predio_2: [ // torre escura: letreiros magenta no alto
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#4a5462', brilho: '#0088ff', emissao: 0.05 },
+        { geometria: 'caixa', base: 0.82, topo: 0.86, largura: 1.02, cor: '#2a0a24', brilho: '#ff00aa', emissao: 0.9 },
+        { geometria: 'caixa', base: 0.91, topo: 0.94, largura: 1.02, cor: '#2a0a24', brilho: '#ff00aa', emissao: 0.9 },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#ff00aa', emissao: 0.25 },
+    ],
+    predio_3: [ // concreto claro: janelas escuras, sem neon
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#8a8c92', brilho: '#ffffff', emissao: 0.02 },
+        { geometria: 'caixa', base: 0.22, topo: 0.27, largura: 1.02, cor: '#2a2e36' },
+        { geometria: 'caixa', base: 0.47, topo: 0.52, largura: 1.02, cor: '#2a2e36' },
+        { geometria: 'caixa', base: 0.72, topo: 0.77, largura: 1.02, cor: '#2a2e36' },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.85, cor: '#6a6c72', brilho: '#00ccff', emissao: 0.1 },
     ],
     casa: [
         { geometria: 'caixa', base: 0, topo: 0.62, largura: 1, cor: '#cdbb9a', brilho: '#ffcc88', emissao: 0.03 },
@@ -97,6 +128,10 @@ function tipoDoObstaculo(o) {
 export function formaDoObstaculo(o) {
     if (!o) return 'manual_medio';
     const objeto = o.indestrutivel && !o.objeto ? 'pico' : o.objeto;
+    if (objeto === 'predio') {
+        const v = Number.isInteger(o.variante) && o.variante >= 0 ? o.variante % MODELOS_PREDIO : 0;
+        return `predio_${v}`;
+    }
     if (objeto) {
         const comNeve = o.neve ? `${objeto}_neve` : null;
         if (comNeve && FORMAS_RELEVO[comNeve]) return comNeve;
@@ -127,7 +162,7 @@ export function relevoDaCena(cena, mapSize) {
     return blocos;
 }
 
-// { predio: [...], arvore: [...], ... } — só as formas que existem, para desenhar cada uma de uma vez.
+// { predio_0: [...], arvore: [...], ... } — só as formas que existem, para desenhar cada uma de uma vez.
 export function agruparPorForma(blocos) {
     const grupos = {};
     (blocos || []).forEach((b) => {

@@ -45,3 +45,5 @@ desktop.ini
 *.user
 
 release/
+# Imagens que o Claude manda na conversa (o app salva aqui)
+Claude outputs/
