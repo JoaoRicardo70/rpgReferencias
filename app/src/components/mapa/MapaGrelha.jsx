@@ -4,7 +4,7 @@ import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
 import MapaMundi from './MapaMundi';
 import MapaViewport from './MapaViewport';
-import { BotoesEstruturas, PainelEstruturas, useEstruturasNaGrade, useAnimacaoArremesso } from './FerramentasEstruturas';
+import { BotoesEstruturas, PainelEstruturas, useEstruturasNaGrade, useEfeitoArremessoAtivo, classesDoArremesso } from './FerramentasEstruturas';
 import { chaveCasa, ESCOMBROS } from '../../core/obstaculos';
 import { urlDoFundoDaCena } from './cenarioCanvas';
 import { MapaSessaoRP } from './MapaVoz';
@@ -125,7 +125,8 @@ export function MapaVisao() {
 function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasma, limparEscolha }) {
     // 🧱💥 Marcar obstáculos / arremessar (só Mestre): enquanto abertas, os cliques nas casas são delas.
     const estruturas = useEstruturasNaGrade();
-    const animacaoDe = useAnimacaoArremesso(ctx.cenaRenderId);
+    const efeitoArremesso = useEfeitoArremessoAtivo(ctx.cenaRenderId);
+    const animacaoDe = classesDoArremesso(efeitoArremesso);
     const {
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
@@ -172,7 +173,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
             {avisoCego}
             {barraConfirmacao}
             <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
+                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
             </div>
             </>
         );

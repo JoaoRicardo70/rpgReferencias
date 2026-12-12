@@ -1,6 +1,7 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, Color, DodecahedronGeometry, IcosahedronGeometry } from 'three';
 import { FORMAS_RELEVO, agruparPorForma, encaixeDaParte, materialDaParte, corDaInstancia, alturaDoAndar } from '../../core/relevo3D';
+import { foiArraste } from '../../core/camera3D';
 
 // Objetos auxiliares só para montar matrizes e cores das peças (não entram na cena).
 const auxiliar = new Object3D();
@@ -143,6 +144,7 @@ function PecasDaParte({ parte, blocos, aoClicarCasa, escala }) {
     // Clicar numa peça é clicar na casa dela, igual ao 2D.
     const clicar = useCallback((e) => {
         e.stopPropagation();
+        if (foiArraste(e?.delta)) return; // arrastou para girar a câmera: não foi um clique na casa
         const b = blocos[e.instanceId];
         if (b && aoClicarCasa) aoClicarCasa(b.x, b.y);
     }, [blocos, aoClicarCasa]);

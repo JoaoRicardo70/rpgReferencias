@@ -304,3 +304,53 @@ describe('reverterArremesso', () => {
         expect(feed().at(-1).privado).toBe(true);
     });
 });
+
+describe('efeitoArremesso: dados para o 3D (nome e destino)', () => {
+    it('token visível: traz nome e destino [x, y, z]', () => {
+        const p = montar();
+        rolar(20, 1);
+        processarPedido(p);
+        const ef = st().cenario.efeitoArremesso;
+        expect(ef.nome).toBe('Bruno');
+        expect(ef.destino).toEqual([8, 0, 0]);
+        expect(ef.destino).toEqual([bruno().posicao.x, bruno().posicao.y, bruno().posicao.z]);
+    });
+    it('destino acompanha a posição final quando bate numa estrutura', () => {
+        const p = montar({ obstaculos: muro });
+        rolar(20, 1);
+        processarPedido(p);
+        const ef = st().cenario.efeitoArremesso;
+        expect(ef.destino).toEqual([5, 0, 0]);
+        expect(ef.impacto).toEqual([6, 0]);
+    });
+    it('z ausente na posição vira 0 no destino', () => {
+        const p = montar({ bruno: { ...ficha(2, 0), posicao: { x: 2, y: 0, cenaId: 'default' } } });
+        rolar(20, 1);
+        processarPedido(p);
+        const ef = st().cenario.efeitoArremesso;
+        expect(ef.destino).toHaveLength(3);
+        expect(ef.destino[2]).toBe(0);
+    });
+    it('token escondido que quebra estrutura: efeito sem nome nem destino (não revela quem/para onde)', () => {
+        const p = montar({ obstaculos: cerca, cenario: { tokensOcultos: ['Bruno'] } });
+        rolar(20, 1);
+        processarPedido(p);
+        const ef = st().cenario.efeitoArremesso;
+        expect(ef).toBeDefined();
+        expect(ef.quebradas).toEqual([[4, 0]]);
+        expect(ef).not.toHaveProperty('nome');
+        expect(ef).not.toHaveProperty('destino');
+        expect(ef.rota).toEqual([]);
+        expect(ef.impacto).toBeNull();
+        expect(JSON.stringify(ef)).not.toContain('Bruno');
+    });
+    it('cena que não é a publicada: também sem nome e destino', () => {
+        const p = montar({ obstaculos: cerca, p: pedido({ cenaId: 'preparo' }), cenario: { lista: { default: { nome: 'Cena', escala: 1.5 }, preparo: { nome: 'Prep', escala: 1.5, obstaculos: cerca } } } });
+        mudarPersonagem('Bruno', b => { b.posicao.cenaId = 'preparo'; });
+        mudarPersonagem('Alice', b => { b.posicao.cenaId = 'preparo'; });
+        rolar(20, 1);
+        processarPedido(p);
+        const ef = st().cenario.efeitoArremesso;
+        if (ef) { expect(ef).not.toHaveProperty('nome'); expect(ef).not.toHaveProperty('destino'); }
+    });
+});

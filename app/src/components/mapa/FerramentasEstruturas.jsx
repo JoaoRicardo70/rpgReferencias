@@ -329,8 +329,9 @@ function PainelRegistro({ definir }) {
     );
 }
 
-// ✨ Animação do último arremesso (cenario.efeitoArremesso), para todos: rastro, impacto e estruturas quebrando.
-export function useAnimacaoArremesso(cenaId) {
+// ✨ O último arremesso (cenario.efeitoArremesso) enquanto está sendo animado (2,5 s), se for desta cena; senão null.
+// Usado pelo 2D (classes nas casas, abaixo) e pelo 3D (core/arremesso3D.js).
+export function useEfeitoArremessoAtivo(cenaId) {
     const efeito = useStore(s => s.cenario?.efeitoArremesso);
     const visto = useRef(efeito?.id);
     const ultimo = useRef(efeito);
@@ -347,7 +348,12 @@ export function useAnimacaoArremesso(cenaId) {
         const t = setTimeout(() => setAtivo(null), 2500);
         return () => clearTimeout(t);
     }, [efeitoId]); // pelo id: cada atualização do cenário recria o objeto e cancelaria o fim da animação
-    if (!ativo || ativo.cenaId !== cenaId) return () => '';
+    return ativo && ativo.cenaId === cenaId ? ativo : null;
+}
+
+// ✨ Animação do último arremesso no 2D, para todos: rastro, impacto e estruturas quebrando (classes nas casas).
+export function classesDoArremesso(ativo) {
+    if (!ativo) return () => '';
     const rota = new Set((ativo.rota || []).map(([x, y]) => chaveCasa(x, y)));
     const quebradas = new Set((ativo.quebradas || []).map(([x, y]) => chaveCasa(x, y)));
     const impacto = ativo.impacto ? chaveCasa(ativo.impacto[0], ativo.impacto[1]) : '';
@@ -357,6 +363,10 @@ export function useAnimacaoArremesso(cenaId) {
         if (chave === impacto) return ' arr-anim-impacto';
         return rota.has(chave) ? ' arr-anim-rastro' : '';
     };
+}
+
+export function useAnimacaoArremesso(cenaId) {
+    return classesDoArremesso(useEfeitoArremessoAtivo(cenaId));
 }
 
 // ✊ O Mestre registra quem segura quem (os golpes que aplicam Agarrado já registram sozinhos).

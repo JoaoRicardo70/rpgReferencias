@@ -1,14 +1,18 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D } from 'three';
 import Relevo3D from './Relevo3D';
 import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
+import ControleDeCamera3D from './ControleDeCamera3D';
+import EfeitosArremesso3D from './EfeitosArremesso3D';
 import { relevoDaCena, metrosPorCasa, metrosEmCasas, casaDoPonto, COR_ARREDORES, COR_CHAO_SEM_IMAGEM } from '../../core/relevo3D';
 import { ambienteDaCena, limitesDaCamera, limitarAlvo } from '../../core/arredores3D';
 import { alturasDoRelevo } from '../../core/movimento3D';
 import { fundoGeradoDaCena, chaveDoFundo } from '../../core/cenariosGerados';
+import { arremessoDoToken } from '../../core/arremesso3D';
+import { CAMERA_LIVRE, CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, DISTANCIA_MINIMA_SEGUINDO, foiArraste } from '../../core/camera3D';
 import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores } from './cenarioArredores';
 
 // 🌄 Paisagem em volta das casas: o terreno do cenário continua para fora (ou a imagem do Mestre, borrada), e mais longe
@@ -85,9 +89,18 @@ function LuzDoSol({ mapSize, ambiente }) {
 
 // 🏔️ O relevo é o MESMO do mapa 2D: as alturas das casas que as regras usam (obstáculos do cenário + marcas do Mestre),
 // na escala da cena. A casa (x, y) ocupa [x, x+1] × [y, y+1] no chão; a imagem da cena cobre exatamente as casas, como no 2D.
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null }) {
+// 🎥 `focoNome`: o personagem que eu movo (a câmera pode seguir ele ou ver pelos olhos dele). 💥 `arremesso`: o efeito do
+// último arremesso enquanto é animado (useEfeitoArremessoAtivo), ou null.
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
+    const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
+    const posicoes = useRef(new Map()); // onde cada token está desenhado agora (TokenAnimado3D escreve, a câmera lê)
+    const focoNoMapa = !!focoNome && (tokens || []).some(tk => tk.nome === focoNome);
+    const primeiraPessoa = modoCamera === CAMERA_PRIMEIRA_PESSOA;
+    // Saiu do Mapa (ou trocou de personagem): a câmera volta a ser livre.
+    useEffect(() => { if (!focoNoMapa && modoCamera !== CAMERA_LIVRE) setModoCamera(CAMERA_LIVRE); }, [focoNoMapa, modoCamera]);
+    const sairDaPrimeiraPessoa = useCallback(() => setModoCamera(CAMERA_SEGUIR), []);
 
     useEffect(() => {
         if (!mapUrl) {
@@ -133,6 +146,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
 
     const handleChaoClick = useCallback((e) => {
         e.stopPropagation();
+        if (foiArraste(e?.delta)) return; // arrastou para girar a câmera: não foi um clique na casa
         const casa = casaDoPonto(e.point.x, e.point.z, mapSize);
         if (casa) moverJogador(casa.x, casa.y);
     }, [mapSize, moverJogador]);
@@ -155,59 +169,93 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         );
     }
 
+    const botaoCamera = (modo, texto, titulo) => (
+        <button
+            type="button"
+            className={`btn-neon camera3d-botao${modoCamera === modo ? ' ativo' : ''}`}
+            aria-pressed={modoCamera === modo}
+            disabled={modo !== CAMERA_LIVRE && !focoNoMapa}
+            title={modo !== CAMERA_LIVRE && !focoNoMapa ? 'Coloque o seu personagem no Mapa primeiro' : titulo}
+            onClick={() => setModoCamera(modo)}
+        >
+            {texto}
+        </button>
+    );
+
     return (
-        <Canvas shadows camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
-            {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
-            <color attach="background" args={[ambiente.horizonte]} />
-            <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3, mapSize * 3.2]} />
-            {!escuro && <CeuGradiente topo={ambiente.ceuTopo} horizonte={ambiente.horizonte} centro={[centro, 0, centro]} raio={Math.max(450, mapSize * 18)} />}
-            <LuzDoSol mapSize={mapSize} ambiente={ambiente} />
-            <OrbitControls
-                makeDefault
-                target={[centro, 0, centro]}
-                minDistance={camera.distanciaMinima}
-                maxDistance={camera.distanciaMaxima}
-                maxPolarAngle={camera.anguloMaximo}
-                onChange={prenderCamera}
-            />
-
-            <Paisagem cena={cena} mapSize={mapSize} mapTexture={mapTexture} ambiente={ambiente} escuro={escuro} />
-
-            {/* O tabuleiro: a imagem da cena cobre exatamente as casas. */}
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} receiveShadow onClick={handleChaoClick}>
-                <planeGeometry args={[mapSize, mapSize]} />
-                {mapTexture ? (
-                    <meshStandardMaterial map={mapTexture} roughness={0.8} />
-                ) : (
-                    <meshStandardMaterial color={COR_CHAO_SEM_IMAGEM} roughness={0.8} />
-                )}
-            </mesh>
-
-            <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} escala={escala} />
-
-            <Grid
-                args={[mapSize, mapSize]}
-                position={[centro, 0.01, centro]}
-                cellSize={1}
-                cellThickness={1}
-                cellColor="#00ffcc"
-                sectionSize={5}
-                sectionThickness={1.5}
-                sectionColor="#0088ff"
-                fadeDistance={mapSize * 3}
-            />
-
-            {tokens.map((tk) => (
-                // Altitude em metros (a mesma do 2D) convertida para casas, na proporção do relevo. O token anda/voa até ela.
-                <TokenAnimado3D
-                    key={tk.nome}
-                    tk={tk}
-                    altitude={metrosEmCasas(tk.z, escala)}
-                    alturas={alturas}
-                    mapSize={mapSize}
-                    aoClicar={inspecionarToken}
+        <div className="tabuleiro3d">
+            {/* 🎥 Câmera: livre, seguindo o meu personagem, ou pelos olhos dele. */}
+            <div className="camera3d-barra" role="group" aria-label="Câmera do 3D">
+                {botaoCamera(CAMERA_LIVRE, '🎥 Livre', 'Girar e arrastar à vontade')}
+                {botaoCamera(CAMERA_SEGUIR, '🎯 Seguir', `A câmera acompanha ${focoNome || 'o seu personagem'}`)}
+                {botaoCamera(CAMERA_PRIMEIRA_PESSOA, '👁️ 1ª pessoa', `Ver pelos olhos de ${focoNome || 'o seu personagem'}`)}
+            </div>
+            {primeiraPessoa && <div className="camera3d-dica">Arraste para olhar em volta · clique no chão para andar · Esc volta</div>}
+            {/* className: a cena vira um "andar" próprio, então os nomes (Html) não passam por cima da barra da câmera. */}
+            <Canvas className="tabuleiro3d-cena" shadows camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
+                {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
+                <color attach="background" args={[ambiente.horizonte]} />
+                <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3, mapSize * 3.2]} />
+                {!escuro && <CeuGradiente topo={ambiente.ceuTopo} horizonte={ambiente.horizonte} centro={[centro, 0, centro]} raio={Math.max(450, mapSize * 18)} />}
+                <LuzDoSol mapSize={mapSize} ambiente={ambiente} />
+                <OrbitControls
+                    makeDefault
+                    enabled={!primeiraPessoa}
+                    enablePan={modoCamera === CAMERA_LIVRE}
+                    target={[centro, 0, centro]}
+                    minDistance={modoCamera === CAMERA_SEGUIR ? DISTANCIA_MINIMA_SEGUINDO : camera.distanciaMinima}
+                    maxDistance={camera.distanciaMaxima}
+                    maxPolarAngle={camera.anguloMaximo}
+                    onChange={prenderCamera}
                 />
-            ))}
-        </Canvas>
+
+                <Paisagem cena={cena} mapSize={mapSize} mapTexture={mapTexture} ambiente={ambiente} escuro={escuro} />
+
+                {/* O tabuleiro: a imagem da cena cobre exatamente as casas. */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} receiveShadow onClick={handleChaoClick}>
+                    <planeGeometry args={[mapSize, mapSize]} />
+                    {mapTexture ? (
+                        <meshStandardMaterial map={mapTexture} roughness={0.8} />
+                    ) : (
+                        <meshStandardMaterial color={COR_CHAO_SEM_IMAGEM} roughness={0.8} />
+                    )}
+                </mesh>
+
+                <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} escala={escala} />
+
+                <Grid
+                    args={[mapSize, mapSize]}
+                    position={[centro, 0.01, centro]}
+                    cellSize={1}
+                    cellThickness={1}
+                    cellColor="#00ffcc"
+                    sectionSize={5}
+                    sectionThickness={1.5}
+                    sectionColor="#0088ff"
+                    fadeDistance={mapSize * 3}
+                />
+
+                {tokens.map((tk) => (
+                    // Altitude em metros (a mesma do 2D) convertida para casas, na proporção do relevo. O token anda/voa até ela.
+                    <TokenAnimado3D
+                        key={tk.nome}
+                        tk={tk}
+                        altitude={metrosEmCasas(tk.z, escala)}
+                        alturas={alturas}
+                        mapSize={mapSize}
+                        aoClicar={inspecionarToken}
+                        arremesso={arremessoDoToken(arremesso, tk.nome, tk.x, tk.y)}
+                        registro={posicoes}
+                        escondido={primeiraPessoa && tk.nome === focoNome}
+                    />
+                ))}
+                {/* 💥 Onda do impacto e estilhaços do último arremesso (o Cego não vê). */}
+                {!escuro && arremesso && (
+                    <EfeitosArremesso3D key={arremesso.id} efeito={arremesso} alturaFinal={metrosEmCasas(arremesso.destino?.[2] || 0, escala)} />
+                )}
+                {/* Depois dos tokens: no mesmo quadro, a câmera já lê onde eles acabaram de ser desenhados. */}
+                <ControleDeCamera3D modo={modoCamera} focoNome={focoNome} posicoes={posicoes} aoSairDaPrimeiraPessoa={sairDaPrimeiraPessoa} />
+            </Canvas>
+        </div>
     );
 }

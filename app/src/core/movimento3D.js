@@ -199,6 +199,13 @@ export function montarTrajeto(de, para, { alturas = new Map(), mapSize = 0 } = {
 }
 
 const suavizar = (t) => t * t * (3 - 2 * t);
+const saidaRapida = (t) => 1 - Math.pow(1 - t, 2.2); // arremesso: sai disparado e perde velocidade
+// Que fração do comprimento já foi percorrida no instante t (0..1): acelera e freia a pé/voando; no arremesso sai disparado.
+export function progressoNoTrajeto(trajeto, tBruto) {
+    const t = limitar(Number(tBruto) || 0, 0, 1);
+    return trajeto?.arremesso ? saidaRapida(t) : suavizar(t);
+}
+
 // Onde o personagem está no instante t (0..1) do trajeto: [x, altura, z] em casas (x, z já no centro da casa). Anda com
 // velocidade constante ao longo dos pontos (acelera no começo e freia no fim). O pulinho a pé vem de pulinhoNoTrajeto.
 export function posicaoNoTrajeto(trajeto, tBruto) {
@@ -207,7 +214,7 @@ export function posicaoNoTrajeto(trajeto, tBruto) {
     const { pontos, comprimento } = trajeto;
     const ultimo = pontos[pontos.length - 1];
     if (t >= 1 || pontos.length === 1) return [ultimo[0], ultimo[1], ultimo[2]];
-    const andado = suavizar(t) * comprimento;
+    const andado = progressoNoTrajeto(trajeto, t) * comprimento;
     let resto = andado;
     let pos = [ultimo[0], ultimo[1], ultimo[2]];
     for (let i = 1; i < pontos.length; i++) {

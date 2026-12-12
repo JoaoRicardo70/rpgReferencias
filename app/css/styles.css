@@ -4309,3 +4309,12 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 
 /* 🪧 Nome do personagem no 3D: preso pela borda de baixo no topo do standee, para não tampar a imagem */
 .token3d-rotulo { transform: translate(-50%, calc(-100% - 4px)); background: rgba(0, 0, 0, 0.8); padding: 2px 6px; border-radius: 4px; border: 1px solid; color: #fff; font-size: 12px; font-weight: bold; text-shadow: 0 0 5px #000; white-space: nowrap; pointer-events: none; }
+
+/* 🎥 Câmera do 3D: barra Livre / Seguir / 1ª pessoa por cima da cena, e a dica da primeira pessoa */
+.tabuleiro3d { position: relative; height: 100%; }
+.tabuleiro3d-cena { z-index: 0; }
+.camera3d-barra { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; gap: 6px; flex-wrap: wrap; }
+.camera3d-botao { width: auto; flex: 0 0 auto; margin: 0; padding: 3px 10px; font-size: 0.85em; background: rgba(0, 0, 0, 0.65); }
+.camera3d-botao.ativo { border-color: #ffcc00; color: #ffcc00; box-shadow: 0 0 8px rgba(255, 204, 0, 0.5); }
+.camera3d-botao:disabled { opacity: 0.45; cursor: not-allowed; }
+.camera3d-dica { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.7); border: 1px solid #00ccff; color: #ddd; font-size: 0.8em; pointer-events: none; white-space: nowrap; }

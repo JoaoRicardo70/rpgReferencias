@@ -100,6 +100,8 @@ export function arremessarNaMesa({ nome, ficha, resultado, pct, cenaId, auto = f
                 quebradas: destruidas.map(c => [c.x, c.y]),
                 rota: oculto ? [] : casas,
                 impacto: !oculto && impacto?.casa ? [impacto.casa.x, impacto.casa.y] : null,
+                // 🎬 Para o 3D fazer o token sair voando em linha reta (core/arremesso3D.js); de quem está escondido, nada.
+                ...(oculto ? {} : { nome, destino: [destino.x, destino.y, destino.z || 0] }),
             },
         });
     }
