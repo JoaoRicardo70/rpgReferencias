@@ -16,83 +16,80 @@ export const COR_SEM_BRILHO = '#000000';
 export const COR_PECA_PADRAO = '#6b5a48';
 
 // Formas (three.js não lê classes CSS, então a paleta mora aqui). Cada forma tem partes empilhadas na casa:
-//   geometria: caixa | cone | piramide | esfera | cilindro | octaedro | dodecaedro (todas de tamanho 1, centradas)
+//   geometria: caixa | cone | piramide | esfera | cilindro | prisma | octaedro | dodecaedro | icosaedro (todas de altura 1, centradas)
 //   base/topo: fração da altura da casa onde a parte começa e termina (a peça mais alta sempre chega a 1 = altura da regra)
 //   largura: fração da casa (1 = encosta na vizinha, para blocos iguais lado a lado virarem um só; 1.02 = faixa de fachada,
 //            um tiquinho para fora da parede para aparecer, sem passar da altura)
 //   deitado: cilindro deitado (tronco caído); brilho/emissao: luz neon própria da peça.
+//   variacao: quanto o tom muda de uma casa para outra (0.1 = ±10%); coresPorVariante: a cor vem da variante do objeto (como no 2D).
+//   janelas: fachada com janelas por andar (vidro, luz, fração acesa, janelas por casa, tamanho dentro da célula da janela).
 const TRONCO = '#5a3e2b';
 export const MODELOS_PREDIO = 4; // as mesmas 4 variantes que o 2D desenha
 export const FORMAS_RELEVO = {
     // Prédios: os 4 modelos do 2D (mesmas cores), cada um com sua fachada. Nada passa do topo (sem antena nem recuo):
-    // a altura de todas as casas do prédio continua a da regra.
-    predio_0: [ // escritório de vidro: faixas de janela neon ciano
-        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#5e6678', brilho: '#00ccff', emissao: 0.05 },
-        { geometria: 'caixa', base: 0.18, topo: 0.21, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
-        { geometria: 'caixa', base: 0.38, topo: 0.41, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
-        { geometria: 'caixa', base: 0.58, topo: 0.61, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
-        { geometria: 'caixa', base: 0.78, topo: 0.81, largura: 1.02, cor: '#0d2a33', brilho: '#00ffff', emissao: 0.7 },
-        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#00ffcc', emissao: 0.22 },
+    // a altura de todas as casas do prédio continua a da regra. As janelas são desenhadas na fachada, andar por andar
+    // (3 m na escala da cena), com parte delas acesa.
+    predio_0: [ // escritório de vidro: janelas largas, muitas acesas em ciano
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#5e6678', brilho: '#00ccff', emissao: 0.04, variacao: 0.06,
+            janelas: { vidro: '#132a3a', luz: '#7fe8ff', acesas: 0.45, forca: 1.1, porCasa: 3, largura: 0.78, altura: 0.6 } },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#00ffcc', emissao: 0.08 },
     ],
-    predio_1: [ // tijolo: várias fileiras de janelas acesas (âmbar)
-        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#7a665c', brilho: '#ff8844', emissao: 0.04 },
-        { geometria: 'caixa', base: 0.12, topo: 0.15, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
-        { geometria: 'caixa', base: 0.27, topo: 0.30, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
-        { geometria: 'caixa', base: 0.42, topo: 0.45, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
-        { geometria: 'caixa', base: 0.57, topo: 0.60, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
-        { geometria: 'caixa', base: 0.72, topo: 0.75, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
-        { geometria: 'caixa', base: 0.87, topo: 0.90, largura: 1.02, cor: '#3a2a18', brilho: '#ffcc66', emissao: 0.6 },
+    predio_1: [ // tijolo: janelas pequenas, luz âmbar
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#7a665c', brilho: '#ff8844', emissao: 0.03, variacao: 0.07,
+            janelas: { vidro: '#2a1e16', luz: '#ffc46a', acesas: 0.35, forca: 1.0, porCasa: 3, largura: 0.5, altura: 0.5 } },
         { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.85, cor: '#4a3a30', brilho: '#ff8844', emissao: 0.08 },
     ],
-    predio_2: [ // torre escura: letreiros magenta no alto
-        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#4a5462', brilho: '#0088ff', emissao: 0.05 },
+    predio_2: [ // torre escura: poucas luzes frias e letreiros magenta no alto
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#4a5462', brilho: '#0088ff', emissao: 0.04, variacao: 0.05,
+            janelas: { vidro: '#0e1420', luz: '#b0c8ff', acesas: 0.2, forca: 0.9, porCasa: 4, largura: 0.6, altura: 0.55 } },
         { geometria: 'caixa', base: 0.82, topo: 0.86, largura: 1.02, cor: '#2a0a24', brilho: '#ff00aa', emissao: 0.9 },
         { geometria: 'caixa', base: 0.91, topo: 0.94, largura: 1.02, cor: '#2a0a24', brilho: '#ff00aa', emissao: 0.9 },
-        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#ff00aa', emissao: 0.25 },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#ff00aa', emissao: 0.1 },
     ],
-    predio_3: [ // concreto claro: janelas escuras, sem neon
-        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#8a8c92', brilho: '#ffffff', emissao: 0.02 },
-        { geometria: 'caixa', base: 0.22, topo: 0.27, largura: 1.02, cor: '#2a2e36' },
-        { geometria: 'caixa', base: 0.47, topo: 0.52, largura: 1.02, cor: '#2a2e36' },
-        { geometria: 'caixa', base: 0.72, topo: 0.77, largura: 1.02, cor: '#2a2e36' },
+    predio_3: [ // concreto claro: janelas escuras, quase nenhuma acesa
+        { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#8a8c92', brilho: '#ffffff', emissao: 0.02, variacao: 0.06,
+            janelas: { vidro: '#2a2e36', luz: '#fff2cc', acesas: 0.08, forca: 0.8, porCasa: 3, largura: 0.6, altura: 0.45 } },
         { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.85, cor: '#6a6c72', brilho: '#00ccff', emissao: 0.1 },
     ],
     casa: [
-        { geometria: 'caixa', base: 0, topo: 0.62, largura: 1, cor: '#cdbb9a', brilho: '#ffcc88', emissao: 0.03 },
-        { geometria: 'piramide', base: 0.62, topo: 1, largura: 1, cor: '#8a3b2c', brilho: '#ff00aa', emissao: 0.04 },
+        { geometria: 'caixa', base: 0, topo: 0.62, largura: 1, cor: '#cdbb9a', brilho: '#ffcc88', emissao: 0.03, variacao: 0.08 },
+        // telhados com as 3 cores do 2D (vermelho, azul, marrom), pela variante da casa
+        { geometria: 'piramide', base: 0.62, topo: 1, largura: 1, cor: '#8a3b2c', coresPorVariante: ['#963e30', '#4e688e', '#765a3c'], variacao: 0.06 },
     ],
     arvore: [
-        { geometria: 'cilindro', base: 0, topo: 0.4, largura: 0.18, cor: TRONCO },
-        { geometria: 'esfera', base: 0.3, topo: 1, largura: 0.95, cor: '#2f6b35', brilho: '#00ff88', emissao: 0.03 },
+        { geometria: 'cilindro', base: 0, topo: 0.4, largura: 0.18, cor: TRONCO, variacao: 0.1 },
+        { geometria: 'icosaedro', base: 0.3, topo: 1, largura: 0.95, cor: '#2f6b35', brilho: '#00ff88', emissao: 0.03, variacao: 0.16 },
     ],
     pinheiro: [
         { geometria: 'cilindro', base: 0, topo: 0.22, largura: 0.16, cor: TRONCO },
-        { geometria: 'cone', base: 0.15, topo: 1, largura: 0.85, cor: '#1f4d2b', brilho: '#00ff88', emissao: 0.03 },
+        { geometria: 'cone', base: 0.15, topo: 1, largura: 0.85, cor: '#1f4d2b', brilho: '#00ff88', emissao: 0.03, variacao: 0.14 },
     ],
     pinheiro_neve: [
         { geometria: 'cilindro', base: 0, topo: 0.22, largura: 0.16, cor: TRONCO },
-        { geometria: 'cone', base: 0.15, topo: 1, largura: 0.85, cor: '#c9d6dc', brilho: '#00ccff', emissao: 0.04 },
+        { geometria: 'cone', base: 0.15, topo: 1, largura: 0.85, cor: '#c9d6dc', brilho: '#00ccff', emissao: 0.04, variacao: 0.06 },
     ],
-    cacto: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.32, cor: '#3d7a3a', brilho: '#00ff88', emissao: 0.03 }],
+    cacto: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.32, cor: '#3d7a3a', brilho: '#00ff88', emissao: 0.03, variacao: 0.12 }],
     tronco: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.9, deitado: true, cor: TRONCO }],
     carro: [
-        { geometria: 'caixa', base: 0, topo: 0.55, largura: 0.8, cor: '#2a2f3a', brilho: '#ff00aa', emissao: 0.25 },
+        // as 5 cores de carro do 2D, pela variante
+        { geometria: 'caixa', base: 0, topo: 0.55, largura: 0.8, cor: '#2a2f3a', coresPorVariante: ['#bc302c', '#345caa', '#e2e2e6', '#28282e', '#e2b834'], brilho: '#ff00aa', emissao: 0.06 },
         { geometria: 'caixa', base: 0.55, topo: 1, largura: 0.5, cor: '#1a1e26', brilho: '#00ccff', emissao: 0.2 },
     ],
     poco: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.8, cor: '#7c7a74' }],
-    pedra: [{ geometria: 'dodecaedro', base: 0, topo: 1, largura: 0.95, cor: '#6f6c66' }],
-    estalagmite: [{ geometria: 'cone', base: 0, topo: 1, largura: 0.7, cor: '#6b5c50' }],
+    pedra: [{ geometria: 'dodecaedro', base: 0, topo: 1, largura: 0.95, cor: '#6f6c66', variacao: 0.14 }],
+    estalagmite: [{ geometria: 'cone', base: 0, topo: 1, largura: 0.7, cor: '#6b5c50', variacao: 0.12 }],
     cristal: [{ geometria: 'octaedro', base: 0, topo: 1, largura: 0.6, cor: '#3a2a5c', brilho: '#ff00ff', emissao: 0.9 }],
-    pico: [{ geometria: 'caixa', base: 0, topo: 1, largura: 1, cor: '#6e665a', brilho: '#00ffcc', emissao: 0.03 }],
+    // Montanhas: colunas de rocha em prisma (como basalto), cada uma num tom.
+    pico: [{ geometria: 'prisma', base: 0, topo: 1, largura: 1, cor: '#7d7264', variacao: 0.12 }],
     pico_neve: [
-        { geometria: 'caixa', base: 0, topo: 0.85, largura: 1, cor: '#7a7c80', brilho: '#00ccff', emissao: 0.03 },
-        { geometria: 'caixa', base: 0.85, topo: 1, largura: 1, cor: '#eef3f7', brilho: '#ffffff', emissao: 0.05 },
+        { geometria: 'prisma', base: 0, topo: 0.85, largura: 1, cor: '#76726e', variacao: 0.1 },
+        { geometria: 'prisma', base: 0.85, topo: 1, largura: 1, cor: '#eef3f7', brilho: '#ffffff', emissao: 0.05, variacao: 0.03 },
     ],
     // Marcas do Mestre (sem objeto desenhado): bloco pela classe.
     manual_leve: [{ geometria: 'caixa', base: 0, topo: 1, largura: 0.6, cor: '#3f6a45', brilho: '#00ff88', emissao: 0.06 }],
     manual_medio: [{ geometria: 'caixa', base: 0, topo: 1, largura: 0.92, cor: '#6b5a48', brilho: '#00ccff', emissao: 0.06 }],
     manual_duro: [{ geometria: 'caixa', base: 0, topo: 1, largura: 1, cor: '#4a4f5c', brilho: '#0088ff', emissao: 0.06 }],
-    escombros: [{ geometria: 'dodecaedro', base: 0, topo: 1, largura: 0.8, cor: '#5a4c40', brilho: '#ff00aa', emissao: 0.04 }],
+    escombros: [{ geometria: 'dodecaedro', base: 0, topo: 1, largura: 0.8, cor: '#5a4c40', brilho: '#ff00aa', emissao: 0.04, variacao: 0.15 }],
 };
 
 export function metrosPorCasa(cena) {
@@ -151,13 +148,13 @@ export function relevoDaCena(cena, mapSize) {
         if (!casa || !dentroDoMapa(casa.x, casa.y, mapSize)) return;
         const altura = metrosEmCasas(o.altura, escala);
         if (altura <= 0) return;
-        blocos.push({ ...casa, altura, metros: o.altura, tipo: tipoDoObstaculo(o), forma: formaDoObstaculo(o), nome: o.nome });
+        blocos.push({ ...casa, altura, metros: o.altura, tipo: tipoDoObstaculo(o), forma: formaDoObstaculo(o), variante: Number.isInteger(o.variante) && o.variante > 0 ? o.variante : 0, nome: o.nome });
     });
     Object.entries(cena.obstaculos || {}).forEach(([chave, m]) => {
         if (m?.t !== ESCOMBROS) return;
         const casa = lerChave(chave);
         if (!casa || !dentroDoMapa(casa.x, casa.y, mapSize)) return;
-        blocos.push({ ...casa, altura: ALTURA_ESCOMBROS, metros: 0, tipo: 'escombros', forma: 'escombros', nome: 'Escombros' });
+        blocos.push({ ...casa, altura: ALTURA_ESCOMBROS, metros: 0, tipo: 'escombros', forma: 'escombros', variante: 0, nome: 'Escombros' });
     });
     return blocos;
 }
@@ -185,6 +182,37 @@ export function encaixeDaParte(bloco, parte) {
 // Cores do material de uma parte, com os padrões (sem brilho) para quem não define.
 export function materialDaParte(parte) {
     return { cor: parte?.cor || COR_PECA_PADRAO, brilho: parte?.brilho || COR_SEM_BRILHO, emissao: Number(parte?.emissao) > 0 ? Number(parte.emissao) : 0 };
+}
+
+export const METROS_POR_ANDAR = 3;
+// Altura de um andar em casas (unidade do 3D): as janelas ficam do tamanho certo em qualquer escala.
+export function alturaDoAndar(escala) {
+    return metrosEmCasas(METROS_POR_ANDAR, escala);
+}
+
+// Número de 0 a 1 fixo para cada casa (e canal `k`): a mesma árvore tem sempre o mesmo tom, para todos os jogadores.
+export function ruidoDaCasa(x, y, k = 0) {
+    let h = (Math.imul(Math.trunc(x) | 0, 374761393) + Math.imul(Math.trunc(y) | 0, 668265263) + Math.imul(k | 0, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+const doisDigitos = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+function hexParaRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// A cor desta peça neste bloco ('#rrggbb'): a cor da variante (se houver) ou a da peça, com o tom variando por casa.
+export function corDaInstancia(parte, bloco) {
+    const lista = Array.isArray(parte?.coresPorVariante) && parte.coresPorVariante.length ? parte.coresPorVariante : null;
+    const v = Number.isInteger(bloco?.variante) && bloco.variante >= 0 ? bloco.variante : 0;
+    const base = hexParaRgb(lista ? lista[v % lista.length] : parte?.cor) || hexParaRgb(COR_PECA_PADRAO);
+    const amplitude = Math.min(0.5, Math.max(0, Number(parte?.variacao) || 0));
+    const fator = 1 + (ruidoDaCasa(bloco?.x, bloco?.y, 7) * 2 - 1) * amplitude;
+    return `#${doisDigitos(base[0] * fator)}${doisDigitos(base[1] * fator)}${doisDigitos(base[2] * fator)}`;
 }
 
 // Ponto do chão (eixos X e Z do 3D) -> casa { x, y }, ou null fora do tabuleiro.

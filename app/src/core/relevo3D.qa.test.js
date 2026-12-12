@@ -67,7 +67,7 @@ describe('relevoDaCena - caminho feliz', () => {
     });
     it('escombros', () => {
         const r = relevoDaCena({ obstaculos: { '2_2': { t: 'escombros' } } }, 30);
-        expect(r).toEqual([{ x: 2, y: 2, altura: ALTURA_ESCOMBROS, metros: 0, tipo: 'escombros', forma: 'escombros', nome: 'Escombros' }]);
+        expect(r).toEqual([{ x: 2, y: 2, altura: ALTURA_ESCOMBROS, metros: 0, tipo: 'escombros', forma: 'escombros', variante: 0, nome: 'Escombros' }]);
     });
     it('escombros com "antes" continua só escombros', () => {
         const r = relevoDaCena({ obstaculos: { '2_2': { t: 'escombros', antes: { t: 'duro', h: 20 } } } }, 30);

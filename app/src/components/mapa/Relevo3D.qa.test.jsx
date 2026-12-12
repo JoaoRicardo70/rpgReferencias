@@ -38,4 +38,24 @@ describe('Relevo3D', () => {
         expect(() => rerender(<Relevo3D blocos={[...a, { x: 1, y: 1, altura: 2, metros: 3, tipo: 'duro', forma: 'manual_duro', nome: 'b' }]} />)).not.toThrow();
         expect(() => rerender(<Relevo3D blocos={[]} />)).not.toThrow();
     });
+    it('renderiza com e sem escala, com predio, casa e pico', () => {
+        const blocos = [
+            { x: 0, y: 0, altura: 4, metros: 6, tipo: 'duro', forma: 'predio_0', variante: 0, nome: 'p' },
+            { x: 1, y: 0, altura: 4, metros: 6, tipo: 'duro', forma: 'predio_2', variante: 2, nome: 'p' },
+            { x: 2, y: 0, altura: 2, metros: 3, tipo: 'duro', forma: 'casa', variante: 1, nome: 'c' },
+            { x: 3, y: 0, altura: 8, metros: 12, tipo: 'montanha', forma: 'pico_neve', variante: 0, nome: 'm' },
+            { x: 4, y: 0, altura: 3, metros: 4, tipo: 'leve', forma: 'arvore', variante: 0, nome: 'a' },
+            { x: 5, y: 0, altura: 1, metros: 2, tipo: 'duro', forma: 'carro', variante: 4, nome: 'k' },
+        ];
+        [undefined, 1.5, 3, 0, NaN].forEach((escala) => {
+            expect(() => { const r = montar({ blocos, escala }); r.unmount(); }).not.toThrow();
+        });
+        const { container } = montar({ blocos, escala: 3 });
+        expect(container.querySelectorAll('instancedmesh').length).toBeGreaterThan(8);
+    });
+    it('rerender trocando escala não quebra', () => {
+        const blocos = [{ x: 0, y: 0, altura: 4, metros: 6, tipo: 'duro', forma: 'predio_1', variante: 1, nome: 'p' }];
+        const { rerender } = montar({ blocos, escala: 1.5 });
+        expect(() => rerender(<Relevo3D blocos={blocos} escala={3} />)).not.toThrow();
+    });
 });

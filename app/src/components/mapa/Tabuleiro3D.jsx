@@ -180,7 +180,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 )}
             </mesh>
 
-            <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} />
+            <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} escala={escala} />
 
             <Grid
                 args={[mapSize, mapSize]}

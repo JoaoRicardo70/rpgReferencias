@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    BoxGeometry, ConeGeometry, SphereGeometry, CylinderGeometry, OctahedronGeometry, DodecahedronGeometry,
+    BoxGeometry, ConeGeometry, SphereGeometry, CylinderGeometry, OctahedronGeometry, DodecahedronGeometry, IcosahedronGeometry,
 } from 'three';
 import {
     FORMAS_RELEVO, MODELOS_PREDIO, formaDoObstaculo, agruparPorForma, encaixeDaParte, materialDaParte, relevoDaCena,
@@ -9,7 +9,7 @@ import {
 import { obstaculosDaCena, obstaculosAutomaticos, calcularArremesso } from './obstaculos';
 import { descreverCenario } from './cenariosGerados';
 
-const GEOMETRIAS = ['caixa', 'cone', 'piramide', 'esfera', 'cilindro', 'octaedro', 'dodecaedro'];
+const GEOMETRIAS = ['caixa', 'cone', 'piramide', 'esfera', 'cilindro', 'prisma', 'octaedro', 'dodecaedro', 'icosaedro'];
 const FORMAS = Object.keys(FORMAS_RELEVO);
 const ALTURAS = [0.15, 1, 8, 21.3];
 
@@ -57,7 +57,15 @@ describe('geometrias unitárias do Relevo3D têm altura exata 1 (y de -0.5 a 0.5
         g.scale(1, 1 / (g.boundingBox.max.y - g.boundingBox.min.y), 1);
         return g;
     })();
+    const icosa = (() => {
+        const g = new IcosahedronGeometry(0.5, 1);
+        g.computeBoundingBox();
+        g.scale(1, 1 / (g.boundingBox.max.y - g.boundingBox.min.y), 1);
+        return g;
+    })();
     const geos = {
+        prisma: new CylinderGeometry(0.5, 0.5, 1, 6),
+        icosaedro: icosa,
         caixa: new BoxGeometry(1, 1, 1),
         cone: new ConeGeometry(0.5, 1, 12),
         piramide: new ConeGeometry(Math.SQRT1_2, 1, 4),

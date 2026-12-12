@@ -1,53 +1,141 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { Object3D, DodecahedronGeometry } from 'three';
-import { FORMAS_RELEVO, agruparPorForma, encaixeDaParte, materialDaParte } from '../../core/relevo3D';
+import { Object3D, Color, DodecahedronGeometry, IcosahedronGeometry } from 'three';
+import { FORMAS_RELEVO, agruparPorForma, encaixeDaParte, materialDaParte, corDaInstancia, alturaDoAndar } from '../../core/relevo3D';
 
-// Objeto auxiliar só para montar as matrizes das peças (não entra na cena).
+// Objetos auxiliares só para montar matrizes e cores das peças (não entram na cena).
 const auxiliar = new Object3D();
+const corAuxiliar = new Color();
 const DEITADO = Math.PI / 2;
 const GIRO_PIRAMIDE = Math.PI / 4; // as 4 faces do cone alinhadas com as paredes da casa
 const RAIO_PIRAMIDE = Math.SQRT1_2; // a ponta das faces chega nos cantos de uma casa de largura 1
+const RAIO_PRISMA = 0.5; // colunas de rocha de 6 lados que não invadem a casa vizinha (sem faces sobrepostas piscando)
+const BRANCO = '#ffffff'; // com cor por instância, o material fica branco e a instância dá o tom
 
-// O dodecaedro do three não tem vértice no eixo Y: com raio 0.5 ele só chega a ±0.467. Esticado para ter altura exata 1,
-// o topo da rocha/escombros fica exatamente na altura da regra (como todas as outras formas). Uma só, compartilhada.
-const DODECAEDRO = (() => {
-    const g = new DodecahedronGeometry(0.5);
+// Dodecaedro e icosaedro do three não têm vértice no eixo Y (não chegam a ±0.5). Esticados para altura exata 1, o topo
+// da peça fica exatamente na altura da regra, como todas as outras formas. Uma de cada, compartilhada.
+function comAlturaUm(g) {
     g.computeBoundingBox();
     const alto = g.boundingBox.max.y - g.boundingBox.min.y;
     if (alto > 0) g.scale(1, 1 / alto, 1);
     g.computeBoundingBox();
     return g;
-})();
+}
+const DODECAEDRO = comAlturaUm(new DodecahedronGeometry(0.5));
+const ICOSAEDRO = comAlturaUm(new IcosahedronGeometry(0.5, 1));
 
-// Geometrias de tamanho 1 (largura e altura), centradas, para a escala de cada peça dar o tamanho certo.
+// Geometrias de altura 1, centradas, para a escala de cada peça dar o tamanho certo.
 function Geometria({ tipo }) {
     switch (tipo) {
         case 'cone': return <coneGeometry args={[0.5, 1, 12]} />;
         case 'piramide': return <coneGeometry args={[RAIO_PIRAMIDE, 1, 4]} />;
         case 'esfera': return <sphereGeometry args={[0.5, 12, 10]} />;
         case 'cilindro': return <cylinderGeometry args={[0.5, 0.5, 1, 12]} />;
+        case 'prisma': return <cylinderGeometry args={[RAIO_PRISMA, RAIO_PRISMA, 1, 6]} />;
         case 'octaedro': return <octahedronGeometry args={[0.5]} />;
         case 'dodecaedro': return <primitive object={DODECAEDRO} attach="geometry" dispose={null} />;
+        case 'icosaedro': return <primitive object={ICOSAEDRO} attach="geometry" dispose={null} />;
         default: return <boxGeometry args={[1, 1, 1]} />;
     }
 }
 
+// 🏢 Janelas na fachada, desenhadas no próprio material (sem textura de imagem): uma grade por andar em cada parede,
+// com parte das janelas acesas. A posição vem do mundo, então prédios de qualquer altura e largura têm janelas do mesmo
+// tamanho, alinhadas entre as casas vizinhas do mesmo prédio. O teto fica liso.
+const VERTICE_JANELAS = `
+varying vec3 vJanelaPos;
+varying vec3 vJanelaNormal;
+`;
+const FRAGMENTO_JANELAS = `
+varying vec3 vJanelaPos;
+varying vec3 vJanelaNormal;
+uniform vec3 uJanelaVidro;
+uniform vec3 uJanelaLuz;
+uniform float uJanelaAcesas;
+uniform float uJanelaForca;
+uniform float uJanelaPorCasa;
+uniform float uJanelaLargura;
+uniform float uJanelaAltura;
+uniform float uJanelaAndar;
+float janelaSorteio(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+`;
+const APLICAR_JANELAS = `
+if (abs(vJanelaNormal.y) < 0.5) {
+    bool lateralX = abs(vJanelaNormal.x) > 0.5;
+    float u = lateralX ? vJanelaPos.z : vJanelaPos.x;
+    float coluna = u * uJanelaPorCasa;
+    float andar = vJanelaPos.y / max(uJanelaAndar, 0.001);
+    float fu = fract(coluna);
+    float fv = fract(andar);
+    float meiaL = uJanelaLargura * 0.5;
+    float meiaA = uJanelaAltura * 0.5;
+    float naJanela = step(0.5 - meiaL, fu) * step(fu, 0.5 + meiaL) * step(0.5 - meiaA, fv) * step(fv, 0.5 + meiaA);
+    float lado = lateralX ? sign(vJanelaNormal.x) * 3.0 : sign(vJanelaNormal.z) * 7.0;
+    float acesa = step(1.0 - uJanelaAcesas, janelaSorteio(vec2(floor(coluna) + lado * 101.0, floor(andar) + lado)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, uJanelaVidro, naJanela);
+    totalEmissiveRadiance += naJanela * acesa * uJanelaLuz * uJanelaForca;
+}
+`;
+
+function useMaterialComJanelas(janelas, escala) {
+    const uniforms = useMemo(() => ({
+        uJanelaVidro: { value: new Color() },
+        uJanelaLuz: { value: new Color() },
+        uJanelaAcesas: { value: 0 },
+        uJanelaForca: { value: 0 },
+        uJanelaPorCasa: { value: 3 },
+        uJanelaLargura: { value: 0.6 },
+        uJanelaAltura: { value: 0.5 },
+        uJanelaAndar: { value: 2 },
+    }), []);
+    useLayoutEffect(() => {
+        if (!janelas) return;
+        uniforms.uJanelaVidro.value.set(janelas.vidro);
+        uniforms.uJanelaLuz.value.set(janelas.luz);
+        uniforms.uJanelaAcesas.value = janelas.acesas;
+        uniforms.uJanelaForca.value = janelas.forca;
+        uniforms.uJanelaPorCasa.value = janelas.porCasa;
+        uniforms.uJanelaLargura.value = janelas.largura;
+        uniforms.uJanelaAltura.value = janelas.altura;
+        uniforms.uJanelaAndar.value = alturaDoAndar(escala);
+    }, [uniforms, janelas, escala]);
+
+    const aoCompilar = useCallback((shader) => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.vertexShader = VERTICE_JANELAS + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+    vJanelaPos = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+#else
+    vJanelaPos = (modelMatrix * vec4(position, 1.0)).xyz;
+#endif
+    vJanelaNormal = normal;`);
+        shader.fragmentShader = FRAGMENTO_JANELAS + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+${APLICAR_JANELAS}`);
+    }, [uniforms]);
+    return janelas ? aoCompilar : undefined;
+}
+
+const chaveDoPrograma = () => 'relevo-janelas';
+const chaveSemJanelas = () => 'relevo-liso';
+const SEM_ALTERACAO = () => {}; // material comum: o shader do three fica como está
+
 // Uma peça (ex.: o telhado das casas) de todos os blocos dessa forma num único desenho (instancedMesh).
-function PecasDaParte({ parte, blocos, aoClicarCasa }) {
+function PecasDaParte({ parte, blocos, aoClicarCasa, escala }) {
     const malha = useRef(null);
 
     useLayoutEffect(() => {
         const m = malha.current;
         if (!m || typeof m.setMatrixAt !== 'function') return;
         blocos.forEach((b, i) => {
-            const { posicao, escala, deitado } = encaixeDaParte(b, parte);
+            const { posicao, escala: tamanho, deitado } = encaixeDaParte(b, parte);
             auxiliar.position.set(posicao[0], posicao[1], posicao[2]);
             auxiliar.rotation.set(0, parte.geometria === 'piramide' ? GIRO_PIRAMIDE : 0, deitado ? DEITADO : 0);
-            auxiliar.scale.set(escala[0], escala[1], escala[2]);
+            auxiliar.scale.set(tamanho[0], tamanho[1], tamanho[2]);
             auxiliar.updateMatrix();
             m.setMatrixAt(i, auxiliar.matrix);
+            if (typeof m.setColorAt === 'function') m.setColorAt(i, corAuxiliar.set(corDaInstancia(parte, b)));
         });
         m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
         // Sem isso o clique (raycast) continua usando o tamanho antigo das peças.
         if (typeof m.computeBoundingSphere === 'function') m.computeBoundingSphere();
     }, [blocos, parte]);
@@ -60,21 +148,31 @@ function PecasDaParte({ parte, blocos, aoClicarCasa }) {
     }, [blocos, aoClicarCasa]);
 
     const material = materialDaParte(parte);
+    const aoCompilar = useMaterialComJanelas(parte.janelas, escala);
     return (
         <instancedMesh ref={malha} args={[undefined, undefined, blocos.length]} castShadow receiveShadow onClick={clicar}>
             <Geometria tipo={parte.geometria} />
-            <meshStandardMaterial color={material.cor} emissive={material.brilho} emissiveIntensity={material.emissao} roughness={0.85} flatShading />
+            <meshStandardMaterial
+                color={BRANCO}
+                emissive={material.brilho}
+                emissiveIntensity={material.emissao}
+                roughness={parte.janelas ? 0.6 : 0.85}
+                metalness={parte.janelas ? 0.15 : 0}
+                flatShading
+                onBeforeCompile={aoCompilar || SEM_ALTERACAO}
+                customProgramCacheKey={aoCompilar ? chaveDoPrograma : chaveSemJanelas}
+            />
         </instancedMesh>
     );
 }
 
-export default function Relevo3D({ blocos, aoClicarCasa }) {
+export default function Relevo3D({ blocos, aoClicarCasa, escala }) {
     const grupos = useMemo(() => agruparPorForma(blocos), [blocos]);
     return (
         <group>
             {Object.entries(grupos).map(([forma, lista]) => FORMAS_RELEVO[forma].map((parte, i) => (
                 // A quantidade de peças é fixa no instancedMesh: mudou, monta outro.
-                <PecasDaParte key={`${forma}-${i}-${lista.length}`} parte={parte} blocos={lista} aoClicarCasa={aoClicarCasa} />
+                <PecasDaParte key={`${forma}-${i}-${lista.length}`} parte={parte} blocos={lista} aoClicarCasa={aoClicarCasa} escala={escala} />
             )))}
         </group>
     );
