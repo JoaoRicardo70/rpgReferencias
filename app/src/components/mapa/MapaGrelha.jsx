@@ -164,7 +164,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
             {avisoCego}
             {barraConfirmacao}
             <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
+                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
             </div>
             </>
         );

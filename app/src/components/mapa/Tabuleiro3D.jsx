@@ -1,10 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid, Html, Sky } from '@react-three/drei';
-import { TextureLoader as THREE_TextureLoader } from 'three';
+import { TextureLoader as THREE_TextureLoader, SRGBColorSpace } from 'three';
+import Relevo3D from './Relevo3D';
+import { relevoDaCena, metrosPorCasa, metrosEmCasas, casaDoPonto, COR_ARREDORES, COR_CHAO_SEM_IMAGEM } from '../../core/relevo3D';
 
-// 🔥 AGORA ELE RECEBE O "mapUrl" DIRETAMENTE DO PAINEL DO MESTRE
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false }) {
+// 🏔️ O relevo é o MESMO do mapa 2D: as alturas das casas que as regras usam (obstáculos do cenário + marcas do Mestre),
+// na escala da cena. A casa (x, y) ocupa [x, x+1] × [y, y+1] no chão; a imagem da cena cobre exatamente as casas, como no 2D.
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
 
@@ -20,36 +23,38 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         setStatusMundo('carregando');
         const loader = new THREE_TextureLoader();
         // Permite carregar imagens do Discord/Imgur sem bloqueios de segurança (CORS)
-        loader.setCrossOrigin('anonymous'); 
-        
+        loader.setCrossOrigin('anonymous');
+
         loader.load(
             mapUrl,
             (texture) => {
                 if (cancelado) return;
                 texture.anisotropy = 16;
+                texture.colorSpace = SRGBColorSpace; // cores iguais às do 2D (sem ficar "lavado")
                 setMapTexture(texture);
                 setStatusMundo('pronto');
             },
             undefined,
-            (erro) => {
+            () => {
                 if (cancelado) return;
                 console.warn("Imagem não encontrada ou link inválido. A usar o chão padrão.");
                 setMapTexture(null);
-                setStatusMundo('pronto'); 
+                setStatusMundo('pronto');
             }
         );
         return () => { cancelado = true; };
     }, [mapUrl]);
 
-    const displacementScale = mapTexture ? 2.5 : 0; 
+    const escala = metrosPorCasa(cena);
+    const centro = mapSize / 2;
+    // 🕶️ Cego não percebe o relevo (no 2D ele também não vê o cenário nem os escombros).
+    const relevo = useMemo(() => (escuro ? [] : relevoDaCena(cena, mapSize)), [cena, mapSize, escuro]);
 
-    function handleChaoClick(e) {
+    const handleChaoClick = useCallback((e) => {
         e.stopPropagation();
-        const point = e.point;
-        const gridX = Math.round(point.x);
-        const gridY = Math.round(point.z); 
-        moverJogador(gridX, gridY);
-    };
+        const casa = casaDoPonto(e.point.x, e.point.z, mapSize);
+        if (casa) moverJogador(casa.x, casa.y);
+    }, [mapSize, moverJogador]);
 
     if (statusMundo === 'carregando') {
         return (
@@ -62,50 +67,52 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     }
 
     return (
-        <Canvas camera={{ position: [0, 15, 20], fov: 50 }}>
+        <Canvas camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 2000 }}>
             {/* 🕶️ Personagem Cego: sem céu, quase sem luz. */}
             {escuro && <color attach="background" args={['#000000']} />}
-            <fog attach="fog" args={[escuro ? '#000000' : '#1a1a24', 30, 100]} />
+            <fog attach="fog" args={[escuro ? '#000000' : '#1a1a24', mapSize * 1.5, mapSize * 4]} />
             {!escuro && <Sky distance={450000} sunPosition={[0, -0.5, 0]} inclination={0} azimuth={0.25} />}
-            <ambientLight intensity={escuro ? 0.25 : 0.5} />
-            <directionalLight position={[10, 20, 10]} intensity={escuro ? 0.3 : 1.5} castShadow />
-            <OrbitControls makeDefault maxPolarAngle={Math.PI / 2 - 0.02} />
+            <ambientLight intensity={escuro ? 0.25 : 0.55} />
+            <directionalLight position={[centro + 10, 30, centro + 5]} intensity={escuro ? 0.3 : 1.4} />
+            <OrbitControls makeDefault target={[centro, 0, centro]} maxPolarAngle={Math.PI / 2 - 0.02} />
 
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.2, 0]} receiveShadow onClick={handleChaoClick}>
-                <planeGeometry args={[1000, 1000, 128, 128]} />
+            {/* Arredores: só um chão escuro em volta do tabuleiro. */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, -0.05, centro]}>
+                <planeGeometry args={[mapSize * 20, mapSize * 20]} />
+                <meshStandardMaterial color={COR_ARREDORES} roughness={0.9} />
+            </mesh>
+
+            {/* O tabuleiro: a imagem da cena cobre exatamente as casas. */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} onClick={handleChaoClick}>
+                <planeGeometry args={[mapSize, mapSize]} />
                 {mapTexture ? (
-                    <meshStandardMaterial 
-                        map={mapTexture} 
-                        displacementMap={mapTexture} 
-                        displacementScale={displacementScale} 
-                        roughness={0.8}
-                    />
+                    <meshStandardMaterial map={mapTexture} roughness={0.8} />
                 ) : (
-                    <meshStandardMaterial color="#0b0c10" roughness={0.8} />
+                    <meshStandardMaterial color={COR_CHAO_SEM_IMAGEM} roughness={0.8} />
                 )}
             </mesh>
 
-            <Grid 
-                args={[mapSize, mapSize]} 
-                position={[0, displacementScale - 0.1, 0]} 
-                cellSize={1} 
-                cellThickness={1} 
-                cellColor="#00ffcc" 
-                sectionSize={5} 
-                sectionThickness={1.5} 
-                sectionColor="#0088ff" 
-                fadeDistance={50} 
+            <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} />
+
+            <Grid
+                args={[mapSize, mapSize]}
+                position={[centro, 0.01, centro]}
+                cellSize={1}
+                cellThickness={1}
+                cellColor="#00ffcc"
+                sectionSize={5}
+                sectionThickness={1.5}
+                sectionColor="#0088ff"
+                fadeDistance={mapSize * 3}
             />
 
-            {tokens.map((tk, i) => {
-                const posX = tk.x;
-                const posY = tk.z || 0; 
-                const posZ = tk.y;      
-                const adjustedAltitude = displacementScale + 0.5 + posY; 
+            {tokens.map((tk) => {
+                // Altitude em metros (a mesma do 2D) convertida para casas, para ficar na proporção do relevo.
+                const altura = 0.5 + metrosEmCasas(tk.z, escala);
 
                 return (
                     <mesh
-                        key={i} position={[posX, adjustedAltitude, posZ]} castShadow
+                        key={tk.nome} position={[tk.x + 0.5, altura, tk.y + 0.5]}
                         onClick={(e) => { if (inspecionarToken) { e.stopPropagation(); inspecionarToken(tk.nome); } }}
                     >
                         <cylinderGeometry args={[0.4, 0.4, 1, 32]} />
