@@ -145,10 +145,11 @@ export function relevoNaLinha(a, b, alturas, raio = RAIO_DO_TOKEN) {
 
 // Pontos [x, alt, z] de um voo de `a` até `b`: sobe até a altitude de cruzeiro antes do primeiro obstáculo, atravessa por
 // cima de tudo e desce depois do último até a altitude de chegada. Sem obstáculo, só uma barriguinha suave.
-export function pontosDeVoo(a, b, a0, a1, alturas) {
+// `semEnfeite`: passos encadeados (teclado) não ganham a barriguinha, senão cada casa viraria um pulinho no ar.
+export function pontosDeVoo(a, b, a0, a1, alturas, { semEnfeite = false } = {}) {
     const distancia = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const { maior, primeiro, ultimo } = relevoNaLinha(a, b, alturas);
-    const enfeite = Math.min(2, distancia * 0.08);
+    const enfeite = semEnfeite ? 0 : Math.min(2, distancia * 0.08);
     const cruzeiro = Math.min(ALTURA_MAXIMA_DE_VOO, Math.max(a0, a1, maior > 0 ? maior + FOLGA_DE_VOO : 0) + enfeite);
     if (distancia < 1e-6) return [[a[0], a0, a[1]], [b[0], a1, b[1]]];
     const dir = [(b[0] - a[0]) / distancia, (b[1] - a[1]) / distancia];
@@ -163,7 +164,16 @@ export function pontosDeVoo(a, b, a0, a1, alturas) {
 // Monta o trajeto de um personagem. `de`/`para` = { x, y, alt } com x, y em casas (inteiros na chegada; a partida pode
 // ser fracionária, se ele estava no meio de outro trajeto) e alt em casas acima do chão. Devolve null quando não há o que
 // animar (mesmo lugar) ou quando é longe demais (aparece direto).
-export function montarTrajeto(de, para, { alturas = new Map(), mapSize = 0 } = {}) {
+// `ritmo` (segundos por casa, de ritmoDoEncadeamento): o passo emenda no anterior (teclado segurado). Aí o trajeto curto
+// anda em velocidade constante nesse ritmo, sem acelerar/frear a cada casa e, no ar, sem a barriguinha.
+export function montarTrajeto(de, para, { alturas = new Map(), mapSize = 0, ritmo = null } = {}) {
+    const curto = !!de && !!para && Math.hypot(Number(para.x) - Number(de.x), Number(para.y) - Number(de.y)) <= CAMINHO_CURTO_PARA_ENCADEAR;
+    const trajeto = montarTrajetoBase(de, para, { alturas, mapSize, encadeado: Number(ritmo) > 0 && curto });
+    if (!trajeto || !(Number(ritmo) > 0) || trajeto.comprimento > CAMINHO_CURTO_PARA_ENCADEAR) return trajeto;
+    return { ...trajeto, encadeado: true, duracao: limitar(trajeto.comprimento * Number(ritmo), DURACAO_MINIMA_ENCADEADA, DURACAO_MAXIMA) };
+}
+
+function montarTrajetoBase(de, para, { alturas, mapSize, encadeado }) {
     if (!de || !para) return null;
     const ax = Number(de.x); const ay = Number(de.y); const bx = Number(para.x); const by = Number(para.y);
     const a0 = Math.max(0, Number(de.alt) || 0); const a1 = Math.max(0, Number(para.alt) || 0);
@@ -174,7 +184,7 @@ export function montarTrajeto(de, para, { alturas = new Map(), mapSize = 0 } = {
     const voando = a0 > 0.01 || a1 > 0.01;
 
     if (voando) {
-        const pontos = pontosDeVoo([ax + 0.5, ay + 0.5], [bx + 0.5, by + 0.5], a0, a1, alturas);
+        const pontos = pontosDeVoo([ax + 0.5, ay + 0.5], [bx + 0.5, by + 0.5], a0, a1, alturas, { semEnfeite: encadeado });
         const comprimento = comprimento3D(pontos);
         return { voando: true, pontos, comprimento, duracao: duracaoDoTrajeto(comprimento, true) };
     }
@@ -200,10 +210,34 @@ export function montarTrajeto(de, para, { alturas = new Map(), mapSize = 0 } = {
 
 const suavizar = (t) => t * t * (3 - 2 * t);
 const saidaRapida = (t) => 1 - Math.pow(1 - t, 2.2); // arremesso: sai disparado e perde velocidade
-// Que fração do comprimento já foi percorrida no instante t (0..1): acelera e freia a pé/voando; no arremesso sai disparado.
+// Que fração do comprimento já foi percorrida no instante t (0..1): acelera e freia a pé/voando; no arremesso sai disparado;
+// encadeado (teclado segurado) vai em velocidade constante, para os passos emendarem sem tranco.
 export function progressoNoTrajeto(trajeto, tBruto) {
     const t = limitar(Number(tBruto) || 0, 0, 1);
-    return trajeto?.arremesso ? saidaRapida(t) : suavizar(t);
+    if (trajeto?.arremesso) return saidaRapida(t);
+    return trajeto?.encadeado ? t : suavizar(t);
+}
+
+export const JANELA_DE_ENCADEAMENTO = 0.2; // segundos: um passo que chega até isso depois de parar ainda emenda (NPC: 0,5 s por passo)
+export const RITMO_MINIMO = 0.12; // segundos por casa
+export const RITMO_MAXIMO = 0.6;
+export const CAMINHO_CURTO_PARA_ENCADEAR = 2.5; // casas: só passos curtos emendam (um clique longe anda normal)
+export const DURACAO_MINIMA_ENCADEADA = 0.12;
+
+// O ritmo (segundos por casa) do novo passo, se ele emenda no anterior; senão null. `emMovimento`: ainda andando o trajeto
+// anterior; `desdeQueParou`: segundos desde que o anterior terminou; `desdeOInicioAnterior`: segundos desde que o anterior
+// começou (o intervalo entre os passos, que vira a velocidade).
+export function ritmoDoEncadeamento({ emMovimento = false, desdeQueParou = Infinity, desdeOInicioAnterior = Infinity } = {}) {
+    const emenda = emMovimento || Number(desdeQueParou) <= JANELA_DE_ENCADEAMENTO;
+    if (!emenda || !Number.isFinite(Number(desdeOInicioAnterior))) return null;
+    return limitar(Number(desdeOInicioAnterior), RITMO_MINIMO, RITMO_MAXIMO);
+}
+
+// No ar, o standee se inclina para o lado em que está indo (como quem plana). `lateral` = casas/s para a direita da câmera.
+export const INCLINACAO_MAXIMA_NO_VOO = 0.3; // radianos
+export function inclinacaoDoVoo(lateral) {
+    const v = Number(lateral) || 0;
+    return -limitar(v * 0.08, -INCLINACAO_MAXIMA_NO_VOO, INCLINACAO_MAXIMA_NO_VOO);
 }
 
 // Onde o personagem está no instante t (0..1) do trajeto: [x, altura, z] em casas (x, z já no centro da casa). Anda com
@@ -231,12 +265,14 @@ export function posicaoNoTrajeto(trajeto, tBruto) {
 }
 
 // O pulinho de cada passo a pé no instante t (casas), para somar só no desenho: a posição (e a altitude) do personagem
-// não inclui o pulinho, senão um movimento interrompido no meio de um passo viraria voo.
+// não inclui o pulinho, senão um movimento interrompido no meio de um passo viraria voo. A fase vem do quanto FALTA
+// andar: um passo novo que emenda (mais uma casa para a frente) continua o pulinho de onde estava, sem tranco.
 export function pulinhoNoTrajeto(trajeto, tBruto) {
     if (!trajeto || trajeto.voando || !trajeto.pontos?.length) return 0;
     const t = limitar(Number(tBruto) || 0, 0, 1);
     if (t >= 1) return 0;
-    return ALTURA_DO_PASSO * Math.abs(Math.sin(suavizar(t) * trajeto.comprimento * Math.PI));
+    const falta = (1 - progressoNoTrajeto(trajeto, t)) * trajeto.comprimento;
+    return ALTURA_DO_PASSO * Math.abs(Math.sin(falta * Math.PI));
 }
 
 export const TEMPO_PARA_FLUTUAR = 0.8; // segundos: depois de parar no ar, o sobe-e-desce cresce aos poucos (sem tranco)

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { AdditiveBlending, CatmullRomCurve3, DoubleSide, TubeGeometry, Vector3 } from 'three';
-import { montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, progressoNoTrajeto, flutuacao, faseDoNome } from '../../core/movimento3D';
+import { montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, progressoNoTrajeto, flutuacao, faseDoNome, ritmoDoEncadeamento, inclinacaoDoVoo, CAMINHO_CURTO_PARA_ENCADEAR } from '../../core/movimento3D';
 import { trajetoDoArremesso } from '../../core/arremesso3D';
 import { foiArraste } from '../../core/camera3D';
 import {
@@ -17,6 +17,8 @@ const SEGMENTOS_DO_RASTRO = 64;
 const LADOS_DO_RASTRO = 6;
 const SUMIR_RASTRO = 0.8; // segundos para o rastro do arremesso sumir depois que ele para
 const INCLINACAO_NO_ARREMESSO = 1.1; // radianos: a placa tomba no meio do voo e se endireita ao parar
+const RAPIDEZ_DA_INCLINACAO = 6; // quão rápido a inclinação do voo acompanha a curva
+const ALTURA_PARA_PLANAR = 0.3; // casas: acima disso ele está no ar (inclina nas curvas)
 
 // 🏃🪧 Um personagem no 3D: um standee (placa em pé com a imagem da ficha, sobre uma base na cor do jogador) que vira
 // de frente para a câmera. Sem imagem, ou se ela não carregar, a placa mostra a inicial; vulto é uma placa cinza com "?".
@@ -47,6 +49,10 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
     const [rastro, setRastro] = useState(null); // geometria do rastro do arremesso (some sozinho)
     const malhaRastro = useRef(null);
     const fimDoRastro = useRef(null);
+    const fimDoUltimoTrajeto = useRef(-Infinity); // quando o último trajeto terminou andando (para emendar o próximo)
+    const ultimoEraCurto = useRef(false); // só um passo curto (teclado) emenda: um clique longo antes não dita o ritmo
+    const anterior = useRef(null); // posição desenhada no quadro anterior (velocidade para inclinar no voo)
+    const inclinacao = useRef(0);
 
     // Mudou a posição nas regras: monta o caminho a partir de onde ele está desenhado (mesmo no meio de outro caminho).
     // Se é um arremesso, o caminho é o voo reto; o efeito pode chegar antes ou depois da posição (cada um vem por um lado).
@@ -58,7 +64,14 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
         const [cx, ca, cz] = atual.current;
         const voo = idArremesso ? trajetoDoArremesso(atual.current, { x: tk.x, y: tk.y, alt: altitude }, efeito.current?.impacto) : null;
         if (mesmaPosicao && idArremesso && !voo) return;
-        const novo = voo || montarTrajeto({ x: cx - 0.5, y: cz - 0.5, alt: ca }, { x: tk.x, y: tk.y, alt: altitude }, relevo.current);
+        // Teclado segurado: o passo novo chega com o anterior ainda em curso (ou acabado de terminar) e emenda nele, em
+        // velocidade constante no ritmo em que os passos estão chegando.
+        const ritmo = voo || !ultimoEraCurto.current ? null : ritmoDoEncadeamento({
+            emMovimento: !!trajeto.current && !trajeto.current.arremesso,
+            desdeQueParou: relogio.current - fimDoUltimoTrajeto.current,
+            desdeOInicioAnterior: relogio.current - inicio.current,
+        });
+        const novo = voo || montarTrajeto({ x: cx - 0.5, y: cz - 0.5, alt: ca }, { x: tk.x, y: tk.y, alt: altitude }, { ...relevo.current, ritmo });
         if (voo) {
             fimDoRastro.current = null;
             const tubo = new TubeGeometry(new CatmullRomCurve3(voo.pontos.map(p => new Vector3(p[0], p[1] + ALTURA_PLACA / 2, p[2]))), SEGMENTOS_DO_RASTRO, 0.05, LADOS_DO_RASTRO, false);
@@ -66,6 +79,7 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
             setRastro(tubo);
         }
         if (novo) {
+            ultimoEraCurto.current = !novo.arremesso && novo.comprimento <= CAMINHO_CURTO_PARA_ENCADEAR;
             trajeto.current = novo;
             inicio.current = relogio.current;
         } else {
@@ -103,6 +117,7 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
             }
             if (t >= 1) {
                 if (caminho.arremesso) fimDoRastro.current = relogio.current;
+                else fimDoUltimoTrajeto.current = relogio.current;
                 trajeto.current = null;
                 paradoDesde.current = relogio.current;
             }
@@ -123,9 +138,20 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
             if (salvo) { salvo[0] = x; salvo[1] = altura; salvo[2] = z; } else mapa.set(tk.nome, [x, altura, z]);
         }
         const cam = estado?.camera?.position;
+        // 🪂 No ar, inclina para o lado da curva (velocidade para a direita/esquerda de quem olha); no chão, reto.
+        let alvoDaInclinacao = 0;
+        const pulou = anterior.current && Math.hypot(x - anterior.current[0], z - anterior.current[1]) > 1; // apareceu direto em outro lugar
+        if (cam && anterior.current && !pulou && delta > 0 && altura > ALTURA_PARA_PLANAR && !caminho?.arremesso) {
+            const fx = x - cam.x; const fz = z - cam.z;
+            const d = Math.hypot(fx, fz) || 1;
+            const lateral = ((x - anterior.current[0]) * (-fz / d) + (z - anterior.current[1]) * (fx / d)) / delta;
+            alvoDaInclinacao = inclinacaoDoVoo(lateral);
+        }
+        inclinacao.current += (alvoDaInclinacao - inclinacao.current) * (1 - Math.exp(-RAPIDEZ_DA_INCLINACAO * Math.min(delta, PASSO_MAXIMO)));
+        if (anterior.current) { anterior.current[0] = x; anterior.current[1] = z; } else anterior.current = [x, z];
         if (placa.current && cam) {
             placa.current.rotation.y = anguloParaCamera(x, z, cam.x, cam.z);
-            placa.current.rotation.z = tombo;
+            placa.current.rotation.z = tombo + inclinacao.current;
         }
         if (sombra.current) {
             sombra.current.visible = !escondido && altura > 0.05;

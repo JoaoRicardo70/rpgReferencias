@@ -88,3 +88,13 @@ describe('TokenAnimado3D', () => {
         expect(() => unmount()).not.toThrow();
     });
 });
+
+describe('TokenAnimado3D: passos encadeados (teclado segurado)', () => {
+    it('vários rerenders seguidos (passo a passo, no chão e no ar) e desmontagem não quebram', () => {
+        const tk = { nome: 'Alice', x: 2, y: 3, z: 4, cor: '#0f0' };
+        const { rerender, unmount, el } = montar(tk);
+        for (let i = 1; i <= 8; i++) expect(() => rerender(el({ ...tk, x: 2 + i }))).not.toThrow();
+        for (let i = 1; i <= 4; i++) expect(() => rerender(el({ ...tk, x: 10, y: 3 + i, z: 0 }))).not.toThrow();
+        expect(() => unmount()).not.toThrow();
+    });
+});
