@@ -9,8 +9,10 @@ import { aplicarDanoRapidoNaMesa } from './danoRapidoMesa';
 import { fatorDaFicha } from './vidaCombate';
 import { gravarNoCenario, removerEmpurrao } from './empurrao';
 import { aplicarDestruicao, calcularArremesso, obstaculosDaCena, chaveCasa } from '../core/obstaculos';
-import { motivoDoArremesso, forcaDoArremesso, resolverTesteDeArremesso, trajetoriaAutomatica, limitarImpacto, podeDescreverTentativa } from '../core/arremessoAutomatico';
+import { motivoDoArremesso, forcaDoArremesso, resolverTesteDeArremesso, trajetoriaAutomatica, limitarImpacto, podeDescreverTentativa, IMPACTO_TETO } from '../core/arremessoAutomatico';
 import { ehNpc } from '../core/tipoPersonagem';
+import { agarrePor, destinoDoAgarrao, casasDoAgarrao, forcaDoAgarrao } from '../core/agarrao';
+import { soltar, reagarrar } from './agarrao';
 import { posicaoDaFicha } from '../core/empurrao';
 import { camposPosicaoNaCena, getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
@@ -77,6 +79,13 @@ export function arremessarNaMesa({ nome, ficha, resultado, pct, cenaId, auto = f
     const oculto = !!cenario.tokensOcultos?.includes(nome) || cenaId !== (cenario.ativa || 'default');
 
     moverToken(nome, cenaId, destino);
+    // ✊ Quem sai voando deixa de estar agarrado, seja quem for que arremessou (o Reverter devolve o agarre).
+    const saiuDoLugar = !de || de.x !== destino.x || de.y !== destino.y || de.z !== destino.z;
+    // Exceção: puxado para o lado de quem o segura (uma corrente que puxa e agarra), o agarre continua.
+    const agarrador = (ficha.condicoes || []).find(c => c?.id === 'agarrado')?.fonte;
+    const posAgarrador = agarrador ? posicaoDaFicha(fichaDe(agarrador), cenaId) : null;
+    const ficaComEle = detalhes.motivo !== 'agarrao' && !impacto && !!posAgarrador && Math.max(Math.abs(posAgarrador.x - destino.x), Math.abs(posAgarrador.y - destino.y)) <= 1;
+    const solto = (saiuDoLugar || impacto) && !ficaComEle ? soltar(nome) : null; // contra o chão ele não sai do lugar, mas bate
     // 💣 O que foi atravessado vira escombros na cena, para todos.
     const obstaculosAntes = cenario.lista?.[cenaId]?.obstaculos || {};
     const quebradas = destruidas.map(({ x, y }) => ({ x, y, antes: copiar(obstaculosAntes[chaveCasa(x, y)]) ?? null }));
@@ -130,7 +139,7 @@ export function arremessarNaMesa({ nome, ficha, resultado, pct, cenaId, auto = f
     }
 
     registrar({
-        cenaId, nome, auto, ...detalhes, de, destino, quebradas,
+        cenaId, nome, auto, ...detalhes, ...(solto ? { solto } : {}), de, destino, quebradas,
         estruturas: atravessou.map(a => a.nome),
         impacto: impacto ? impacto.nome : null,
         dano,
@@ -149,6 +158,7 @@ export function reverterArremesso(id) {
     const ficha = fichaDe(nome);
     if (!ficha) return false;
     if (de) moverToken(nome, cenaId, de);
+    if (entrada.solto) reagarrar(nome, entrada.solto);
     if (quebradas.length > 0) {
         gravarObstaculos(cenaId, (marcas) => {
             const novo = { ...(marcas || {}) };
@@ -193,7 +203,8 @@ export function reverterArremesso(id) {
 // `decisao` = o que o Mestre resolveu: 'recusar' (segue as regras) | 'vantagem' | 'facil' | 'sucesso'.
 export function processarPedido(pedido, { decisao = null } = {}) {
     const st = useStore.getState();
-    const { id, atacante, alvo, casas, cenaId, fonte } = pedido;
+    const { id, atacante, alvo, cenaId, fonte, agarrao = false } = pedido;
+    let casas = pedido.casas;
     const fichaAlvo = fichaDe(alvo);
     const para = posicaoDaFicha(fichaAlvo, cenaId);
     if (!para || temImunidadeTotal(fichaAlvo)) { removerEmpurrao(id); return null; }
@@ -201,16 +212,23 @@ export function processarPedido(pedido, { decisao = null } = {}) {
     const fichaAtacante = fichaDe(atacante);
     const de = posicaoDaFicha(fichaAtacante, cenaId);
     const puxa = !!pedido.tec?.puxa;
-    const destino = trajetoriaAutomatica(de, para, casas, cena?.escala, puxa);
+    const vantagem = Number(pedido.vantagem) || 0;
+    // Arremesso do agarrado: só vale se o agarre continua; a distância sai da Força e a direção é a escolhida.
+    if (agarrao) {
+        if (!agarrePor(fichaAlvo, atacante)) { removerEmpurrao(id); return null; }
+        casas = casasDoAgarrao({ fichaAtacante, fichaAlvo, vantagem });
+    }
+    const destino = agarrao
+        ? destinoDoAgarrao({ posAtacante: de, posAlvo: para, direcao: pedido.direcao, casas, escala: cena?.escala })
+        : trajetoriaAutomatica(de, para, casas, cena?.escala, puxa);
     // Puxão em quem já está ao lado: não há o que fazer.
     if (!destino && puxa && de) { removerEmpurrao(id); return null; }
     // Sem direção (atacante fora do Mapa ou na mesma casa): o Mestre escolhe no Mapa.
     if (!destino) { gravarNoCenario({ [`empurroes/${id}/manual`]: true }); return null; }
 
-    const vantagem = Number(pedido.vantagem) || 0;
     const pctVida = Number(pedido.pct) || 0;
-    const motivo = motivoDoArremesso({ empurrao: pedido.empurra ? casas : 0, pctVida, vantagem, dano: 1 });
-    const dados = { fichaAtacante, fichaAlvo, vantagem, tecnica: pedido.tec, deTecnica: !!pedido.empurra };
+    const motivo = agarrao ? 'agarrao' : motivoDoArremesso({ empurrao: pedido.empurra ? casas : 0, pctVida, vantagem, dano: 1 });
+    const dados = { fichaAtacante, fichaAlvo, vantagem, tecnica: pedido.tec, deTecnica: !!pedido.empurra, nomeAtacante: atacante };
     if (decisao === null && alvo !== st.meuNome && !ehNpc(fichaAlvo)) {
         if (pedido.tentativa) return null; // ainda esperando o jogador ou o Mestre
         if (podeDescreverTentativa(dados, { sempre: st.cenario?.tentativaSempre === true })) {
@@ -225,9 +243,11 @@ export function processarPedido(pedido, { decisao = null } = {}) {
     } else {
         const resultado = calcularArremesso({
             de: para, para: destino, obstaculos: obstaculosDaCena(cena), escala: cena?.escala,
-            quebrar: true, forca: forcaDoArremesso({ pctVida, vantagem }),
+            quebrar: true, forca: agarrao ? forcaDoAgarrao({ casas, vantagem }) : forcaDoArremesso({ pctVida, vantagem }),
         });
-        arremessarNaMesa({ nome: alvo, ficha: fichaAlvo, resultado, pct: limitarImpacto(resultado.pctTotal, pctVida), cenaId, auto: true, detalhes });
+        // Agarrão não vem de um golpe que já machucou: o impacto é todo o dano (só com o teto).
+        const pct = agarrao ? Math.min(IMPACTO_TETO, resultado.pctTotal) : limitarImpacto(resultado.pctTotal, pctVida);
+        arremessarNaMesa({ nome: alvo, ficha: fichaAlvo, resultado, pct, cenaId, auto: true, detalhes });
     }
     removerEmpurrao(id);
     return teste;

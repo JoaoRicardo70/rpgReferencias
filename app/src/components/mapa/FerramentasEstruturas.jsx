@@ -7,6 +7,8 @@ import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
 import { removerEmpurrao, gravarNoCenario } from '../../services/empurrao';
 import { lerRegistro, reverterArremesso } from '../../services/arremesso';
+import { agarrar, soltar, avisarAgarrao } from '../../services/agarrao';
+import { listarAgarroes, destinoDoAgarrao } from '../../core/agarrao';
 import { arremessoAutomaticoLigado, trajetoriaAutomatica } from '../../core/arremessoAutomatico';
 import { VALIDADE_PEDIDO_MS } from './useArremessoAutomatico';
 import { listarPedidos, destinoDoEmpurrao } from '../../core/empurrao';
@@ -50,7 +52,7 @@ function useArremesso(ctx, ferramenta) {
 export function useEstruturasNaGrade() {
     const { ctx, ferramenta, mudar } = useFerramenta();
     const { de, obstaculos, resultado } = useArremesso(ctx, ferramenta);
-    if (!ferramenta || ferramenta.tipo === 'registro') return null;
+    if (!ferramenta || ferramenta.tipo === 'registro' || ferramenta.tipo === 'agarrao') return null;
     const rota = new Set((resultado?.casas || []).map(([x, y]) => chaveCasa(x, y)));
     const quebradas = new Set((resultado?.destruidas || []).map(({ x, y }) => chaveCasa(x, y)));
     const pintar = (x, y) => {
@@ -114,6 +116,7 @@ export function BotoesEstruturas() {
             <button type="button" className={`btn-neon estrutura-botao${ferramenta?.tipo === 'arremesso' ? ' ativo' : ''}`} onClick={abrirArremesso}>💥 Arremessar</button>
             <button type="button" className={`btn-neon estrutura-botao${ligado ? ' ativo' : ''}`} aria-pressed={ligado} title="Ligado: golpes fortes, Empurrões e Poder muito superior arremessam sozinhos. Desligado: só os Empurrões, e você confirma." onClick={() => alternarAutomatico(ligado, useStore.getState().cenario)}>💨 Automático: {ligado ? 'ligado' : 'desligado'}</button>
             <button type="button" className={`btn-neon estrutura-botao${ferramenta?.tipo === 'registro' ? ' ativo' : ''}`} onClick={() => definir(ferramenta?.tipo === 'registro' ? null : { tipo: 'registro', cenaId: ctx.cenaRenderId })}>📜 Arremessos</button>
+            <button type="button" className={`btn-neon estrutura-botao${ferramenta?.tipo === 'agarrao' ? ' ativo' : ''}`} onClick={() => definir(ferramenta?.tipo === 'agarrao' ? null : { tipo: 'agarrao', cenaId: ctx.cenaRenderId })}>✊ Agarrão</button>
         </div>
     );
 }
@@ -185,7 +188,9 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
     const pct = ferramenta.pct ?? resultado?.pctTotal ?? 0;
     const confirmar = () => {
         if (!resultado) return;
-        ctx.arremessarPersonagem(ferramenta.nome, resultado, machuca ? pct : 0);
+        const pedido = ferramenta.pedidoId ? useStore.getState().cenario?.empurroes?.[ferramenta.pedidoId] : null;
+        if (pedido?.agarrao && pedido.alvo === ferramenta.nome) ctx.arremessarPersonagem(ferramenta.nome, resultado, machuca ? pct : 0, { atacante: pedido.atacante, fonte: 'Agarrão', motivo: 'agarrao' });
+        else ctx.arremessarPersonagem(ferramenta.nome, resultado, machuca ? pct : 0);
         // Veio de um empurrão: o pedido foi atendido.
         if (ferramenta.pedidoId) removerEmpurrao(ferramenta.pedidoId);
         definir(null);
@@ -239,9 +244,10 @@ function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
         const alvo = posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
         if (!alvo) return;
         const atacante = posicaoNaCena(ctx.jogadores?.[p.atacante], ctx.cenaRenderId);
-        const destino = p.tec?.puxa ? trajetoriaAutomatica(atacante, alvo, p.casas, ctx.cenaAtual?.escala, true) : destinoDoEmpurrao(atacante, alvo, p.casas);
+        const destino = p.agarrao ? destinoDoAgarrao({ posAtacante: atacante, posAlvo: alvo, direcao: p.direcao, casas: p.casas, escala: ctx.cenaAtual?.escala })
+            : p.tec?.puxa ? trajetoriaAutomatica(atacante, alvo, p.casas, ctx.cenaAtual?.escala, true) : destinoDoEmpurrao(atacante, alvo, p.casas);
         const casa = destino ? { x: destino.x, y: destino.y } : null;
-        definir?.({ tipo: 'arremesso', cenaId: ctx.cenaRenderId, nome: p.alvo, casa, z: p.tec?.puxa && destino ? destino.z : alvo.z, pct: null, pedidoId: p.id });
+        definir?.({ tipo: 'arremesso', cenaId: ctx.cenaRenderId, nome: p.alvo, casa, z: (p.tec?.puxa || p.agarrao) && destino ? destino.z : alvo.z, pct: null, pedidoId: p.id });
     };
     return (
         <div className="estrutura-pedidos" role="region" aria-label="Empurrões esperando">
@@ -249,7 +255,7 @@ function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
                 const noMapa = !!posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
                 return (
                     <div key={p.id} className={`estrutura-pedido${ferramenta?.pedidoId === p.id ? ' ativo' : ''}`}>
-                        <span>👊 <strong>{p.atacante}</strong> {p.tec?.puxa ? 'puxa' : 'empurra'} <strong>{p.alvo}</strong> {p.casas} casa(s) · {p.fonte}{noMapa ? '' : ' (saiu do Mapa)'}</span>
+                        <span>👊 <strong>{p.atacante}</strong> {p.agarrao ? 'arremessa (agarrão)' : p.tec?.puxa ? 'puxa' : 'empurra'} <strong>{p.alvo}</strong> {p.casas} casa(s) · {p.fonte}{noMapa ? '' : ' (saiu do Mapa)'}</span>
                         <button type="button" className="btn-neon estrutura-botao" onClick={() => montar(p)} disabled={!noMapa || ctx.modo3D}>💥 Ver arremesso</button>
                         <button type="button" className="btn-neon btn-red estrutura-botao" aria-label={`Ignorar o empurrão em ${p.alvo}`} onClick={() => { removerEmpurrao(p.id); if (ferramenta?.pedidoId === p.id) definir?.(null); }}>Ignorar</button>
                     </div>
@@ -269,7 +275,7 @@ function alternarAutomatico(ligado, cenario) {
 }
 
 const AJUDAS = { vantagem: 'vantagem', facil: 'muito facilitado', sucesso: 'sucesso', recusar: 'recusada' };
-const MOTIVOS = { empurra: 'golpe que empurra', golpe: 'golpe forte', poder: 'Poder muito superior' };
+const MOTIVOS = { agarrao: 'agarrão', empurra: 'golpe que empurra', golpe: 'golpe forte', poder: 'Poder muito superior' };
 const linhaDoDado = (d) => `d20 ${d.dado} + ${d.mod} = ${d.total}`;
 
 function descreverTeste(teste) {
@@ -353,6 +359,36 @@ export function useAnimacaoArremesso(cenaId) {
     };
 }
 
+// ✊ O Mestre registra quem segura quem (os golpes que aplicam Agarrado já registram sozinhos).
+function PainelAgarrao({ ctx, definir }) {
+    const [quem, setQuem] = useState('');
+    const [alvo, setAlvo] = useState('');
+    const nomes = Object.keys(ctx.jogadores || {}).filter(n => posicaoNaCena(ctx.jogadores[n], ctx.cenaRenderId)).sort();
+    const opcoes = nomes.map(n => <option key={n} value={n}>{n}</option>);
+    const pares = listarAgarroes(ctx.jogadores);
+    const criar = () => {
+        if (agarrar(quem, alvo)) { avisarAgarrao(`✊ ${quem} agarrou ${alvo}.`, [quem, alvo], ctx.cenaRenderId); setAlvo(''); }
+    };
+    return (
+        <div className="estrutura-painel" role="region" aria-label="Agarrão">
+            <label className="estrutura-campo">✊ Quem agarra
+                <select className="input-neon" aria-label="Quem agarra" value={quem} onChange={e => setQuem(e.target.value)}><option value="">Escolha…</option>{opcoes}</select>
+            </label>
+            <label className="estrutura-campo">Quem é agarrado
+                <select className="input-neon" aria-label="Quem é agarrado" value={alvo} onChange={e => setAlvo(e.target.value)}><option value="">Escolha…</option>{opcoes}</select>
+            </label>
+            <button type="button" className="btn-neon btn-green estrutura-botao" onClick={criar} disabled={!quem || !alvo || quem === alvo}>Agarrar</button>
+            {pares.map(p => (
+                <span key={p.alvo} className="estrutura-campo">
+                    {p.agarrador} → {p.alvo}
+                    <button type="button" className="btn-neon btn-red estrutura-botao" aria-label={`Soltar ${p.alvo}`} onClick={() => soltar(p.alvo)}>Soltar</button>
+                </span>
+            ))}
+            <button type="button" className="btn-neon btn-red estrutura-botao" onClick={() => definir(null)}>Fechar</button>
+        </div>
+    );
+}
+
 export function PainelEstruturas() {
     const { ctx, ferramenta, definir, mudar } = useFerramenta();
     const bruta = useStore(s => s.ferramentaMapa);
@@ -366,6 +402,7 @@ export function PainelEstruturas() {
             {ferramenta?.tipo === 'obstaculos' && <PainelObstaculos {...props} />}
             {ferramenta?.tipo === 'arremesso' && <PainelArremesso {...props} />}
             {ferramenta?.tipo === 'registro' && <PainelRegistro {...props} />}
+            {ferramenta?.tipo === 'agarrao' && <PainelAgarrao {...props} />}
         </>
     );
 }

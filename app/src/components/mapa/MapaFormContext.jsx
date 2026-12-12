@@ -1229,10 +1229,10 @@ export function MapaFormProvider({ children }) {
     }, [isMestre, meuNome, updateFicha, minhaFicha]);
 
     // 💥 Arremesso manual: leva o token, quebra o que foi atravessado e aplica o Dano de impacto (services/arremesso.js).
-    const arremessarPersonagem = useCallback((nome, resultado, pct) => {
+    const arremessarPersonagem = useCallback((nome, resultado, pct, detalhes) => {
         if (!isMestre) return false;
         const ficha = nome === meuNome ? minhaFicha : jogadores[nome];
-        return arremessarNaMesa({ nome, ficha, resultado, pct, cenaId: cenaRenderId });
+        return arremessarNaMesa({ nome, ficha, resultado, pct, cenaId: cenaRenderId, detalhes });
     }, [isMestre, meuNome, minhaFicha, jogadores, cenaRenderId]);
 
     // ⚔️ INICIAR O COMBATE da cena que está na tela (só Mestre/Co-Mestre). Precisa de ≥ 1 na ordem de iniciativa. Rodada 1; dispara o gatilho

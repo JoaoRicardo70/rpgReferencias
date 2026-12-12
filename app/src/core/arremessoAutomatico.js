@@ -10,6 +10,7 @@ import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { modificadorDezena } from './utils.js';
 import { getNivelDominio } from './dominios.js';
 import { assassinOcultando } from './classesMecanicas.js';
+import { agarrePor, DIFICULDADE_AGARRADO, STACKS_AGARRE_FIRME } from './agarrao.js';
 import { ROTULO_ATRIBUTO } from './estadosGolpe.js';
 import { stacksDe } from './condicoes.js';
 import { ALTURA_MAXIMA } from './obstaculos.js';
@@ -105,7 +106,8 @@ export function motivoDeNaoPerceber(fichaAtacante, fichaAlvo) {
     return '';
 }
 
-function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTecnica = false }) {
+function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTecnica = false, nomeAtacante = '' }) {
+    const agarre = nomeAtacante ? agarrePor(fichaAlvo, nomeAtacante) : 0; // agarrado por quem arremessa
     const t = normalizarTecnica(tecnica) || {};
     const desprevenido = motivoDeNaoPerceber(fichaAtacante, fichaAlvo);
     let automatico = null;
@@ -114,6 +116,8 @@ function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTe
     else if (stacksDe(fichaAlvo, 'inconsciente') > 0) { automatico = 'Inconsciente'; incapaz = true; }
     else if (t.req && !atendeRequisito(fichaAlvo, t.req)) automatico = `Sem ${descreverRequisito(t.req)} para resistir`;
     else if (vantagem >= 2) automatico = 'Poder muito superior';
+    else if (agarre >= STACKS_AGARRE_FIRME) automatico = 'Agarrado com firmeza';
+    else if (agarre > 0 && vantagem >= 1) automatico = 'Agarrado por alguém bem mais forte';
     else if (desprevenido && vantagem >= 1) automatico = `${desprevenido} e atacante bem mais forte`;
 
     const atributoAtq = t.atq || 'forca';
@@ -122,7 +126,7 @@ function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTe
     const atributoDef = t.def || (constituicao > forca ? 'constituicao' : 'forca');
     return {
         automatico, incapaz, desprevenido,
-        dificuldade: t.dif ?? (deTecnica ? DIFICULDADE_DE_TECNICA : 0),
+        dificuldade: (t.dif ?? (deTecnica ? DIFICULDADE_DE_TECNICA : 0)) + (agarre > 0 ? DIFICULDADE_AGARRADO : 0),
         atributoAtq, atributoDef,
         modAtacante: modDe(fichaAtacante, atributoAtq), modAlvo: modDe(fichaAlvo, atributoDef),
     };
