@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { vooNaMesmaCasa } from '../../core/altitudeNoMapa';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { salvarFichaSilencioso, enviarParaFeed, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
 import { imagemParaCenario } from '../../services/imagemFicha';
@@ -382,10 +383,7 @@ export function MapaFormProvider({ children }) {
     const isPresenteNaTaverna = tavernaAtivos.includes(meuNome);
 
     // Atualiza a altitude baseada na cena atual!
-    useEffect(() => {
-        const pos = fichaSegura.posicoes ? fichaSegura.posicoes[cenaRenderId] : fichaSegura.posicao;
-        setAltitudeInput(pos?.z || 0);
-    }, [fichaSegura, cenaRenderId]);
+    // (O campo Z volta para a altura salva de quem se move: ver o efeito logo depois de posNaCena, mais abaixo.)
 
     const toggleModoRP = useCallback(() => {
         const novoCenario = JSON.parse(JSON.stringify(cenario || {}));
@@ -739,9 +737,11 @@ export function MapaFormProvider({ children }) {
             .filter(tk => tk.pos && tk.pos.x !== undefined && (isMestre || !(cenario?.tokensOcultos || []).includes(tk.nome)))
             .map(tk => {
                 const vulto = naoDistingue && tk.nome !== meuNome;
-                return { nome: tk.nome, x: tk.pos.x || 0, y: tk.pos.y || 0, z: vulto ? 0 : (tk.pos.z || 0), cor: vulto ? '#444444' : corDoJogador(tk.nome), ...(vulto ? { vulto: true } : {}) };
+                // 🪧 img: a mesma imagem do token do 2D (Forma ativa, ficha de origem...), para o standee do 3D. Vulto não tem.
+                const img = vulto ? '' : (getAvatarInfo(tk.ficha)?.img || '');
+                return { nome: tk.nome, x: tk.pos.x || 0, y: tk.pos.y || 0, z: vulto ? 0 : (tk.pos.z || 0), cor: vulto ? '#444444' : corDoJogador(tk.nome), ...(img ? { img } : {}), ...(vulto ? { vulto: true } : {}) };
             });
-    }, [jogadoresPercebidos, cenaRenderId, corDoJogador, naoDistingue, meuNome, isMestre, cenario?.tokensOcultos]);
+    }, [jogadoresPercebidos, cenaRenderId, corDoJogador, naoDistingue, meuNome, isMestre, cenario?.tokensOcultos, getAvatarInfo]);
 
     const ordemIniciativa = useMemo(() => {
         const lista = [];
@@ -1002,6 +1002,23 @@ export function MapaFormProvider({ children }) {
     const fichaMovimento = atorAtivo ? atorAtivo.ficha : minhaFicha;
     const posNaCena = fichaMovimento?.posicoes?.[cenaRenderId] || ((fichaMovimento?.posicao && (fichaMovimento.posicao.cenaId || 'default') === cenaRenderId) ? fichaMovimento.posicao : null);
     const estouNoMapa = !!(posNaCena && posNaCena.x !== undefined);
+    // O campo Z volta para a altura salva de quem se move (eu, ou o NPC em que o Mestre atua) só quando ELA, a cena ou quem
+    // se move mudam: antes dependia da ficha inteira, e qualquer mudança na ficha (vida, iniciativa, a própria sincronização)
+    // apagava o Z que o jogador tinha acabado de digitar, e ele se movia a 0 m.
+    const altitudeSalva = posNaCena?.z || 0;
+    useEffect(() => {
+        setAltitudeInput(altitudeSalva);
+    }, [altitudeSalva, cenaRenderId, nomeMovimento]);
+    // 🕊️ Subir/descer sem sair da casa: o campo Z pede outra altura e o botão "Voar aqui" pede a confirmação na própria casa
+    // (no 3D o próprio token cobre a casa, e clicar nele abre o resumo em vez de mover).
+    // Memorizado pelos números (posNaCena é um objeto novo a cada leitura da ficha): senão o contexto inteiro mudaria a cada render.
+    const vooAqui = useMemo(
+        () => vooNaMesmaCasa(posNaCena, altitudeInput),
+        [posNaCena?.x, posNaCena?.y, posNaCena?.z, altitudeInput] // eslint-disable-line react-hooks/exhaustive-deps
+    );
+    const voarAqui = useCallback(() => {
+        if (vooAqui) setMovimentoPendente({ x: vooAqui.x, y: vooAqui.y });
+    }, [vooAqui]);
     const removerTokenDoMapa = useCallback((nome) => {
         if (!nome) return;
         const ehMeu = nome === meuNome;
@@ -1771,7 +1788,7 @@ export function MapaFormProvider({ children }) {
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         rolarAcertoRapido, tokenMap, tokens3D, jogadorDaVez, infoDaVez, fmt, deletarZona, toggleActionDot,
         inspecao, inspecionar, limparInspecao, modoJogador,
-        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento
+        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento, vooAqui, voarAqui
     }), [
         minhaFicha, meuNome, personagens, feedCombate, isMestre, souCriador, alvoSelecionado, cenario, abaAtiva,
         fichaSegura, modo3D, tamanhoCelula, iniciativaInput, altitudeInput,
@@ -1787,7 +1804,7 @@ export function MapaFormProvider({ children }) {
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         inspecao, inspecionar, limparInspecao, modoJogador,
-        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento
+        movimentoPendente, pedirMovimento, confirmarMovimento, cancelarMovimento, removerTokenDoMapa, estouNoMapa, nomeMovimento, vooAqui, voarAqui
     ]);
 
     return (

@@ -4303,3 +4303,9 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .tentativa-botoes .btn-neon { width: auto; flex: 1 1 130px; min-height: 0; margin: 0; padding: 7px 10px; font-size: 0.82em; }
 .map-cell.arr-destino { outline: 2px dashed #00ffcc; outline-offset: -2px; }
 .map-cell.arr-impacto { outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 10px 3px #ff3030; z-index: 5; }
+
+/* 🕊️ Botão "Voar aqui" ao lado do campo Z do Mapa (subir/descer sem sair da casa) */
+.mapa-voar-aqui { padding: 2px 10px; margin: 0; border-color: #00ccff; color: #00ccff; }
+
+/* 🪧 Nome do personagem no 3D: preso pela borda de baixo no topo do standee, para não tampar a imagem */
+.token3d-rotulo { transform: translate(-50%, calc(-100% - 4px)); background: rgba(0, 0, 0, 0.8); padding: 2px 6px; border-radius: 4px; border: 1px solid; color: #fff; font-size: 12px; font-weight: bold; text-shadow: 0 0 5px #000; white-space: nowrap; pointer-events: none; }

@@ -1,17 +1,25 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
+import { DoubleSide } from 'three';
 import { montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, flutuacao, faseDoNome } from '../../core/movimento3D';
+import {
+    LARGURA_PLACA, ALTURA_PLACA, ALTURA_BASE, RAIO_BASE, COR_SEM_TINGIR,
+    letraDoToken, imagemDoToken, anguloParaCamera, alturaDoRotulo,
+} from '../../core/standee3D';
+import { useTexturasDoStandee } from './texturaStandee';
 
-const MEIA_ALTURA = 0.5; // o token é um cilindro de altura 1: o centro fica meia casa acima de onde ele "pisa"
 const PASSO_MAXIMO = 0.1; // segundos: se a aba ficou parada, a animação não dá um salto gigante ao voltar
 const COR_SOMBRA = '#000000';
 
-// 🏃 Um personagem no 3D. A posição das regras (casa e altitude) chega pelas props; quando ela muda, o token não
+// 🏃🪧 Um personagem no 3D: um standee (placa em pé com a imagem da ficha, sobre uma base na cor do jogador) que vira
+// de frente para a câmera. Sem imagem, ou se ela não carregar, a placa mostra a inicial; vulto é uma placa cinza com "?".
+// A posição das regras (casa e altitude) chega pelas props; quando ela muda, o token não
 // teletransporta: anda até lá contornando obstáculos, ou voa num arco por cima deles (core/movimento3D.js). Parado no ar,
 // flutua de leve, com uma sombra no chão e uma linha mostrando a altura.
 export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClicar }) {
     const grupo = useRef(null);
+    const placa = useRef(null);
     const sombra = useRef(null);
     const linha = useRef(null);
     const atual = useRef([tk.x + 0.5, altitude, tk.y + 0.5]); // onde está desenhado agora: [x, altura, z] em casas
@@ -20,6 +28,7 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
     const relogio = useRef(0);
     const paradoDesde = useRef(0);
     const fase = faseDoNome(tk.nome);
+    const texturas = useTexturasDoStandee(imagemDoToken(tk), tk.cor, letraDoToken(tk));
     const relevo = useRef({ alturas, mapSize });
     relevo.current = { alturas, mapSize };
 
@@ -40,10 +49,10 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
     // Posição inicial (antes do primeiro quadro), sem passar `position` pelas props: senão cada mudança daria um salto.
     useLayoutEffect(() => {
         const g = grupo.current;
-        if (g?.position?.set) g.position.set(atual.current[0], atual.current[1] + MEIA_ALTURA, atual.current[2]);
+        if (g?.position?.set) g.position.set(atual.current[0], atual.current[1], atual.current[2]);
     }, []);
 
-    useFrame((_, delta) => {
+    useFrame((estado, delta) => {
         relogio.current += Math.min(delta, PASSO_MAXIMO);
         const caminho = trajeto.current;
         let pulinho = 0;
@@ -55,7 +64,9 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
         }
         const [x, alt, z] = atual.current;
         const altura = alt + pulinho + (trajeto.current ? 0 : flutuacao(alt, relogio.current - paradoDesde.current, fase));
-        if (grupo.current) grupo.current.position.set(x, altura + MEIA_ALTURA, z);
+        if (grupo.current) grupo.current.position.set(x, altura, z); // o grupo fica nos pés do standee
+        const cam = estado?.camera?.position;
+        if (placa.current && cam) placa.current.rotation.y = anguloParaCamera(x, z, cam.x, cam.z);
         if (sombra.current) {
             sombra.current.visible = altura > 0.05;
             sombra.current.position.set(x, 0.03, z);
@@ -78,17 +89,26 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
     return (
         <>
             <group ref={grupo}>
-                <mesh castShadow onClick={clicar}>
-                    <cylinderGeometry args={[0.4, 0.4, 1, 32]} />
-                    <meshStandardMaterial color={tk.cor} opacity={0.9} transparent />
+                {/* Base redonda na cor do jogador, com o retrato em cima (vista de cima, parece o token do 2D). */}
+                <mesh castShadow receiveShadow position={[0, ALTURA_BASE / 2, 0]} onClick={clicar}>
+                    <cylinderGeometry args={[RAIO_BASE, RAIO_BASE * 1.08, ALTURA_BASE, 32]} />
+                    <meshStandardMaterial color={tk.cor} emissive={tk.cor} emissiveIntensity={0.25} roughness={0.5} metalness={0.2} />
                 </mesh>
-                <Html position={[0, 1, 0]} center style={{ pointerEvents: 'none' }}>
-                    <div style={{
-                        background: 'rgba(0,0,0,0.8)', padding: '2px 6px', borderRadius: '4px',
-                        color: '#fff', fontSize: '12px', fontWeight: 'bold', border: `1px solid ${tk.cor}`,
-                        textShadow: '0 0 5px #000'
-                    }}>
-                        {tk.vulto ? '?' : `${tk.nome} ${tk.z > 0 ? `☁️ ${tk.z}m` : ''}`}
+                {/* A placa (e o retrato da base, para não ficar de cabeça para baixo): giram só em pé para ficar de frente para a câmera (no useFrame). */}
+                <group ref={placa}>
+                    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, ALTURA_BASE + 0.003, 0]}>
+                        <circleGeometry args={[RAIO_BASE * 0.86, 32]} />
+                        <meshBasicMaterial key={texturas?.retrato?.uuid || 'sem-retrato'} map={texturas?.retrato || null} color={texturas ? COR_SEM_TINGIR : tk.cor} toneMapped={false} />
+                    </mesh>
+                    <mesh castShadow position={[0, ALTURA_BASE + ALTURA_PLACA / 2, 0]} onClick={clicar}>
+                        <planeGeometry args={[LARGURA_PLACA, ALTURA_PLACA]} />
+                        <meshBasicMaterial key={texturas?.placa?.uuid || 'sem-placa'} map={texturas?.placa || null} color={texturas ? COR_SEM_TINGIR : tk.cor} alphaTest={0.5} side={DoubleSide} toneMapped={false} />
+                    </mesh>
+                </group>
+                {/* O nome fica preso pela borda de baixo no topo da placa (com a câmera inclinada, centrado ele tampava a imagem). */}
+                <Html position={[0, alturaDoRotulo(), 0]} style={{ pointerEvents: 'none' }}>
+                    <div className="token3d-rotulo" style={{ borderColor: tk.cor }}>
+                        {tk.vulto ? '?' : `${tk.nome}${tk.z > 0 ? ` ☁️ ${tk.z}m` : ''}`}
                     </div>
                 </Html>
             </group>

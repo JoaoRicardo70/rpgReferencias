@@ -15,6 +15,7 @@ import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
 
 // 🔥 NOVO: CONSUMINDO A VOZ GLOBAL DO APP 🔥
 import { VoiceContext } from '../../hooks/VoiceContext'; 
+import { altitudeDoCampo, textoDoBotaoDeVoo } from '../../core/altitudeNoMapa';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Mapa provider não encontrado</div>;
 
@@ -48,7 +49,8 @@ export function MapaControlesSuperiores() {
     const {
         modo3D, setModo3D, isMestre, souCriador,
         cenaVisualizadaId, cenaAtivaIdGlobal, cenaAtual,
-        altitudeInput, setAltitudeInput, cenario, ativarCena, estouNoMapa, removerTokenDoMapa, meuNome, nomeMovimento, alvoSelecionado, minhaFicha
+        altitudeInput, setAltitudeInput, cenario, ativarCena, estouNoMapa, removerTokenDoMapa, meuNome, nomeMovimento, alvoSelecionado, minhaFicha,
+        vooAqui, voarAqui
     } = ctx;
     // 👣 Movimento (informativo): bônus em quadrados, velocidade 0 e quadrados percorridos no turno (core/movimentoInfo.js). O Mapa não limita o deslocamento.
     const textoMovimento = textoDeMovimento(resumoDeMovimento(minhaFicha, meuNome));
@@ -82,8 +84,14 @@ export function MapaControlesSuperiores() {
 
             <div className="mapa-barra-grupo mapa-barra-fim">
                 <span style={{ color: '#00ccff', fontWeight: 'bold' }}>Z:</span>
-                <input className="input-neon" type="number" value={altitudeInput} onChange={e => setAltitudeInput(e.target.value)} style={{ width: 50, padding: 2, height: 24, borderColor: '#00ccff', color: '#fff', margin: 0 }} title="Altitude" />
+                <input className="input-neon" type="number" value={altitudeInput} onChange={e => setAltitudeInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && voarAqui) voarAqui(); }} style={{ width: 50, padding: 2, height: 24, borderColor: '#00ccff', color: '#fff', margin: 0 }} title="Altitude (metros): escolha a altura e clique numa casa, ou use o botão para subir/descer onde está" aria-label="Altitude em metros" />
                 <span style={{ color: '#888' }}>m</span>
+                {/* 🕊️ Subir/descer sem sair da casa (core/altitudeNoMapa.js): pede a mesma confirmação de qualquer movimento. */}
+                {vooAqui && voarAqui && (
+                    <button type="button" className="btn-neon mapa-voar-aqui" onClick={voarAqui} title={`${nomeMovimento || meuNome}: de ${vooAqui.de} m para ${vooAqui.para} m, na mesma casa`}>
+                        {textoDoBotaoDeVoo(vooAqui)}
+                    </button>
+                )}
             </div>
             {textoMovimento && <span className="mapa-movimento-info" title="Informativo: o Mapa não limita o seu deslocamento por isso.">{textoMovimento}</span>}
             {estouNoMapa ? (
@@ -122,7 +130,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         modo3D, tamanhoCelula, cenaAtual, cells, tokenMap,
         cenaRenderId, tokens3D, pedirMovimento, movimentoPendente, confirmarMovimento, cancelarMovimento, getAvatarInfo,
         meuNome, nomeMovimento, corDoJogador, overridesCompendio, cenario, isMestre, inspecionar, inspecao, alvoSelecionado,
-        cegueira = null, setTamanhoCelula
+        cegueira = null, setTamanhoCelula, altitudeInput
     } = ctx;
     // Onde está quem eu movo, para o botão "ir até o meu personagem".
     const casaDeQuemMovo = Object.entries(tokenMap || {}).find(([, lista]) => (lista || []).some(tk => tk.nome === (nomeMovimento || meuNome)));
@@ -151,7 +159,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
 
     const barraConfirmacao = movimentoPendente ? (
         <div className="movimento-pendente" role="alertdialog" aria-label="Confirmar movimento">
-            <span>📍 Mover <strong>{nomeMovimento || meuNome}</strong> para <strong>({movimentoPendente.x}, {movimentoPendente.y})</strong>?</span>
+            <span>📍 Mover <strong>{nomeMovimento || meuNome}</strong> para <strong>({movimentoPendente.x}, {movimentoPendente.y})</strong>{altitudeDoCampo(altitudeInput) !== 0 && <> a <strong>{altitudeDoCampo(altitudeInput)} m</strong> de altura</>}?</span>
             <button type="button" className="btn-neon btn-green movimento-pendente-btn" onClick={confirmarMovimento}>✅ Ir para lá</button>
             <button type="button" className="btn-neon btn-red movimento-pendente-btn" onClick={cancelarMovimento}>✖ Ficar</button>
         </div>

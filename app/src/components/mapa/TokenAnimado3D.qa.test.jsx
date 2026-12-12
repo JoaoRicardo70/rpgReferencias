@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import TokenAnimado3D from './TokenAnimado3D';
 
@@ -45,5 +45,46 @@ describe('TokenAnimado3D', () => {
         const mesh = container.querySelector('mesh');
         mesh.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         expect(aoClicar.mock.calls.length).toBeLessThanOrEqual(1);
+    });
+    it('rotulo usa a classe token3d-rotulo com a cor do jogador na borda', () => {
+        const { container } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#00ff00' });
+        const rotulo = container.querySelector('.token3d-rotulo');
+        expect(rotulo).toBeTruthy();
+        expect(rotulo.textContent).toBe('Alice');
+        expect(rotulo.style.borderColor).toBeTruthy();
+    });
+    it('vulto: rotulo e exatamente "?" (nada do nome nem de altitude)', () => {
+        const { container } = montar({ nome: 'Bruno', x: 2, y: 3, z: 9, cor: '#444', vulto: true, img: 'https://x/a.png' });
+        expect(container.querySelector('.token3d-rotulo').textContent).toBe('?');
+    });
+    it('standee: base cilindrica e placa plana dentro de um grupo', () => {
+        const { container } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#0f0' });
+        expect(container.querySelector('mesh cylinderGeometry')).toBeTruthy();
+        expect(container.querySelector('mesh planeGeometry')).toBeTruthy();
+        expect(container.querySelector('mesh circleGeometry')).toBeTruthy();
+        expect(container.querySelector('group group')).toBeTruthy(); // placa dentro do grupo do standee
+    });
+    it('clicar na placa chama aoClicar com o nome, uma vez', () => {
+        const aoClicar = vi.fn();
+        const { container } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#0f0' }, { aoClicar });
+        fireEvent.click(container.querySelector('planeGeometry').parentElement);
+        expect(aoClicar).toHaveBeenCalledTimes(1);
+        expect(aoClicar).toHaveBeenCalledWith('Alice');
+    });
+    it('clicar na base chama aoClicar com o nome, uma vez', () => {
+        const aoClicar = vi.fn();
+        const { container } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#0f0' }, { aoClicar });
+        fireEvent.click(container.querySelector('cylinderGeometry').parentElement);
+        expect(aoClicar).toHaveBeenCalledTimes(1);
+        expect(aoClicar).toHaveBeenCalledWith('Alice');
+    });
+    it('clique sem aoClicar nao lanca', () => {
+        const { container } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#0f0' });
+        expect(() => fireEvent.click(container.querySelector('planeGeometry').parentElement)).not.toThrow();
+    });
+    it('token com img (jsdom sem canvas) monta sem erro e sem quebrar o rotulo', () => {
+        const { container, unmount } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#0f0', img: 'https://x/a.png' });
+        expect(container.textContent).toContain('Alice');
+        expect(() => unmount()).not.toThrow();
     });
 });
