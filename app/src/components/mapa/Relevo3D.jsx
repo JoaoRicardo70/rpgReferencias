@@ -61,7 +61,7 @@ function PecasDaParte({ parte, blocos, aoClicarCasa }) {
 
     const material = materialDaParte(parte);
     return (
-        <instancedMesh ref={malha} args={[undefined, undefined, blocos.length]} onClick={clicar}>
+        <instancedMesh ref={malha} args={[undefined, undefined, blocos.length]} castShadow receiveShadow onClick={clicar}>
             <Geometria tipo={parte.geometria} />
             <meshStandardMaterial color={material.cor} emissive={material.brilho} emissiveIntensity={material.emissao} roughness={0.85} flatShading />
         </instancedMesh>

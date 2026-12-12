@@ -4,7 +4,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import Tabuleiro3D from './Tabuleiro3D';
 
 vi.mock('@react-three/fiber', () => ({ Canvas: ({ children }) => <div>{children}</div>, useFrame: () => {}, useThree: () => ({}) }));
-vi.mock('@react-three/drei', () => ({ OrbitControls: () => null, Grid: () => null, Sky: () => <div data-testid="ceu" />, Html: ({ children }) => <div>{children}</div> }));
+vi.mock('@react-three/drei', () => ({ OrbitControls: () => null, Grid: () => null, Html: ({ children }) => <div>{children}</div> }));
+
+vi.mock('./CeuGradiente', () => ({ default: () => <div data-testid="ceu" /> }));
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const montar = (props) => {
