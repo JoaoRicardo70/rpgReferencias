@@ -7,6 +7,8 @@ import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
 import ControleDeCamera3D from './ControleDeCamera3D';
 import EfeitosArremesso3D from './EfeitosArremesso3D';
+import Desabamento3D from './Desabamento3D';
+import { DURACAO_DO_DESABAMENTO, crateraDoArremesso } from '../../core/desabamento3D';
 import MovimentoPorTeclado3D from './MovimentoPorTeclado3D';
 import { relevoDaCena, metrosPorCasa, metrosEmCasas, casaDoPonto, COR_ARREDORES, COR_CHAO_SEM_IMAGEM } from '../../core/relevo3D';
 import { ambienteDaCena, limitesDaCamera, limitarAlvo } from '../../core/arredores3D';
@@ -191,6 +193,34 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     }, [mapSize]);
     useEffect(() => () => granulado?.dispose(), [granulado]);
     const chao = texturaDoChao || mapTexture;
+    // 🏚️ Desabamentos: o último bloco visto em pé em cada casa (o relevo pode já ser escombro quando o efeito chega) e
+    // os desabamentos em andamento, cada um vivendo DURACAO_DO_DESABAMENTO (mais que os 2,5 s da animação do 2D).
+    const ultimosBlocos = useRef(new Map());
+    // Outra cena: os blocos da anterior não valem mais (mesmas casas, outras estruturas).
+    const identidadeDaCena = `${cena?.nome || ''}|${chaveDoFundoDaCena}|${mapSize}`;
+    useEffect(() => { ultimosBlocos.current = new Map(); }, [identidadeDaCena]);
+    useEffect(() => {
+        relevo.forEach((b) => { if (b.forma !== 'escombros') ultimosBlocos.current.set(`${b.x}_${b.y}`, b); });
+    }, [relevo]);
+    const estruturaDe = useCallback((x, y) => ultimosBlocos.current.get(`${x}_${y}`) || null, []);
+    const [desabamentos, setDesabamentos] = useState([]);
+    const timersDosDesabamentos = useRef(new Set());
+    const idDoArremesso = arremesso?.id || '';
+    useEffect(() => {
+        if (!idDoArremesso || escuro) return;
+        const temQuebra = Array.isArray(arremesso?.quebradas) && arremesso.quebradas.length > 0;
+        if (!temQuebra && !crateraDoArremesso(arremesso)) return;
+        setDesabamentos(lista => (lista.some(d => d.id === idDoArremesso) ? lista : [...lista, { id: idDoArremesso, efeito: arremesso }]));
+        const timer = setTimeout(() => {
+            timersDosDesabamentos.current.delete(timer);
+            setDesabamentos(lista => lista.filter(d => d.id !== idDoArremesso));
+        }, DURACAO_DO_DESABAMENTO * 1000);
+        timersDosDesabamentos.current.add(timer);
+    }, [idDoArremesso]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        const timers = timersDosDesabamentos.current;
+        return () => { timers.forEach(clearTimeout); timers.clear(); };
+    }, []);
     const enfeites = useMemo(
         () => (escuro || !fundoDaCena ? [] : blocosEmVolta(fundoDaCena, mapSize, escala)),
         [chaveDoFundoDaCena, mapSize, escala, escuro] // eslint-disable-line react-hooks/exhaustive-deps
@@ -325,6 +355,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                     intervalo={intervaloDoTeclado}
                     aoMover={moverPorTeclado}
                 />
+                {/* 🏚️ Estruturas desabando, poeira e cratera (o Cego não vê). */}
+                {!escuro && desabamentos.map(d => <Desabamento3D key={d.id} efeito={d.efeito} estruturaDe={estruturaDe} primeiraPessoa={primeiraPessoa} />)}
                 {/* Depois dos tokens: no mesmo quadro, a câmera já lê onde eles acabaram de ser desenhados. */}
                 <ControleDeCamera3D modo={modoCamera} focoNome={focoNome} posicoes={posicoes} aoSairDaPrimeiraPessoa={sairDaPrimeiraPessoa} alturas={alturas} />
             </Canvas>
