@@ -4,10 +4,11 @@ import useStore from '../../stores/useStore';
 import { useMapaForm } from './MapaFormContext';
 import { textoDoBotaoDeVoo } from '../../core/altitudeNoMapa';
 import { CAMERA_PRIMEIRA_PESSOA } from '../../core/camera3D';
+import MapaEsferasMestre3D from './MapaEsferasMestre';
 
 // O que, aberto, fica com o Esc em vez da tela cheia.
 const JANELAS_QUE_USAM_O_ESC = [
-    '.mapa-3d-tela-cheia [role="alertdialog"]', '[role="dialog"][aria-modal="true"]', '.livro-entidade-fundo', '.sexta-gaveta:not([hidden])', '.sexta-modal-fundo',
+    '.mapa-3d-tela-cheia [role="alertdialog"]', '[role="dialog"][aria-modal="true"]', '.mapa-3d-esfera-painel', '.livro-entidade-fundo', '.sexta-gaveta:not([hidden])', '.sexta-modal-fundo',
     // Na 1ª pessoa, o Esc é da câmera (ControleDeCamera3D.jsx): primeiro volta a câmera, depois sai da tela cheia.
     `.mapa-3d-tela-cheia .camera3d-barra[data-modo="${CAMERA_PRIMEIRA_PESSOA}"]`
 ].join(', ');
@@ -67,6 +68,8 @@ export default function MapaPalco3D({ avisos = null, children }) {
             <div className="mapa-3d-tela-cheia" role="region" aria-label="Mapa 3D em tela cheia">
                 <div className="mapa-3d-tabuleiro">{children}</div>
                 <BarraTelaCheia3D aoSair={sair} />
+                {/* 🔮 Etapa (b): esferas do Mestre (some sozinha para jogadores). O painel aberto fica com o Esc. */}
+                <MapaEsferasMestre3D />
                 {avisos && <div className="mapa-3d-avisos">{avisos}</div>}
             </div>,
             document.body

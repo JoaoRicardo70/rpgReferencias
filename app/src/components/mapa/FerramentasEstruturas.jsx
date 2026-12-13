@@ -231,14 +231,19 @@ function PainelArremesso({ ctx, ferramenta, definir, mudar }) {
 }
 
 // 👊 Empurrões que os golpes pediram nesta cena (core/empurrao.js): um clique monta o arremesso para o Mestre conferir.
+// Os empurrões que esperam o Mestre nesta cena. No automático só aparece o que ficou para ele: sem direção, ou antigo
+// demais para voar sozinho.
+export function pedidosParaOMestre(cenario, cenaId, agora = Date.now()) {
+    const ligado = arremessoAutomaticoLigado(cenario);
+    return listarPedidos(cenario, cenaId).filter(p => !ligado || !p.auto || p.manual
+        || Math.abs(agora - (p.criadoEm || 0)) > VALIDADE_PEDIDO_MS
+        || (p.executor && !p.tentativa && Math.abs(agora - (p.criadoEm || 0)) > RESERVA_ABANDONADA_MS)); // quem reservou caiu antes de executar
+}
+
 function PedidosDeEmpurrao({ ctx, ferramenta, definir }) {
     const cenario = useStore(s => s.cenario);
     if (!ctx?.isMestre) return null;
-    const ligado = arremessoAutomaticoLigado(cenario);
-    // No automático só aparece o que ficou para o Mestre: sem direção, ou antigo demais para voar sozinho.
-    const pedidos = listarPedidos(cenario, ctx.cenaRenderId).filter(p => !ligado || !p.auto || p.manual
-        || Math.abs(Date.now() - (p.criadoEm || 0)) > VALIDADE_PEDIDO_MS
-        || (p.executor && !p.tentativa && Math.abs(Date.now() - (p.criadoEm || 0)) > RESERVA_ABANDONADA_MS)); // quem reservou caiu antes de executar
+    const pedidos = pedidosParaOMestre(cenario, ctx.cenaRenderId);
     if (pedidos.length === 0) return null;
     const montar = (p) => {
         const alvo = posicaoNaCena(ctx.jogadores?.[p.alvo], ctx.cenaRenderId);
@@ -395,6 +400,36 @@ function PainelAgarrao({ ctx, definir }) {
                 </span>
             ))}
             <button type="button" className="btn-neon btn-red estrutura-botao" onClick={() => definir(null)}>Fechar</button>
+        </div>
+    );
+}
+
+// 🔮 HUD 3D (esfera "Estruturas e arremesso"): o que dá para fazer sem clicar nas casas da grade 2D — automático,
+// registro, agarrão e os empurrões esperando. Marcar obstáculos e mirar um arremesso à mão continuam no 2D.
+export function PainelEstruturas3D() {
+    const { ctx, ferramenta, definir } = useFerramenta();
+    const ligado = useStore(s => arremessoAutomaticoLigado(s.cenario));
+    // Fechar o painel fecha o Registro/Agarrão aberto aqui (a ferramenta é a mesma do 2D: não fica aberta escondida).
+    useEffect(() => () => {
+        const atual = useStore.getState?.()?.ferramentaMapa;
+        if (atual && (atual.tipo === 'registro' || atual.tipo === 'agarrao')) useStore.getState().setFerramentaMapa?.(null);
+    }, []);
+    if (!ctx?.isMestre) return null;
+    // Uma ferramenta de grade (obstáculos/arremesso) aberta no 2D não tem o que mostrar aqui.
+    const aberta = ferramenta?.tipo === 'registro' || ferramenta?.tipo === 'agarrao' ? ferramenta.tipo : '';
+    const alternar = (tipo) => definir(aberta === tipo ? null : { tipo, cenaId: ctx.cenaRenderId });
+    const props = { ctx, ferramenta, definir };
+    return (
+        <div className="estruturas-3d">
+            <div className="mapa-barra-grupo">
+                <button type="button" className={`btn-neon estrutura-botao${ligado ? ' ativo' : ''}`} aria-pressed={ligado} title="Ligado: golpes fortes, Empurrões e Poder muito superior arremessam sozinhos. Desligado: só os Empurrões, e você confirma." onClick={() => alternarAutomatico(ligado, useStore.getState().cenario)}>💨 Automático: {ligado ? 'ligado' : 'desligado'}</button>
+                <button type="button" className={`btn-neon estrutura-botao${aberta === 'registro' ? ' ativo' : ''}`} aria-pressed={aberta === 'registro'} onClick={() => alternar('registro')}>📜 Arremessos</button>
+                <button type="button" className={`btn-neon estrutura-botao${aberta === 'agarrao' ? ' ativo' : ''}`} aria-pressed={aberta === 'agarrao'} onClick={() => alternar('agarrao')}>✊ Agarrão</button>
+            </div>
+            <PedidosDeEmpurrao {...props} />
+            {aberta === 'registro' && <PainelRegistro {...props} />}
+            {aberta === 'agarrao' && <PainelAgarrao {...props} />}
+            <span className="estrutura-aviso">🧱 Marcar obstáculos e mirar um arremesso à mão: no mapa 2D.</span>
         </div>
     );
 }

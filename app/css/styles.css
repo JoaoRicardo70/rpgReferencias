@@ -4346,6 +4346,34 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .mapa-3d-barra-z { display: flex; align-items: center; gap: 4px; color: #00ccff; font-weight: bold; }
 .mapa-3d-barra-z .input-neon { width: 56px; height: 26px; padding: 2px; margin: 0; border-color: #00ccff; color: #fff; }
 .mapa-3d-barra-espaco { width: 6px; }
-.mapa-3d-barra-botao { margin: 0; padding: 2px 10px; min-height: 30px; }
-.mapa-3d-avisos { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); z-index: 3; width: min(720px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; }
+.mapa-3d-barra-botao { width: auto; margin: 0; padding: 2px 10px; min-height: 30px; font-size: 0.85em; }
+.mapa-3d-avisos { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); z-index: 4; width: min(720px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; }
 body.tela-cheia-3d-ativa { overflow: hidden; }
+
+/* 🔮 HUD 3D (etapa b): esferas do Mestre no canto de cima da tela cheia e o painel que cada uma abre
+   (components/mapa/MapaEsferasMestre.jsx). Os avisos (confirmar movimento) ficam por cima do painel. */
+.mapa-3d-esferas { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 16px); }
+.mapa-3d-esfera { --cor-esfera: #00ffcc; position: relative; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid var(--cor-esfera); background: rgba(0, 0, 0, 0.7); color: var(--cor-esfera); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 0 8px rgba(0, 0, 0, 0.6); }
+.mapa-3d-esfera:hover { box-shadow: 0 0 12px var(--cor-esfera); }
+.mapa-3d-esfera:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.mapa-3d-esfera.aberta { border-width: 3px; background: rgba(20, 20, 30, 0.9); box-shadow: 0 0 14px var(--cor-esfera); }
+.esfera-npcs { --cor-esfera: #ff4d4d; }
+.esfera-efeitos { --cor-esfera: #ff00aa; }
+.esfera-estruturas { --cor-esfera: #ffcc00; }
+.esfera-cenas { --cor-esfera: #00ffcc; }
+.esfera-visibilidade { --cor-esfera: #c8a2ff; }
+.esfera-combate { --cor-esfera: #39ff14; }
+.mapa-3d-esfera-aviso { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff003c; color: #fff; font-size: 12px; font-weight: bold; line-height: 20px; text-align: center; box-shadow: 0 0 6px #ff003c; }
+.mapa-3d-esfera-painel { position: absolute; top: 68px; right: 8px; z-index: 3; width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - 160px); display: flex; flex-direction: column; border: 1px solid var(--cor-esfera); border-radius: 12px; background: rgba(6, 10, 20, 0.94); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); color: #e6f1ff; }
+.mapa-3d-esfera-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); color: var(--cor-esfera); font-size: 1.05em; }
+.mapa-3d-esfera-fechar { min-width: 36px; min-height: 36px; border: 1px solid var(--cor-esfera); border-radius: 8px; background: transparent; color: var(--cor-esfera); cursor: pointer; font-size: 1em; }
+.mapa-3d-esfera-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.mapa-3d-esfera-vazio { margin: 0; color: #8aa0b8; font-style: italic; }
+.mapa-3d-visibilidade { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mapa-3d-visibilidade li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(200, 162, 255, 0.35); background: rgba(255, 255, 255, 0.04); }
+.mapa-3d-visibilidade li.oculto { border-color: #ff003c; color: #ff8a8a; }
+.mapa-3d-visibilidade-botao { width: auto; margin: 0; padding: 4px 12px; min-height: 32px; font-size: 0.85em; }
+.mapa-3d-combate-turno { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.mapa-3d-combate-passar { width: auto; margin: 0; padding: 6px 14px; min-height: 36px; font-size: 0.9em; border-color: #39ff14; color: #39ff14; }
+.estruturas-3d { display: flex; flex-direction: column; gap: 10px; }
+.estruturas-3d .mapa-barra-grupo { flex-wrap: wrap; }
