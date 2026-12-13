@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     RAIO_DO_TOKEN, ALTURA_DO_PASSO, DURACAO_MINIMA, DURACAO_MAXIMA,
     JANELA_DE_ENCADEAMENTO, RITMO_MINIMO, RITMO_MAXIMO, CAMINHO_CURTO_PARA_ENCADEAR, DURACAO_MINIMA_ENCADEADA,
-    INCLINACAO_MAXIMA_NO_VOO,
+    INCLINACAO_MAXIMA_NO_VOO, FOLGA_DO_ENCADEAMENTO,
     casasBloqueadas, pontosDeVoo, montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, progressoNoTrajeto,
     ritmoDoEncadeamento, inclinacaoDoVoo
 } from './movimento3D';
@@ -44,17 +44,24 @@ describe('ritmoDoEncadeamento', () => {
 
 describe('montarTrajeto com ritmo', () => {
     const chao = { x: 3, y: 3, alt: 0 };
-    it('passo curto a pé: encadeado, duração = comprimento x ritmo', () => {
+    it('passo curto a pé: encadeado, duração = ritmo por PASSO (com a folga), não por casa', () => {
         const t = montarTrajeto(chao, { x: 4, y: 3, alt: 0 }, { ritmo: 0.3 });
         expect(t.encadeado).toBe(true);
         expect(t.voando).toBe(false);
-        expect(t.duracao).toBeCloseTo(t.comprimento * 0.3, 10);
+        expect(t.duracao).toBeCloseTo(0.3 * FOLGA_DO_ENCADEAMENTO, 10);
         expect(t.duracao).toBeLessThan(DURACAO_MINIMA); // sem o piso de 0,35 s
     });
     it('partida fracionária (replanejo no meio do passo) continua encadeada', () => {
         const t = montarTrajeto({ x: 3.4, y: 3, alt: 0 }, { x: 5, y: 3, alt: 0 }, { ritmo: 0.3 });
         expect(t.encadeado).toBe(true);
-        expect(t.duracao).toBeCloseTo(t.comprimento * 0.3, 10);
+        expect(t.duracao).toBeCloseTo(0.3 * FOLGA_DO_ENCADEAMENTO, 10);
+    });
+    it('passos maiores que uma casa (diagonal, subir 2 m) duram o mesmo ritmo: o atraso não cresce', () => {
+        const diagonal = montarTrajeto(chao, { x: 4, y: 4, alt: 0 }, { ritmo: 0.3 });
+        const subida = montarTrajeto({ x: 3, y: 3, alt: 2 }, { x: 3, y: 3, alt: 2 + 4 / 3 }, { ritmo: 0.3 });
+        expect(diagonal.duracao).toBeCloseTo(0.3 * FOLGA_DO_ENCADEAMENTO, 10);
+        expect(subida.encadeado).toBe(true);
+        expect(subida.duracao).toBeCloseTo(0.3 * FOLGA_DO_ENCADEAMENTO, 10);
     });
     it('duração é limitada (mínimo encadeado e DURACAO_MAXIMA)', () => {
         const curtinho = montarTrajeto({ x: 3, y: 3, alt: 0 }, { x: 3.05, y: 3, alt: 0 }, { ritmo: RITMO_MINIMO });
@@ -330,4 +337,27 @@ describe('PROPRIEDADE: voos encadeados também nunca atravessam obstáculos', ()
         expect(pe).toBeGreaterThan(50);
         expect(encadeados).toBeGreaterThan(100);
     }, 120000);
+});
+
+describe('subida segurando Espaço (passos de 2 m numa escala de 1,5 m, a cada 0,3 s)', () => {
+    it('sobe contínuo: sem quadro parado, velocidade estável e o atraso não cresce até parar de emendar', () => {
+        let atual = [3.5, 0, 3.5]; let traj = null; let inicio = 0; let fim = -Infinity; let relogio = 0; let curto = false;
+        const vels = []; let alvo = 0; const dt = 1 / 60; let proximo = 0; let passos = 0; let maiorTrajeto = 0;
+        while (passos < 15 || traj) {
+            if (relogio >= proximo && passos < 15) {
+                passos++; proximo = relogio + 0.3; alvo += 4 / 3;
+                const ritmo = curto ? ritmoDoEncadeamento({ emMovimento: !!traj, desdeQueParou: relogio - fim, desdeOInicioAnterior: relogio - inicio }) : null;
+                const n = montarTrajeto({ x: 3, y: 3, alt: atual[1] }, { x: 3, y: 3, alt: alvo }, { alturas: new Map(), mapSize: 30, ritmo });
+                if (n) { traj = n; inicio = relogio; curto = n.comprimento <= CAMINHO_CURTO_PARA_ENCADEAR; if (relogio > 1) maiorTrajeto = Math.max(maiorTrajeto, n.comprimento); }
+            }
+            relogio += dt; const antes = atual[1];
+            if (traj) { const t = (relogio - inicio) / traj.duracao; atual = posicaoNoTrajeto(traj, t); if (t >= 1) { traj = null; fim = relogio; } }
+            if (relogio > 1 && passos < 15) vels.push((atual[1] - antes) / dt);
+            if (relogio > 20) break;
+        }
+        expect(Math.min(...vels)).toBeGreaterThan(0); // nunca para no meio
+        expect(desvio(vels)).toBeLessThan(0.15 * (vels.reduce((a, b) => a + b, 0) / vels.length));
+        expect(maiorTrajeto).toBeLessThan(CAMINHO_CURTO_PARA_ENCADEAR); // continua emendando
+        expect(atual[1]).toBeCloseTo(alvo, 10); // termina exatamente na altura das regras
+    });
 });

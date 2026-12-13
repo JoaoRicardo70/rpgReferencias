@@ -164,13 +164,17 @@ export function pontosDeVoo(a, b, a0, a1, alturas, { semEnfeite = false } = {}) 
 // Monta o trajeto de um personagem. `de`/`para` = { x, y, alt } com x, y em casas (inteiros na chegada; a partida pode
 // ser fracionária, se ele estava no meio de outro trajeto) e alt em casas acima do chão. Devolve null quando não há o que
 // animar (mesmo lugar) ou quando é longe demais (aparece direto).
-// `ritmo` (segundos por casa, de ritmoDoEncadeamento): o passo emenda no anterior (teclado segurado). Aí o trajeto curto
-// anda em velocidade constante nesse ritmo, sem acelerar/frear a cada casa e, no ar, sem a barriguinha.
+// `ritmo` (segundos POR PASSO, de ritmoDoEncadeamento): o passo emenda no anterior (teclado segurado). Aí o trajeto curto
+// chega ao destino em um ritmo (o tempo até o próximo passo), em velocidade constante, sem acelerar/frear a cada casa e, no
+// ar, sem a barriguinha. Por passo, e não por casa: um passo pode andar 1 casa, 1,41 (diagonal) ou 1,33 (subir 2 m numa
+// escala de 1,5 m); medido por casa, os passos maiores ficavam para trás, o atraso crescia e o passo parava de emendar.
 export function montarTrajeto(de, para, { alturas = new Map(), mapSize = 0, ritmo = null } = {}) {
     const curto = !!de && !!para && Math.hypot(Number(para.x) - Number(de.x), Number(para.y) - Number(de.y)) <= CAMINHO_CURTO_PARA_ENCADEAR;
     const trajeto = montarTrajetoBase(de, para, { alturas, mapSize, encadeado: Number(ritmo) > 0 && curto });
     if (!trajeto || !(Number(ritmo) > 0) || trajeto.comprimento > CAMINHO_CURTO_PARA_ENCADEAR) return trajeto;
-    return { ...trajeto, encadeado: true, duracao: limitar(trajeto.comprimento * Number(ritmo), DURACAO_MINIMA_ENCADEADA, DURACAO_MAXIMA) };
+    // Um pouco mais que o ritmo: o próximo passo chega um instante antes deste terminar, então ele nunca fica parado
+    // entre um passo e outro (o atraso que sobra é pequeno e não cresce).
+    return { ...trajeto, encadeado: true, duracao: limitar(Number(ritmo) * FOLGA_DO_ENCADEAMENTO, DURACAO_MINIMA_ENCADEADA, DURACAO_MAXIMA) };
 }
 
 function montarTrajetoBase(de, para, { alturas, mapSize, encadeado }) {
@@ -219,12 +223,13 @@ export function progressoNoTrajeto(trajeto, tBruto) {
 }
 
 export const JANELA_DE_ENCADEAMENTO = 0.2; // segundos: um passo que chega até isso depois de parar ainda emenda (NPC: 0,5 s por passo)
-export const RITMO_MINIMO = 0.12; // segundos por casa
+export const RITMO_MINIMO = 0.12; // segundos por passo
 export const RITMO_MAXIMO = 0.6;
 export const CAMINHO_CURTO_PARA_ENCADEAR = 2.5; // casas: só passos curtos emendam (um clique longe anda normal)
 export const DURACAO_MINIMA_ENCADEADA = 0.12;
+export const FOLGA_DO_ENCADEAMENTO = 1.15;
 
-// O ritmo (segundos por casa) do novo passo, se ele emenda no anterior; senão null. `emMovimento`: ainda andando o trajeto
+// O ritmo (segundos por passo) do novo passo, se ele emenda no anterior; senão null. `emMovimento`: ainda andando o trajeto
 // anterior; `desdeQueParou`: segundos desde que o anterior terminou; `desdeOInicioAnterior`: segundos desde que o anterior
 // começou (o intervalo entre os passos, que vira a velocidade).
 export function ritmoDoEncadeamento({ emMovimento = false, desdeQueParou = Infinity, desdeOInicioAnterior = Infinity } = {}) {

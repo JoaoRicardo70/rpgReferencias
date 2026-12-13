@@ -17,7 +17,8 @@ export const MAX_CARACTERES_NARRATIVA = 1500;
 let contador = 0;
 export function novoIdDescricao() {
     contador += 1;
-    return `${Date.now().toString(36)}${contador}${Math.floor(Math.random() * 1296).toString(36)}`;
+    // Com separadores: sem eles, contador 1 + sorteio "2a" e contador 12 + sorteio "a" davam a mesma id no mesmo milissegundo.
+    return `${Date.now().toString(36)}_${contador}_${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
 export function novaDescricao(texto = '') {
