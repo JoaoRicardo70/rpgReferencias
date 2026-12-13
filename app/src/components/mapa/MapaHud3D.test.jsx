@@ -12,10 +12,13 @@ vi.mock('../shared/useCegueira', () => ({
     useNomeNaTela: () => cegMock.nome,
     useNomesEscondidos: () => cegMock.escondidos,
 }));
+const vidaFalsaMock = { pct: null };
+vi.mock('../shared/useVidaFalsa', () => ({ default: () => vidaFalsaMock.pct }));
 vi.mock('../feed/FeedCombate', () => ({ default: () => <div data-testid="feed-combate" /> }));
 
 import useStore from '../../stores/useStore';
-import { vitaisDoCartao } from '../../core/hud3D';
+import { vitaisDoCartao, porcentagem, nivelDeLuta, defesasDoCartao } from '../../core/hud3D';
+import { formatarPoderCosmico } from '../../core/utils';
 import { IniciativaDoTopo3D, FeedDoJogador3D, CartaoPersonagem3D, PainelMovimento3D } from './MapaHud3D';
 
 const P = { x: 0, y: 0, z: 0 };
@@ -32,7 +35,7 @@ const base = (extra = {}) => ({
     ...extra,
 });
 
-beforeEach(() => { vi.clearAllMocks(); ctxMock.valor = base(); cegMock.nome = (n) => n; cegMock.escondidos = []; });
+beforeEach(() => { vi.clearAllMocks(); vidaFalsaMock.pct = null; ctxMock.valor = base(); cegMock.nome = (n) => n; cegMock.escondidos = []; });
 afterEach(() => { cleanup(); document.body.innerHTML = ''; });
 
 describe('IniciativaDoTopo3D', () => {
@@ -367,12 +370,39 @@ describe('CartaoPersonagem3D', () => {
         expect(Number(vida.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(0);
         expect(vida.querySelector('.mapa-3d-cartao-barra-cheia').style.width).toMatch(/%$/);
     });
-    it('no maximo 2 energias alem da vida, todas como meter', () => {
+    it('todas as energias aparecem (vida + 6), cada uma como meter, na grade de energias', () => {
         comFicha();
         render(<CartaoPersonagem3D />);
-        const n = screen.getAllByRole('meter').length;
-        expect(n).toBeGreaterThanOrEqual(1);
-        expect(n).toBeLessThanOrEqual(3);
+        expect(screen.getAllByRole('meter')).toHaveLength(7);
+        const grade = document.querySelector('.mapa-3d-cartao-energias');
+        expect(within(grade).getAllByRole('meter').map(m => m.getAttribute('aria-label'))).toEqual(['Mana', 'Aura', 'Chakra', 'Corpo', 'PV', 'PM']);
+        expect(within(grade).queryByRole('meter', { name: 'Vida' })).toBeNull();
+    });
+    it('cor escolhida vira --cor-vital; sem cor, sem style', () => {
+        comFicha({ cores: { vida: '#3399ff', mana: 'red' } });
+        render(<CartaoPersonagem3D />);
+        const vida = screen.getByRole('meter', { name: 'Vida' }).closest('.mapa-3d-cartao-vital');
+        expect(vida.style.getPropertyValue('--cor-vital')).toBe('#3399ff');
+        const mana = screen.getByRole('meter', { name: 'Mana' }).closest('.mapa-3d-cartao-vital');
+        expect(mana.style.getPropertyValue('--cor-vital')).toBe('');
+    });
+    it('linha de formas so com formas ativas', () => {
+        comFicha();
+        const { unmount } = render(<CartaoPersonagem3D />);
+        expect(document.querySelector('.mapa-3d-cartao-forma')).toBeNull();
+        unmount();
+        comFicha({ poderes: [{ nome: 'Super', ativa: true, categoria: 'forma' }, { nome: 'Ultra', ativa: true, categoria: 'forma' }, { nome: 'Desl', ativa: false, categoria: 'forma' }, { nome: 'Raio', ativa: true, categoria: 'poder' }] });
+        render(<CartaoPersonagem3D />);
+        expect(document.querySelector('.mapa-3d-cartao-forma').textContent).toBe('🎭 Super · Ultra');
+    });
+    it('Nivel de luta formatado e EVA/RES', () => {
+        const ficha = comFicha();
+        render(<CartaoPersonagem3D />);
+        const poder = nivelDeLuta(ficha, useStore.getState().divisorPoderMesa);
+        const ca = defesasDoCartao(ficha);
+        expect(poder).not.toBeNull();
+        expect(document.querySelector('.mapa-3d-cartao-poder').textContent).toBe(`⚡ Nível de luta ${formatarPoderCosmico(poder)}`);
+        expect(document.querySelector('.mapa-3d-cartao-ca').textContent).toBe(`🛡️ EVA ${ca.eva} · RES ${ca.res}`);
     });
     it('meter: valuetext com fmt, valuenow dentro de 0..valuemax', () => {
         comFicha({}, { fmt: (n) => `<${Math.round(n)}>` });
@@ -406,7 +436,8 @@ describe('CartaoPersonagem3D', () => {
     it('usa ctx.fmt para formatar os numeros', () => {
         comFicha({}, { fmt: () => 'FMT' });
         render(<CartaoPersonagem3D />);
-        expect(screen.getByText('Vida FMT / FMT')).toBeTruthy();
+        const vida = screen.getByRole('meter', { name: 'Vida' }).closest('.mapa-3d-cartao-vital');
+        expect(vida.textContent).toBe('Vida FMT / FMT');
     });
     it('Atuando como quando nomeMovimento e outro (NPC do Mestre)', () => {
         const npc = { ...fichaBase(), posicoes: { c1: P } };
@@ -417,10 +448,42 @@ describe('CartaoPersonagem3D', () => {
         expect(within(sec).getByText('Atuando como')).toBeTruthy();
         expect(within(sec).getByText('Orc', { selector: 'strong' })).toBeTruthy();
     });
-    it('forma do avatar aparece quando existe', () => {
+    it('forma do getAvatarInfo nao aparece mais (vem dos poderes ativos)', () => {
         comFicha({}, { getAvatarInfo: () => ({ forma: 'Super Saiyajin' }) });
         render(<CartaoPersonagem3D />);
-        expect(screen.getByText('Super Saiyajin')).toBeTruthy();
+        expect(screen.queryByText('Super Saiyajin')).toBeNull();
+    });
+    it('cartao so existe para nomeMovimento/meuNome: outro jogador nao vaza dados', () => {
+        const outro = { ...fichaBase(), posicoes: { c1: P }, poderes: [{ nome: 'Secreta', ativa: true, categoria: 'forma' }] };
+        const minha = { ...fichaBase(), posicoes: { c1: P } };
+        ctxMock.valor = base({ jogadores: { Ana: minha, Bia: outro }, minhaFicha: minha });
+        render(<CartaoPersonagem3D />);
+        expect(screen.getByLabelText('Personagem Ana')).toBeTruthy();
+        expect(screen.queryByLabelText('Personagem Bia')).toBeNull();
+        expect(screen.queryByText(/Secreta/)).toBeNull();
+        expect(document.querySelector('.mapa-3d-cartao-forma')).toBeNull();
+    });
+    it('vida falsa: so no MEU personagem; o NPC do Mestre mostra a vida real', () => {
+        const ficha = comFicha();
+        const real = vitaisDoCartao(ficha).vida;
+        vidaFalsaMock.pct = 10;
+        const { unmount } = render(<CartaoPersonagem3D />);
+        const m = screen.getByRole('meter', { name: 'Vida' });
+        expect(Number(m.getAttribute('aria-valuenow'))).toBeLessThan(Math.round(real.max));
+        expect(m.querySelector('.mapa-3d-cartao-barra-cheia').style.width).toBe('10%');
+        unmount();
+        const npc = { ...fichaBase(), posicoes: { c1: P } };
+        ctxMock.valor = base({ isMestre: true, meuNome: 'M', nomeMovimento: 'Orc', jogadores: { Orc: npc } });
+        render(<CartaoPersonagem3D />);
+        const mn = screen.getByRole('meter', { name: 'Vida' });
+        const realNpc = vitaisDoCartao(npc).vida;
+        expect(mn.querySelector('.mapa-3d-cartao-barra-cheia').style.width).toBe(`${porcentagem(realNpc.atual, realNpc.max)}%`);
+    });
+    it('sem vida falsa (null): vida real', () => {
+        const ficha = comFicha();
+        const real = vitaisDoCartao(ficha).vida;
+        render(<CartaoPersonagem3D />);
+        expect(screen.getByRole('meter', { name: 'Vida' }).querySelector('.mapa-3d-cartao-barra-cheia').style.width).toBe(`${porcentagem(real.atual, real.max)}%`);
     });
     it('rosto: imagem ou inicial', () => {
         comFicha();

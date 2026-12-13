@@ -1,25 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Controle sobre os calculos de vitais/poder: `ctl.on` liga os falsos; desligado, usa o codigo real.
-const ctl = vi.hoisted(() => ({ on: false, max: {}, fator: {} }));
+const ctl = vi.hoisted(() => ({ on: false, max: {}, fator: {}, fatorCalls: [], maxCalls: [], ca: null, poder: null }));
 vi.mock('./vitals', async () => {
     const real = await vi.importActual('./vitals');
     return {
         ...real,
-        getVitalMax: (k, f) => (ctl.on ? (ctl.max[k] ?? 0) : real.getVitalMax(k, f)),
+        getVitalMax: (k, f) => { ctl.maxCalls.push(k); return ctl.on ? (ctl.max[k] ?? 0) : real.getVitalMax(k, f); },
         getVitalMaxEstavel: (k, f) => (ctl.on ? (ctl.max[k] ?? 0) : real.getVitalMaxEstavel(k, f)),
     };
 });
 vi.mock('./poder', async () => {
     const real = await vi.importActual('./poder');
-    return { ...real, calcularFatorMultiplicadorForca: (f, k) => (ctl.on ? (ctl.fator[k] ?? 1) : real.calcularFatorMultiplicadorForca(f, k)) };
+    return {
+        ...real,
+        calcularFatorMultiplicadorForca: (f, k) => { ctl.fatorCalls.push(k); return ctl.on ? (ctl.fator[k] ?? 1) : real.calcularFatorMultiplicadorForca(f, k); },
+        calcularPoderAtual: (f, d) => (ctl.poder ? ctl.poder(f, d) : real.calcularPoderAtual(f, d)),
+    };
+});
+vi.mock('./engine', async () => {
+    const real = await vi.importActual('./engine');
+    return { ...real, calcularCA: (f, t, b) => (ctl.ca ? ctl.ca(f, t, b) : real.calcularCA(f, t, b)) };
 });
 
 import useStore from '../stores/useStore';
 import { FATOR_EXIBICAO_VITAIS } from './vitals';
-import { posicaoNaCena, retratosDaIniciativa, vitaisDoCartao, porcentagem, dentroDaZona, etiquetasDoPersonagem, movimentoDoPainel } from './hud3D';
+import { posicaoNaCena, retratosDaIniciativa, vitaisDoCartao, fichaComVidaFalsa, defesasDoCartao, nivelDeLuta, formasAtivas, VITAIS_DO_CARTAO, porcentagem, dentroDaZona, etiquetasDoPersonagem, movimentoDoPainel } from './hud3D';
 
-beforeEach(() => { ctl.on = false; ctl.max = {}; ctl.fator = {}; });
+beforeEach(() => { ctl.on = false; ctl.max = {}; ctl.fator = {}; ctl.fatorCalls = []; ctl.maxCalls = []; ctl.ca = null; ctl.poder = null; });
 
 describe('posicaoNaCena', () => {
     it('formato novo posicoes[cenaId]', () => {
@@ -139,14 +147,15 @@ describe('vitaisDoCartao', () => {
         expect(vitaisDoCartao(undefined)).toEqual({ vida: null, energias: [] });
         expect(vitaisDoCartao('x')).toEqual({ vida: null, energias: [] });
     });
-    it('ficha padrao da loja: vida com max > 0 e energias com max > 0', () => {
+    it('ficha padrao da loja: vida + 6 entradas (mana, aura, chakra, corpo, pv, pm)', () => {
         const ficha = useStore.getState().minhaFicha;
         const { vida, energias } = vitaisDoCartao(ficha);
         expect(vida).toBeTruthy();
         expect(vida.max).toBeGreaterThan(0);
         expect(Number.isFinite(vida.atual)).toBe(true);
-        expect(energias.every(e => e.max > 0 && ['mana', 'aura', 'chakra', 'corpo'].includes(e.chave) && e.rotulo)).toBe(true);
-        expect(energias.length).toBeGreaterThan(0);
+        expect(energias.every(e => e.max > 0 && ['mana', 'aura', 'chakra', 'corpo', 'pv', 'pm'].includes(e.chave) && e.rotulo)).toBe(true);
+        expect(energias.map(e => e.chave)).toEqual(['mana', 'aura', 'chakra', 'corpo', 'pv', 'pm']);
+        expect(VITAIS_DO_CARTAO.map(v => v.chave)).toEqual(['vida', 'mana', 'aura', 'chakra', 'corpo', 'pv', 'pm']);
     });
     describe('com maximos controlados', () => {
         it('divide por FATOR_EXIBICAO_VITAIS e derruba energias com max 0', () => {
@@ -172,10 +181,12 @@ describe('vitaisDoCartao', () => {
             expect(r.vida).toBeNull();
             expect(r.energias).toHaveLength(1);
         });
-        it('energia sem atual conta como 0', () => {
+        it('energia sem atual conta como cheia (mesma regra da barra da Ficha, calcularBarrasVida)', () => {
             ctl.on = true;
             ctl.max = { aura: 10 };
-            expect(vitaisDoCartao({}).energias[0].atual).toBe(0);
+            const e = vitaisDoCartao({}).energias[0];
+            expect(e.atual).toBe(e.max);
+            expect(vitaisDoCartao({ aura: { atual: 0 } }).energias[0].atual).toBe(0);
         });
         it('o fator de forca multiplica o maximo exibido', () => {
             ctl.on = true;
@@ -184,6 +195,156 @@ describe('vitaisDoCartao', () => {
             ctl.fator = { mana: 3 };
             expect(vitaisDoCartao({}).energias[0].max).toBeCloseTo(base * 3);
         });
+    });
+});
+
+describe('vitaisDoCartao: PV/PM, cores e fatores', () => {
+    it('PV/PM nao usam fator de Ascensao nem o divisor de exibicao; os 5 principais usam', () => {
+        ctl.on = true;
+        ctl.max = { vida: 1000, mana: 1000, aura: 1000, chakra: 1000, corpo: 1000, pv: 1000, pm: 1000 };
+        ctl.fator = { vida: 2, mana: 2, pv: 5, pm: 5 };
+        const r = vitaisDoCartao({ pv: { atual: 40 }, pm: { atual: 30 } });
+        expect([...new Set(ctl.fatorCalls)].sort()).toEqual(['aura', 'chakra', 'corpo', 'mana', 'vida']);
+        const pv = r.energias.find(e => e.chave === 'pv');
+        const pm = r.energias.find(e => e.chave === 'pm');
+        expect(pv.max).toBe(1000);
+        expect(pv.atual).toBe(40);
+        expect(pm.max).toBe(1000);
+        expect(pm.atual).toBe(30);
+        const mana = r.energias.find(e => e.chave === 'mana');
+        expect(mana.max).toBeCloseTo(2000 / FATOR_EXIBICAO_VITAIS);
+        expect(r.vida.max).toBeCloseTo(2000 / FATOR_EXIBICAO_VITAIS);
+        expect(ctl.maxCalls).toEqual(expect.arrayContaining(['pv', 'pm']));
+    });
+    it('cor: hex valido mantido (com trim); invalida ou ausente vira null', () => {
+        ctl.on = true;
+        ctl.max = { vida: 10, mana: 10, aura: 10, chakra: 10, corpo: 10, pv: 10 };
+        const r = vitaisDoCartao({ cores: { vida: '#3399ff', mana: ' #abc ', aura: 'red', chakra: 'javascript:alert(1)', corpo: 123, pv: '#12' } });
+        expect(r.vida.cor).toBe('#3399ff');
+        const por = Object.fromEntries(r.energias.map(e => [e.chave, e.cor]));
+        expect(por.mana).toBe('#abc');
+        expect(por.aura).toBeNull();
+        expect(por.chakra).toBeNull();
+        expect(por.corpo).toBeNull();
+        expect(por.pv).toBeNull();
+        expect(vitaisDoCartao({}).vida.cor).toBeNull();
+        expect(vitaisDoCartao({ cores: null }).vida.cor).toBeNull();
+    });
+    it('cor: so #rgb, #rgba, #rrggbb, #rrggbbaa (5/7 digitos e sem # rejeitados)', () => {
+        ctl.on = true;
+        ctl.max = { vida: 10, mana: 10, aura: 10, chakra: 10, corpo: 10, pv: 10, pm: 10 };
+        const r = vitaisDoCartao({ cores: { vida: '#abcd', mana: '#abcde', aura: '#abcdef0', chakra: '#aabbccdd', corpo: 'abcdef', pv: '#abcdef', pm: '#abcdeg' } });
+        const por = { vida: r.vida.cor, ...Object.fromEntries(r.energias.map(e => [e.chave, e.cor])) };
+        expect(por).toEqual({ vida: '#abcd', mana: null, aura: null, chakra: '#aabbccdd', corpo: null, pv: '#abcdef', pm: null });
+    });
+    it('vitais com max 0 saem da lista', () => {
+        ctl.on = true;
+        ctl.max = { vida: 10, pv: 5 };
+        const r = vitaisDoCartao({});
+        expect(r.energias.map(e => e.chave)).toEqual(['pv']);
+    });
+});
+
+describe('fichaComVidaFalsa', () => {
+    it('pct null/undefined/nao finito: devolve a MESMA ficha', () => {
+        const f = { vida: { atual: 5 } };
+        expect(fichaComVidaFalsa(f, null)).toBe(f);
+        expect(fichaComVidaFalsa(f, undefined)).toBe(f);
+        expect(fichaComVidaFalsa(f, NaN)).toBe(f);
+        expect(fichaComVidaFalsa(f, Infinity)).toBe(f);
+        expect(fichaComVidaFalsa(f, 'abc')).toBe(f);
+        expect(fichaComVidaFalsa(null, 50)).toBeNull();
+    });
+    it('copia com vida.atual = max * fator * pct / 100, sem mutar a original', () => {
+        ctl.on = true;
+        ctl.max = { vida: 200 };
+        ctl.fator = { vida: 3 };
+        const f = { vida: { atual: 5, extra: 1 }, nome: 'x' };
+        const r = fichaComVidaFalsa(f, 25);
+        expect(r).not.toBe(f);
+        expect(r.vida.atual).toBe(150);
+        expect(r.vida.extra).toBe(1);
+        expect(r.nome).toBe('x');
+        expect(f.vida.atual).toBe(5);
+        expect(fichaComVidaFalsa({}, 0).vida.atual).toBe(0);
+        expect(fichaComVidaFalsa({}, '50').vida.atual).toBe(300);
+    });
+    it('getVitalMax lancando: devolve a ficha intacta', () => {
+        const f = { vida: { atual: 1 } };
+        expect(fichaComVidaFalsa(f, 50)).toBeDefined();
+        ctl.on = true;
+        ctl.max = { get vida() { throw new Error('x'); } };
+        expect(fichaComVidaFalsa(f, 50)).toBe(f);
+    });
+});
+
+describe('defesasDoCartao', () => {
+    it('ficha nula: null', () => {
+        expect(defesasDoCartao(null)).toBeNull();
+        expect(defesasDoCartao(undefined)).toBeNull();
+    });
+    it('usa calcularCA para evasiva e resistencia', () => {
+        ctl.ca = vi.fn((f, t) => (t === 'evasiva' ? 12 : 34));
+        expect(defesasDoCartao({ a: 1 })).toEqual({ eva: 12, res: 34 });
+        expect(ctl.ca).toHaveBeenCalledTimes(2);
+    });
+    it('erro vira null', () => {
+        ctl.ca = () => { throw new Error('x'); };
+        expect(defesasDoCartao({})).toBeNull();
+    });
+    it('ficha real da loja: numeros', () => {
+        const r = defesasDoCartao(useStore.getState().minhaFicha);
+        expect(Number.isFinite(r.eva)).toBe(true);
+        expect(Number.isFinite(r.res)).toBe(true);
+    });
+});
+
+describe('nivelDeLuta', () => {
+    it('ficha nula: null', () => {
+        expect(nivelDeLuta(null, 1)).toBeNull();
+    });
+    it('repassa divisor e devolve poderGlobal numerico', () => {
+        ctl.poder = vi.fn(() => ({ poderGlobal: '1234' }));
+        expect(nivelDeLuta({ a: 1 }, 7)).toBe(1234);
+        expect(ctl.poder).toHaveBeenCalledWith({ a: 1 }, 7);
+    });
+    it('erro, nao finito ou resultado vazio: null', () => {
+        ctl.poder = () => { throw new Error('x'); };
+        expect(nivelDeLuta({}, 1)).toBeNull();
+        ctl.poder = () => ({ poderGlobal: NaN });
+        expect(nivelDeLuta({}, 1)).toBeNull();
+        ctl.poder = () => ({ poderGlobal: Infinity });
+        expect(nivelDeLuta({}, 1)).toBeNull();
+        ctl.poder = () => null;
+        expect(nivelDeLuta({}, 1)).toBeNull();
+    });
+    it('ficha real da loja: finito ou null, sem lancar', () => {
+        const r = nivelDeLuta(useStore.getState().minhaFicha, 1);
+        expect(r === null || Number.isFinite(r)).toBe(true);
+    });
+});
+
+describe('formasAtivas', () => {
+    it('so ativas da categoria de forma, na ordem da ficha', () => {
+        const poderes = [
+            { nome: 'B', ativa: true, categoria: 'forma' },
+            { nome: 'Poder', ativa: true, categoria: 'poder' },
+            { nome: 'Off', ativa: false, categoria: 'forma' },
+            { nome: '  A  ', ativa: true, categoria: 'forma' },
+            null,
+            { nome: 'Sem cat', ativa: true },
+        ];
+        expect(formasAtivas({ poderes })).toEqual(['B', 'A']);
+    });
+    it('nome ausente ou em branco: Forma sem nome', () => {
+        expect(formasAtivas({ poderes: [{ ativa: true, categoria: 'forma' }, { nome: '   ', ativa: true, categoria: 'forma' }, { nome: 5, ativa: true, categoria: 'forma' }] }))
+            .toEqual(['Forma sem nome', 'Forma sem nome', 'Forma sem nome']);
+    });
+    it('poderes nao-array, ficha nula: lista vazia', () => {
+        expect(formasAtivas(null)).toEqual([]);
+        expect(formasAtivas({})).toEqual([]);
+        expect(formasAtivas({ poderes: 'x' })).toEqual([]);
+        expect(formasAtivas({ poderes: { a: 1 } })).toEqual([]);
     });
 });
 

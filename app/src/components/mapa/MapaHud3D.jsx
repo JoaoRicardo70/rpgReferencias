@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useMapaForm, urlSeguraParaCss } from './MapaFormContext';
 import { useNomeNaTela, useNomesEscondidos } from '../shared/useCegueira';
 import FeedCombate from '../feed/FeedCombate';
-import { retratosDaIniciativa, posicaoNaCena, vitaisDoCartao, porcentagem, etiquetasDoPersonagem, movimentoDoPainel } from '../../core/hud3D';
+import useStore from '../../stores/useStore';
+import { formatarPoderCosmico } from '../../core/utils';
+import useMinhaVidaFalsa from '../shared/useVidaFalsa';
+import { retratosDaIniciativa, posicaoNaCena, vitaisDoCartao, defesasDoCartao, nivelDeLuta, formasAtivas, fichaComVidaFalsa, porcentagem, etiquetasDoPersonagem, movimentoDoPainel } from '../../core/hud3D';
 
 // 🎮 HUD 3D, resto do mockup (só na tela cheia do 3D: MapaPalco3D.jsx): faixa de iniciativa no topo, feed recolhível
 // (jogador; o Mestre o tem como esfera), cartão do personagem embaixo à esquerda e painel de Movimento embaixo à direita.
@@ -118,13 +121,13 @@ function useQuemAge() {
     return { ctx, nome, ficha, pos, ehNpc: nome !== ctx.meuNome };
 }
 
-function Barra({ rotulo, atual, max, classe, fmt }) {
+function Barra({ rotulo, atual, max, classe, cor, fmt }) {
     const f = typeof fmt === 'function' ? fmt : (n) => Math.round(n).toLocaleString('pt-BR');
     const maximo = Math.max(0, Math.round(max));
     const agora = Math.min(maximo, Math.max(0, Math.round(atual)));
     return (
-        <div className={`mapa-3d-cartao-vital ${classe}`}>
-            <span className="mapa-3d-cartao-vital-texto">{rotulo} {f(atual)} / {f(max)}</span>
+        <div className={`mapa-3d-cartao-vital ${classe}`} style={cor ? { '--cor-vital': cor } : undefined}>
+            <span className="mapa-3d-cartao-vital-texto"><b>{rotulo}</b> <span>{f(atual)} / {f(max)}</span></span>
             <div className="mapa-3d-cartao-barra" role="meter" aria-label={rotulo} aria-valuemin={0} aria-valuemax={maximo} aria-valuenow={agora} aria-valuetext={`${f(atual)} de ${f(max)}`}>
                 <div className="mapa-3d-cartao-barra-cheia" style={{ width: `${porcentagem(atual, max)}%` }} />
             </div>
@@ -132,12 +135,20 @@ function Barra({ rotulo, atual, max, classe, fmt }) {
     );
 }
 
-// 🪪 Cartão do personagem: rosto, nome, Vida, energias e etiquetas (Voando, Oculto, Na zona, estados).
+// 🪪 Cartão do personagem: rosto, nome, formas ligadas, Nível de luta, CA, Vida, todas as energias da aba Ficha
+// (com as cores escolhidas lá) e etiquetas (Voando, Oculto, Na zona, estados).
 export function CartaoPersonagem3D() {
     const quem = useQuemAge();
+    const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
+    const pctVidaFalsa = useMinhaVidaFalsa();
     if (!quem) return null;
-    const { ctx, nome, ficha, pos, ehNpc } = quem;
+    const { ctx, nome, ehNpc, pos } = quem;
+    // Na minha ficha, uma ilusão de Vida falsa vale aqui também (como na aba Ficha e na moldura do Mapa).
+    const ficha = ehNpc ? quem.ficha : fichaComVidaFalsa(quem.ficha, pctVidaFalsa);
     const { vida, energias } = vitaisDoCartao(ficha);
+    const formas = formasAtivas(ficha);
+    const poder = nivelDeLuta(ficha, divisorPoderMesa);
+    const ca = defesasDoCartao(ficha);
     const info = (ctx.getAvatarInfo ? ctx.getAvatarInfo(ficha) : {}) || {};
     const escala = (ctx.cenaAtual && ctx.cenaAtual.escala) || 1.5;
     const etiquetas = etiquetasDoPersonagem({ ficha, nome, pos, tokensOcultos: ctx.cenario?.tokensOcultos, zonas: ctx.cenario?.zonas, cenaId: ctx.cenaRenderId, escala, verOculto: !!ctx.isMestre || !ehNpc });
@@ -147,9 +158,17 @@ export function CartaoPersonagem3D() {
             <div className="mapa-3d-cartao-info">
                 {ehNpc && <span className="mapa-3d-cartao-atuando">Atuando como</span>}
                 <strong className="mapa-3d-cartao-nome">{nome}</strong>
-                {info.forma && <span className="mapa-3d-cartao-forma">{info.forma}</span>}
-                {vida && <Barra rotulo="Vida" atual={vida.atual} max={vida.max} classe="vida" fmt={ctx.fmt} />}
-                {energias.slice(0, 2).map(en => <Barra key={en.chave} rotulo={en.rotulo} atual={en.atual} max={en.max} classe={en.chave} fmt={ctx.fmt} />)}
+                {formas.length > 0 && <span className="mapa-3d-cartao-forma" title="Formas ligadas">🎭 {formas.join(' · ')}</span>}
+                <div className="mapa-3d-cartao-numeros">
+                    {poder !== null && <span className="mapa-3d-cartao-poder" title="O ⚡ Poder do personagem (o mesmo da moldura do Mapa)">⚡ Nível de luta {formatarPoderCosmico(poder)}</span>}
+                    {ca && <span className="mapa-3d-cartao-ca" title="CA: Evasiva / Resistência">🛡️ EVA {ca.eva} · RES {ca.res}</span>}
+                </div>
+                {vida && <Barra rotulo="Vida" atual={vida.atual} max={vida.max} classe="vida" cor={vida.cor} fmt={ctx.fmt} />}
+                {energias.length > 0 && (
+                    <div className="mapa-3d-cartao-energias">
+                        {energias.map(en => <Barra key={en.chave} rotulo={en.rotulo} atual={en.atual} max={en.max} classe={en.chave} cor={en.cor} fmt={ctx.fmt} />)}
+                    </div>
+                )}
                 {etiquetas.length > 0 && (
                     <ul className="mapa-3d-cartao-etiquetas">
                         {etiquetas.map(t => <li key={t.id} className={`etiqueta-${t.tipo}`}>{t.texto}</li>)}

@@ -2,8 +2,10 @@
 // 🎮 HUD 3D (resto do mockup): retratos de iniciativa no topo, cartão do personagem e painel de Movimento
 // (components/mapa/MapaHud3D.jsx). Lógica pura: as mesmas regras que o 2D já usa, só reunidas para a tela cheia.
 // ==========================================
-import { getVitalMax, getVitalMaxEstavel, calcVitalScale, calcularBarrasVida, FATOR_EXIBICAO_VITAIS } from './vitals';
-import { calcularFatorMultiplicadorForca } from './poder';
+import { getVitalMax, getVitalMaxEstavel, calcularBarrasVida, FATOR_EXIBICAO_VITAIS } from './vitals';
+import { calcularFatorMultiplicadorForca, calcularPoderAtual } from './poder';
+import { calcularCA } from './engine';
+import { CATEGORIAS_PODER } from './categoriasPoder';
 import { condicoesDaFicha, ESTADOS } from './condicoes';
 import { resumoDeMovimento } from './movimentoInfo';
 
@@ -33,29 +35,62 @@ export function retratosDaIniciativa({ jogadores, cenaId, tokensOcultos = [], is
         .map(e => ({ ...e, rolou: e.init > 0, vez: !!daVez && e.init > 0 && daVez.nome === e.nome }));
 }
 
-// Vida e energias para o cartão, com o MESMO teto exibido da moldura do 2D (MapaHologramaAcao): fator de Ascensão por
-// vital, escala de notação e FATOR_EXIBICAO_VITAIS. Energias sem máximo ficam de fora.
-const ENERGIAS = [
-    { chave: 'mana', rotulo: 'Mana' }, { chave: 'aura', rotulo: 'Aura' },
+// Vitais do cartão: os MESMOS da aba Ficha (StatusVitalsGrid + Energias Primordiais) e com a MESMA conta da barra dela
+// (components/status/StatusSubComponents.jsx > StatusVitalBar): fator de Ascensão por vital nos 5 principais,
+// calcularBarrasVida (total de todas as barras de Vida) e FATOR_EXIBICAO_VITAIS só nos 5 principais (PV/PM ficam de fora).
+// Vital sem máximo fica de fora. `cor` = a cor que o jogador escolheu na aba Ficha (ficha.cores), se houver.
+export const VITAIS_DO_CARTAO = [
+    { chave: 'vida', rotulo: 'Vida' }, { chave: 'mana', rotulo: 'Mana' }, { chave: 'aura', rotulo: 'Aura' },
     { chave: 'chakra', rotulo: 'Chakra' }, { chave: 'corpo', rotulo: 'Corpo' },
+    { chave: 'pv', rotulo: 'PV' }, { chave: 'pm', rotulo: 'PM' },
 ];
+const PRINCIPAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
+const corValida = (c) => (typeof c === 'string' && /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c.trim()) ? c.trim() : null);
+
 export function vitaisDoCartao(ficha) {
     if (!ficha || typeof ficha !== 'object') return { vida: null, energias: [] };
-    let vida = null;
-    try {
-        const fator = calcularFatorMultiplicadorForca(ficha, 'vida');
-        const info = calcularBarrasVida(getVitalMax('vida', ficha) * fator, 'vida', ficha.vida && ficha.vida.atual, getVitalMaxEstavel('vida', ficha) * fator);
-        if (info && info.totalMax > 0) vida = { atual: info.atual / FATOR_EXIBICAO_VITAIS, max: info.totalMax / FATOR_EXIBICAO_VITAIS };
-    } catch (e) { vida = null; }
-    const energias = ENERGIAS.map(({ chave, rotulo }) => {
+    const lista = VITAIS_DO_CARTAO.map(({ chave, rotulo }) => {
         try {
-            const fator = calcularFatorMultiplicadorForca(ficha, chave);
-            const max = calcVitalScale(getVitalMax(chave, ficha) * fator, chave, getVitalMaxEstavel(chave, ficha) * fator).mxDisplay / FATOR_EXIBICAO_VITAIS;
-            if (!(max > 0)) return null;
-            return { chave, rotulo, atual: numero(ficha[chave] && ficha[chave].atual) / FATOR_EXIBICAO_VITAIS, max };
+            const principal = PRINCIPAIS.includes(chave);
+            const fator = principal ? calcularFatorMultiplicadorForca(ficha, chave) : 1;
+            const info = calcularBarrasVida(getVitalMax(chave, ficha) * fator, chave, ficha[chave] && ficha[chave].atual, getVitalMaxEstavel(chave, ficha) * fator);
+            const exib = principal ? FATOR_EXIBICAO_VITAIS : 1;
+            if (!info || !(info.totalMax > 0)) return null;
+            return { chave, rotulo, atual: info.atual / exib, max: info.totalMax / exib, cor: corValida(ficha.cores && ficha.cores[chave]) };
         } catch (e) { return null; }
     }).filter(Boolean);
-    return { vida, energias };
+    return { vida: lista.find(v => v.chave === 'vida') || null, energias: lista.filter(v => v.chave !== 'vida') };
+}
+
+// ❤️ Vida falsa (ilusão sobre mim): a mesma troca da moldura do Mapa (MapaCombate.jsx > fichaBase) — só o que é
+// mostrado muda; a ficha real não. `pct` null = sem ilusão.
+export function fichaComVidaFalsa(ficha, pct) {
+    if (!ficha || pct === null || pct === undefined || !Number.isFinite(Number(pct))) return ficha;
+    let maximoReal = 0;
+    try { maximoReal = getVitalMax('vida', ficha) * calcularFatorMultiplicadorForca(ficha, 'vida'); } catch (e) { return ficha; }
+    return { ...ficha, vida: { ...(ficha.vida || {}), atual: (maximoReal * Number(pct)) / 100 } };
+}
+
+// CA da moldura do 2D: Evasiva e Resistência (core/engine.js > calcularCA).
+export function defesasDoCartao(ficha) {
+    if (!ficha) return null;
+    try { return { eva: calcularCA(ficha, 'evasiva'), res: calcularCA(ficha, 'resistencia') }; } catch (e) { return null; }
+}
+
+// Nível de luta = o ⚡ Poder da moldura do 2D (core/poder.js > calcularPoderAtual, com o divisor da mesa). null se não der.
+export function nivelDeLuta(ficha, divisorPoderMesa) {
+    if (!ficha) return null;
+    try {
+        const r = calcularPoderAtual(ficha, divisorPoderMesa);
+        return r && Number.isFinite(Number(r.poderGlobal)) ? Number(r.poderGlobal) : null;
+    } catch (e) { return null; }
+}
+
+// Formas ligadas agora (Grimório: categorias de forma), na ordem da ficha.
+export function formasAtivas(ficha) {
+    return (Array.isArray(ficha && ficha.poderes) ? ficha.poderes : [])
+        .filter(p => p && p.ativa && (CATEGORIAS_PODER.find(c => c.id === p.categoria) || {}).ehForma)
+        .map(p => (typeof p.nome === 'string' && p.nome.trim() ? p.nome.trim() : 'Forma sem nome'));
 }
 
 // 0..100 para a largura da barra.
