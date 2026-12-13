@@ -18,6 +18,7 @@ vi.mock('./FerramentasEstruturas', () => ({
     PainelEstruturas3D: () => <div data-testid="estruturas" />,
     pedidosParaOMestre: () => Array.from({ length: pedidosMock.n }, (_, i) => ({ id: i })),
 }));
+vi.mock('../feed/FeedCombate', () => ({ default: () => <div data-testid="feed-combate" /> }));
 vi.mock('../../services/empurrao', () => ({ gravarNoCenario: vi.fn() }));
 
 import useStore from '../../stores/useStore';
@@ -50,7 +51,7 @@ describe('MapaEsferasMestre3D', () => {
         rerender(<MapaEsferasMestre3D />);
         expect(container.innerHTML).toBe('');
     });
-    it('Mestre ve 6 esferas com aria-label, fechadas', () => {
+    it('Mestre ve 7 esferas com aria-label, fechadas', () => {
         render(<MapaEsferasMestre3D />);
         ESFERAS_MESTRE.forEach(e => {
             const b = screen.getByRole('button', { name: e.nome });
@@ -99,6 +100,14 @@ describe('MapaEsferasMestre3D', () => {
         fireEvent.click(orb('Cenas')); expect(screen.getByTestId('cena-visualizada')).toBeTruthy(); expect(screen.getByTestId('gerenciador-cenas')).toBeTruthy();
         fireEvent.click(orb('Visibilidade')); expect(screen.getByTestId('rp-toggle')).toBeTruthy();
         fireEvent.click(orb('Combate')); expect(screen.getByTestId('dano-rapido')).toBeTruthy();
+    });
+
+    it('esfera Feed de combate mostra o FeedCombate', () => {
+        render(<MapaEsferasMestre3D />);
+        fireEvent.click(orb('Feed de combate'));
+        expect(screen.getByTestId('feed-combate')).toBeTruthy();
+        expect(document.querySelector('.mapa-3d-feed-corpo')).toBeTruthy();
+        expect(screen.queryByTestId('gaveta')).toBeNull();
     });
 
     describe('Esc', () => {
@@ -221,6 +230,12 @@ describe('MapaEsferasMestre3D', () => {
             expect(screen.queryByTestId('gaveta')).toBeNull();
             expect(screen.queryByTestId('estruturas')).toBeNull();
             expect(screen.queryByTestId('dano-rapido')).toBeNull();
+        });
+        it('a esfera do feed mostra o FeedCombate tambem na Taverna', () => {
+            render(<MapaEsferasMestre3D />);
+            fireEvent.click(orb('Feed de combate'));
+            expect(screen.getByTestId('feed-combate')).toBeTruthy();
+            expect(document.querySelector('.mapa-3d-esfera-vazio')).toBeNull();
         });
         it('espiando (mestreVendoRP) libera as ferramentas', () => {
             ctxMock.valor = base({ isModoRP: true, mestreVendoRP: true });

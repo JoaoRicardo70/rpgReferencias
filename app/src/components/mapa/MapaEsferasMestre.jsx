@@ -6,6 +6,7 @@ import { MapaMestreGavetaTokens, MapaMestreGerenciadorZonas, MapaMestreGerenciad
 import { MapaPainelFichas } from './MapaAcessoFichas';
 import { PainelEstruturas3D, pedidosParaOMestre } from './FerramentasEstruturas';
 import CombateEstadoBarra from './CombateEstadoBarra';
+import FeedCombate from '../feed/FeedCombate';
 import { gravarNoCenario } from '../../services/empurrao';
 
 // O que, aberto por cima, fica com o Esc em vez do painel da esfera.
@@ -90,6 +91,7 @@ export default function MapaEsferasMestre3D() {
 function ConteudoDaEsfera({ id }) {
     const ctx = useMapaForm();
     // Modo Taverna sem espiar: como na barra do 2D, só a troca de modo fica disponível.
+    if (id === 'feed') return <div className="mapa-3d-feed-corpo"><FeedCombate /></div>;
     if (ctx && ctx.isModoRP && !ctx.mestreVendoRP) {
         return id === 'visibilidade' ? <MapaMestreRPToggle /> : <p className="mapa-3d-esfera-vazio">🍻 Mesa na Taverna: abra 👁️ Visibilidade e use Espiar combate para mexer no mapa.</p>;
     }

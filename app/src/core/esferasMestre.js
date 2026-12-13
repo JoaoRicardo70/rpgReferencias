@@ -11,6 +11,7 @@ export const ESFERAS_MESTRE = [
     { id: 'cenas', nome: 'Cenas', icone: 'M4 5h16v14H4zM4 9h16M9 5l-2 4M15 5l-2 4' },
     { id: 'visibilidade', nome: 'Visibilidade', icone: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
     { id: 'combate', nome: 'Combate', icone: 'M4 20l7-7M14 4l6 6-8 8-6-6zM20 20l-7-7' },
+    { id: 'feed', nome: 'Feed de combate', icone: 'M4 6h16M4 12h16M4 18h10' },
 ];
 
 export const esferaPorId = (id) => ESFERAS_MESTRE.find(e => e.id === id) || null;

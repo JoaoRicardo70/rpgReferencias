@@ -2,10 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { ESFERAS_MESTRE, esferaPorId, proximaEsfera, estaNaCena, entidadesDaCena, alternarTokenOculto } from './esferasMestre';
 
 describe('ESFERAS_MESTRE', () => {
-    it('tem 6 esferas com ids unicos, nome e icone', () => {
-        expect(ESFERAS_MESTRE).toHaveLength(6);
-        expect(new Set(ESFERAS_MESTRE.map(e => e.id)).size).toBe(6);
+    it('tem 7 esferas com ids unicos, nome e icone', () => {
+        expect(ESFERAS_MESTRE).toHaveLength(7);
+        expect(new Set(ESFERAS_MESTRE.map(e => e.id)).size).toBe(7);
         ESFERAS_MESTRE.forEach(e => { expect(e.nome).toBeTruthy(); expect(e.icone).toBeTruthy(); });
+    });
+    it('a ultima esfera e o feed de combate', () => {
+        expect(ESFERAS_MESTRE[ESFERAS_MESTRE.length - 1]).toMatchObject({ id: 'feed', nome: 'Feed de combate' });
+        expect(esferaPorId('feed').id).toBe('feed');
     });
     it('esferaPorId acha ou devolve null', () => {
         expect(esferaPorId('combate').id).toBe('combate');

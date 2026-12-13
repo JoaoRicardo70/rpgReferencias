@@ -30,12 +30,16 @@ describe('MapaPalco3D com esferas do Mestre', () => {
     it('Mestre ve as esferas dentro da tela cheia', () => {
         entrar();
         expect(document.querySelector('.mapa-3d-tela-cheia .mapa-3d-esferas')).toBeTruthy();
-        expect(document.querySelectorAll('.mapa-3d-esfera')).toHaveLength(6);
+        expect(document.querySelectorAll('.mapa-3d-esfera')).toHaveLength(7);
     });
-    it('jogador nao ve esferas', () => {
+    it('jogador nao ve as esferas do Mestre, so a do feed', () => {
         ctxMock.valor.isMestre = false;
         entrar();
-        expect(document.querySelector('.mapa-3d-esferas')).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Ferramentas do Mestre' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'NPCs e monstros' })).toBeNull();
+        // so a esfera do feed de combate, do proprio jogador
+        expect(document.querySelectorAll('.mapa-3d-esfera')).toHaveLength(1);
+        expect(document.querySelectorAll('.esfera-feed')).toHaveLength(1);
     });
     it('Esc com painel aberto fecha so o painel, a tela cheia fica', () => {
         entrar();
