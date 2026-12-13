@@ -1,0 +1,147 @@
+// ==========================================
+// 🎮 HUD 3D, etapa (c): a barra de ações do jogador, no estilo de Baldur's Gate 3, embaixo da tela cheia do 3D
+// (components/mapa/MapaHotbar3D.jsx). Só mostra o que a ficha já tem pronto; criar e editar continuam nas abas da ficha.
+// Lógica pura: monta os slots de cada aba e as páginas de 10 (teclas 1-9 e 0).
+// ==========================================
+import { descreverAtaqueSalvo, formulaDesatualizada } from './ataquesSalvos';
+import { combosDaFicha } from './combos';
+import { CATEGORIAS_PODER } from './categoriasPoder';
+
+export const ABAS_HOTBAR = [
+    { id: 'ataques', nome: 'Ataques' },
+    { id: 'grimorio', nome: 'Grimório' },
+    { id: 'armas', nome: 'Armas' },
+    { id: 'formas', nome: 'Formas' },
+    { id: 'combos', nome: 'Combos' },
+];
+
+// Id do lugar da barra na tela cheia (MapaPalco3D.jsx cria; MapaHotbar3D.jsx entra nele por portal).
+export const ID_LUGAR_HOTBAR = 'mapa-3d-hud-baixo';
+
+export const SLOTS_POR_PAGINA = 10;
+export const TECLAS_HOTBAR = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+// Traços SVG 24×24 do mockup do HUD.
+export const ICONES_HOTBAR = {
+    espada: 'M4 20l10-10M14 4l6 6-8 8-6-6z',
+    raio: 'M13 2L4 14h7l-1 8 9-12h-7z',
+    livro: 'M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-7a3 3 0 0 0-3 3',
+    escudo: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+    chama: 'M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z',
+    mascara: 'M3 8c3-2 15-2 18 0 0 6-4 10-9 10S3 14 3 8zM8 11h2M14 11h2',
+    vazio: 'M12 8v8M8 12h8',
+};
+
+const lista = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+const nomeOu = (v, padrao) => (typeof v === 'string' && v.trim() ? v.trim() : padrao);
+const curto = (texto, max = 140) => {
+    const t = typeof texto === 'string' ? texto.trim() : '';
+    return t.length > max ? t.slice(0, max - 1) + '…' : t;
+};
+const numero = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const casas = (n) => `Alcance ${n} casa${n === 1 ? '' : 's'}`;
+const categoriaDe = (id) => CATEGORIAS_PODER.find(c => c.id === id) || null;
+
+function slotsAtaques(ficha, contexto) {
+    const cfg = ficha?.ataqueConfig || {};
+    const salvos = lista(cfg.ataquesSalvos).map((a, i) => {
+        const resumo = descreverAtaqueSalvo(a, { ficha, ...contexto });
+        const detalhes = [];
+        if (resumo?.arma) detalhes.push(`Arma: ${resumo.arma.nome}${resumo.arma.atributos.length ? ' (' + resumo.arma.atributos.join(' + ') + ')' : ''}`);
+        (resumo?.itens || []).forEach(it => detalhes.push(`${it.tipo === 'tecnica' ? 'Técnica' : 'Habilidade'}: ${it.nome}${it.comoPoder ? ' · como Poder' : ''}${it.ativo ? '' : ' (inativa)'}`));
+        return {
+            chave: 'a' + (a.id ?? 'i' + i), tipo: 'salvo', rotuloTipo: 'Ataque salvo', nome: nomeOu(a.nome, 'Ataque sem nome'), icone: 'raio',
+            detalhes, aviso: resumo && resumo.faltando > 0 ? `${resumo.faltando} habilidade(s) desligada(s)` : '', item: a,
+        };
+    });
+    const formulas = lista(cfg.formulasSalvas).map((f, i) => ({
+        chave: 'f' + (f.id ?? 'i' + i), tipo: 'formula', rotuloTipo: 'Fórmula salva', nome: nomeOu(f.nome, 'Fórmula sem nome'), icone: 'espada',
+        detalhes: [f.formula ? `Dano: ${curto(String(f.formula), 60)}` : ''].filter(Boolean),
+        aviso: formulaDesatualizada(f) ? 'Fórmula antiga: refaça com 💾 Salvar Ataque' : '', item: f,
+    }));
+    return [...salvos, ...formulas];
+}
+
+function slotsGrimorio(ficha) {
+    return lista(ficha?.ataquesElementais).map((m, i) => {
+        const custo = numero(m.custoValor);
+        const alcance = numero(m.alcanceQuad);
+        return {
+            chave: 'm' + (m.id ?? 'i' + i), tipo: 'tecnica', rotuloTipo: `Técnica elemental${m.elemento ? ' · ' + m.elemento : ''}`, nome: nomeOu(m.nome, 'Técnica sem nome'),
+            icone: m.tipoMecanica === 'suporte' ? 'escudo' : 'chama', ativo: !!m.equipado,
+            detalhes: [custo > 0 ? `Custo ${custo}` : '', alcance > 0 ? casas(alcance) : '', curto(m.descricao)].filter(Boolean),
+            aviso: m.equipado ? '' : 'Não memorizada', item: m,
+        };
+    });
+}
+
+function slotsArmas(ficha) {
+    return lista(ficha?.inventario).filter(i => i.tipo === 'arma').map((a, i) => {
+        const qtd = numero(a.dadosQtd); const faces = numero(a.dadosFaces); const alcance = numero(a.alcance);
+        return {
+            chave: 'w' + (a.id ?? 'i' + i), tipo: 'arma', rotuloTipo: `Arma${a.armaTipo ? ' · ' + a.armaTipo : ''}`, nome: nomeOu(a.nome, 'Arma sem nome'), icone: 'espada',
+            ativo: !!a.equipado,
+            detalhes: [qtd > 0 && faces > 0 ? `Dano ${qtd}d${faces}` : '', alcance > 0 ? casas(alcance) : '', a.raridade ? `Raridade: ${a.raridade}` : ''].filter(Boolean),
+            aviso: a.equipado ? '' : 'Não equipada', item: a,
+        };
+    });
+}
+
+function slotsFormas(ficha) {
+    return lista(ficha?.poderes).map((p, i) => {
+        const cat = categoriaDe(p.categoria);
+        return {
+            chave: 'p' + (p.id ?? 'i' + i), tipo: 'poder', rotuloTipo: cat ? cat.singular : 'Habilidade', nome: nomeOu(p.nome, 'Sem nome'),
+            icone: cat && cat.ehForma ? 'mascara' : 'livro', ativo: !!p.ativa,
+            detalhes: [curto(p.descricao)].filter(Boolean), aviso: p.ativa ? '' : 'Desligada', item: p,
+        };
+    });
+}
+
+function slotsCombos(ficha) {
+    return combosDaFicha(ficha).map(c => {
+        const golpes = [c.iniciador, ...c.passos].map(g => g && g.nome).filter(Boolean);
+        return {
+            chave: 'c' + c.id, tipo: 'combo', rotuloTipo: 'Combo', nome: nomeOu(c.nome, 'Combo sem nome'), icone: 'raio',
+            detalhes: [`${1 + c.passos.length} golpe(s)`, golpes.length ? golpes.join(' → ') : '', curto(c.descricao)].filter(Boolean),
+            aviso: '', item: c,
+        };
+    });
+}
+
+// Os slots de uma aba. `contexto` = { poderesAtivos, magiasOfensivas, armaEquipada } do AtaqueFormContext (só Ataques usa).
+export function slotsDaAba(ficha, aba, contexto = {}) {
+    if (!ficha) return [];
+    if (aba === 'ataques') return slotsAtaques(ficha, contexto);
+    if (aba === 'grimorio') return slotsGrimorio(ficha);
+    if (aba === 'armas') return slotsArmas(ficha);
+    if (aba === 'formas') return slotsFormas(ficha);
+    if (aba === 'combos') return slotsCombos(ficha);
+    return [];
+}
+
+// Quantos itens cada aba tem (para os números nas abas e para saber se vale mostrar a barra).
+export function contagemPorAba(ficha, contexto = {}) {
+    const total = {};
+    ABAS_HOTBAR.forEach(a => { total[a.id] = slotsDaAba(ficha, a.id, contexto).length; });
+    return total;
+}
+
+// A aba aberta de começo: a escolhida, se ela tiver algo; senão a primeira com algo; senão a escolhida mesmo.
+export function abaInicial(contagem, escolhida = 'ataques') {
+    if (contagem && contagem[escolhida] > 0) return escolhida;
+    const comAlgo = ABAS_HOTBAR.find(a => contagem && contagem[a.id] > 0);
+    return comAlgo ? comAlgo.id : escolhida;
+}
+
+export const totalDePaginas = (qtd) => Math.max(1, Math.ceil((Number(qtd) || 0) / SLOTS_POR_PAGINA));
+
+// Os 10 lugares de uma página (null = vazio), com a página corrigida para dentro do que existe.
+export function paginaDeSlots(slots, pagina = 0) {
+    const total = totalDePaginas(slots ? slots.length : 0);
+    const atual = Math.min(Math.max(0, Math.floor(Number(pagina) || 0)), total - 1);
+    const inicio = atual * SLOTS_POR_PAGINA;
+    const itens = (slots || []).slice(inicio, inicio + SLOTS_POR_PAGINA);
+    while (itens.length < SLOTS_POR_PAGINA) itens.push(null);
+    return { itens, pagina: atual, total };
+}

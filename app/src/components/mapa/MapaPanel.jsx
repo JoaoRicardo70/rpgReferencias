@@ -5,6 +5,7 @@ import { MapaFormProvider } from './MapaFormContext';
 import { MapaDadoAnimado, MapaRolagemRapida, MapaIniciativaTracker, MapaHologramaAcao, MapaAtalhoAtaques } from './MapaCombate';
 import { MapaFerramentasMestre } from './MapaFerramentasMestre';
 import { MapaAreaCentral } from './MapaGrelha';
+import MapaHotbar3D from './MapaHotbar3D';
 import { AtaqueFormProvider } from '../combate/AtaqueFormContext';
 import { PoderesFormProvider } from '../poderes/PoderesFormContext';
 import { ArsenalFormProvider } from '../arsenal/ArsenalFormContext';
@@ -58,6 +59,8 @@ export default function MapaPanel({ className, children }) {
                                                 {/* Atalho flutuante (Livro de Combate): ataques salvos, Habilidades/Formas/Poderes e Técnicas Elementais — substitui os blocos que ficavam na tela do Mapa */}
                                                 <ArsenalFormProvider>
                                                     <MapaAtalhoAtaques />
+                                                    {/* 🎮 Barra de ações da tela cheia do 3D (só aparece lá) */}
+                                                    <MapaHotbar3D />
                                                 </ArsenalFormProvider>
                                             </ElementosFormProvider>
                                         </PoderesFormProvider>

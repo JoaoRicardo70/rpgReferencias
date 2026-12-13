@@ -220,3 +220,42 @@ describe('BarraTelaCheia3D', () => {
         expect(container.firstChild).toBeNull();
     });
 });
+
+describe('MapaPalco3D - lugar da barra de acoes (HUD 3D c)', () => {
+    it('o div do lugar so existe na tela cheia', () => {
+        montar();
+        expect(document.getElementById('mapa-3d-hud-baixo')).toBeNull();
+        fireEvent.click(screen.getByText(/Tela cheia/));
+        const lugar = document.getElementById('mapa-3d-hud-baixo');
+        expect(lugar).toBeTruthy();
+        expect(lugar.classList.contains('mapa-3d-hud-baixo')).toBe(true);
+        expect(lugar.closest('.mapa-3d-tela-cheia')).toBeTruthy();
+        expect(lugar.innerHTML).toBe('');
+        fireEvent.click(screen.getByLabelText('Sair da tela cheia'));
+        expect(document.getElementById('mapa-3d-hud-baixo')).toBeNull();
+    });
+});
+
+describe('MapaPalco3D - Esc com slot da barra de acoes fixado', () => {
+    it('nao sai da tela cheia enquanto ha .mapa-3d-hotbar-slot.fixado; sai depois que some', () => {
+        montar();
+        fireEvent.click(screen.getByText(/Tela cheia/));
+        const fixado = document.createElement('button');
+        fixado.className = 'mapa-3d-hotbar-slot fixado';
+        document.body.appendChild(fixado);
+        esc();
+        expect(useStore.getState().telaCheia3D).toBe(true);
+        fixado.remove();
+        esc();
+        expect(useStore.getState().telaCheia3D).toBe(false);
+    });
+    it('slot sem .fixado nao segura o Esc', () => {
+        montar();
+        fireEvent.click(screen.getByText(/Tela cheia/));
+        const slot = document.createElement('button');
+        slot.className = 'mapa-3d-hotbar-slot';
+        document.body.appendChild(slot);
+        esc();
+        expect(useStore.getState().telaCheia3D).toBe(false);
+    });
+});
