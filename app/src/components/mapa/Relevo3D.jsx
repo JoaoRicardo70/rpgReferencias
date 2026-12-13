@@ -152,7 +152,7 @@ function PecasDaParte({ parte, blocos, aoClicarCasa, escala }) {
     const material = materialDaParte(parte);
     const aoCompilar = useMaterialComJanelas(parte.janelas, escala);
     return (
-        <instancedMesh ref={malha} args={[undefined, undefined, blocos.length]} castShadow receiveShadow onClick={clicar}>
+        <instancedMesh ref={malha} args={[undefined, undefined, blocos.length]} castShadow receiveShadow onClick={aoClicarCasa ? clicar : undefined}>
             <Geometria tipo={parte.geometria} />
             <meshStandardMaterial
                 color={BRANCO}

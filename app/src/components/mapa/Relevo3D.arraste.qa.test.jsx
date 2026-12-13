@@ -50,6 +50,7 @@ describe('Relevo3D - clique x arraste', () => {
         const mover = vi.fn();
         expect(() => montar(mover)(ev({ delta: 0, instanceId: 99 }))).not.toThrow();
         expect(mover).not.toHaveBeenCalled();
-        expect(() => montar(undefined)(ev({ delta: 0 }))).not.toThrow();
+        // Sem aoClicarCasa (enfeites em volta do tabuleiro) não há clique nenhum: o handler nem é registrado.
+        expect(montar(undefined)).toBeUndefined();
     });
 });

@@ -163,15 +163,20 @@ function pintarAcabamento(ctx, d, lado) {
 
 // Pinta o cenário num canvas (o chamador cria o canvas). Devolve true se desenhou.
 export function desenharCenario(canvas, fundoBruto) {
-    const d = descreverCenario(fundoBruto);
+    return desenharCenarioDescrito(canvas, descreverCenario(fundoBruto));
+}
+
+// Pinta uma descrição já pronta (`d` de descreverCenario, talvez com menos objetos: o chão do 3D tira os que viram 3D).
+// `semVinheta`: sem o escurecimento das bordas (o chão do 3D continua para fora das casas).
+export function desenharCenarioDescrito(canvas, d, { semVinheta = false } = {}) {
     const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (!d || !ctx) return false;
-    if (d.realista) return desenharRealista(canvas, d); // detalhe "elaborado": nível realista (cenarioRealista.js)
+    if (d.realista) return desenharRealista(canvas, d, { semVinheta }); // detalhe "elaborado": nível realista (cenarioRealista.js)
     const lado = TAMANHO_CENARIO * PX_CELULA;
     canvas.width = lado; canvas.height = lado;
     pintarTerreno(ctx, d, canvas);
     pintarObjetos(ctx, d);
-    pintarAcabamento(ctx, d, lado);
+    if (!semVinheta) pintarAcabamento(ctx, d, lado);
     return true;
 }
 

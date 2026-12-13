@@ -50,6 +50,25 @@ const OBJETOS = {
     poco: { classe: 'medio', nome: 'Poço', altura: () => 1.5 },
 };
 
+// Um objeto do cenário pronto -> o obstáculo que ele vira e as casas que ocupa (sem limite de mapa: o 3D também usa para
+// os objetos de enfeite em volta do tabuleiro, core/arredores3D.js). null se o objeto não atrapalha ninguém.
+export function casasDoObjeto(o) {
+    const regra = OBJETOS[o?.tipo];
+    if (!regra || (regra.minimo && o.tamanho < regra.minimo)) return null;
+    const raio = o.tamanho * (regra.quadrado ? 0.5 : 0.4);
+    // `objeto` (e `variante`, `neve`) só dizem o que está desenhado ali, para o 3D dar a forma certa; as regras não os usam.
+    const obstaculo = { classe: regra.classe, nome: regra.nome, altura: limitarAltura(regra.altura(o.tamanho)), objeto: o.tipo, ...(o.variante ? { variante: o.variante } : {}), ...(o.neve ? { neve: true } : {}), ...(regra.indestrutivel ? { indestrutivel: true } : {}) };
+    const casas = [[Math.floor(o.x), Math.floor(o.y)]]; // a casa do centro sempre conta
+    for (let x = Math.floor(o.x - raio); x <= Math.floor(o.x + raio); x++) {
+        for (let y = Math.floor(o.y - raio); y <= Math.floor(o.y + raio); y++) {
+            const dx = Math.abs(x + 0.5 - o.x);
+            const dy = Math.abs(y + 0.5 - o.y);
+            if (regra.quadrado ? dx <= raio && dy <= raio : Math.hypot(dx, dy) <= raio) casas.push([x, y]);
+        }
+    }
+    return { obstaculo, casas };
+}
+
 const cacheAutomaticos = new Map();
 // Obstáculos do cenário pronto: Map "x_y" -> { classe, nome, altura }. O mesmo fundo dá sempre o mesmo resultado.
 export function obstaculosAutomaticos(cena) {
@@ -59,24 +78,13 @@ export function obstaculosAutomaticos(cena) {
     if (cacheAutomaticos.has(chave)) return cacheAutomaticos.get(chave);
     const mapa = new Map();
     (descreverCenario(fundo)?.objetos || []).forEach((o) => {
-        const regra = OBJETOS[o.tipo];
-        if (!regra || (regra.minimo && o.tamanho < regra.minimo)) return;
-        const raio = o.tamanho * (regra.quadrado ? 0.5 : 0.4);
-        // `objeto` (e `variante`, `neve`) só dizem o que está desenhado ali, para o 3D dar a forma certa; as regras não os usam.
-        const obstaculo = { classe: regra.classe, nome: regra.nome, altura: limitarAltura(regra.altura(o.tamanho)), objeto: o.tipo, ...(o.variante ? { variante: o.variante } : {}), ...(o.neve ? { neve: true } : {}), ...(regra.indestrutivel ? { indestrutivel: true } : {}) };
-        const marcar = (x, y) => {
+        const ocupa = casasDoObjeto(o);
+        if (!ocupa) return;
+        ocupa.casas.forEach(([x, y]) => {
             if (!dentro(x, y)) return;
             const atual = mapa.get(chaveCasa(x, y));
-            if (!atual || atual.altura < obstaculo.altura) mapa.set(chaveCasa(x, y), obstaculo);
-        };
-        marcar(Math.floor(o.x), Math.floor(o.y)); // a casa do centro sempre conta
-        for (let x = Math.floor(o.x - raio); x <= Math.floor(o.x + raio); x++) {
-            for (let y = Math.floor(o.y - raio); y <= Math.floor(o.y + raio); y++) {
-                const dx = Math.abs(x + 0.5 - o.x);
-                const dy = Math.abs(y + 0.5 - o.y);
-                if (regra.quadrado ? dx <= raio && dy <= raio : Math.hypot(dx, dy) <= raio) marcar(x, y);
-            }
-        }
+            if (!atual || atual.altura < ocupa.obstaculo.altura) mapa.set(chaveCasa(x, y), ocupa.obstaculo);
+        });
     });
     if (cacheAutomaticos.size > 8) cacheAutomaticos.clear();
     cacheAutomaticos.set(chave, mapa);

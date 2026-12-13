@@ -4,7 +4,9 @@
 //   • imagem enviada pelo Mestre: a própria imagem esticada e borrada, para as cores continuarem sem desenhar nada novo.
 // O meio (onde fica o tabuleiro) é coberto pelo tabuleiro, então não importa o que tem lá.
 // ==========================================
-import { chaveDoFundo } from '../../core/cenariosGerados';
+import { chaveDoFundo, descreverCenario } from '../../core/cenariosGerados';
+import { casasDoObjeto } from '../../core/obstaculos';
+import { desenharCenarioDescrito } from './cenarioCanvas';
 import { corDoArredor, MARGEM_ARREDORES, PX_POR_CASA_ARREDORES } from '../../core/arredores3D';
 
 const cache = new Map();
@@ -24,6 +26,49 @@ function dissolverBorda(ctx, lado, corHorizonte) {
     g.addColorStop(1, corHorizonte);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, lado, lado);
+}
+
+// 🟫 O chão das casas no 3D, para cenário gerado: o mesmo desenho do 2D (terreno, ruas, rios, flores, tufos...) MENOS os
+// objetos que já existem em 3D (prédios, árvores, carros, rochas...: os que viram obstáculo), e sem escurecer as bordas.
+// Assim o chão não fica com uma "foto" dos objetos por baixo deles. null se não dá para desenhar.
+export function canvasDoChao3D(fundo) {
+    const chave = chaveDoFundo(fundo);
+    if (!chave || typeof document === 'undefined') return null;
+    const id = `chao|${chave}`;
+    if (cache.has(id)) return cache.get(id);
+    const d = descreverCenario(fundo);
+    if (!d) return null;
+    const canvas = document.createElement('canvas');
+    let desenhou = false;
+    try {
+        desenhou = desenharCenarioDescrito(canvas, { ...d, objetos: d.objetos.filter(o => !casasDoObjeto(o)) }, { semVinheta: true });
+    } catch { desenhou = false; }
+    if (!desenhou) return null;
+    guardar(id, canvas);
+    return canvas;
+}
+
+// ✨ Granulado: um ruído pequeno que se repete, usado como relevo fino (bumpMap) no chão do 3D, para ele não parecer uma
+// foto lisa quando a câmera chega perto (primeira pessoa). Sempre o mesmo (sorteio fixo). null sem canvas.
+export const LADO_DO_GRANULADO = 128;
+let granulado = null;
+export function canvasDeGranulado() {
+    if (granulado) return granulado;
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = LADO_DO_GRANULADO; canvas.height = LADO_DO_GRANULADO;
+    const ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx || typeof ctx.createImageData !== 'function') return null;
+    const img = ctx.createImageData(LADO_DO_GRANULADO, LADO_DO_GRANULADO);
+    let s = 1234567;
+    for (let i = 0; i < img.data.length; i += 4) {
+        s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+        const v = 96 + ((s >>> 16) % 64); // cinza médio com variação: só relevo, sem cor
+        img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    granulado = canvas;
+    return canvas;
 }
 
 // Canvas da paisagem do cenário gerado (lado = mapSize * (1 + 2 * margem) casas), ou null.

@@ -33,7 +33,11 @@ describe('Tabuleiro3D - relevo', () => {
     it('cego com cenário gerado recebe 0; sem ser cego recebe vários', () => {
         expect(montar({ cena: GERADA, escuro: true }).getByTestId('relevo').getAttribute('data-qtd')).toBe('0');
         cleanup();
-        expect(Number(montar({ cena: GERADA }).getByTestId('relevo').getAttribute('data-qtd'))).toBeGreaterThan(0);
+        // Cenário gerado: o relevo do tabuleiro (o primeiro) e os enfeites em volta (o segundo, só visual).
+        const relevos = montar({ cena: GERADA }).getAllByTestId('relevo');
+        expect(relevos.length).toBe(2);
+        expect(Number(relevos[0].getAttribute('data-qtd'))).toBeGreaterThan(0);
+        expect(Number(relevos[1].getAttribute('data-qtd'))).toBeGreaterThan(0);
     });
     it('sem cena (null) renderiza com 0 blocos', () => {
         expect(montar({}).getByTestId('relevo').getAttribute('data-qtd')).toBe('0');

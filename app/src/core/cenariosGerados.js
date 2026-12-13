@@ -272,6 +272,12 @@ const PLANOS = {
     caverna: (e, r) => [{ tipo: 'estalagmite', quantidade: r ? 44 : 34, distMin: 1.6, tamanho: [0.6, 1.3] }, { tipo: 'cristal', quantidade: r ? 16 : 12, distMin: 3, tamanho: [0.6, 1.1], extra: () => ({ brilho: true }) }, { tipo: 'pedra', quantidade: r ? 20 : 14, tamanho: [0.4, 0.9] }, ...(r ? [{ tipo: 'cogumelo', quantidade: 22, distMin: 1.2, tamanho: [0.25, 0.4], variantes: 2, extra: () => ({ brilho: true }) }, { tipo: 'junco', quantidade: 20, distMin: 0.7, tamanho: [0.3, 0.5], junto: 'agua' }] : [])],
 };
 
+// O plano de objetos de um bioma (o mesmo que o cenário usa), para o 3D espalhar enfeites em volta do tabuleiro.
+export function planoDoBioma(bioma, realista = false) {
+    const plano = Object.prototype.hasOwnProperty.call(PLANOS, bioma) ? PLANOS[bioma] : null;
+    return typeof plano === 'function' ? plano(true, !!realista) : [];
+}
+
 // Descrição completa do cenário (dados puros): quem desenha (canvas) só segue esta lista. Mesmo fundo => mesma descrição.
 export function descreverCenario(fundoBruto) {
     const fundo = normalizarFundo(fundoBruto);

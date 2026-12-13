@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
-import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D } from 'three';
+import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D, RepeatWrapping } from 'three';
 import Relevo3D from './Relevo3D';
 import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
@@ -13,8 +13,12 @@ import { ambienteDaCena, limitesDaCamera, limitarAlvo } from '../../core/arredor
 import { alturasDoRelevo } from '../../core/movimento3D';
 import { fundoGeradoDaCena, chaveDoFundo } from '../../core/cenariosGerados';
 import { arremessoDoToken } from '../../core/arremesso3D';
+import { blocosEmVolta } from '../../core/enfeites3D';
 import { CAMERA_LIVRE, CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, DISTANCIA_MINIMA_SEGUINDO, foiArraste } from '../../core/camera3D';
-import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores } from './cenarioArredores';
+import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores, canvasDoChao3D, canvasDeGranulado } from './cenarioArredores';
+
+const GRANULADO_POR_CASA = 1.5; // quantas repetições do granulado por casa
+const RELEVO_DO_GRANULADO = 0.5;
 
 // 🌄 Paisagem em volta das casas: o terreno do cenário continua para fora (ou a imagem do Mestre, borrada), e mais longe
 // um chão na cor do horizonte, que some na névoa. Não é clicável: fora das casas não há jogo.
@@ -156,6 +160,41 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     // 🕶️ Cego não percebe o relevo (no 2D ele também não vê o cenário nem os escombros).
     const relevo = useMemo(() => (escuro ? [] : relevoDaCena(cena, mapSize)), [cena, mapSize, escuro]);
     const alturas = useMemo(() => alturasDoRelevo(relevo), [relevo]);
+    // 🌲 O bioma continua em volta do tabuleiro com objetos 3D de verdade (só visual, sem clique; o Cego não vê).
+    const fundoDaCena = fundoGeradoDaCena(cena);
+    const chaveDoFundoDaCena = fundoDaCena ? chaveDoFundo(fundoDaCena) : '';
+    // 🟫 Chão próprio do 3D (cenário gerado): o desenho do 2D sem os objetos que já são 3D. Feito logo depois de abrir;
+    // até lá vale a imagem do 2D. Imagem enviada pelo Mestre: é o cenário dele, fica como está.
+    const [texturaDoChao, setTexturaDoChao] = useState(null);
+    useEffect(() => {
+        if (escuro || !fundoDaCena) { setTexturaDoChao(null); return undefined; }
+        let criada = null;
+        const tarefa = setTimeout(() => {
+            const canvas = canvasDoChao3D(fundoDaCena);
+            if (!canvas) return;
+            criada = new CanvasTexture(canvas);
+            criada.colorSpace = SRGBColorSpace;
+            criada.anisotropy = 8;
+            setTexturaDoChao(criada);
+        }, 0);
+        // Troca de cena: sai da tela antes de ser descartada (até o chão novo ficar pronto, vale a imagem do 2D).
+        return () => { clearTimeout(tarefa); setTexturaDoChao(null); if (criada) criada.dispose(); };
+    }, [chaveDoFundoDaCena, escuro]); // eslint-disable-line react-hooks/exhaustive-deps
+    // ✨ Relevo fino repetido no chão: de perto ele tem textura, não parece uma foto lisa.
+    const granulado = useMemo(() => {
+        const canvas = canvasDeGranulado();
+        if (!canvas) return null;
+        const t = new CanvasTexture(canvas);
+        t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping;
+        t.repeat.set(mapSize * GRANULADO_POR_CASA, mapSize * GRANULADO_POR_CASA);
+        return t;
+    }, [mapSize]);
+    useEffect(() => () => granulado?.dispose(), [granulado]);
+    const chao = texturaDoChao || mapTexture;
+    const enfeites = useMemo(
+        () => (escuro || !fundoDaCena ? [] : blocosEmVolta(fundoDaCena, mapSize, escala)),
+        [chaveDoFundoDaCena, mapSize, escala, escuro] // eslint-disable-line react-hooks/exhaustive-deps
+    );
 
     const handleChaoClick = useCallback((e) => {
         e.stopPropagation();
@@ -235,14 +274,16 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 {/* O tabuleiro: a imagem da cena cobre exatamente as casas. */}
                 <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} receiveShadow onClick={handleChaoClick}>
                     <planeGeometry args={[mapSize, mapSize]} />
-                    {mapTexture ? (
-                        <meshStandardMaterial map={mapTexture} roughness={0.8} />
+                    {/* key: trocar a imagem do chão (2D → chão próprio do 3D) compila um material novo já com ela. */}
+                    {chao ? (
+                        <meshStandardMaterial key={chao.uuid} map={chao} roughness={0.85} bumpMap={(fundoDaCena && granulado) || null} bumpScale={RELEVO_DO_GRANULADO} />
                     ) : (
                         <meshStandardMaterial color={COR_CHAO_SEM_IMAGEM} roughness={0.8} />
                     )}
                 </mesh>
 
                 <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} escala={escala} />
+                {enfeites.length > 0 && <Relevo3D blocos={enfeites} escala={escala} />}
 
                 <Grid
                     args={[mapSize, mapSize]}

@@ -436,18 +436,20 @@ function sombraDoObjeto(sctx, o, x, y, r) {
     }
 }
 
-function acabamento(ctx, d, lado) {
+function acabamento(ctx, d, lado, semVinheta = false) {
     ctx.save(); ctx.globalCompositeOperation = 'soft-light';
     const g = ctx.createLinearGradient(0, 0, lado, lado);
     const quente = ['neve', 'gelo', 'montanhas_nevadas', 'caverna', 'magmatico', 'vulcanico', 'ceu'].includes(d.bioma);
     g.addColorStop(0, quente ? 'rgba(220,235,255,0.16)' : 'rgba(255,234,190,0.3)'); g.addColorStop(1, 'rgba(24,34,70,0.26)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, lado, lado); ctx.restore();
+    if (semVinheta) return;
     const v = ctx.createRadialGradient(lado / 2, lado / 2, lado * 0.4, lado / 2, lado / 2, lado * 0.78);
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.42)'); ctx.fillStyle = v; ctx.fillRect(0, 0, lado, lado);
 }
 
 // Pinta o cenário realista no canvas. `d` = descreverCenario(...) com realista = true.
-export function desenharRealista(canvas, d) {
+// `semVinheta` (o chão do 3D): sem o escurecimento das bordas, que no 3D viraria uma mancha escura em volta das casas.
+export function desenharRealista(canvas, d, { semVinheta = false } = {}) {
     const ctx = canvas.getContext('2d'); if (!ctx) return false;
     const px = PX_REAL; const lado = TAMANHO_CENARIO * px;
     canvas.width = lado; canvas.height = lado;
@@ -471,6 +473,6 @@ export function desenharRealista(canvas, d) {
         const rngO = criarRng(Math.round(o.x * 131 + o.y * 977) + 5);
         desenhar(ctx, o, o.x * px, o.y * px, o.tamanho * px * 0.62, d, rngO);
     });
-    acabamento(ctx, d, lado);
+    acabamento(ctx, d, lado, semVinheta);
     return true;
 }
