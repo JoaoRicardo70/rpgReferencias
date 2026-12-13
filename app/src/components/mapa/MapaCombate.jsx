@@ -1104,22 +1104,18 @@ const MAPA_TECNICAS_SEM_PASTA = 'Sem Pasta';
 // Acima disso as pastas nascem FECHADAS (quem tem muitas técnicas abre só a que precisa).
 const MAPA_TECNICAS_MUITAS = 12;
 
-export function MapaTecnicasRapidas() {
+// ⏱️ Ligar/desligar uma técnica (Poder/Forma/Habilidade) pelo Mapa: a lista do Livro e a barra de ações do 3D
+// (MapaHotbar3D.jsx) usam ESTA mesma regra. Ligar cobra a Ação que ela custa (core/acoesTecnica.js); desligar não cobra.
+// 🔁 Sem usos restantes (core/usosPoder.js), em recarga ou Habilidade de Raça bloqueada, avisa ANTES de gastar a Ação.
+// Devolve null fora do PoderesFormProvider.
+export function useAlternarTecnica() {
     const poderesCtx = usePoderesForm();
-    const pastasFechadas = useStore(s => s.pastasFechadasMapaTecnicas);
-    const setPastasFechadasMapaTecnicas = useStore(s => s.setPastasFechadasMapaTecnicas);
-    const [busca, setBusca] = useState('');
-    const [soLigadas, setSoLigadas] = useState(false);
-    // Aba de categoria: 'auto' = tudo junto em listas curtas, e só a 1ª categoria quando há muitas técnicas (lista longa vira abas).
-    const [catAtiva, setCatAtiva] = useState('auto');
     const gastarAcao = useGastarAcao();
     const cenarioRacas = useStore(s => s.cenario);
     if (!poderesCtx) return null;
-    const { minhaFicha, togglePoder, mudarEstagioPoder } = poderesCtx;
-    const poderes = minhaFicha?.poderes || [];
-    // ⏱️ Ligar a técnica cobra a Ação que ela custa (core/acoesTecnica.js); desligar não cobra nada.
-    // 🔁 Sem usos restantes (core/usosPoder.js) a técnica nem liga: avisa ANTES de gastar a Ação.
-    const alternarTecnica = (p) => {
+    const { minhaFicha, togglePoder } = poderesCtx;
+    return (p) => {
+        if (!p) return;
         if (!p.ativa) {
             if (!podeUsar(minhaFicha, p, poderesCtx.cenaAtivaId)) { alert(`"${p.nome}" já usou todos os usos (${descreverUsos(minhaFicha, p, poderesCtx.cenaAtivaId)}). Eles voltam ao ${limiteDeUsos(p).por === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`); return; }
             // ⏳ Em recarga (core/recargaPoder.js): barra antes de gastar a Ação.
@@ -1131,6 +1127,20 @@ export function MapaTecnicasRapidas() {
         }
         togglePoder(p.id);
     };
+}
+
+export function MapaTecnicasRapidas() {
+    const poderesCtx = usePoderesForm();
+    const pastasFechadas = useStore(s => s.pastasFechadasMapaTecnicas);
+    const setPastasFechadasMapaTecnicas = useStore(s => s.setPastasFechadasMapaTecnicas);
+    const [busca, setBusca] = useState('');
+    const [soLigadas, setSoLigadas] = useState(false);
+    // Aba de categoria: 'auto' = tudo junto em listas curtas, e só a 1ª categoria quando há muitas técnicas (lista longa vira abas).
+    const [catAtiva, setCatAtiva] = useState('auto');
+    const alternarTecnica = useAlternarTecnica();
+    if (!poderesCtx) return null;
+    const { minhaFicha, mudarEstagioPoder } = poderesCtx;
+    const poderes = minhaFicha?.poderes || [];
     const termo = busca.trim().toLowerCase();
     // 🔍 Busca por nome (e pasta): enquanto há busca, as pastas com resultado ficam abertas.
     // ★ "Só ligadas" filtra a lista (em vez de repetir as ligadas num bloco à parte): continuam nas suas pastas.

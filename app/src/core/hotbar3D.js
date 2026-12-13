@@ -145,3 +145,36 @@ export function paginaDeSlots(slots, pagina = 0) {
     while (itens.length < SLOTS_POR_PAGINA) itens.push(null);
     return { itens, pagina: atual, total };
 }
+
+// ==========================================
+// 🎮 Etapa (d): o que o clique (ou a tecla 1-0) faz em cada slot.
+//   ataque salvo / fórmula → abre as opções do golpe (Shift: rola direto); precisa do Acerto (ou "Ignorar trava").
+//   técnica elemental      → memoriza / esquece.
+//   arma                   → a equipada ataca (precisa do Acerto; Shift desequipa, como no Livro); outra é equipada.
+//   poder (forma etc.)     → liga / desliga (cobra a Ação ao ligar).
+//   combo                  → só fixa o cartão (combo não tem execução própria no Mapa).
+// ==========================================
+export function acaoDoSlot(slot, { liberado = false } = {}) {
+    if (!slot) return { tipo: 'nada', bloqueado: true, dica: '' };
+    if (slot.tipo === 'salvo' || slot.tipo === 'formula') {
+        return liberado
+            ? { tipo: 'opcoes', bloqueado: false, dica: 'Clique: escolher energia e usar · Shift+clique: rola direto' }
+            : { tipo: 'opcoes', bloqueado: true, dica: 'Acerte o alvo primeiro (ou marque "Ignorar trava")' };
+    }
+    if (slot.tipo === 'tecnica') return { tipo: 'memorizar', bloqueado: false, dica: slot.ativo ? 'Clique: esquecer a técnica' : 'Clique: memorizar a técnica' };
+    if (slot.tipo === 'arma') {
+        if (!slot.ativo) return { tipo: 'equipar', bloqueado: false, dica: 'Clique: equipar esta arma' };
+        return liberado
+            ? { tipo: 'atacarArma', bloqueado: false, dica: 'Clique: atacar com a arma · Shift+clique: desequipar' }
+            : { tipo: 'atacarArma', bloqueado: true, dica: 'Acerte o alvo primeiro (ou marque "Ignorar trava") · Shift+clique: desequipar' };
+    }
+    if (slot.tipo === 'poder') return { tipo: 'ligar', bloqueado: false, dica: slot.ativo ? 'Clique: desligar' : 'Clique: ligar (gasta a Ação dela)' };
+    if (slot.tipo === 'combo') return { tipo: 'fixar', bloqueado: false, dica: 'Clique: fixar o cartão' };
+    return { tipo: 'nada', bloqueado: true, dica: '' };
+}
+
+// Tecla → posição na página: '1'..'9' → 0..8 e '0' → 9. Qualquer outra → -1.
+export function indiceDaTecla(tecla) {
+    const i = TECLAS_HOTBAR.indexOf(String(tecla));
+    return i;
+}

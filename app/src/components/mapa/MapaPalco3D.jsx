@@ -9,7 +9,7 @@ import { ID_LUGAR_HOTBAR } from '../../core/hotbar3D';
 
 // O que, aberto, fica com o Esc em vez da tela cheia.
 const JANELAS_QUE_USAM_O_ESC = [
-    '.mapa-3d-tela-cheia [role="alertdialog"]', '[role="dialog"][aria-modal="true"]', '.mapa-3d-esfera-painel', '.mapa-3d-hotbar-slot.fixado', '.livro-entidade-fundo', '.sexta-gaveta:not([hidden])', '.sexta-modal-fundo',
+    '.mapa-3d-tela-cheia [role="alertdialog"]', '[role="dialog"][aria-modal="true"]', '.mapa-3d-esfera-painel', '.mapa-3d-hotbar-slot.fixado', '.mapa-3d-hotbar-opcoes', '.livro-entidade-fundo', '.sexta-gaveta:not([hidden])', '.sexta-modal-fundo',
     // Na 1ª pessoa, o Esc é da câmera (ControleDeCamera3D.jsx): primeiro volta a câmera, depois sai da tela cheia.
     `.mapa-3d-tela-cheia .camera3d-barra[data-modo="${CAMERA_PRIMEIRA_PESSOA}"]`
 ].join(', ');

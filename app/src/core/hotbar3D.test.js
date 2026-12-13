@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ABAS_HOTBAR, SLOTS_POR_PAGINA, TECLAS_HOTBAR, ID_LUGAR_HOTBAR, slotsDaAba, contagemPorAba, abaInicial, totalDePaginas, paginaDeSlots } from './hotbar3D';
+import { ABAS_HOTBAR, SLOTS_POR_PAGINA, TECLAS_HOTBAR, ID_LUGAR_HOTBAR, slotsDaAba, contagemPorAba, abaInicial, totalDePaginas, paginaDeSlots, acaoDoSlot, indiceDaTecla } from './hotbar3D';
 
 const ficha = (extra = {}) => ({ ...extra });
 
@@ -235,5 +235,68 @@ describe('chaves sem id', () => {
     it('id 0 e preservado (nao cai no indice)', () => {
         const f = ficha({ ataquesElementais: [{ id: 0, nome: 'Z' }] });
         expect(slotsDaAba(f, 'grimorio')[0].chave).toBe('m0');
+    });
+});
+
+describe('acaoDoSlot', () => {
+    it('slot nulo/indefinido: nada e bloqueado', () => {
+        for (const v of [null, undefined]) {
+            expect(acaoDoSlot(v)).toEqual({ tipo: 'nada', bloqueado: true, dica: '' });
+            expect(acaoDoSlot(v, { liberado: true }).bloqueado).toBe(true);
+        }
+    });
+    it('tipo desconhecido: nada e bloqueado', () => {
+        expect(acaoDoSlot({ tipo: 'xyz' }, { liberado: true })).toEqual({ tipo: 'nada', bloqueado: true, dica: '' });
+    });
+    it('sem segundo argumento liberado vale false', () => {
+        expect(acaoDoSlot({ tipo: 'salvo' }).bloqueado).toBe(true);
+    });
+    it.each(['salvo', 'formula'])('%s: opcoes; bloqueado so sem liberado', (tipo) => {
+        const lib = acaoDoSlot({ tipo }, { liberado: true });
+        expect(lib).toMatchObject({ tipo: 'opcoes', bloqueado: false });
+        expect(lib.dica).toContain('Shift+clique');
+        const bloq = acaoDoSlot({ tipo }, { liberado: false });
+        expect(bloq).toMatchObject({ tipo: 'opcoes', bloqueado: true });
+        expect(bloq.dica).toContain('Acerte o alvo');
+    });
+    it.each([true, false])('tecnica (liberado=%s): memorizar nunca bloqueia; dica depende de ativo', (liberado) => {
+        expect(acaoDoSlot({ tipo: 'tecnica', ativo: false }, { liberado })).toEqual({ tipo: 'memorizar', bloqueado: false, dica: 'Clique: memorizar a técnica' });
+        expect(acaoDoSlot({ tipo: 'tecnica', ativo: true }, { liberado })).toEqual({ tipo: 'memorizar', bloqueado: false, dica: 'Clique: esquecer a técnica' });
+    });
+    it.each([true, false])('arma nao equipada (liberado=%s): equipar, nunca bloqueia', (liberado) => {
+        expect(acaoDoSlot({ tipo: 'arma', ativo: false }, { liberado })).toEqual({ tipo: 'equipar', bloqueado: false, dica: 'Clique: equipar esta arma' });
+        expect(acaoDoSlot({ tipo: 'arma' }, { liberado }).tipo).toBe('equipar');
+    });
+    it('arma equipada: atacarArma, bloqueada sem liberado', () => {
+        expect(acaoDoSlot({ tipo: 'arma', ativo: true }, { liberado: true })).toEqual({ tipo: 'atacarArma', bloqueado: false, dica: 'Clique: atacar com a arma · Shift+clique: desequipar' });
+        const b = acaoDoSlot({ tipo: 'arma', ativo: true }, { liberado: false });
+        expect(b).toMatchObject({ tipo: 'atacarArma', bloqueado: true });
+        expect(b.dica).toBe('Acerte o alvo primeiro (ou marque "Ignorar trava") · Shift+clique: desequipar');
+    });
+    it.each([true, false])('poder (liberado=%s): ligar nunca bloqueia; dica depende de ativo', (liberado) => {
+        expect(acaoDoSlot({ tipo: 'poder', ativo: false }, { liberado })).toEqual({ tipo: 'ligar', bloqueado: false, dica: 'Clique: ligar (gasta a Ação dela)' });
+        expect(acaoDoSlot({ tipo: 'poder', ativo: true }, { liberado })).toEqual({ tipo: 'ligar', bloqueado: false, dica: 'Clique: desligar' });
+    });
+    it.each([true, false])('combo (liberado=%s): fixar', (liberado) => {
+        expect(acaoDoSlot({ tipo: 'combo' }, { liberado })).toEqual({ tipo: 'fixar', bloqueado: false, dica: 'Clique: fixar o cartão' });
+    });
+    it('funciona com slots reais de slotsDaAba', () => {
+        const f = { ataquesElementais: [{ id: 'm1', nome: 'Fogo', equipado: true }], inventario: [{ id: 'w', tipo: 'arma', nome: 'E', equipado: true }] };
+        expect(acaoDoSlot(slotsDaAba(f, 'grimorio')[0]).tipo).toBe('memorizar');
+        expect(acaoDoSlot(slotsDaAba(f, 'armas')[0], { liberado: true }).tipo).toBe('atacarArma');
+    });
+});
+
+describe('indiceDaTecla', () => {
+    it("'1'..'9' -> 0..8 e '0' -> 9", () => {
+        for (let n = 1; n <= 9; n++) expect(indiceDaTecla(String(n))).toBe(n - 1);
+        expect(indiceDaTecla('0')).toBe(9);
+    });
+    it('aceita numero', () => {
+        expect(indiceDaTecla(1)).toBe(0);
+        expect(indiceDaTecla(0)).toBe(9);
+    });
+    it('outras teclas -> -1', () => {
+        for (const t of ['a', 'Enter', 'Escape', '', ' ', '10', '-1', 'F1', 'Numpad1', undefined, null]) expect(indiceDaTecla(t)).toBe(-1);
     });
 });

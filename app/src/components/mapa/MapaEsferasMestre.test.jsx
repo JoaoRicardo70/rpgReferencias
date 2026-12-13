@@ -124,6 +124,27 @@ describe('MapaEsferasMestre3D', () => {
             expect(ev.defaultPrevented).toBe(false);
             expect(document.querySelector('.mapa-3d-esfera-painel')).toBeTruthy();
         });
+        it('ignora com o painel de opcoes da barra de acoes (.mapa-3d-hotbar-opcoes) aberto', () => {
+            aberto();
+            const d = document.createElement('div'); d.className = 'mapa-3d-hotbar-opcoes'; document.body.appendChild(d);
+            const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            act(() => { document.body.dispatchEvent(ev); });
+            expect(ev.defaultPrevented).toBe(false);
+            expect(document.querySelector('.mapa-3d-esfera-painel')).toBeTruthy();
+            d.remove();
+            fireEvent.keyDown(document.body, { key: 'Escape' });
+            expect(document.querySelector('.mapa-3d-esfera-painel')).toBeNull();
+        });
+        it('ignora com slot fixado da barra de acoes; slot sem .fixado nao bloqueia', () => {
+            aberto();
+            const d = document.createElement('button'); d.className = 'mapa-3d-hotbar-slot'; document.body.appendChild(d);
+            d.className = 'mapa-3d-hotbar-slot fixado';
+            fireEvent.keyDown(document.body, { key: 'Escape' });
+            expect(document.querySelector('.mapa-3d-esfera-painel')).toBeTruthy();
+            d.className = 'mapa-3d-hotbar-slot';
+            fireEvent.keyDown(document.body, { key: 'Escape' });
+            expect(document.querySelector('.mapa-3d-esfera-painel')).toBeNull();
+        });
         it('dialog sem aria-modal nao bloqueia', () => {
             aberto();
             const d = document.createElement('div'); d.setAttribute('role', 'dialog'); document.body.appendChild(d);

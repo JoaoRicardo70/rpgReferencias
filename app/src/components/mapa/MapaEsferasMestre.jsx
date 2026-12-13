@@ -9,7 +9,7 @@ import CombateEstadoBarra from './CombateEstadoBarra';
 import { gravarNoCenario } from '../../services/empurrao';
 
 // O que, aberto por cima, fica com o Esc em vez do painel da esfera.
-const JANELAS_POR_CIMA = ['.mapa-3d-tela-cheia [role="alertdialog"]', '[role="dialog"][aria-modal="true"]', '.livro-entidade-fundo', '.sexta-gaveta:not([hidden])', '.sexta-modal-fundo'].join(', ');
+const JANELAS_POR_CIMA = ['.mapa-3d-tela-cheia [role="alertdialog"]', '.mapa-3d-hotbar-opcoes', '.mapa-3d-hotbar-slot.fixado', '[role="dialog"][aria-modal="true"]', '.livro-entidade-fundo', '.sexta-gaveta:not([hidden])', '.sexta-modal-fundo'].join(', ');
 
 // 🔮 HUD 3D, etapa (b): as esferas do Mestre no canto de cima da tela cheia (só Mestre, só 3D: MapaPalco3D.jsx).
 // Cada esfera abre, logo abaixo, as ferramentas que já existem na barra do Mestre do Mapa.

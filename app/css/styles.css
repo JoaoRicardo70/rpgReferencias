@@ -4417,3 +4417,11 @@ body.tela-cheia-3d-ativa { overflow: hidden; }
     .mapa-3d-hotbar-slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .mapa-3d-hotbar-slot { height: 54px; }
 }
+/* 🎮 Etapa (d): a barra executa. Slot travado (falta o Acerto), slot com as opções abertas, a janelinha e a trava. */
+.mapa-3d-hotbar-slot.travado { cursor: not-allowed; filter: grayscale(0.7); }
+.mapa-3d-hotbar-slot.escolhendo { border-color: #ffcc00; box-shadow: 0 0 10px rgba(255, 204, 0, 0.6); }
+.mapa-3d-hotbar-opcoes { align-self: center; width: min(360px, 100%); }
+.mapa-3d-hotbar-opcoes .golpe-opcoes { margin: 0; }
+.mapa-3d-hotbar-trava { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 4px 8px; border: 1px solid #ff9f43; border-radius: 6px; background: rgba(6, 10, 20, 0.85); color: #ff9f43; font-size: 0.75em; cursor: pointer; }
+.mapa-3d-hotbar-trava.liberada { border-color: #39ff14; color: #39ff14; }
+.mapa-3d-hotbar-opcoes .btn-neon { margin: 0; padding: 6px 14px; min-height: 36px; font-size: 0.9em; }

@@ -259,3 +259,18 @@ describe('MapaPalco3D - Esc com slot da barra de acoes fixado', () => {
         expect(useStore.getState().telaCheia3D).toBe(false);
     });
 });
+
+describe('MapaPalco3D - Esc com painel de opcoes da barra de acoes aberto', () => {
+    it('nao sai da tela cheia enquanto ha .mapa-3d-hotbar-opcoes; sai depois que some', () => {
+        montar();
+        fireEvent.click(screen.getByText(/Tela cheia/));
+        const opcoes = document.createElement('div');
+        opcoes.className = 'mapa-3d-hotbar-opcoes';
+        document.body.appendChild(opcoes);
+        esc();
+        expect(useStore.getState().telaCheia3D).toBe(true);
+        opcoes.remove();
+        esc();
+        expect(useStore.getState().telaCheia3D).toBe(false);
+    });
+});
