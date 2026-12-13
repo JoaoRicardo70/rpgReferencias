@@ -269,7 +269,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     return (
         <div className="tabuleiro3d" ref={caixa}>
             {/* 🎥 Câmera: livre, seguindo o meu personagem, ou pelos olhos dele. */}
-            <div className="camera3d-barra" role="group" aria-label="Câmera do 3D">
+            <div className="camera3d-barra" role="group" aria-label="Câmera do 3D" data-modo={modoCamera}>
                 {botaoCamera(CAMERA_LIVRE, '🎥 Livre', 'Girar e arrastar à vontade')}
                 {botaoCamera(CAMERA_SEGUIR, '🎯 Seguir', `A câmera acompanha ${focoNome || 'o seu personagem'}`)}
                 {botaoCamera(CAMERA_PRIMEIRA_PESSOA, '👁️ 1ª pessoa', `Ver pelos olhos de ${focoNome || 'o seu personagem'}`)}

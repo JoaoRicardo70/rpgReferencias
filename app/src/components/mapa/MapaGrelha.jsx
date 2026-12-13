@@ -2,6 +2,7 @@ import React, { useContext, useEffect } from 'react';
 import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
+import MapaPalco3D from './MapaPalco3D';
 import MapaMundi from './MapaMundi';
 import MapaViewport from './MapaViewport';
 import { BotoesEstruturas, PainelEstruturas, useEstruturasNaGrade, useEfeitoArremessoAtivo, classesDoArremesso } from './FerramentasEstruturas';
@@ -168,15 +169,11 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
     ) : null;
 
     if (modo3D) {
+        // 🖥️ HUD 3D (etapa a): o Palco decide se o tabuleiro fica na página ou em tela cheia; os avisos vão junto.
         return (
-            <>
-            {avisoEscolha}
-            {avisoCego}
-            {barraConfirmacao}
-            <div className="fade-in" style={{ height: '60vh', background: '#000', borderRadius: 5, overflow: 'hidden', border: '2px solid #0088ff', boxShadow: '0 0 20px rgba(0, 136, 255, 0.4)' }}>
+            <MapaPalco3D avisos={<>{avisoEscolha}{avisoCego}{barraConfirmacao}</>}>
                 <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
-            </div>
-            </>
+            </MapaPalco3D>
         );
     }
 

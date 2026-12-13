@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { ref, onValue } from 'firebase/database';
 import { db } from './services/firebase-config';
 import useStore, { sanitizarNome } from './stores/useStore';
@@ -28,6 +28,7 @@ import AudioVozGlobal from './components/comunicacao/AudioVozGlobal';
 // 📂 Import de Layout e Componentes
 import Sidebar from './components/layout/Sidebar';
 import AbaCarregavel from './components/layout/AbaCarregavel';
+import BotaoSextaFeira from './components/ia/BotaoSextaFeira';
 import PaletaNavegacao from './components/layout/PaletaNavegacao';
 import SessaoInfo from './components/layout/SessaoInfo';
 import OrbeNavegacao from './components/layout/OrbeNavegacao';
@@ -49,6 +50,7 @@ const FeedCombate = lazyComRetry(() => import('./components/feed/FeedCombate'));
 const MapaPanel = lazyComRetry(() => import('./components/mapa/MapaPanel'));
 const CompendioPanel = lazyComRetry(() => import('./components/compendio/CompendioPanel'));
 const AIPanel = lazyComRetry(() => import('./components/ia/AIPanel'));
+const GavetaSextaFeira = lazyComRetry(() => import('./components/ia/GavetaSextaFeira'));
 const ComunicacaoPanel = lazyComRetry(() => import('./components/comunicacao/ComunicacaoPanel'));
 const MarcadosPanel = lazyComRetry(() => import('./components/Ficha Def/Marcados'));
 const GrimorioPanel = lazyComRetry(() => import('./components/Ficha Def/Grimorio'));
@@ -181,6 +183,19 @@ export default function App() {
     const carregarDadosFicha = useStore(s => s.carregarDadosFicha);
     const resetFicha = useStore(s => s.resetFicha);
     const abaAtiva = useStore(s => s.abaAtiva);
+    // ✨ Gaveta da Sexta-Feira: em qualquer aba, menos na própria aba Oráculo (lá já é a conversa inteira; as duas juntas
+    // teriam cópias da mesma conversa e uma gravaria por cima da outra).
+    const sextaGavetaAberta = useStore(s => s.sextaGavetaAberta);
+    const setSextaGavetaAberta = useStore(s => s.setSextaGavetaAberta);
+    const naAbaOraculo = abaAtiva === 'aba-oraculo';
+    useEffect(() => { if (naAbaOraculo && sextaGavetaAberta) setSextaGavetaAberta(false); }, [naAbaOraculo, sextaGavetaAberta, setSextaGavetaAberta]);
+    // Depois de aberta uma vez, a gaveta fica montada (só escondida ao fechar), para não cortar uma resposta chegando nem a
+    // gravação da conversa; ao entrar na aba Oráculo ela desmonta de vez.
+    const [sextaMontada, setSextaMontada] = useState(false);
+    useEffect(() => {
+        if (naAbaOraculo) setSextaMontada(false);
+        else if (sextaGavetaAberta) setSextaMontada(true);
+    }, [naAbaOraculo, sextaGavetaAberta]);
     const modoNavegacao = useStore(s => s.modoNavegacao);
     const larguraGaveta = useStore(s => s.larguraGaveta);
     
@@ -413,6 +428,12 @@ export default function App() {
                 {(modoNavegacao === 'orbe' || modoMesa) && <OrbeNavegacao sessao={sessao} />}
                 <PaletaNavegacao />
                 {gavetaAberta && <GavetaMesa />}
+                {!naAbaOraculo && <BotaoSextaFeira />}
+                {!naAbaOraculo && (sextaGavetaAberta || sextaMontada) && (
+                    <Suspense fallback={sextaGavetaAberta ? <div className="sexta-gaveta" role="status">Abrindo a Sexta-Feira...</div> : null}>
+                        <GavetaSextaFeira aberta={sextaGavetaAberta} />
+                    </Suspense>
+                )}
 
                 <div className={`main-content${isMapMode ? ' modo-mapa' : ''}`}>
                     {!isMapMode && modoNavegacao === 'barra' && <h1 className="title">RPG Anime System</h1>}
