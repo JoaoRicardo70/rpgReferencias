@@ -36,7 +36,7 @@ export default function OrigemRequisitosCampos({ ficha, chaveAtual = '', origem,
         opcoes.forEach(o => { if (!m.has(o.grupo)) m.set(o.grupo, []); m.get(o.grupo).push(o); });
         return [...m.entries()];
     }, [opcoes]);
-    const valorOrigem = valorDaOrigem(origem);
+    const valorOrigem = valorDaOrigem(origem, ficha);
     const reqDaOrigem = requisitoDaOrigem(origem);
     const exigeOrigem = !!reqDaOrigem && reqs.some(r => mesmoRequisito(r, reqDaOrigem));
 

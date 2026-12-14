@@ -4547,3 +4547,10 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .arvore-no-status--ligado { color: var(--cor-sucesso); }
 .arvore-no-status--falta { color: var(--cor-secundaria); }
 .arvore-no-status--liberado { color: var(--cor-destaque); }
+.tipos-dano-escolha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.85em; }
+.tipos-dano-escolha select { width: auto; }
+.uso-habilidade-opcoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.uso-habilidade-opcao { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid currentColor; border-radius: 14px; font-size: 0.85em; opacity: 0.7; cursor: pointer; }
+.uso-habilidade-opcao.ativa { opacity: 1; color: var(--cor-destaque); }
+.uso-habilidade-selo { display: inline-block; margin-top: 4px; padding: 2px 8px; font-size: 0.75em; border: 1px solid currentColor; border-radius: 10px; color: var(--cor-destaque); text-align: center; }
+.ensinar-derivadas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }

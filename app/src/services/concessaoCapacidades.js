@@ -55,7 +55,7 @@ const fichaDe = (nome) => {
 
 // Coloca a capacidade direto nas fichas. Devolve { dados: [nomes], falhas: [{ nome, erro }] }.
 // `cap` vem de indexarCapacidades; `item` é a versão já aparada (Formas/estágio escolhidos).
-export async function darCapacidade({ cap, item, nivel, alvos, excecaoConfirmada }) {
+export async function darCapacidade({ cap, item, nivel, alvos, excecaoConfirmada, semFeed = false }) {
     const saida = { dados: [], falhas: [] };
     const st = useStore.getState();
     if (!st.isMestre) return { dados: [], falhas: (alvos || []).map(nome => ({ nome, erro: 'Só o Mestre pode fazer isso.' })) };
@@ -87,7 +87,7 @@ export async function darCapacidade({ cap, item, nivel, alvos, excecaoConfirmada
     }
     // NPCs ficam fora do aviso no Feed (a mesa não precisa saber o que eles ganharam).
     const jogadores = saida.dados.filter(n => !ehNpc(fichaDe(n)));
-    if (jogadores.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🎁 ${jogadores.join(', ')} ${jogadores.length > 1 ? 'receberam' : 'recebeu'} "${cap.nome}".` });
+    if (jogadores.length > 0 && !semFeed) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🎁 ${jogadores.join(', ')} ${jogadores.length > 1 ? 'receberam' : 'recebeu'} "${cap.nome}".` });
     return saida;
 }
 
@@ -98,7 +98,7 @@ const temOfertaPendente = (ficha, cap) => Object.values((ficha && ficha.ensiname
     .some(o => o && o.tipo === cap.tipo && o.item && String(o.item.nome || '').trim().toLowerCase() === cap.nome.toLowerCase());
 
 // Manda a oferta comum de ensinamento (o jogador aceita). NPC não aceita ofertas: use "Dar".
-export async function ensinarCapacidade({ cap, item, nivel, alvos }) {
+export async function ensinarCapacidade({ cap, item, nivel, alvos, semFeed = false }) {
     const saida = { dados: [], falhas: [] };
     const st = useStore.getState();
     if (!st.isMestre) return { dados: [], falhas: (alvos || []).map(nome => ({ nome, erro: 'Só o Mestre pode fazer isso.' })) };
@@ -118,6 +118,6 @@ export async function ensinarCapacidade({ cap, item, nivel, alvos }) {
         saida.dados.push(nome);
         if (!(await liberarCategoria(nome, nome === sanitizarNome(st.meuNome), liberacao))) falhar(`oferta enviada, mas não consegui liberar ${liberacao.rotulo}: marque na ficha`);
     }
-    if (saida.dados.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🎓 O Mestre ofereceu "${cap.nome}" a ${saida.dados.join(', ')}.` });
+    if (saida.dados.length > 0 && !semFeed) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🎓 O Mestre ofereceu "${cap.nome}" a ${saida.dados.join(', ')}.` });
     return saida;
 }

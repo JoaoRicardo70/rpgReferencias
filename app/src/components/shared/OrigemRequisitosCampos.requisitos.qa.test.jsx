@@ -43,8 +43,8 @@ describe('OrigemRequisitosCampos - origem', () => {
     it('escolher origem adiciona o requisito "origem ligada" por padrao; checkbox marcado', () => {
         render(<Controlado />);
         escolherOrigem('poder:1');
-        expect(ultimo.origem).toEqual({ tipo: 'poder', id: '1' });
-        expect(ultimo.requisitos).toEqual([{ tipo: 'ligado', ref: { tipo: 'poder', id: '1' } }]);
+        expect(ultimo.origem).toMatchObject({ tipo: 'poder', id: '1' });
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'ligado', ref: { tipo: 'poder', id: '1' } }]);
         const cb = screen.getByLabelText(/Só funciona com a origem ligada/);
         expect(cb.checked).toBe(true);
     });
@@ -53,9 +53,9 @@ describe('OrigemRequisitosCampos - origem', () => {
         escolherOrigem('poder:1');
         fireEvent.click(screen.getByLabelText(/Só funciona com a origem/));
         expect(ultimo.requisitos).toEqual([]);
-        expect(ultimo.origem).toEqual({ tipo: 'poder', id: '1' });
+        expect(ultimo.origem).toMatchObject({ tipo: 'poder', id: '1' });
         fireEvent.click(screen.getByLabelText(/Só funciona com a origem/));
-        expect(ultimo.requisitos).toEqual([{ tipo: 'ligado', ref: { tipo: 'poder', id: '1' } }]);
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'ligado', ref: { tipo: 'poder', id: '1' } }]);
     });
     it('trocar de origem troca o requisito (nao acumula) e preserva os outros', () => {
         render(<Controlado />);
@@ -63,7 +63,7 @@ describe('OrigemRequisitosCampos - origem', () => {
         // desarmado + arma equipada nao importa para a lista
         escolherOrigem('poder:1');
         escolherOrigem('poder:2');
-        expect(ultimo.requisitos).toEqual([{ tipo: 'desarmado' }, { tipo: 'ligado', ref: { tipo: 'poder', id: '2' } }]);
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'desarmado' }, { tipo: 'ligado', ref: { tipo: 'poder', id: '2' } }]);
     });
     it('trocar origem com checkbox desmarcado nao readiciona requisito', () => {
         render(<Controlado />);
@@ -71,7 +71,7 @@ describe('OrigemRequisitosCampos - origem', () => {
         fireEvent.click(screen.getByLabelText(/Só funciona com a origem/));
         escolherOrigem('poder:2');
         expect(ultimo.requisitos).toEqual([]);
-        expect(ultimo.origem).toEqual({ tipo: 'poder', id: '2' });
+        expect(ultimo.origem).toMatchObject({ tipo: 'poder', id: '2' });
     });
     it('"Nada" limpa origem e o requisito da origem', () => {
         render(<Controlado />);
@@ -83,10 +83,10 @@ describe('OrigemRequisitosCampos - origem', () => {
     it('origem arma e pacto: textos do checkbox e requisito', () => {
         render(<Controlado />);
         escolherOrigem('arma:5');
-        expect(ultimo.requisitos).toEqual([{ tipo: 'arma', id: '5' }]);
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'arma', id: '5' }]);
         expect(screen.getByLabelText(/origem equipada/)).toBeTruthy();
         escolherOrigem('pacto:p1');
-        expect(ultimo.requisitos).toEqual([{ tipo: 'pacto', id: 'p1' }]);
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'pacto', id: 'p1' }]);
         expect(screen.getByLabelText(/origem sincronizada/)).toBeTruthy();
     });
     it('chaveAtual exclui o proprio item e descendentes das opcoes', () => {
@@ -109,7 +109,7 @@ describe('OrigemRequisitosCampos - requisitos', () => {
         expect(screen.getByText('+ Adicionar requisito').disabled).toBe(true);
         fireEvent.change(screen.getByLabelText('Qual'), { target: { value: '2' } });
         adicionar();
-        expect(ultimo.requisitos).toEqual([{ tipo: 'ligado', ref: { tipo: 'poder', id: '2' } }]);
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'ligado', ref: { tipo: 'poder', id: '2' } }]);
         expect(screen.getByText(/⛔ Forma Beta ligado\(a\)/)).toBeTruthy();
         fireEvent.click(screen.getByLabelText('Tirar o requisito Forma Beta ligado(a)'));
         expect(ultimo.requisitos).toEqual([]);
@@ -134,7 +134,7 @@ describe('OrigemRequisitosCampos - requisitos', () => {
         fireEvent.click(within(grupo).getByLabelText('Espada'));
         fireEvent.click(within(grupo).getByLabelText('Lança'));
         adicionar();
-        expect(ultimo.requisitos).toEqual([{ tipo: 'armaTipo', valores: ['espada', 'lança'] }]);
+        expect(ultimo.requisitos).toMatchObject([{ tipo: 'armaTipo', valores: ['espada', 'lança'] }]);
     });
     it('tipo de arma sem selecao nao adiciona', () => {
         render(<Controlado />);
@@ -182,7 +182,7 @@ describe('OrigemRequisitosCampos - requisitos', () => {
         expect(screen.queryByLabelText('Tipo de requisito')).toBeNull();
         escolherOrigem('poder:1');
         expect(ultimo.requisitos).toHaveLength(8);
-        expect(ultimo.origem).toEqual({ tipo: 'poder', id: '1' });
+        expect(ultimo.origem).toMatchObject({ tipo: 'poder', id: '1' });
     });
     it('sem itens do tipo: select mostra aviso', () => {
         render(<Controlado f={{ poderes: [] }} />);

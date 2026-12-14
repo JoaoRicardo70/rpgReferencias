@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import TiposDanoSelecao from './TiposDanoSelecao';
+import { normalizarTiposDano } from '../../core/tiposDano';
 
 // 🗡️ Os Tipos de Dano de um Poder, Técnica ou arma (core/tiposDano.js). Grava direto no item da ficha em foco.
 // colecao: 'poderes' | 'ataquesElementais' | 'inventario'
@@ -18,6 +19,27 @@ export default function TiposDanoEditor({ colecao, itemId }) {
         callSave();
     }, [updateFicha, callSave, colecao, itemId]);
 
+    // Arma não tem a escolha: ela é a base do golpe; Habilidade/Técnica com 2+ tipos pode ser "um OU outro" (core/usoHabilidade.js).
+    const alternarEscolha = (marcado) => {
+        updateFicha((f) => {
+            const alvo = (f[colecao] || []).find(i => i && String(i.id) === String(itemId));
+            if (!alvo) return;
+            if (marcado) alvo.tiposDanoEscolha = true; else delete alvo.tiposDanoEscolha;
+        });
+        callSave();
+    };
+
     if (!item) return null;
-    return <TiposDanoSelecao valor={item.tiposDano} aoMudar={gravar} />;
+    const podeEscolher = colecao !== 'inventario' && normalizarTiposDano(item.tiposDano).length > 1;
+    return (
+        <>
+            <TiposDanoSelecao valor={item.tiposDano} aoMudar={gravar} />
+            {podeEscolher && (
+                <label className="tipos-dano-escolha">
+                    <input type="checkbox" checked={item.tiposDanoEscolha === true} onChange={e => alternarEscolha(e.target.checked)} />
+                    É um tipo OU outro: escolher na hora do golpe
+                </label>
+            )}
+        </>
+    );
 }

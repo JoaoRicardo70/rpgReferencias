@@ -7,6 +7,7 @@
 import { temChaveInvalida, LIMITE_IMAGEM_NO_BACKUP } from './backupFicha';
 import { aplicarExcecaoRaca, ehHabilidadeDeRaca, normalizarRacasAcesso, normalizarNomeRaca, percentualMinimoDoPoder } from './racas';
 import { verificarAcessoHabilidadeRaca } from './racasAcesso';
+import { referenciasParaCopia } from './requisitosHabilidade.js';
 import { poderEhCopiavel, usaMaestriaRequerida, ehCategoriaForma, idCategoriaPoder, mensagemCategoriaNaoLiberada, MENSAGEM_SINGULARIDADE_NAO_COPIA } from './categoriasPoder';
 
 export const TIPO_PODER = 'poder';     // item de ficha.poderes (Habilidade, Forma ou Poder)
@@ -20,6 +21,8 @@ export function prepararItemEnsinado(item) {
     delete copia.id;
     copia.ativa = false;
     copia.equipado = false;
+    // 🌳 Origem e Requisitos apontam para ids da ficha de origem: na cópia ficam só os nomes (core/requisitosHabilidade.js).
+    referenciasParaCopia(copia);
     // A exceção de Raça é do dono que a recebeu: quem aprende precisa ter acesso (ou receber a sua própria exceção do Mestre).
     delete copia.racaExcecao;
     // Marcas do Mestre (bloqueio de Habilidade de Raça, manipulação de DNA) nunca viajam numa cópia.

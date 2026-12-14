@@ -5,10 +5,13 @@ import { alunosPossiveis, verificarAcessoOferta } from '../../core/ensinar';
 import { enviarEnsinamento } from '../../services/ensinar';
 import { fichaTemRacaOculta } from '../../core/racasVisibilidade';
 import { poderEhCopiavel, mensagemCategoriaNaoLiberada, MENSAGEM_SINGULARIDADE_NAO_COPIA } from '../../core/categoriasPoder';
+import { derivadasDe } from '../../core/requisitosHabilidade';
+
+const chaveDerivada = (d) => `${d.tipo}:${d.item.id}`;
 
 // 🎓 Botão "Ensinar" de uma Habilidade/Forma/Poder/Técnica: escolhe os alunos e o nível de aprendizado, e envia a oferta.
 export default function EnsinarBotao({ tipo, item }) {
-    const { nome: meuNome, souEuMesmo } = useFichaAtiva();
+    const { nome: meuNome, souEuMesmo, ficha } = useFichaAtiva();
     const personagens = useStore(s => s.personagens);
     const adicionarAviso = useStore(s => s.adicionarAviso);
     const cenario = useStore(s => s.cenario);
@@ -16,6 +19,9 @@ export default function EnsinarBotao({ tipo, item }) {
     const [escolhidos, setEscolhidos] = useState([]);
     const [nivel, setNivel] = useState(50);
     const [enviando, setEnviando] = useState(false);
+    // 🌳 As que nascem desta (core/requisitosHabilidade.js): vão junto por padrão; aqui ficam só as DESMARCADAS.
+    const derivadas = useMemo(() => (item ? derivadasDe(ficha, tipo, item.id) : []).filter(d => d.tipo !== 'poder' || poderEhCopiavel(d.item)), [ficha, tipo, item]);
+    const [derivadasFora, setDerivadasFora] = useState({});
     const alunos = useMemo(() => alunosPossiveis(personagens, sanitizarNome(meuNome || '')), [personagens, meuNome]);
 
     // Aviso (não bloqueia): alunos escolhidos que ainda não têm a categoria deste poder liberada pelo Mestre.
@@ -38,8 +44,17 @@ export default function EnsinarBotao({ tipo, item }) {
         setEnviando(true);
         try {
             const r = await enviarEnsinamento({ professor: meuNome, tipo, item, nivel, alunos: escolhidos });
+            // As derivadas marcadas viram ofertas próprias (o aluno aceita cada uma); a ligação com esta vai pelo nome.
+            const levar = r.ok ? derivadas.filter(d => !derivadasFora[chaveDerivada(d)]) : [];
+            let foram = 0;
+            const naoForam = [];
+            for (const d of levar) {
+                const rd = await enviarEnsinamento({ professor: meuNome, tipo: d.tipo, item: d.item, nivel, alunos: escolhidos, semFeed: true });
+                if (rd.ok) foram++; else naoForam.push(d.item.nome || 'Sem nome');
+            }
             if (r.ok) {
-                adicionarAviso(`Oferta de "${item.nome}" enviada. O aluno decide se aceita.`, 'info');
+                adicionarAviso(`Oferta de "${item.nome}"${foram > 0 ? ` e de ${foram} derivada(s)` : ''} enviada. O aluno decide se aceita.`, 'info');
+                if (naoForam.length > 0) adicionarAviso(`Não consegui oferecer: ${naoForam.join(', ')}.`, 'alerta');
                 setAberto(false);
                 setEscolhidos([]);
             } else {
@@ -48,7 +63,7 @@ export default function EnsinarBotao({ tipo, item }) {
         } finally {
             setEnviando(false);
         }
-    }, [meuNome, tipo, item, nivel, escolhidos, adicionarAviso]);
+    }, [meuNome, tipo, item, nivel, escolhidos, adicionarAviso, derivadas, derivadasFora]);
 
     if (!souEuMesmo) return null;
     // Singularidade é impossível de ensinar/copiar: o botão fica travado, com o motivo.
@@ -77,6 +92,16 @@ export default function EnsinarBotao({ tipo, item }) {
                         Nível de aprendizado: <strong>{nivel}%</strong>
                         <input type="range" min="0" max="100" step="5" value={nivel} onChange={e => setNivel(Number(e.target.value))} aria-label="Nível de aprendizado" />
                     </label>
+                    {derivadas.length > 0 && (
+                        <div className="ensinar-derivadas" role="group" aria-label="Derivadas que vão junto">
+                            <span className="ensinar-dica">🌳 Levar também as que nascem desta:</span>
+                            {derivadas.map(d => (
+                                <label key={chaveDerivada(d)} className="ensinar-aluno">
+                                    <input type="checkbox" checked={!derivadasFora[chaveDerivada(d)]} onChange={() => setDerivadasFora(f => ({ ...f, [chaveDerivada(d)]: !f[chaveDerivada(d)] }))} /> {d.item.nome || 'Sem nome'}
+                                </label>
+                            ))}
+                        </div>
+                    )}
                     <p className="ensinar-dica">{tipo === 'poder' ? 'Vira a Maestria inicial do aluno: quanto menor, mais ele ainda precisa treinar.' : 'O aluno recebe uma cópia, anotada com este nível.'} Ele só recebe se aceitar.</p>
                     {semLiberacao.length > 0 && <p className="ensinar-dica">Atenção: {semLiberacao.join(', ')} ainda não {semLiberacao.length > 1 ? 'têm' : 'tem'} esta categoria liberada pelo Mestre (Ficha &gt; pág. 4, Marcados). A oferta fica pendente até a liberação.</p>}
                     {semAcessoRaca.length > 0 && <p className="ensinar-dica">Atenção: {semAcessoRaca.some(n => fichaTemRacaOculta(personagens?.[n])) ? `${semAcessoRaca.join(', ')} pode não ter` : `a Raça de ${semAcessoRaca.join(', ')} não tem`} acesso a esta Habilidade de Raça. {semAcessoRaca.length > 1 ? 'Eles só aprendem' : 'Só aprende'} se o Mestre conceder como exceção.</p>}

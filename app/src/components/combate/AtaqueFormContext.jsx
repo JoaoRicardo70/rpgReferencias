@@ -50,7 +50,8 @@ import { resolverGolpeNoClone } from '../../services/ilusoes';
 import { pedirEmpurrao } from '../../services/empurrao';
 import { dadosDoGolpe } from '../../core/arremessoAutomatico';
 import { maiorEmpurrao } from '../../core/empurrao';
-import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { desligarOQuePerdeuRequisito, desligarPoderNoRascunho } from '../../core/custoPorTurno';
+import { consumirNoFimDoGolpe, fontesComTipoEscolhido, fontesComEscolha } from '../../core/usoHabilidade';
 import { avaliarRequisitos } from '../../core/requisitosHabilidade';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
@@ -128,8 +129,10 @@ export function AtaqueFormProvider({ children }) {
     const [danoVerdadeiro, setDanoVerdadeiro] = useState(false);
     // 🗡️ Tipos de Dano marcados neste golpe (somam aos dos Poderes/Técnicas/arma) e ajuste de circunstância em % (só o Mestre).
     const [tiposDanoGolpe, setTiposDanoGolpe] = useState([]);
+    // 🗡️ Tipo escolhido na hora para cada fonte com `tiposDanoEscolha` (core/usoHabilidade.js): { 'p:12': 'cortante' }.
+    const [escolhaTiposGolpe, setEscolhaTiposGolpe] = useState({});
     const [ajusteGolpe, setAjusteGolpe] = useState('');
-    const marcasDoGolpeRef = useRef({ tipos: [], ajuste: 0 }); // os golpes de Reuso valem as marcas do 1º golpe
+    const marcasDoGolpeRef = useRef({ tipos: [], ajuste: 0, escolhas: {} }); // os golpes de Reuso valem as marcas do 1º golpe
 
     const [skillConfigs, setSkillConfigs] = useState({});
     const [podeRolarDano, setPodeRolarDano] = useState(true);
@@ -246,6 +249,7 @@ export function AtaqueFormProvider({ children }) {
     // 🌳 O que perdeu o requisito (core/requisitosHabilidade.js) não entra no golpe, mesmo se ainda estiver marcado como ligado.
     const poderesAtivos = useMemo(() => (minhaFicha.poderes || []).filter(p => p && p.ativa && !poderBloqueado(cenarioRacas, minhaFicha, p).bloqueado && avaliarRequisitos(minhaFicha, p, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
     const magiasOfensivas = useMemo(() => (minhaFicha.ataquesElementais || []).filter(m => m && m.equipado && m.tipoMecanica !== 'suporte' && avaliarRequisitos(minhaFicha, m, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
+    const fontesComEscolhaDeTipo = useMemo(() => fontesComEscolha(poderesAtivos, magiasOfensivas), [poderesAtivos, magiasOfensivas]);
 
     useEffect(() => {
         if (multiplicadorFuriaClasse > 0 && percAtualLostFloor > furiaMax) {
@@ -653,11 +657,22 @@ export function AtaqueFormProvider({ children }) {
         const skillCfgBase = salvoResolvido ? salvoResolvido.skillConfigs : skillConfigs;
         const poderesDoGolpe = salvoResolvido ? salvoResolvido.poderes : poderesAtivos;
         const magiasDoGolpe = salvoResolvido ? salvoResolvido.magias : magiasOfensivas;
+        // ⚔️ Habilidades de Ataque/Infusão e Técnicas de Infusão (core/usoHabilidade.js) valem só para um golpe (e os reusos dele):
+        // desligam quando ele termina, ou quando o Dano vira Reação.
+        const gastarUsosDoGolpe = () => {
+            if (!poderesDoGolpe.some(p => p && (p.uso === 'ataque' || p.uso === 'infusao')) && !magiasDoGolpe.some(m => m && m.uso === 'infusao')) return;
+            const poderIds = poderesDoGolpe.map(p => p && p.id).filter(id => id !== undefined);
+            const tecnicaIds = magiasDoGolpe.map(m => m && m.id).filter(id => id !== undefined);
+            let gastas = [];
+            updateFicha(ficha => { gastas = consumirNoFimDoGolpe(ficha, { poderIds, tecnicaIds }, desligarPoderNoRascunho); });
+            salvarFichaSilencioso();
+            if (gastas.length > 0) enviarParaFeed({ tipo: 'sistema', nome: nomeNoFeed, texto: `⚔️ Usada(s) neste golpe: ${gastas.join(', ')}`, ts: Date.now() });
+        };
         // 💀 Dano Verdadeiro do interruptor OU de algum Poder/Técnica do golpe (campo danoVerdadeiro do Poder).
         const skillCfg = opcoes ? aplicarOpcoesNasHabilidades(skillCfgBase, [...poderesDoGolpe, ...magiasDoGolpe], minhaFicha, opcoes) : skillCfgBase;
         const golpeVerdadeiro = resolverDanoVerdadeiroDoGolpe([...poderesDoGolpe, ...magiasDoGolpe], danoVerdadeiro);
-        if (!ehReuso) marcasDoGolpeRef.current = { tipos: tiposDanoGolpe, ajuste: souMestre ? (parseFloat(ajusteGolpe) || 0) : 0 };
-        const tiposDoGolpe = juntarTiposDano([...poderesDoGolpe, ...magiasDoGolpe, armaEquipada], marcasDoGolpeRef.current.tipos);
+        if (!ehReuso) marcasDoGolpeRef.current = { tipos: tiposDanoGolpe, ajuste: souMestre ? (parseFloat(ajusteGolpe) || 0) : 0, escolhas: escolhaTiposGolpe };
+        const tiposDoGolpe = juntarTiposDano([...fontesComTipoEscolhido(poderesDoGolpe, magiasDoGolpe, marcasDoGolpeRef.current.escolhas || {}), armaEquipada], marcasDoGolpeRef.current.tipos);
         const ajusteDoGolpe = marcasDoGolpeRef.current.ajuste;
         const defesaDoGolpe = { tiposDano: tiposDoGolpe, ajuste: ajusteDoGolpe, cenario: useStore.getState?.()?.cenario };
 
@@ -707,7 +722,8 @@ export function AtaqueFormProvider({ children }) {
             });
             salvarFichaSilencioso();
             setForcarCritNormal(false); setForcarCritFatal(false); setIgnorarTravaAcerto(false);
-            setTiposDanoGolpe([]); setAjusteGolpe('');
+            setTiposDanoGolpe([]); setAjusteGolpe(''); setEscolhaTiposGolpe({});
+            gastarUsosDoGolpe();
             enviarParaFeed({ tipo: 'sistema', nome: nomeNoFeed, texto: `↩️ ${nomeNoFeed} reagiu atacando o ataque: Dano ${danoReacao.toLocaleString('pt-BR')} (será descontado do Dano recebido).`, ts: Date.now() });
             useStore.getState().adicionarAviso?.(`Dano da Reação: ${danoReacao.toLocaleString('pt-BR')}. Será descontado quando você receber o Dano.`, 'info');
             return true;
@@ -955,15 +971,17 @@ export function AtaqueFormProvider({ children }) {
             }
             // 🥋 Fim do golpe (e dos reusos): fecha a marca "o Follow Up oferecido não gera outro".
             { const st = useStore.getState?.()?.minhaFicha; if (souEuMesmo !== false && st && st.combate && st.combate.semEncadeioFollowUp !== undefined) { updateFicha(ficha => { limparSemEncadeio(ficha); }); salvarFichaSilencioso(); } }
+            // ⚔️ Habilidades de Ataque/Infusão e Técnicas de Infusão (core/usoHabilidade.js) valem só para este golpe (e os reusos): desligam agora.
+            gastarUsosDoGolpe();
             // O Dano Verdadeiro vale só para este golpe (e os reusos dele).
-            setDanoVerdadeiro(false); setTiposDanoGolpe([]); setAjusteGolpe('');
+            setDanoVerdadeiro(false); setTiposDanoGolpe([]); setAjusteGolpe(''); setEscolhaTiposGolpe({});
         }
         return true;
     }, [
         updateFicha, armaStatusUsados, armaEnergiaCombustao, armaPercEnergia,
         critNormalMin, critNormalMax, critFatalMin, critFatalMax, skillConfigs,
         minhaFicha, forcarCritNormal, autoCritNormal, forcarCritFatal, autoCritFatal, criticoPorEfeito, souMestre, souEuMesmo,
-        alvoAtaque, alvoSelecionado, meuNome, nomeNoFeed, setAbaAtiva, poderesAtivos, magiasOfensivas, armaEquipada, feedCombate, personagens, elementoAtivo, divisorPoderMesa, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe
+        alvoAtaque, alvoSelecionado, meuNome, nomeNoFeed, setAbaAtiva, poderesAtivos, magiasOfensivas, armaEquipada, feedCombate, personagens, elementoAtivo, divisorPoderMesa, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, escolhaTiposGolpe
     ]);
 
     // Os reusos (laço no fim do 1º golpe) chamam a versão MAIS RECENTE da função pelo ref.
@@ -1004,6 +1022,7 @@ export function AtaqueFormProvider({ children }) {
         multiplicadorFuriaClasse, multiplicadorFuriaVisor, percAtualLostFloor, percEfetivoParaDisplay,
         alvoAtaque, disputaAlvo, armaEquipada, poderesAtivos, magiasOfensivas, minhaFicha,
         elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre,
+        escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo,
         customFormula, setCustomFormula, customLetalidade, setCustomLetalidade, 
         customEnergiaTipo, setCustomEnergiaTipo, customEnergiaCusto, setCustomEnergiaCusto,
         rolarDanoCustomizado, salvarFormula, deletarFormula,
@@ -1012,7 +1031,7 @@ export function AtaqueFormProvider({ children }) {
         armaStatusUsados, armaEnergiaCombustao, armaPercEnergia, critNormalMin, critNormalMax, critFatalMin, critFatalMax,
         autoCritNormal, autoCritFatal, forcarCritNormal, forcarCritFatal, ignorarTravaAcerto, skillConfigs, podeRolarDano, furiaAcalmadaMsg,
         multiplicadorFuriaClasse, multiplicadorFuriaVisor, percAtualLostFloor, percEfetivoParaDisplay,
-        alvoAtaque, disputaAlvo, armaEquipada, poderesAtivos, magiasOfensivas, minhaFicha, elementoAtivo, elementosDinamicos, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, souMestre,
+        alvoAtaque, disputaAlvo, armaEquipada, poderesAtivos, magiasOfensivas, minhaFicha, elementoAtivo, elementosDinamicos, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, souMestre, escolhaTiposGolpe, fontesComEscolhaDeTipo,
         customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, rolarDanoCustomizado, salvarFormula, deletarFormula,
         acalmarFuria, updateSkillConfig, toggleSkillStat, toggleArmaStat, alternarArmaEspiritual, salvarConfigAtaque, rolarDano, rolarAtaqueSalvo, salvarAtaque, deletarAtaqueSalvo,
     ]);

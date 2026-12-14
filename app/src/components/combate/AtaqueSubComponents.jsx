@@ -1,5 +1,6 @@
 import React from 'react';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
+import { rotuloTipoDano } from '../../core/tiposDano';
 import { useAtaqueForm, STATS_LIST, ENERGIA_LIST } from './AtaqueFormContext';
 import DisputaPoderResumo from './DisputaPoderResumo';
 import { useNomeNaTela } from '../shared/useCegueira';
@@ -13,7 +14,7 @@ const PROVIDER_FALLBACK = (
 export function AtaqueElementoSelector() {
     const ctx = useAtaqueForm();
     if (!ctx) return null;
-    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre } = ctx;
+    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre, escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo } = ctx;
 
     return (
         <div className="def-box fade-in" style={{ marginBottom: 15, borderLeft: '4px solid #00ffcc' }}>
@@ -41,6 +42,15 @@ export function AtaqueElementoSelector() {
             </label>
             {/* 🗡️ Tipos de Dano deste golpe (somam aos declarados nos Poderes, Técnicas e arma) */}
             {setTiposDanoGolpe && <TiposDanoSelecao valor={tiposDanoGolpe} aoMudar={setTiposDanoGolpe} rotulo="Tipo de Dano deste golpe" />}
+            {/* 🗡️ Fontes que são UM tipo ou outro conforme o golpe (core/usoHabilidade.js): quem ataca escolhe. */}
+            {setEscolhaTiposGolpe && (fontesComEscolhaDeTipo || []).map(f => (
+                <label key={f.chave} className="tipos-dano-escolha">
+                    {f.nome}: este golpe é
+                    <select className="input-neon" value={(escolhaTiposGolpe || {})[f.chave] || f.tipos[0]} onChange={e => setEscolhaTiposGolpe({ ...(escolhaTiposGolpe || {}), [f.chave]: e.target.value })}>
+                        {f.tipos.map(t => <option key={t} value={t}>{rotuloTipoDano(t)}</option>)}
+                    </select>
+                </label>
+            ))}
             {souMestre && setAjusteGolpe && (
                 <label className="tipos-dano-ajuste" title="Circunstância do momento: positivo causa mais, negativo causa menos. Vale só para este golpe.">
                     Ajuste de circunstância (%) <input type="number" className="input-neon" value={ajusteGolpe} onChange={e => setAjusteGolpe(e.target.value)} placeholder="0" />

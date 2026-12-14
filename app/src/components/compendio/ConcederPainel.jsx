@@ -4,6 +4,8 @@ import { listarFormas, maximoDeEstagios, apararCapacidade, liberacaoNecessaria, 
 import { jogadorJaTem } from '../../core/registroCapacidades';
 import { listarHabilidades } from '../../core/habilidadesPoder';
 import { darCapacidade, ensinarCapacidade } from '../../services/concessaoCapacidades';
+import { derivadasDe } from '../../core/requisitosHabilidade';
+import { poderEhCopiavel } from '../../core/categoriasPoder';
 
 // 🎁 Painel "Dar / Ensinar" de um item do Grimório Supremo (só Mestre/Co-Mestre).
 const NIVEL_PADRAO = 50;
@@ -28,6 +30,12 @@ export default function ConcederPainel({ cap }) {
 
     const eu = sanitizarNome(meuNome);
     const fichaDe = useCallback((n) => (n === eu ? minhaFicha : (personagens || {})[n]), [eu, minhaFicha, personagens]);
+    // 🌳 As que nascem desta na ficha do dono (core/requisitosHabilidade.js): vão junto por padrão (desmarcar = fica).
+    const derivadas = useMemo(() => {
+        if (cap.ehModelo || !cap.item || cap.item.id === undefined) return [];
+        const fichaDono = fichaDe(cap.dono);
+        return derivadasDe(fichaDono, cap.tipo === 'tecnica' ? 'tecnica' : 'poder', cap.item.id).filter(d => d.tipo !== 'poder' || poderEhCopiavel(d.item));
+    }, [cap, fichaDe]);
     const nomes = useMemo(
         () => Object.keys(personagens || {}).filter(n => n !== cap.dono && personagens[n]).sort((a, b) => Number(ehNpc(personagens[a])) - Number(ehNpc(personagens[b])) || a.localeCompare(b, 'pt-BR')),
         [personagens, cap.dono]
@@ -56,7 +64,19 @@ export default function ConcederPainel({ cap }) {
         try {
             const dados = { cap, item: itemEscolhido(), nivel: String(nivel).trim() === '' ? NIVEL_PADRAO : nivel, alvos, excecaoConfirmada };
             const r = await (acao === 'dar' ? darCapacidade(dados) : ensinarCapacidade(dados));
+            // As derivadas marcadas vão para quem recebeu a principal; a ligação entre elas vai pelo nome.
+            let derivadasFeitas = 0;
+            const falhasDerivadas = [];
+            for (const d of derivadas.filter(x => !fora[`d${x.tipo}${x.item.id}`])) {
+                if (r.dados.length === 0) break;
+                const capD = { chave: `${cap.chave}>${d.tipo}:${d.item.id}`, dono: cap.dono, ehNpc: cap.ehNpc, ehModelo: cap.ehModelo, tipo: d.tipo, item: d.item, nome: String(d.item.nome || '').trim() };
+                const rd = await (acao === 'dar' ? darCapacidade : ensinarCapacidade)({ cap: capD, item: d.item, nivel: dados.nivel, alvos: r.dados, excecaoConfirmada, semFeed: true });
+                derivadasFeitas += rd.dados.length > 0 ? 1 : 0;
+                rd.falhas.forEach(f => falhasDerivadas.push(`${capD.nome} para ${f.nome} (${f.erro})`));
+            }
             const partes = [];
+            if (derivadasFeitas > 0) partes.push(`🌳 +${derivadasFeitas} derivada(s).`);
+            if (falhasDerivadas.length > 0) partes.push(`Derivadas que não foram: ${falhasDerivadas.join('; ')}.`);
             if (r.dados.length) partes.push(`${acao === 'dar' ? '✔ Entregue a' : '✔ Oferta enviada a'} ${r.dados.join(', ')}.`);
             if (r.falhas.length) partes.push(`Não foi: ${r.falhas.map(f => `${f.nome} (${f.erro})`).join('; ')}.`);
             setResultado(partes.join(' '));
@@ -127,6 +147,17 @@ export default function ConcederPainel({ cap }) {
                     {habilidades.map(h => (
                         <div key={h.id} className="conceder-forma">
                             <label><input type="checkbox" checked={!fora[`h${h.id}`]} onChange={() => alternarFora(`h${h.id}`)} /> {h.nome}</label>
+                        </div>
+                    ))}
+                </fieldset>
+            )}
+
+            {derivadas.length > 0 && (
+                <fieldset className="conceder-formas">
+                    <legend>🌳 Nascem desta (vão junto)</legend>
+                    {derivadas.map(d => (
+                        <div key={`${d.tipo}${d.item.id}`} className="conceder-forma">
+                            <label><input type="checkbox" checked={!fora[`d${d.tipo}${d.item.id}`]} onChange={() => alternarFora(`d${d.tipo}${d.item.id}`)} /> {d.item.nome || 'Sem nome'}{d.tipo === 'tecnica' ? ' (Técnica)' : ''}</label>
                         </div>
                     ))}
                 </fieldset>

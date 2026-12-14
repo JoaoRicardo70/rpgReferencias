@@ -54,6 +54,7 @@ import { contextoDoViewer, habilidadeRevelaRaca, poderBloqueadoVisivel, nomesRac
 import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
+import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilidade';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
@@ -390,7 +391,7 @@ export function PoderesFormEditor() {
         imagemUrl, setImagemUrl, uploadingImg, handleImageUpload,
         dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         dadosExtraPoder, setDadosExtraPoder, statusFatoresPoder, setStatusFatoresPoder, formulaDanoTexto, setFormulaDanoTexto, formulaDanoAviso, aplicarFormulaDano,
-        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder,
+        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, usoPoder, setUsoPoder, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder,
         poderArea, setPoderArea, armaVinculada, setArmaVinculada,
         maestriaPoder, setMaestriaPoder, fadigaPorUsoPoder, setFadigaPorUsoPoder,
         maestriaRequeridaPoder, setMaestriaRequeridaPoder,
@@ -440,6 +441,21 @@ export function PoderesFormEditor() {
                         <span className="grimorio-form-rotulo">Nome</span>
                         <input type="text" className="grimorio-form-nome" placeholder="Nome (Ex: Chama Imortal)" value={nomePoder} onChange={e => setNomePoder(e.target.value)} />
                     </label>
+                    {/* ⚔️ Como se usa (core/usoHabilidade.js). Forma é sempre Liga/Desliga. */}
+                    {abaAtual !== 'forma' && setUsoPoder && (
+                        <div className="grimorio-form-campo grimorio-form-span-tudo">
+                            <span className="grimorio-form-rotulo">Como se usa</span>
+                            <div className="uso-habilidade-opcoes" role="radiogroup" aria-label="Como se usa">
+                                {USOS_HABILIDADE.map(u => (
+                                    <label key={u.id} className={`uso-habilidade-opcao${normalizarUsoHabilidade(usoPoder) === u.id ? ' ativa' : ''}`} title={u.dica}>
+                                        <input type="radio" name="uso-habilidade" value={u.id} checked={normalizarUsoHabilidade(usoPoder) === u.id} onChange={() => setUsoPoder(u.id)} />
+                                        {u.rotulo}
+                                    </label>
+                                ))}
+                            </div>
+                            <span className="grimorio-form-dica">{(USOS_HABILIDADE.find(u => u.id === normalizarUsoHabilidade(usoPoder)) || USOS_HABILIDADE[0]).dica}</span>
+                        </div>
+                    )}
                     <label className="grimorio-form-campo grimorio-form-span2">
                         <span className="grimorio-form-rotulo">Natureza da Magia</span>
                         <select value={poderVertente} onChange={e => setPoderVertente(e.target.value)}>
@@ -538,7 +554,7 @@ export function PoderesFormEditor() {
                     <label className="grimorio-form-campo"><span className="grimorio-form-rotulo">Área (Q)</span><input type="number" min="0" step="0.5" value={poderArea} onChange={e => setPoderArea(e.target.value)} className="grimorio-form-num" /></label>
                     <label className="grimorio-form-campo grimorio-form-span2">
                         <span className="grimorio-form-rotulo">Ação gasta</span>
-                        <select value={tipoAcao} onChange={e => setTipoAcao(e.target.value)} title="Que tipo de Ação custa usar esta técnica (o sistema desconta Ação, Ação Bônus e Reação). Automático: se a técnica eleva o Poder Calculado, ligar gasta uma Reação; escolha Ação Livre para ligar de graça.">{TIPOS_ACAO_TECNICA.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select>
+                        <select value={usoPoder === 'infusao' && abaAtual !== 'forma' ? 'bonus' : tipoAcao} disabled={usoPoder === 'infusao' && abaAtual !== 'forma'} onChange={e => setTipoAcao(e.target.value)} title="Que tipo de Ação custa usar esta técnica (o sistema desconta Ação, Ação Bônus e Reação). Automático: se a técnica eleva o Poder Calculado, ligar gasta uma Reação; escolha Ação Livre para ligar de graça.">{TIPOS_ACAO_TECNICA.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select>
                     </label>
                     <label className="grimorio-form-campo grimorio-form-span2">
                         <span className="grimorio-form-rotulo">Arma (Opc.)</span>
@@ -996,8 +1012,15 @@ export function PoderesLista() {
                                         title={naoPodeLigar ? `${bloqueioRaca.selo}: ${bloqueioRaca.motivo}` : undefined}
                                         onClick={() => togglePoder(p.id)}
                                     >
-                                        {isEquipped ? '★ ATIVADA' : 'Desativada'}
+                                        {p.uso === 'ataque' ? (isEquipped ? '⚔️ NO PRÓXIMO GOLPE' : '⚔️ Usar no golpe')
+                                            : p.uso === 'infusao' ? (isEquipped ? '✨ INFUNDIDA' : '✨ Infundir')
+                                                : (isEquipped ? '★ ATIVADA' : 'Desativada')}
                                     </button>
+                                    {(p.uso === 'ataque' || p.uso === 'infusao') && (
+                                        <span className="uso-habilidade-selo" title="Desliga sozinha quando o golpe termina">
+                                            {p.uso === 'ataque' ? '⚔️ Ataque: vale 1 golpe' : '✨ Infusão: Ação Bônus, vale 1 golpe'}
+                                        </span>
+                                    )}
                                     {descreverOrigem(p.origem) && <span className="origem-poder-selo" title="Origem do poder (informativa)">{descreverOrigem(p.origem)}</span>}
                                     {descreverUsos(minhaFicha, p, cenaAtivaId) && <span className="usos-poder-selo" title="Usos restantes desta técnica">🔁 {descreverUsos(minhaFicha, p, cenaAtivaId)}</span>}
                                     {descreverCustoPorTurno(p) && <span className="custo-turno-selo" title="Energia cobrada no início de cada turno enquanto ligada">🔋 {descreverCustoPorTurno(p)}</span>}

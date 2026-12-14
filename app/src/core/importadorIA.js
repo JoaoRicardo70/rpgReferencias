@@ -18,6 +18,8 @@ import { ATRIBUTOS_COM_QUANDO, normalizarQuando, normalizarQuandoMultiplicador }
 import { ATRIBUTO_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito } from './danoDados';
 import { EVENTOS_GATILHO, ACOES_GATILHO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA } from './gatilhos';
 import { lerGatilhosDaIA, marcarGatilhosPendentes, gatilhoFaltaResponder, decidirModoDoGatilho, finalizarGatilho } from './gatilhosImportacao';
+import { referenciasParaCopia } from './requisitosHabilidade.js';
+import { normalizarUsoHabilidade } from './usoHabilidade.js';
 
 export const ROTULO_CATEGORIA = Object.fromEntries(LISTA_CATEGORIAS.map(c => [c.id, c.nome]));
 
@@ -59,6 +61,9 @@ CAMPOS DE CADA ITEM
 - "statusFatores" (opcional): quando o dano soma N x um atributo ("3*dex", "8*str", "3*PM"): {"destreza":3} (chaves: forca, destreza, inteligencia, sabedoria, energiaEsp, carisma, stamina, constituicao; PM/poder mágico = inteligencia, presença = carisma). Termos que você não sabe mapear (ex.: "att") NÃO entram: vão para "naoAplicado". Esse fator vale SÓ no dano.
 - "custoPercentual": custo em % das energias, se o texto disser (senão 0). "alcance" e "area": em quadrados (senão 0).
 - "tipoAcao": "acao", "bonus", "reacao", "movimento", "livre" ou "" se não estiver claro.
+- "uso" (opcional): "ataque" se a habilidade é um golpe usado uma vez (entra no próximo ataque); "infusao" se ela é usada com Ação Bônus para somar o dano ao ataque ("infunde", "imbui a arma", "adiciona ao próximo ataque"); omita nos outros casos (liga/desliga).
+- "nasceDe" (opcional): de onde a habilidade NASCE, só se o texto disser ("variação do Chidori", "derivada de", "técnica do Mangekyo Sharingan", "do Pacto com X"): {"tipo":"poder" (outra habilidade/forma/poder) | "tecnica" (técnica elemental) | "arma" | "pacto", "nome":"nome exato da origem"}.
+- "requisitos" (opcional): o que PRECISA estar valendo para usar, só se o texto disser ("requer o Mangekyo ativo", "só com espada", "apenas desarmado"): lista de {"tipo":"ligado","ref":{"tipo":"poder"|"tecnica","nome":"..."}} (habilidade/forma ligada ou técnica equipada), {"tipo":"armaTipo","valores":["espada"]} (tipos: espada, arco, lança, machado, adaga, cajado, arma de fogo, manopla, foice, chicote, martelo, escudo, arma energética, montaria, foice dupla, lâminas duplas, besta, arremessável, garra, bastão), {"tipo":"desarmado"}, {"tipo":"arma","nome":"nome da arma"} ou {"tipo":"pacto","nome":"nome do ser"}. Sem requisito no texto, omita.
 - "efeitos": efeitos que valem enquanto a habilidade está LIGADA (ativa): o texto diz "ao usar", "ao ativar", "enquanto ativo".
 - "efeitosPassivos": efeitos que valem SEMPRE, SOMENTE se o texto disser isso com todas as letras (seção "Passivas", "passivo", "sempre ativo", "permanente", "sem precisar ativar"). NUNCA coloque aqui um bônus só porque o texto o lista.
 - "efeitosIncertos": bônus que o texto lista mas NÃO deixa claro se valem sempre ou só com a habilidade ligada (ex.: uma lista solta "Aumenta a rolagem de ataque em +10"). NA DÚVIDA, use este campo: o jogador decide depois. Mesmo formato dos outros efeitos.
@@ -357,6 +362,13 @@ export function prepararItemImportado(bruto, categoriaPadrao = 'habilidade', fic
         dados.suporte = { ...p.suporte, buffs: separarEfeitosImportaveis(p.suporte.buffs, naoAplicado) };
     }
     const { objeto, avisos, valido } = normalizarPoder(dados);
+    // 🌳 Origem, requisitos e como se usa (core/requisitosHabilidade.js, core/usoHabilidade.js): a IA só sabe NOMES; o item é achado pelo nome na ficha.
+    const refs = referenciasParaCopia({ nasceDe: p.nasceDe, requisitos: p.requisitos });
+    if (refs.nasceDe) objeto.nasceDe = refs.nasceDe; else delete objeto.nasceDe;
+    if (refs.requisitos) objeto.requisitos = refs.requisitos; else delete objeto.requisitos;
+    delete objeto.requisitosLiberados;
+    const usoIA = categoriaFinal.categoria === 'forma' ? 'ligar' : normalizarUsoHabilidade(p.uso);
+    if (usoIA !== 'ligar') { objeto.uso = usoIA; if (usoIA === 'infusao') objeto.tipoAcao = 'bonus'; } else delete objeto.uso;
     avisos.unshift(...categoriaFinal.avisos);
     avisos.push(...gatilhosLidos.avisos);
     // Gatilhos esperam o jogador responder "automático ou opcional?" na prévia: a IA nunca decide o modo.

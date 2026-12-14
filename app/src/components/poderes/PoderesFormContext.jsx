@@ -12,7 +12,8 @@ import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
 import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, desligarSemCascata } from '../../core/custoPorTurno';
-import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem } from '../../core/requisitosHabilidade';
+import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
+import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 import { normalizarRecarga, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
 import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
 import { fatorDaFicha } from '../../services/vidaCombate';
@@ -139,6 +140,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     const [custoPercentual, setCustoPercentual] = useState(0);
     const [custoPercentualMax, setCustoPercentualMax] = useState(0);
     const [tipoAcao, setTipoAcao] = useState('');
+    const [usoPoder, setUsoPoder] = useState('ligar'); // ⚔️ Como se usa (core/usoHabilidade.js)
     // 🔁 Usos limitados (core/usosPoder.js): vazio/0 = ilimitado.
     const [usosMaxPoder, setUsosMaxPoder] = useState('');
     const [usosPorPoder, setUsosPorPoder] = useState('cena');
@@ -340,6 +342,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         setSemComoPoder(r.semComoPoder);
         setDanoVerdadeiroPoder(r.danoVerdadeiro);
         setTipoAcao(r.tipoAcao);
+        setUsoPoder(r.uso || 'ligar');
         setUsosMaxPoder(r.usosMax);
         setUsosPorPoder(r.usosPor);
         setCustoTurnoPoder(r.custoTurno);
@@ -401,7 +404,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     const rascunhoAtual = useMemo(() => ({
         poderEditandoId: poderEditandoId ?? null,
         nome: nomePoder, descricao: descricaoPoder, vertente: poderVertente, elemento: poderElemento, elementosAfetados, imagemUrl,
-        dadosQtd, dadosFaces, dadosExtra: dadosExtraPoder, statusFatores: statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiro: danoVerdadeiroPoder, tipoAcao,
+        dadosQtd, dadosFaces, dadosExtra: dadosExtraPoder, statusFatores: statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiro: danoVerdadeiroPoder, tipoAcao, uso: usoPoder,
         usosMax: usosMaxPoder, usosPor: usosPorPoder, custoTurno: custoTurnoPoder, custoTurnoExtras: custoTurnoExtrasPoder, cobrarAoAtivar: cobrarAoAtivarPoder, recargaTurnos: recargaTurnosPoder, reutilizacao: reutilizacaoPoder, escudo: escudoPoder,
         gatilhos: gatilhosPoder, gatilhosDescartados, contadoresRascunho: contadoresPoder,
         alcance: poderAlcance, area: poderArea, arma: armaVinculada, empurrao: poderEmpurrao, arremesso: poderArremesso,
@@ -414,7 +417,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         abertas: secoesAbertas,
     }), [
         poderEditandoId, nomePoder, descricaoPoder, poderVertente, poderElemento, elementosAfetados, imagemUrl,
-        dadosQtd, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiroPoder, tipoAcao,
+        dadosQtd, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiroPoder, tipoAcao, usoPoder,
         usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, cobrarAoAtivarPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, gatilhosPoder, gatilhosDescartados, contadoresPoder,
         poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder,
         pastaPoder, estagiosEditor, efeitosTemp, efeitosTempPassivos,
@@ -546,9 +549,14 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         const armaSafe = armaVinculada || "";
         // 🌳 Origem e Requisitos: nunca a si mesmo (a origem não pode ser ela, e um requisito "ela ligada" travaria para sempre).
         const chavePropria = poderEditandoId !== null && poderEditandoId !== undefined ? chavePoder(poderEditandoId) : '';
+        // ⚔️ Como se usa: Forma é sempre Liga/Desliga; Infusão sempre gasta Ação Bônus.
+        const usoSalvo = abaAtual === 'forma' ? 'ligar' : normalizarUsoHabilidade(usoPoder);
+        const tipoAcaoSalvo = normalizarTipoAcao(tipoAcaoDoUso(usoSalvo, tipoAcao));
         const origemNorm = normalizarOrigem(origemPoder);
-        const origemSalva = origemNorm && valorDaOrigem(origemNorm) !== chavePropria ? origemNorm : null;
-        const requisitosSalvos = normalizarRequisitos(requisitosPoder).filter(r => !(r.tipo === 'ligado' && chavePoder(r.ref.id) === chavePropria && r.ref.tipo === 'poder'));
+        const origemPropria = origemNorm && valorDaOrigem(origemNorm, minhaFicha) !== chavePropria ? origemNorm : null;
+        const requisitosProprios = normalizarRequisitos(requisitosPoder).filter(r => !(r.tipo === 'ligado' && r.ref.tipo === 'poder' && r.ref.id !== undefined && chavePoder(r.ref.id) === chavePropria));
+        // Cada referência leva o nome do item: numa cópia para outra ficha (Ensinar/Dar/modelo) ele é achado pelo nome.
+        const { nasceDe: origemSalva, requisitos: requisitosSalvos } = comNomesNasReferencias(minhaFicha, { nasceDe: origemPropria, requisitos: requisitosProprios });
         // 🧮 Dados extras e N x atributo (só no dano): gravados já validados; vazio apaga o campo.
         const dadosExtraSalvos = normalizarDadosExtra(dadosExtraPoder).lista;
         const fatoresSalvos = normalizarStatusFatores(statusFatoresPoder).fatores;
@@ -613,6 +621,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             if (poderEditandoId && ficha.poderes.some(p => p.id === poderEditandoId)) {
                 const ix = ficha.poderes.findIndex(p => p.id === poderEditandoId);
                 if (ix !== -1) {
+                    if (ficha.poderes[ix].nome !== n) renomearNasReferencias(ficha, 'poder', ficha.poderes[ix].id, n, ficha.poderes[ix].nome);
                     ficha.poderes[ix].nome = n;
                     ficha.poderes[ix].descricao = descSafe; 
                     ficha.poderes[ix].vertente = vertSafe; 
@@ -631,7 +640,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     ficha.poderes[ix].custoPercentualMax = parseFloat(custoPercentualMax) || 0;
                     ficha.poderes[ix].semComoPoder = !!semComoPoder;
                     if (danoVerdadeiroPoder) ficha.poderes[ix].danoVerdadeiro = true; else delete ficha.poderes[ix].danoVerdadeiro;
-                    ficha.poderes[ix].tipoAcao = normalizarTipoAcao(tipoAcao);
+                    ficha.poderes[ix].tipoAcao = tipoAcaoSalvo;
+                    if (usoSalvo !== 'ligar') ficha.poderes[ix].uso = usoSalvo; else delete ficha.poderes[ix].uso;
                     if (limiteUsos) { ficha.poderes[ix].usosMax = limiteUsos.max; ficha.poderes[ix].usosPor = limiteUsos.por; }
                     else { delete ficha.poderes[ix].usosMax; delete ficha.poderes[ix].usosPor; }
                     if (custoTurno) ficha.poderes[ix].custoPorTurno = custoTurno; else delete ficha.poderes[ix].custoPorTurno;
@@ -709,7 +719,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     custoPercentualMax: parseFloat(custoPercentualMax) || 0,
                     semComoPoder: !!semComoPoder,
                     ...(danoVerdadeiroPoder ? { danoVerdadeiro: true } : {}),
-                    tipoAcao: normalizarTipoAcao(tipoAcao),
+                    tipoAcao: tipoAcaoSalvo,
+                    ...(usoSalvo !== 'ligar' ? { uso: usoSalvo } : {}),
                     ...(limiteUsos ? { usosMax: limiteUsos.max, usosPor: limiteUsos.por } : {}),
                     ...(custoTurno ? { custoPorTurno: custoTurno } : {}),
                     ...(custoTurno && cobrarAoAtivarPoder ? { cobrarAoAtivar: true } : {}),
@@ -754,7 +765,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         }).catch(() => {
             alert('Erro ao sincronizar no Firebase!');
         });
-    }, [nomePoder, efeitosTemp, efeitosTempPassivos, dadosQtd, descricaoPoder, updateFicha, poderEditandoId, poderVertente, poderElemento, elementosAfetados, abaAtual, imagemUrl, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, tipoAcao, poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, estagiosEditor, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, cobrarAoAtivarPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, gatilhosPoder, contadoresPoder, danoVerdadeiroPoder, cancelarEdicaoPoder, salvarFirebaseImediato, chaveRascunho, abrirPastaDoPoder, isMestre]);
+    }, [nomePoder, efeitosTemp, efeitosTempPassivos, dadosQtd, descricaoPoder, updateFicha, poderEditandoId, poderVertente, poderElemento, elementosAfetados, abaAtual, imagemUrl, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, tipoAcao, usoPoder, poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, estagiosEditor, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, cobrarAoAtivarPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, gatilhosPoder, contadoresPoder, danoVerdadeiroPoder, cancelarEdicaoPoder, salvarFirebaseImediato, chaveRascunho, abrirPastaDoPoder, isMestre, minhaFicha]);
     const salvarNovoPoder = useCallback(async () => {
         if (salvandoRef.current) return;
         salvandoRef.current = true;
@@ -1367,7 +1378,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         elementosAfetados, setElementosAfetados, 
         imagemUrl, setImagemUrl, dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         dadosExtraPoder, setDadosExtraPoder, statusFatoresPoder, setStatusFatoresPoder, formulaDanoTexto, setFormulaDanoTexto, formulaDanoAviso, aplicarFormulaDano,
-        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresPoder, contadoresParaGatilhos, contadoresAvulsosDaFicha, limiteContadoresCheio, ctxProgressao, adicionarProgressaoRascunho, podeEditarContadores, adicionarContadorPoder, atualizarContadorPoder, vincularContadorPoder, removerContadorPoder, mudarContadorDoPoder, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder, liberarRequisitosPoder,
+        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, usoPoder, setUsoPoder, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresPoder, contadoresParaGatilhos, contadoresAvulsosDaFicha, limiteContadoresCheio, ctxProgressao, adicionarProgressaoRascunho, podeEditarContadores, adicionarContadorPoder, atualizarContadorPoder, vincularContadorPoder, removerContadorPoder, mudarContadorDoPoder, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder, liberarRequisitosPoder,
         poderArea, setPoderArea, armaVinculada, setArmaVinculada,
         maestriaPoder, setMaestriaPoder, fadigaPorUsoPoder, setFadigaPorUsoPoder,
         maestriaRequeridaPoder, setMaestriaRequeridaPoder,
@@ -1392,7 +1403,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     }), [
         minhaFicha, meuNome, isMestre, abaAtual, trocarAba, secoesAbertas, rascunhoAtual, cancelarEdicaoComConfirmacao,
         nomePoder, descricaoPoder, poderVertente, poderElemento, elementosAfetados,
-        imagemUrl, dadosQtd, dadosFaces, dadosExtraPoder, statusFatoresPoder, formulaDanoTexto, formulaDanoAviso, aplicarFormulaDano, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiroPoder, tipoAcao, gatilhosPoder, contadoresPoder, contadoresParaGatilhos, contadoresAvulsosDaFicha, limiteContadoresCheio, ctxProgressao, adicionarProgressaoRascunho, podeEditarContadores, adicionarContadorPoder, atualizarContadorPoder, vincularContadorPoder, removerContadorPoder, mudarContadorDoPoder, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, cenaAtivaId, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, liberarRequisitosPoder, poderAlcance,
+        imagemUrl, dadosQtd, dadosFaces, dadosExtraPoder, statusFatoresPoder, formulaDanoTexto, formulaDanoAviso, aplicarFormulaDano, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiroPoder, tipoAcao, usoPoder, gatilhosPoder, contadoresPoder, contadoresParaGatilhos, contadoresAvulsosDaFicha, limiteContadoresCheio, ctxProgressao, adicionarProgressaoRascunho, podeEditarContadores, adicionarContadorPoder, atualizarContadorPoder, vincularContadorPoder, removerContadorPoder, mudarContadorDoPoder, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, cenaAtivaId, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, liberarRequisitosPoder, poderAlcance,
         poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, pastasExistentes, renomearPastaForma, pastasAbertas, alternarPasta, definirPastasAbertas,
         estagiosEditor, setEstagiosEditor, mudarEstagioPoder,
         nomeEfeito, novoAtr, novoProp, novoVal, novoQuando, novoEscopo, novoQuandoPassivo, novoEscopoPassivo,

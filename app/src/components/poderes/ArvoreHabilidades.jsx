@@ -1,11 +1,22 @@
 import React, { useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
-import { montarArvore } from '../../core/requisitosHabilidade';
+import { montarArvore, acharPoder } from '../../core/requisitosHabilidade';
+import { listarHabilidades, rotuloTipoHabilidade } from '../../core/habilidadesPoder';
 import { infoCategoriaPoder } from '../../core/categoriasPoder';
 
 const rotuloCategoria = (c) => (infoCategoriaPoder(c) || {}).singular || '';
 
-// Só os ramos que têm alguma ligação (origem ou filhas) — o resto do livro já aparece nas abas.
+// As Habilidades de dentro de um Poder (poder.habilidades, core/habilidadesPoder.js) entram como filhas dele na árvore.
+function comHabilidadesDoPoder(no, ficha) {
+    const filhos = no.filhos.map(f => comHabilidadesDoPoder(f, ficha));
+    if (no.tipo === 'poder') {
+        const p = acharPoder(ficha, no.chave.slice('poder:'.length));
+        listarHabilidades(p).forEach(h => filhos.push({ chave: `${no.chave}/hab:${h.id}`, tipo: 'sub', nome: h.nome || 'Sem nome', grupo: `Habilidade do Poder · ${rotuloTipoHabilidade(h.tipo)}`, ligado: null, faltando: [], filhos: [] }));
+    }
+    return { ...no, filhos };
+}
+
+// Só os ramos que têm alguma ligação (origem, filhas ou Habilidades próprias) — o resto do livro já aparece nas abas.
 const temLigacao = (no) => no.filhos.length > 0;
 
 function NoArvore({ no, nivel }) {
@@ -33,7 +44,7 @@ function NoArvore({ no, nivel }) {
 export default function ArvoreHabilidades({ ficha }) {
     const cenario = useStore(s => s.cenario);
     const [aberta, setAberta] = useState(false);
-    const raizes = useMemo(() => (aberta ? montarArvore(ficha, cenario, rotuloCategoria).filter(temLigacao) : []), [aberta, ficha, cenario]);
+    const raizes = useMemo(() => (aberta ? montarArvore(ficha, cenario, rotuloCategoria).map(r => comHabilidadesDoPoder(r, ficha)).filter(temLigacao) : []), [aberta, ficha, cenario]);
     return (
         <section className="arvore-habilidades" aria-label="Árvore de Habilidades">
             <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" aria-expanded={aberta} onClick={() => setAberta(v => !v)}>

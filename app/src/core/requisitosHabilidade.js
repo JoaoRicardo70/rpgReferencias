@@ -12,6 +12,10 @@
 //                { tipo: 'arma', id }                                          esta arma equipada (id 'arma_espiritual' = a Arma Espiritual)
 //                { tipo: 'pacto', id }                                         este Pacto sincronizado
 //  requisitosLiberados true  — o Mestre liberou à mão: os requisitos deixam de travar.
+//
+// Toda referência (origem e requisitos ligado/arma/pacto) guarda também o `nome` do item. Numa CÓPIA para outra ficha
+// (Ensinar, Dar, modelos, biblioteca: core/ensinar.js > prepararItemEnsinado) os ids não valem mais e saem; o item é
+// achado pelo nome na ficha nova. Sem id, ou com um id que não existe, a busca cai para o nome.
 // ============================================================================
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos.js';
 import { ID_ARMA_ESPIRITUAL } from './armaEspiritualDano.js';
@@ -89,13 +93,22 @@ export function rotuloTipoArma(id, cenario) {
 const idTexto = (v) => (v === undefined || v === null ? '' : String(v));
 const TIPOS_ORIGEM = ['poder', 'tecnica', 'arma', 'armaEspiritual', 'pacto'];
 
+const nomeRef = (v) => (typeof v === 'string' ? v.trim().slice(0, 60) : '');
+// { id?, nome? } com pelo menos um dos dois.
+function idENome(o) {
+    const id = idTexto(o && o.id).slice(0, 60);
+    const nome = nomeRef(o && o.nome);
+    if (!id && !nome) return null;
+    return { ...(id ? { id } : {}), ...(nome ? { nome } : {}) };
+}
+
 export function normalizarOrigem(o) {
     if (!o || typeof o !== 'object') return null;
     const tipo = TIPOS_ORIGEM.includes(o.tipo) ? o.tipo : null;
     if (!tipo) return null;
     if (tipo === 'armaEspiritual') return { tipo, id: ID_ARMA_ESPIRITUAL };
-    const id = idTexto(o.id).slice(0, 60);
-    return id ? { tipo, id } : null;
+    const ref = idENome(o);
+    return ref ? { tipo, ...ref } : null;
 }
 
 function normalizarRequisito(r) {
@@ -104,8 +117,8 @@ function normalizarRequisito(r) {
         case 'ligado': {
             const ref = r.ref && typeof r.ref === 'object' ? r.ref : null;
             const tipo = ref && (ref.tipo === 'poder' || ref.tipo === 'tecnica') ? ref.tipo : null;
-            const id = ref ? idTexto(ref.id).slice(0, 60) : '';
-            return tipo && id ? { tipo: 'ligado', ref: { tipo, id } } : null;
+            const idn = ref ? idENome(ref) : null;
+            return tipo && idn ? { tipo: 'ligado', ref: { tipo, ...idn } } : null;
         }
         case 'armaTipo': {
             const vistos = new Set();
@@ -117,18 +130,20 @@ function normalizarRequisito(r) {
         }
         case 'desarmado': return { tipo: 'desarmado' };
         case 'arma': {
-            const id = idTexto(r.id).slice(0, 60);
-            return id ? { tipo: 'arma', id } : null;
+            if (idTexto(r.id) === ID_ARMA_ESPIRITUAL) return { tipo: 'arma', id: ID_ARMA_ESPIRITUAL };
+            const idn = idENome(r);
+            return idn ? { tipo: 'arma', ...idn } : null;
         }
         case 'pacto': {
-            const id = idTexto(r.id).slice(0, 60);
-            return id ? { tipo: 'pacto', id } : null;
+            const idn = idENome(r);
+            return idn ? { tipo: 'pacto', ...idn } : null;
         }
         default: return null;
     }
 }
 
-const chaveRequisito = (r) => r.tipo === 'ligado' ? `ligado|${r.ref.tipo}|${r.ref.id}` : r.tipo === 'armaTipo' ? `armaTipo|${r.valores.map(semAcento).sort().join(',')}` : `${r.tipo}|${r.id || ''}`;
+const refChave = (o) => (o.id ? `id:${o.id}` : `nome:${semAcento(o.nome)}`);
+const chaveRequisito = (r) => r.tipo === 'ligado' ? `ligado|${r.ref.tipo}|${refChave(r.ref)}` : r.tipo === 'armaTipo' ? `armaTipo|${r.valores.map(semAcento).sort().join(',')}` : r.tipo === 'desarmado' ? 'desarmado|' : `${r.tipo}|${refChave(r)}`;
 
 // Lista limpa: só requisitos válidos, sem repetidos, no máximo LIMITE_REQUISITOS. Aceita objeto (Firebase guarda arrays como objeto às vezes).
 export function normalizarRequisitos(lista) {
@@ -148,18 +163,26 @@ export function normalizarRequisitos(lista) {
 
 // ---------- Leitura da ficha ----------
 const lista = (v) => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
-const achar = (arr, id) => lista(arr).find(x => x && idTexto(x.id) === idTexto(id)) || null;
+// Pelo id; sem id (cópia) ou com um id que não existe nesta ficha, pelo nome (sem acento, sem caixa).
+const achar = (arr, id, nome, filtro = () => true) => {
+    const itens = lista(arr).filter(x => x && filtro(x));
+    const porId = idTexto(id) ? itens.find(x => idTexto(x.id) === idTexto(id)) : null;
+    if (porId) return porId;
+    const n = semAcento(nome);
+    return n ? (itens.find(x => semAcento(x.nome) === n) || null) : null;
+};
 
-export function acharPoder(ficha, id) { return achar(ficha && ficha.poderes, id); }
-export function acharTecnica(ficha, id) { return achar(ficha && ficha.ataquesElementais, id); }
-export function acharPacto(ficha, id) { return achar(ficha && ficha.seresSelados, id); }
-export function acharArma(ficha, id) {
+export function acharPoder(ficha, id, nome) { return achar(ficha && ficha.poderes, id, nome); }
+export function acharTecnica(ficha, id, nome) { return achar(ficha && ficha.ataquesElementais, id, nome); }
+export function acharPacto(ficha, id, nome) { return achar(ficha && ficha.seresSelados, id, nome); }
+export function acharArma(ficha, id, nome) {
     if (idTexto(id) === ID_ARMA_ESPIRITUAL) {
         const a = ficha && ficha.armaEspiritual;
         return a && typeof a === 'object' ? { id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: a.armaTipo || '', espiritual: true } : null;
     }
-    return achar(ficha && ficha.inventario, id);
+    return achar(ficha && ficha.inventario, id, nome, ehArmaItem);
 }
+function ehArmaItem(i) { return !!i && (i.tipo === 'arma' || (i.tipo === 'artefato' && !!String(i.armaTipo || '').trim())); }
 
 // A Arma Espiritual só entra nas listas (origem, requisito, árvore) para quem tem acesso a ela.
 export const armaEspiritualDisponivel = (ficha) => (temAcessoArmaEspiritual(ficha) ? acharArma(ficha, ID_ARMA_ESPIRITUAL) : null);
@@ -178,8 +201,8 @@ export function armasEquipadas(ficha) {
 
 // O item de origem/requisito está "ligado"? Poder: ativa; Técnica: equipada.
 function refLigada(ficha, ref) {
-    if (ref.tipo === 'poder') { const p = acharPoder(ficha, ref.id); return { existe: !!p, ok: !!(p && p.ativa), nome: p ? p.nome : '' }; }
-    const t = acharTecnica(ficha, ref.id);
+    if (ref.tipo === 'poder') { const p = acharPoder(ficha, ref.id, ref.nome); return { existe: !!p, ok: !!(p && p.ativa), nome: p ? p.nome : (ref.nome || '') }; }
+    const t = acharTecnica(ficha, ref.id, ref.nome);
     return { existe: !!t, ok: !!(t && t.equipado), nome: t ? t.nome : '' };
 }
 
@@ -189,13 +212,13 @@ export function descreverRequisito(ficha, r, cenario = null) {
     switch (r.tipo) {
         case 'ligado': {
             const { existe, nome } = refLigada(ficha, r.ref);
-            if (!existe) return `${r.ref.tipo === 'tecnica' ? 'Técnica' : 'Habilidade'} que não existe mais`;
+            if (!existe) return r.ref.nome ? `${r.ref.nome} (não está na ficha)` : `${r.ref.tipo === 'tecnica' ? 'Técnica' : 'Habilidade'} que não existe mais`;
             return r.ref.tipo === 'tecnica' ? `${nome} equipada` : `${nome} ligado(a)`;
         }
         case 'armaTipo': return `${r.valores.map(v => rotuloTipoArma(v, cenario)).join(' ou ')} na mão`;
         case 'desarmado': return 'estar desarmado';
-        case 'arma': { const a = acharArma(ficha, r.id); return a ? `${a.nome} equipada` : 'uma arma que não existe mais'; }
-        case 'pacto': { const p = acharPacto(ficha, r.id); return p ? `Pacto com ${p.nome || 'o ser'} sincronizado` : 'um Pacto que não existe mais'; }
+        case 'arma': { const a = acharArma(ficha, r.id, r.nome); return a ? `${a.nome} equipada` : (r.nome ? `${r.nome} (não está na ficha)` : 'uma arma que não existe mais'); }
+        case 'pacto': { const p = acharPacto(ficha, r.id, r.nome); return p ? `Pacto com ${p.nome || 'o ser'} sincronizado` : (r.nome ? `Pacto com ${r.nome} (não está na ficha)` : 'um Pacto que não existe mais'); }
         default: return '';
     }
 }
@@ -208,8 +231,8 @@ export function requisitoAtendido(ficha, r) {
             return armasEquipadas(ficha).some(a => quer.has(semAcento(a.armaTipo)));
         }
         case 'desarmado': return armasEquipadas(ficha).length === 0;
-        case 'arma': return armasEquipadas(ficha).some(a => a.id === idTexto(r.id));
-        case 'pacto': { const p = acharPacto(ficha, r.id); return !!(p && p.ativo); }
+        case 'arma': { const a = acharArma(ficha, r.id, r.nome); return !!a && armasEquipadas(ficha).some(x => x.id === idTexto(a.id)); }
+        case 'pacto': { const p = acharPacto(ficha, r.id, r.nome); return !!(p && p.ativo); }
         default: return true;
     }
 }
@@ -229,24 +252,33 @@ export const textoFaltaRequisitos = (item, av) => `"${(item && item.nome) || 'Es
 export function descreverNasceDe(ficha, origem) {
     const o = normalizarOrigem(origem);
     if (!o) return '';
-    if (o.tipo === 'poder') { const p = acharPoder(ficha, o.id); return p ? p.nome : '(removida)'; }
-    if (o.tipo === 'tecnica') { const t = acharTecnica(ficha, o.id); return t ? t.nome : '(removida)'; }
-    if (o.tipo === 'arma' || o.tipo === 'armaEspiritual') { const a = acharArma(ficha, o.id); return a ? a.nome : '(removida)'; }
-    const p = acharPacto(ficha, o.id);
-    return p ? `Pacto com ${p.nome || 'o ser'}` : '(removido)';
+    const item = acharOrigem(ficha, o);
+    if (!item) return o.nome ? `${o.nome} (não está na ficha)` : '(removida)';
+    return o.tipo === 'pacto' ? `Pacto com ${item.nome || 'o ser'}` : item.nome;
 }
 
 const chaveDe = (tipo, id) => `${tipo}:${idTexto(id)}`;
 // Chave de um item de ficha.poderes / ficha.ataquesElementais.
 export const chavePoder = (id) => chaveDe('poder', id);
 export const chaveTecnica = (id) => chaveDe('tecnica', id);
-const chaveOrigem = (o) => chaveDe(o.tipo, o.id);
+// O item que uma origem aponta nesta ficha (ou null).
+function acharOrigem(ficha, o) {
+    if (o.tipo === 'poder') return acharPoder(ficha, o.id, o.nome);
+    if (o.tipo === 'tecnica') return acharTecnica(ficha, o.id, o.nome);
+    if (o.tipo === 'arma' || o.tipo === 'armaEspiritual') return acharArma(ficha, o.id, o.nome);
+    return acharPacto(ficha, o.id, o.nome);
+}
+// Chave da origem NESTA ficha: a do item achado (pelo id ou pelo nome); sem item, uma chave que nada usa.
+const chaveOrigemNa = (ficha, o) => {
+    const item = acharOrigem(ficha, o);
+    return item ? chaveDe(o.tipo, item.id) : chaveDe(o.tipo, o.id ? o.id : `?${semAcento(o.nome)}`);
+};
 
 // Todos os itens com origem: [{ chave, tipo: 'poder'|'tecnica', item, pai: chave }].
 function itensComOrigem(ficha) {
     const saida = [];
-    lista(ficha && ficha.poderes).forEach(p => { const o = p && normalizarOrigem(p.nasceDe); if (o) saida.push({ chave: chavePoder(p.id), tipo: 'poder', item: p, pai: chaveOrigem(o) }); });
-    lista(ficha && ficha.ataquesElementais).forEach(t => { const o = t && normalizarOrigem(t.nasceDe); if (o) saida.push({ chave: chaveTecnica(t.id), tipo: 'tecnica', item: t, pai: chaveOrigem(o) }); });
+    lista(ficha && ficha.poderes).forEach(p => { const o = p && normalizarOrigem(p.nasceDe); if (o) saida.push({ chave: chavePoder(p.id), tipo: 'poder', item: p, pai: chaveOrigemNa(ficha, o) }); });
+    lista(ficha && ficha.ataquesElementais).forEach(t => { const o = t && normalizarOrigem(t.nasceDe); if (o) saida.push({ chave: chaveTecnica(t.id), tipo: 'tecnica', item: t, pai: chaveOrigemNa(ficha, o) }); });
     return saida;
 }
 
@@ -267,6 +299,26 @@ export function descendentesDe(ficha, chave) {
     return saida;
 }
 
+// As que nascem deste item (filhas, netas...), mães antes das filhas: [{ tipo: 'poder'|'tecnica', item }].
+// Para "levar as derivadas" ao Ensinar/Dar. `tipo`: 'poder' | 'tecnica'.
+export function derivadasDe(ficha, tipo, id) {
+    const raiz = tipo === 'tecnica' ? chaveTecnica(id) : chavePoder(id);
+    const todos = itensComOrigem(ficha);
+    const saida = [];
+    const vistos = new Set([raiz]);
+    const fila = [raiz];
+    while (fila.length && saida.length < 100) {
+        const atual = fila.shift();
+        todos.forEach(x => {
+            if (x.pai !== atual || vistos.has(x.chave) || saida.length >= 100) return;
+            vistos.add(x.chave);
+            saida.push({ tipo: x.tipo, item: x.item });
+            fila.push(x.chave);
+        });
+    }
+    return saida;
+}
+
 // Opções de origem para o item `chaveAtual` (exclui ele mesmo e as descendentes). Grupos na ordem do select.
 export function opcoesDeOrigem(ficha, chaveAtual = '', rotuloCategoria = (c) => c) {
     const bloqueadas = chaveAtual ? descendentesDe(ficha, chaveAtual) : new Set();
@@ -274,33 +326,98 @@ export function opcoesDeOrigem(ficha, chaveAtual = '', rotuloCategoria = (c) => 
     const saida = [];
     lista(ficha && ficha.poderes).forEach(p => {
         if (!p || p.id === undefined || bloqueadas.has(chavePoder(p.id))) return;
-        saida.push({ valor: chavePoder(p.id), origem: { tipo: 'poder', id: idTexto(p.id) }, nome: p.nome || 'Sem nome', grupo: rotuloCategoria(p.categoria) });
+        saida.push({ valor: chavePoder(p.id), origem: { tipo: 'poder', id: idTexto(p.id), ...(nomeRef(p.nome) ? { nome: nomeRef(p.nome) } : {}) }, nome: p.nome || 'Sem nome', grupo: rotuloCategoria(p.categoria) });
     });
     lista(ficha && ficha.ataquesElementais).forEach(t => {
         if (!t || t.id === undefined || bloqueadas.has(chaveTecnica(t.id))) return;
-        saida.push({ valor: chaveTecnica(t.id), origem: { tipo: 'tecnica', id: idTexto(t.id) }, nome: t.nome || 'Sem nome', grupo: 'Técnicas Elementais' });
+        saida.push({ valor: chaveTecnica(t.id), origem: { tipo: 'tecnica', id: idTexto(t.id), ...(nomeRef(t.nome) ? { nome: nomeRef(t.nome) } : {}) }, nome: t.nome || 'Sem nome', grupo: 'Técnicas Elementais' });
     });
     lista(ficha && ficha.inventario).filter(ehArma).forEach(a => {
-        saida.push({ valor: chaveDe('arma', a.id), origem: { tipo: 'arma', id: idTexto(a.id) }, nome: a.nome || 'Arma', grupo: 'Armas' });
+        saida.push({ valor: chaveDe('arma', a.id), origem: { tipo: 'arma', id: idTexto(a.id), ...(nomeRef(a.nome) ? { nome: nomeRef(a.nome) } : {}) }, nome: a.nome || 'Arma', grupo: 'Armas' });
     });
     const ea = armaEspiritualDisponivel(ficha);
     if (ea) saida.push({ valor: chaveDe('armaEspiritual', ID_ARMA_ESPIRITUAL), origem: { tipo: 'armaEspiritual', id: ID_ARMA_ESPIRITUAL }, nome: ea.nome, grupo: 'Armas' });
     lista(ficha && ficha.seresSelados).forEach(s => {
         if (!s || s.id === undefined) return;
-        saida.push({ valor: chaveDe('pacto', s.id), origem: { tipo: 'pacto', id: idTexto(s.id) }, nome: `Pacto com ${s.nome || 'o ser'}`, grupo: 'Pactos' });
+        saida.push({ valor: chaveDe('pacto', s.id), origem: { tipo: 'pacto', id: idTexto(s.id), ...(nomeRef(s.nome) ? { nome: nomeRef(s.nome) } : {}) }, nome: `Pacto com ${s.nome || 'o ser'}`, grupo: 'Pactos' });
     });
     return saida;
 }
 
-export const valorDaOrigem = (origem) => { const o = normalizarOrigem(origem); return o ? chaveOrigem(o) : ''; };
+// Valor do select de origem. Com a ficha, resolve uma origem copiada (só nome) para o item desta ficha.
+export const valorDaOrigem = (origem, ficha = null) => { const o = normalizarOrigem(origem); if (!o) return ''; return ficha ? chaveOrigemNa(ficha, o) : chaveDe(o.tipo, o.id ? o.id : `?${semAcento(o.nome)}`); };
 
 // O requisito que "exigir a origem" cria (só Poder/Técnica/Arma/Pacto têm um "ligado" para exigir).
 export function requisitoDaOrigem(origem) {
     const o = normalizarOrigem(origem);
     if (!o) return null;
-    if (o.tipo === 'poder' || o.tipo === 'tecnica') return { tipo: 'ligado', ref: { tipo: o.tipo, id: o.id } };
-    if (o.tipo === 'arma' || o.tipo === 'armaEspiritual') return { tipo: 'arma', id: o.id };
-    return { tipo: 'pacto', id: o.id };
+    const ref = { ...(o.id ? { id: o.id } : {}), ...(o.nome ? { nome: o.nome } : {}) };
+    if (o.tipo === 'poder' || o.tipo === 'tecnica') return { tipo: 'ligado', ref: { tipo: o.tipo, ...ref } };
+    if (o.tipo === 'arma' || o.tipo === 'armaEspiritual') return { tipo: 'arma', ...ref };
+    return { tipo: 'pacto', ...ref };
+}
+
+// ---------- Nomes nas referências (para as cópias entre fichas) ----------
+// Origem e requisitos normalizados, com o `nome` de cada item referido preenchido a partir desta ficha (ao gravar).
+export function comNomesNasReferencias(ficha, { nasceDe, requisitos } = {}) {
+    const o = normalizarOrigem(nasceDe);
+    let origem = o;
+    if (o && o.tipo !== 'armaEspiritual') {
+        const item = acharOrigem(ficha, o);
+        const n = item ? nomeRef(item.nome) : '';
+        if (n) origem = { ...o, nome: n };
+    }
+    const reqs = normalizarRequisitos(requisitos).map(r => {
+        if (r.tipo === 'ligado') {
+            const item = r.ref.tipo === 'poder' ? acharPoder(ficha, r.ref.id, r.ref.nome) : acharTecnica(ficha, r.ref.id, r.ref.nome);
+            const n = item ? nomeRef(item.nome) : '';
+            return n ? { ...r, ref: { ...r.ref, nome: n } } : r;
+        }
+        if (r.tipo === 'arma' && r.id !== ID_ARMA_ESPIRITUAL) { const a = acharArma(ficha, r.id, r.nome); const n = a ? nomeRef(a.nome) : ''; return n ? { ...r, nome: n } : r; }
+        if (r.tipo === 'pacto') { const p = acharPacto(ficha, r.id, r.nome); const n = p ? nomeRef(p.nome) : ''; return n ? { ...r, nome: n } : r; }
+        return r;
+    });
+    return { nasceDe: origem, requisitos: reqs };
+}
+
+// Renomeou um item: as referências a ele (pelo id) nesta ficha passam a guardar o nome novo, para as cópias futuras.
+// `tipo`: 'poder' | 'tecnica'. Muda a ficha no lugar (rascunho Immer).
+// `nomeAntigo`: também acha as referências SÓ com nome (itens recebidos por cópia), que apontavam para o nome velho.
+export function renomearNasReferencias(ficha, tipo, id, novoNome, nomeAntigo = '') {
+    const n = nomeRef(novoNome);
+    if (!ficha || !n || idTexto(id) === '') return;
+    const alvo = idTexto(id);
+    const velho = semAcento(nomeAntigo);
+    const aponta = (o) => (idTexto(o.id) ? idTexto(o.id) === alvo : (!!velho && semAcento(o.nome) === velho));
+    const ajustar = (item) => {
+        if (!item) return;
+        const o = item.nasceDe;
+        if (o && typeof o === 'object' && o.tipo === tipo && aponta(o)) o.nome = n;
+        lista(item.requisitos).forEach(r => {
+            if (r && r.tipo === 'ligado' && r.ref && r.ref.tipo === tipo && aponta(r.ref)) r.ref.nome = n;
+        });
+    };
+    lista(ficha.poderes).forEach(ajustar);
+    lista(ficha.ataquesElementais).forEach(ajustar);
+}
+
+// Numa cópia para OUTRA ficha: os ids não valem lá; ficam só os nomes (a Arma Espiritual tem id fixo e fica).
+// Referência sem nome (gravada antes de os nomes existirem) não tem como ser achada: sai. A liberação do Mestre também
+// não viaja (é decisão sobre o personagem dele). Muda `copia` no lugar.
+export function referenciasParaCopia(copia) {
+    if (!copia || typeof copia !== 'object') return copia;
+    const semId = (o) => { if (!o) return null; if (o.id === ID_ARMA_ESPIRITUAL) return o; const { id, ...resto } = o; return resto.nome ? resto : null; };
+    const o = normalizarOrigem(copia.nasceDe);
+    const origem = o ? semId(o) : null;
+    if (origem) copia.nasceDe = origem; else delete copia.nasceDe;
+    const reqs = normalizarRequisitos(copia.requisitos).map(r => {
+        if (r.tipo === 'ligado') { const ref = semId(r.ref); return ref ? { ...r, ref } : null; }
+        if (r.tipo === 'arma' || r.tipo === 'pacto') return semId(r);
+        return r;
+    }).filter(Boolean);
+    if (reqs.length) copia.requisitos = reqs; else delete copia.requisitos;
+    delete copia.requisitosLiberados;
+    return copia;
 }
 
 export const mesmoRequisito = (a, b) => { const na = normalizarRequisito(a); const nb = normalizarRequisito(b); return !!na && !!nb && chaveRequisito(na) === chaveRequisito(nb); };
@@ -339,7 +456,7 @@ export function montarArvore(ficha, cenario = null, rotuloCategoria = (c) => c) 
     const semPai = (item, tipo) => {
         const o = normalizarOrigem(item.nasceDe);
         if (!o) return true;
-        const k = chaveOrigem(o);
+        const k = chaveOrigemNa(ficha, o);
         if (o.tipo === 'poder' || o.tipo === 'tecnica') return !existentes.has(k);
         return !ancoras.some(a => a.chave === k);
     };

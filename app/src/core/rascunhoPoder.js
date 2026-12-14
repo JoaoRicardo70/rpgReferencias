@@ -30,7 +30,7 @@ export function rascunhoVazio() {
         poderEditandoId: null,
         nome: '', descricao: '', vertente: '', elemento: '', elementosAfetados: '', imagemUrl: '',
         dadosQtd: 0, dadosFaces: 20, dadosExtra: [], statusFatores: {}, custoPercentual: 0, custoPercentualMax: 0,
-        semComoPoder: false, danoVerdadeiro: false, tipoAcao: '',
+        semComoPoder: false, danoVerdadeiro: false, tipoAcao: '', uso: 'ligar',
         usosMax: '', usosPor: 'cena',
         custoTurno: { modo: 'fixo', valor: '', energia: 'mana' },
         custoTurnoExtras: [],
@@ -111,6 +111,7 @@ export function rascunhoDoPoder(p, contadoresDaFicha) {
     r.semComoPoder = !!p.semComoPoder;
     r.danoVerdadeiro = p.danoVerdadeiro === true;
     r.tipoAcao = normalizarTipoAcao(p.tipoAcao);
+    r.uso = p.uso === 'ataque' || p.uso === 'infusao' ? p.uso : 'ligar';
     r.usosMax = p.usosMax || '';
     r.usosPor = p.usosPor || 'cena';
     r.custoTurno = custoSalvo ? { modo: custoSalvo.modo, valor: custoSalvo.valor, energia: custoSalvo.energia } : r.custoTurno;
@@ -152,7 +153,7 @@ const num = (v) => parseFloat(v) || 0;
 // Resumo curto (e aviso, se houver) de cada seção do formulário, para o cabeçalho do acordeão.
 export function resumirSecoes(r) {
     const c = completarRascunho(r);
-    const basico = [c.vertente, (c.vertente || '').toLowerCase().includes('elemental') ? c.elemento : ''].filter(Boolean).join(' · ');
+    const basico = [c.uso === 'ataque' ? '⚔️ Ataque' : c.uso === 'infusao' ? '✨ Infusão' : '', c.vertente, (c.vertente || '').toLowerCase().includes('elemental') ? c.elemento : ''].filter(Boolean).join(' · ');
 
     const combate = [];
     if (num(c.dadosQtd) > 0) combate.push(`${num(c.dadosQtd)}d${num(c.dadosFaces) || 20}`);
