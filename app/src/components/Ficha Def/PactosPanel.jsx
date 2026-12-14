@@ -5,6 +5,7 @@ import { CLASSES_OPTIONS } from '../ficha/FichaFormContext';
 import FormasEditor from '../shared/FormasEditor';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import { normalizarValorDanoDados } from '../../core/danoDados';
+import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 
 // ==========================================
 // 👁️ REINO INTERIOR — PACTOS, ESPÍRITOS & ENTIDADES SELADAS
@@ -139,6 +140,7 @@ export default function PactosPanel() {
             if (!f.seresSelados) return;
             const oldM = capturarMaximosAtuais(f);
             f.seresSelados = f.seresSelados.filter(x => x.id !== id);
+            desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
         callSave();
@@ -151,6 +153,7 @@ export default function PactosPanel() {
             if (!s) return;
             const oldM = capturarMaximosAtuais(f);
             s.ativo = !s.ativo;
+            if (!s.ativo) desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
         callSave();

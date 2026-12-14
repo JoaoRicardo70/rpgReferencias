@@ -7,8 +7,11 @@ import useGastarAcao from '../../hooks/useGastarAcao';
 import { normalizarValorDanoDados } from '../../core/danoDados';
 import { dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { enviarParaFeed } from '../../services/firebase-sync';
+import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
 
-export const ARMA_TIPOS = ['espada', 'arco', 'lança', 'machado', 'adaga', 'cajado', 'arma de fogo', 'manopla', 'foice', 'chicote', 'martelo', 'escudo'];
+// Tipos de arma: lista única em core/requisitosHabilidade.js (TIPOS_ARMA), mais os criados pelo Mestre.
+export const ARMA_TIPOS = TIPOS_ARMA.map(t => t.id);
 export const RARIDADES = ['comum', 'rara', 'avançada', 'lendaria', 'lendaria (Longuinus)', 'espiritual', 'fantasma nobre'];
 
 export const BONUS_OPTIONS = [
@@ -127,6 +130,8 @@ export function ArsenalFormProvider({ children }) {
                 });
             }
             ficha.inventario[itemIndex].equipado = !ficha.inventario[itemIndex].equipado;
+            // 🌳 Trocar/desequipar arma: o que exigia a arma (ou estar desarmado) desliga.
+            desligarOQuePerdeuRequisito(ficha);
 
             if (!ficha.inventario[itemIndex].equipado) {
                 ficha.inventario[itemIndex].formaAtivaId = null;
@@ -224,6 +229,7 @@ export function ArsenalFormProvider({ children }) {
         updateFicha((ficha) => {
             const oldM = capturarMaximosAtuais(ficha);
             ficha.inventario = (ficha.inventario || []).filter(i => i.id !== id);
+            desligarOQuePerdeuRequisito(ficha);
             rescalarVitaisProporcional(ficha, oldM);
         });
         callSave();

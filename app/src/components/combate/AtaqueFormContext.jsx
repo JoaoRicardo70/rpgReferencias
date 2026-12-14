@@ -50,6 +50,8 @@ import { resolverGolpeNoClone } from '../../services/ilusoes';
 import { pedirEmpurrao } from '../../services/empurrao';
 import { dadosDoGolpe } from '../../core/arremessoAutomatico';
 import { maiorEmpurrao } from '../../core/empurrao';
+import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { avaliarRequisitos } from '../../core/requisitosHabilidade';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
 function golpearCloneMirado(dano) {
@@ -241,8 +243,9 @@ export function AtaqueFormProvider({ children }) {
     const armaEquipada = armaInventario || armaEspiritualEquipada || undefined;
     // 🔒 Habilidades de Raça bloqueadas (não despertou / Domínio insuficiente) não entram no golpe, mesmo que estejam ligadas.
     const cenarioRacas = useStore(s => s.cenario);
-    const poderesAtivos = useMemo(() => (minhaFicha.poderes || []).filter(p => p && p.ativa && !poderBloqueado(cenarioRacas, minhaFicha, p).bloqueado), [minhaFicha.poderes, minhaFicha.bio, cenarioRacas]);
-    const magiasOfensivas = useMemo(() => (minhaFicha.ataquesElementais || []).filter(m => m && m.equipado && m.tipoMecanica !== 'suporte'), [minhaFicha.ataquesElementais]);
+    // 🌳 O que perdeu o requisito (core/requisitosHabilidade.js) não entra no golpe, mesmo se ainda estiver marcado como ligado.
+    const poderesAtivos = useMemo(() => (minhaFicha.poderes || []).filter(p => p && p.ativa && !poderBloqueado(cenarioRacas, minhaFicha, p).bloqueado && avaliarRequisitos(minhaFicha, p, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
+    const magiasOfensivas = useMemo(() => (minhaFicha.ataquesElementais || []).filter(m => m && m.equipado && m.tipoMecanica !== 'suporte' && avaliarRequisitos(minhaFicha, m, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
 
     useEffect(() => {
         if (multiplicadorFuriaClasse > 0 && percAtualLostFloor > furiaMax) {
@@ -340,6 +343,7 @@ export function AtaqueFormProvider({ children }) {
         updateFicha(f => {
             if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual.equipada = !(f.armaEspiritual.equipada !== false);
+            desligarOQuePerdeuRequisito(f);
         });
         salvarFichaSilencioso();
     }, [updateFicha, salvarFichaSilencioso]);

@@ -10,6 +10,7 @@ import { removerEscudosDoPoder, sincronizarEscudoDoPoder, normalizarEscudoAoLiga
 import { podeUsar, gastarUso } from './usosPoder.js';
 import { emRecarga, iniciarRecarga } from './recargaPoder.js';
 import { poderBloqueado } from './racas.js';
+import { avaliarRequisitos, desligarSemRequisito } from './requisitosHabilidade.js';
 import { FATOR_EXIBICAO_VITAIS, getTetoExibidoComFator, capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
 
 export const ENERGIAS_CUSTO = ['mana', 'aura', 'chakra', 'corpo'];
@@ -135,7 +136,21 @@ export function cobrarCustoDeAtivacao(ficha, p) {
 }
 
 // Desliga um Poder NO RASCUNHO pelo mesmo caminho do togglePoder (captura máximos -> desliga -> mantém a % dos vitais).
+// 🌳 Em cascata: o que exigia este Poder ligado (requisitos, core/requisitosHabilidade.js) desliga junto.
 export function desligarPoderNoRascunho(ficha, id) {
+    const desligou = desligarSemCascata(ficha, id);
+    if (desligou) desligarSemRequisito(ficha, desligarSemCascata);
+    return desligou;
+}
+
+// 🌳 Depois de desequipar uma arma, dessincronizar um Pacto ou desequipar uma Técnica: desliga o que dependia disso.
+// Devolve os nomes desligados.
+export function desligarOQuePerdeuRequisito(ficha) {
+    return desligarSemRequisito(ficha, desligarSemCascata);
+}
+
+// Só este Poder (a cascata chama esta, um por vez).
+export function desligarSemCascata(ficha, id) {
     const p = (ficha.poderes || []).find(po => po && (po.id === id || String(po.id) === String(id)));
     if (!p || !p.ativa) return false;
     const antes = capturarMaximosAtuais(ficha);
@@ -155,6 +170,8 @@ export function ligarPoderNoRascunho(ficha, id, cenaId = 'default', cenario = nu
     if (!podeUsar(ficha, p, cenaId)) return { ok: false, motivo: 'sem usos restantes' };
     if (emRecarga(p)) return { ok: false, motivo: 'em recarga' };
     if (poderBloqueado(cenario, ficha, p).bloqueado) return { ok: false, motivo: 'bloqueada (Habilidade de Raça)' };
+    const req = avaliarRequisitos(ficha, p, cenario);
+    if (!req.ok) return { ok: false, motivo: `falta ${req.faltando.join(' e ')}` };
     const antes = capturarMaximosAtuais(ficha);
     // 💥 Custo na ativação (opção `cobrarAoAtivar`): sem energia, não liga e nada é gasto (nem uso, nem recarga).
     const cobranca = cobrarCustoDeAtivacao(ficha, p);
@@ -172,6 +189,22 @@ export function fotoDosPoderes(ficha) {
     const foto = {};
     (Array.isArray(ficha && ficha.poderes) ? ficha.poderes : []).forEach((p) => { if (p && p.id !== undefined) foto[p.id] = { ativa: !!p.ativa, recargaRestante: p.recargaRestante }; });
     return foto;
+}
+
+// 🌳 Técnicas que a cascata de requisitos desequipou durante o turno: `ataquesElementais/{i}/equipado` com o índice achado
+// pelo id na lista mais fresca (nunca o array inteiro).
+export function camposDeTecnicasAlteradas(antes, depois, frescas) {
+    const campos = {};
+    const ant = Array.isArray(antes) ? antes : [];
+    const fr = Array.isArray(frescas) ? frescas : [];
+    (Array.isArray(depois) ? depois : []).forEach((t) => {
+        if (!t || t.id === undefined) return;
+        const a = ant.find(x => x && String(x.id) === String(t.id));
+        if (!a || !!a.equipado === !!t.equipado) return;
+        const i = fr.findIndex(x => x && String(x.id) === String(t.id));
+        if (i >= 0) campos[`ataquesElementais/${i}/equipado`] = !!t.equipado;
+    });
+    return campos;
 }
 
 // Caminhos do Firebase SÓ dos campos que mudaram (poderes/{i}/ativa, poderes/{i}/recargaRestante; null apaga). O índice vem de

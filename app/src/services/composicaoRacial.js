@@ -5,6 +5,7 @@ import {
     PERCENTUAL_RACA_ADQUIRIDA_PADRAO, LIMITE_HISTORICO_COMPOSICAO, LIMITE_COMPOSICAO_RACIAL, LIMITE_PEDIDOS_RACA,
 } from '../core/racas';
 import { desligarPoderNoRascunho } from '../core/custoPorTurno';
+import { desligarSemRequisito } from '../core/requisitosHabilidade';
 import { fichaTemRacaOculta, nivelValido, nivelDaRaca, nivelPermitidoAoJogador, sanitizarVisibilidade, CHAVE_PRINCIPAL, NIVEL_PADRAO } from '../core/racasVisibilidade';
 
 // 🧬 Composição racial (mestiços, Raça Primordial, Manipulação de DNA), bloqueio de Habilidades de Raça e pedidos de Raça.
@@ -88,6 +89,7 @@ function feedDNA(texto) { try { enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA
 // (alcance, AcertoFormContext, MapaFormContext, ElementosFormContext) ficam cobertas por esta desligada, porque o poder deixa de estar ativo.
 export function desligarHabilidadesBloqueadas(f, cenario, { tipo = 'eu', nome = '' } = {}) {
     const caminhos = [];
+    const antes = new Map(listaDe(f && f.poderes).filter(p => p && p.id !== undefined).map(p => [String(p.id), !!p.ativa]));
     listaDe(f && f.poderes).forEach((p) => {
         if (!p || !p.ativa || !ehHabilidadeDeRaca(p)) return;
         const b = poderBloqueado(cenario, f, p);
@@ -96,6 +98,14 @@ export function desligarHabilidadesBloqueadas(f, cenario, { tipo = 'eu', nome = 
         caminhos.push({ poderId: p.id, campo: 'ativa' });
         feedDNA(fichaTemRacaOculta(f) ? `🔒 ${nome || 'Personagem'} teve uma habilidade racial desligada` : `🔒 ${nome || 'Personagem'}: ${p.nome || 'Habilidade de Raça'} foi desligada`);
     });
+    // 🌳 O que exigia a Habilidade desligada também desliga (cascata de requisitos); entra nos caminhos para ser gravado.
+    if (caminhos.length > 0) {
+        if (tipo === 'outro') desligarSemRequisito(f);
+        listaDe(f && f.poderes).forEach((p) => {
+            if (!p || p.id === undefined || !antes.get(String(p.id)) || p.ativa) return;
+            if (!caminhos.some(c => String(c.poderId) === String(p.id))) caminhos.push({ poderId: p.id, campo: 'ativa' });
+        });
+    }
     return caminhos;
 }
 

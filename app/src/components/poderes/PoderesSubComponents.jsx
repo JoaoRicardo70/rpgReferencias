@@ -52,6 +52,8 @@ import { ResumoDominioRacial, DominioHabilidadeRaca, DnaDoPoder } from './RacaPo
 import { ehHabilidadeDeRaca, poderRacaIncompativel, SELO_RACA_INCOMPATIVEL, racasComAcessoTexto, contarRacasComAcesso } from '../../core/racas';
 import { contextoDoViewer, habilidadeRevelaRaca, poderBloqueadoVisivel, nomesRacasOcultas, habilidadeComRacaOcultaDoJogador, AVISO_RACA_OCULTA_MESTRE } from '../../core/racasVisibilidade';
 import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
+import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
+import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
@@ -388,7 +390,7 @@ export function PoderesFormEditor() {
         imagemUrl, setImagemUrl, uploadingImg, handleImageUpload,
         dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         dadosExtraPoder, setDadosExtraPoder, statusFatoresPoder, setStatusFatoresPoder, formulaDanoTexto, setFormulaDanoTexto, formulaDanoAviso, aplicarFormulaDano,
-        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso,
+        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder,
         poderArea, setPoderArea, armaVinculada, setArmaVinculada,
         maestriaPoder, setMaestriaPoder, fadigaPorUsoPoder, setFadigaPorUsoPoder,
         maestriaRequeridaPoder, setMaestriaRequeridaPoder,
@@ -490,6 +492,18 @@ export function PoderesFormEditor() {
                         <span className="grimorio-form-rotulo">Descrição</span>
                         <textarea className="grimorio-form-descricao" placeholder="Descrição / Efeito Narrativo..." value={descricaoPoder} onChange={e => setDescricaoPoder(e.target.value)} />
                     </label>
+                </div>
+            ))}
+
+            {/* ORIGEM E REQUISITOS: de onde nasce e o que precisa para usar (core/requisitosHabilidade.js) */}
+            {secao('origem', '🌳 Origem e Requisitos', (
+                <div className="grimorio-form-grade">
+                    <div className="grimorio-form-campo grimorio-form-span-tudo">
+                        {/* Só monta aberto (o estado fica no contexto): evita listar o livro inteiro em selects escondidos. */}
+                        {abertas.origem && setOrigemPoder && setRequisitosPoder
+                            ? <OrigemRequisitosCampos ficha={minhaFicha} chaveAtual={poderEditandoId !== null && poderEditandoId !== undefined && poderEditandoId !== '' ? `poder:${poderEditandoId}` : ''} origem={origemPoder} setOrigem={setOrigemPoder} requisitos={requisitosPoder} setRequisitos={setRequisitosPoder} />
+                            : null}
+                    </div>
                 </div>
             ))}
 
@@ -828,7 +842,7 @@ export function PoderesLista() {
         editarPoder, deletarPoder, overchargeAtivo, curMana, curAura, curChakra,
         energiaElemental, danoBruto, dispararAtaque,
         salvarFormaPoder, deletarFormaPoder, ativarFormaPoder,
-        renomearPastaForma, pastasAbertas, alternarPasta, definirPastasAbertas, mudarEstagioPoder, isMestre, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, definirRacasAcessoDoPoder
+        renomearPastaForma, pastasAbertas, alternarPasta, definirPastasAbertas, mudarEstagioPoder, isMestre, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, definirRacasAcessoDoPoder, liberarRequisitosPoder
     } = ctx;
     // 🙈 Quem olha: o Grimório exibido é sempre o do dono (jogador) ou o da Entidade mirada pelo Mestre; Modo Jogador = visão de jogador.
     const viewerRaca = contextoDoViewer({ souDono: true, isMestre: !!isMestre });
@@ -908,6 +922,9 @@ export function PoderesLista() {
                                     </h3>
                                     
                                     <EstagioControle poder={p} onMudar={mudarEstagioPoder} />
+
+                                    {/* 🌳 Origem, derivadas e requisitos (core/requisitosHabilidade.js) */}
+                                    <RequisitosNoCartao item={p} tipo="poder" ficha={minhaFicha} isMestre={!!isMestre} aoLiberar={liberarRequisitosPoder} />
 
                                     {/* 🔢 Contadores deste poder: nome, valor/máx e −/+ */}
                                     <ContadoresNoCartao poder={p} />

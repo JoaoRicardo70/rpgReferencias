@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 'react';
 import PoderesPanel from '../poderes/PoderesPanel';
+import ArvoreHabilidades from '../poderes/ArvoreHabilidades';
 import ElementosPanel from '../arsenal/ElementosPanel';
 import { FichaFormProvider } from '../ficha/FichaFormContext';
 import { FichaCondicoesEElementais } from '../ficha/FichaSubComponents';
@@ -241,6 +242,8 @@ export default function GrimorioPanel() {
             </nav>
 
             <div className="grimorio-pagina" id={idPainelPagina} role="tabpanel" aria-labelledby={idAba(pagina.id)}>
+                {/* 🌳 O que nasce de quê, nas duas páginas que têm Habilidades/Técnicas. */}
+                {(paginaAtual === 1 || paginaAtual === 2) && <ArvoreHabilidades ficha={minhaFicha} />}
                 {paginaAtual === 1 && <PoderesPanel />}
 
                 {/* O componente de Elementos já tem a sua própria navegação de "Capítulos". */}

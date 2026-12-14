@@ -12,6 +12,7 @@ import { aplicarEstadoComDuracao, removerEstadoComDuracao, limparDuracoes, sorte
 import { imuneAoEstado } from './efeitosCondicionais.js';
 import useStore from '../stores/useStore';
 import { ligarPoderNoRascunho, desligarPoderNoRascunho } from './custoPorTurno.js';
+import { caminhosDaCascata } from './requisitosHabilidade.js';
 import { registrarGastoDeEnergia } from './zenkaiMedicao.js';
 import { aplicarDanoNaVida } from './danoVida.js';
 import { fatorVidaCombate, paraBarra } from './vidaCombate.js';
@@ -274,6 +275,8 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 const p = (ficha.poderes || []).find(po => po && String(po.id) === String(a.poderId));
                 if (!desligarPoderNoRascunho(ficha, a.poderId)) break;
                 caminhosDoLigarDesligar(ficha, a.poderId).forEach(c => caminhos.add(c));
+                // 🌳 O que dependia deste Poder desligou junto (cascata): grava o "ligado" de tudo que tem requisito.
+                caminhosDaCascata(ficha).forEach(c => caminhos.add(c));
                 textos.push(`${nome} desligou ${p ? p.nome : 'o Poder'}`);
                 derivados.push({ tipo: 'poderDesligou', poderId: String(a.poderId) });
                 break;

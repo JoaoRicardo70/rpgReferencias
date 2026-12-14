@@ -15,8 +15,8 @@ import { normalizarDadosExtra, normalizarStatusFatores } from './danoDados';
 import { reutilizacaoFormVazio, reutilizacaoParaForm } from './reutilizacao';
 import { ESTAGIOS_PADRAO, normalizarEstagios, temEstagios, marcoParaRascunho } from './estagios';
 
-export const SECOES_FORM = ['basico', 'combate', 'efeitos', 'gatilhos', 'avancado'];
-export const SECOES_PADRAO = Object.freeze({ basico: true, combate: false, efeitos: false, gatilhos: false, avancado: false });
+export const SECOES_FORM = ['basico', 'origem', 'combate', 'efeitos', 'gatilhos', 'avancado'];
+export const SECOES_PADRAO = Object.freeze({ basico: true, origem: false, combate: false, efeitos: false, gatilhos: false, avancado: false });
 
 const estagiosVazio = () => ({ ...ESTAGIOS_PADRAO, nomes: '' });
 
@@ -41,6 +41,7 @@ export function rascunhoVazio() {
         gatilhos: [], gatilhosDescartados: [],
         contadoresRascunho: [],
         alcance: 1, area: 0, arma: '', empurrao: '', arremesso: null,
+        nasceDe: null, requisitos: [],
         maestria: 0, fadigaPorUso: 15, maestriaRequerida: 0,
         pasta: '',
         estagios: estagiosVazio(),
@@ -125,6 +126,8 @@ export function rascunhoDoPoder(p, contadoresDaFicha) {
     r.alcance = p.alcance || 1;
     r.empurrao = p.empurrao || '';
     r.arremesso = p.arremesso || null;
+    r.nasceDe = p.nasceDe && typeof p.nasceDe === 'object' ? clonar(p.nasceDe) : null;
+    r.requisitos = p.requisitos && typeof p.requisitos === 'object' ? clonar(Object.values(p.requisitos)) : [];
     r.area = p.area || 0;
     r.arma = p.armaVinculada || '';
     r.maestria = p.maestria || 0;
@@ -181,8 +184,14 @@ export function resumirSecoes(r) {
     if (num(c.maestriaRequerida) > 0) avancado.push(`exige ${num(c.maestriaRequerida)}%`);
     if (String(c.pasta).trim()) avancado.push(`pasta ${String(c.pasta).trim()}`);
 
+    const origem = [];
+    if (c.nasceDe && c.nasceDe.tipo) origem.push('nasce de outra');
+    const nReq = Array.isArray(c.requisitos) ? c.requisitos.length : 0;
+    if (nReq) origem.push(plural(nReq, 'requisito', 'requisitos'));
+
     return {
         basico: { resumo: basico, erro: '' },
+        origem: { resumo: origem.join(' · '), erro: '' },
         combate: { resumo: combate.join(' · '), erro: '' },
         efeitos: { resumo: efeitos.join(' · '), erro: pendente ? 'efeito digitado e não adicionado' : '' },
         gatilhos: { resumo: [c.contadoresRascunho.length ? plural(c.contadoresRascunho.length, 'contador', 'contadores') : '', c.gatilhos.length ? plural(c.gatilhos.length, 'gatilho', 'gatilhos') : ''].filter(Boolean).join(' · '), erro: c.gatilhosDescartados.length ? plural(c.gatilhosDescartados.length, 'gatilho inválido', 'gatilhos inválidos') : '' },

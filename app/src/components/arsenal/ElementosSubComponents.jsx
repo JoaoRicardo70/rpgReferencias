@@ -1,4 +1,7 @@
 import { getLimiteDadosTecnica, danoMaximoDosDados } from '../../core/limiteDados';
+import useStore from '../../stores/useStore';
+import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
+import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
@@ -233,7 +236,8 @@ export function ElementosFormMagia() {
         energiaCombustao, setEnergiaCombustao, allowedEnergies, alcanceQuad, setAlcanceQuad, 
         areaQuad, setAreaQuad, alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
         bonusTipo, setBonusTipo, bonusValor, setBonusValor, custoValor, setCustoValor, custoSugerido, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, dadosQtd, setDadosQtd,
-        dadosFaces, setDadosFaces, salvarNovoElem, cancelarEdicaoElem, formRef, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, elemSelecionado
+        dadosFaces, setDadosFaces, salvarNovoElem, cancelarEdicaoElem, formRef, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, elemSelecionado,
+        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, minhaFicha
     } = ctx;
     // 🎲 Limite de dados do nível do elemento (core/limiteDados.js).
     const limiteAtual = getLimiteDadosTecnica({ elemento: elemSelecionado, limiteDados });
@@ -322,6 +326,14 @@ export function ElementosFormMagia() {
             
             {limiteAtual ? (<p className="limite-dados-aviso" data-excedeu={dadosAtuais > limiteAtual ? 'sim' : 'nao'}>🎲 Dados: {dadosAtuais} de {limiteAtual} de dano máximo{dadosAtuais > limiteAtual ? ' — acima do limite, os dados excedentes serão cortados.' : '.'}</p>) : null}
 
+            {/* 🌳 Origem e Requisitos (core/requisitosHabilidade.js) */}
+            {setNasceDeElem && setRequisitosElem && (
+                <details className="origem-req-tecnica">
+                    <summary>🌳 Origem e Requisitos{(nasceDeElem || (requisitosElem || []).length) ? ' ●' : ''}</summary>
+                    <OrigemRequisitosCampos ficha={minhaFicha} chaveAtual={elemEditandoId !== null && elemEditandoId !== undefined ? `tecnica:${elemEditandoId}` : ''} origem={nasceDeElem} setOrigem={setNasceDeElem} requisitos={requisitosElem} setRequisitos={setRequisitosElem} />
+                </details>
+            )}
+
             <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                 <button onClick={salvarNovoElem} style={{ flex: 1, padding: '10px' }}>{elemEditandoId ? '✍️ Concluir Revisão' : '📜 Gravar no Grimório'}</button>
                 {elemEditandoId && <button onClick={cancelarEdicaoElem} style={{ padding: '10px', width: '100px', opacity: 0.8 }}>Cancelar</button>}
@@ -332,9 +344,10 @@ export function ElementosFormMagia() {
 
 export function ElementosMagiaCard({ magia }) {
     const ctx = useElementosForm();
+    const isMestreCartao = useStore(s => s.isMestre);
 
     if (!ctx) return null;
-    const { toggleEquiparElem, editarElem, deletarElem, profGlobal, getModificadorDoisDigitos, minhaFicha, elementosInatos } = ctx;
+    const { toggleEquiparElem, editarElem, deletarElem, profGlobal, getModificadorDoisDigitos, minhaFicha, elementosInatos, liberarRequisitosElem } = ctx;
 
     const elemText = magia.elemento || 'Neutro';
     const energiaAtiva = magia.energiaCombustao;
@@ -419,6 +432,8 @@ export function ElementosMagiaCard({ magia }) {
                         {emogis[elemText] || '\u2728'} {magia.nome || 'Magia'} <span style={{fontSize: '0.6em', opacity: 0.6, color: 'inherit'}}>(Alcance: {magia.alcanceQuad || 1}Q)</span>
                     </h3>
                     
+                    <RequisitosNoCartao item={magia} tipo="tecnica" ficha={minhaFicha} isMestre={!!isMestreCartao} aoLiberar={liberarRequisitosElem} />
+
                     {magia.descricao && (
                         <p style={{ fontSize: '0.9em', fontStyle: 'italic', margin: '8px 0', opacity: 0.8 }}>
                             "{magia.descricao}"

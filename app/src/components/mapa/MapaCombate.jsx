@@ -2,6 +2,7 @@ import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
 import { poderBloqueado } from '../../core/racas';
+import { avaliarRequisitos, textoFaltaRequisitos } from '../../core/requisitosHabilidade';
 import { poderBloqueadoParaDono } from '../../core/racasVisibilidade';
 import { useMapaForm, urlSeguraParaCss } from './MapaFormContext';
 import { calcularCA } from '../../core/engine';
@@ -1123,6 +1124,9 @@ export function useAlternarTecnica() {
             // 🔒 Habilidade de Raça bloqueada: avisa ANTES de gastar a Ação (mesmo aviso do togglePoder).
             const bloqRaca = poderBloqueado(cenarioRacas, minhaFicha, p);
             if (bloqRaca.bloqueado) { alert(`"${p.nome}" está bloqueada. ${poderBloqueadoParaDono(cenarioRacas, minhaFicha, p, useStore.getState().isMestre).motivo}`); return; }
+            // 🌳 Requisitos (Forma/Habilidade ligada, arma, Pacto): avisa ANTES de gastar a Ação.
+            const req = avaliarRequisitos(minhaFicha, p, cenarioRacas);
+            if (!req.ok) { alert(textoFaltaRequisitos(p, req)); return; }
             if (!gastarAcao(p)) return;
         }
         togglePoder(p.id);

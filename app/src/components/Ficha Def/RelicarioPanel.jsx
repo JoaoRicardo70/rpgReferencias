@@ -13,6 +13,7 @@ import { parseDadoDano } from '../../core/armaEspiritualDano';
 import { normalizarSuporte } from '../../core/suporte';
 import { descreverBuff } from '../../core/combos';
 import { temAcessoArmaEspiritual, podeVerArmaEspiritual, filtrarCapitulos, resolverAbaVisivel } from '../../core/acessoArmaEspiritual';
+import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 
 // ==========================================
 // 🎲 CONSTANTES DE RPG (ITENS E ARMAS)
@@ -159,6 +160,7 @@ export function RelicarioProvider({ children }) {
                 const oldM = capturarMaximosAtuais(f);
                 if (!f.inventario) f.inventario = [];
                 f.inventario = f.inventario.filter(x => x.id !== id);
+                desligarOQuePerdeuRequisito(f);
                 rescalarVitaisProporcional(f, oldM);
             });
             callSave();
@@ -172,6 +174,7 @@ export function RelicarioProvider({ children }) {
             if (!i) return;
             const oldM = capturarMaximosAtuais(f);
             i.equipado = !i.equipado;
+            desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
         callSave();
@@ -370,6 +373,7 @@ function PaginaAltar() {
         updateFicha(f => {
             if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual.equipada = !(f.armaEspiritual.equipada !== false);
+            desligarOQuePerdeuRequisito(f);
         });
         callSave();
     };

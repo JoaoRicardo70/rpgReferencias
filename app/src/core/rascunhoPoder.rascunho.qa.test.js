@@ -21,9 +21,9 @@ describe('rascunhoPoder — chaves', () => {
 });
 
 describe('rascunhoPoder — rascunhoVazio / constantes', () => {
-    it('SECOES_FORM tem as 5 seções e o padrão só abre Básico', () => {
-        expect(SECOES_FORM).toEqual(['basico', 'combate', 'efeitos', 'gatilhos', 'avancado']);
-        expect(SECOES_PADRAO).toEqual({ basico: true, combate: false, efeitos: false, gatilhos: false, avancado: false });
+    it('SECOES_FORM tem as 6 seções e o padrão só abre Básico', () => {
+        expect(SECOES_FORM).toEqual(['basico', 'origem', 'combate', 'efeitos', 'gatilhos', 'avancado']);
+        expect(SECOES_PADRAO).toEqual({ basico: true, origem: false, combate: false, efeitos: false, gatilhos: false, avancado: false });
         expect(Object.isFrozen(SECOES_PADRAO)).toBe(true);
     });
     it('cada chamada devolve objeto novo (sem compartilhar referências)', () => {

@@ -4517,3 +4517,33 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .retrato-moldura-classe-losango { width: 71%; height: 71%; background: #00ffcc; transform: rotate(45deg); border: 2px solid #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.8); }
 .retrato-moldura-classe-losango span { transform: rotate(-45deg); color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
 .mapa-3d-cartao.npc .retrato-moldura-letra { border-color: #ff4d4d; }
+
+/* ===== 🌳 Origem e Requisitos de Habilidades/Técnicas (core/requisitosHabilidade.js) ===== */
+.origem-req { display: flex; flex-direction: column; gap: 10px; }
+.origem-req-exige { display: flex; align-items: center; gap: 6px; font-size: 0.85em; }
+.origem-req-lista { display: flex; flex-direction: column; gap: 6px; }
+.origem-req-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border: 1px dashed currentColor; border-radius: 6px; font-size: 0.85em; opacity: 0.85; }
+.origem-req-item.ok { border-style: solid; }
+.origem-req-novo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.origem-req-novo select, .origem-req-novo input[type="text"] { flex: 1 1 180px; min-width: 0; }
+.origem-req-tipos { display: flex; flex-wrap: wrap; gap: 6px 12px; width: 100%; }
+.origem-req-tipo { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85em; }
+.origem-req-mesa { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dotted currentColor; }
+.origem-req-tecnica { margin-top: 15px; padding-top: 10px; border-top: 1px dotted currentColor; }
+.origem-req-tecnica > summary { cursor: pointer; font-weight: bold; margin-bottom: 10px; }
+.req-cartao { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.req-cartao-selo { padding: 2px 8px; font-size: 0.78em; border: 1px solid currentColor; border-radius: 10px; opacity: 0.85; }
+.req-cartao-selo--ok { color: var(--cor-sucesso); }
+.req-cartao-selo--falta { color: var(--cor-secundaria); opacity: 1; }
+.req-cartao-selo--liberado { color: var(--cor-destaque); }
+.arvore-habilidades { margin: 0 0 12px; }
+.arvore-raizes, .arvore-filhos { list-style: none; margin: 8px 0 0; padding: 0; }
+.arvore-filhos { margin-left: 14px; padding-left: 10px; border-left: 1px dashed currentColor; }
+.arvore-no { margin: 4px 0; }
+.arvore-no-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.arvore-no-nome { font-weight: bold; }
+.arvore-no-grupo { font-size: 0.75em; opacity: 0.6; }
+.arvore-no-status { font-size: 0.75em; }
+.arvore-no-status--ligado { color: var(--cor-sucesso); }
+.arvore-no-status--falta { color: var(--cor-secundaria); }
+.arvore-no-status--liberado { color: var(--cor-destaque); }

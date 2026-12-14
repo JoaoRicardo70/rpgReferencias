@@ -11,6 +11,8 @@ import { modificadorDezena } from '../../core/utils';
 import { getRawBase } from '../../core/attributes';
 import { custoSugeridoDaCategoria } from '../../core/elementos';
 import { aplicarConfigNaTecnica } from '../../core/opcoesGolpe';
+import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { avaliarRequisitos, textoFaltaRequisitos, normalizarOrigem, normalizarRequisitos, chaveTecnica, valorDaOrigem } from '../../core/requisitosHabilidade';
 
 // ============================================================================
 // 🔮 CONSTANTES MÁGICAS E REGRAS DO SISTEMA
@@ -149,6 +151,8 @@ export function ElementosFormProvider({ children }) {
 
     // "Editando qual magia" mora na store pra MINHA ficha; para outro personagem fica local.
     const elemEditandoIdGlobal = useStore(s => s.elemEditandoId);
+    const cenarioMesa = useStore(s => s.cenario); // 🌳 tipos de arma da mesa nos textos dos requisitos
+    const isMestreElem = useStore(s => s.isMestre);
     const setElemEditandoIdGlobal = useStore(s => s.setElemEditandoId);
     const [elemEditandoIdLocal, setElemEditandoIdLocal] = useState(null);
     const elemEditandoId = souEuMesmo ? elemEditandoIdGlobal : elemEditandoIdLocal;
@@ -183,6 +187,8 @@ export function ElementosFormProvider({ children }) {
     const [areaQuad, setAreaQuad] = useState(0);
     const [alvosAfetados, setAlvosAfetados] = useState('todos'); 
     const [duracaoZona, setDuracaoZona] = useState(0); 
+    const [nasceDeElem, setNasceDeElem] = useState(null); // 🌳 de onde nasce (core/requisitosHabilidade.js)
+    const [requisitosElem, setRequisitosElem] = useState([]); // 🌳 o que precisa para equipar/usar
 
     const formRef = useRef(null);
     const profGlobal = parseInt(minhaFicha?.proficienciaBase) || 2;
@@ -398,6 +404,7 @@ export function ElementosFormProvider({ children }) {
         setTipoMecanica('ataque'); setAlcanceQuad(1); setAreaQuad(0);
         setAlvosAfetados('todos'); setDuracaoZona(0);
         setCustoValorMax(0); setSemComoPoder(false); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
+        setNasceDeElem(null); setRequisitosElem([]);
     }, [setElemEditandoId, abaAtual]);
 
     const salvarNovoElem = useCallback(() => {
@@ -416,6 +423,12 @@ export function ElementosFormProvider({ children }) {
                 areaQuad: parseFloat(areaQuad) || 0, alvosAfetados, duracaoZona: parseInt(duracaoZona) || 0,
                 equipado: false
             };
+            // 🌳 Origem e Requisitos: nunca a si mesma.
+            const chavePropria = elemEditandoId !== null && elemEditandoId !== undefined ? chaveTecnica(elemEditandoId) : '';
+            const origemNorm = normalizarOrigem(nasceDeElem);
+            if (origemNorm && valorDaOrigem(origemNorm) !== chavePropria) novaMagia.nasceDe = origemNorm;
+            const reqsSalvos = normalizarRequisitos(requisitosElem).filter(r => !(r.tipo === 'ligado' && r.ref.tipo === 'tecnica' && chaveTecnica(r.ref.id) === chavePropria));
+            if (reqsSalvos.length) novaMagia.requisitos = reqsSalvos;
             if (elemEditandoId) {
                 const ix = ficha.ataquesElementais.findIndex(i => i.id === elemEditandoId);
                 if (ix !== -1) {
@@ -434,7 +447,10 @@ export function ElementosFormProvider({ children }) {
                     if (ficha.ataquesElementais[ix].genjutsu) novaMagia.genjutsu = ficha.ataquesElementais[ix].genjutsu;
                     // "Ao acertar" (core/aoAcertar.js) também é editado na lista (AoAcertarEditor): preserva.
                     if (ficha.ataquesElementais[ix].aoAcertar) novaMagia.aoAcertar = ficha.ataquesElementais[ix].aoAcertar;
+                    // A liberação do Mestre só vale enquanto houver requisitos.
+                    if (ficha.ataquesElementais[ix].requisitosLiberados && novaMagia.requisitos) novaMagia.requisitosLiberados = true;
                     ficha.ataquesElementais[ix] = novaMagia;
+                    desligarOQuePerdeuRequisito(ficha);
                 }
             } else {
                 novaMagia.id = Date.now();
@@ -443,7 +459,7 @@ export function ElementosFormProvider({ children }) {
         });
         cancelarEdicaoElem();
         salvarFichaSilencioso();
-    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
+    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
 
     const editarElem = useCallback((id) => {
         const p = (minhaFicha.ataquesElementais || []).find(i => i.id === id);
@@ -452,6 +468,7 @@ export function ElementosFormProvider({ children }) {
             updateFicha(f => {
                 const idx = f.ataquesElementais.findIndex(i => i.id === id);
                 if (idx !== -1) f.ataquesElementais[idx].equipado = false;
+                desligarOQuePerdeuRequisito(f);
             });
             salvarFichaSilencioso();
             alert(`O pergaminho de [${p.nome}] foi DESMEMORIZADO para edição.`);
@@ -472,18 +489,29 @@ export function ElementosFormProvider({ children }) {
         setEnergiaCombustao(p.energiaCombustao || 'mana'); setTipoMecanica(p.tipoMecanica || 'ataque'); 
         setSavingAttr(p.savingAttr || 'destreza'); setAlcanceQuad(p.alcanceQuad || 1); 
         setAreaQuad(p.areaQuad || 0); setAlvosAfetados(p.alvosAfetados || 'todos'); setDuracaoZona(p.duracaoZona || 0);
+        setNasceDeElem(p.nasceDe || null); setRequisitosElem(normalizarRequisitos(p.requisitos));
 
         if (formRef.current) formRef.current.scrollIntoView({ behavior: 'smooth' });
     }, [minhaFicha.ataquesElementais, setElemEditandoId, updateFicha, abasDinamicas, salvarFichaSilencioso]);
 
     const toggleEquiparElem = useCallback((id) => {
+        let faltou = '';
         updateFicha((ficha) => {
             if (!ficha.ataquesElementais) return;
             const itemIndex = ficha.ataquesElementais.findIndex(i => i.id === id);
-            if (itemIndex !== -1) ficha.ataquesElementais[itemIndex].equipado = !ficha.ataquesElementais[itemIndex].equipado;
+            if (itemIndex === -1) return;
+            const t = ficha.ataquesElementais[itemIndex];
+            // 🌳 Requisitos (core/requisitosHabilidade.js): sem eles, a Técnica não é equipada.
+            if (!t.equipado) {
+                const req = avaliarRequisitos(ficha, t, cenarioMesa);
+                if (!req.ok) { faltou = textoFaltaRequisitos(t, req); return; }
+            }
+            t.equipado = !t.equipado;
+            if (!t.equipado) desligarOQuePerdeuRequisito(ficha);
         });
+        if (faltou) { alert(faltou); return; }
         salvarFichaSilencioso();
-    }, [updateFicha, salvarFichaSilencioso]);
+    }, [updateFicha, salvarFichaSilencioso, cenarioMesa]);
 
     // ⚙️ Atalho do Mapa: energia da combustão e "conjurar como Poder" da técnica (core/opcoesGolpe.js), gravados nela.
     const ajustarConfigElem = useCallback((id, campos) => {
@@ -496,9 +524,21 @@ export function ElementosFormProvider({ children }) {
 
     const deletarElem = useCallback((id) => {
         if (!window.confirm('Rasgar esta página do Grimório para sempre?')) return;
-        updateFicha((ficha) => { ficha.ataquesElementais = (ficha.ataquesElementais || []).filter(i => i.id !== id); });
+        updateFicha((ficha) => { ficha.ataquesElementais = (ficha.ataquesElementais || []).filter(i => i.id !== id); desligarOQuePerdeuRequisito(ficha); });
         salvarFichaSilencioso();
     }, [updateFicha, salvarFichaSilencioso]);
+
+    // 🌳 O Mestre libera (ou volta a exigir) os requisitos de uma Técnica. Voltar a exigir desequipa o que ficou sem requisito.
+    const liberarRequisitosElem = useCallback((id, liberar) => {
+        if (!isMestreElem) return;
+        updateFicha((ficha) => {
+            const t = (ficha.ataquesElementais || []).find(i => i && String(i.id) === String(id));
+            if (!t) return;
+            if (liberar) t.requisitosLiberados = true;
+            else { delete t.requisitosLiberados; desligarOQuePerdeuRequisito(ficha); }
+        });
+        salvarFichaSilencioso();
+    }, [isMestreElem, updateFicha, salvarFichaSilencioso]);
 
     const conjurarMagia = useCallback((magia, energiaOverride = null) => {
         // Vendo o Grimório de outro personagem (livro do Mestre): não fala no feed em nome dele nem
@@ -553,13 +593,14 @@ export function ElementosFormProvider({ children }) {
         energiaCombustao, setEnergiaCombustao, tipoMecanica, setTipoMecanica,
         savingAttr, setSavingAttr, alcanceQuad, setAlcanceQuad, areaQuad, setAreaQuad,
         alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
+        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, liberarRequisitosElem,
         formRef, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem,
         deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha,
         elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, abasDinamicas, criarElementoCustomizado
     }), [
         abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
-        energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, profGlobal, getModificadorDoisDigitos, allowedEnergies,
+        energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, liberarRequisitosElem, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado
     ]);
 

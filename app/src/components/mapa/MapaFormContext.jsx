@@ -36,7 +36,7 @@ import { posicionarEfeitoPorClique } from '../../services/ilusoes';
 import { getPoderParaDisputa, getPoderDoAlvo, getPoderDeEntidade, calcularDisputaPoder, aplicarDisputaAoDano, descreverDisputa, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { aplicarRegeneracaoDeTurno, descansarCompleto, VITAIS_REGENERAVEIS, FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto, getTetoExibidoComFator } from '../../core/vitals';
 import { calcularGanhoFadigaDinamico } from '../../core/fadiga';
-import { aplicarCustosPorTurno, fotoDosPoderes, camposDePoderesAlterados } from '../../core/custoPorTurno';
+import { aplicarCustosPorTurno, fotoDosPoderes, camposDePoderesAlterados, camposDeTecnicasAlteradas } from '../../core/custoPorTurno';
 import { passarTurnoDasRecargas } from '../../core/recargaPoder';
 import { danoDeEstadosNoTurno, descreverDanoDeEstados } from '../../core/condicoes';
 import { passarTurnoDosEstados } from '../../core/duracaoEstados';
@@ -1151,7 +1151,7 @@ export function MapaFormProvider({ children }) {
                 const { estados: textoEstados, cura: textoCura, custos: textosCustos, gatilhos: gatilhosTurno, adaptacao: textoAdaptacao } = aplicarInicioDeTurno(rascunho, nextPlayer.nome, contextoAdaptacao);
                 // Poderes: só os campos tocados, com o índice achado pelo id na ficha mais fresca (nunca o array inteiro).
                 const frescos = useStore.getState().personagens?.[nextPlayer.nome]?.poderes || fichaAlvo.poderes;
-                salvarCamposPersonagem(nextPlayer.nome, { ...camposDeInicioDeTurno(rascunho, camposDePoderesAlterados(fotoAntes, fotoDosPoderes(rascunho), frescos), JSON.stringify(rascunho.escudos) !== JSON.stringify(fichaAlvo.escudos)), ...camposDeGatilhosAlterados(fichaAlvo, rascunho), ...camposParaGravar(rascunho, gatilhosTurno.caminhos) });
+                salvarCamposPersonagem(nextPlayer.nome, { ...camposDeInicioDeTurno(rascunho, camposDePoderesAlterados(fotoAntes, fotoDosPoderes(rascunho), frescos), JSON.stringify(rascunho.escudos) !== JSON.stringify(fichaAlvo.escudos)), ...camposDeGatilhosAlterados(fichaAlvo, rascunho), ...camposParaGravar(rascunho, gatilhosTurno.caminhos), ...camposDeTecnicasAlteradas(fichaAlvo.ataquesElementais, rascunho.ataquesElementais, useStore.getState().personagens?.[nextPlayer.nome]?.ataquesElementais || fichaAlvo.ataquesElementais) });
                 if (textoAdaptacao) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🧬 ${nextPlayer.nome}: ${textoAdaptacao}` });
                 if (gatilhosTurno.textos.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${nextPlayer.nome}: ${gatilhosTurno.textos.join(' · ')}` });
                 textosCustos.forEach(t => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔋 ${t}` }));

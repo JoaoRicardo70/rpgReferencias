@@ -4,7 +4,9 @@ import TiposDanoEditor from '../shared/TiposDanoEditor';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import SuporteEditor from '../shared/SuporteEditor';
 import ToggleEfeitosAtivos from './ToggleEfeitosAtivos';
-import { useArsenalForm, ARMA_TIPOS, RARIDADES, BONUS_OPTIONS } from './ArsenalFormContext';
+import { useArsenalForm, RARIDADES, BONUS_OPTIONS } from './ArsenalFormContext';
+import useStore from '../../stores/useStore';
+import { tiposArmaDaMesa } from '../../core/requisitosHabilidade';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import FormasEditor from '../shared/FormasEditor';
 import { afetaPoderCalculado, normalizarAcaoEquipar, ACOES_EQUIPAR_ITEM } from '../../core/acaoPoder';
@@ -52,16 +54,19 @@ export function ArsenalTipoSelect() {
 
 export function ArsenalArmaSelect() {
     const ctx = useArsenalForm();
+    // Lista fixa + tipos que o Mestre criou na mesa (core/requisitosHabilidade.js); um valor antigo fora da lista continua aparecendo.
+    const cenario = useStore(s => s.cenario);
     if (!ctx) return FALLBACK;
     const { tipoItem, armaTipo, setArmaTipo } = ctx;
 
     if (tipoItem !== 'arma') return null;
+    const tipos = tiposArmaDaMesa(cenario, armaTipo);
 
     return (
         <div>
             <label style={{ color: 'var(--txt-suave)', fontSize: '0.85em' }}>Arma</label>
             <select className="input-neon" value={armaTipo} onChange={e => setArmaTipo(e.target.value)}>
-                {ARMA_TIPOS.map(a => <option key={a} value={a}>{a.charAt(0).toUpperCase() + a.slice(1)}</option>)}
+                {tipos.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
             </select>
         </div>
     );

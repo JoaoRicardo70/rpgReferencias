@@ -16,6 +16,7 @@ import { getRegeneracaoManualPct, limitarRegeneracaoPct } from '../../core/regen
 import { escalarEfeitosPorEstagio } from '../../core/estagios.js';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem.js';
 import { salvarFichaSilencioso, salvarFirebaseImediato, uploadImagem } from '../../services/firebase-sync.js';
+import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 
 export const STATS = ['forca', 'destreza', 'inteligencia', 'sabedoria', 'energiaEsp', 'carisma', 'stamina', 'constituicao'];
 export const ENERGIAS = ['mana', 'aura', 'chakra', 'corpo', 'pontosVitais', 'pontosMortais'];
@@ -511,6 +512,7 @@ export function FichaFormProvider({ children }) {
             if (!f.seresSelados) return;
             const oldM = capturarMaximosAtuais(f);
             f.seresSelados = f.seresSelados.filter(x => x.id !== id);
+            desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
         salvarFichaSilencioso();
@@ -523,6 +525,7 @@ export function FichaFormProvider({ children }) {
             if (!s) return;
             const oldM = capturarMaximosAtuais(f);
             s.ativo = !s.ativo;
+            if (!s.ativo) desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
         salvarFichaSilencioso();
