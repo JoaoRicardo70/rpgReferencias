@@ -7,6 +7,7 @@ import { contextoDoViewer, racaPrincipalVisivel } from '../../core/racasVisibili
 import { limparVisibilidadeOrfa } from '../../services/composicaoRacial';
 import { getRacas, racaIdAposEdicaoDeTexto, composicaoComPrincipal } from '../../core/racas';
 import { mesclarOverridesCompendio } from '../../core/compendioOverrides';
+import { CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, classeDaFicha } from '../../core/classesFicha';
 import { recorteDaFotoPelaMoldura } from '../../core/avatar';
 import { useImagemQueCarrega } from '../../hooks/useImagemQueCarrega';
 import useMolduraTemJanela from '../../hooks/useMolduraTemJanela';
@@ -187,8 +188,6 @@ function getTemaScouter(supressao, limite = 1) {
     return { cor: '#ff003c', glow: '#880000', nome: 'Anulação no Limite', pulse: '8s' };
 }
 
-const CLASSES_REGULARES_BASE = [ { id: 'saber', nome: 'Saber', icone: '⚔️', cor: '#0088ff' }, { id: 'archer', nome: 'Archer', icone: '🏹', cor: '#ff003c' }, { id: 'lancer', nome: 'Lancer', icone: '🗡️', cor: '#00ffcc' }, { id: 'rider', nome: 'Rider', icone: '🏇', cor: '#ff8800' }, { id: 'caster', nome: 'Caster', icone: '🧙‍♂️', cor: '#cc00ff' }, { id: 'assassin', nome: 'Assassin', icone: '🔪', cor: '#444444' }, { id: 'berserker', nome: 'Berserker', icone: '狂', cor: '#ff0000' } ];
-const CLASSES_EXTRA_BASE = [ { id: 'shielder', nome: 'Shielder', icone: '🛡️', cor: '#00ffff' }, { id: 'ruler', nome: 'Ruler', icone: '⚖️', cor: '#ffcc00' }, { id: 'avenger', nome: 'Avenger', icone: '⛓️', cor: '#880000' }, { id: 'alterego', nome: 'Alter Ego', icone: '🎭', cor: '#ff00ff' }, { id: 'foreigner', nome: 'Foreigner', icone: '🐙', cor: '#00ff88' }, { id: 'mooncancer', nome: 'Moon Cancer', icone: '🌕', cor: '#8888aa' }, { id: 'pretender', nome: 'Pretender', icone: '🤥', cor: '#ffaa00' }, { id: 'beast', nome: 'Beast', icone: '👹', cor: '#4a0000' }, { id: 'savior', nome: 'Savior', icone: '☀️', cor: '#ffffff' }, { id: 'desconhecido', nome: '?', icone: '👤', cor: '#666666' } ];
 
 // 🔥 Opções canônicas de Classe Mística pro <select> — precisam bater exatamente com os ids usados
 // em core/classIcons.js e no cálculo de bônus (core/attributes.js), senão o ícone no Mapa e o
@@ -198,18 +197,6 @@ const CLASSE_SELECT_OPTIONS = [
     ...CLASSES_REGULARES_BASE, ...CLASSES_EXTRA_BASE.filter(c => c.id !== 'desconhecido')
 ];
 
-function getClasseInfo(ficha, classesGlobais) {
-    const nomeClasse = ficha?.bio?.classe;
-    if (!nomeClasse) return null;
-    const normalizar = (txt) => String(txt).replace(/[^a-z0-9]/gi, '').toLowerCase();
-    const nomeStr = normalizar(nomeClasse);
-    const todasClasses = [...CLASSES_REGULARES_BASE, ...CLASSES_EXTRA_BASE];
-    // As substituições do Compêndio valem pra mesa toda (o ícone que o Mestre subiu aparece na ficha de todos); as da própria ficha vencem.
-    const overrides = { ...(classesGlobais || {}), ...(ficha?.compendioOverrides?.classes || {}) };
-    const overrideMatch = Object.values(overrides).find(c => !c.deletado && c.nome && normalizar(c.nome) === nomeStr);
-    if (overrideMatch) return overrideMatch;
-    return todasClasses.find(c => normalizar(c.nome) === nomeStr) || null;
-}
 
 const NIVEIS_DOMINIO = {
     1: { nome: "Básico", cor: "#44ff44", desc: "+10% Dano Mágico" },
@@ -1125,7 +1112,7 @@ export default function MarcadosPanel() {
     // 🛡️ Moldura/ícone da classe: ícones do Compêndio de toda a mesa + imagem de reserva (link quebrado cai pro símbolo padrão, nunca fica vazio).
     const personagensDaMesa = useStore(s => s.personagens);
     const classesGlobais = useMemo(() => mesclarOverridesCompendio(personagensDaMesa, minhaFicha).classes, [personagensDaMesa, minhaFicha]);
-    const classeInfo = getClasseInfo(minhaFicha, classesGlobais);
+    const classeInfo = classeDaFicha(minhaFicha, classesGlobais);
     const candidatasIconeClasse = [localIconeClasse, classeInfo?.iconeUrl].filter(u => typeof u === 'string' && u.trim() !== '');
     const iconeFinal = useImagemQueCarrega(candidatasIconeClasse);
     // A foto só é recortada pela janela da moldura se a moldura TEM janela transparente (moldura opaca/JPG esconderia a foto inteira).

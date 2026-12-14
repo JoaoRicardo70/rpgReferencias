@@ -5,7 +5,11 @@ import FeedCombate from '../feed/FeedCombate';
 import useStore from '../../stores/useStore';
 import { formatarPoderCosmico } from '../../core/utils';
 import useMinhaVidaFalsa from '../shared/useVidaFalsa';
+import RetratoComMoldura from '../shared/RetratoComMoldura';
 import { retratosDaIniciativa, posicaoNaCena, vitaisDoCartao, defesasDoCartao, nivelDeLuta, formasAtivas, fichaComVidaFalsa, porcentagem, etiquetasDoPersonagem, movimentoDoPainel } from '../../core/hud3D';
+
+// O retrato do cartão tem 112px de largura; o da Ficha Definitiva, 320px (o ícone da classe acompanha a proporção).
+const ESCALA_RETRATO_CARTAO = 112 / 320;
 
 // 🎮 HUD 3D, resto do mockup (só na tela cheia do 3D: MapaPalco3D.jsx): faixa de iniciativa no topo, feed recolhível
 // (jogador; o Mestre o tem como esfera), cartão do personagem embaixo à esquerda e painel de Movimento embaixo à direita.
@@ -154,7 +158,7 @@ export function CartaoPersonagem3D() {
     const etiquetas = etiquetasDoPersonagem({ ficha, nome, pos, tokensOcultos: ctx.cenario?.tokensOcultos, zonas: ctx.cenario?.zonas, cenaId: ctx.cenaRenderId, escala, verOculto: !!ctx.isMestre || !ehNpc });
     return (
         <section className={`mapa-3d-cartao${ehNpc ? ' npc' : ''}`} aria-label={ehNpc ? `Atuando como ${nome}` : `Personagem ${nome}`}>
-            <Rosto className="mapa-3d-cartao-rosto" img={info.img} letra={String(nome).charAt(0)} />
+            <RetratoComMoldura className="mapa-3d-cartao-rosto" ficha={ficha} img={info.img || (ficha.avatar && ficha.avatar.base) || ''} letra={String(nome).charAt(0)} escala={ESCALA_RETRATO_CARTAO} />
             <div className="mapa-3d-cartao-info">
                 {ehNpc && <span className="mapa-3d-cartao-atuando">Atuando como</span>}
                 <strong className="mapa-3d-cartao-nome">{nome}</strong>

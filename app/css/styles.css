@@ -4381,7 +4381,7 @@ body.tela-cheia-3d-ativa { overflow: hidden; }
 /* 🎮 HUD 3D (etapa c): barra de ações do jogador, no estilo BG3, embaixo da tela cheia (components/mapa/MapaHotbar3D.jsx).
    Centralizada e estreita o bastante para não cobrir os botões fixos da Sexta-Feira e do chat no canto direito. */
 /* Entre o cartão do personagem (esquerda) e o canto dos botões fixos da Sexta-Feira e do chat (direita). */
-.mapa-3d-hud-baixo { position: absolute; left: 364px; right: 220px; bottom: 12px; z-index: 3; pointer-events: none; }
+.mapa-3d-hud-baixo { position: absolute; left: 444px; right: 220px; bottom: 12px; z-index: 3; pointer-events: none; }
 .mapa-3d-hud-baixo .mapa-3d-hotbar { max-width: 900px; margin: 0 auto; }
 .mapa-3d-hotbar { pointer-events: auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: #e6f1ff; }
 .mapa-3d-hotbar-cartao { align-self: center; width: min(340px, 100%); display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border: 1px solid #ffcc00; border-radius: 10px; background: rgba(6, 10, 20, 0.95); font-size: 0.85em; line-height: 1.4; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
@@ -4448,13 +4448,12 @@ body.tela-cheia-3d-ativa { overflow: hidden; }
 .mapa-3d-iniciativa-passar { flex: none; min-height: 38px; padding: 6px 12px; border: 0; border-radius: 6px; background: #39ff14; color: #06080f; font-weight: bold; cursor: pointer; }
 .mapa-3d-iniciativa-passar.mestre { background: #ff00aa; }
 .mapa-3d-iniciativa-passar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.mapa-3d-cartao { position: absolute; left: 8px; bottom: 12px; z-index: 3; width: 340px; display: flex; gap: 10px; padding: 10px; border: 1px solid rgba(0, 255, 204, 0.35); border-radius: 12px; background: rgba(6, 10, 20, 0.88); color: #e6f1ff; }
+.mapa-3d-cartao { position: absolute; left: 8px; bottom: 12px; z-index: 3; width: 420px; display: flex; gap: 14px; padding: 12px 12px 12px 14px; border: 1px solid rgba(0, 255, 204, 0.35); border-radius: 12px; background: rgba(6, 10, 20, 0.88); color: #e6f1ff; }
 .mapa-3d-cartao.npc { border-color: rgba(255, 77, 77, 0.45); }
-.mapa-3d-cartao-rosto { flex: none; width: 72px; height: 96px; border-radius: 10px; border: 2px solid #00ffcc; background: rgba(19, 48, 58, 0.9) center top / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 1.6em; font-weight: bold; color: #fff; }
-.mapa-3d-cartao.npc .mapa-3d-cartao-rosto { border-color: #ff4d4d; }
+.mapa-3d-cartao-rosto { flex: none; align-self: center; width: 112px; height: 168px; margin-bottom: 12px; }
 .mapa-3d-cartao-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .mapa-3d-cartao-atuando { color: #ffcc00; font-size: 0.7em; }
-.mapa-3d-cartao-nome { font-size: 1.1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapa-3d-cartao-nome { font-size: 1.25em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapa-3d-cartao-forma { color: #00ffcc; font-size: 0.75em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapa-3d-cartao-vital { display: flex; flex-direction: column; gap: 2px; }
 .mapa-3d-cartao-barra { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
@@ -4492,9 +4491,9 @@ body.tela-cheia-3d-ativa { overflow: hidden; }
     .mapa-3d-avisos { top: 176px; }
 }
 @media (max-width: 1100px) {
-    .mapa-3d-cartao { width: 280px; }
-    .mapa-3d-cartao-rosto { width: 56px; height: 74px; }
-    .mapa-3d-hud-baixo { left: 300px; }
+    .mapa-3d-cartao { width: 330px; }
+    .mapa-3d-cartao-rosto { width: 84px; height: 126px; }
+    .mapa-3d-hud-baixo { left: 352px; }
 }
 /* Celular: a barra de ações ocupa a largura toda; o cartão e o Movimento saem (a ficha tem tudo). */
 @media (max-width: 860px) {
@@ -4503,3 +4502,18 @@ body.tela-cheia-3d-ativa { overflow: hidden; }
 /* Painel de esfera aberto (vai até embaixo): o Movimento sai da frente. Barra de agarrão/ilusão no canto: o cartão sobe. */
 .mapa-3d-tela-cheia:has(.mapa-3d-esfera-painel) .mapa-3d-movimento { display: none; }
 body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-cartao { bottom: 130px; }
+
+/* 🖼️ Retrato com a moldura e o ícone de classe da ficha (components/shared/RetratoComMoldura.jsx), como na Ficha
+   Definitiva: a moldura passa 3% para fora da foto e o ícone fica centralizado embaixo. */
+.retrato-moldura { position: relative; isolation: isolate; border-radius: 8px; background: rgba(19, 48, 58, 0.9); }
+.retrato-moldura-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: 8px; z-index: 1; }
+.retrato-moldura-letra { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border: 2px solid #00ffcc; border-radius: 8px; color: #fff; font-size: 2em; font-weight: bold; z-index: 1; }
+.retrato-moldura-arte { position: absolute; top: -3.5%; left: -3%; width: 106%; height: 107%; z-index: 2; pointer-events: none; isolation: isolate; }
+.retrato-moldura-arte img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; filter: contrast(1.2) saturate(1.2); }
+.retrato-moldura-tinta { position: absolute; inset: 0; pointer-events: none; }
+.retrato-moldura-classe { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.retrato-moldura-classe-img { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8)); isolation: isolate; }
+.retrato-moldura-classe-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.retrato-moldura-classe-losango { width: 71%; height: 71%; background: #00ffcc; transform: rotate(45deg); border: 2px solid #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.8); }
+.retrato-moldura-classe-losango span { transform: rotate(-45deg); color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+.mapa-3d-cartao.npc .retrato-moldura-letra { border-color: #ff4d4d; }

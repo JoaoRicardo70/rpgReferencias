@@ -112,3 +112,28 @@ export function imagensDaFicha(ficha) {
     if (ficha.avatar && temTexto(ficha.avatar.base)) candidatas.push(ficha.avatar.base);
     return candidatas.filter((img, i) => candidatas.indexOf(img) === i);
 }
+
+const MODOS_MOLDURA = ['normal', 'screen', 'multiply', 'overlay', 'lighten', 'darken', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+
+// 🖼️ Como o retrato da ficha é enfeitado (aba Ficha Definitiva > Estética): moldura, modo de mistura, tinta e opacidades,
+// ícone de classe próprio e o tamanho/altura do ícone. Os MESMOS padrões da Ficha Definitiva (Marcados.jsx).
+export function esteticaDoRetrato(ficha) {
+    const e = (ficha && ficha.estetica) || {};
+    const num = (v, padrao) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : padrao);
+    return {
+        moldura: temTexto(e.molduraAvatar) ? String(e.molduraAvatar) : '',
+        // Só os modos de mistura de verdade (os do seletor da Ficha Definitiva e afins); outro valor vira o padrão.
+        modo: MODOS_MOLDURA.includes(String(e.modoMoldura)) ? String(e.modoMoldura) : 'screen',
+        cor: temTexto(e.corMoldura) ? String(e.corMoldura) : '#ffffff',
+        fotoNaMoldura: e.fotoNaMoldura !== false,
+        opColor: num(e.molduraOpColor, 1),
+        opMultiply: num(e.molduraOpMultiply, 0.85),
+        opOverlay: num(e.molduraOpOverlay, 0.6),
+        iconeClasse: temTexto(e.iconeClasse) ? String(e.iconeClasse) : '',
+        iconeTamanho: num(e.iconeTamanho, 70),
+        iconeOffsetY: num(e.iconeOffsetY, -45),
+    };
+}
+
+// url("...") seguro para CSS (máscara/fundo): tira aspas, barras invertidas e quebras de linha.
+export const urlParaMascara = (url) => `url("${String(url || '').replace(/["\\\n\r]/g, '')}")`;

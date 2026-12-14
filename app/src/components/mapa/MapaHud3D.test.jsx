@@ -488,13 +488,14 @@ describe('CartaoPersonagem3D', () => {
     it('rosto: imagem ou inicial', () => {
         comFicha();
         const { unmount } = render(<CartaoPersonagem3D />);
-        expect(document.querySelector('.mapa-3d-cartao-rosto').textContent).toBe('A');
+        expect(document.querySelector('.mapa-3d-cartao-rosto .retrato-moldura-letra').textContent).toBe('A');
+        expect(document.querySelector('.mapa-3d-cartao-rosto img.retrato-moldura-foto')).toBeNull();
         unmount();
         comFicha({}, { getAvatarInfo: () => ({ img: 'http://x/a.png' }) });
         render(<CartaoPersonagem3D />);
         const r = document.querySelector('.mapa-3d-cartao-rosto');
-        expect(r.style.backgroundImage).toContain('http://x/a.png');
-        expect(r.textContent).toBe('');
+        expect(r.querySelector('img.retrato-moldura-foto').getAttribute('src')).toBe('http://x/a.png');
+        expect(r.querySelector('.retrato-moldura-letra')).toBeNull();
     });
     it('etiquetas: Voando e estados com stacks', () => {
         comFicha({ posicoes: { c1: { x: 0, y: 0, z: 6 } }, condicoes: [{ id: 'queimado', stacks: 2 }] });
