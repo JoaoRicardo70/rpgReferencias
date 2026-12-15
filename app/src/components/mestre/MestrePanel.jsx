@@ -15,6 +15,7 @@ import IlusoesPainel from './IlusoesPainel';
 import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
+import PrestigioLotePainel from './PrestigioLotePainel';
 import SubAbasMestre, { SecaoMestreAncora } from './SubAbasMestre';
 import { MestreNotificacoesPedidos } from './MestrePedidosSexta';
 
@@ -54,6 +55,8 @@ function MestreConteudoSeguro() {
                 <SecaoMestreAncora id="jogadores" className="mestre-secao-ancora--visor"><MestreVisorJogadores /></SecaoMestreAncora>
                 <div className="mestre-entidades-lateral">
                     <MestreVozSistema />
+                    {/* 🎖️ Dar Pontos de Prestígio a vários personagens de uma vez */}
+                    <SecaoMestreAncora id="prestigio"><PrestigioLotePainel /></SecaoMestreAncora>
                 </div>
             </div>
         ),

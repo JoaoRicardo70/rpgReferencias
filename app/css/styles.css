@@ -4564,3 +4564,20 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .uso-direto .btn-neon[aria-disabled="true"] { opacity: 0.55; }
 .uso-direto-editor { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(0, 255, 204, 0.35); border-radius: 8px; }
 .uso-direto-selos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* 🎖️ Pontos de Prestígio em lote (Painel do Mestre > Entidades) */
+.prestigio-lote { padding: 14px; margin: 12px 0; }
+.prestigio-lote summary { cursor: pointer; font-weight: bold; color: #ffcc00; }
+.prestigio-lote-nota { font-size: 0.8em; color: #aaa; margin: 6px 0; }
+.prestigio-lote-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 10px 0; }
+.prestigio-lote-topo .btn-neon { width: auto; margin: 0; padding: 6px 12px; }
+.prestigio-lote-campo { display: flex; flex-direction: column; gap: 3px; font-size: 0.8em; color: #aaa; }
+.prestigio-lote-campo .input-neon { margin: 0; padding: 5px 6px; width: 110px; }
+.prestigio-lote-opcoes { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0 10px; }
+.prestigio-lote .btn-neon.prestigio-lote-mini { width: auto; margin: 0; padding: 3px 9px; font-size: 0.85em; }
+.prestigio-lote-marca { display: flex; gap: 6px; align-items: center; font-size: 0.85em; color: #00ffcc; cursor: pointer; }
+.prestigio-lote-lista { display: flex; flex-direction: column; gap: 5px; max-height: 340px; overflow-y: auto; }
+.prestigio-lote-linha { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.4); border-left: 3px solid #555; cursor: pointer; }
+.prestigio-lote-linha.marcada { border-left-color: #ffcc00; background: rgba(255, 204, 0, 0.08); }
+.prestigio-lote-nome { font-weight: bold; color: #fff; overflow-wrap: anywhere; }
+.prestigio-lote-pontos { font-size: 0.8em; color: #ffcc00; white-space: nowrap; }

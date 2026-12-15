@@ -19,6 +19,7 @@ export const SECOES_MESTRE = [
     { id: 'racas', dom: 'mestre-sec-racas', rotulo: '🧬 Raças', sub: 'racas' },
     { id: 'biblioteca', dom: 'mestre-sec-biblioteca', rotulo: '📚 Biblioteca de Habilidades de Raça', sub: 'racas' },
     { id: 'jogadores', dom: 'mestre-sec-jogadores', rotulo: '👥 Jogadores', sub: 'entidades' },
+    { id: 'prestigio', dom: 'mestre-sec-prestigio', rotulo: '🎖️ Pontos de Prestígio', sub: 'entidades' },
     { id: 'forja', dom: 'mestre-sec-forja', rotulo: '💀 Forja de Entidades', sub: 'forja' },
 ];
 

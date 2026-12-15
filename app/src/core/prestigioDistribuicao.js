@@ -106,3 +106,17 @@ export function aplicarAscensao(ficha, prestigiosPorCategoria) {
     if (ficha.overridePrestigio) ficha.overridePrestigio = null;
     return true;
 }
+
+// 🎖️ Concessão em lote pelo Painel do Mestre: soma (ou tira, com `delta` negativo) Pontos de Prestígio
+// disponíveis. Piso 0; valores quebrados viram inteiros. Usado também dentro da transação do Firebase.
+export function somarPontosPrestigio(atual, delta) {
+    const d = Math.trunc(num(delta));
+    return Math.max(0, Math.floor(Math.max(0, num(atual))) + d);
+}
+
+// Quantidade digitada pelo Mestre -> inteiro positivo (0 = inválido).
+export const MAX_PRESTIGIO_LOTE = 100000;
+export function lerQuantidadePrestigio(texto) {
+    const n = Math.floor(num(String(texto ?? '').replace(',', '.')));
+    return n > 0 ? Math.min(n, MAX_PRESTIGIO_LOTE) : 0;
+}
