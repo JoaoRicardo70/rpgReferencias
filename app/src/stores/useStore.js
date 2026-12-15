@@ -441,6 +441,8 @@ const useStore = create(
         carregarDadosFicha: (dados, dono) => set((state) => {
             if (!dados) return;
             const donoDaCarga = dono || state.meuNome;
+            // Ficha de OUTRO personagem por cima da que está em memória (sem passar pelo setMeuNome, que limparia tudo).
+            const outroDono = !!donoDaCarga && !!state.fichaDono && donoDaCarga !== state.fichaDono;
             if (donoDaCarga) state.fichaDono = donoDaCarga; // a ficha em memória passa a ser DESTE nome (ver setMeuNome)
             const chaves = Object.keys(fichaPadrao);
             
@@ -457,7 +459,10 @@ const useStore = create(
             }
             if (dados.divisores) state.minhaFicha.divisores = Object.assign({}, fichaPadrao.divisores, dados.divisores);
             if (dados.statusPoolAlocado) state.minhaFicha.statusPoolAlocado = Object.assign({}, fichaPadrao.statusPoolAlocado, dados.statusPoolAlocado);
+            // Sem `combate`: do mesmo personagem, fica o que está em memória (carga parcial não zera); de OUTRO personagem, volta ao
+            // padrão (nunca herda usos gastos, recargas e contadores de quem estava carregado antes).
             if (dados.combate) state.minhaFicha.combate = Object.assign({}, fichaPadrao.combate, dados.combate);
+            else if (outroDono) state.minhaFicha.combate = deepClone(fichaPadrao.combate);
             if (dados.ataqueConfig) state.minhaFicha.ataqueConfig = Object.assign({}, fichaPadrao.ataqueConfig, dados.ataqueConfig);
             if (dados.avatar) state.minhaFicha.avatar = Object.assign({}, fichaPadrao.avatar, dados.avatar);
             else state.minhaFicha.avatar = { base: "" };

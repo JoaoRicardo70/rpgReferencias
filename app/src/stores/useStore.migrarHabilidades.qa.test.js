@@ -72,4 +72,13 @@ describe('carregarDadosFicha: migra as Habilidades de dentro dos Poderes', () =>
         expect(outro.poderes.map(p => p.id)).toEqual([1]);
         expect(outro.combate.usosPoderes).toBeUndefined();
     });
+    it('ficha carregada sem combate volta ao combate padrao (nao herda usos nem recargas da anterior)', () => {
+        const primeira = carregar(dadosLegado());
+        expect(primeira.combate.usosPoderes).toBeTruthy();
+        const outro = carregar({ poderes: [{ id: 1, nome: 'A' }] }, 'Aliado');
+        expect(outro.combate.usosPoderes).toBeUndefined();
+        expect(outro.combate.recargasHab).toBeUndefined();
+        expect(outro.combate.fadigaPorTurno).toBe(5);
+        expect(outro.combate.leis).toEqual([]);
+    });
 });
