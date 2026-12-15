@@ -182,8 +182,9 @@ export function prepararHabilidadeImportada(bruto) {
 export const temDadoDeUso = (h) => !!h && ['usosMax', 'recargaTurnos', 'custo', 'dados', 'dano', 'estados', 'suporte', 'genjutsu', 'efeitoMesa'].some(k => !!h[k]);
 
 // Itens da IA -> prévia [{ chave, habilidade, avisos, repetida, marcado }] (repetida = o Poder já tem uma com esse nome).
-export function prepararPreviaHabilidades(itens, poder) {
-    const vistos = new Set(listarHabilidades(poder).map(h => minusculo(h.nome)));
+// `existentes`: as Habilidades que já nascem deste Poder (itens da lista); sem ela, as de dentro do Poder (formato antigo).
+export function prepararPreviaHabilidades(itens, poder, existentes = listarHabilidades(poder)) {
+    const vistos = new Set((existentes || []).map(h => minusculo(h.nome)));
     return comoLista(itens).reduce((lista, bruto) => {
         const { habilidade, avisos } = prepararHabilidadeImportada(bruto);
         if (!habilidade) return lista;
@@ -196,7 +197,7 @@ export function prepararPreviaHabilidades(itens, poder) {
 }
 
 // Quantas ainda cabem no Poder.
-export const vagasDeHabilidade = (poder) => Math.max(0, LIMITE_HABILIDADES - listarHabilidades(poder).length);
+export const vagasDeHabilidade = (poder, existentes = listarHabilidades(poder)) => Math.max(0, LIMITE_HABILIDADES - (existentes || []).length);
 
 // Selos para a prévia (sem ficha: os usos aparecem cheios).
 export const selosDaPrevia = (habilidade) => descreverLimites({}, { id: 'previa' }, habilidade);

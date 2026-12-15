@@ -5,6 +5,7 @@ import { normalizarProficienciaPorEnergia } from '../core/proficienciaEnergia.js
 import { temAcessoArmaEspiritual } from '../core/acessoArmaEspiritual.js';
 import { migrarEsteticaGrimorio } from '../core/grimorioEstetica.js';
 import { migrarHabilidadesDeRaca } from '../core/racas.js';
+import { migrarHabilidadesDosPoderes, temHabilidadesAntigas } from '../core/migrarHabilidadesDoPoder.js';
 import { lerModoNavegacao, salvarModoNavegacao, lerLarguraGaveta, CHAVE_LARGURA_GAVETA, ABA_HUB } from '../core/modoNavegacao.js';
 
 // Campos que carregarDadosFicha trata um a um (com padrão ou migração). Todo o resto fora de `fichaPadrao` é copiado como veio.
@@ -511,6 +512,14 @@ const useStore = create(
             
             // 🧬 Zenkai (e modelos de Habilidade de Raça) em 'habilidade' passam a 'habilidadeRaca', já com exceção concedida (core/racas.js).
             state.minhaFicha.poderes = migrarHabilidadesDeRaca([...(dados.poderes || []), ...migrarPassivasParaPoderes(dados.passivas)]).poderes;
+            // 🌳 Habilidades de dentro dos Poderes viram itens da lista (core/migrarHabilidadesDoPoder.js). Numa cópia: os objetos
+            // vieram do servidor e não podem ser mexidos (quem carregou ainda os lê para decidir se grava a migração).
+            if (temHabilidadesAntigas(state.minhaFicha)) {
+                const copia = JSON.parse(JSON.stringify({ poderes: state.minhaFicha.poderes, combate: state.minhaFicha.combate || {} }));
+                migrarHabilidadesDosPoderes(copia);
+                state.minhaFicha.poderes = copia.poderes;
+                state.minhaFicha.combate = copia.combate;
+            }
             state.minhaFicha.ataquesElementais = dados.ataquesElementais || [];
             state.minhaFicha.passivas = [];
             state.minhaFicha.seresSelados = dados.seresSelados || []; 

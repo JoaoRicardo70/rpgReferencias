@@ -9,7 +9,7 @@ import { montarPromptHabilidades, prepararPreviaHabilidades, vagasDeHabilidade, 
 const INSTRUCAO = 'Você extrai habilidades de textos de fichas de RPG. Copie fielmente o que está escrito, sem inventar nada. Responda somente com o JSON pedido.';
 
 // 📋 Importar as Habilidades de um Poder a partir do texto dele (core/importadorHabilidades.js). `onGravar` recebe as escolhidas.
-export default function ImportarHabilidades({ poder, onGravar, onFechar }) {
+export default function ImportarHabilidades({ poder, existentes, onGravar, onFechar }) {
     const config = useStore(s => s.sextaFeiraConfig);
     const chave = config && config.chaveGemini;
     const [texto, setTexto] = useState(String(poder.descricao || ''));
@@ -23,7 +23,7 @@ export default function ImportarHabilidades({ poder, onGravar, onFechar }) {
     const mostrar = (bruto) => {
         const lido = lerRespostaDaIA(bruto);
         if (!lido.ok) { setErro(/vazia/.test(lido.erro) || /"habilidades"\s*:\s*\[\s*\]/.test(String(bruto)) ? 'A IA não achou habilidades nesse texto.' : lido.erro); return; }
-        const lista = prepararPreviaHabilidades(lido.itens, poder);
+        const lista = prepararPreviaHabilidades(lido.itens, poder, existentes);
         if (lista.length === 0) { setErro('Não achei nenhuma habilidade com nome nesse texto.'); return; }
         setErro('');
         setPrevia(lista);
@@ -57,7 +57,7 @@ export default function ImportarHabilidades({ poder, onGravar, onFechar }) {
     };
 
     const marcadas = (previa || []).filter(i => i.marcado);
-    const vagas = vagasDeHabilidade(poder);
+    const vagas = vagasDeHabilidade(poder, existentes);
     const alternar = (chaveItem) => setPrevia(lista => lista.map(i => (i.chave === chaveItem ? { ...i, marcado: !i.marcado } : i)));
 
     return (

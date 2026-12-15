@@ -1,35 +1,18 @@
-import React, { useCallback, useRef, useState } from 'react';
-import useStore from '../../stores/useStore';
+import React, { useCallback, useState } from 'react';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import useGastarAcao from '../../hooks/useGastarAcao';
-import { enviarParaFeed } from '../../services/firebase-sync';
-import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ENERGIAS_CUSTO, lerCustosPorTurno } from '../../core/custoPorTurno';
 import { PERIODOS_DE_USO } from '../../core/usosPoder';
 import { GenjutsuCampos } from '../shared/GenjutsuEditor';
 import ImportarHabilidades from './ImportarHabilidades';
 import EfeitosHabilidadeCampos, { efeitosParaFormulario } from './EfeitosHabilidadeCampos';
-import { aplicarEfeitosDaHabilidade, habilidadeAgride, motivoNaoAgredir } from '../../services/habilidadesEfeitos';
-import { aplicarVisaoEnganada, ehNomeFantasma } from '../../core/ilusoes';
+import { itemDaHabilidade } from '../../core/migrarHabilidadesDoPoder';
 import {
-    listarHabilidades, normalizarHabilidade, motivoNaoPodeUsar, usarHabilidade, descreverLimites, rolarDados, habilidadeEhSecreta, normalizarDados,
-    temEfeitosAutomaticos, precisaDeAlvos, maximoDeAlvos, normalizarValorDano,
-    TIPOS_HABILIDADE, LIMITE_HABILIDADES, LIMITE_NOME_HABILIDADE, LIMITE_DESCRICAO_HABILIDADE, LIMITE_EFEITO_MESA
+    normalizarHabilidade, normalizarDados, normalizarValorDano,
+    TIPOS_HABILIDADE, LIMITE_NOME_HABILIDADE, LIMITE_DESCRICAO_HABILIDADE, LIMITE_EFEITO_MESA
 } from '../../core/habilidadesPoder';
-import useCegueira, { useNomeNaTela, mascararNomesAgora } from '../shared/useCegueira';
-import { idAlvoPersonagem } from '../../core/alvoCombate';
 
 const VAZIA = { id: '', nome: '', descricao: '', tipo: 'acao', dados: '', custoValor: '', custoModo: 'fixo', custoEnergia: 'mana', usosMax: '', usosPor: 'descanso', recargaTurnos: '', efeitoMesa: '', semPoderLigado: false, secreta: false, genjutsu: null, ...efeitosParaFormulario({}) };
 
-const paraFormulario = (h) => {
-    const custo = Array.isArray(h.custo) ? h.custo[0] : h.custo;
-    return {
-        ...VAZIA, ...h, dados: h.dados || '', efeitoMesa: h.efeitoMesa || '', usosMax: h.usosMax || '', usosPor: h.usosPor || 'descanso',
-        recargaTurnos: h.recargaTurnos || '', custoValor: custo?.valor || '', custoModo: custo?.modo || 'fixo', custoEnergia: custo?.energia || 'mana',
-        genjutsu: h.genjutsu || null,
-        ...efeitosParaFormulario(h),
-    };
-};
 // Custos além do primeiro (vindos de importação) são mantidos: o formulário só edita o primeiro.
 const doFormulario = (f, original) => {
     const extras = original && Array.isArray(original.custo) ? original.custo.slice(1) : [];
@@ -95,179 +78,64 @@ function Formulario({ inicial, onSalvar, onCancelar }) {
     );
 }
 
-// ⚡ Habilidades de um Poder (core/habilidadesPoder.js). No Grimório: criar, editar e usar. `somenteUso` (Mapa): só as utilizáveis.
-export default function HabilidadesDoPoder({ poderId, somenteUso = false }) {
-    const { ficha, updateFicha, nome, souEuMesmo } = useFichaAtiva();
-    const personagens = useStore(s => s.personagens);
-    const [importando, setImportando] = useState(false);
-    const [mirando, setMirando] = useState({ id: '', alvos: [] });
+// ⚡ Criar Habilidades que nascem deste item do Grimório. Elas viram itens próprios da lista (categoria Habilidade,
+// "Uso direto em alvos", core/usoDireto.js), com a Origem neste item e, se precisarem dele ligado, o requisito
+// (core/migrarHabilidadesDoPoder.js > itemDaHabilidade). As que já existem aparecem em "Derivadas" (RequisitosNoCartao).
+export default function HabilidadesDoPoder({ poderId }) {
+    const { ficha, updateFicha } = useFichaAtiva();
     const callSave = useCallSaveAtivo();
-    const gastarAcao = useGastarAcao();
-    const cenario = useStore(s => s.cenario);
-    const cegueira = useCegueira();
-    const nomeNaTela = useNomeNaTela();
-    const cenaId = cenario?.ativa || 'default';
-    const [aberto, setAberto] = useState(null);
+    const [importando, setImportando] = useState(false);
     const [editando, setEditando] = useState(null); // { ...formulário } ou null
-    const [aviso, setAviso] = useState({ id: '', texto: '' });
-    const trava = useRef({});
+    const [aviso, setAviso] = useState('');
 
     const poder = (ficha?.poderes || []).find(p => p && String(p.id) === String(poderId));
-    const todas = listarHabilidades(poder);
+    // As que já nascem daqui (para o importador não repetir nomes nem passar do limite).
+    const derivadas = (ficha?.poderes || []).filter(x => x && x.nasceDe && x.nasceDe.tipo === 'poder' && poder && (String(x.nasceDe.id) === String(poder.id)));
 
-    const gravarLista = useCallback((fn) => {
+    const criar = useCallback((habilidades) => {
+        if (!poder || habilidades.length === 0) return;
+        const nomes = [];
         updateFicha((f) => {
-            const p = (f.poderes || []).find(x => x && String(x.id) === String(poderId));
-            if (!p) return;
-            const lista = fn(listarHabilidades(p));
-            if (lista.length) p.habilidades = lista; else delete p.habilidades;
+            if (!Array.isArray(f.poderes)) f.poderes = [];
+            const existentes = new Set(f.poderes.filter(Boolean).map(x => String(x.id)));
+            habilidades.forEach((h) => {
+                const item = itemDaHabilidade(h, poder);
+                if (existentes.has(item.id)) return;
+                existentes.add(item.id);
+                f.poderes.push(item);
+                nomes.push(item.nome);
+            });
         });
         callSave();
-    }, [updateFicha, callSave, poderId]);
+        setAviso(nomes.length ? `✔ ${nomes.join(', ')}: na lista de Habilidades, com origem em "${poder.nome}". Ajuste os efeitos no cartão dela.` : '');
+    }, [poder, updateFicha, callSave]);
 
     if (!poder) return null;
-    const lista = somenteUso ? todas.filter(h => h.tipo !== 'passiva' && (h.semPoderLigado || poder.ativa === true)) : todas;
-    if (somenteUso && lista.length === 0) return null;
-    const mostrar = somenteUso || (aberto ?? todas.length > 0);
 
     const salvar = (formulario) => {
-        const nova = doFormulario(formulario, todas.find(h => h.id === formulario.id));
+        const nova = doFormulario(formulario, null);
         if (!nova) return;
-        gravarLista(atual => (atual.some(h => h.id === nova.id) ? atual.map(h => (h.id === nova.id ? nova : h)) : [...atual, nova].slice(0, LIMITE_HABILIDADES)));
+        criar([nova]);
         setEditando(null);
     };
 
     const gravarImportadas = (novas) => {
-        gravarLista(atual => [...atual, ...novas].slice(0, LIMITE_HABILIDADES));
+        criar(novas.map(h => normalizarHabilidade(h)).filter(Boolean));
         setImportando(false);
-        setAberto(true);
-    };
-
-    const apagar = (h) => {
-        if (!window.confirm(`Apagar a Habilidade "${h.nome}"?`)) return;
-        gravarLista(atual => atual.filter(x => x.id !== h.id));
-    };
-
-    // Com efeitos automáticos em alvos, primeiro escolhe quem recebe.
-    const pedirUso = (h) => {
-        if (!precisaDeAlvos(h)) { usar(h, temEfeitosAutomaticos(h) ? [nome] : []); return; }
-        const motivo = motivoNaoPodeUsar(ficha, poder, h, { cenaId, cenario });
-        if (motivo) { setAviso({ id: h.id, texto: motivo }); return; }
-        setAviso({ id: '', texto: '' });
-        setMirando({ id: h.id, alvos: [] });
-    };
-    const marcarAlvo = (h, alvo) => setMirando((m) => {
-        if (m.alvos.includes(alvo)) return { ...m, alvos: m.alvos.filter(x => x !== alvo) };
-        const max = maximoDeAlvos(h);
-        return { ...m, alvos: max === 1 ? [alvo] : (m.alvos.length < max ? [...m.alvos, alvo] : m.alvos) };
-    });
-    const confirmarAlvos = (h) => {
-        const alvos = mirando.alvos;
-        // Se o PvP barra todos os alvos, não gasta o uso.
-        const motivo = habilidadeAgride(h) && alvos.every(a => motivoNaoAgredir(nome, a)) ? motivoNaoAgredir(nome, alvos[0]) : '';
-        if (motivo) { setAviso({ id: h.id, texto: motivo }); return; }
-        setMirando({ id: '', alvos: [] });
-        usar(h, alvos);
-    };
-    // O jogador não vê na lista quem está oculto no Mapa nem quem uma ilusão escondeu dele.
-    const possiveisAlvos = () => {
-        const { isMestre, meuNome, alvoSelecionado } = useStore.getState();
-        const visiveis = aplicarVisaoEnganada(personagens || {}, { ilusoes: cenario?.ilusoes, meuNome, cenaId, personagens, isMestre }) || {};
-        const ocultos = isMestre ? [] : (cenario?.tokensOcultos || []);
-        const outros = Object.keys(visiveis).filter(n => n && n !== nome && visiveis[n] && !ehNomeFantasma(n) && !ocultos.includes(n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-        // 🕶️ Cego sem distinguir: só eu e o vulto mirado no Mapa (quem não percebe nada não tem vulto).
-        if (cegueira !== null && cegueira < 2) return [nome, ...outros.filter(n => cegueira === 1 && alvoSelecionado === idAlvoPersonagem(n))];
-        return [nome, ...outros];
-    };
-
-    const usar = (h, alvos = []) => {
-        const agora = Date.now();
-        if (agora - (trava.current[h.id] || 0) < 500) return; // duplo clique não gasta duas vezes
-        trava.current[h.id] = agora;
-        const motivo = motivoNaoPodeUsar(ficha, poder, h, { cenaId, cenario });
-        if (motivo) { setAviso({ id: h.id, texto: motivo }); return; }
-        if (!gastarAcao({ tipoAcao: h.tipo })) return;
-        let r = null;
-        updateFicha((f) => {
-            r = usarHabilidade(f, poder.id, h.id, { cenaId, cenario });
-            if (r.ok && r.gastos.length > 0 && Number(f.iniciativa) > 0) registrarGastoDeEnergia(f, { drenos: r.gastos });
-        });
-        if (!r || !r.ok) { setAviso({ id: h.id, texto: r?.motivo || 'Não foi possível usar.' }); return; }
-        callSave();
-        const rolagem = rolarDados(h.dados);
-        const partes = [];
-        if (rolagem) partes.push(`🎲 ${rolagem.dados}: ${rolagem.total}`);
-        if (h.efeitoMesa) partes.push(`Mestre resolve: ${h.efeitoMesa}`);
-        if (r.textoCusto) partes.push(r.textoCusto);
-        let textosMestre = [];
-        if (temEfeitosAutomaticos(h)) {
-            try {
-                const efeitos = aplicarEfeitosDaHabilidade({ hab: h, poder, alvos, usuario: { nome, souEuMesmo, updateFicha, salvar: callSave } });
-                partes.push(...efeitos.textos);
-                textosMestre = efeitos.textosMestre;
-            } catch (e) {
-                console.error('Efeitos da Habilidade falharam', e);
-                partes.push('⚠️ Não consegui aplicar os efeitos: confira os alvos e aplique à mão.');
-            }
-        }
-        const secreta = habilidadeEhSecreta(h);
-        // Em segredo a linha vai marcada como privada: só o Mestre a vê no feed (core/dadosMestre.js).
-        const linha = [`⚡ ${nome} usou ${h.nome} (${poder.nome})`, ...partes, ...(h.genjutsu ? ['🌀 Genjutsu: aplique em Mestre > Combate > Ilusões'] : [])].join(' · ');
-        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}), ...(secreta ? { privado: true, rotuloPrivado: '🔒 Habilidade em segredo: só o Mestre vê' } : {}) });
-        setAviso({ id: h.id, texto: [`✔ Usada${secreta ? ' (só o Mestre foi avisado)' : ''}`, ...partes].join(' · ') });
     };
 
     return (
         <div className="hab-poder">
-            {somenteUso
-                ? <div className="hab-titulo">⚡ {poder.nome}</div>
-                : <button type="button" className="hab-titulo" aria-expanded={mostrar} onClick={() => setAberto(!mostrar)}>{mostrar ? '▼' : '▶'} ⚡ Habilidades ({todas.length})</button>}
-            {mostrar && (
-                <>
-                    {lista.map((h) => (editando && editando.id === h.id ? (
-                        <Formulario key={h.id} inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
-                    ) : (
-                        <div key={h.id} className="hab-item">
-                            <div className="hab-cabeca">
-                                <strong>{h.nome}</strong>
-                                {descreverLimites(ficha, poder, h, cenaId).map(s => <span key={s} className="hab-selo">{s}</span>)}
-                                <span className="hab-acoes">
-                                    {h.tipo !== 'passiva' && <button type="button" className="btn-neon btn-green" aria-label={`Usar ${h.nome}`} onClick={() => pedirUso(h)}>Usar</button>}
-                                    {!somenteUso && <button type="button" className="btn-neon" aria-label={`Editar ${h.nome}`} onClick={() => setEditando(paraFormulario(h))}>Editar</button>}
-                                    {!somenteUso && <button type="button" className="btn-neon btn-red" aria-label={`Apagar ${h.nome}`} onClick={() => apagar(h)}>✖</button>}
-                                </span>
-                            </div>
-                            {!somenteUso && h.descricao && <p className="hab-descricao">{h.descricao}</p>}
-                            {!somenteUso && h.efeitoMesa && <p className="hab-descricao">🧙 Mestre resolve: {h.efeitoMesa}</p>}
-                            {mirando.id === h.id && (
-                                <div className="hab-alvos" role="group" aria-label={`Alvos de ${h.nome}`}>
-                                    <span className="hab-alvos-rotulo">{maximoDeAlvos(h) === 1 ? 'Quem é o alvo?' : `Alvos (até ${maximoDeAlvos(h)}):`}</span>
-                                    {possiveisAlvos().map(n => (
-                                        <button key={n} type="button" className={`registro-chip${mirando.alvos.includes(n) ? ' ativo' : ''}`} aria-pressed={mirando.alvos.includes(n)} onClick={() => marcarAlvo(h, n)}>{n === nome ? `${n} (eu)` : nomeNaTela(n)}</button>
-                                    ))}
-                                    <span className="hab-acoes">
-                                        <button type="button" className="btn-neon btn-green" disabled={mirando.alvos.length === 0} onClick={() => confirmarAlvos(h)}>Confirmar</button>
-                                        <button type="button" className="btn-neon" onClick={() => setMirando({ id: '', alvos: [] })}>Cancelar</button>
-                                    </span>
-                                </div>
-                            )}
-                            {aviso.id === h.id && <p className="hab-aviso" role="status">{mascararNomesAgora(aviso.texto)}</p>}
-                        </div>
-                    )))}
-                    {!somenteUso && (editando && !editando.id ? (
-                        <Formulario inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
-                    ) : (
-                        todas.length < LIMITE_HABILIDADES && (
-                            <div className="hab-efeitos-linha">
-                                <button type="button" className="btn-neon hab-nova" onClick={() => setEditando({ ...VAZIA })}>+ Habilidade</button>
-                                <button type="button" className="btn-neon hab-nova" aria-expanded={importando} onClick={() => setImportando(v => !v)}>📋 Importar do texto</button>
-                            </div>
-                        )
-                    ))}
-                </>
+            {editando ? (
+                <Formulario inicial={editando} onSalvar={salvar} onCancelar={() => setEditando(null)} />
+            ) : (
+                <div className="hab-efeitos-linha">
+                    <button type="button" className="btn-neon hab-nova" title="Cria uma Habilidade de uso direto que nasce deste item" onClick={() => { setAviso(''); setEditando({ ...VAZIA }); }}>+ Habilidade que nasce daqui</button>
+                    <button type="button" className="btn-neon hab-nova" aria-expanded={importando} onClick={() => setImportando(v => !v)}>📋 Importar do texto</button>
+                </div>
             )}
-            {/* Fora do bloco recolhível: recolher a lista não perde o texto nem a prévia. */}
-            {!somenteUso && importando && <ImportarHabilidades poder={poder} onGravar={gravarImportadas} onFechar={() => setImportando(false)} />}
+            {aviso && <p className="hab-aviso" role="status">{aviso}</p>}
+            {importando && <ImportarHabilidades poder={poder} existentes={derivadas} onGravar={gravarImportadas} onFechar={() => setImportando(false)} />}
         </div>
     );
 }

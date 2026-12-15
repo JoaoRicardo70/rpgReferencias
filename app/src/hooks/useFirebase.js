@@ -3,6 +3,7 @@ import useStore from '../stores/useStore';
 import { entradaVisivel, ocultarValorDoAcerto } from '../core/dadosMestre';
 import { db } from '../services/firebase-config';
 import { garantirBackupDiario } from '../services/backup-ficha';
+import { temHabilidadesAntigas } from '../core/migrarHabilidadesDoPoder';
 import { preservarReferenciasIguais } from '../core/estruturaCompartilhada';
 import { iniciarListenerFichaPropria, iniciarListenerPersonagens, iniciarListenerFeed, salvarFirebaseImediato, resetSincronizacaoFicha, mesclarPersonagensRemotos } from '../services/firebase-sync';
 
@@ -42,7 +43,8 @@ export default function useFirebase() {
                     garantirBackupDiario(meuNome, dados).catch(() => {});
                     // 🔥 Persiste imediatamente a migração de ficha.passivas -> ficha.poderes
                     // (ver migrarPassivasParaPoderes), para não repeti-la a cada recarregamento.
-                    if (Array.isArray(dados.passivas) && dados.passivas.length > 0) {
+                    // 🌳 Idem para as Habilidades de dentro dos Poderes que viraram itens (core/migrarHabilidadesDoPoder.js).
+                    if ((Array.isArray(dados.passivas) && dados.passivas.length > 0) || temHabilidadesAntigas(dados)) {
                         salvarFirebaseImediato().catch(() => {});
                     }
                 }

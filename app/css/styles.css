@@ -4554,3 +4554,13 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .uso-habilidade-opcao.ativa { opacity: 1; color: var(--cor-destaque); }
 .uso-habilidade-selo { display: inline-block; margin-top: 4px; padding: 2px 8px; font-size: 0.75em; border: 1px solid currentColor; border-radius: 10px; color: var(--cor-destaque); text-align: center; }
 .ensinar-derivadas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
+
+/* 🎯 Uso direto em alvos (components/poderes/UsoDireto.jsx) */
+.uso-direto { display: flex; flex-direction: column; gap: 4px; }
+.uso-direto--compacto { padding: 4px 0; border-top: 1px dashed rgba(0, 255, 204, 0.2); }
+.uso-direto--compacto:first-of-type { border-top: none; }
+.uso-direto-cabeca { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: #eee; }
+.uso-direto--compacto .uso-direto-cabeca .btn-neon { width: auto; margin: 0; padding: 3px 10px; font-size: 0.78em; }
+.uso-direto .btn-neon[aria-disabled="true"] { opacity: 0.55; }
+.uso-direto-editor { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(0, 255, 204, 0.35); border-radius: 8px; }
+.uso-direto-selos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

@@ -11,7 +11,7 @@ import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplic
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
-import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, desligarSemCascata } from '../../core/custoPorTurno';
+import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
 import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
 import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 import { normalizarRecarga, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
@@ -642,6 +642,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     if (danoVerdadeiroPoder) ficha.poderes[ix].danoVerdadeiro = true; else delete ficha.poderes[ix].danoVerdadeiro;
                     ficha.poderes[ix].tipoAcao = tipoAcaoSalvo;
                     if (usoSalvo !== 'ligar') ficha.poderes[ix].uso = usoSalvo; else delete ficha.poderes[ix].uso;
+                    // 🎯 Uso direto nunca fica ligado: se estava ligado, desliga pelo caminho de sempre (vitais e cascata).
+                    if (usoSalvo === 'direto' && ficha.poderes[ix].ativa) desligarPoderNoRascunho(ficha, ficha.poderes[ix].id);
                     if (limiteUsos) { ficha.poderes[ix].usosMax = limiteUsos.max; ficha.poderes[ix].usosPor = limiteUsos.por; }
                     else { delete ficha.poderes[ix].usosMax; delete ficha.poderes[ix].usosPor; }
                     if (custoTurno) ficha.poderes[ix].custoPorTurno = custoTurno; else delete ficha.poderes[ix].custoPorTurno;
@@ -792,6 +794,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     const togglePoder = useCallback((id, opcoes) => {
         // 🔁 Usos limitados (core/usosPoder.js): ligar uma técnica sem usos restantes é barrado; ligar gasta 1 uso. Desligar não gasta.
         const atual = (minhaFicha.poderes || []).find(po => po && po.id === id);
+        // 🎯 Uso direto em alvos (core/usoDireto.js) não liga: tem o botão Usar.
+        if (atual && !atual.ativa && atual.uso === 'direto') { alert(`"${atual.nome}" é de uso direto: use o botão ⚡ Usar.`); return; }
         if (atual && !atual.ativa && !podeUsar(minhaFicha, atual, cenaAtivaId)) {
             alert(`"${atual.nome}" já usou todos os usos (${descreverUsos(minhaFicha, atual, cenaAtivaId)}). Eles voltam ao ${limiteDeUsos(atual).por === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`);
             return;
@@ -822,6 +826,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             if (!p) return;
             // 🌳 Confere os requisitos também no RASCUNHO (o clique pode chegar com `minhaFicha` velho).
             if (!p.ativa && !avaliarRequisitos(ficha, p, cenarioMesaRef.current).ok) return;
+            if (!p.ativa && p.uso === 'direto') return; // 🎯 uso direto nunca liga (core/usoDireto.js)
 
             // 1. Antes de ligar/desligar, capturamos os Máximos ESTÁVEIS de cada barra.
             const oldM = capturarMaximosAtuais(ficha);

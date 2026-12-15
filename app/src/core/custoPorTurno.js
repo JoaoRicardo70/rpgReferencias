@@ -110,7 +110,8 @@ export function calcularCustosPorTurno(ficha) {
     const saldo = {};
     const tetos = {};
     ficha.poderes.forEach((p) => {
-        if (!p || !p.ativa) return;
+        // Uso direto nunca paga por turno (o custo dele é cobrado ao usar), nem se chegar ligado de uma cópia.
+        if (!p || !p.ativa || p.uso === 'direto') return;
         // Tudo ou nada: se faltar saldo em QUALQUER energia, o Poder desliga sem pagar nenhuma delas.
         const { parciais, faltou, saldoTemp } = custoDoPoder(ficha, p, saldo, tetos);
         if (faltou) { desligar.push({ id: p.id, nome: p.nome, energia: faltou }); return; }
@@ -167,6 +168,8 @@ export function ligarPoderNoRascunho(ficha, id, cenaId = 'default', cenario = nu
     const p = (ficha && ficha.poderes || []).find(po => po && String(po.id) === String(id));
     if (!p) return { ok: false, motivo: 'não existe na ficha' };
     if (p.ativa) return { ok: false, motivo: 'já está ligado' };
+    // 🎯 Uso direto em alvos (core/usoDireto.js) não liga: gatilho, Sexta-Feira, importação... nenhum caminho o deixa ligado.
+    if (p.uso === 'direto') return { ok: false, motivo: 'é de uso direto (use o botão Usar)' };
     if (!podeUsar(ficha, p, cenaId)) return { ok: false, motivo: 'sem usos restantes' };
     if (emRecarga(p)) return { ok: false, motivo: 'em recarga' };
     if (poderBloqueado(cenario, ficha, p).bloqueado) return { ok: false, motivo: 'bloqueada (Habilidade de Raça)' };

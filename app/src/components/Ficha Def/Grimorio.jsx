@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 'react';
 import PoderesPanel from '../poderes/PoderesPanel';
 import ArvoreHabilidades from '../poderes/ArvoreHabilidades';
+import useMigrarHabilidadesDoPoder from '../../hooks/useMigrarHabilidadesDoPoder';
 import ElementosPanel from '../arsenal/ElementosPanel';
 import { FichaFormProvider } from '../ficha/FichaFormContext';
 import { FichaCondicoesEElementais } from '../ficha/FichaSubComponents';
@@ -64,6 +65,8 @@ export default function GrimorioPanel() {
     const { ficha: minhaFicha, updateFicha, nome: meuNome, souEuMesmo } = useFichaAtiva();
     const salvarFichaSilencioso = useCallSaveAtivo();
     const salvarFirebaseImediato = useSalvarImediatoAtivo();
+    // 🌳 Habilidades que ainda estão dentro de um Poder viram itens da lista (core/migrarHabilidadesDoPoder.js).
+    useMigrarHabilidadesDoPoder();
     const idPainelCores = useId();
     const idBase = useId();
 

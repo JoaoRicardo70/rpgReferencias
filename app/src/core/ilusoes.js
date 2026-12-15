@@ -75,8 +75,16 @@ export const duraAteQuebrar = (origem) => origem === ORIGEM_TECNICA || origem ==
 export function listarGenjutsus(ficha) {
     const saida = [];
     const listaDe = (v) => (Array.isArray(v) ? v : []).filter(Boolean);
+    const poderesDaFicha = listaDe(ficha && ficha.poderes);
     listaDe(ficha && ficha.poderes).forEach((p) => {
-        if (ehGenjutsu(p)) saida.push({ chave: String(p.id), origem: ORIGEM_PODER, id: p.id, formaId: '', nome: String(p.nome || 'Genjutsu'), genjutsu: p.genjutsu, maestria: maestriaDa(p), ligado: p.ativa === true });
+        // 🎯 Habilidade de uso direto (core/usoDireto.js) nunca fica ligada: vale enquanto o Poder que ela exige estiver ligado
+        // (como as antigas Habilidades de dentro do Poder) ou, sem esse requisito, dura até ser quebrada.
+        if (ehGenjutsu(p) && p.uso === 'direto') {
+            const req = listaDe(p.requisitos && !Array.isArray(p.requisitos) ? Object.values(p.requisitos) : p.requisitos).find(r => r.tipo === 'ligado' && r.ref && r.ref.tipo === 'poder');
+            const mae = req ? (poderesDaFicha.find(x => req.ref.id !== undefined && String(x.id) === String(req.ref.id)) || poderesDaFicha.find(x => req.ref.nome && String(x.nome || '').trim().toLowerCase() === String(req.ref.nome).trim().toLowerCase())) : null;
+            if (mae) saida.push({ chave: `d:${p.id}`, origem: ORIGEM_PODER, id: mae.id, formaId: '', nome: `${mae.nome || 'Poder'} › ${p.nome || 'Habilidade'}`, genjutsu: p.genjutsu, maestria: maestriaDa(mae), ligado: mae.ativa === true });
+            else saida.push({ chave: `d:${p.id}`, origem: ORIGEM_LIVRE, id: p.id, formaId: '', nome: String(p.nome || 'Genjutsu'), genjutsu: p.genjutsu, maestria: maestriaDa(p), ligado: true });
+        } else if (ehGenjutsu(p)) saida.push({ chave: String(p.id), origem: ORIGEM_PODER, id: p.id, formaId: '', nome: String(p.nome || 'Genjutsu'), genjutsu: p.genjutsu, maestria: maestriaDa(p), ligado: p.ativa === true });
         listaDe(p.habilidades && !Array.isArray(p.habilidades) ? Object.values(p.habilidades) : p.habilidades).forEach((h) => {
             if (!ehGenjutsu(h) || !h.id) return;
             const livre = h.semPoderLigado === true;

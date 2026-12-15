@@ -21,7 +21,8 @@ import { emRecarga, mensagemRecarga } from '../../core/recargaPoder';
 import { eventoCombina } from '../../core/atalhos';
 import { temAcessoArmaEspiritual } from '../../core/acessoArmaEspiritual';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import HabilidadesDoPoder from '../poderes/HabilidadesDoPoder';
+import { UsoDiretoLista } from '../poderes/UsoDireto';
+import useMigrarHabilidadesDoPoder from '../../hooks/useMigrarHabilidadesDoPoder';
 import { usePoderesForm } from '../poderes/PoderesFormContext';
 import EstagioControle from '../poderes/EstagioControle';
 import { temEstagios } from '../../core/estagios';
@@ -1117,6 +1118,8 @@ export function useAlternarTecnica() {
     const { minhaFicha, togglePoder } = poderesCtx;
     return (p) => {
         if (!p) return;
+        // 🎯 Uso direto em alvos (core/usoDireto.js) não liga: é usado pelo botão ⚡ Usar (Grimório e lista "Uso direto" do Livro de Combate).
+        if (!p.ativa && p.uso === 'direto') { alert(`"${p.nome}" é de uso direto: use o botão ⚡ Usar na lista "Uso direto" do Livro de Combate.`); return; }
         if (!p.ativa) {
             if (!podeUsar(minhaFicha, p, poderesCtx.cenaAtivaId)) { alert(`"${p.nome}" já usou todos os usos (${descreverUsos(minhaFicha, p, poderesCtx.cenaAtivaId)}). Eles voltam ao ${limiteDeUsos(p).por === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`); return; }
             // ⏳ Em recarga (core/recargaPoder.js): barra antes de gastar a Ação.
@@ -1142,9 +1145,11 @@ export function MapaTecnicasRapidas() {
     // Aba de categoria: 'auto' = tudo junto em listas curtas, e só a 1ª categoria quando há muitas técnicas (lista longa vira abas).
     const [catAtiva, setCatAtiva] = useState('auto');
     const alternarTecnica = useAlternarTecnica();
+    useMigrarHabilidadesDoPoder();
     if (!poderesCtx) return null;
     const { minhaFicha, mudarEstagioPoder } = poderesCtx;
-    const poderes = minhaFicha?.poderes || [];
+    // 🎯 Uso direto não liga: fica na lista "Uso direto" (com o botão Usar) no fim do Livro.
+    const poderes = (minhaFicha?.poderes || []).filter(p => !(p && p.uso === 'direto'));
     const termo = busca.trim().toLowerCase();
     // 🔍 Busca por nome (e pasta): enquanto há busca, as pastas com resultado ficam abertas.
     // ★ "Só ligadas" filtra a lista (em vez de repetir as ligadas num bloco à parte): continuam nas suas pastas.
@@ -1180,7 +1185,7 @@ export function MapaTecnicasRapidas() {
         setPastasFechadasMapaTecnicas(todas);
     };
 
-    if (poderes.length === 0) {
+    if (poderes.length === 0 && !(minhaFicha?.poderes || []).some(p => p && p.uso === 'direto')) {
         return (
             <div className="def-box" style={{ marginTop: 15, padding: '8px 12px', border: '1px solid #aa00ff' }}>
                 <h4 style={{ color: '#aa00ff', margin: 0 }}>📖 Minhas Técnicas (Grimório)</h4>
@@ -1297,8 +1302,8 @@ export function MapaTecnicasRapidas() {
                     </div>
                 );
             })}
-            {/* ⚡ Habilidades dentro dos Poderes ligados (e as que dispensam ativar): usar direto do Mapa. */}
-            {poderes.filter(p => p && p.habilidades).map(p => <HabilidadesDoPoder key={p.id} poderId={p.id} somenteUso />)}
+            {/* 🎯 Habilidades de uso direto em alvos (core/usoDireto.js): usar direto do Mapa. */}
+            <UsoDiretoLista />
         </div>
     );
 }

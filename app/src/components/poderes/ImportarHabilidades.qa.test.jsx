@@ -15,13 +15,17 @@ import * as sync from '../../services/firebase-sync';
 import { chamarGemini } from '../../services/sextaFeiraIA';
 import { MENSAGEM_SEM_CHAVE, MENSAGEM_COTA } from '../../core/transcricaoIA';
 import { prepararImportacao } from '../../core/importadorIA';
+import { itemDaHabilidade } from '../../core/migrarHabilidadesDoPoder';
 
 const antiga = { id: 'h1', nome: 'Salto', descricao: 'antiga', tipo: 'livre' };
+const PODER = { id: 7, nome: 'Coroa Boreal', descricao: 'texto do poder', categoria: 'poder', ativa: false };
+// As Habilidades que ja nascem do Poder sao itens de uso direto na lista (migracao: core/migrarHabilidadesDoPoder.js).
 const preparar = (habs = [antiga], { chave = 'k-teste' } = {}) => useStore.setState({
-    minhaFicha: { poderes: [{ id: 7, nome: 'Coroa Boreal', descricao: 'texto do poder', categoria: 'poder', ativa: false, habilidades: habs }, { id: 8, nome: 'Outro' }], inventario: [], passivas: [], combate: {} },
+    minhaFicha: { poderes: [{ ...PODER }, { id: 8, nome: 'Outro' }, ...habs.map(h => itemDaHabilidade(h, PODER))], inventario: [], passivas: [], combate: {} },
     meuNome: 'Aria', personagens: {}, cenario: {}, isMestre: false, sextaFeiraConfig: chave ? { chaveGemini: chave } : {},
 });
 const eu = () => useStore.getState().minhaFicha;
+const filhas = () => eu().poderes.filter(p => p.nasceDe && p.nasceDe.id === 7);
 const botao = (nome) => screen.getByRole('button', { name: nome });
 const clicar = (nome) => fireEvent.click(botao(nome));
 const abrir = () => { const r = render(<HabilidadesDoPoder poderId={7} />); clicar(/Importar do texto/); return r; };
@@ -51,9 +55,11 @@ describe('Importar do texto - IA', () => {
         expect(sync.salvarFichaSilencioso).not.toHaveBeenCalled();
         clicar('Gravar 1 no Poder');
         const [p, outro] = eu().poderes;
-        expect(p.habilidades.map(h => h.nome)).toEqual(['Salto', 'Raio']);
-        expect(p.habilidades[0]).toEqual(antiga);
-        expect({ ...p, habilidades: antes.poderes[0].habilidades }).toEqual(antes.poderes[0]);
+        expect(filhas().map(h => h.nome)).toEqual(['Salto', 'Raio']);
+        expect(filhas()[0]).toEqual(antes.poderes[2]);
+        expect(filhas()[1]).toMatchObject({ uso: 'direto', categoria: 'habilidade', usosMax: 2, nasceDe: { tipo: 'poder', id: 7 }, requisitos: [{ tipo: 'ligado' }] });
+        expect(p).toEqual(antes.poderes[0]);
+        expect(p).not.toHaveProperty('habilidades');
         expect(outro).toEqual(antes.poderes[1]);
         expect(sync.salvarFichaSilencioso).toHaveBeenCalled();
         expect(screen.queryByText(/Confira antes de gravar/)).toBeNull();
@@ -108,21 +114,20 @@ describe('Importar do texto - IA', () => {
         expect(sinal.aborted).toBe(true);
         await terminar(resposta({ nome: 'Raio' }));
         expect(screen.queryByText('Raio')).toBeNull();
-        expect(eu().poderes[0].habilidades).toHaveLength(1);
+        expect(filhas()).toHaveLength(1);
     });
-    it('recolher a lista mantem o painel, o texto e a previa', () => {
+    it('voltar da previa mantem o texto; gravar deixa o painel aberto com o aviso', () => {
         abrir();
         fireEvent.change(texto(), { target: { value: 'meu rascunho' } });
-        const recolher = () => fireEvent.click(botao(/Habilidades \(1\)/));
-        recolher();
-        expect(texto().value).toBe('meu rascunho');
-        recolher();
         manual(resposta({ nome: 'Raio' }));
-        recolher();
         expect(screen.getByText('Raio')).toBeTruthy();
+        clicar('Voltar');
+        expect(texto().value).toBe('meu rascunho');
+        manual(resposta({ nome: 'Raio' }));
         clicar('Gravar 1 no Poder');
-        expect(eu().poderes[0].habilidades).toHaveLength(2);
-        expect(screen.getByText('Raio')).toBeTruthy(); // a lista reabre depois de gravar
+        expect(filhas()).toHaveLength(2);
+        expect(screen.getByRole('status').textContent).toContain('Raio');
+        expect(screen.queryByText(/Confira antes de gravar/)).toBeNull();
     });
 });
 
@@ -151,9 +156,8 @@ describe('Importar do texto - manual, previa e limite', () => {
         manual(resposta({ nome: 'N1' }, { nome: 'N2' }, { nome: 'N3' }));
         expect(screen.getByText(/Cabem só mais 2/)).toBeTruthy();
         clicar('Gravar 2 no Poder');
-        expect(eu().poderes[0].habilidades).toHaveLength(30);
-        expect(eu().poderes[0].habilidades.slice(-2).map(h => h.nome)).toEqual(['N1', 'N2']);
-        expect(screen.queryByRole('button', { name: /Importar do texto/ })).toBeNull();
+        expect(filhas()).toHaveLength(30);
+        expect(filhas().slice(-2).map(h => h.nome)).toEqual(['N1', 'N2']);
     });
     it('nada marcado desabilita Gravar; Voltar mantem a resposta', () => {
         abrir();
@@ -163,10 +167,15 @@ describe('Importar do texto - manual, previa e limite', () => {
         clicar('Voltar');
         expect(screen.getByLabelText('Resposta da IA').value).toContain('Raio');
     });
-    it('somenteUso nao oferece importar', () => {
-        preparar([{ ...antiga, semPoderLigado: true }]);
-        render(<HabilidadesDoPoder poderId={7} somenteUso />);
-        expect(screen.queryByRole('button', { name: /Importar do texto/ })).toBeNull();
+    it('a mesma habilidade importada duas vezes nao duplica', () => {
+        abrir();
+        manual(resposta({ nome: 'Raio' }));
+        clicar('Gravar 1 no Poder');
+        expect(filhas().map(h => h.nome)).toEqual(['Salto', 'Raio']);
+        clicar(/Importar do texto/);
+        if (!screen.queryByLabelText('Resposta da IA')) clicar(/Importar do texto/);
+        manual(resposta({ nome: 'Raio' }));
+        expect(screen.getAllByRole('checkbox').map(c => c.checked)).toEqual([false]);
     });
 });
 

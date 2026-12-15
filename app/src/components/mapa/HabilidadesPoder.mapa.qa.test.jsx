@@ -3,7 +3,7 @@ import { render, screen, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MapaFormProvider, useMapaForm } from './MapaFormContext';
 import { MapaTecnicasRapidas } from './MapaCombate';
-import { PoderesFormProvider } from '../poderes/PoderesFormContext';
+import { PoderesFormProvider, usePoderesForm } from '../poderes/PoderesFormContext';
 import { PoderesLista } from '../poderes/PoderesSubComponents';
 import useStore from '../../stores/useStore';
 import * as sync from '../../services/firebase-sync';
@@ -72,30 +72,115 @@ describe('inicio de turno - recargas de habilidades', () => {
     });
 });
 
-const hab = (id, nome, extra = {}) => ({ id, nome, tipo: 'livre', ...extra });
+
+// Itens de uso direto (core/usoDireto.js): nao ligam, ficam na lista "Uso direto" com o botao Usar.
+const direto = (id, nome, extra = {}) => ({ id, nome, categoria: 'habilidade', uso: 'direto', ativa: false, efeitos: [], efeitosPassivos: [], tipoAcao: 'livre', direto: { dano: { valor: '300' }, alvo: 'um' }, ...extra });
 const poderes = [
-    { id: 1, nome: 'Olho Rubro', categoria: 'ocular', ativa: true, efeitos: [], efeitosPassivos: [], habilidades: [hab('a', 'Visao Rubra')] },
-    { id: 2, nome: 'Sem Fim', categoria: 'infinity', ativa: false, efeitos: [], efeitosPassivos: [], habilidades: [hab('b', 'Barreira', { semPoderLigado: true }), hab('c', 'Colapso')] },
-    { id: 3, nome: 'Ponto Zero', categoria: 'singularidade', ativa: true, efeitos: [], efeitosPassivos: [], habilidades: [hab('d', 'Nulo')] },
+    { id: 1, nome: 'Olho Rubro', categoria: 'ocular', ativa: true, efeitos: [], efeitosPassivos: [] },
+    direto('d1', 'Visao Rubra', { requisitos: [{ tipo: 'ligado', ref: { tipo: 'poder', id: 1, nome: 'Olho Rubro' } }] }),
+    direto('d2', 'Barreira'),
+    direto('d3', 'Aura Fixa', { direto: { passiva: true } }),
     { id: 4, nome: 'Simples', categoria: 'habilidade', ativa: true, efeitos: [], efeitosPassivos: [] },
     null,
 ];
 
-describe('painel de tecnicas do Mapa', () => {
-    it('mostra so as habilidades utilizaveis de todas as categorias', () => {
+describe('painel de tecnicas do Mapa - uso direto', () => {
+    it('lista os de uso direto (menos passivos) com botao Usar, fora dos chips de ligar', () => {
         montarStore(ficha({ poderes }));
-        render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
-        ['Visao Rubra', 'Barreira', 'Nulo'].forEach(n => expect(screen.getByRole('button', { name: `Usar ${n}` })).toBeTruthy());
-        expect(screen.queryByRole('button', { name: 'Usar Colapso' })).toBeNull();
+        const { container } = render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
+        ['Visao Rubra', 'Barreira'].forEach(n => expect(screen.getByRole('button', { name: `Usar ${n}` })).toBeTruthy());
+        expect(screen.queryByRole('button', { name: 'Usar Aura Fixa' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Editar/ })).toBeNull();
-        expect(document.querySelectorAll('.hab-poder')).toHaveLength(3);
+        expect(document.querySelectorAll('.uso-direto-lista')).toHaveLength(1);
+        const chips = [...container.querySelectorAll('.mapa-tecnica-chip')].map(c => c.textContent);
+        expect(chips.some(t => t.includes('Olho Rubro'))).toBe(true);
+        expect(chips.some(t => t.includes('Simples'))).toBe(true);
+        ['Visao Rubra', 'Barreira', 'Aura Fixa'].forEach(n => expect(chips.some(t => t.includes(n))).toBe(false));
+    });
+    it('so itens de uso direto: nao mostra o aviso de "nenhuma tecnica" e mostra a lista', () => {
+        montarStore(ficha({ poderes: [direto('d2', 'Barreira')] }));
+        render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
+        expect(screen.getByRole('button', { name: 'Usar Barreira' })).toBeTruthy();
+    });
+    it('so passivos de uso direto: nenhuma lista de Uso direto', () => {
+        montarStore(ficha({ poderes: [direto('d3', 'Aura Fixa', { direto: { passiva: true } })] }));
+        render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
+        expect(document.querySelectorAll('.uso-direto-lista')).toHaveLength(0);
+    });
+    it('sem poderes: continua o aviso de lista vazia', () => {
+        montarStore(ficha({ poderes: [] }));
+        const { container } = render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
+        expect(container.textContent).toContain('Minhas Técnicas');
+        expect(document.querySelectorAll('.uso-direto-lista')).toHaveLength(0);
+    });
+    it('ficha com Habilidades antigas dentro do Poder: migra ao abrir o Livro e nao repete', () => {
+        const minha = ficha({ poderes: [{ id: 7, nome: 'Olho Rubro', categoria: 'ocular', ativa: true, efeitos: [], efeitosPassivos: [], habilidades: [{ id: 'h1', nome: 'Limbo', tipo: 'acao', dano: { valor: '5' } }] }] });
+        montarStore(minha);
+        const { unmount } = render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
+        expect(minha.poderes).toHaveLength(2);
+        expect(minha.poderes[0]).not.toHaveProperty('habilidades');
+        expect(minha.poderes[1]).toMatchObject({ id: 'hbm_7_h1', uso: 'direto' });
+        expect(sync.salvarFichaSilencioso).toHaveBeenCalled();
+        unmount();
+        render(<PoderesFormProvider><MapaTecnicasRapidas /></PoderesFormProvider>);
+        expect(minha.poderes).toHaveLength(2);
     });
 });
 
-describe('Grimorio - cada categoria tem a secao de Habilidades', () => {
-    it('a secao aparece nos cartoes da lista', () => {
+describe('Grimorio - cartoes de itens de uso direto', () => {
+    it('uso direto mostra Usar e o editor de efeitos, sem o botao de ligar', () => {
+        montarStore(ficha({ poderes: [direto('d1', 'Rajada')] }));
+        render(<PoderesFormProvider><PoderesLista /></PoderesFormProvider>);
+        expect(screen.getByRole('button', { name: 'Usar Rajada' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Efeitos do uso direto/ })).toBeTruthy();
+        expect(screen.queryByText('Desativada')).toBeNull();
+        expect(screen.queryByText('★ ATIVADA')).toBeNull();
+    });
+    it('item comum mostra o botao de ligar e nenhum Usar nem editor de uso direto', () => {
         montarStore(ficha({ poderes: [{ id: 9, nome: 'Golpe', categoria: 'habilidade', ativa: false, efeitos: [], efeitosPassivos: [] }] }));
         render(<PoderesFormProvider><PoderesLista /></PoderesFormProvider>);
-        expect(screen.getByRole('button', { name: /Habilidades \(0\)/ })).toBeTruthy();
+        expect(screen.getByText('Desativada')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Usar / })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Efeitos do uso direto/ })).toBeNull();
+    });
+    it('todo cartao tem o criador de Habilidades que nascem do item (sem a secao antiga)', () => {
+        montarStore(ficha({ poderes: [{ id: 9, nome: 'Golpe', categoria: 'habilidade', ativa: false, efeitos: [], efeitosPassivos: [] }] }));
+        render(<PoderesFormProvider><PoderesLista /></PoderesFormProvider>);
+        expect(screen.getByRole('button', { name: /\+ Habilidade que nasce daqui/ })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Habilidades \(0\)/ })).toBeNull();
+    });
+});
+
+describe('togglePoder - guarda de uso direto', () => {
+    let probe;
+    function Sonda() { probe = usePoderesForm(); return null; }
+    it('nao liga um item de uso direto: alerta, ativa continua false e nada e gravado', () => {
+        const minha = ficha({ poderes: [direto('d1', 'Rajada', { usosMax: 3, usosPor: 'cena' })] });
+        montarStore(minha);
+        render(<PoderesFormProvider><Sonda /></PoderesFormProvider>);
+        act(() => { probe.togglePoder('d1'); });
+        expect(window.alert).toHaveBeenCalledTimes(1);
+        expect(window.alert.mock.calls[0][0]).toContain('Rajada');
+        expect(window.alert.mock.calls[0][0]).toContain('uso direto');
+        expect(minha.poderes[0].ativa).toBe(false);
+        expect(minha.combate.usosPoderes).toBeUndefined();
+        expect(st.updateFicha).not.toHaveBeenCalled();
+        expect(sync.salvarFichaSilencioso).not.toHaveBeenCalled();
+    });
+    it('item comum continua ligando normalmente', () => {
+        const minha = ficha({ poderes: [{ id: 4, nome: 'Simples', categoria: 'habilidade', ativa: false, efeitos: [], efeitosPassivos: [] }] });
+        montarStore(minha);
+        render(<PoderesFormProvider><Sonda /></PoderesFormProvider>);
+        act(() => { probe.togglePoder(4); });
+        expect(minha.poderes[0].ativa).toBe(true);
+        expect(window.alert).not.toHaveBeenCalled();
+    });
+    it('item de uso direto que estava ligado (dado antigo) ainda pode ser desligado', () => {
+        const minha = ficha({ poderes: [direto('d1', 'Rajada', { ativa: true })] });
+        montarStore(minha);
+        render(<PoderesFormProvider><Sonda /></PoderesFormProvider>);
+        act(() => { probe.togglePoder('d1'); });
+        expect(minha.poderes[0].ativa).toBe(false);
+        expect(window.alert).not.toHaveBeenCalled();
     });
 });

@@ -3,6 +3,7 @@ import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import HabilidadesDoPoder from './HabilidadesDoPoder';
+import { UsoDiretoUsar, UsoDiretoEditor } from './UsoDireto';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import AoAcertarEditor from '../shared/AoAcertarEditor';
 import SuporteEditor from '../shared/SuporteEditor';
@@ -679,7 +680,7 @@ export function PoderesFormEditor() {
                             <input type="number" min="0" max="99" placeholder="0" aria-label="Recarga em turnos (0 = sem recarga)" value={recargaTurnosPoder} onChange={e => setRecargaTurnosPoder(e.target.value)} title="Turnos do dono a esperar depois de ligar antes de poder ligar de novo. Vazio ou 0 = sem recarga." className="grimorio-form-num" />
                         </div>
                         <div className="grimorio-form-campo grimorio-form-span-tudo">
-                            <span className="grimorio-form-rotulo">Custo por turno ligado</span>
+                            <span className="grimorio-form-rotulo">{normalizarUsoHabilidade(usoPoder) === 'direto' ? 'Custo ao usar' : 'Custo por turno ligado'}</span>
                             <div className="custo-turno-campo"><input type="number" min="0" placeholder="0" aria-label="Custo por turno (vazio = sem custo)" value={custoTurnoPoder.valor} onChange={e => setCustoTurnoPoder({ ...custoTurnoPoder, valor: e.target.value })} title="Energia cobrada no início de cada turno enquanto o Poder está ligado. Vazio ou 0 = sem custo. Sem energia, o Poder desliga." /><select aria-label="Modo do custo por turno" value={custoTurnoPoder.modo} onChange={e => setCustoTurnoPoder({ ...custoTurnoPoder, modo: e.target.value })}><option value="fixo">fixo</option><option value="percMax">% do máx.</option></select><select aria-label="Energia do custo por turno" value={custoTurnoPoder.energia} onChange={e => setCustoTurnoPoder({ ...custoTurnoPoder, energia: e.target.value })}>{ENERGIAS_CUSTO.map(en => <option key={en} value={en}>{en}</option>)}</select></div>
                             {custoTurnoExtrasPoder.map((ex, ix) => (
                                 <div className="custo-turno-campo" key={ix}>
@@ -1003,7 +1004,8 @@ export function PoderesLista() {
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: '120px' }}>
                                     
-                                    {/* BOTÃO ATIVAR/DESATIVAR MAGIA COMPLETA */}
+                                    {/* 🎯 Uso direto em alvos (core/usoDireto.js): botão Usar em vez de ligar. */}
+                                    {p.uso === 'direto' ? <UsoDiretoUsar poder={p} /> : (
                                     <button
                                         type="button"
                                         className={`btn-neon grimorio-btn${isEquipped ? ' btn-green' : ''}`}
@@ -1016,6 +1018,7 @@ export function PoderesLista() {
                                             : p.uso === 'infusao' ? (isEquipped ? '✨ INFUNDIDA' : '✨ Infundir')
                                                 : (isEquipped ? '★ ATIVADA' : 'Desativada')}
                                     </button>
+                                    )}
                                     {(p.uso === 'ataque' || p.uso === 'infusao') && (
                                         <span className="uso-habilidade-selo" title="Desliga sozinha quando o golpe termina">
                                             {p.uso === 'ataque' ? '⚔️ Ataque: vale 1 golpe' : '✨ Infusão: Ação Bônus, vale 1 golpe'}
@@ -1072,6 +1075,7 @@ export function PoderesLista() {
                                 </div>
                             </div>
                             
+                            <UsoDiretoEditor poder={p} />
                             <HabilidadesDoPoder poderId={p.id} />
                             <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
                             <TiposDanoEditor colecao="poderes" itemId={p.id} />

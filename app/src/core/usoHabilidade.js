@@ -5,6 +5,7 @@
 //    'ligar'   (padrão) liga/desliga; enquanto ligada, os bônus e o dano entram em todo golpe.
 //    'ataque'  entra no PRÓXIMO golpe e desliga sozinha quando ele termina (depois dos reusos).
 //    'infusao' gasta uma Ação Bônus ao ligar; o dano dela soma ao próximo golpe e ela desliga quando ele termina.
+//    'direto'  não liga: tem um botão Usar que escolhe os alvos e aplica Dano/Estados/Cura/Empurrão na hora (core/usoDireto.js).
 //  Técnica (campo `uso`):
 //    ''        memorizada: fica equipada e entra em todo golpe até ser esquecida.
 //    'infusao' gasta uma Ação Bônus no golpe; desequipa sozinha quando ele termina.
@@ -18,6 +19,7 @@ export const USOS_HABILIDADE = [
     { id: 'ligar', rotulo: 'Liga/Desliga', dica: 'Ligada, os bônus e o dano entram em todo golpe até você desligar.' },
     { id: 'ataque', rotulo: 'Ataque', dica: 'Entra no próximo golpe e desliga sozinha quando ele termina.' },
     { id: 'infusao', rotulo: 'Infusão (Ação Bônus)', dica: 'Gasta uma Ação Bônus; o dano dela soma ao próximo golpe e ela desliga quando ele termina.' },
+    { id: 'direto', rotulo: 'Uso direto em alvos', dica: 'Não liga: o botão Usar escolhe os alvos e aplica o Dano, os Estados, a Cura ou o Empurrão na hora. Configure os efeitos no cartão.' },
 ];
 
 export const USOS_TECNICA = [

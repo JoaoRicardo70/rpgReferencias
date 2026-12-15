@@ -10,6 +10,7 @@ import { usePreferenciasDaConta } from './hooks/usePreferenciasDaConta';
 // 🔥 IMPORTANDO O MOTOR DE VOZ PARA O TOPO DO APP 🔥
 import { useVoiceChat } from './hooks/useVoiceChat';
 import { bloqueiosDeVoz } from './core/vozSentidos';
+import { temHabilidadesAntigas } from './core/migrarHabilidadesDoPoder';
 import { VoiceContext } from './hooks/VoiceContext';
 import { ChatContext } from './hooks/ChatContext';
 import { useChats } from './hooks/useChats';
@@ -356,7 +357,8 @@ export default function App() {
                 carregarDadosFicha(dados, nomeSanitizado);
                 // 🔥 Persiste imediatamente a migração de ficha.passivas -> ficha.poderes
                 // (ver migrarPassivasParaPoderes), para não repeti-la a cada login.
-                if (leitura.ok && Array.isArray(dados.passivas) && dados.passivas.length > 0) {
+                // 🌳 Idem para as Habilidades de dentro dos Poderes que viraram itens (core/migrarHabilidadesDoPoder.js).
+                if (leitura.ok && ((Array.isArray(dados.passivas) && dados.passivas.length > 0) || temHabilidadesAntigas(dados))) {
                     salvarFirebaseImediato().catch(() => {});
                 }
             }
