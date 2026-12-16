@@ -4337,6 +4337,11 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .camera3d-botao.ativo { border-color: #ffcc00; color: #ffcc00; box-shadow: 0 0 8px rgba(255, 204, 0, 0.5); }
 .camera3d-botao:disabled { opacity: 0.45; cursor: not-allowed; }
 .camera3d-dica { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.7); border: 1px solid #00ccff; color: #ddd; font-size: 0.8em; pointer-events: none; white-space: nowrap; }
+/* 🎯 Mira do centro na 1ª pessoa com o mouse travado (os cliques valem onde ela aponta) */
+.camera3d-mira { position: absolute; top: 50%; left: 50%; z-index: 2; width: 22px; height: 22px; transform: translate(-50%, -50%); border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; box-shadow: 0 0 4px #000, inset 0 0 3px #000; pointer-events: none; }
+.camera3d-mira::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); border-radius: 50%; background: #ff003c; box-shadow: 0 0 4px #ff003c; }
+/* 🎯 Nome do personagem mirado no 3D */
+.token3d-rotulo.mirado { color: #ffd6de; box-shadow: 0 0 8px rgba(255, 0, 60, 0.7); }
 
 /* ✨ Gaveta da Sexta-Feira: abre de qualquer aba (components/ia/GavetaSextaFeira.jsx). O botão fica acima do botão do chat
    (.dock-com, mesmo canto) e a gaveta acima dele (9990), abaixo das janelas (10000+). */
@@ -4411,6 +4416,15 @@ body.tela-cheia-3d-ativa { overflow: hidden; }
 .mapa-3d-hotbar-cartao-sem-alvo { color: #8aa0b8; margin-top: 4px; font-style: italic; }
 .mapa-3d-hotbar-cartao-dica { color: #8aa0b8; font-size: 0.9em; margin-top: 4px; }
 .mapa-3d-hotbar-abas { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+/* 🎯 Quem está mirado, em cima das abas da barra de ações (clique num personagem no 3D para mirar) */
+.mapa-3d-mira { display: flex; justify-content: center; font-size: 0.85em; }
+.mapa-3d-mira > span { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; background: rgba(6, 10, 20, 0.88); border: 1px solid rgba(0, 255, 204, 0.3); }
+.mapa-3d-mira-alvo { border-color: #ff003c !important; color: #ffd6de; box-shadow: 0 0 8px rgba(255, 0, 60, 0.45); }
+.mapa-3d-mira-alvo strong { color: #fff; }
+.mapa-3d-mira-dica { color: #8aa0b8; }
+.mapa-3d-mira-aviso { border-color: #ffcc00 !important; color: #ffcc00; white-space: normal; text-align: center; }
+.mapa-3d-mira-soltar { width: auto; margin: 0; padding: 0 4px; border: 0; background: none; color: #ff8aa0; font-size: 1em; line-height: 1; cursor: pointer; }
+.mapa-3d-mira-soltar:hover, .mapa-3d-mira-soltar:focus-visible { color: #fff; }
 .mapa-3d-hotbar-aba { min-height: 32px; padding: 5px 12px; border: 1px solid #8aa0b8; border-bottom: 0; border-radius: 6px 6px 0 0; background: rgba(6, 10, 20, 0.85); color: #8aa0b8; font-weight: bold; cursor: pointer; }
 .mapa-3d-hotbar-aba small { opacity: 0.75; margin-left: 2px; }
 .mapa-3d-hotbar-aba.ativa { border-color: #ffcc00; color: #ffcc00; background: rgba(40, 32, 0, 0.9); }

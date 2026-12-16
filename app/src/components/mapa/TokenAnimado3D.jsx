@@ -19,6 +19,8 @@ const SUMIR_RASTRO = 0.8; // segundos para o rastro do arremesso sumir depois qu
 const INCLINACAO_NO_ARREMESSO = 1.1; // radianos: a placa tomba no meio do voo e se endireita ao parar
 const RAPIDEZ_DA_INCLINACAO = 6; // quão rápido a inclinação do voo acompanha a curva
 const ALTURA_PARA_PLANAR = 0.3; // casas: acima disso ele está no ar (inclina nas curvas)
+const COR_DA_MIRA = '#ff003c';
+const PULSO_DA_MIRA = 5; // radianos por segundo: o anel do alvo pulsa devagar
 
 // 🏃🪧 Um personagem no 3D: um standee (placa em pé com a imagem da ficha, sobre uma base na cor do jogador) que vira
 // de frente para a câmera. Sem imagem, ou se ela não carregar, a placa mostra a inicial; vulto é uma placa cinza com "?".
@@ -28,11 +30,13 @@ const ALTURA_PARA_PLANAR = 0.3; // casas: acima disso ele está no ar (inclina n
 // 💥 `arremesso` (o efeito do arremesso deste token, ou null): em vez de andar, sai voando em linha reta até onde parou,
 // tombando e deixando um rastro (core/arremesso3D.js). `registro` (ref com um Map): onde ele está desenhado a cada quadro,
 // para a câmera seguir. `escondido`: em primeira pessoa o próprio standee some (a câmera está nos olhos dele).
-export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClicar, arremesso = null, registro = null, escondido = false }) {
+// 🎯 `mirado`: é o alvo dos meus ataques — um anel vermelho pulsando no pé e o nome com a mira.
+export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClicar, arremesso = null, registro = null, escondido = false, mirado = false }) {
     const grupo = useRef(null);
     const placa = useRef(null);
     const sombra = useRef(null);
     const linha = useRef(null);
+    const anelDaMira = useRef(null);
     const atual = useRef([tk.x + 0.5, altitude, tk.y + 0.5]); // onde está desenhado agora: [x, altura, z] em casas
     const trajeto = useRef(null);
     const inicio = useRef(0);
@@ -159,6 +163,10 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
             const encolhe = 1 / (1 + altura * 0.12); // quanto mais alto, menor e mais fraca a sombra
             sombra.current.scale.set(encolhe, encolhe, encolhe);
         }
+        if (anelDaMira.current) {
+            const pulso = 1 + 0.12 * Math.sin(relogio.current * PULSO_DA_MIRA);
+            anelDaMira.current.scale.set(pulso, pulso, pulso);
+        }
         if (linha.current) {
             linha.current.visible = !escondido && altura > 0.3;
             linha.current.position.set(x, altura / 2, z);
@@ -183,6 +191,13 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
                     <cylinderGeometry args={[RAIO_BASE, RAIO_BASE * 1.08, ALTURA_BASE, 32]} />
                     <meshStandardMaterial color={tk.cor} emissive={tk.cor} emissiveIntensity={0.25} roughness={0.5} metalness={0.2} />
                 </mesh>
+                {/* 🎯 Alvo dos meus ataques: anel vermelho no chão, em volta da base (vai junto com ele, voando ou andando). */}
+                {mirado && !escondido && (
+                    <mesh ref={anelDaMira} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+                        <ringGeometry args={[RAIO_BASE * 1.25, RAIO_BASE * 1.55, 40]} />
+                        <meshBasicMaterial color={COR_DA_MIRA} transparent opacity={0.9} depthWrite={false} toneMapped={false} />
+                    </mesh>
+                )}
                 {/* A placa (e o retrato da base, para não ficar de cabeça para baixo): giram só em pé para ficar de frente para a câmera (no useFrame). */}
                 <group ref={placa}>
                     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, ALTURA_BASE + 0.003, 0]}>
@@ -197,8 +212,8 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
                 {/* O nome fica preso pela borda de baixo no topo da placa (com a câmera inclinada, centrado ele tampava a imagem). */}
                 {!escondido && (
                     <Html position={[0, alturaDoRotulo(), 0]} style={{ pointerEvents: 'none' }}>
-                        <div className="token3d-rotulo" style={{ borderColor: tk.cor }}>
-                            {tk.vulto ? '?' : `${tk.nome}${tk.z > 0 ? ` ☁️ ${tk.z}m` : ''}`}
+                        <div className={`token3d-rotulo${mirado ? ' mirado' : ''}`} style={{ borderColor: mirado ? COR_DA_MIRA : tk.cor }}>
+                            {mirado ? '🎯 ' : ''}{tk.vulto ? '?' : `${tk.nome}${tk.z > 0 ? ` ☁️ ${tk.z}m` : ''}`}
                         </div>
                     </Html>
                 )}

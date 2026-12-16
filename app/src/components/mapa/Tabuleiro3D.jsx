@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, events as eventosPadrao } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D, RepeatWrapping } from 'three';
 import Relevo3D from './Relevo3D';
@@ -21,6 +21,37 @@ import { CAMERA_LIVRE, CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, DISTANCIA_MINIMA_S
 import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores, canvasDoChao3D, canvasDeGranulado } from './cenarioArredores';
 
 const GRANULADO_POR_CASA = 1.5; // quantas repetições do granulado por casa
+
+// 🎯 Mouse travado (1ª pessoa, ControleDeCamera3D.jsx): o cursor some e a posição dele não muda, então os cliques e o
+// passar do mouse valem para o CENTRO da tela (onde fica a mira). Solto, tudo como sempre.
+export function eventosComMira(store) {
+    const base = eventosPadrao(store);
+    return {
+        ...base,
+        compute(evento, estado) {
+            const tela = estado.gl && estado.gl.domElement;
+            if (typeof document !== 'undefined' && tela && document.pointerLockElement === tela) {
+                estado.pointer.set(0, 0);
+                estado.raycaster.setFromCamera(estado.pointer, estado.camera);
+                return;
+            }
+            base.compute(evento, estado);
+        },
+    };
+}
+
+// Acompanha se o mouse está travado no tabuleiro (para mostrar a mira e a dica certa).
+function useMouseTravado(ativo) {
+    const [travado, setTravado] = useState(false);
+    useEffect(() => {
+        if (!ativo || typeof document === 'undefined') { setTravado(false); return undefined; }
+        const ver = () => setTravado(!!document.pointerLockElement && !!document.pointerLockElement.closest?.('.tabuleiro3d'));
+        ver();
+        document.addEventListener('pointerlockchange', ver);
+        return () => document.removeEventListener('pointerlockchange', ver);
+    }, [ativo]);
+    return travado;
+}
 const RELEVO_DO_GRANULADO = 0.5;
 
 // 🌄 Paisagem em volta das casas: o terreno do cenário continua para fora (ou a imagem do Mestre, borrada), e mais longe
@@ -101,7 +132,8 @@ function LuzDoSol({ mapSize, ambiente }) {
 // último arremesso enquanto é animado (useEfeitoArremessoAtivo), ou null. ⌨️ `moverPorTeclado(x, y, z)`: grava um passo do
 // teclado (WASD/Espaço/Shift nos modos Seguir e 1ª pessoa); `intervaloDoTeclado`: segundos entre passos segurando a tecla.
 // ✨ `efeitosPoder`: os golpes do feed que estão sendo animados agora (useEfeitosDePoder3D, em EfeitosPoder3D.jsx).
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null }) {
+// 🎯 `alvoNome`: o personagem mirado (anel vermelho no pé dele).
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null, alvoNome = null }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
@@ -122,6 +154,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         return () => document.removeEventListener('pointerdown', tocar, true);
     }, []);
     const tecladoLigado = !!moverPorTeclado && focoNoMapa && modoCamera !== CAMERA_LIVRE;
+    const mouseTravado = useMouseTravado(primeiraPessoa);
 
     useEffect(() => {
         if (!mapUrl) {
@@ -280,11 +313,13 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 <div className="camera3d-dica">
                     {tecladoLigado && !tabuleiroEmUso
                         ? 'Clique no tabuleiro para andar com WASD'
-                        : `${tecladoLigado ? 'WASD anda · Espaço sobe · Shift desce · ' : ''}${primeiraPessoa ? 'arraste para olhar · clique no chão para andar · Esc volta' : 'para onde a câmera olha'}`}
+                        : `${tecladoLigado ? 'WASD anda · Espaço sobe · Shift desce · ' : ''}${!primeiraPessoa ? 'para onde a câmera olha' : mouseTravado ? 'mexa o mouse para olhar · clique pela mira: anda ou mira no personagem · Esc solta o mouse' : 'clique no tabuleiro para olhar com o mouse · Esc volta'}`}
                 </div>
             )}
+            {/* 🎯 A mira do centro, com o mouse travado na 1ª pessoa: os cliques valem onde ela aponta. */}
+            {primeiraPessoa && mouseTravado && <div className="camera3d-mira" aria-hidden="true" />}
             {/* className: a cena vira um "andar" próprio, então os nomes (Html) não passam por cima da barra da câmera. */}
-            <Canvas className="tabuleiro3d-cena" shadows camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
+            <Canvas className="tabuleiro3d-cena" events={eventosComMira} shadows camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
                 {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
                 <color attach="background" args={[ambiente.horizonte]} />
                 <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3, mapSize * 3.2]} />
@@ -341,6 +376,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                         arremesso={arremessoDoToken(arremesso, tk.nome, tk.x, tk.y)}
                         registro={posicoes}
                         escondido={primeiraPessoa && tk.nome === focoNome}
+                        mirado={!!alvoNome && tk.nome === alvoNome}
                     />
                 ))}
                 {/* 💥 Onda do impacto e estilhaços do último arremesso (o Cego não vê). */}

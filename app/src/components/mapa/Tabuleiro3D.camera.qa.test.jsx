@@ -94,7 +94,7 @@ describe('Tabuleiro3D - dica da primeira pessoa', () => {
         fireEvent.click(seguir());
         expect(container.querySelector('.camera3d-dica')).toBeNull();
         fireEvent.click(primeira());
-        expect(container.querySelector('.camera3d-dica').textContent).toBe('arraste para olhar · clique no chão para andar · Esc volta');
+        expect(container.querySelector('.camera3d-dica').textContent).toBe('clique no tabuleiro para olhar com o mouse · Esc volta');
         fireEvent.click(livre());
         expect(container.querySelector('.camera3d-dica')).toBeNull();
     });

@@ -98,3 +98,30 @@ describe('TokenAnimado3D: passos encadeados (teclado segurado)', () => {
         expect(() => unmount()).not.toThrow();
     });
 });
+
+describe('TokenAnimado3D - mirado', () => {
+    it('rótulo ganha a mira, a classe e a borda vermelha', () => {
+        const { container } = montar({ nome: 'Bruno', x: 2, y: 3, z: 0, cor: '#00ff00' }, { mirado: true });
+        const r = container.querySelector('.token3d-rotulo');
+        expect(r.className).toContain('mirado');
+        expect(r.textContent).toBe('🎯 Bruno');
+        expect(r.style.borderColor).not.toBe('rgb(0, 255, 0)');
+        expect(container.querySelector('ringGeometry')).toBeTruthy();
+    });
+    it('não mirado: sem anel, sem classe, sem prefixo', () => {
+        const { container } = montar({ nome: 'Bruno', x: 2, y: 3, z: 0, cor: '#00ff00' });
+        const r = container.querySelector('.token3d-rotulo');
+        expect(r.className).not.toContain('mirado');
+        expect(r.textContent).toBe('Bruno');
+        expect(container.querySelector('ringGeometry')).toBeNull();
+    });
+    it('vulto mirado: "🎯 ?" sem vazar o nome', () => {
+        const { container } = montar({ nome: 'Bruno', x: 2, y: 3, z: 0, cor: '#444', vulto: true }, { mirado: true });
+        expect(container.querySelector('.token3d-rotulo').textContent).toBe('🎯 ?');
+    });
+    it('escondido (1ª pessoa, o próprio): sem anel nem rótulo', () => {
+        const { container } = montar({ nome: 'Alice', x: 2, y: 3, z: 0, cor: '#0f0' }, { mirado: true, escondido: true });
+        expect(container.querySelector('ringGeometry')).toBeNull();
+        expect(container.querySelector('.token3d-rotulo')).toBeNull();
+    });
+});

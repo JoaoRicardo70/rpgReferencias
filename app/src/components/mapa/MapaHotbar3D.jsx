@@ -7,6 +7,7 @@ import { useArsenalForm } from '../arsenal/ArsenalFormContext';
 import { useNomeNaTela } from '../shared/useCegueira';
 import { useAlternarTecnica } from './MapaCombate';
 import MapaOpcoesGolpe from './MapaOpcoesGolpe';
+import { AlvoDaMira3D } from './MiraNoMapa3D';
 import { resolverAtaqueSalvo } from '../../core/ataquesSalvos';
 import { ID_LUGAR_HOTBAR, ABAS_HOTBAR, TECLAS_HOTBAR, ICONES_HOTBAR, slotsDaAba, contagemPorAba, abaInicial, paginaDeSlots, acaoDoSlot, indiceDaTecla } from '../../core/hotbar3D';
 
@@ -207,6 +208,8 @@ export function BarraDeAcoes3D() {
                     <span className="mapa-3d-hotbar-cartao-dica">{acaoDoSlot(doCartao, { liberado }).dica}</span>
                 </div>
             )}
+            {/* 🎯 Quem está mirado (clique num personagem no 3D para mirar) */}
+            <AlvoDaMira3D />
             <div className="mapa-3d-hotbar-abas" role="tablist" aria-label="Tipos de ação" onKeyDown={aoTeclaNasAbas}>
                 {ABAS_HOTBAR.map(a => (
                     <button key={a.id} type="button" role="tab" id={`mapa-3d-hotbar-aba-${a.id}`} aria-selected={aba === a.id} tabIndex={aba === a.id ? 0 : -1} aria-controls="mapa-3d-hotbar-slots"

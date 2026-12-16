@@ -31,7 +31,7 @@ const dica = (c) => c.querySelector('.camera3d-dica');
 const ativo = () => screen.getByTestId('teclado').getAttribute('data-ativo');
 const ultimo = () => h.teclado.at(-1);
 const TXT_SEGUIR = 'WASD anda · Espaço sobe · Shift desce · para onde a câmera olha';
-const TXT_PRIMEIRA = 'WASD anda · Espaço sobe · Shift desce · arraste para olhar · clique no chão para andar · Esc volta';
+const TXT_PRIMEIRA = 'WASD anda · Espaço sobe · Shift desce · clique no tabuleiro para olhar com o mouse · Esc volta';
 const TXT_CLIQUE = 'Clique no tabuleiro para andar com WASD';
 
 describe('Tabuleiro3D - teclado: ativo só com o tabuleiro em uso', () => {
@@ -102,9 +102,9 @@ describe('Tabuleiro3D - teclado: ativo só com o tabuleiro em uso', () => {
         expect(dica(container)).toBeNull();
         fireEvent.click(botao(/1ª pessoa/));
         expect(ativo()).toBe('false');
-        expect(dica(container).textContent).toBe('arraste para olhar · clique no chão para andar · Esc volta');
+        expect(dica(container).textContent).toBe('clique no tabuleiro para olhar com o mouse · Esc volta');
         fireEvent.pointerDown(document.body);
-        expect(dica(container).textContent).toBe('arraste para olhar · clique no chão para andar · Esc volta');
+        expect(dica(container).textContent).toBe('clique no tabuleiro para olhar com o mouse · Esc volta');
     });
     it('personagem some do Mapa: volta a Livre e o teclado desliga', () => {
         const { rerender, container } = montar();
