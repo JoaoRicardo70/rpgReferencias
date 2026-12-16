@@ -2,6 +2,7 @@ import React, { useContext, useEffect } from 'react';
 import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
+import { useEfeitosDePoder3D } from './EfeitosPoder3D';
 import MapaPalco3D from './MapaPalco3D';
 import MapaMundi from './MapaMundi';
 import MapaViewport from './MapaViewport';
@@ -139,6 +140,8 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
     const casaDeQuemMovo = Object.entries(tokenMap || {}).find(([, lista]) => (lista || []).some(tk => tk.nome === (nomeMovimento || meuNome)));
     const foco = casaDeQuemMovo ? (([x, y]) => ({ x, y }))(casaDeQuemMovo[0].split(',').map(Number)) : null;
     const cego = cegueira !== null;
+    // ✨ Item 7: os golpes do feed viram efeitos no 3D (só no 3D; o Cego não vê).
+    const efeitosPoder = useEfeitosDePoder3D(!!modo3D && !cego);
     const naoDistingue = cego && cegueira < 2;
     // 🎯 Dá para mirar num vulto (as mesmas regras de quem pode ser alvo); o nome continua escondido (useCegueira.js).
     const mirarVulto = (nome) => {
@@ -172,7 +175,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         // 🖥️ HUD 3D (etapa a): o Palco decide se o tabuleiro fica na página ou em tela cheia; os avisos vão junto.
         return (
             <MapaPalco3D avisos={<>{avisoEscolha}{avisoCego}{barraConfirmacao}</>}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
+                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokens3D} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} inspecionarToken={(nome) => { if (!naoDistingue || nome === meuNome) inspecionar('jogador', nome); else mirarVulto(nome); }} />
             </MapaPalco3D>
         );
     }

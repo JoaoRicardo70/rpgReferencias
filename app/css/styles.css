@@ -4310,6 +4310,25 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 /* 🪧 Nome do personagem no 3D: preso pela borda de baixo no topo do standee, para não tampar a imagem */
 .token3d-rotulo { transform: translate(-50%, calc(-100% - 4px)); background: rgba(0, 0, 0, 0.8); padding: 2px 6px; border-radius: 4px; border: 1px solid; color: #fff; font-size: 12px; font-weight: bold; text-shadow: 0 0 5px #000; white-space: nowrap; pointer-events: none; }
 
+/* ✨ Efeitos de poder no 3D (EfeitosPoder3D.jsx): o número do dano (ou "Errou") sobe do alvo quando o golpe chega.
+   --cor-golpe = cor do elemento (dourado no crítico, vermelho no fatal); o atraso da animação é o tempo do voo. */
+.efeito3d-numero { --cor-golpe: #00ffcc; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); color: #fff; font-size: 22px; font-weight: 900; line-height: 1; white-space: nowrap; pointer-events: none; text-shadow: 0 0 6px var(--cor-golpe), 0 0 14px var(--cor-golpe), 0 2px 3px #000; animation: efeito3dSobe 1.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.efeito3d-numero-nivel { font-size: 11px; letter-spacing: 2px; color: var(--cor-golpe); text-shadow: 0 0 6px #000, 0 1px 2px #000; }
+.efeito3d-numero--critico { font-size: 28px; }
+.efeito3d-numero--fatal { font-size: 34px; }
+.efeito3d-numero--errou { font-size: 15px; font-weight: bold; font-style: italic; color: #d6dbe2; text-shadow: 0 0 4px #000, 0 1px 2px #000; animation-duration: 1.2s; }
+@keyframes efeito3dSobe {
+    0% { opacity: 0; transform: translate(-50%, -60%) scale(0.5); }
+    12% { opacity: 1; transform: translate(-50%, -100%) scale(1.15); }
+    25% { transform: translate(-50%, -110%) scale(1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -230%) scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .efeito3d-numero { animation-name: efeito3dAparece; }
+}
+@keyframes efeito3dAparece { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
 /* 🎥 Câmera do 3D: barra Livre / Seguir / 1ª pessoa por cima da cena, e a dica da primeira pessoa */
 .tabuleiro3d { position: relative; height: 100%; }
 .tabuleiro3d-cena { z-index: 0; }

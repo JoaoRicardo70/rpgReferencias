@@ -7,6 +7,7 @@ import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
 import ControleDeCamera3D from './ControleDeCamera3D';
 import EfeitosArremesso3D from './EfeitosArremesso3D';
+import EfeitosPoder3D from './EfeitosPoder3D';
 import Desabamento3D from './Desabamento3D';
 import { DURACAO_DO_DESABAMENTO, crateraDoArremesso } from '../../core/desabamento3D';
 import MovimentoPorTeclado3D from './MovimentoPorTeclado3D';
@@ -99,7 +100,8 @@ function LuzDoSol({ mapSize, ambiente }) {
 // 🎥 `focoNome`: o personagem que eu movo (a câmera pode seguir ele ou ver pelos olhos dele). 💥 `arremesso`: o efeito do
 // último arremesso enquanto é animado (useEfeitoArremessoAtivo), ou null. ⌨️ `moverPorTeclado(x, y, z)`: grava um passo do
 // teclado (WASD/Espaço/Shift nos modos Seguir e 1ª pessoa); `intervaloDoTeclado`: segundos entre passos segurando a tecla.
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado }) {
+// ✨ `efeitosPoder`: os golpes do feed que estão sendo animados agora (useEfeitosDePoder3D, em EfeitosPoder3D.jsx).
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
@@ -344,6 +346,10 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 {/* 💥 Onda do impacto e estilhaços do último arremesso (o Cego não vê). */}
                 {!escuro && arremesso && (
                     <EfeitosArremesso3D key={arremesso.id} efeito={arremesso} alturaFinal={metrosEmCasas(arremesso.destino?.[2] || 0, escala)} />
+                )}
+                {/* ✨ Golpes do feed: projétil ou corte até o alvo, impacto na cor do elemento e o número do dano (o Cego não vê). */}
+                {!escuro && Array.isArray(efeitosPoder) && efeitosPoder.length > 0 && (
+                    <EfeitosPoder3D efeitos={efeitosPoder} posicoes={posicoes} escondido={primeiraPessoa ? focoNome : null} />
                 )}
                 {/* ⌨️ Andar pelo teclado, relativo à câmera (só Seguir e 1ª pessoa). */}
                 <MovimentoPorTeclado3D
