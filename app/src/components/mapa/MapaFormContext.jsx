@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useMemo, useRef, useEffect,
 import { vooNaMesmaCasa } from '../../core/altitudeNoMapa';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { acertoGarantidoPorExpansao, sanitizar as chaveDoNome } from '../../core/expansaoDominio';
+import { barreiraNoCaminho } from '../../core/barreiraExpansao';
 import { salvarFichaSilencioso, salvarFirebaseImediato, enviarParaFeed, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
 import { imagemParaCenario } from '../../services/imagemFicha';
 import { calcularAcerto, calcularEficaciaCura, somarBonusBase } from '../../core/engine';
@@ -941,9 +942,28 @@ export function MapaFormProvider({ children }) {
 
     // 🔥 SALVAMENTO ISOLADO DE POSIÇÕES POR CENA 🔥
     // `zForcado` (metros): o teclado do 3D já diz a altura do passo; sem ele vale o campo Z.
+    const avisoBarreiraEm = useRef(0);
     const handleCellClick = useCallback((x, y, zForcado) => {
         const z = Number.isFinite(zForcado) ? Math.round(zForcado) : (parseInt(altitudeInput) || 0);
-        
+
+        // 🧱 Barreira de uma Expansão de Domínio: atravessar a borda só pelo teste (painel da Expansão) ou com a liberação do Mestre.
+        // O token do próprio Mestre passa livre; o NPC que ele controla obedece à barreira.
+        if (!(isMestre && !atorAtivo)) {
+            const st = useStore.getState();
+            const nomeMover = atorAtivo ? atorAtivo.nomeFicha : meuNome;
+            const fichaMover = atorAtivo ? atorAtivo.ficha : minhaFicha;
+            const de = fichaMover?.posicoes?.[cenaRenderId] || (fichaMover?.posicao && (fichaMover.posicao.cenaId || 'default') === cenaRenderId ? fichaMover.posicao : null);
+            const todas = { ...(st.personagens || {}), ...(meuNome && minhaFicha ? { [chaveDoNome(meuNome)]: minhaFicha } : {}) };
+            const bloqueio = barreiraNoCaminho(todas, nomeMover, de, { x, y, z }, cenario, cenaRenderId);
+            if (bloqueio) {
+                const agora = Date.now();
+                if (agora - avisoBarreiraEm.current > 3000) {
+                    avisoBarreiraEm.current = agora;
+                    st.adicionarAviso?.(`🧱 A barreira da Expansão ${bloqueio.exp.poder.nome} impede ${bloqueio.sentido === 'sair' ? 'a saída' : 'a entrada'}. Use o painel 🌀 Expansões no Mapa para tentar atravessar.`, 'alerta');
+                }
+                return;
+            }
+        }
         // 🎭 Atuando como um NPC: o clique move a ficha DELE (só os campos de posição), não a do Mestre.
         if (atorAtivo) {
             salvarCamposPersonagem(atorAtivo.nomeFicha, camposPosicaoNaCena(cenaRenderId, { x, y, z }));
@@ -970,7 +990,7 @@ export function MapaFormProvider({ children }) {
             salvarFichaSilencioso();
             processarEntradaNaZona(oldPos, x, y, z, meuNome);
         }
-    }, [atorAtivo, cenaRenderId, altitudeInput, updateFicha, processarEntradaNaZona, meuNome, minhaFicha, cenario]);
+    }, [atorAtivo, cenaRenderId, altitudeInput, updateFicha, processarEntradaNaZona, meuNome, minhaFicha, cenario, isMestre]);
 
     // 📍 Mover o PRÓPRIO personagem pede confirmação: um clique na casa só marca o destino e o jogador
     // escolhe "Ir para lá" ou "Ficar" — assim clicar perto de outro token (ou sem querer) não teleporta

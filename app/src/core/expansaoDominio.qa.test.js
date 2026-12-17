@@ -12,7 +12,7 @@ const aberta = (extra = {}) => ({ cenaId: 'c1', x: 5, y: 5, z: 0, raio: 3, em: 1
 describe('normalizarExpansao', () => {
     it('defaults para entrada vazia/invalida', () => {
         [undefined, null, 'x', 5].forEach(v => {
-            expect(normalizarExpansao(v)).toEqual({ tipo: 'fechada', areaBase: AREA_BASE_PADRAO, continuaAposDerrota: false, efeitosInimigos: null });
+            expect(normalizarExpansao(v)).toEqual({ tipo: 'fechada', areaBase: AREA_BASE_PADRAO, continuaAposDerrota: false, invertida: false, efeitosInimigos: null });
         });
     });
     it('aceita tipos validos e rejeita invalidos', () => {

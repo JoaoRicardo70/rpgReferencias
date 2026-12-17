@@ -8,14 +8,40 @@ import { enviarParaFeed, salvarFichaSilencioso, salvarFichaAlvoSilencioso, salva
 import { aplicarEfeitosDaHabilidade, habilidadeAgride } from '../services/habilidadesEfeitos';
 import { getPoderDeEntidade } from '../core/disputaPoder';
 import { getPosicaoEntidade } from '../core/alcance';
-import { relacaoEntre } from '../core/lados';
+import { relacaoEntre, equipeDe } from '../core/lados';
 import { ehNpc } from '../core/tipoPersonagem';
 import { ehNomeFantasma } from '../core/ilusoes';
 import { desligarPoderNoRascunho } from '../core/custoPorTurno';
 import { habilidadeDoItem, normalizarDireto } from '../core/usoDireto';
+import { barreiraInicial, barreiraQuebrada, vidaDoTotem, fichaDoTotem, nomeDoTotem } from '../core/barreiraExpansao';
+import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
+import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
+import { criarTotem, removerTotem, apagarTentativasDe } from '../services/expansaoAcoes';
 import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar } from '../core/expansaoDominio';
 
 export const ESPERA_CO_MESTRE_EXPANSAO_MS = 4000;
+// Por que a barreira (Fechada) ou o Totem (Aberta) desfaz a Expansão ('' = continua). `totensVistos` = Totens já vistos na mesa
+// nesta sessão: só um Totem que JÁ apareceu e sumiu conta como destruído (recarregar a página ou a mesa ainda carregando não desfaz nada).
+function motivoDaEstrutura(config, ativa, todas, totensVistos) {
+    if (config.tipo === 'fechada' && barreiraQuebrada(ativa.barreira)) return 'a barreira quebrou';
+    if (config.tipo === 'aberta' && ativa.totem) {
+        const chave = sanitizar(ativa.totem);
+        const totem = todas[chave];
+        // Visto POR ABERTURA (`em`): reabrir a mesma Expansão gera o mesmo nome de Totem e não pode herdar o "já vi" da anterior.
+        const marca = `${chave}|${ativa.em}`;
+        if (totem) totensVistos.add(marca);
+        if (totem && totem.vida && Number(totem.vida.atual) <= 0) return 'o Totem foi destruído';
+        if (!totem && totensVistos.has(marca)) return 'o Totem foi destruído';
+    }
+    return '';
+}
+
+// Lado a lado, o menor `atual` (golpes só diminuem): uma cópia remota antiga não desfaz dano na barreira guardada.
+function barreiraMaisGasta(a, b) {
+    if (!a || !b) return b || a || null;
+    const menor = (x, y) => ({ ...y, atual: Math.min(Number(x && x.atual), Number(y && y.atual)) });
+    return { ...b, dentro: menor(a.dentro, b.dentro), fora: menor(a.fora, b.fora) };
+}
 
 const temEfeitos = (hab) => !!(hab && (habilidadeAgride(hab) || (hab.suporte && ((hab.suporte.buffs || []).length || hab.suporte.cura || hab.suporte.escudo))));
 
@@ -31,6 +57,7 @@ export default function useExpansoesDeDominio() {
     // Guardas desta sessão: uma cópia remota antiga (antes da gravação chegar ao servidor) não pode reabrir a Expansão nem repetir os efeitos.
     const abertas = useRef(new Map()); // `${nome}|${id}` -> registro que este app abriu
     const aplicados = useRef(new Set()); // `${nome}|${id}|${em}|${alvo}`
+    const totensVistos = useRef(new Set());
     const primeiraVista = useRef(new Map()); // NPC: quando o Co-Mestre viu a Expansão ligada sem área pela primeira vez
     const [tique, setTique] = useState(0); // refaz a checagem depois da espera do Co-Mestre
     const temporizador = useRef(null);
@@ -62,7 +89,11 @@ export default function useExpansoesDeDominio() {
                 const chave = `${nome}|${p.id}`;
                 // Desligada com a área ainda registrada: limpa.
                 if (!p.ativa) {
-                    if (p.expansaoAtiva) mutar((f) => { const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; });
+                    if (p.expansaoAtiva) {
+                        if (p.expansaoAtiva.totem) removerTotem(p.expansaoAtiva.totem);
+                        apagarTentativasDe(nome, p.id);
+                        mutar((f) => { const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; });
+                    }
                     avisados.current.delete(chave);
                     primeiraVista.current.delete(chave);
                     abertas.current.delete(chave);
@@ -102,16 +133,33 @@ export default function useExpansoesDeDominio() {
                     const media = poderMedioJogadores(todas, f => getPoderDeEntidade(f, divisor));
                     const raio = raioDaExpansao(config, getPoderDeEntidade(ficha, divisor), media);
                     const registro = { cenaId: cenaAtiva, x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0, raio, em: Date.now(), atingidos: [nome], ...(!propria && userLogado ? { controlador: userLogado } : {}) };
-                    if (mutar((f) => { const x = doItem(f, p.id); if (x && x.ativa && !x.expansaoAtiva) x.expansaoAtiva = registro; })) {
+                    // 🧱 Fechada: barreira de dois lados. 🗿 Aberta: o Totem nasce no centro, com metade da Vida máxima do usuário.
+                    if (config.tipo === 'fechada') registro.barreira = barreiraInicial(getVidaMaxExibidaFicha(ficha) || 1, config.invertida);
+                    let totem = null;
+                    if (config.tipo === 'aberta') {
+                        let chaveTotem = sanitizar(nomeDoTotem(nome, p.nome));
+                        for (let i = 2; todas[chaveTotem] && i < 50; i += 1) chaveTotem = sanitizar(`${nomeDoTotem(nome, p.nome).slice(0, 45)} ${i}`);
+                        totem = { chave: chaveTotem, ficha: fichaDoTotem({ dono: nome, nomePoder: p.nome, poderId: p.id, vida: vidaDoTotem(getVidaMaxBrutaNpc(ficha) || 2), equipe: equipeDe(ficha, cenario), cenaId: cenaAtiva, pos }) };
+                        registro.totem = chaveTotem;
+                    }
+                    let gravou = false;
+                    mutar((f) => { const x = doItem(f, p.id); if (x && x.ativa && !x.expansaoAtiva) { x.expansaoAtiva = registro; gravou = true; } });
+                    if (gravou) {
                         abertas.current.set(chave, registro);
+                        if (totem) criarTotem(totem.chave, totem.ficha);
                         enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 ${nome} abriu a Expansão de Domínio: ${p.nome}!` });
                     }
                     return;
                 }
 
-                const motivo = motivoDeFim(ficha, p, cenaAtiva);
+                // A restauração usa a barreira mais golpeada que já se viu desta mesma abertura.
+                const guardada = abertas.current.get(chave);
+                if (guardada && guardada.em === ativa.em) abertas.current.set(chave, { ...ativa, barreira: barreiraMaisGasta(guardada.barreira, ativa.barreira) });
+                const motivo = motivoDeFim(ficha, p, cenaAtiva) || motivoDaEstrutura(normalizarExpansao(p.expansao), ativa, todas, totensVistos.current);
                 if (motivo) {
                     abertas.current.delete(chave);
+                    if (ativa.totem) removerTotem(ativa.totem);
+                    apagarTentativasDe(nome, p.id);
                     if (mutar((f) => { desligarPoderNoRascunho(f, p.id); const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; })) {
                         enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 A Expansão de Domínio ${p.nome} se desfez: ${motivo}.` });
                     }

@@ -12,6 +12,7 @@ import { ArsenalFormProvider } from '../arsenal/ArsenalFormContext';
 import { ElementosFormProvider } from '../arsenal/ElementosFormContext';
 import { MapaSeletorAtor, MapaModulosDoAtor } from './MapaAtorCombate';
 import { MapaBarraRapida, MapaLivroHost } from './MapaAcessoFichas';
+import ExpansoesPainel from './ExpansoesPainel';
 
 export default function MapaPanel({ className, children }) {
     const hasChildren = React.Children.count(children) > 0;
@@ -51,6 +52,8 @@ export default function MapaPanel({ className, children }) {
                             {/* MÓDULO DE COMBATE RÁPIDO */}
                             <MapaRolagemRapida />
                             <MapaIniciativaTracker />
+                            {/* 🌀 Expansões de Domínio abertas: atravessar a barreira, golpeá-la e (Mestre) acompanhar */}
+                            <ExpansoesPainel />
                             {mapaEmFoco && (
                                 <MapaModulosDoAtor>
                                     <AtaqueFormProvider>

@@ -9,7 +9,7 @@ import EfeitosHabilidadeCampos, { efeitosParaFormulario } from './EfeitosHabilid
 const doItem = (p) => {
     const c = normalizarExpansao(p.expansao);
     const efeitos = normalizarDireto(c.efeitosInimigos || {});
-    return { tipo: c.tipo, areaBase: String(c.areaBase), continuaAposDerrota: c.continuaAposDerrota, ...efeitosParaFormulario(efeitos) };
+    return { tipo: c.tipo, areaBase: String(c.areaBase), continuaAposDerrota: c.continuaAposDerrota, invertida: c.invertida, ...efeitosParaFormulario(efeitos) };
 };
 
 // 🌀 Configuração da Expansão de Domínio, no cartão do Grimório. Custo, buffs do usuário e penalidades contínuas ficam no formulário (Reescrever).
@@ -30,8 +30,8 @@ export default function ExpansaoDominioEditor({ poder }) {
     const abrir = () => { setF(doItem(poder)); setErro(''); setAberto(true); };
     const salvar = () => {
         if (String(f.dano.valor).trim() && !normalizarValorDano(f.dano.valor)) { setErro('Dano inválido: use um número (300) ou dados (4d10+20).'); return; }
-        const { tipo: t, areaBase, continuaAposDerrota, ...efeitos } = f;
-        const expansao = normalizarExpansao({ tipo: t, areaBase, continuaAposDerrota, efeitosInimigos: normalizarDireto(efeitos) });
+        const { tipo: t, areaBase, continuaAposDerrota, invertida, ...efeitos } = f;
+        const expansao = normalizarExpansao({ tipo: t, areaBase, continuaAposDerrota, invertida, efeitosInimigos: normalizarDireto(efeitos) });
         updateFicha((fi) => {
             const p = (fi.poderes || []).find(x => x && String(x.id) === String(poder.id));
             if (p) p.expansao = expansao;
@@ -50,6 +50,7 @@ export default function ExpansaoDominioEditor({ poder }) {
                     <span className="hab-selo">{tipo ? tipo.rotulo : 'Fechada'}</span>
                     <span className="hab-selo">Área base {c.areaBase}{c.tipo === 'aberta' ? ' (x2)' : ''}</span>
                     {c.continuaAposDerrota && <span className="hab-selo">Continua com a derrota</span>}
+                    {c.invertida && <span className="hab-selo">Barreira invertida</span>}
                     {ativa && <span className="hab-selo expansao-selo-aberta">Aberta: {ativa.raio} casas em {nomeCena}</span>}
                     {poder.ativa && !poder.expansaoAtiva && <span className="hab-selo">Ligada: coloque o personagem no Mapa da cena ativa</span>}
                 </div>
@@ -64,6 +65,7 @@ export default function ExpansaoDominioEditor({ poder }) {
                     <label>Área base (casas)
                         <input className="input-neon hab-form-curto" type="number" min="1" max={AREA_BASE_MAX} value={f.areaBase} onChange={e => mudar('areaBase', e.target.value)} />
                     </label>
+                    {f.tipo === 'fechada' && <label className="hab-form-largo"><input type="checkbox" checked={f.invertida} onChange={e => mudar('invertida', e.target.checked)} /> Barreira invertida: o lado de fora é o reforçado (só você e o Mestre sabem)</label>}
                     <label className="hab-form-largo"><input type="checkbox" checked={f.continuaAposDerrota} onChange={e => mudar('continuaAposDerrota', e.target.checked)} /> Continua aberta mesmo com a derrota do usuário</label>
                     <p className="grimorio-form-dica hab-form-largo">{(TIPOS_EXPANSAO.find(t => t.id === f.tipo) || {}).dica} A área cresce 25% a cada vez que o Poder do usuário é 10x o Poder médio dos jogadores.</p>
                     <p className="grimorio-form-dica hab-form-largo">Efeitos nos inimigos: aplicados a cada inimigo que estiver dentro ao abrir ou que entrar depois (uma vez por inimigo).</p>

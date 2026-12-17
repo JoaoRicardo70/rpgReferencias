@@ -39,6 +39,8 @@ export function normalizarExpansao(bruto) {
         tipo,
         areaBase: base > 0 ? Math.min(AREA_BASE_MAX, base) : AREA_BASE_PADRAO,
         continuaAposDerrota: b.continuaAposDerrota === true,
+        // 🧱 Fechada com a barreira invertida (o lado de fora reforçado): segredo do usuário.
+        invertida: tipo === 'fechada' && b.invertida === true,
         efeitosInimigos: b.efeitosInimigos && typeof b.efeitosInimigos === 'object' ? b.efeitosInimigos : null,
     };
 }
