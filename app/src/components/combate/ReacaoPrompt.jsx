@@ -13,6 +13,7 @@ import AjustePoderBarra from './AjustePoderBarra';
 import { OPCAO_AJUSTAR_PODER, ID_OPCAO_AJUSTAR_PODER, TEXTO_DESCRICAO_AJUSTAR_PODER, iniciarAjustePoder, ajusteEmAndamento } from '../../core/ajustePoderReacao';
 import { getPoderParaDisputa } from '../../core/disputaPoder';
 import { mascararNomesAgora } from '../shared/useCegueira';
+import { dominioSimplesAtivo, dominioSimplesAlcanca } from '../../core/dominioSimples';
 
 // ↩️ Aviso de Reação: quando um ataque (Acerto no feed) tem VOCÊ como alvo — ou um aliado, se você tem técnica de ajuda —
 // pergunta se quer usar suas Reações (core/reacoes.js). Reagir gasta 1 Reação por opção escolhida, avisa no feed e guarda
@@ -62,7 +63,10 @@ export default function ReacaoPrompt() {
             const alvoAtingido = meu || aliado;
             if (!alvoAtingido) continue;
 
-            const contexto = { acertou: !!alvoAtingido.acertou, alvoEhAliado: !meu };
+            // 🛡️ Domínio Simples: quem me atacou está dentro dele → posso contra-atacar com a Reação.
+            const fichaAtacante = personagens && (personagens[f.nome] || personagens[sanitizarNome(f.nome)]);
+            const meuDs = meu ? dominioSimplesAtivo(minhaFicha) : null;
+            const contexto = { acertou: !!alvoAtingido.acertou, alvoEhAliado: !meu, ...(meuDs && dominioSimplesAlcanca(minhaFicha, fichaAtacante, cenario) ? { dominioSimples: meuDs.poder.nome || 'ativo' } : {}) };
             // A Deflexão fica só para jogadores: o aviso dela é processado na ficha própria (efeito abaixo).
             // ⚡ Reação padrão: ajustar o Poder Calculado antes de levar o Dano (só o próprio defensor, quando o ataque acerta e ainda não há ajuste em andamento).
             const opcoes = [

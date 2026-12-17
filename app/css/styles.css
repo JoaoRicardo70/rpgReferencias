@@ -4638,3 +4638,6 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .expansao-painel-mestre { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(190, 80, 255, 0.4); }
 .expansao-painel-pedido { margin-top: 6px; padding: 6px; border-radius: 6px; background: rgba(190, 80, 255, 0.08); font-size: 0.85em; }
 .expansao-painel .btn-neon.expansao-painel-mini { font-size: 0.75em; margin-top: 6px; }
+.expansao-area--simples { border: 2px dotted rgba(0, 200, 255, 0.9); background: rgba(0, 200, 255, 0.08); box-shadow: inset 0 0 14px rgba(0, 200, 255, 0.35); }
+.dominio-simples-editor { margin-top: 6px; }
+.dominio-simples-selo-ativo { color: #00ffcc; }

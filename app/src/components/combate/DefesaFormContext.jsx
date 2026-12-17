@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ELEMENTOS_SISTEMA } from '../../core/elementos';
 import useStore from '../../stores/useStore';
+import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
 import { calcularReducao, calcularCA } from '../../core/engine';
 import { aplicarReacoesAoDano, reacoesPendentesValidas } from '../../core/reacoes';
 import { passosDoCenario, textoAtravessadas, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes } from '../../core/reducaoDano';
@@ -260,7 +261,14 @@ export function DefesaFormProvider({ children }) {
         const nomeElementoInc = elementosDinamicos.find(e => e.id === elementoInc)?.nome;
         // O ajuste de circunstância vale UMA vez por golpe do Feed (um dano digitado depois não o herda).
         const ajusteRecebido = !danoVerdadeiro && golpeDoAutor && golpeDoAutor.ajusteGolpe && !(minhaFicha.combate && minhaFicha.combate.ajusteGolpeTs === golpeDoAutor.ts) ? golpeDoAutor.ajusteGolpe : 0;
-        const passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(minhaFicha, elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos);
+        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(minhaFicha, elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos);
+        // 🛡️ Quem me golpeou tem um Domínio Simples que me alcança: minhas Resistências não valem e a Imunidade vira Resistência.
+        if (!danoVerdadeiro && golpeDoAutor) {
+            const stDs = useStore.getState?.() || {};
+            const nomeAutor = String(golpeDoAutor.nome || '');
+            const fichaAutor = (stDs.personagens || {})[nomeAutor] || (stDs.personagens || {})[nomeAutor.replace(/[.#$\[\]\/]/g, '_').trim()];
+            if (fichaAutor && dominioSimplesAlcanca(fichaAutor, minhaFicha, stDs.cenario)) passosDefesa = passosSobDominioSimples(passosDefesa);
+        }
         // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).
         if (!danoVerdadeiro) passosDefesa.push(...passosDoCenario(useStore.getState?.()?.cenario, { elemento: elementoInc, nomeElemento: nomeElementoInc, tipoGolpe: tipoGolpeDoAtacante, tiposDano: tiposRecebidos, ajuste: ajusteRecebido }));
         const atravessou = textoAtravessadas(passosDefesa, tiposRecebidos);

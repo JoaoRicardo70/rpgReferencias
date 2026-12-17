@@ -14,7 +14,7 @@ import { relacaoEntre } from './lados.js';
 import { naCena } from './aliadosEmCampo.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
 import useStore from '../stores/useStore.js';
-import { ehExpansao, fichaDentro, LIMITE_PENALIDADE_EXPANSAO } from './expansaoDominio.js';
+import { ehExpansao, fichaDentro, LIMITE_PENALIDADE_EXPANSAO, protegidoPorDominioSimples } from './expansaoDominio.js';
 
 export const ATRIBUTOS_PARA_INIMIGOS = ['evasiva', 'resistencia', 'acerto'];
 export const LIMITE_PENALIDADE_INIMIGOS = 20;
@@ -44,6 +44,8 @@ export function coletarEfeitosDeInimigos({ defensor, personagens, cenario, cenaI
             // 🌀 Expansão de Domínio: só vale aberta e só para quem está DENTRO da área; teto próprio (LIMITE_PENALIDADE_EXPANSAO).
             const expansao = ehExpansao(p);
             if (expansao && !(p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, alvo, cenario))) return;
+            // 🛡️ Domínio Simples: o defensor não sofre os efeitos negativos das Expansões.
+            if (expansao && protegidoPorDominioSimples(alvo)) return;
             const limite = expansao ? LIMITE_PENALIDADE_EXPANSAO : LIMITE_PENALIDADE_INIMIGOS;
             const r = resolverEfeitosEntidade(p, portador, nome);
             // Dedup só entre portadores DIFERENTES com o mesmo Poder/atributo; dentro do mesmo Poder todos os efeitos que passam valem (o teto acumulado continua).

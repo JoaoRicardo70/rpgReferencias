@@ -5,6 +5,7 @@ import GenjutsuEditor from '../shared/GenjutsuEditor';
 import HabilidadesDoPoder from './HabilidadesDoPoder';
 import { UsoDiretoUsar, UsoDiretoEditor } from './UsoDireto';
 import ExpansaoDominioEditor from './ExpansaoDominioEditor';
+import DominioSimplesEditor from './DominioSimplesEditor';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import AoAcertarEditor from '../shared/AoAcertarEditor';
 import SuporteEditor from '../shared/SuporteEditor';
@@ -1079,6 +1080,8 @@ export function PoderesLista() {
                             <UsoDiretoEditor poder={p} />
                             {/* 🌀 Expansão de Domínio: tipo, área e efeitos nos inimigos */}
                             <ExpansaoDominioEditor poder={p} />
+                            {/* 🛡️ Domínio Simples: área pequena em volta do usuário */}
+                            <DominioSimplesEditor poder={p} />
                             <HabilidadesDoPoder poderId={p.id} />
                             <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
                             <TiposDanoEditor colecao="poderes" itemId={p.id} />

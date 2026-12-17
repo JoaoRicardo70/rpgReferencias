@@ -17,7 +17,7 @@ import { barreiraInicial, barreiraQuebrada, vidaDoTotem, fichaDoTotem, nomeDoTot
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
 import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { criarTotem, removerTotem, apagarTentativasDe } from '../services/expansaoAcoes';
-import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar } from '../core/expansaoDominio';
+import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar, protegidoPorDominioSimples } from '../core/expansaoDominio';
 
 export const ESPERA_CO_MESTRE_EXPANSAO_MS = 4000;
 // Por que a barreira (Fechada) ou o Totem (Aberta) desfaz a Expansão ('' = continua). `totensVistos` = Totens já vistos na mesa
@@ -171,7 +171,7 @@ export default function useExpansoesDeDominio() {
                 const hab = config.efeitosInimigos ? habilidadeDoItem({ ...p, direto: normalizarDireto(config.efeitosInimigos) }) : null;
                 if (!temEfeitos(hab)) return;
                 const marca = (alvo) => `${chave}|${ativa.em}|${sanitizar(alvo)}`;
-                const novos = novosDentro(ativa, todas, cenario, (n, f) => n !== nome && !ehNomeFantasma(n) && !aplicados.current.has(marca(n)) && relacaoEntre(cenario, ficha, f) === 'hostil');
+                const novos = novosDentro(ativa, todas, cenario, (n, f) => n !== nome && !ehNomeFantasma(n) && !aplicados.current.has(marca(n)) && !protegidoPorDominioSimples(f) && relacaoEntre(cenario, ficha, f) === 'hostil');
                 if (novos.length === 0) return;
                 novos.forEach(n => aplicados.current.add(marca(n)));
                 const gravou = mutar((f) => {

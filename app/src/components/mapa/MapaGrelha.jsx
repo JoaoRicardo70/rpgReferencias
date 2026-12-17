@@ -13,6 +13,7 @@ import { urlDoFundoDaCena } from './cenarioCanvas';
 import { MapaSessaoRP } from './MapaVoz';
 import useStore from '../../stores/useStore';
 import { expansoesAbertas, sanitizar } from '../../core/expansaoDominio';
+import { areaDoDominioSimples } from '../../core/dominioSimples';
 import { getTipoPersonagem } from '../../core/tipoPersonagem';
 import { textoDaPercepcao } from '../../core/percepcaoCega';
 import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
@@ -161,7 +162,13 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
     // 🕶️ Cego: sem perceber nada não há zonas; com vultos elas aparecem sem nome.
     const zonasCena = cegueira === 0 ? [] : (cenario?.zonas || []).filter(z => (z.cenaId || 'default') === cenaRenderId);
     // 🌀 Expansões de Domínio abertas nesta cena (core/expansaoDominio.js); o Cego que não percebe nada não as vê.
-    const expansoesCena = cegueira === 0 ? [] : expansoesAbertas({ ...(ctx.jogadores || {}), ...(meuNome && ctx.minhaFicha ? { [sanitizar(meuNome)]: ctx.minhaFicha } : {}) }, cenaRenderId);
+    const fichasDaCena = { ...(ctx.jogadores || {}), ...(meuNome && ctx.minhaFicha ? { [sanitizar(meuNome)]: ctx.minhaFicha } : {}) };
+    const expansoesCena = cegueira === 0 ? [] : expansoesAbertas(fichasDaCena, cenaRenderId);
+    // 🛡️ Domínios Simples ligados (acompanham o token). Token oculto: só o Mestre vê.
+    const dominiosSimplesCena = cegueira === 0 ? [] : Object.keys(fichasDaCena)
+        .filter(n => isMestre || !(cenario?.tokensOcultos || []).includes(n))
+        .map(n => ({ dono: n, area: areaDoDominioSimples(fichasDaCena[n], cenario) }))
+        .filter(d => d.area && d.area.cenaId === cenaRenderId);
     const avisoEscolha = isMestre && escolhendoCasa ? (
         <div className="mapa-escolher-casa" role="status">
             📍 Clique numa casa para posicionar o efeito da ilusão.
@@ -235,6 +242,15 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
                     {/* Dono com o token oculto: a área aparece, mas sem o nome da Expansão para os jogadores */}
                     <span className="expansao-area-rotulo">🌀 {naoDistingue || (!isMestre && (cenario?.tokensOcultos || []).includes(dono)) ? 'Expansão de Domínio' : poder.nome}</span>
                 </div>
+            ))}
+
+            {dominiosSimplesCena.map(({ dono, area }) => (
+                <div key={`ds-${dono}`} className="expansao-area expansao-area--simples" style={{
+                    left: 5 + (area.x - area.raio) * (tamanhoCelula + 1),
+                    top: 5 + (area.y - area.raio) * (tamanhoCelula + 1),
+                    width: (area.raio * 2 + 1) * tamanhoCelula + (area.raio * 2),
+                    height: (area.raio * 2 + 1) * tamanhoCelula + (area.raio * 2),
+                }} />
             ))}
 
             {cells.map((cell) => {

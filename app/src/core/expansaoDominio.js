@@ -100,9 +100,14 @@ export function expansoesAbertas(fichas, cenaId) {
     return saida;
 }
 
-// 🎯 Acerto Garantido: o atacante tem uma Expansão aberta e o alvo está dentro dela.
+// 🛡️ A ficha está com um Domínio Simples ligado (core/dominioSimples.js)? Cópia mínima da regra, sem importar aquele módulo
+// (ele depende deste). Com o Domínio Simples, as Expansões não impõem efeitos negativos nem o Acerto Garantido.
+export const protegidoPorDominioSimples = (ficha) => !!(ficha && Array.isArray(ficha.poderes) && ficha.poderes.some(p => p && p.ativa && !ehExpansao(p) && p.dominioSimples && typeof p.dominioSimples === 'object' && p.dominioSimples.ativo !== false));
+
+// 🎯 Acerto Garantido: o atacante tem uma Expansão aberta e o alvo está dentro dela (e sem Domínio Simples).
 export function acertoGarantidoPorExpansao(fichaAtacante, fichaAlvo, cenario) {
     if (!fichaAtacante || !fichaAlvo || fichaAtacante === fichaAlvo || !Array.isArray(fichaAtacante.poderes)) return false;
+    if (protegidoPorDominioSimples(fichaAlvo)) return false;
     return fichaAtacante.poderes.some(p => ehExpansao(p) && p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, fichaAlvo, cenario));
 }
 

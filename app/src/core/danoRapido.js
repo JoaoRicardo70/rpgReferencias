@@ -9,6 +9,7 @@ import { escalarDanoPelaVida, getVidaMaxExibidaFicha } from './danoProporcional.
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
+import { dominioSimplesAlcanca, passosSobDominioSimples } from './dominioSimples.js';
 import { FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto } from './vitals.js';
 import { absorverDano } from './escudos.js';
 import { paraBarra, paraPontos } from './vidaCombate.js';
@@ -45,12 +46,14 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     // 🛡️ Reduções/Resistências da ficha do alvo + Domínio elemental, em SEQUÊNCIA (core/reducaoDano.js).
     const fichaReducao = fichaDoAlvo;
     const ehVerdadeiro = ehDanoVerdadeiro(verdadeiro);
-    const passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento, undefined, '', tiposDano);
+    let passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento, undefined, '', tiposDano);
     if (elemento && !ehVerdadeiro) {
         const nivelDefensor = nivelOverride !== null ? nivelOverride : getNivelDominio(fichaReducao, elemento);
         const reducaoDominio = calcularReducaoDanoElemental(nivelDefensor, nivelAtacante);
         acrescentarPassoDominio(passos, `Domínio (${elemento})`, reducaoDominio * 100, tiposDano);
     }
+    // 🛡️ Domínio Simples de quem golpeia alcançando o alvo: Resistências ignoradas, Imunidade vira Resistência (core/dominioSimples.js).
+    if (!ehVerdadeiro && atacante && atacante.ficha && dominioSimplesAlcanca(atacante.ficha, fichaReducao, cenario)) passos = passosSobDominioSimples(passos);
     if (!ehVerdadeiro) passos.push(...passosDoCenario(cenario, { elemento, tiposDano, ajuste }));
     const atravessou = ehVerdadeiro ? '' : textoAtravessadas(passos, tiposDano);
     const reduzido = aplicarReducoesSequenciais(valorBruto, passos);

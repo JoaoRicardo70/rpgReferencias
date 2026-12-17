@@ -92,9 +92,12 @@ function gatilhoBate(gatilho, { acertou, alvoEhAliado }) {
 
 // Opções de Reação para um ataque: { acertou, alvoEhAliado }. Cada opção: { id, origem, nome, efeito, valor, gatilho }.
 // A universal só existe para o próprio alvo e quando o ataque acerta (se errou, não há Dano a reduzir).
+// `contexto.dominioSimples` = nome do Domínio Simples do defensor quando o atacante está dentro dele: contra-ataque com a Reação,
+// acerte ou erre o golpe (core/dominioSimples.js).
 export function opcoesDeReacao(ficha, contexto = {}) {
     const opcoes = [];
     if (!contexto.alvoEhAliado && contexto.acertou) opcoes.push({ ...OPCAO_UNIVERSAL });
+    if (!contexto.alvoEhAliado && contexto.dominioSimples) opcoes.push({ id: 'dominioSimples', origem: 'dominioSimples', nome: `Domínio Simples (${contexto.dominioSimples})`, efeito: 'contra_ataque', valor: 0, gatilho: 'sempre' });
     const adicionar = (t, origem, r, sufixo) => {
         if (!gatilhoBate(r.gatilho, contexto)) return;
         // Deflexão só existe para o ataque que ERROU contra o próprio defensor (não para aliado, não quando acerta).
