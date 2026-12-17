@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
+import { descreverEstadosDoStandee } from '../../core/estadosNoStandee';
 import { AdditiveBlending, CatmullRomCurve3, DoubleSide, TubeGeometry, Vector3 } from 'three';
 import { montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, progressoNoTrajeto, flutuacao, faseDoNome, ritmoDoEncadeamento, inclinacaoDoVoo, CAMINHO_CURTO_PARA_ENCADEAR } from '../../core/movimento3D';
 import { trajetoDoArremesso } from '../../core/arremesso3D';
@@ -30,8 +31,10 @@ const PULSO_DA_MIRA = 5; // radianos por segundo: o anel do alvo pulsa devagar
 // 💥 `arremesso` (o efeito do arremesso deste token, ou null): em vez de andar, sai voando em linha reta até onde parou,
 // tombando e deixando um rastro (core/arremesso3D.js). `registro` (ref com um Map): onde ele está desenhado a cada quadro,
 // para a câmera seguir. `escondido`: em primeira pessoa o próprio standee some (a câmera está nos olhos dele).
+// 🩸 `tk.estados`: { itens, resto } de core/estadosNoStandee.js (as condições ativas, em cima do nome).
 // 🎯 `mirado`: é o alvo dos meus ataques — um anel vermelho pulsando no pé e o nome com a mira.
 export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClicar, arremesso = null, registro = null, escondido = false, mirado = false }) {
+    const temEstados = !!(tk.estados && Array.isArray(tk.estados.itens) && (tk.estados.itens.length > 0 || tk.estados.resto > 0));
     const grupo = useRef(null);
     const placa = useRef(null);
     const sombra = useRef(null);
@@ -210,10 +213,23 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
                     </mesh>
                 </group>
                 {/* O nome fica preso pela borda de baixo no topo da placa (com a câmera inclinada, centrado ele tampava a imagem). */}
+                {/* 🩸 Em cima do nome, os estados ativos (ícone + stacks; core/estadosNoStandee.js). Vulto não mostra. */}
                 {!escondido && (
                     <Html position={[0, alturaDoRotulo(), 0]} style={{ pointerEvents: 'none' }}>
-                        <div className={`token3d-rotulo${mirado ? ' mirado' : ''}`} style={{ borderColor: mirado ? COR_DA_MIRA : tk.cor }}>
-                            {mirado ? '🎯 ' : ''}{tk.vulto ? '?' : `${tk.nome}${tk.z > 0 ? ` ☁️ ${tk.z}m` : ''}`}
+                        <div className="token3d-topo">
+                            {!tk.vulto && temEstados && (
+                                <div className="token3d-estados" aria-label={`Estados: ${descreverEstadosDoStandee(tk.estados)}`}>
+                                    {tk.estados.itens.map(e => (
+                                        <span key={e.id} className="token3d-estado" title={e.nome}>
+                                            {e.icone}{e.stacks > 1 && <sup>{e.stacks}</sup>}
+                                        </span>
+                                    ))}
+                                    {tk.estados.resto > 0 && <span className="token3d-estado token3d-estado-resto">+{tk.estados.resto}</span>}
+                                </div>
+                            )}
+                            <div className={`token3d-rotulo${mirado ? ' mirado' : ''}`} style={{ borderColor: mirado ? COR_DA_MIRA : tk.cor }}>
+                                {mirado ? '🎯 ' : ''}{tk.vulto ? '?' : `${tk.nome}${tk.z > 0 ? ` ☁️ ${tk.z}m` : ''}`}
+                            </div>
                         </div>
                     </Html>
                 )}

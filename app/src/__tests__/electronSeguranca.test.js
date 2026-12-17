@@ -95,6 +95,12 @@ describe('electron.cjs: decisao de permissoes e URLs (funcoes extraidas do fonte
         expect(e.permissaoPermitida('fullscreen', 'https://evil.com/', {})).toBe(false);
         expect(e.permissaoPermitida('display-capture', 'https://www.youtube.com/', {})).toBe(false);
     });
+    it('pointerLock (olhar em 1ª pessoa no 3D): só o app; YouTube e outros nao', () => {
+        const e = carregar();
+        expect(e.permissaoPermitida('pointerLock', APP, {})).toBe(true);
+        expect(e.permissaoPermitida('pointerLock', 'https://www.youtube.com/embed/x', {})).toBe(false);
+        expect(e.permissaoPermitida('pointerLock', 'https://evil.com/', {})).toBe(false);
+    });
 });
 
 describe('preload.cjs', () => {

@@ -110,3 +110,7 @@ export function alturaParaVerOAlvo(alturas, camera, alvo) {
 export function foiArraste(delta) {
     return numero(delta) > ARRASTE_QUE_NAO_E_CLIQUE;
 }
+
+// Avisado (window) quando a trava do mouse da 1ª pessoa foi recusada de vez (ControleDeCamera3D.jsx): o
+// Tabuleiro3D troca a dica para "arraste para olhar".
+export const EVENTO_TRAVA_RECUSADA = 'rpg-trava-mouse-recusada';

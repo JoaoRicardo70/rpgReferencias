@@ -27,10 +27,11 @@ function abrirExternoSeguro(url) {
 }
 
 // Permissões que o app usa: microfone (voz e gravador; a câmera NÃO é usada), captura do próprio app (gravador),
-// tela cheia e cópia para a área de transferência. Só para a origem do app; o resto é negado.
+// tela cheia, cópia para a área de transferência e a trava do mouse (pointerLock: olhar em 1ª pessoa no mapa 3D
+// só mexendo o mouse). Só para a origem do app; o resto é negado.
 // O iframe do YouTube (Mesa de Som) pode pedir tela cheia.
 const ORIGENS_TELA_CHEIA_EXTRA = new Set(['https://www.youtube.com', 'https://www.youtube-nocookie.com']);
-const PERMISSOES_PERMITIDAS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write']);
+const PERMISSOES_PERMITIDAS = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
 
 function permissaoPermitida(permissao, origem, detalhes) {
   if (permissao === 'fullscreen') {

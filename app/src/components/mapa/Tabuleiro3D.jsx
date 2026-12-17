@@ -17,7 +17,7 @@ import { alturasDoRelevo } from '../../core/movimento3D';
 import { fundoGeradoDaCena, chaveDoFundo } from '../../core/cenariosGerados';
 import { arremessoDoToken } from '../../core/arremesso3D';
 import { blocosEmVolta } from '../../core/enfeites3D';
-import { CAMERA_LIVRE, CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, DISTANCIA_MINIMA_SEGUINDO, foiArraste } from '../../core/camera3D';
+import { CAMERA_LIVRE, CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, DISTANCIA_MINIMA_SEGUINDO, EVENTO_TRAVA_RECUSADA, foiArraste } from '../../core/camera3D';
 import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores, canvasDoChao3D, canvasDeGranulado } from './cenarioArredores';
 
 const GRANULADO_POR_CASA = 1.5; // quantas repetições do granulado por casa
@@ -41,8 +41,16 @@ export function eventosComMira(store) {
 }
 
 // Acompanha se o mouse está travado no tabuleiro (para mostrar a mira e a dica certa).
+// `recusada`: o navegador (ou o app de desktop antigo) não deixou travar o mouse; aí a dica manda arrastar.
 function useMouseTravado(ativo) {
     const [travado, setTravado] = useState(false);
+    const [recusada, setRecusada] = useState(false);
+    useEffect(() => {
+        if (!ativo || typeof window === 'undefined') { setRecusada(false); return undefined; }
+        const aoRecusar = () => setRecusada(true);
+        window.addEventListener(EVENTO_TRAVA_RECUSADA, aoRecusar);
+        return () => window.removeEventListener(EVENTO_TRAVA_RECUSADA, aoRecusar);
+    }, [ativo]);
     useEffect(() => {
         if (!ativo || typeof document === 'undefined') { setTravado(false); return undefined; }
         const ver = () => setTravado(!!document.pointerLockElement && !!document.pointerLockElement.closest?.('.tabuleiro3d'));
@@ -50,7 +58,7 @@ function useMouseTravado(ativo) {
         document.addEventListener('pointerlockchange', ver);
         return () => document.removeEventListener('pointerlockchange', ver);
     }, [ativo]);
-    return travado;
+    return { travado, recusada };
 }
 const RELEVO_DO_GRANULADO = 0.5;
 
@@ -154,7 +162,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         return () => document.removeEventListener('pointerdown', tocar, true);
     }, []);
     const tecladoLigado = !!moverPorTeclado && focoNoMapa && modoCamera !== CAMERA_LIVRE;
-    const mouseTravado = useMouseTravado(primeiraPessoa);
+    const { travado: mouseTravado, recusada: travaRecusada } = useMouseTravado(primeiraPessoa);
 
     useEffect(() => {
         if (!mapUrl) {
@@ -313,7 +321,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 <div className="camera3d-dica">
                     {tecladoLigado && !tabuleiroEmUso
                         ? 'Clique no tabuleiro para andar com WASD'
-                        : `${tecladoLigado ? 'WASD anda · Espaço sobe · Shift desce · ' : ''}${!primeiraPessoa ? 'para onde a câmera olha' : mouseTravado ? 'mexa o mouse para olhar · clique pela mira: anda ou mira no personagem · Esc solta o mouse' : 'clique no tabuleiro para olhar com o mouse · Esc volta'}`}
+                        : `${tecladoLigado ? 'WASD anda · Espaço sobe · Shift desce · ' : ''}${!primeiraPessoa ? 'para onde a câmera olha' : mouseTravado ? 'mexa o mouse para olhar · clique pela mira: anda ou mira no personagem · Esc solta o mouse' : travaRecusada ? 'o navegador não deixou travar o mouse: arraste para olhar · Esc volta' : 'clique no tabuleiro para olhar com o mouse · Esc volta'}`}
                 </div>
             )}
             {/* 🎯 A mira do centro, com o mouse travado na 1ª pessoa: os cliques valem onde ela aponta. */}

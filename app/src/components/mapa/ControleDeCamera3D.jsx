@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
     CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, SENSIBILIDADE_DO_OLHAR, LONGE_DEMAIS_AO_FOCAR,
-    ALTURA_DOS_OLHOS, fracaoDeSeguir, limitarInclinacao, giroAoEntrar, posicaoAtras, alturaMinimaDaCamera, alturaParaVerOAlvo,
+    ALTURA_DOS_OLHOS, EVENTO_TRAVA_RECUSADA, fracaoDeSeguir, limitarInclinacao, giroAoEntrar, posicaoAtras, alturaMinimaDaCamera, alturaParaVerOAlvo,
 } from '../../core/camera3D';
 
 const FOV_PRIMEIRA_PESSOA = 70;
@@ -91,11 +91,15 @@ export default function ControleDeCamera3D({ modo, focoNome, posicoes, aoSairDaP
             if (!pedindoTrava && !travado()) return;
             if (tela.parentNode && e.target && tela.parentNode.contains(e.target)) { e.stopPropagation(); e.preventDefault(); }
         };
+        const desistir = () => {
+            semTrava = true;
+            if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(EVENTO_TRAVA_RECUSADA));
+        };
         const recusou = () => {
             if (!pedindoTrava) return; // erro de trava de outra coisa da página: não é com a gente
             pedindoTrava = false;
             recusas += 1;
-            if (recusas >= RECUSAS_PARA_DESISTIR) semTrava = true;
+            if (recusas >= RECUSAS_PARA_DESISTIR) desistir();
         };
         let estavaTravado = false;
         const mudouATrava = () => {
@@ -115,7 +119,7 @@ export default function ControleDeCamera3D({ modo, focoNome, posicoes, aoSairDaP
                 try {
                     const pedido = tela.requestPointerLock();
                     if (pedido && typeof pedido.catch === 'function') pedido.catch(recusou);
-                } catch (erro) { pedindoTrava = false; semTrava = true; /* sem trava neste navegador: continua só arrastando */ }
+                } catch (erro) { pedindoTrava = false; desistir(); /* sem trava neste navegador: continua só arrastando */ }
             }
         };
         const mover = (e) => {

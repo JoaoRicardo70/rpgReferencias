@@ -2,7 +2,7 @@ import React from 'react';
 import { render, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ControleDeCamera3D from './ControleDeCamera3D';
-import { CAMERA_PRIMEIRA_PESSOA, CAMERA_SEGUIR, SENSIBILIDADE_DO_OLHAR } from '../../core/camera3D';
+import { CAMERA_PRIMEIRA_PESSOA, CAMERA_SEGUIR, SENSIBILIDADE_DO_OLHAR, EVENTO_TRAVA_RECUSADA } from '../../core/camera3D';
 
 const h = vi.hoisted(() => ({ three: {}, frame: null }));
 vi.mock('@react-three/fiber', () => ({ useThree: () => h.three, useFrame: (fn) => { h.frame = fn; } }));
@@ -250,5 +250,69 @@ describe('ControleDeCamera3D - trava do mouse', () => {
         rerender(<Comp modo={CAMERA_SEGUIR} />);
         expect(document.exitPointerLock).toHaveBeenCalled();
         delete document.exitPointerLock;
+    });
+});
+
+describe('ControleDeCamera3D - aviso de trava recusada (EVENTO_TRAVA_RECUSADA)', () => {
+    const ouvir = () => { const f = vi.fn(); window.addEventListener(EVENTO_TRAVA_RECUSADA, f); return f; };
+    const erro = () => act(() => { document.dispatchEvent(new Event('pointerlockerror')); });
+    let f;
+    afterEach(() => { if (f) window.removeEventListener(EVENTO_TRAVA_RECUSADA, f); f = null; });
+
+    it('1 e 2 recusas não avisam; a 3ª avisa uma vez só', () => {
+        const { gl } = novaCena();
+        f = ouvir();
+        render(<Comp />);
+        apertar(gl.domElement); erro(); evt('pointerup', window, {});
+        expect(f).not.toHaveBeenCalled();
+        apertar(gl.domElement); erro(); evt('pointerup', window, {});
+        expect(f).not.toHaveBeenCalled();
+        apertar(gl.domElement); erro(); evt('pointerup', window, {});
+        expect(f).toHaveBeenCalledTimes(1);
+        // depois de desistir não pede mais, logo não repete o aviso
+        apertar(gl.domElement); erro();
+        expect(f).toHaveBeenCalledTimes(1);
+    });
+    it('exceção síncrona avisa imediatamente, uma vez', () => {
+        const { gl } = novaCena();
+        gl.domElement.requestPointerLock = vi.fn(() => { throw new Error('boom'); });
+        f = ouvir();
+        render(<Comp />);
+        apertar(gl.domElement);
+        expect(f).toHaveBeenCalledTimes(1);
+        apertar(gl.domElement);
+        expect(f).toHaveBeenCalledTimes(1);
+    });
+    it('promessa rejeitada três vezes avisa', async () => {
+        const { gl } = novaCena();
+        gl.domElement.requestPointerLock = vi.fn(() => Promise.reject(new Error('no')));
+        f = ouvir();
+        render(<Comp />);
+        for (let i = 0; i < 3; i++) { apertar(gl.domElement); await act(async () => { await Promise.resolve(); await Promise.resolve(); }); }
+        expect(f).toHaveBeenCalledTimes(1);
+    });
+    it('trava bem-sucedida zera a contagem: 2+2 recusas não avisam', () => {
+        const { gl } = novaCena();
+        f = ouvir();
+        render(<Comp />);
+        const recusar = () => { apertar(gl.domElement); erro(); };
+        recusar(); recusar();
+        apertar(gl.domElement); travar(gl.domElement); mudou(); travar(null); mudou();
+        recusar(); recusar();
+        expect(f).not.toHaveBeenCalled();
+    });
+    it('pointerlockerror sem pedido nosso não avisa', () => {
+        novaCena();
+        f = ouvir();
+        render(<Comp />);
+        for (let i = 0; i < 5; i++) erro();
+        expect(f).not.toHaveBeenCalled();
+    });
+    it('navegador sem requestPointerLock e fora da 1ª pessoa: sem aviso', () => {
+        const { gl } = novaCena();
+        f = ouvir();
+        render(<Comp modo={CAMERA_SEGUIR} />);
+        apertar(gl.domElement);
+        expect(f).not.toHaveBeenCalled();
     });
 });
