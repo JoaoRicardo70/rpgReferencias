@@ -8,6 +8,7 @@ import { enviarParaFeed } from './firebase-sync';
 import { dispararResultadoDoAcerto } from './gatilhosEventos';
 import { calcularCA } from '../core/engine';
 import { temAcertoAutomatico } from '../core/efeitosCondicionais';
+import { acertoGarantidoPorExpansao } from '../core/expansaoDominio';
 import { montarAlvoPersonagem } from '../core/alvoCombate';
 import { BASE_CA } from '../core/utils';
 import { getPoderParaDisputa } from '../core/disputaPoder';
@@ -80,7 +81,9 @@ export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtaca
         // As condições sobre o alvo (estado, vida...) só valem para o alvo escolhido; os outros de uma área só informam a defesa usada.
         const principal = !alvoPrincipal || mesmoNome(nome, alvoPrincipal.nome);
         const alvoDaCondicao = (d) => (principal && alvo ? { ...alvo, tipoDefesa: d } : { tipoDefesa: d });
-        const automatico = Object.fromEntries(DEFESAS.map(d => [d.id, temAcertoAutomatico(fichaAtacante, alvoDaCondicao(d.id))]));
+        // 🌀 Dentro da Expansão de Domínio do atacante o acerto é garantido, seja qual for a defesa.
+        const garantido = acertoGarantidoPorExpansao(fichaAtacante, ficha, s.cenario);
+        const automatico = Object.fromEntries(DEFESAS.map(d => [d.id, garantido || temAcertoAutomatico(fichaAtacante, alvoDaCondicao(d.id))]));
         return { nome, escolher: !proprio, ...(proprio ? { escolhaFixa: 'evasiva' } : {}), automatico, extras: alvoId ? { alvoId } : {} };
     });
     if (!alvos.some(a => a.escolher)) return false;

@@ -14,6 +14,7 @@ import { relacaoEntre } from './lados.js';
 import { naCena } from './aliadosEmCampo.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
 import useStore from '../stores/useStore.js';
+import { ehExpansao, fichaDentro, LIMITE_PENALIDADE_EXPANSAO } from './expansaoDominio.js';
 
 export const ATRIBUTOS_PARA_INIMIGOS = ['evasiva', 'resistencia', 'acerto'];
 export const LIMITE_PENALIDADE_INIMIGOS = 20;
@@ -40,6 +41,10 @@ export function coletarEfeitosDeInimigos({ defensor, personagens, cenario, cenaI
         if (relacaoEntre(cenario, alvo, portador) !== 'hostil') return;
         portador.poderes.forEach((p) => {
             if (!p) return;
+            // 🌀 Expansão de Domínio: só vale aberta e só para quem está DENTRO da área; teto próprio (LIMITE_PENALIDADE_EXPANSAO).
+            const expansao = ehExpansao(p);
+            if (expansao && !(p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, alvo, cenario))) return;
+            const limite = expansao ? LIMITE_PENALIDADE_EXPANSAO : LIMITE_PENALIDADE_INIMIGOS;
             const r = resolverEfeitosEntidade(p, portador, nome);
             // Dedup só entre portadores DIFERENTES com o mesmo Poder/atributo; dentro do mesmo Poder todos os efeitos que passam valem (o teto acumulado continua).
             const vistosDoPoder = new Set();
@@ -56,10 +61,11 @@ export function coletarEfeitosDeInimigos({ defensor, personagens, cenario, cenaI
                 vistos.add(chave);
                 vistosDoPoder.add(chave);
                 const atr = norm(e.atributo);
-                const usado = acumulado[atr] || 0;
-                const permitido = Math.max(valor, -LIMITE_PENALIDADE_INIMIGOS - usado); // não passa do teto acumulado
+                const chaveTeto = expansao ? `expansao|${atr}` : atr;
+                const usado = acumulado[chaveTeto] || 0;
+                const permitido = Math.max(valor, -limite - usado); // não passa do teto acumulado
                 if (permitido >= 0) return;
-                acumulado[atr] = usado + permitido;
+                acumulado[chaveTeto] = usado + permitido;
                 const { quando, valeParaInimigos, ...resto } = e;
                 saida.push({ ...resto, quando: '', valor: String(permitido) });
             });

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { vooNaMesmaCasa } from '../../core/altitudeNoMapa';
 import useStore, { sanitizarNome } from '../../stores/useStore';
+import { acertoGarantidoPorExpansao, sanitizar as chaveDoNome } from '../../core/expansaoDominio';
 import { salvarFichaSilencioso, salvarFirebaseImediato, enviarParaFeed, salvarCenarioCompleto, zerarIniciativaGlobal, aplicarDanoDireto, aplicarFadigaDireta, aplicarElementoDireto, aplicarElementoNivelDireto, salvarCamposPersonagem } from '../../services/firebase-sync';
 import { imagemParaCenario } from '../../services/imagemFicha';
 import { calcularAcerto, calcularEficaciaCura, somarBonusBase } from '../../core/engine';
@@ -1676,7 +1677,9 @@ export function MapaFormProvider({ children }) {
             const poderAtacante = getPoderParaDisputa(fichaAcerto, estadoAtual.divisorPoderMesa, golpeEquipado(fichaAcerto));
             poderDoAtacante = poderAtacante;
             // O alvo escolhido usa o acerto automático dele ('quando' checado nele); os vizinhos de um golpe em área, só o que não depende de alvo.
-            const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: !!(extras && extras.alvoId === alvoSelecionado ? result.acertoAutomatico : result.acertoAutomaticoGeral), poderAtacante, poderAlvo, extras });
+            // 🌀 Expansão de Domínio aberta: quem está dentro dela é acertado automaticamente.
+            const fichaDoNome = (n) => (chaveDoNome(n) === chaveDoNome(estadoAtual.meuNome || '') ? estadoAtual.minhaFicha : (estadoAtual.personagens || {})[n]);
+            const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: !!(extras && extras.alvoId === alvoSelecionado ? result.acertoAutomatico : result.acertoAutomaticoGeral) || acertoGarantidoPorExpansao(fichaAcerto, fichaDoNome(nome), estadoAtual.cenario), poderAtacante, poderAlvo, extras });
 
             // O alvo escolhido entra no golpe (em área ou não).
             alvosAtingidos.push(resolverAlvo(alvoMapa.nome, defesaEfetivaDoAlvo(alvoMapa), getPoderDoAlvo(alvoMapa), { alvoId: alvoSelecionado }));

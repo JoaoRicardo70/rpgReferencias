@@ -28,6 +28,9 @@ export const CATEGORIAS_PODER = [
     { id: 'poder', rotulo: '✨ Poderes', icone: '✨', nome: 'Poderes', singular: 'Poder', artigo: ['um', 'o'], pluralComArtigo: 'os Poderes', liberada: sempre, copiavel: true, maestriaRequerida: true, ehForma: false },
     { id: 'ocular', rotulo: '👁️ Poderes Oculares', icone: '👁️', nome: 'Poderes Oculares', singular: 'Poder Ocular', artigo: ['um', 'o'], pluralComArtigo: 'os Poderes Oculares', liberada: (ficha) => ficha?.hierarquia?.ocular === true, copiavel: true, maestriaRequerida: true, ehForma: false, dicaLiberacao: 'Poderes Oculares' },
     { id: 'infinity', rotulo: '♾️ Infinities', icone: '♾️', nome: 'Infinities', singular: 'Infinity', artigo: ['um', 'o'], pluralComArtigo: 'os Infinities', liberada: (ficha) => ficha?.hierarquia?.infinity === true, copiavel: true, maestriaRequerida: true, ehForma: false, dicaLiberacao: 'Infinity' },
+    // 🌀 Expansão de Domínio (core/expansaoDominio.js): área no Mapa com Acerto Garantido, buffs e debuffs. Como a de Raça, a aba só
+    // aparece com Expansões na ficha ou para o Mestre (quem cria ou dá a Expansão).
+    { id: 'expansao', rotulo: '🌀 Expansões de Domínio', icone: '🌀', nome: 'Expansões de Domínio', singular: 'Expansão de Domínio', artigo: ['uma', 'a'], pluralComArtigo: 'as Expansões de Domínio', liberada: sempre, copiavel: true, maestriaRequerida: true, ehForma: false, abaSoComDados: true },
     { id: 'singularidade', rotulo: '🌌 Singularidades', icone: '🌌', nome: 'Singularidades', singular: 'Singularidade', artigo: ['uma', 'a'], pluralComArtigo: 'as Singularidades', liberada: (ficha) => !!ficha?.hierarquia?.singularidade, copiavel: false, maestriaRequerida: true, ehForma: false, dicaLiberacao: 'Singularidade' },
 ];
 
@@ -49,6 +52,7 @@ const APELIDOS = {
     oculares: 'ocular', 'poder ocular': 'ocular', 'poderes oculares': 'ocular', olho: 'ocular', olhos: 'ocular', dojutsu: 'ocular',
     infinities: 'infinity', infinitys: 'infinity', infinito: 'infinity',
     singularidades: 'singularidade',
+    expansoes: 'expansao', 'expansao de dominio': 'expansao', 'expansoes de dominio': 'expansao', 'expansao dominio': 'expansao',
 };
 
 // Id canônico de um valor qualquer ('Infinities' -> 'infinity'); '' se não existe.

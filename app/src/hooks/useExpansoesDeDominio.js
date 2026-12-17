@@ -1,0 +1,146 @@
+// 🌀 Expansões de Domínio (core/expansaoDominio.js): abre a área no Mapa quando o item é ligado, aplica os efeitos nos inimigos que
+// estão dentro (ou que entram depois, uma vez por inimigo) e desfaz a Expansão no fim da cena ou na derrota do usuário.
+// Quem age: o app do dono para a própria ficha; para NPCs, o app do Mestre (o criador da mesa primeiro; o Co-Mestre só assume
+// uma Expansão que ele mesmo abriu ou que ficou sem dono por alguns segundos). Montado em EfeitosDeFundo (qualquer aba).
+import { useEffect, useRef, useState } from 'react';
+import useStore, { sanitizarNome } from '../stores/useStore';
+import { enviarParaFeed, salvarFichaSilencioso, salvarFichaAlvoSilencioso, salvarFirebaseImediato, salvarFichaAlvoImediato } from '../services/firebase-sync';
+import { aplicarEfeitosDaHabilidade, habilidadeAgride } from '../services/habilidadesEfeitos';
+import { getPoderDeEntidade } from '../core/disputaPoder';
+import { getPosicaoEntidade } from '../core/alcance';
+import { relacaoEntre } from '../core/lados';
+import { ehNpc } from '../core/tipoPersonagem';
+import { ehNomeFantasma } from '../core/ilusoes';
+import { desligarPoderNoRascunho } from '../core/custoPorTurno';
+import { habilidadeDoItem, normalizarDireto } from '../core/usoDireto';
+import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar } from '../core/expansaoDominio';
+
+export const ESPERA_CO_MESTRE_EXPANSAO_MS = 4000;
+
+const temEfeitos = (hab) => !!(hab && (habilidadeAgride(hab) || (hab.suporte && ((hab.suporte.buffs || []).length || hab.suporte.cura || hab.suporte.escudo))));
+
+export default function useExpansoesDeDominio() {
+    const minhaFicha = useStore(s => s.minhaFicha);
+    const meuNome = useStore(s => s.meuNome);
+    const personagens = useStore(s => s.personagens);
+    const cenario = useStore(s => s.cenario);
+    const isMestre = useStore(s => s.isMestre);
+    const userLogado = useStore(s => s.userLogado);
+    const mesaCriador = useStore(s => s.mesaCriador);
+    const avisados = useRef(new Set());
+    // Guardas desta sessão: uma cópia remota antiga (antes da gravação chegar ao servidor) não pode reabrir a Expansão nem repetir os efeitos.
+    const abertas = useRef(new Map()); // `${nome}|${id}` -> registro que este app abriu
+    const aplicados = useRef(new Set()); // `${nome}|${id}|${em}|${alvo}`
+    const primeiraVista = useRef(new Map()); // NPC: quando o Co-Mestre viu a Expansão ligada sem área pela primeira vez
+    const [tique, setTique] = useState(0); // refaz a checagem depois da espera do Co-Mestre
+    const temporizador = useRef(null);
+    useEffect(() => () => clearTimeout(temporizador.current), []);
+
+    useEffect(() => {
+        const st = useStore.getState();
+        const cenaAtiva = (cenario && cenario.ativa) || 'default';
+        const eu = sanitizarNome(meuNome || '');
+        const todas = { ...(personagens || {}), ...(eu && minhaFicha ? { [eu]: minhaFicha } : {}) };
+        const divisor = st.divisorPoderMesa;
+        const souCriador = !!userLogado && userLogado === mesaCriador;
+        const controladas = [eu, ...(isMestre ? Object.keys(personagens || {}).filter(n => n !== eu && ehNpc(personagens[n])) : [])].filter(Boolean);
+
+        controladas.forEach((nome) => {
+            const ficha = todas[nome];
+            if (!ficha || !Array.isArray(ficha.poderes)) return;
+            const propria = nome === eu;
+            // Abrir, fechar e marcar quem já foi atingido grava na hora (sem debounce): é o que impede a repetição em outro app.
+            const mutar = (fn) => {
+                if (!st.updateFichaAlvo(nome, fn)) return false;
+                if (propria) salvarFirebaseImediato().catch(() => {}); else salvarFichaAlvoImediato(nome).catch(() => {});
+                return true;
+            };
+            const doItem = (f, id) => (f.poderes || []).find(x => x && String(x.id) === String(id));
+
+            ficha.poderes.forEach((p) => {
+                if (!ehExpansao(p)) return;
+                const chave = `${nome}|${p.id}`;
+                // Desligada com a área ainda registrada: limpa.
+                if (!p.ativa) {
+                    if (p.expansaoAtiva) mutar((f) => { const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; });
+                    avisados.current.delete(chave);
+                    primeiraVista.current.delete(chave);
+                    abertas.current.delete(chave);
+                    return;
+                }
+                const ativa = p.expansaoAtiva;
+                // NPC aberto por outro Mestre: não é comigo (o criador da mesa pode assumir, ex.: o Co-Mestre saiu).
+                if (!propria && ativa && ativa.controlador && ativa.controlador !== userLogado) {
+                    if (!souCriador || !userLogado) return;
+                    // O criador assume: grava o próprio login, e o app do Co-Mestre deixa de agir nesta Expansão.
+                    mutar((f) => { const x = doItem(f, p.id); if (x && x.expansaoAtiva) x.expansaoAtiva.controlador = userLogado; });
+                    return;
+                }
+
+                if (!ativa) {
+                    // Eu já abri: a área sumiu por uma cópia remota antiga. Devolve o mesmo registro, sem novo aviso.
+                    const minha = abertas.current.get(chave);
+                    if (minha) { mutar((f) => { const x = doItem(f, p.id); if (x && x.ativa && !x.expansaoAtiva) x.expansaoAtiva = minha; }); return; }
+                    if (!propria && !souCriador) {
+                        const vista = primeiraVista.current.get(chave) || Date.now();
+                        primeiraVista.current.set(chave, vista);
+                        if (Date.now() - vista < ESPERA_CO_MESTRE_EXPANSAO_MS) {
+                            clearTimeout(temporizador.current);
+                            temporizador.current = setTimeout(() => setTique(t => t + 1), ESPERA_CO_MESTRE_EXPANSAO_MS);
+                            return;
+                        }
+                    }
+                    const pos = getPosicaoEntidade(ficha, cenaAtiva);
+                    if (!pos || (pos.cenaId && pos.cenaId !== cenaAtiva)) {
+                        if (!avisados.current.has(chave) && propria) {
+                            avisados.current.add(chave);
+                            st.adicionarAviso?.(`🌀 ${p.nome}: coloque o seu personagem no Mapa da cena ativa para a Expansão se abrir.`, 'alerta');
+                        }
+                        return;
+                    }
+                    const config = normalizarExpansao(p.expansao);
+                    const media = poderMedioJogadores(todas, f => getPoderDeEntidade(f, divisor));
+                    const raio = raioDaExpansao(config, getPoderDeEntidade(ficha, divisor), media);
+                    const registro = { cenaId: cenaAtiva, x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0, raio, em: Date.now(), atingidos: [nome], ...(!propria && userLogado ? { controlador: userLogado } : {}) };
+                    if (mutar((f) => { const x = doItem(f, p.id); if (x && x.ativa && !x.expansaoAtiva) x.expansaoAtiva = registro; })) {
+                        abertas.current.set(chave, registro);
+                        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 ${nome} abriu a Expansão de Domínio: ${p.nome}!` });
+                    }
+                    return;
+                }
+
+                const motivo = motivoDeFim(ficha, p, cenaAtiva);
+                if (motivo) {
+                    abertas.current.delete(chave);
+                    if (mutar((f) => { desligarPoderNoRascunho(f, p.id); const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; })) {
+                        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 A Expansão de Domínio ${p.nome} se desfez: ${motivo}.` });
+                    }
+                    return;
+                }
+
+                // Inimigos dentro que ainda não receberam os efeitos de entrada.
+                const config = normalizarExpansao(p.expansao);
+                const hab = config.efeitosInimigos ? habilidadeDoItem({ ...p, direto: normalizarDireto(config.efeitosInimigos) }) : null;
+                if (!temEfeitos(hab)) return;
+                const marca = (alvo) => `${chave}|${ativa.em}|${sanitizar(alvo)}`;
+                const novos = novosDentro(ativa, todas, cenario, (n, f) => n !== nome && !ehNomeFantasma(n) && !aplicados.current.has(marca(n)) && relacaoEntre(cenario, ficha, f) === 'hostil');
+                if (novos.length === 0) return;
+                novos.forEach(n => aplicados.current.add(marca(n)));
+                const gravou = mutar((f) => {
+                    const x = doItem(f, p.id);
+                    if (!x || !x.expansaoAtiva) return;
+                    x.expansaoAtiva.atingidos = [...new Set([...(x.expansaoAtiva.atingidos || []), ...novos])];
+                });
+                if (!gravou) return;
+                const usuario = {
+                    nome,
+                    updateFicha: (fn) => st.updateFichaAlvo(nome, fn),
+                    salvar: () => (propria ? salvarFichaSilencioso() : salvarFichaAlvoSilencioso(nome)),
+                };
+                const { textos, textosMestre } = aplicarEfeitosDaHabilidade({ hab, poder: p, alvos: novos, usuario });
+                const linha = `🌀 A Expansão ${p.nome} de ${nome} atingiu ${novos.join(', ')}${textos.length ? `: ${textos.join(' · ')}` : ''}`;
+                enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}) });
+            });
+        });
+    }, [minhaFicha, meuNome, personagens, cenario, isMestre, userLogado, mesaCriador, tique]);
+}

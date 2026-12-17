@@ -2,6 +2,10 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
 import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
 import useStore from '../../stores/useStore';
+import { acertoGarantidoPorExpansao } from '../../core/expansaoDominio';
+
+// Mesma regra de stores/useStore.js > sanitizarNome (cópia local: o store é mockado pelos testes desta aba).
+const chaveDoNome = (n) => (!n ? '' : String(n).replace(/[.#$\[\]\/]/g, '_').trim());
 // 🔥 CORREÇÃO: `calcularCA` vinha de `../mapa/MapaFormContext`, uma cópia própria e desatualizada
 // (sem o bônus de Ascensão de `getPoderDeLutaStatus` e sem os penalizantes/bônus de condições de
 // `processarDefesaComCondicoes`) usada só pra checar a defesa de alvos ALIADOS num acerto em área --
@@ -175,7 +179,9 @@ export function AcertoFormProvider({ children }) {
         const poderAtacante = getPoderParaDisputa(minhaFicha, divisorPoderMesa, golpeEquipado(minhaFicha));
         // Alvo único usa o acerto automático dele (com o 'quando' checado no alvo); em área, só o que não depende de um alvo escolhido.
         const automaticoDoGolpe = alvoDaCondicao ? !!result.acertoAutomatico : !!result.acertoAutomaticoGeral;
-        const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: automaticoDoGolpe, poderAtacante, poderAlvo, extras });
+        // 🌀 Expansão de Domínio aberta: quem está dentro dela é acertado automaticamente.
+        const fichaDoNome = (n) => (chaveDoNome(n) === chaveDoNome(meuNome || '') ? minhaFicha : (personagens || {})[n]);
+        const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: automaticoDoGolpe || acertoGarantidoPorExpansao(minhaFicha, fichaDoNome(nome), cenario), poderAtacante, poderAlvo, extras });
 
         if (maxArea > 0 && centroExplosao) {
             const verificarHit = (posicao, valorDefesa, nomeAlvo, poderAlvo, extras = {}) => {

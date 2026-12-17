@@ -15,12 +15,16 @@
 // ==========================================
 import { listarAliadosEmCampoDaMesa, nomeDoPortador } from './aliadosEmCampo.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
+import { ehExpansao, fichaDentro } from './expansaoDominio.js';
+import useStore from '../stores/useStore.js';
 
 export const ATRIBUTOS_PARA_ALIADOS = ['acerto', 'vantagem', 'piso_d20', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'dano_dados'];
 
 export const efeitoPodeValerParaAliados = (atributo) => ATRIBUTOS_PARA_ALIADOS.includes(String(atributo ?? '').trim().toLowerCase());
 
 let cacheEfeitos = null;
+
+const cenarioDaMesa = () => { try { return useStore.getState().cenario || null; } catch (e) { return null; } };
 
 // Os efeitos marcados `valeParaAliados` dos Poderes dos aliados do beneficiário `ficha` na cena ativa ([] sem mesa/aliados/nome). O resultado é compartilhado
 // (mesma referência enquanto a mesa não muda): não mute.
@@ -36,6 +40,8 @@ export function efeitosDeAliados(ficha, nomePortador = '') {
         if (!aliado || !Array.isArray(aliado.poderes)) return;
         aliado.poderes.forEach((p) => {
             if (!p) return;
+            // 🌀 Expansão de Domínio: o bônus só chega ao aliado que está DENTRO da área aberta.
+            if (ehExpansao(p) && !(p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, ficha, cenarioDaMesa()))) return;
             const r = resolverEfeitosEntidade(p, aliado, nome);
             const vistosDoPoder = new Set();
             const juntar = (lista) => (lista || []).forEach((e) => {

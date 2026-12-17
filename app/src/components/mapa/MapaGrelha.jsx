@@ -12,6 +12,7 @@ import { chaveCasa, ESCOMBROS } from '../../core/obstaculos';
 import { urlDoFundoDaCena } from './cenarioCanvas';
 import { MapaSessaoRP } from './MapaVoz';
 import useStore from '../../stores/useStore';
+import { expansoesAbertas, sanitizar } from '../../core/expansaoDominio';
 import { getTipoPersonagem } from '../../core/tipoPersonagem';
 import { textoDaPercepcao } from '../../core/percepcaoCega';
 import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
@@ -159,6 +160,8 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
 
     // 🕶️ Cego: sem perceber nada não há zonas; com vultos elas aparecem sem nome.
     const zonasCena = cegueira === 0 ? [] : (cenario?.zonas || []).filter(z => (z.cenaId || 'default') === cenaRenderId);
+    // 🌀 Expansões de Domínio abertas nesta cena (core/expansaoDominio.js); o Cego que não percebe nada não as vê.
+    const expansoesCena = cegueira === 0 ? [] : expansoesAbertas({ ...(ctx.jogadores || {}), ...(meuNome && ctx.minhaFicha ? { [sanitizar(meuNome)]: ctx.minhaFicha } : {}) }, cenaRenderId);
     const avisoEscolha = isMestre && escolhendoCasa ? (
         <div className="mapa-escolher-casa" role="status">
             📍 Clique numa casa para posicionar o efeito da ilusão.
@@ -219,6 +222,18 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
                     <span style={{ background: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '0.7em', padding: '2px 8px', borderRadius: '0 0 8px 8px', borderBottom: `1px solid rgba(${z.rgb}, 0.8)`, borderLeft: `1px solid rgba(${z.rgb}, 0.8)`, borderRight: `1px solid rgba(${z.rgb}, 0.8)`, fontWeight: 'bold' }}>
                         {naoDistingue ? '?' : z.nome}
                     </span>
+                </div>
+            ))}
+
+            {expansoesCena.map(({ dono, poder, ativa }) => (
+                <div key={`exp-${dono}-${poder.id}`} className={`expansao-area expansao-area--${(poder.expansao && poder.expansao.tipo) || 'fechada'}`} style={{
+                    left: 5 + (ativa.x - ativa.raio) * (tamanhoCelula + 1),
+                    top: 5 + (ativa.y - ativa.raio) * (tamanhoCelula + 1),
+                    width: (ativa.raio * 2 + 1) * tamanhoCelula + (ativa.raio * 2),
+                    height: (ativa.raio * 2 + 1) * tamanhoCelula + (ativa.raio * 2),
+                }}>
+                    {/* Dono com o token oculto: a área aparece, mas sem o nome da Expansão para os jogadores */}
+                    <span className="expansao-area-rotulo">🌀 {naoDistingue || (!isMestre && (cenario?.tokensOcultos || []).includes(dono)) ? 'Expansão de Domínio' : poder.nome}</span>
                 </div>
             ))}
 

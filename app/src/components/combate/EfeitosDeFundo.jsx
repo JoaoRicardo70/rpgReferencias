@@ -3,6 +3,7 @@ import useStore, { sanitizarNome } from '../../stores/useStore';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { novoPicoFuria } from '../../core/furia';
 import useArremessoAutomatico from '../mapa/useArremessoAutomatico';
+import useExpansoesDeDominio from '../../hooks/useExpansoesDeDominio';
 
 // ⚙️ Efeitos que precisam rodar o tempo todo, em qualquer aba (as abas fora da tela são desmontadas pra navegação ficar leve):
 //  - Fúria Berserker: o pico de Vida perdida (ficha.combate.furiaMax) acompanha a Vida mesmo com a aba Ataque fechada;
@@ -15,6 +16,7 @@ export default function EfeitosDeFundo() {
     const sextaFeiraDecisoes = useStore(s => s.sextaFeiraDecisoes);
     const adicionarAviso = useStore(s => s.adicionarAviso);
     useArremessoAutomatico(); // só age no app do Mestre
+    useExpansoesDeDominio(); // 🌀 abre, aplica e desfaz as Expansões de Domínio (próprias; NPCs no app do Mestre)
 
     useEffect(() => {
         const pico = novoPicoFuria(minhaFicha);
