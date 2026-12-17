@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { resolverAtorCombate } from '../../core/atorCombate';
-import { expansoesAbertas, fichaDentro, normalizarExpansao, sanitizar, TIPOS_EXPANSAO } from '../../core/expansaoDominio';
+import { expansoesAbertas, fichaDentro, normalizarExpansao, sanitizar, TIPOS_EXPANSAO, chaveDaExpansao } from '../../core/expansaoDominio';
 import { AJUDAS_DA_TENTATIVA } from '../../core/barreiraExpansao';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { ehNpc } from '../../core/tipoPersonagem';
@@ -131,6 +131,9 @@ export default function ExpansoesPainel() {
                 return (
                     <div key={`${exp.dono}-${exp.poder.id}`} className={`expansao-painel-item expansao-painel-item--${config.tipo}`}>
                         <div><strong>{exp.poder.nome}</strong> de {exp.dono} · {rotuloTipo(config.tipo)} · {exp.ativa.raio} casas</div>
+                        {(exp.ativa.colisao || []).length > 0 && (
+                            <div className="expansao-painel-colisao">⚔️ Fronteiras em colisão com {lista.filter(o => (exp.ativa.colisao || []).includes(chaveDaExpansao(o.poder, o.ativa))).map(o => `${o.poder.nome} (${o.dono})`).join(', ') || 'outra Expansão'}</div>
+                        )}
                         {fichaAtor && <AcoesDoPersonagem exp={exp} nome={nomeAtor} ficha={fichaAtor} cenario={cenario} />}
                         {isMestre && <DetalhesDoMestre exp={exp} todas={todas} tentativas={tentativas} />}
                     </div>

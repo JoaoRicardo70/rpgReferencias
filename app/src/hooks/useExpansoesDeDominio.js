@@ -17,7 +17,7 @@ import { barreiraInicial, barreiraQuebrada, vidaDoTotem, fichaDoTotem, nomeDoTot
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
 import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { criarTotem, removerTotem, apagarTentativasDe } from '../services/expansaoAcoes';
-import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar, protegidoPorDominioSimples } from '../core/expansaoDominio';
+import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar, protegidoPorDominioSimples, expansoesAbertas, resolverDisputa, chaveDaExpansao, colideComExpansaoDe } from '../core/expansaoDominio';
 
 export const ESPERA_CO_MESTRE_EXPANSAO_MS = 4000;
 // Por que a barreira (Fechada) ou o Totem (Aberta) desfaz a Expansão ('' = continua). `totensVistos` = Totens já vistos na mesa
@@ -131,8 +131,18 @@ export default function useExpansoesDeDominio() {
                     }
                     const config = normalizarExpansao(p.expansao);
                     const media = poderMedioJogadores(todas, f => getPoderDeEntidade(f, divisor));
-                    const raio = raioDaExpansao(config, getPoderDeEntidade(ficha, divisor), media);
-                    const registro = { cenaId: cenaAtiva, x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0, raio, em: Date.now(), atingidos: [nome], ...(!propria && userLogado ? { controlador: userLogado } : {}) };
+                    const poderAoAbrir = getPoderDeEntidade(ficha, divisor);
+                    const raio = raioDaExpansao(config, poderAoAbrir, media);
+                    // `poder`: o Poder Calculado no momento de abrir, usado na Disputa (estável e igual em todos os apps).
+                    const registro = { cenaId: cenaAtiva, x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0, raio, em: Date.now(), atingidos: [nome], ...(Number(poderAoAbrir) > 0 ? { poder: Number(poderAoAbrir) } : {}), ...(!propria && userLogado ? { controlador: userLogado } : {}) };
+                    // ⚔️ Abrir dentro de uma Expansão muito mais forte (1,5x): nem chega a abrir.
+                    const antesDeAbrir = resolverDisputa({ dono: nome, ficha, poder: p, ativa: registro }, expansoesAbertas(todas, cenaAtiva), f => getPoderDeEntidade(f, divisor));
+                    if (antesDeAbrir.sobrepujadaPor) {
+                        let desligou = false;
+                        mutar((f) => { desligou = desligarPoderNoRascunho(f, p.id); });
+                        if (desligou) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 ${nome} tentou abrir a Expansão ${p.nome}, mas ela foi sobrepujada pela Expansão ${antesDeAbrir.sobrepujadaPor.poder.nome} de ${antesDeAbrir.sobrepujadaPor.dono}.` });
+                        return;
+                    }
                     // 🧱 Fechada: barreira de dois lados. 🗿 Aberta: o Totem nasce no centro, com metade da Vida máxima do usuário.
                     if (config.tipo === 'fechada') registro.barreira = barreiraInicial(getVidaMaxExibidaFicha(ficha) || 1, config.invertida);
                     let totem = null;
@@ -155,7 +165,12 @@ export default function useExpansoesDeDominio() {
                 // A restauração usa a barreira mais golpeada que já se viu desta mesma abertura.
                 const guardada = abertas.current.get(chave);
                 if (guardada && guardada.em === ativa.em) abertas.current.set(chave, { ...ativa, barreira: barreiraMaisGasta(guardada.barreira, ativa.barreira) });
-                const motivo = motivoDeFim(ficha, p, cenaAtiva) || motivoDaEstrutura(normalizarExpansao(p.expansao), ativa, todas, totensVistos.current);
+                // ⚔️ Disputa com as outras Expansões abertas que cruzam a área: a mais fraca (1,5x) se desfaz; parecidas colidem.
+                const abertasCena = expansoesAbertas(todas, ativa.cenaId);
+                const minha = abertasCena.find(e => e.poder === p) || { dono: nome, ficha, poder: p, ativa };
+                const disputa = resolverDisputa(minha, abertasCena, f => getPoderDeEntidade(f, divisor));
+                const motivoDisputa = disputa.sobrepujadaPor ? `foi sobrepujada pela Expansão ${disputa.sobrepujadaPor.poder.nome} de ${disputa.sobrepujadaPor.dono}` : '';
+                const motivo = motivoDeFim(ficha, p, cenaAtiva) || motivoDaEstrutura(normalizarExpansao(p.expansao), ativa, todas, totensVistos.current) || motivoDisputa;
                 if (motivo) {
                     abertas.current.delete(chave);
                     if (ativa.totem) removerTotem(ativa.totem);
@@ -166,12 +181,28 @@ export default function useExpansoesDeDominio() {
                     return;
                 }
 
+                const colisaoAntes = [...(ativa.colisao || [])].sort();
+                if (colisaoAntes.join(',') !== disputa.colisao.join(',')) {
+                    mutar((f) => { const x = doItem(f, p.id); if (x && x.expansaoAtiva) x.expansaoAtiva.colisao = disputa.colisao; });
+                    const guardadaAgora = abertas.current.get(chave);
+                    if (guardadaAgora && guardadaAgora.em === ativa.em) abertas.current.set(chave, { ...guardadaAgora, colisao: disputa.colisao });
+                    // Uma linha por colisão nova (só um dos dois apps anuncia: o da chave menor).
+                    const minhaChave = chaveDaExpansao(p, ativa);
+                    disputa.colisao.filter(c => !colisaoAntes.includes(c) && minhaChave < c).forEach((c) => {
+                        const outra = abertasCena.find(e => chaveDaExpansao(e.poder, e.ativa) === c);
+                        if (outra) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `⚔️ As fronteiras das Expansões ${p.nome} (${nome}) e ${outra.poder.nome} (${outra.dono}) colidem!` });
+                    });
+                }
+
                 // Inimigos dentro que ainda não receberam os efeitos de entrada.
                 const config = normalizarExpansao(p.expansao);
                 const hab = config.efeitosInimigos ? habilidadeDoItem({ ...p, direto: normalizarDireto(config.efeitosInimigos) }) : null;
                 if (!temEfeitos(hab)) return;
                 const marca = (alvo) => `${chave}|${ativa.em}|${sanitizar(alvo)}`;
-                const novos = novosDentro(ativa, todas, cenario, (n, f) => n !== nome && !ehNomeFantasma(n) && !aplicados.current.has(marca(n)) && !protegidoPorDominioSimples(f) && relacaoEntre(cenario, ficha, f) === 'hostil');
+                // Em colisão (pela disputa calculada AGORA ou pela que o outro app gravou): o dono da outra Expansão não recebe os efeitos.
+                const chavesEmColisao = new Set(disputa.colisao);
+                const colideAgora = (f) => (f && Array.isArray(f.poderes) ? f.poderes : []).some(q => ehExpansao(q) && q.ativa && q.expansaoAtiva && chavesEmColisao.has(chaveDaExpansao(q, q.expansaoAtiva)));
+                const novos = novosDentro(ativa, todas, cenario, (n, f) => n !== nome && !ehNomeFantasma(n) && !aplicados.current.has(marca(n)) && !protegidoPorDominioSimples(f) && !colideAgora(f) && !colideComExpansaoDe(p, f) && relacaoEntre(cenario, ficha, f) === 'hostil');
                 if (novos.length === 0) return;
                 novos.forEach(n => aplicados.current.add(marca(n)));
                 const gravou = mutar((f) => {

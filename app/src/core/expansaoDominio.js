@@ -104,11 +104,71 @@ export function expansoesAbertas(fichas, cenaId) {
 // (ele depende deste). Com o Domínio Simples, as Expansões não impõem efeitos negativos nem o Acerto Garantido.
 export const protegidoPorDominioSimples = (ficha) => !!(ficha && Array.isArray(ficha.poderes) && ficha.poderes.some(p => p && p.ativa && !ehExpansao(p) && p.dominioSimples && typeof p.dominioSimples === 'object' && p.dominioSimples.ativo !== false));
 
-// 🎯 Acerto Garantido: o atacante tem uma Expansão aberta e o alvo está dentro dela (e sem Domínio Simples).
+// ⚔️ DISPUTA DE EXPANSÕES (etapa 4). Duas Expansões abertas cujas áreas se cruzam disputam pelo Poder Calculado dos donos:
+//   • um com PODER_SOBREPUJA (1,5x) ou mais do outro: a do mais fraco se desfaz (só a do superior fica);
+//   • Poderes parecidos: as fronteiras colidem; cada dono fica com os próprios buffs e não sofre os efeitos negativos nem o
+//     Acerto Garantido da Expansão com que a sua colide. Cada app de dono grava em `ativa.colisao` as chaves com que colide.
+export const PODER_SOBREPUJA = 1.5;
+export const chaveDaExpansao = (poder, ativa) => `${poder && poder.id}|${ativa && ativa.em}`;
+
+export function areasSeCruzam(a, b) {
+    if (!a || !b || (a.cenaId || 'default') !== (b.cenaId || 'default')) return false;
+    const d = Math.max(Math.abs(num(a.x) - num(b.x)), Math.abs(num(a.y) - num(b.y)));
+    return d <= num(a.raio) + num(b.raio);
+}
+
+// Poder usado na disputa: o gravado ao abrir (`ativa.poder`, estável e igual em todos os apps); sem ele, o atual.
+const poderNaDisputa = (exp, poderDe) => {
+    const gravado = num(exp && exp.ativa && exp.ativa.poder);
+    return gravado > 0 ? gravado : num(poderDe(exp.ficha));
+};
+const mesmoDono = (a, b) => sanitizar(a.dono) === sanitizar(b.dono);
+// `x` é sobrepujada por alguma outra aberta (um nível só)? Poder desconhecido (0) nunca sobrepuja nem é sobrepujado.
+const sobrepujadaPorAlguem = (x, abertas, poderDe) => {
+    const px = poderNaDisputa(x, poderDe);
+    return px > 0 && (abertas || []).some(y => y && y !== x && !mesmoDono(x, y) && areasSeCruzam(x.ativa, y.ativa) && poderNaDisputa(y, poderDe) >= px * PODER_SOBREPUJA);
+};
+
+// `minha` e cada item de `abertas` = { dono, ficha, poder, ativa } (expansoesAbertas). `poderDe(ficha)` = Poder Calculado atual (só quando
+// a Expansão não gravou o Poder ao abrir). Só sobrepuja quem não está sendo sobrepujada por uma terceira.
+// → { sobrepujadaPor: { dono, poder } | null, colisao: [chaves] }
+export function resolverDisputa(minha, abertas, poderDe) {
+    const saida = { sobrepujadaPor: null, colisao: [] };
+    if (!minha || !minha.ativa) return saida;
+    const meu = poderNaDisputa(minha, poderDe);
+    let maisForte = null;
+    (abertas || []).forEach((outra) => {
+        if (!outra || outra === minha || mesmoDono(outra, minha) || !areasSeCruzam(minha.ativa, outra.ativa)) return;
+        const dele = poderNaDisputa(outra, poderDe);
+        if (meu > 0 && dele >= meu * PODER_SOBREPUJA && !sobrepujadaPorAlguem(outra, abertas, poderDe)) {
+            if (!maisForte || dele > maisForte.valor) maisForte = { valor: dele, dono: outra.dono, poder: outra.poder };
+            return;
+        }
+        if (dele > 0 && meu >= dele * PODER_SOBREPUJA) return; // a dele é que se desfaz
+        saida.colisao.push(chaveDaExpansao(outra.poder, outra.ativa));
+    });
+    if (maisForte) saida.sobrepujadaPor = { dono: maisForte.dono, poder: maisForte.poder };
+    saida.colisao.sort();
+    return saida;
+}
+
+// A Expansão `pA` (aberta) colide com alguma Expansão aberta da ficha `fichaDefensor`? Basta um dos dois lados ter gravado.
+export function colideComExpansaoDe(pA, fichaDefensor) {
+    if (!pA || !pA.expansaoAtiva || !fichaDefensor || !Array.isArray(fichaDefensor.poderes)) return false;
+    const chaveA = chaveDaExpansao(pA, pA.expansaoAtiva);
+    return fichaDefensor.poderes.some((pD) => {
+        if (!ehExpansao(pD) || !pD.ativa || !pD.expansaoAtiva) return false;
+        const chaveD = chaveDaExpansao(pD, pD.expansaoAtiva);
+        return (pD.expansaoAtiva.colisao || []).includes(chaveA) || (pA.expansaoAtiva.colisao || []).includes(chaveD);
+    });
+}
+
+// 🎯 Acerto Garantido: o atacante tem uma Expansão aberta e o alvo está dentro dela (sem Domínio Simples e sem uma Expansão
+// própria colidindo com ela).
 export function acertoGarantidoPorExpansao(fichaAtacante, fichaAlvo, cenario) {
     if (!fichaAtacante || !fichaAlvo || fichaAtacante === fichaAlvo || !Array.isArray(fichaAtacante.poderes)) return false;
     if (protegidoPorDominioSimples(fichaAlvo)) return false;
-    return fichaAtacante.poderes.some(p => ehExpansao(p) && p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, fichaAlvo, cenario));
+    return fichaAtacante.poderes.some(p => ehExpansao(p) && p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, fichaAlvo, cenario) && !colideComExpansaoDe(p, fichaAlvo));
 }
 
 // Ficha sem Vida registrada (NPC antigo) não conta como derrotada pela Vida.
