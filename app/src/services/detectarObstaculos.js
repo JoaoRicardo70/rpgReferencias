@@ -31,8 +31,8 @@ export function imagemDaCenaParaIA(url) {
     });
 }
 
-export async function sugerirObstaculos({ url, chave, modelo, prepararImagem = imagemDaCenaParaIA }) {
+export async function sugerirObstaculos({ url, chave, modelo, prepararImagem = imagemDaCenaParaIA, lado }) {
     const imagem = await prepararImagem(url);
     const texto = await lerImagensComIA({ chave, modelo, prompt: PROMPT_DETECTAR_OBSTACULOS, imagens: [imagem] });
-    return marcasDaRespostaIA(texto);
+    return marcasDaRespostaIA(texto, lado);
 }

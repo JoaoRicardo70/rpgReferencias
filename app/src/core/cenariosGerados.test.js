@@ -18,8 +18,8 @@ describe('cenariosGerados - fundo da cena', () => {
     it('normaliza: bioma inválido vira null; semente e detalhe ganham padrão', () => {
         expect(normalizarFundo(null)).toBeNull();
         expect(normalizarFundo({ bioma: 'lua' })).toBeNull();
-        expect(normalizarFundo({ bioma: 'neve' })).toEqual({ bioma: 'neve', semente: 1, detalhe: 'simples' });
-        expect(normalizarFundo({ bioma: 'neve', semente: '77.9', detalhe: 'elaborado' })).toEqual({ bioma: 'neve', semente: 77, detalhe: 'elaborado' });
+        expect(normalizarFundo({ bioma: 'neve' })).toEqual({ bioma: 'neve', semente: 1, detalhe: 'simples', tamanho: 30 });
+        expect(normalizarFundo({ bioma: 'neve', semente: '77.9', detalhe: 'elaborado' })).toEqual({ bioma: 'neve', semente: 77, detalhe: 'elaborado', tamanho: 30 });
         expect(normalizarFundo({ bioma: 'neve', semente: -5, detalhe: 'luxo' })).toMatchObject({ semente: 1, detalhe: 'simples' });
     });
 

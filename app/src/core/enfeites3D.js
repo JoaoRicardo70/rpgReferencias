@@ -59,7 +59,8 @@ export function enfeitesEmVolta(fundoBruto, mapSize) {
         const tamanhoMedio = (plano.tamanho?.[0] ?? 1) + ((plano.tamanho?.[1] ?? 1) - (plano.tamanho?.[0] ?? 1)) / 2;
         // Só o que tem forma 3D (o resto é desenho no chão: flores, tufos...).
         if (!casasDoObjeto({ tipo: plano.tipo, x: 0, y: 0, tamanho: Math.max(tamanhoMedio, 1) })) return;
-        const densidade = plano.quantidade / (TAMANHO_CENARIO * TAMANHO_CENARIO);
+        // Mesma densidade do tabuleiro da cena: no de 30 como sempre; maior, mais aberto (objetos crescem com o lado).
+        const densidade = (plano.quantidade / (TAMANHO_CENARIO * TAMANHO_CENARIO)) * Math.min(1, TAMANHO_CENARIO / lado);
         const alvo = Math.round(densidade * total);
         const distMin = plano.distMin ?? 1.4;
         let colocados = 0; let tentativas = 0;

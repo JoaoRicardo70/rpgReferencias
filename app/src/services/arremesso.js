@@ -9,6 +9,7 @@ import { aplicarDanoRapidoNaMesa } from './danoRapidoMesa';
 import { fatorDaFicha } from './vidaCombate';
 import { gravarNoCenario, removerEmpurrao } from './empurrao';
 import { aplicarDestruicao, calcularArremesso, obstaculosDaCena, chaveCasa } from '../core/obstaculos';
+import { tamanhoDaCena } from '../core/cenariosGerados';
 import { motivoDoArremesso, forcaDoArremesso, resolverTesteDeArremesso, trajetoriaAutomatica, limitarImpacto, podeDescreverTentativa, IMPACTO_TETO } from '../core/arremessoAutomatico';
 import { ehNpc } from '../core/tipoPersonagem';
 import { agarrePor, destinoDoAgarrao, casasDoAgarrao, forcaDoAgarrao } from '../core/agarrao';
@@ -244,7 +245,7 @@ export function processarPedido(pedido, { decisao = null } = {}) {
         registrar({ cenaId, nome: alvo, auto: true, ...detalhes });
     } else {
         const resultado = calcularArremesso({
-            de: para, para: destino, obstaculos: obstaculosDaCena(cena), escala: cena?.escala,
+            de: para, para: destino, obstaculos: obstaculosDaCena(cena), escala: cena?.escala, lado: tamanhoDaCena(cena),
             quebrar: true, forca: agarrao ? forcaDoAgarrao({ casas, vantagem }) : forcaDoArremesso({ pctVida, vantagem }),
         });
         // Agarrão não vem de um golpe que já machucou: o impacto é todo o dano (só com o teto).

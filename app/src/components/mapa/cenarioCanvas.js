@@ -17,7 +17,7 @@ const claro = (c, k) => [Math.min(255, c[0] + k), Math.min(255, c[1] + k), Math.
 const escuro = (c, k) => [Math.max(0, c[0] - k), Math.max(0, c[1] - k), Math.max(0, c[2] - k)];
 
 function pintarTerreno(ctx, d, canvasFinal) {
-    const lado = TAMANHO_CENARIO * PX_TERRENO;
+    const lado = ((d && d.tamanho) || TAMANHO_CENARIO) * PX_TERRENO;
     const tmp = document.createElement('canvas');
     tmp.width = lado; tmp.height = lado;
     const tctx = tmp.getContext('2d');
@@ -172,7 +172,7 @@ export function desenharCenarioDescrito(canvas, d, { semVinheta = false } = {}) 
     const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (!d || !ctx) return false;
     if (d.realista) return desenharRealista(canvas, d, { semVinheta }); // detalhe "elaborado": nível realista (cenarioRealista.js)
-    const lado = TAMANHO_CENARIO * PX_CELULA;
+    const lado = ((d && d.tamanho) || TAMANHO_CENARIO) * PX_CELULA;
     canvas.width = lado; canvas.height = lado;
     pintarTerreno(ctx, d, canvas);
     pintarObjetos(ctx, d);

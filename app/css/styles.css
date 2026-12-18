@@ -4678,3 +4678,7 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .dominio-simples-selo-ativo { color: #00ffcc; }
 .expansao-painel-colisao { font-size: 0.85em; color: #ffcc00; margin-top: 4px; }
 .expansao-painel-plano { margin-top: 4px; }
+
+/* 🗺️ Tamanho do mapa ao criar uma cena (Ferramentas do Mestre) */
+.mapa-tamanho-cena { display: flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid #444; border-radius: 5px; background: #111; color: #aaa; font-size: 0.8em; }
+.mapa-tamanho-cena select { margin: 0; padding: 4px; }

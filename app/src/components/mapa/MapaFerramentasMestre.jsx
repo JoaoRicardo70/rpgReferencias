@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import useStore from '../../stores/useStore';
 import { useMapaForm } from './MapaFormContext';
+import { TAMANHOS_MAPA, TAMANHO_CENARIO } from '../../core/cenariosGerados';
 import { calcularDisputaPoder, getPoderDeEntidade, formatarPoderDisputa } from '../../core/disputaPoder';
 import { getPontosVidaTotal } from '../../core/danoProporcional';
 import { calcularDanoRapido } from '../../core/danoRapido';
@@ -104,7 +105,7 @@ export function MapaMestreGerenciadorCenas() {
     // 🏞️ Cena cujo cenário pronto está sendo trocado (a janela abre logo abaixo da lista).
     const [trocandoCenaId, setTrocandoCenaId] = useState(null);
     if (!ctx) return FALLBACK;
-    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena } = ctx;
+    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaTamanho, setNovaCenaTamanho, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena } = ctx;
     if (!isMestre || (isModoRP && !mestreVendoRP)) return null;
     // 🔥 Cena marcada "apenasCriador" só existe pro Mestre Supremo enquanto não for publicada pra
     // mesa toda — Co-Mestres nem sabem que ela existe até o Criador dar "Publicar para Todos"
@@ -159,6 +160,15 @@ export function MapaMestreGerenciadorCenas() {
                         <option value="m">m</option><option value="km">km</option><option value="milhas">mi</option><option value="anos-luz">Ly</option>
                     </select>
                 </div>
+                {/* 🗺️ Tamanho do mapa da nova cena: as de 30 são as de sempre; maiores dão mais espaço para andar (2D e 3D). */}
+                {setNovaCenaTamanho && (
+                    <label className="mapa-tamanho-cena" title="Casas por lado do mapa da nova cena (vale no 2D e no 3D; a cena já criada não muda)">
+                        <span>Tamanho:</span>
+                        <select className="input-neon" value={novaCenaTamanho || TAMANHO_CENARIO} onChange={e => setNovaCenaTamanho(Number(e.target.value))}>
+                            {TAMANHOS_MAPA.map(t => <option key={t} value={t}>{t}×{t}{t === TAMANHO_CENARIO ? ' (padrão)' : ''}</option>)}
+                        </select>
+                    </label>
+                )}
                 {souCriador && (
                     <label style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#ffcc00', fontSize: '0.8em', cursor: 'pointer' }} title="Nem os Co-Mestres verão esta Cena até você dar Publicar para Todos">
                         <input type="checkbox" checked={novaCenaApenasCriador} onChange={e => setNovaCenaApenasCriador(e.target.checked)} /> 🔒 Só eu vejo
@@ -194,7 +204,8 @@ const GavetaNpcLinha = React.memo(function GavetaNpcLinha({ nome, ficha, divisor
 // (core/gavetaNpc.js). Depois é só colocar na ordem de turno pelo painel de Iniciativa.
 export function MapaMestreGavetaTokens() {
     const ctx = useMapaForm();
-    const { isMestre, isModoRP, mestreVendoRP, jogadores, cenaRenderId } = ctx || {};
+    const { isMestre, isModoRP, mestreVendoRP, jogadores, cenaRenderId, tamanhoMapa } = ctx || {};
+    const ladoMapa = tamanhoMapa || TAMANHO_CENARIO; // 🗺️ NPC novo procura casa livre no mapa inteiro da cena
     const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
     const [busca, setBusca] = useState('');
     const [quantidade, setQuantidade] = useState(1);
@@ -215,7 +226,7 @@ export function MapaMestreGavetaTokens() {
         const qtd = Math.min(10, Math.max(1, parseInt(quantidade, 10) || 1));
         const nomes = Object.keys(jogadores || {});
         const ocupadas = Object.values(jogadores || {}).map(f => getPosicaoEntidade(f, cenaRenderId));
-        const livres = posicoesLivres(ocupadas, qtd);
+        const livres = posicoesLivres(ocupadas, qtd, ladoMapa);
         if (copiando.current) return;
         copiando.current = true;
         let falhas = 0;
@@ -230,15 +241,15 @@ export function MapaMestreGavetaTokens() {
         } finally { copiando.current = false; }
         ocultarNomes(criados);
         if (falhas > 0) window.alert(`${falhas} cópia(s) não puderam ser criadas (o nome já existe ou o servidor recusou).`);
-    }, [quantidade, jogadores, cenaRenderId, ocultarNomes]);
+    }, [quantidade, jogadores, cenaRenderId, ocultarNomes, ladoMapa]);
 
     // 🧍 A própria ficha do NPC entra na cena (sem cópia), na primeira casa livre.
     const colocarFicha = useCallback((nome) => {
         const ocupadas = Object.values(jogadores || {}).map(f => getPosicaoEntidade(f, cenaRenderId));
-        const [pos] = posicoesLivres(ocupadas, 1);
+        const [pos] = posicoesLivres(ocupadas, 1, ladoMapa);
         salvarCamposPersonagem(nome, camposPosicaoNaCena(cenaRenderId, pos));
         ocultarNomes([nome]);
-    }, [jogadores, cenaRenderId, ocultarNomes]);
+    }, [jogadores, cenaRenderId, ocultarNomes, ladoMapa]);
     const fichaNaCena = (ficha) => { const p = getPosicaoEntidade(ficha, cenaRenderId); return !!(p && p.x !== undefined && (p.cenaId || 'default') === (cenaRenderId || 'default')); };
 
     if (!ctx) return FALLBACK;

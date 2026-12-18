@@ -30,7 +30,7 @@ import { escalarDanoPelaVida, getVidaMaxExibidaFicha, getPontosVidaTotal } from 
 import { golpeEquipado } from '../../core/classesMecanicas';
 import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
-import { normalizarFundo } from '../../core/cenariosGerados';
+import { normalizarFundo, tamanhoDaCena, tamanhoValido, TAMANHO_CENARIO } from '../../core/cenariosGerados';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
 import { aplicarVisaoEnganada } from '../../core/ilusoes';
 import useCegueira from '../shared/useCegueira';
@@ -341,6 +341,8 @@ export function MapaFormProvider({ children }) {
     
     const [novaCenaNome, setNovaCenaNome] = useState('');
     const [novaCenaEscala, setNovaCenaEscala] = useState(1.5);
+    // 🗺️ Tamanho do mapa da nova cena (30, 45 ou 60 casas por lado; core/cenariosGerados.js > TAMANHOS_MAPA).
+    const [novaCenaTamanho, setNovaCenaTamanho] = useState(TAMANHO_CENARIO);
     const [novaCenaUnidade, setNovaCenaUnidade] = useState('m');
     const [novaCenaApenasCriador, setNovaCenaApenasCriador] = useState(false);
     const [uploadingMap, setUploadingMap] = useState(false);
@@ -534,6 +536,7 @@ export function MapaFormProvider({ children }) {
         if (!novoCenario.lista) novoCenario.lista = {};
         novoCenario.lista[novaCenaId] = {
             nome: novaCenaNome.trim(), img: '', fundo, escala: parseFloat(novaCenaEscala) || 1.5, unidade: novaCenaUnidade,
+            ...(tamanhoValido(novaCenaTamanho) !== TAMANHO_CENARIO ? { tamanho: tamanhoValido(novaCenaTamanho) } : {}),
             ...(souCriador && novaCenaApenasCriador ? { apenasCriador: true } : {})
         };
         salvarCenarioCompleto(novoCenario);
@@ -544,7 +547,7 @@ export function MapaFormProvider({ children }) {
         setNovaCenaNome('');
         setNovaCenaApenasCriador(false);
         return true;
-    }, [isMestre, cenario, novaCenaNome, novaCenaEscala, novaCenaUnidade, souCriador, novaCenaApenasCriador]);
+    }, [isMestre, cenario, novaCenaNome, novaCenaEscala, novaCenaTamanho, novaCenaUnidade, souCriador, novaCenaApenasCriador]);
 
     const handleUploadNovaCena = useCallback(async (e) => {
         if (!isMestre) return;
@@ -559,6 +562,7 @@ export function MapaFormProvider({ children }) {
             if (!novoCenario.lista) novoCenario.lista = {};
             novoCenario.lista[novaCenaId] = {
                 nome: novaCenaNome, img: urlPermanente, escala: parseFloat(novaCenaEscala) || 1.5, unidade: novaCenaUnidade,
+                ...(tamanhoValido(novaCenaTamanho) !== TAMANHO_CENARIO ? { tamanho: tamanhoValido(novaCenaTamanho) } : {}),
                 // 🔥 Só o Mestre Supremo (souCriador) pode criar uma Cena que nem os Co-Mestres veem
                 // no Gerenciador — enquanto ela não for publicada pra mesa toda.
                 ...(souCriador && novaCenaApenasCriador ? { apenasCriador: true } : {})
@@ -580,7 +584,7 @@ export function MapaFormProvider({ children }) {
         } finally {
             setUploadingMap(false);
         }
-    }, [novaCenaNome, novaCenaEscala, novaCenaUnidade, novaCenaApenasCriador, souCriador, cenario, isMestre]);
+    }, [novaCenaNome, novaCenaEscala, novaCenaTamanho, novaCenaUnidade, novaCenaApenasCriador, souCriador, cenario, isMestre]);
 
     // 🏞️ Troca o cenário pronto de uma cena JÁ criada (ou, com `null`, volta à imagem enviada). Só o fundo muda: tokens, zonas e acesso ficam.
     const definirFundoDaCena = useCallback((cenaId, fundoBruto) => {
@@ -644,13 +648,15 @@ export function MapaFormProvider({ children }) {
 
     const fmt = useCallback((n) => Number(n || 0).toLocaleString('pt-BR'), []);
 
+    // 🗺️ O lado do mapa da cena aberta (30 nas cenas de sempre; 45/60 nas criadas maiores).
+    const tamanhoMapa = tamanhoDaCena(cenaAtual);
     const cells = useMemo(() => {
         const arr = [];
-        for (let y = 0; y < MAP_SIZE; y++) {
-            for (let x = 0; x < MAP_SIZE; x++) { arr.push({ x, y }); }
+        for (let y = 0; y < tamanhoMapa; y++) {
+            for (let x = 0; x < tamanhoMapa; x++) { arr.push({ x, y }); }
         }
         return arr;
-    }, []);
+    }, [tamanhoMapa]);
 
     // 🔥 COLETA TODOS OS JOGADORES NA SALA (O Filtro de Cena é feito no TokenMap!) 🔥
     const jogadoresReais = useMemo(() => {
@@ -1821,7 +1827,7 @@ export function MapaFormProvider({ children }) {
         jogadorHistory, setJogadorHistory, mapQD, setMapQD, mapFD, setMapFD,
         mapBonus, setMapBonus, mapStat, setMapStat, mapUsarProf, setMapUsarProf,
         profGlobal, mapVantagens, setMapVantagens, mapDesvantagens, setMapDesvantagens,
-        novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala,
+        novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaTamanho, setNovaCenaTamanho, tamanhoMapa,
         novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador,
         uploadingMap, setUploadingMap,
         dadoAnim, setDadoAnim, cenaVisualizadaId, setCenaVisualizadaId,
@@ -1840,7 +1846,7 @@ export function MapaFormProvider({ children }) {
         fichaSegura, modo3D, tamanhoCelula, iniciativaInput, altitudeInput,
         turnoAtualIndex, feedIndexTurnoAtual, feedDescartados, jogadorHistory, mapQD, mapFD,
         mapBonus, mapStat, mapUsarProf, profGlobal, mapVantagens, mapDesvantagens,
-        novaCenaNome, novaCenaEscala, novaCenaUnidade, novaCenaApenasCriador, uploadingMap, dadoAnim,
+        novaCenaNome, novaCenaEscala, novaCenaTamanho, tamanhoMapa, novaCenaUnidade, novaCenaApenasCriador, uploadingMap, dadoAnim,
         cenaVisualizadaId, cenaAtivaIdGlobal, cenaRenderId, cenaAtual, isModoRP,
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,

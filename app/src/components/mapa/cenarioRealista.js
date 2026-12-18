@@ -8,7 +8,39 @@
 import { TAMANHO_CENARIO, terrenoEm, criarRng, fbm } from '../../core/cenariosGerados';
 
 export const PX_REAL = 48;
+// 🗺️ Lado do mapa (casas) da descrição: 30 nas cenas de sempre, 45/60 nas maiores. `area` multiplica as quantidades
+// pensadas para o mapa de 30 (mesma densidade em qualquer tamanho; no de 30, exatamente as mesmas).
+const ladoDe = (d) => (d && d.tamanho) || TAMANHO_CENARIO;
+const area = (c, qtd) => { const t = ladoDe(c.d); return t === TAMANHO_CENARIO ? qtd : Math.round(qtd * (t * t) / (TAMANHO_CENARIO * TAMANHO_CENARIO)); };
 const PXT = 16; // o terreno-base é calculado em 16 px por casa e ampliado; a textura fina vem das camadas por cima
+
+// ✨ Pontinho que brilha (brasas, musgo da caverna). `shadowBlur` junto com o modo 'lighter' faz o navegador
+// reprocessar a tela inteira a cada ponto (no mapa 60×60, 30 s travado); então o brilho é desenhado uma vez num
+// carimbo pequeno e só carimbado no cenário. Sem canvas (testes), desenha direto como antes.
+const CARIMBOS = new Map();
+function carimboDeBrilho(r, blur, cor, corBrilho) {
+    const chave = `${r}|${blur}|${cor}|${corBrilho}`;
+    if (CARIMBOS.has(chave)) return CARIMBOS.get(chave);
+    const meio = Math.ceil(r + blur * 1.5) + 1;
+    const tela = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    const sctx = tela && tela.getContext ? tela.getContext('2d') : null;
+    let carimbo = null;
+    if (sctx) {
+        tela.width = meio * 2; tela.height = meio * 2;
+        sctx.shadowColor = corBrilho; sctx.shadowBlur = blur; sctx.fillStyle = cor;
+        sctx.beginPath(); sctx.arc(meio, meio, r, 0, Math.PI * 2); sctx.fill();
+        carimbo = { tela, meio };
+    }
+    CARIMBOS.set(chave, carimbo); // null = este ambiente não tem canvas (testes): fica sempre no desenho direto
+    return carimbo;
+}
+function pontoQueBrilha(ctx, x, y, r, blur, cor, corBrilho) {
+    const rq = Math.max(0.5, Math.round(r * 2) / 2); const bq = Math.round(blur);
+    const carimbo = carimboDeBrilho(rq, bq, cor, corBrilho);
+    if (carimbo) { ctx.drawImage(carimbo.tela, x - carimbo.meio, y - carimbo.meio); return; }
+    ctx.shadowColor = corBrilho; ctx.shadowBlur = blur; ctx.fillStyle = cor;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
 
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const rgb = (c, a = 1) => `rgba(${Math.round(lim(c[0], 0, 255))},${Math.round(lim(c[1], 0, 255))},${Math.round(lim(c[2], 0, 255))},${a})`;
@@ -23,7 +55,7 @@ const SOLO_COD = { terra: 0, agua: 1, lava: 2, rua: 3 };
 
 // ---------- terreno-base com relevo ----------
 function pintarTerrenoBase(ctx, d, lado) {
-    const n = TAMANHO_CENARIO * PXT;
+    const n = ladoDe(d) * PXT;
     const tmp = document.createElement('canvas'); tmp.width = n; tmp.height = n;
     const tctx = tmp.getContext('2d');
     const img = tctx.createImageData(n, n);
@@ -63,8 +95,8 @@ function pintarTerrenoBase(ctx, d, lado) {
 function gramas(c, qtd, corBase = null) {
     const { ctx, rng, px, amostra } = c;
     ctx.lineCap = 'round';
-    for (let i = 0; i < qtd; i++) {
-        const x = rng() * TAMANHO_CENARIO; const y = rng() * TAMANHO_CENARIO;
+    for (let i = 0, total = area(c, qtd); i < total; i++) {
+        const x = rng() * ladoDe(c.d); const y = rng() * ladoDe(c.d);
         const a = amostra(x, y); if (a.solo !== 0) continue;
         const base = corBase || a.cor; const v = (rng() - 0.35) * 56;
         ctx.strokeStyle = rgb([base[0] + v * 0.5, base[1] + v, base[2] + v * 0.35], 0.8);
@@ -80,7 +112,7 @@ function gramas(c, qtd, corBase = null) {
 function luzManchada(c, qtd, alfa, composicao = 'soft-light', cor = [255, 250, 220]) {
     const { ctx, rng, lado } = c;
     ctx.save(); ctx.globalCompositeOperation = composicao;
-    for (let i = 0; i < qtd; i++) {
+    for (let i = 0, total = area(c, qtd); i < total; i++) {
         const x = rng() * lado; const y = rng() * lado; const r = 70 + rng() * 170;
         const g = ctx.createRadialGradient(x, y, 0, x, y, r);
         g.addColorStop(0, rgb(cor, alfa)); g.addColorStop(1, rgb(cor, 0));
@@ -91,8 +123,8 @@ function luzManchada(c, qtd, alfa, composicao = 'soft-light', cor = [255, 250, 2
 
 function pontos(c, qtd, fnCor, tam, soloOk = [0]) {
     const { ctx, rng, px, amostra } = c;
-    for (let i = 0; i < qtd; i++) {
-        const x = rng() * TAMANHO_CENARIO; const y = rng() * TAMANHO_CENARIO;
+    for (let i = 0, total = area(c, qtd); i < total; i++) {
+        const x = rng() * ladoDe(c.d); const y = rng() * ladoDe(c.d);
         const a = amostra(x, y); if (!soloOk.includes(a.solo)) continue;
         ctx.fillStyle = fnCor(a, rng);
         ctx.beginPath(); ctx.arc(x * px, y * px, tam[0] + rng() * (tam[1] - tam[0]), 0, Math.PI * 2); ctx.fill();
@@ -102,8 +134,8 @@ function pontos(c, qtd, fnCor, tam, soloOk = [0]) {
 function rachaduras(c, qtd, cor, alfa, comp = [14, 46]) {
     const { ctx, rng, px, amostra } = c;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let k = 0; k < qtd; k++) {
-        let x = rng() * TAMANHO_CENARIO; let y = rng() * TAMANHO_CENARIO;
+    for (let k = 0, total = area(c, qtd); k < total; k++) {
+        let x = rng() * ladoDe(c.d); let y = rng() * ladoDe(c.d);
         if (amostra(x, y).solo !== 0) continue;
         let ang = rng() * Math.PI * 2; const passos = comp[0] + Math.floor(rng() * (comp[1] - comp[0]));
         ctx.strokeStyle = rgb(cor, alfa); ctx.lineWidth = 0.8 + rng() * 1.6;
@@ -120,11 +152,11 @@ function rachaduras(c, qtd, cor, alfa, comp = [14, 46]) {
 function brasas(c, qtd) {
     const { ctx, rng, px, lado } = c;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < qtd; i++) {
+    for (let i = 0, total = area(c, qtd); i < total; i++) {
         const x = rng() * lado; const y = rng() * lado; const r = 0.8 + rng() * 2.2;
-        ctx.shadowColor = 'rgba(255,120,30,0.95)'; ctx.shadowBlur = 8 + rng() * 8;
-        ctx.fillStyle = rng() < 0.5 ? 'rgba(255,190,80,0.95)' : 'rgba(255,110,40,0.9)';
-        ctx.beginPath(); ctx.arc(x, y, r * (px / 32), 0, Math.PI * 2); ctx.fill();
+        const blur = 8 + rng() * 8;
+        const cor = rng() < 0.5 ? 'rgba(255,190,80,0.95)' : 'rgba(255,110,40,0.9)';
+        pontoQueBrilha(ctx, x, y, r * (px / 32), blur, cor, 'rgba(255,120,30,0.95)');
     }
     ctx.restore();
 }
@@ -132,7 +164,7 @@ function brasas(c, qtd) {
 function nuvensVolumetricas(c, qtd) {
     const { ctx, rng, lado } = c;
     for (let camada = 0; camada < 2; camada++) {
-        for (let i = 0; i < qtd / 2; i++) {
+        for (let i = 0, total = area(c, qtd) / 2; i < total; i++) {
             const cx = rng() * lado; const cy = rng() * lado; const grupo = 7 + Math.floor(rng() * 7); const esc = 0.7 + rng() * 0.9;
             const puffs = Array.from({ length: grupo }, () => ({ x: cx + (rng() - 0.5) * 160 * esc, y: cy + (rng() - 0.5) * 70 * esc, r: (26 + rng() * 40) * esc }));
             if (camada === 0) { ctx.fillStyle = 'rgba(70,100,160,0.07)'; puffs.forEach(p => { ctx.beginPath(); ctx.arc(p.x + 18, p.y + 26, p.r, 0, Math.PI * 2); ctx.fill(); }); continue; }
@@ -148,8 +180,8 @@ function nuvensVolumetricas(c, qtd) {
 function ondasNaAgua(c, qtd) {
     const { ctx, rng, px, amostra } = c;
     ctx.lineCap = 'round';
-    for (let i = 0; i < qtd; i++) {
-        const x = rng() * TAMANHO_CENARIO; const y = rng() * TAMANHO_CENARIO;
+    for (let i = 0, total = area(c, qtd); i < total; i++) {
+        const x = rng() * ladoDe(c.d); const y = rng() * ladoDe(c.d);
         if (amostra(x, y).solo !== 1) continue;
         ctx.strokeStyle = `rgba(220,240,250,${0.12 + rng() * 0.2})`; ctx.lineWidth = 1 + rng();
         const w = 6 + rng() * 14; ctx.beginPath(); ctx.moveTo(x * px - w, y * px);
@@ -160,19 +192,19 @@ function ondasNaAgua(c, qtd) {
 function ruasDaCidade(c) {
     const { ctx, px, d, rng, amostra } = c;
     const passo = 7; const off = d.semente % 3;
-    const centros = []; for (let k = 0; k <= 5; k++) centros.push(k * passo - off + 0.75);
+    const centros = []; for (let k = 0; k * passo <= ladoDe(d); k++) centros.push(k * passo - off + 0.75); // 30: k = 0..5, como antes
     pontos(c, 16000, (a, r) => (r() < 0.5 ? 'rgba(20,20,24,0.18)' : 'rgba(150,150,160,0.12)'), [0.6, 1.4], [3]);
     ctx.save(); ctx.lineCap = 'butt';
     ctx.setLineDash([px * 0.42, px * 0.32]); ctx.strokeStyle = 'rgba(236,204,70,0.85)'; ctx.lineWidth = 3;
     centros.forEach((cc) => {
-        ctx.beginPath(); ctx.moveTo(cc * px, 0); ctx.lineTo(cc * px, TAMANHO_CENARIO * px); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, cc * px); ctx.lineTo(TAMANHO_CENARIO * px, cc * px); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cc * px, 0); ctx.lineTo(cc * px, ladoDe(c.d) * px); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, cc * px); ctx.lineTo(ladoDe(c.d) * px, cc * px); ctx.stroke();
     });
     ctx.setLineDash([]); ctx.restore();
     // faixas de pedestres nos cruzamentos
     ctx.fillStyle = 'rgba(240,240,244,0.82)';
     centros.forEach((cx) => centros.forEach((cy) => {
-        if (cx < 1 || cy < 1 || cx > TAMANHO_CENARIO - 1 || cy > TAMANHO_CENARIO - 1) return;
+        if (cx < 1 || cy < 1 || cx > ladoDe(c.d) - 1 || cy > ladoDe(c.d) - 1) return;
         for (let s = -3; s <= 3; s++) {
             ctx.fillRect((cx + s * 0.18 - 0.05) * px, (cy - 1.22) * px, 0.1 * px, 0.34 * px);
             ctx.fillRect((cx + s * 0.18 - 0.05) * px, (cy + 0.9) * px, 0.1 * px, 0.34 * px);
@@ -182,7 +214,7 @@ function ruasDaCidade(c) {
     }));
     // bueiros
     ctx.fillStyle = 'rgba(30,30,36,0.7)';
-    for (let i = 0; i < 18; i++) { const x = rng() * TAMANHO_CENARIO; const y = rng() * TAMANHO_CENARIO; if (amostra(x, y).solo === 3) { ctx.beginPath(); ctx.arc(x * px, y * px, 0.16 * px, 0, Math.PI * 2); ctx.fill(); } }
+    for (let i = 0, total = area(c, 18); i < total; i++) { const x = rng() * ladoDe(c.d); const y = rng() * ladoDe(c.d); if (amostra(x, y).solo === 3) { ctx.beginPath(); ctx.arc(x * px, y * px, 0.16 * px, 0, Math.PI * 2); ctx.fill(); } }
 }
 
 const DETALHES = {
@@ -196,8 +228,8 @@ const DETALHES = {
     magmatico: (c) => { pontos(c, 9000, (a, r) => (r() < 0.5 ? 'rgba(10,8,8,0.42)' : 'rgba(120,100,90,0.25)'), [0.7, 2]); brasas(c, 520); },
     deserto: (c) => {
         const { ctx, rng, px } = c; ctx.lineCap = 'round';
-        for (let i = 0; i < 2600; i++) {
-            const x = rng() * TAMANHO_CENARIO; const y = rng() * TAMANHO_CENARIO; const w = 10 + rng() * 26;
+        for (let i = 0, total = area(c, 2600); i < total; i++) {
+            const x = rng() * ladoDe(c.d); const y = rng() * ladoDe(c.d); const w = 10 + rng() * 26;
             ctx.strokeStyle = rng() < 0.5 ? 'rgba(130,96,50,0.16)' : 'rgba(255,238,190,0.2)'; ctx.lineWidth = 1 + rng() * 1.2;
             ctx.beginPath(); ctx.moveTo(x * px - w * 0.38, y * px + w * 0.15); ctx.quadraticCurveTo(x * px, y * px - 2, x * px + w * 0.38, y * px - w * 0.15); ctx.stroke();
         }
@@ -211,7 +243,7 @@ const DETALHES = {
         pontos(c, 1800, () => 'rgba(255,255,255,0.1)', [2, 8]);
         pontos(c, 6000, (a, r) => (r() < 0.5 ? 'rgba(10,8,8,0.35)' : 'rgba(150,130,112,0.25)'), [0.8, 2.2]);
         const { ctx, rng, px, amostra } = c; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 280; i++) { const x = rng() * TAMANHO_CENARIO; const y = rng() * TAMANHO_CENARIO; if (amostra(x, y).solo !== 0) continue; ctx.shadowColor = 'rgba(80,255,200,0.9)'; ctx.shadowBlur = 9; ctx.fillStyle = 'rgba(90,255,210,0.55)'; ctx.beginPath(); ctx.arc(x * px, y * px, 1.4 + rng() * 2, 0, Math.PI * 2); ctx.fill(); }
+        for (let i = 0, total = area(c, 280); i < total; i++) { const x = rng() * ladoDe(c.d); const y = rng() * ladoDe(c.d); if (amostra(x, y).solo !== 0) continue; pontoQueBrilha(ctx, x * px, y * px, 1.4 + rng() * 2, 9, 'rgba(90,255,210,0.55)', 'rgba(80,255,200,0.9)'); }
         ctx.restore();
         ondasNaAgua(c, 900);
     },
@@ -451,7 +483,7 @@ function acabamento(ctx, d, lado, semVinheta = false) {
 // `semVinheta` (o chão do 3D): sem o escurecimento das bordas, que no 3D viraria uma mancha escura em volta das casas.
 export function desenharRealista(canvas, d, { semVinheta = false } = {}) {
     const ctx = canvas.getContext('2d'); if (!ctx) return false;
-    const px = PX_REAL; const lado = TAMANHO_CENARIO * px;
+    const px = PX_REAL; const lado = ladoDe(d) * px;
     canvas.width = lado; canvas.height = lado;
     const amostra = pintarTerrenoBase(ctx, d, lado);
     const rng = criarRng(d.semente * 31 + 7);

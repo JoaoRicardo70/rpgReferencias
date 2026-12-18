@@ -140,6 +140,8 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         meuNome, nomeMovimento, corDoJogador, overridesCompendio, cenario, isMestre, inspecionar, inspecao, alvoSelecionado,
         cegueira = null, setTamanhoCelula, altitudeInput, moverPorTeclado, movendoNpc
     } = ctx;
+    // 🗺️ O lado do mapa da cena (30 nas de sempre; 45/60 nas maiores).
+    const ladoMapa = ctx.tamanhoMapa || MAP_SIZE;
     // Onde está quem eu movo, para o botão "ir até o meu personagem".
     const casaDeQuemMovo = Object.entries(tokenMap || {}).find(([, lista]) => (lista || []).some(tk => tk.nome === (nomeMovimento || meuNome)));
     const foco = casaDeQuemMovo ? (([x, y]) => ({ x, y }))(casaDeQuemMovo[0].split(',').map(Number)) : null;
@@ -198,23 +200,23 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         // 🖥️ HUD 3D (etapa a): o Palco decide se o tabuleiro fica na página ou em tela cheia; os avisos vão junto.
         return (
             <MapaPalco3D avisos={<>{avisoEscolha}{avisoCego}{barraConfirmacao}</>}>
-                <Tabuleiro3D mapSize={MAP_SIZE} tokens={tokensComEstados} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} alvoNome={nomeDoAlvo3D} inspecionarToken={(nome) => { if (naoDistingue && nome !== meuNome) { mirarVulto(nome); return; } inspecionar('jogador', nome); if (!(isMestre && escolhendoCasa)) mirarNoMapa(nome); }} />
+                <Tabuleiro3D mapSize={ladoMapa} tokens={tokensComEstados} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} alvoNome={nomeDoAlvo3D} inspecionarToken={(nome) => { if (naoDistingue && nome !== meuNome) { mirarVulto(nome); return; } inspecionar('jogador', nome); if (!(isMestre && escolhendoCasa)) mirarNoMapa(nome); }} />
             </MapaPalco3D>
         );
     }
 
     // 🏞️ A imagem da cena (pronta ou enviada pelo Mestre) cobre exatamente as casas e rola junto com elas: todos veem o mesmo
     // alinhamento, em qualquer tamanho de tela.
-    const ladoGrade = MAP_SIZE * tamanhoCelula + (MAP_SIZE - 1);
+    const ladoGrade = ladoMapa * tamanhoCelula + (ladoMapa - 1);
     return (
         <>
         {avisoEscolha}
         {avisoCego}
         {barraConfirmacao}
         <PainelEstruturas />
-        <MapaViewport mapSize={MAP_SIZE} tamanhoCelula={tamanhoCelula} setTamanhoCelula={setTamanhoCelula} foco={foco} semArrasto={!!estruturas?.pintando}>
+        <MapaViewport mapSize={ladoMapa} tamanhoCelula={tamanhoCelula} setTamanhoCelula={setTamanhoCelula} foco={foco} semArrasto={!!estruturas?.pintando}>
         <div id="combat-grid" className={`fade-in${cego ? ' mapa-cego' : ''}`} style={{
-            display: 'grid', gridTemplateColumns: `repeat(${MAP_SIZE}, ${tamanhoCelula}px)`, gap: 1,
+            display: 'grid', gridTemplateColumns: `repeat(${ladoMapa}, ${tamanhoCelula}px)`, gap: 1,
             width: ladoGrade + 10, background: 'rgba(0,0,0,0.3)', padding: 5, borderRadius: 5,
             backgroundImage: cego ? 'none' : urlSeguraParaCss(urlDoFundoDaCena(cenaAtual)), 
             backgroundSize: `${ladoGrade}px ${ladoGrade}px`,

@@ -11,7 +11,14 @@
 // A imagem enviada pelo Mestre (cena.img) continua funcionando: o fundo gerado só vale quando existe `cena.fundo`.
 // ==========================================
 
-export const TAMANHO_CENARIO = 30; // células por lado (MAP_SIZE do Mapa)
+export const TAMANHO_CENARIO = 30; // células por lado do mapa padrão (MAP_SIZE do Mapa)
+// 🗺️ Tamanhos de mapa que o Mestre pode escolher para uma cena (cena.tamanho). Sem tamanho (cenas antigas): 30, como
+// sempre. O cenário gerado de 30 sai exatamente igual ao de antes (mesmo sorteio); maior, fica mais aberto (metade
+// da densidade no de 60: o dobro de objetos em 4x a área).
+export const TAMANHOS_MAPA = [30, 45, 60];
+export const tamanhoValido = (n) => (TAMANHOS_MAPA.includes(Number(n)) ? Number(n) : TAMANHO_CENARIO);
+// O lado do mapa (em casas) de uma cena.
+export const tamanhoDaCena = (cena) => tamanhoValido(cena && cena.tamanho);
 
 export const BIOMAS = [
     { id: 'cidade', nome: 'Cidade', emoji: '🏙️' },
@@ -49,12 +56,15 @@ export function normalizarFundo(f) {
         bioma: f.bioma,
         semente: Number.isFinite(s) && s > 0 ? s % 1000000007 : 1,
         detalhe: IDS_DETALHE.has(f.detalhe) ? f.detalhe : 'simples',
+        tamanho: tamanhoValido(f.tamanho),
     };
 }
 
 // O fundo gerado da cena, ou null (a cena usa a imagem `img`, como sempre).
+// O tamanho vem da própria cena (cena.tamanho), não do fundo guardado.
 export function fundoGeradoDaCena(cena) {
-    return cena ? normalizarFundo(cena.fundo) : null;
+    if (!cena || !cena.fundo || typeof cena.fundo !== 'object') return null;
+    return normalizarFundo({ ...cena.fundo, tamanho: cena.tamanho });
 }
 
 // ---------- ruído determinístico ----------
@@ -217,7 +227,7 @@ export function terrenoEm(bioma, x, y, semente, elaborado = false, realista = fa
             break;
         }
         case 'ceu': {
-            const base = grad([[0, [66, 134, 226]], [1, [156, 204, 250]]], y / TAMANHO_CENARIO);
+            const base = grad([[0, [66, 134, 226]], [1, [156, 204, 250]]], Math.min(1, y / TAMANHO_CENARIO));
             const c = n(0.13, 4, 37);
             if (c > 0.52) { const t = lim((c - 0.52) / 0.18, 0, 1); cor = mix(base, [255, 255, 255], t * 0.92); } else cor = base;
             break;
@@ -238,9 +248,11 @@ export function terrenoEm(bioma, x, y, semente, elaborado = false, realista = fa
 
 // ---------- objetos ----------
 // Espalha `quantidade` objetos do tipo em pontos sólidos, a pelo menos `distMin` células uns dos outros.
-function espalhar(rng, lista, bioma, semente, elaborado, realista, { tipo, quantidade, distMin = 1.4, tamanho = [0.7, 1.1], variantes = 1, extra = null, em = 'terra', junto = null }) {
+function espalhar(rng, lista, bioma, semente, elaborado, realista, { tipo, quantidade: porMapaPadrao, distMin = 1.4, tamanho = [0.7, 1.1], variantes = 1, extra = null, em = 'terra', junto = null }, t = TAMANHO_CENARIO) {
     let tentativas = 0; let colocados = 0;
-    const t = TAMANHO_CENARIO;
+    // No de 30, a quantidade do plano exatamente. Maior, cresce com o LADO (não com a área): 60×60 tem o dobro de objetos
+    // em 4x a área — mais espaço livre para andar, que é o motivo de escolher um mapa maior.
+    const quantidade = t === TAMANHO_CENARIO ? porMapaPadrao : Math.round(porMapaPadrao * t / TAMANHO_CENARIO);
     while (colocados < quantidade && tentativas < quantidade * 25) {
         tentativas++;
         const x = 0.8 + rng() * (t - 1.6); const y = 0.8 + rng() * (t - 1.6);
@@ -287,14 +299,15 @@ export function descreverCenario(fundoBruto) {
     const realista = fundo.detalhe === 'elaborado';
     const rng = criarRng(fundo.semente * 7919 + 13);
     const objetos = [];
-    (PLANOS[fundo.bioma](elaborado, realista) || []).forEach(plano => espalhar(rng, objetos, fundo.bioma, fundo.semente, elaborado, realista, plano));
+    (PLANOS[fundo.bioma](elaborado, realista) || []).forEach(plano => espalhar(rng, objetos, fundo.bioma, fundo.semente, elaborado, realista, plano, fundo.tamanho));
     // Os maiores por último (desenhados por cima), os de baixo da imagem à frente dos de cima.
     objetos.sort((a, b) => (a.y + a.tamanho * 0.3) - (b.y + b.tamanho * 0.3));
-    return { ...fundo, elaborado, realista, tamanho: TAMANHO_CENARIO, objetos };
+    return { ...fundo, elaborado, realista, tamanho: fundo.tamanho, objetos };
 }
 
 // Chave estável para guardar a imagem já desenhada.
 export function chaveDoFundo(fundoBruto) {
     const f = normalizarFundo(fundoBruto);
-    return f ? `${f.bioma}|${f.semente}|${f.detalhe}` : '';
+    // O tamanho só entra na chave quando não é o padrão (as chaves das cenas de 30 continuam as mesmas).
+    return f ? `${f.bioma}|${f.semente}|${f.detalhe}${f.tamanho !== TAMANHO_CENARIO ? '|' + f.tamanho : ''}` : '';
 }

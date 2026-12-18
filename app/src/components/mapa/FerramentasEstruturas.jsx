@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { useMapaForm } from './MapaFormContext';
 import { urlDoFundoDaCena } from './cenarioCanvas';
-import { fundoGeradoDaCena } from '../../core/cenariosGerados';
+import { fundoGeradoDaCena, tamanhoDaCena } from '../../core/cenariosGerados';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import { sugerirObstaculos } from '../../services/detectarObstaculos';
 import { removerEmpurrao, gravarNoCenario } from '../../services/empurrao';
@@ -43,7 +43,7 @@ function useArremesso(ctx, ferramenta) {
         [ferramenta, ctx?.cenaAtual]);
     const zFinal = ferramenta?.z === '' || ferramenta?.z === '-' ? 0 : Number(ferramenta?.z) || 0;
     const resultado = de && ferramenta.casa
-        ? calcularArremesso({ de, para: { ...ferramenta.casa, z: zFinal }, obstaculos, escala: ctx.cenaAtual?.escala, quebrar: ferramenta.quebrar !== false })
+        ? calcularArremesso({ de, para: { ...ferramenta.casa, z: zFinal }, obstaculos, escala: ctx.cenaAtual?.escala, quebrar: ferramenta.quebrar !== false, lado: tamanhoDaCena(ctx.cenaAtual) })
         : null;
     return { de, obstaculos, resultado };
 }
@@ -133,7 +133,7 @@ function PainelObstaculos({ ctx, ferramenta, definir, mudar }) {
         setAviso('');
         setLendo(true);
         try {
-            const sugeridas = await sugerirObstaculos({ url, chave: config.chaveGemini, modelo: config.modelo || MODELO_GEMINI_PADRAO });
+            const sugeridas = await sugerirObstaculos({ url, chave: config.chaveGemini, modelo: config.modelo || MODELO_GEMINI_PADRAO, lado: tamanhoDaCena(ctx.cenaAtual) });
             const atual = useStore.getState?.()?.ferramentaMapa;
             // Se a ferramenta foi fechada (ou a cena trocada) enquanto a IA lia, a sugestão é descartada.
             if (atual?.tipo !== 'obstaculos' || atual.cenaId !== ferramenta.cenaId) return;

@@ -9,7 +9,7 @@
 // 💣 Destruição: se ainda sobra força para atravessar (mais casas de voo do que a `forca` da classe), a estrutura quebra,
 // o voo continua mais curto e as casas atravessadas viram `t: 'escombros'` (que não atrapalham mais ninguém).
 // ==========================================
-import { descreverCenario, fundoGeradoDaCena, TAMANHO_CENARIO } from './cenariosGerados';
+import { descreverCenario, fundoGeradoDaCena, chaveDoFundo, tamanhoDaCena, TAMANHO_CENARIO } from './cenariosGerados';
 
 export const CLASSES_OBSTACULO = [
     { id: 'leve', nome: 'Leve', exemplo: 'árvore, cerca', dano: 5, altura: 6, forca: 3 },
@@ -27,7 +27,7 @@ export const ALTURA_MAXIMA = 1000;
 
 const classePorId = (id) => CLASSES_OBSTACULO.find(c => c.id === id) || null;
 export const chaveCasa = (x, y) => `${x}_${y}`;
-const dentro = (x, y) => x >= 0 && y >= 0 && x < TAMANHO_CENARIO && y < TAMANHO_CENARIO;
+const dentro = (x, y, lado = TAMANHO_CENARIO) => x >= 0 && y >= 0 && x < lado && y < lado;
 
 export function limitarAltura(h, padrao = 6) {
     const n = Number(h);
@@ -74,14 +74,16 @@ const cacheAutomaticos = new Map();
 export function obstaculosAutomaticos(cena) {
     const fundo = fundoGeradoDaCena(cena);
     if (!fundo) return new Map();
-    const chave = `${fundo.bioma}|${fundo.semente}|${fundo.detalhe}`;
+    const chave = chaveDoFundo(fundo); // inclui o tamanho quando não é o padrão
     if (cacheAutomaticos.has(chave)) return cacheAutomaticos.get(chave);
     const mapa = new Map();
-    (descreverCenario(fundo)?.objetos || []).forEach((o) => {
+    const descricao = descreverCenario(fundo);
+    const lado = descricao?.tamanho || TAMANHO_CENARIO;
+    (descricao?.objetos || []).forEach((o) => {
         const ocupa = casasDoObjeto(o);
         if (!ocupa) return;
         ocupa.casas.forEach(([x, y]) => {
-            if (!dentro(x, y)) return;
+            if (!dentro(x, y, lado)) return;
             const atual = mapa.get(chaveCasa(x, y));
             if (!atual || atual.altura < ocupa.obstaculo.altura) mapa.set(chaveCasa(x, y), ocupa.obstaculo);
         });
@@ -106,7 +108,7 @@ export function obstaculosDaCena(cena, manuais) {
 
 // Pinta (ou apaga) uma casa no rascunho. Apagar um obstáculo automático grava 'nada'; apagar uma marca manual a remove.
 export function pintarCasa(manuais, cena, x, y, pincel, altura) {
-    if (!dentro(x, y)) return manuais || {};
+    if (!dentro(x, y, tamanhoDaCena(cena))) return manuais || {};
     const chave = chaveCasa(x, y);
     const novo = { ...(manuais || {}) };
     if (pincel === SEM_OBSTACULO) {
@@ -145,7 +147,8 @@ export function consertarEscombros(manuais) {
 // Devolve { destino: {x,y,z}, casas: [[x,y]...] por onde passou, impacto: null | { tipo: 'obstaculo'|'chao', nome, classe, casa, sobra, pct },
 //           atravessou: [{ nome, classe, pct }], destruidas: [{x,y}], pctTotal }. `quebrar`: estruturas podem ser atravessadas.
 // `forca` (opcional, arremesso automático): força para quebrar separada da distância; sem ela, quem quebra é a distância que sobra.
-export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar = false, forca = null }) {
+// `lado`: o tamanho do mapa da cena (a borda para o voo).
+export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar = false, forca = null, lado = TAMANHO_CENARIO }) {
     const metrosPorCasa = Number(escala) > 0 ? Number(escala) : 1.5;
     // Alturas com teto: um número absurdo no campo faria a conta dar bilhões de passos e travar o navegador.
     const z0 = Math.min(ALTURA_MAXIMA, Math.max(0, Number(de?.z) || 0));
@@ -179,7 +182,7 @@ export function calcularArremesso({ de, para, obstaculos, escala = 1.5, quebrar 
         const x = Math.floor(de.x + 0.5 + dx * t);
         const y = Math.floor(de.y + 0.5 + dy * t);
         const z = z0 + (z1 - z0) * t;
-        if (!dentro(x, y)) return fim(anterior, null); // a borda do mapa só para o voo
+        if (!dentro(x, y, lado)) return fim(anterior, null); // a borda do mapa só para o voo
         let sobra = total * (1 - t) - gasto;
         // A força acabou quebrando coisas: o voo termina antes (e quem ia para o chão cai ali, nos escombros).
         if (gasto > 0 && sobra <= 0) {
@@ -255,7 +258,8 @@ export const PROMPT_DETECTAR_OBSTACULOS = [
 
 const LIMITE_CAIXAS = 150;
 // Resposta da IA -> marcas { "x_y": { t, h, n } }. Lança Error se não houver nada aproveitável.
-export function marcasDaRespostaIA(texto) {
+// `lado`: o tamanho do mapa da cena (as caixas da IA vêm em 0..1000 sobre a imagem inteira).
+export function marcasDaRespostaIA(texto, lado = TAMANHO_CENARIO) {
     const bruto = String(texto || '');
     const inicio = bruto.indexOf('{');
     const fimJson = bruto.lastIndexOf('}');
@@ -264,7 +268,7 @@ export function marcasDaRespostaIA(texto) {
     const lista = Array.isArray(dados?.obstaculos) ? dados.obstaculos.slice(0, LIMITE_CAIXAS) : null;
     if (!lista) throw new Error('A resposta da IA não veio no formato esperado. Tente de novo.');
     const marcas = {};
-    const casa = TAMANHO_CENARIO / 1000;
+    const casa = lado / 1000;
     lista.forEach((o) => {
         const classe = classePorId(String(o?.tipo || '').toLowerCase().replace('é', 'e'));
         const caixa = Array.isArray(o?.caixa) ? o.caixa.map(Number) : [];
@@ -272,7 +276,7 @@ export function marcasDaRespostaIA(texto) {
         const [y0, x0, y1, x1] = caixa.map(v => Math.min(1000, Math.max(0, v)) * casa);
         if (x1 <= x0 || y1 <= y0) return;
         // Uma caixa gigante é quase sempre erro (a IA marcando o mapa inteiro).
-        if ((x1 - x0) * (y1 - y0) > TAMANHO_CENARIO * TAMANHO_CENARIO * 0.4) return;
+        if ((x1 - x0) * (y1 - y0) > lado * lado * 0.4) return;
         const marca = { t: classe.id, h: limitarAltura(o.altura, classe.altura), ...(o.nome ? { n: String(o.nome).slice(0, 30) } : {}) };
         const casas = [];
         for (let x = Math.floor(x0); x < Math.ceil(x1); x++) {
@@ -281,7 +285,7 @@ export function marcasDaRespostaIA(texto) {
             }
         }
         if (casas.length === 0) casas.push([Math.floor((x0 + x1) / 2), Math.floor((y0 + y1) / 2)]);
-        casas.forEach(([x, y]) => { if (dentro(x, y)) marcas[chaveCasa(x, y)] = marca; });
+        casas.forEach(([x, y]) => { if (dentro(x, y, lado)) marcas[chaveCasa(x, y)] = marca; });
     });
     if (Object.keys(marcas).length === 0) throw new Error('A IA não encontrou estruturas nesta imagem. Você pode pintar à mão.');
     return marcas;
