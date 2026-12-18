@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import { AdditiveBlending, DoubleSide, Object3D } from 'three';
 import useStore from '../../stores/useStore';
 import { TIPO_GOLPE_PROJETIL } from '../../core/tipoGolpe';
+import { faiscasNaQualidade } from '../../core/qualidade3D';
 import {
     COR_CRITICO, COR_FATAL, COR_ERROU, DURACAO_DO_IMPACTO, DURACAO_DO_CORTE,
     efeitoDaEntrada, entradasNovas, juntarEfeitos, duracaoTotal,
@@ -54,15 +55,16 @@ export function useEfeitosDePoder3D(ativo) {
 
 // 💥 Os efeitos de poder dentro da cena 3D. `posicoes` = registro do Tabuleiro3D (onde cada token está desenhado);
 // `escondido` = o personagem visto em 1ª pessoa (nele não há explosão nem número: a câmera está nos olhos dele).
-export default function EfeitosPoder3D({ efeitos = [], posicoes, escondido = null }) {
-    return (efeitos || []).map(ef => <EfeitoDePoder key={ef.id} efeito={ef} posicoes={posicoes} escondido={escondido} />);
+// ⚙️ `qualidade`: na Média/Baixa saem menos faíscas (core/qualidade3D.js).
+export default function EfeitosPoder3D({ efeitos = [], posicoes, escondido = null, qualidade }) {
+    return (efeitos || []).map(ef => <EfeitoDePoder key={ef.id} efeito={ef} posicoes={posicoes} escondido={escondido} qualidade={qualidade} />);
 }
 
 const copiar = (p) => (Array.isArray(p) && p.length >= 3 ? [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0] : null);
 
 // Um golpe: lê onde atacante e alvos estão no momento em que chega (cada um segue seu caminho; o golpe vai até onde
 // eles estavam). Alvo que não está na tela (oculto, outra cena) fica de fora; atacante que não está: só o impacto.
-const EfeitoDePoder = React.memo(function EfeitoDePoder({ efeito, posicoes, escondido }) {
+const EfeitoDePoder = React.memo(function EfeitoDePoder({ efeito, posicoes, escondido, qualidade }) {
     const golpes = useMemo(() => {
         const mapa = posicoes?.current;
         const ler = (nome) => (mapa?.get ? copiar(mapa.get(nome)) : null);
@@ -78,7 +80,7 @@ const EfeitoDePoder = React.memo(function EfeitoDePoder({ efeito, posicoes, esco
             return {
                 ...alvo, pes, peito, de, forma, chegada, semente,
                 destino: alvo.acertou ? peito : destinoDoErro(de, peito, alvo.nome),
-                faiscas: alvo.acertou ? faiscasDoImpacto(semente, efeito.tipo === 'dano' ? faiscasDoNivel(efeito.nivel) : FAISCAS_NO_ACERTO) : [],
+                faiscas: alvo.acertou ? faiscasDoImpacto(semente, faiscasNaQualidade(efeito.tipo === 'dano' ? faiscasDoNivel(efeito.nivel) : FAISCAS_NO_ACERTO, qualidade)) : [],
             };
         }).filter(Boolean);
     }, []); // eslint-disable-line react-hooks/exhaustive-deps

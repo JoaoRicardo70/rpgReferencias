@@ -18,6 +18,7 @@ import { fundoGeradoDaCena, chaveDoFundo } from '../../core/cenariosGerados';
 import { arremessoDoToken } from '../../core/arremesso3D';
 import { blocosEmVolta } from '../../core/enfeites3D';
 import { CAMERA_LIVRE, CAMERA_SEGUIR, CAMERA_PRIMEIRA_PESSOA, DISTANCIA_MINIMA_SEGUINDO, EVENTO_TRAVA_RECUSADA, foiArraste } from '../../core/camera3D';
+import { opcoesDaQualidade, proximaQualidade, chaveDaCena, lerQualidadeSalva, salvarQualidade } from '../../core/qualidade3D';
 import { canvasDosArredoresGerados, canvasDosArredoresDaImagem, ladoDosArredores, canvasDoChao3D, canvasDeGranulado } from './cenarioArredores';
 
 const GRANULADO_POR_CASA = 1.5; // quantas repetições do granulado por casa
@@ -62,9 +63,19 @@ function useMouseTravado(ativo) {
 }
 const RELEVO_DO_GRANULADO = 0.5;
 
+// ⚙️ Nitidez de uma textura: a qualidade é um TETO sobre a nitidez própria dela (imagem do Mestre 16, chão e
+// paisagem gerados 8). Na Alta fica tudo como sempre foi. Só reenvia para a placa quando muda.
+const ANISOTROPIA_DA_IMAGEM = 16;
+const ANISOTROPIA_GERADA = 8;
+function ajustarAnisotropia(textura, anisotropia) {
+    if (!textura || textura.anisotropy === anisotropia) return;
+    textura.anisotropy = anisotropia;
+    textura.needsUpdate = true;
+}
+
 // 🌄 Paisagem em volta das casas: o terreno do cenário continua para fora (ou a imagem do Mestre, borrada), e mais longe
 // um chão na cor do horizonte, que some na névoa. Não é clicável: fora das casas não há jogo.
-function Paisagem({ cena, mapSize, mapTexture, ambiente, escuro }) {
+function Paisagem({ cena, mapSize, mapTexture, ambiente, escuro, anisotropia = 8 }) {
     const centro = mapSize / 2;
     const fundo = fundoGeradoDaCena(cena);
     const chave = fundo ? chaveDoFundo(fundo) : '';
@@ -78,12 +89,13 @@ function Paisagem({ cena, mapSize, mapTexture, ambiente, escuro }) {
             if (!canvas) { setTextura(null); return; }
             criada = new CanvasTexture(canvas);
             criada.colorSpace = SRGBColorSpace;
-            criada.anisotropy = 8;
+            criada.anisotropy = Math.min(ANISOTROPIA_GERADA, anisotropia);
             setTextura(criada);
         }, 0);
         return () => { clearTimeout(tarefa); if (criada) criada.dispose(); };
     }, [chave, mapSize, mapTexture, escuro, ambiente.horizonte]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    useEffect(() => { ajustarAnisotropia(textura, Math.min(ANISOTROPIA_GERADA, anisotropia)); }, [textura, anisotropia]);
     const lado = ladoDosArredores(mapSize);
     return (
         <>
@@ -102,7 +114,8 @@ function Paisagem({ cena, mapSize, mapTexture, ambiente, escuro }) {
 }
 
 // ☀️ Sol com sombras: a caixa de sombra cobre o tabuleiro inteiro (e um pouco em volta), mirando o centro.
-function LuzDoSol({ mapSize, ambiente }) {
+// ⚙️ `sombras` / `mapaDeSombra`: pela qualidade escolhida (a luz é recriada quando o tamanho do mapa de sombra muda).
+function LuzDoSol({ mapSize, ambiente, sombras = true, mapaDeSombra = 2048 }) {
     const centro = mapSize / 2;
     const alvo = useMemo(() => {
         const o = new Object3D();
@@ -114,12 +127,13 @@ function LuzDoSol({ mapSize, ambiente }) {
         <>
             <primitive object={alvo} />
             <directionalLight
+                key={mapaDeSombra}
                 position={[centro + mapSize * 0.6, mapSize * 1.4, centro + mapSize * 0.35]}
                 target={alvo}
                 color={ambiente.sol}
                 intensity={ambiente.forcaSol}
-                castShadow
-                shadow-mapSize={[2048, 2048]}
+                castShadow={sombras}
+                shadow-mapSize={[mapaDeSombra, mapaDeSombra]}
                 shadow-bias={-0.0004}
                 shadow-normalBias={0.02}
                 shadow-camera-left={-meia}
@@ -182,7 +196,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             mapUrl,
             (texture) => {
                 if (cancelado) return;
-                texture.anisotropy = 16;
+                texture.anisotropy = ANISOTROPIA_DA_IMAGEM; // a qualidade pode baixar (logo abaixo)
                 texture.colorSpace = SRGBColorSpace; // cores iguais às do 2D (sem ficar "lavado")
                 setMapTexture(texture);
                 setStatusMundo('pronto');
@@ -201,6 +215,13 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     const escala = metrosPorCasa(cena);
     const centro = mapSize / 2;
     const ambiente = ambienteDaCena(cena, escuro);
+    // ⚙️ Qualidade gráfica deste computador (core/qualidade3D.js): o botão da barra da câmera troca e guarda.
+    const [qualidade, setQualidade] = useState(() => lerQualidadeSalva());
+    const opcoes = useMemo(() => opcoesDaQualidade(qualidade), [qualidade]);
+    const trocarQualidade = useCallback((e) => {
+        setQualidade((q) => { const nova = proximaQualidade(q); salvarQualidade(nova); return nova; });
+        if (e && e.detail > 0) e.currentTarget.blur();
+    }, []);
     const camera = limitesDaCamera(mapSize);
     // 🕶️ Cego não percebe o relevo (no 2D ele também não vê o cenário nem os escombros).
     const relevo = useMemo(() => (escuro ? [] : relevoDaCena(cena, mapSize)), [cena, mapSize, escuro]);
@@ -219,7 +240,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             if (!canvas) return;
             criada = new CanvasTexture(canvas);
             criada.colorSpace = SRGBColorSpace;
-            criada.anisotropy = 8;
+            criada.anisotropy = ANISOTROPIA_GERADA;
             setTexturaDoChao(criada);
         }, 0);
         // Troca de cena: sai da tela antes de ser descartada (até o chão novo ficar pronto, vale a imagem do 2D).
@@ -236,6 +257,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     }, [mapSize]);
     useEffect(() => () => granulado?.dispose(), [granulado]);
     const chao = texturaDoChao || mapTexture;
+    useEffect(() => { ajustarAnisotropia(mapTexture, Math.min(ANISOTROPIA_DA_IMAGEM, opcoes.anisotropia)); }, [mapTexture, opcoes.anisotropia]);
+    useEffect(() => { ajustarAnisotropia(texturaDoChao, Math.min(ANISOTROPIA_GERADA, opcoes.anisotropia)); }, [texturaDoChao, opcoes.anisotropia]);
     // 🏚️ Desabamentos: o último bloco visto em pé em cada casa (o relevo pode já ser escombro quando o efeito chega) e
     // os desabamentos em andamento, cada um vivendo DURACAO_DO_DESABAMENTO (mais que os 2,5 s da animação do 2D).
     const ultimosBlocos = useRef(new Map());
@@ -316,6 +339,17 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 {botaoCamera(CAMERA_LIVRE, '🎥 Livre', 'Girar e arrastar à vontade')}
                 {botaoCamera(CAMERA_SEGUIR, '🎯 Seguir', `A câmera acompanha ${focoNome || 'o seu personagem'}`)}
                 {botaoCamera(CAMERA_PRIMEIRA_PESSOA, '👁️ 1ª pessoa', `Ver pelos olhos de ${focoNome || 'o seu personagem'}`)}
+                {/* ⚙️ Qualidade gráfica: Alta → Média → Baixa (só neste computador). */}
+                <button
+                    type="button"
+                    className="btn-neon camera3d-botao camera3d-qualidade"
+                    data-qualidade={qualidade}
+                    title={`Qualidade gráfica: ${opcoes.rotulo.replace(/^\S+\s/, '')} (só neste computador). Clique para trocar; a Baixa tira sombras e brilhos para rodar leve.`}
+                    aria-label={`Qualidade gráfica: ${opcoes.rotulo.replace(/^\S+\s/, '')}. Clique para trocar.`}
+                    onClick={trocarQualidade}
+                >
+                    {opcoes.rotulo}
+                </button>
             </div>
             {(primeiraPessoa || tecladoLigado) && (
                 <div className="camera3d-dica">
@@ -327,12 +361,12 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             {/* 🎯 A mira do centro, com o mouse travado na 1ª pessoa: os cliques valem onde ela aponta. */}
             {primeiraPessoa && mouseTravado && <div className="camera3d-mira" aria-hidden="true" />}
             {/* className: a cena vira um "andar" próprio, então os nomes (Html) não passam por cima da barra da câmera. */}
-            <Canvas className="tabuleiro3d-cena" events={eventosComMira} shadows camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
+            <Canvas key={chaveDaCena(qualidade)} className="tabuleiro3d-cena" events={eventosComMira} shadows={opcoes.sombras} dpr={opcoes.dpr} gl={{ antialias: opcoes.antisserrilhado }} camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
                 {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
                 <color attach="background" args={[ambiente.horizonte]} />
                 <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3, mapSize * 3.2]} />
                 {!escuro && <CeuGradiente topo={ambiente.ceuTopo} horizonte={ambiente.horizonte} centro={[centro, 0, centro]} raio={Math.max(450, mapSize * 18)} />}
-                <LuzDoSol mapSize={mapSize} ambiente={ambiente} />
+                <LuzDoSol mapSize={mapSize} ambiente={ambiente} sombras={opcoes.sombras} mapaDeSombra={opcoes.mapaDeSombra} />
                 <OrbitControls
                     makeDefault
                     enabled={!primeiraPessoa}
@@ -344,14 +378,14 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                     onChange={prenderCamera}
                 />
 
-                <Paisagem cena={cena} mapSize={mapSize} mapTexture={mapTexture} ambiente={ambiente} escuro={escuro} />
+                <Paisagem cena={cena} mapSize={mapSize} mapTexture={mapTexture} ambiente={ambiente} escuro={escuro} anisotropia={opcoes.anisotropia} />
 
                 {/* O tabuleiro: a imagem da cena cobre exatamente as casas. */}
                 <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} receiveShadow onClick={handleChaoClick}>
                     <planeGeometry args={[mapSize, mapSize]} />
                     {/* key: trocar a imagem do chão (2D → chão próprio do 3D) compila um material novo já com ela. */}
                     {chao ? (
-                        <meshStandardMaterial key={chao.uuid} map={chao} roughness={0.85} bumpMap={(fundoDaCena && granulado) || null} bumpScale={RELEVO_DO_GRANULADO} />
+                        <meshStandardMaterial key={chao.uuid} map={chao} roughness={0.85} bumpMap={(opcoes.granulado && fundoDaCena && granulado) || null} bumpScale={RELEVO_DO_GRANULADO} />
                     ) : (
                         <meshStandardMaterial color={COR_CHAO_SEM_IMAGEM} roughness={0.8} />
                     )}
@@ -393,7 +427,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 )}
                 {/* ✨ Golpes do feed: projétil ou corte até o alvo, impacto na cor do elemento e o número do dano (o Cego não vê). */}
                 {!escuro && Array.isArray(efeitosPoder) && efeitosPoder.length > 0 && (
-                    <EfeitosPoder3D efeitos={efeitosPoder} posicoes={posicoes} escondido={primeiraPessoa ? focoNome : null} />
+                    <EfeitosPoder3D efeitos={efeitosPoder} posicoes={posicoes} escondido={primeiraPessoa ? focoNome : null} qualidade={qualidade} />
                 )}
                 {/* ⌨️ Andar pelo teclado, relativo à câmera (só Seguir e 1ª pessoa). */}
                 <MovimentoPorTeclado3D

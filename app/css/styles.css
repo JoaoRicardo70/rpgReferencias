@@ -4343,6 +4343,10 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .camera3d-botao { width: auto; flex: 0 0 auto; margin: 0; padding: 3px 10px; font-size: 0.85em; background: rgba(0, 0, 0, 0.65); }
 .camera3d-botao.ativo { border-color: #ffcc00; color: #ffcc00; box-shadow: 0 0 8px rgba(255, 204, 0, 0.5); }
 .camera3d-botao:disabled { opacity: 0.45; cursor: not-allowed; }
+/* ⚙️ Qualidade gráfica (Alta/Média/Baixa): separada dos modos de câmera; a cor diz o nível. */
+.camera3d-qualidade { margin-left: 8px; border-color: rgba(0, 255, 204, 0.55); }
+.camera3d-qualidade[data-qualidade="media"] { border-color: rgba(0, 136, 255, 0.7); color: #8cc8ff; }
+.camera3d-qualidade[data-qualidade="baixa"] { border-color: rgba(170, 170, 170, 0.7); color: #c8c8c8; }
 .camera3d-dica { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.7); border: 1px solid #00ccff; color: #ddd; font-size: 0.8em; pointer-events: none; white-space: nowrap; }
 /* 🎯 Mira do centro na 1ª pessoa com o mouse travado (os cliques valem onde ela aponta) */
 .camera3d-mira { position: absolute; top: 50%; left: 50%; z-index: 2; width: 22px; height: 22px; transform: translate(-50%, -50%); border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; box-shadow: 0 0 4px #000, inset 0 0 3px #000; pointer-events: none; }
