@@ -6,6 +6,7 @@
 import { descreverAtaqueSalvo, formulaDesatualizada } from './ataquesSalvos';
 import { combosDaFicha } from './combos';
 import { CATEGORIAS_PODER } from './categoriasPoder';
+import { corDoElemento, COR_NEUTRA } from './efeitosPoder3D';
 
 export const ABAS_HOTBAR = [
     { id: 'ataques', nome: 'Ataques' },
@@ -69,10 +70,17 @@ function slotsGrimorio(ficha) {
         return {
             chave: 'm' + (m.id ?? 'i' + i), tipo: 'tecnica', rotuloTipo: `Técnica elemental${m.elemento ? ' · ' + m.elemento : ''}`, nome: nomeOu(m.nome, 'Técnica sem nome'),
             icone: m.tipoMecanica === 'suporte' ? 'escudo' : 'chama', ativo: !!m.equipado,
+            elemento: typeof m.elemento === 'string' ? m.elemento.trim() : '', cor: corDoElementoOuNada(m.elemento),
             detalhes: [custo > 0 ? `Custo ${custo}` : '', alcance > 0 ? casas(alcance) : '', curto(m.descricao)].filter(Boolean),
             aviso: m.equipado ? '' : 'Não memorizada', item: m,
         };
     });
+}
+
+// Cor do slot pelo elemento (a mesma dos efeitos de poder no 3D); sem elemento conhecido: sem cor própria.
+function corDoElementoOuNada(elemento) {
+    const cor = elemento ? corDoElemento(elemento) : COR_NEUTRA;
+    return cor === COR_NEUTRA ? '' : cor;
 }
 
 function slotsArmas(ficha) {
@@ -177,4 +185,81 @@ export function acaoDoSlot(slot, { liberado = false } = {}) {
 export function indiceDaTecla(tecla) {
     const i = TECLAS_HOTBAR.indexOf(String(tecla));
     return i;
+}
+
+// ==========================================
+// ✨ Qualidade de vida para fichas grandes (100+ técnicas, formas e poderes):
+//   ⭐ Fixados: os slots que o jogador fixou (botão direito) numa aba própria, na ordem em que fixou, guardados por
+//      personagem neste computador (localStorage 'rpgHotbar3D_<nome>').
+//   🔎 Busca: procura em TODAS as abas pelo nome, tipo e elemento (sem acento, sem maiúscula).
+//   🎨 Grimório: filtro pelos elementos que a ficha tem (só aparece com mais de um).
+// ==========================================
+export const ABA_FIXADOS = 'fixados';
+export const MAX_FIXADOS = 30;
+export const PREFIXO_FIXADOS = 'rpgHotbar3D_';
+
+// Todos os slots de todas as abas, cada um com a aba de onde veio.
+export function slotsDeTodas(ficha, contexto = {}) {
+    if (!ficha) return [];
+    return ABAS_HOTBAR.flatMap(a => slotsDaAba(ficha, a.id, contexto).map(s => ({ ...s, aba: a.id })));
+}
+
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+// Busca: cada palavra digitada precisa aparecer no nome, no tipo ou no elemento (ordem livre).
+export function buscarSlots(slots, busca) {
+    const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+    if (palavras.length === 0) return Array.isArray(slots) ? slots : [];
+    return (Array.isArray(slots) ? slots : []).filter(s => {
+        if (!s) return false;
+        const texto = semAcento(`${s.nome} ${s.rotuloTipo} ${s.elemento || ''}`);
+        return palavras.every(p => texto.includes(p));
+    });
+}
+
+// Elementos do Grimório, com quantos de cada (na ordem em que aparecem). Sem elemento não entra.
+export function elementosDosSlots(slots) {
+    const mapa = new Map();
+    (Array.isArray(slots) ? slots : []).forEach(s => {
+        if (!s || !s.elemento) return;
+        const chave = semAcento(s.elemento);
+        const atual = mapa.get(chave);
+        if (atual) atual.quantidade += 1;
+        else mapa.set(chave, { id: chave, nome: s.elemento, cor: s.cor || '', quantidade: 1 });
+    });
+    return [...mapa.values()];
+}
+
+export function filtrarPorElemento(slots, elemento) {
+    if (!elemento) return Array.isArray(slots) ? slots : [];
+    return (Array.isArray(slots) ? slots : []).filter(s => s && semAcento(s.elemento) === elemento);
+}
+
+// Os fixados, na ordem em que foram fixados (o que sumiu da ficha some daqui também).
+export function slotsFixados(todos, chaves) {
+    const porChave = new Map((Array.isArray(todos) ? todos : []).map(s => [s.chave, s]));
+    return (Array.isArray(chaves) ? chaves : []).map(c => porChave.get(c)).filter(Boolean);
+}
+
+// Fixa ou solta um slot (no máximo MAX_FIXADOS: o mais antigo sai para caber o novo).
+export function alternarFixado(chaves, chave) {
+    const lista = (Array.isArray(chaves) ? chaves : []).filter(c => typeof c === 'string');
+    if (!chave) return lista;
+    if (lista.includes(chave)) return lista.filter(c => c !== chave);
+    return [...lista, chave].slice(-MAX_FIXADOS);
+}
+
+const chaveDosFixados = (nome) => PREFIXO_FIXADOS + String(nome || '').replace(/[.#$[\]/]/g, '_');
+
+export function lerFixados(nome, armazenamento = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+    if (!nome || !armazenamento) return [];
+    try {
+        const v = JSON.parse(armazenamento.getItem(chaveDosFixados(nome)) || '[]');
+        return Array.isArray(v) ? v.filter(c => typeof c === 'string').slice(-MAX_FIXADOS) : [];
+    } catch (erro) { return []; }
+}
+
+export function salvarFixados(nome, chaves, armazenamento = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+    if (!nome || !armazenamento) return;
+    try { armazenamento.setItem(chaveDosFixados(nome), JSON.stringify((Array.isArray(chaves) ? chaves : []).slice(-MAX_FIXADOS))); } catch (erro) { /* sem espaço/privado: só não lembra */ }
 }

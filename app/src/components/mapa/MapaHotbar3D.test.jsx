@@ -129,15 +129,15 @@ describe('BarraDeAcoes3D - conteudo', () => {
         render(<BarraDeAcoes3D />);
         fireEvent.click(screen.getByRole('tab', { name: /Grimório/ }));
         fireEvent.click(screen.getByLabelText('Próxima página'));
-        expect(screen.getByText('Página 2 de 2')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 2 de 2' })).toBeTruthy();
         fireEvent.mouseEnter(screen.getByRole('button', { name: 'Tec 10' }));
         expect(screen.getByRole('tooltip')).toBeTruthy();
         fireEvent.click(screen.getByRole('tab', { name: /Armas/ }));
         expect(screen.queryByRole('tooltip')).toBeNull();
-        expect(screen.queryByText(/Página/)).toBeNull();
+        expect(screen.queryByRole('group', { name: /Página/ })).toBeNull();
         expect(screen.getByRole('button', { name: 'Espada' })).toBeTruthy();
         fireEvent.click(screen.getByRole('tab', { name: /Grimório/ }));
-        expect(screen.getByText('Página 1 de 2')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 1 de 2' })).toBeTruthy();
         expect(screen.getByRole('tab', { name: /Grimório/ }).getAttribute('aria-selected')).toBe('true');
     });
 });
@@ -220,27 +220,27 @@ describe('BarraDeAcoes3D - paginas', () => {
     it('sem botoes de pagina com ate 10 itens', () => {
         render(<BarraDeAcoes3D />);
         expect(screen.queryByLabelText('Próxima página')).toBeNull();
-        expect(screen.queryByText(/Página \d/)).toBeNull();
+        expect(screen.queryByRole('group', { name: /Página \d/ })).toBeNull();
     });
     it('com 23 itens: navega, desabilita nos limites e mostra Pagina X de Y', () => {
         ctxMock.valor = ctx({ ataquesElementais: muitos(23) });
         render(<BarraDeAcoes3D />);
         const ant = screen.getByLabelText('Página anterior');
         const prox = screen.getByLabelText('Próxima página');
-        expect(screen.getByText('Página 1 de 3')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 1 de 3' })).toBeTruthy();
         expect(ant.disabled).toBe(true);
         expect(prox.disabled).toBe(false);
         expect(slotsBotoes()).toHaveLength(10);
         fireEvent.click(prox);
-        expect(screen.getByText('Página 2 de 3')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 2 de 3' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Tec 10' })).toBeTruthy();
         fireEvent.click(prox);
-        expect(screen.getByText('Página 3 de 3')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 3 de 3' })).toBeTruthy();
         expect(prox.disabled).toBe(true);
         expect(slotsBotoes()).toHaveLength(3);
         expect(document.querySelectorAll('.mapa-3d-hotbar-slot.vazio')).toHaveLength(7);
         fireEvent.click(ant);
-        expect(screen.getByText('Página 2 de 3')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 2 de 3' })).toBeTruthy();
     });
     it('se itens diminuem, a pagina e corrigida', () => {
         ctxMock.valor = ctx({ ataquesElementais: muitos(15) });
@@ -248,7 +248,7 @@ describe('BarraDeAcoes3D - paginas', () => {
         fireEvent.click(screen.getByLabelText('Próxima página'));
         ctxMock.valor = ctx({ ataquesElementais: muitos(4) });
         rerender(<BarraDeAcoes3D />);
-        expect(screen.queryByText(/Página \d/)).toBeNull();
+        expect(screen.queryByRole('group', { name: /Página \d/ })).toBeNull();
         expect(screen.getByRole('button', { name: 'Tec 0' })).toBeTruthy();
     });
 });
@@ -338,7 +338,7 @@ describe('BarraDeAcoes3D - abas por teclado', () => {
         fireEvent.keyDown(abas()[1], { key: 'ArrowRight' });
         expect(screen.queryByRole('tooltip')).toBeNull();
         fireEvent.keyDown(abas()[2], { key: 'ArrowLeft' });
-        expect(screen.getByText('Página 1 de 2')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Página 1 de 2' })).toBeTruthy();
     });
 });
 
@@ -394,7 +394,7 @@ describe('MapaHotbar3D - atorCombate', () => {
         act(() => { useStore.setState({ atorCombate: { nome: 'Goblin' } }); });
         expect(screen.getByRole('tab', { name: /Ataques/ }).getAttribute('aria-selected')).toBe('true');
         expect(screen.queryByRole('tooltip')).toBeNull();
-        expect(screen.queryByText(/Página \d/)).toBeNull();
+        expect(screen.queryByRole('group', { name: /Página \d/ })).toBeNull();
     });
     it('trocar de volta (n:Goblin para eu) tambem recomeca; mesmo ator nao recomeca', () => {
         comLugar();
