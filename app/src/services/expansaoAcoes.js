@@ -187,3 +187,31 @@ export async function resolverTentativa({ id, pedido, exp, ajuda }) {
     }
     return tentarAtravessar({ nomeMover: pedido.nome, exp, sentido: pedido.sentido, ajuda });
 }
+
+// 🌀 Plano da Expansão Especial (core/planoExpansao.js): põe (`marca` = { chave, dono, nome }) ou tira (`marca` = null) a marca
+// `combate.planoExpansao` da ficha. Tirar só apaga se a marca ainda é desta Expansão (`chave`), para não apagar um plano mais novo.
+export async function marcarNoPlano(nome, marca, chave = '') {
+    const st = estado();
+    const local = ehEu(nome) || (st.isMestre && ehNpc((st.personagens || {})[nome]));
+    const confere = (atual) => !marca && chave && atual && atual.chave !== chave;
+    if (local) {
+        let mudou = false;
+        st.updateFichaAlvo(nome, (f) => {
+            const atual = f.combate && f.combate.planoExpansao;
+            if (confere(atual)) return;
+            if (!f.combate) f.combate = {};
+            if (marca) f.combate.planoExpansao = marca; else delete f.combate.planoExpansao;
+            mudou = true;
+        });
+        if (mudou) await (ehEu(nome) ? salvarFirebaseImediato() : salvarFichaAlvoImediato(nome)).catch(() => {});
+        return mudou;
+    }
+    if (!db || !st.mesaId || !(st.personagens || {})[nome]) return false;
+    try {
+        const r = await runTransaction(ref(db, `${caminhoMesa()}/personagens/${sanitizarNome(nome)}/combate/planoExpansao`), (atual) => {
+            if (confere(atual)) return undefined;
+            return marca || null;
+        });
+        return !!(r && r.committed);
+    } catch (e) { return false; }
+}

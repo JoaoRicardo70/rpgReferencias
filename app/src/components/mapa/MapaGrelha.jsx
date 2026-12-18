@@ -171,7 +171,8 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
     const zonasCena = cegueira === 0 ? [] : (cenario?.zonas || []).filter(z => (z.cenaId || 'default') === cenaRenderId);
     // 🌀 Expansões de Domínio abertas nesta cena (core/expansaoDominio.js); o Cego que não percebe nada não as vê.
     const fichasDaCena = { ...(ctx.jogadores || {}), ...(meuNome && ctx.minhaFicha ? { [sanitizar(meuNome)]: ctx.minhaFicha } : {}) };
-    const expansoesCena = cegueira === 0 ? [] : expansoesAbertas(fichasDaCena, cenaRenderId);
+    // A Especial com plano (Alma) não desenha área: quem está no plano fica onde estava (core/planoExpansao.js).
+    const expansoesCena = cegueira === 0 ? [] : expansoesAbertas(fichasDaCena, cenaRenderId).filter(e => !e.ativa.plano);
     // 🛡️ Domínios Simples ligados (acompanham o token). Token oculto: só o Mestre vê.
     const dominiosSimplesCena = cegueira === 0 ? [] : Object.keys(fichasDaCena)
         .filter(n => isMestre || !(cenario?.tokensOcultos || []).includes(n))

@@ -5,7 +5,46 @@ import { expansoesAbertas, fichaDentro, normalizarExpansao, sanitizar, TIPOS_EXP
 import { AJUDAS_DA_TENTATIVA } from '../../core/barreiraExpansao';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { ehNpc } from '../../core/tipoPersonagem';
-import { tentarAtravessar, golpearABarreira, liberarNaExpansao, desfazerExpansao, pedirTentativa, resolverTentativa, apagarTentativa } from '../../services/expansaoAcoes';
+import { tentarAtravessar, golpearABarreira, liberarNaExpansao, desfazerExpansao, pedirTentativa, resolverTentativa, apagarTentativa, marcarNoPlano, alterarExpansaoAtiva } from '../../services/expansaoAcoes';
+
+// 🌀 O Mestre leva alguém para o plano da Especial ou tira de lá (marca na ficha + lista `isolados` da Expansão).
+async function mudarNoPlano(exp, nome, levar, avisar) {
+    const plano = exp.ativa.plano;
+    // Primeiro a lista da Expansão (é ela que o app do dono reconcilia); depois a marca na ficha.
+    const { ok } = await alterarExpansaoAtiva(exp.dono, exp.poder.id, (ativa) => {
+        const lista = new Set(ativa.isolados || []);
+        if (levar) lista.add(nome); else lista.delete(nome);
+        ativa.isolados = [...lista];
+    });
+    if (!ok) { avisar?.(`Não foi possível ${levar ? 'levar' : 'tirar'} ${nome} ${levar ? 'para o' : 'do'} plano agora. Tente de novo.`, 'alerta'); return; }
+    const marcou = await marcarNoPlano(nome, levar ? { chave: plano, dono: exp.dono, nome: exp.poder.nome || '' } : null, plano);
+    if (!marcou && !levar) avisar?.(`A marca de plano de ${nome} não foi apagada; tente "Tirar" de novo.`, 'alerta');
+}
+
+// Quem está no plano (todos veem) e, para o Mestre, tirar ou levar alguém.
+function PlanoDaExpansao({ exp, todas, isMestre }) {
+    const [quem, setQuem] = useState('');
+    const avisar = useStore(s => s.adicionarAviso);
+    const isolados = exp.ativa.isolados || [];
+    const fora = Object.keys(todas).filter(n => !isolados.includes(n) && !(todas[n] && todas[n].totemDe));
+    return (
+        <div className="expansao-painel-plano">
+            <div className="expansao-painel-nota">🌀 No plano: {isolados.join(', ') || 'ninguém'}. Só se alcança quem está no mesmo plano.</div>
+            {isMestre && (
+                <div className="expansao-painel-acoes">
+                    {isolados.filter(n => sanitizar(n) !== sanitizar(exp.dono)).map(n => (
+                        <button key={n} type="button" className="btn-neon" onClick={() => mudarNoPlano(exp, n, false, avisar)}>Tirar {n}</button>
+                    ))}
+                    <select className="input-neon" aria-label="Levar para o plano" value={quem} onChange={e => setQuem(e.target.value)}>
+                        <option value="">Levar para o plano…</option>
+                        {fora.map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <button type="button" className="btn-neon" disabled={!quem} onClick={() => { mudarNoPlano(exp, quem, true, avisar); setQuem(''); }}>Levar</button>
+                </div>
+            )}
+        </div>
+    );
+}
 
 const fmt = (v) => Math.round(Number(v) || 0).toLocaleString('pt-BR');
 const rotuloTipo = (tipo) => (TIPOS_EXPANSAO.find(t => t.id === tipo) || {}).rotulo || 'Fechada';
@@ -77,6 +116,7 @@ function DetalhesDoMestre({ exp, todas, tentativas }) {
             )}
             {exp.ativa.totem && <div className="expansao-painel-nota">🗿 {exp.ativa.totem}: {totem ? 'no Mapa' : 'ainda não apareceu'}</div>}
             <div className="expansao-painel-acoes">
+                {!exp.ativa.plano && (<>
                 <select className="input-neon" aria-label="Personagem a liberar" value={quem} onChange={e => setQuem(e.target.value)}>
                     <option value="">Liberar alguém…</option>
                     {nomes.map(n => <option key={n} value={n}>{(exp.ativa.liberados || []).includes(n) ? `✓ ${n}` : n}</option>)}
@@ -84,6 +124,7 @@ function DetalhesDoMestre({ exp, todas, tentativas }) {
                 <button type="button" className="btn-neon" disabled={!quem} onClick={() => { liberarNaExpansao(exp, quem, !(exp.ativa.liberados || []).includes(quem)); setQuem(''); }}>
                     {quem && (exp.ativa.liberados || []).includes(quem) ? 'Prender de novo' : 'Liberar'}
                 </button>
+                </>)}
                 <button type="button" className="btn-neon btn-red" onClick={() => { if (window.confirm(`Desfazer a Expansão ${exp.poder.nome} de ${exp.dono}?`)) desfazerExpansao(exp); }}>Desfazer</button>
             </div>
             {pedidos.map(([id, t]) => (
@@ -134,6 +175,7 @@ export default function ExpansoesPainel() {
                         {(exp.ativa.colisao || []).length > 0 && (
                             <div className="expansao-painel-colisao">⚔️ Fronteiras em colisão com {lista.filter(o => (exp.ativa.colisao || []).includes(chaveDaExpansao(o.poder, o.ativa))).map(o => `${o.poder.nome} (${o.dono})`).join(', ') || 'outra Expansão'}</div>
                         )}
+                        {exp.ativa.plano && <PlanoDaExpansao exp={exp} todas={todas} isMestre={isMestre} />}
                         {fichaAtor && <AcoesDoPersonagem exp={exp} nome={nomeAtor} ficha={fichaAtor} cenario={cenario} />}
                         {isMestre && <DetalhesDoMestre exp={exp} todas={todas} tentativas={tentativas} />}
                     </div>

@@ -16,8 +16,9 @@ import { habilidadeDoItem, normalizarDireto } from '../core/usoDireto';
 import { barreiraInicial, barreiraQuebrada, vidaDoTotem, fichaDoTotem, nomeDoTotem } from '../core/barreiraExpansao';
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
 import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
-import { criarTotem, removerTotem, apagarTentativasDe } from '../services/expansaoAcoes';
-import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar, protegidoPorDominioSimples, expansoesAbertas, resolverDisputa, chaveDaExpansao, colideComExpansaoDe } from '../core/expansaoDominio';
+import { criarTotem, removerTotem, apagarTentativasDe, marcarNoPlano } from '../services/expansaoAcoes';
+import { planoDe, chavesDePlanosAbertos } from '../core/planoExpansao';
+import { ehExpansao, normalizarExpansao, raioDaExpansao, poderMedioJogadores, motivoDeFim, novosDentro, sanitizar, protegidoPorDominioSimples, expansoesAbertas, resolverDisputa, chaveDaExpansao, colideComExpansaoDe, posicaoDentro, escalaDaCena } from '../core/expansaoDominio';
 
 export const ESPERA_CO_MESTRE_EXPANSAO_MS = 4000;
 // Por que a barreira (Fechada) ou o Totem (Aberta) desfaz a Expansão ('' = continua). `totensVistos` = Totens já vistos na mesa
@@ -58,6 +59,7 @@ export default function useExpansoesDeDominio() {
     const abertas = useRef(new Map()); // `${nome}|${id}` -> registro que este app abriu
     const aplicados = useRef(new Set()); // `${nome}|${id}|${em}|${alvo}`
     const totensVistos = useRef(new Set());
+    const remarcados = useRef(new Map()); // `${plano}|${nome}` -> última vez que regravou a marca
     const primeiraVista = useRef(new Map()); // NPC: quando o Co-Mestre viu a Expansão ligada sem área pela primeira vez
     const [tique, setTique] = useState(0); // refaz a checagem depois da espera do Co-Mestre
     const temporizador = useRef(null);
@@ -91,6 +93,7 @@ export default function useExpansoesDeDominio() {
                 if (!p.ativa) {
                     if (p.expansaoAtiva) {
                         if (p.expansaoAtiva.totem) removerTotem(p.expansaoAtiva.totem);
+                        if (p.expansaoAtiva.plano) (p.expansaoAtiva.isolados || []).forEach(n => marcarNoPlano(n, null, p.expansaoAtiva.plano));
                         apagarTentativasDe(nome, p.id);
                         mutar((f) => { const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; });
                     }
@@ -136,7 +139,7 @@ export default function useExpansoesDeDominio() {
                     // `poder`: o Poder Calculado no momento de abrir, usado na Disputa (estável e igual em todos os apps).
                     const registro = { cenaId: cenaAtiva, x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0, raio, em: Date.now(), atingidos: [nome], ...(Number(poderAoAbrir) > 0 ? { poder: Number(poderAoAbrir) } : {}), ...(!propria && userLogado ? { controlador: userLogado } : {}) };
                     // ⚔️ Abrir dentro de uma Expansão muito mais forte (1,5x): nem chega a abrir.
-                    const antesDeAbrir = resolverDisputa({ dono: nome, ficha, poder: p, ativa: registro }, expansoesAbertas(todas, cenaAtiva), f => getPoderDeEntidade(f, divisor));
+                    const antesDeAbrir = config.tipo === 'especial' ? { sobrepujadaPor: null } : resolverDisputa({ dono: nome, ficha, poder: p, ativa: registro }, expansoesAbertas(todas, cenaAtiva), f => getPoderDeEntidade(f, divisor));
                     if (antesDeAbrir.sobrepujadaPor) {
                         let desligou = false;
                         mutar((f) => { desligou = desligarPoderNoRascunho(f, p.id); });
@@ -152,14 +155,50 @@ export default function useExpansoesDeDominio() {
                         totem = { chave: chaveTotem, ficha: fichaDoTotem({ dono: nome, nomePoder: p.nome, poderId: p.id, vida: vidaDoTotem(getVidaMaxBrutaNpc(ficha) || 2), equipe: equipeDe(ficha, cenario), cenaId: cenaAtiva, pos }) };
                         registro.totem = chaveTotem;
                     }
+                    // 🌀 Especial (Alma): o usuário e os escolhidos dentro da área vão para um plano à parte na mesma cena (core/planoExpansao.js).
+                    // Inimigos sempre; aliados e neutros só se a Expansão mandar. Totens e ilusões ficam de fora.
+                    if (config.tipo === 'especial') {
+                        const escalaCena = escalaDaCena(cenario, cenaAtiva);
+                        const planosAbertos = chavesDePlanosAbertos(todas);
+                        const levar = (n, f) => {
+                            // Quem já está no plano de outra Expansão aberta fica onde está.
+                            if (n === nome || ehNomeFantasma(n) || !f || f.totemDe || planoDe(f, planosAbertos)) return false;
+                            const posAlvo = getPosicaoEntidade(f, cenaAtiva);
+                            if (!posAlvo || (posAlvo.cenaId && posAlvo.cenaId !== cenaAtiva) || !posicaoDentro(registro, posAlvo, escalaCena)) return false;
+                            const rel = relacaoEntre(cenario, ficha, f);
+                            return rel === 'hostil' || (rel === 'aliada' && config.levarAliados) || (rel === 'neutra' && config.levarNeutros);
+                        };
+                        registro.plano = chaveDaExpansao(p, registro);
+                        registro.isolados = [nome, ...Object.keys(todas).filter(n => levar(n, todas[n]))];
+                    }
                     let gravou = false;
                     mutar((f) => { const x = doItem(f, p.id); if (x && x.ativa && !x.expansaoAtiva) { x.expansaoAtiva = registro; gravou = true; } });
                     if (gravou) {
                         abertas.current.set(chave, registro);
                         if (totem) criarTotem(totem.chave, totem.ficha);
-                        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 ${nome} abriu a Expansão de Domínio: ${p.nome}!` });
+                        if (registro.plano) {
+                            const marca = { chave: registro.plano, dono: nome, nome: p.nome || '' };
+                            // Conta como regravada agora: a reconciliação só tenta de novo daqui a 5 s.
+                            registro.isolados.forEach((n) => { remarcados.current.set(`${registro.plano}|${n}`, Date.now()); marcarNoPlano(n, marca); });
+                        }
+                        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: registro.plano ? `🌀 ${nome} abriu a Expansão de Domínio: ${p.nome}! ${registro.isolados.length > 1 ? `${registro.isolados.filter(n => n !== nome).join(', ')} foi(ram) levado(s) para outro plano junto com ${nome}.` : `Ninguém foi levado junto.`}` : `🌀 ${nome} abriu a Expansão de Domínio: ${p.nome}!` });
                     }
                     return;
+                }
+
+                // 🌀 Plano: quem está na lista e ficou sem a marca (gravação que falhou, ficha que chegou depois) recebe de novo, no
+                // máximo a cada 5 s. Quem já está no plano de OUTRA Expansão aberta não é puxado de volta.
+                if (ativa.plano) {
+                    const planosAbertos = chavesDePlanosAbertos(todas);
+                    const marca = { chave: ativa.plano, dono: nome, nome: p.nome || '' };
+                    (ativa.isolados || []).forEach((n) => {
+                        const f = todas[n];
+                        if (!f || planoDe(f, planosAbertos)) return;
+                        const k = `${ativa.plano}|${n}`;
+                        if (Date.now() - (remarcados.current.get(k) || 0) < 5000) return;
+                        remarcados.current.set(k, Date.now());
+                        marcarNoPlano(n, marca);
+                    });
                 }
 
                 // A restauração usa a barreira mais golpeada que já se viu desta mesma abertura.
@@ -174,6 +213,7 @@ export default function useExpansoesDeDominio() {
                 if (motivo) {
                     abertas.current.delete(chave);
                     if (ativa.totem) removerTotem(ativa.totem);
+                    if (ativa.plano) (ativa.isolados || []).forEach(n => marcarNoPlano(n, null, ativa.plano));
                     apagarTentativasDe(nome, p.id);
                     if (mutar((f) => { desligarPoderNoRascunho(f, p.id); const x = doItem(f, p.id); if (x) delete x.expansaoAtiva; })) {
                         enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌀 A Expansão de Domínio ${p.nome} se desfez: ${motivo}.` });

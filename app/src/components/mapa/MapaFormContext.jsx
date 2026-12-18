@@ -58,7 +58,8 @@ import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from '../../core/ataque
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
 import { dispararEventoMeu, dispararEventoEmPersonagem, dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
 import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
-import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo } from '../../core/alvoCombate';
+import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo, chavesDePlanosAbertosDaMesa } from '../../core/alvoCombate';
+import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
 
 // 🎯 O Dano Rápido do Mestre conta como GOLPE (nível normal): dispara o evento `atingido` dos gatilhos de quem o sofre.
@@ -1711,6 +1712,8 @@ export function MapaFormProvider({ children }) {
                     Object.entries(estadoAtual.personagens || {}).forEach(([nomeNpc, fNpc]) => {
                         const idNpc = idAlvoPersonagem(nomeNpc);
                         if (idNpc === alvoSelecionado || !ehNpc(fNpc)) return;
+                        // 🌀 Quem está em outro plano (Expansão Especial) não é atingido pela área.
+                        if (!(isMestre && !ehNpc(fichaAcerto)) && emPlanosDiferentes(fichaAcerto, fNpc, chavesDePlanosAbertosDaMesa())) return;
                         const p = getPosicaoEntidade(fNpc, cenaRenderId);
                         if (!p || p.cenaId !== posCentro.cenaId) return;
                         const dX = Math.abs(p.x - posCentro.x);

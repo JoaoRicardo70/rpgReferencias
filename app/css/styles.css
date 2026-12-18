@@ -4649,3 +4649,4 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .dominio-simples-editor { margin-top: 6px; }
 .dominio-simples-selo-ativo { color: #00ffcc; }
 .expansao-painel-colisao { font-size: 0.85em; color: #ffcc00; margin-top: 4px; }
+.expansao-painel-plano { margin-top: 4px; }

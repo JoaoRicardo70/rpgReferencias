@@ -17,7 +17,8 @@ import { getPoderesDefesa, getEfeitosDeClasse } from '../../core/attributes';
 import { enviarParaFeed, salvarCenarioCompleto } from '../../services/firebase-sync';
 import { alvoNoFiltro, comoCombatente } from '../../core/lados';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import { resolverAlvoCombate, defesaEfetivaDoAlvo, idAlvoPersonagem } from '../../core/alvoCombate';
+import { resolverAlvoCombate, defesaEfetivaDoAlvo, idAlvoPersonagem, chavesDePlanosAbertosDaMesa } from '../../core/alvoCombate';
+import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { getPoderParaDisputa, getPoderDoAlvo, resolverAcertoNoAlvo } from '../../core/disputaPoder';
@@ -185,6 +186,8 @@ export function AcertoFormProvider({ children }) {
 
         if (maxArea > 0 && centroExplosao) {
             const verificarHit = (posicao, valorDefesa, nomeAlvo, poderAlvo, extras = {}) => {
+                // 🌀 Quem está em outro plano (Expansão Especial) não é atingido pela área.
+                if (!(souMestre && !ehNpc(minhaFicha)) && emPlanosDiferentes(minhaFicha, fichaDoNome(nomeAlvo), chavesDePlanosAbertosDaMesa())) return;
                 const isSameScene = (posicao.cenaId || 'default') === (centroExplosao.cenaId || 'default');
                 if (isSameScene) {
                     const dX = Math.abs(posicao.x - centroExplosao.x);
@@ -249,7 +252,7 @@ export function AcertoFormProvider({ children }) {
         if (textosErro.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosErro.join(' · ')}` });
         setAbaAtiva('aba-log');
 
-    }, [adicionarAviso, isForaDeAlcance, origemArea, dados, faces, bonus, usarProficiencia, profGlobal, vantagens, desvantagens, statsSelecionados, minhaFicha, itensEquipados, maxArea, centroExplosao, alvoFiltro, personagens, meuNome, alvoAcerto, duracaoZonaEfeito, elementoZona, cenario, setAbaAtiva, divisorPoderMesa]);
+    }, [adicionarAviso, isForaDeAlcance, origemArea, dados, faces, bonus, usarProficiencia, profGlobal, vantagens, desvantagens, statsSelecionados, minhaFicha, itensEquipados, maxArea, centroExplosao, alvoFiltro, personagens, meuNome, alvoAcerto, duracaoZonaEfeito, elementoZona, cenario, setAbaAtiva, divisorPoderMesa, souMestre]);
 
     const value = useMemo(() => ({
         dados, setDados, faces, setFaces, usarProficiencia, setUsarProficiencia, bonus, setBonus,

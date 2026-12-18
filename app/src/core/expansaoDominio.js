@@ -12,6 +12,7 @@
 import { stacksDe } from './condicoes.js';
 import { ehNpc } from './tipoPersonagem.js';
 import { getPosicaoEntidade } from './alcance.js';
+import { planoDe } from './planoExpansao.js';
 
 export const CATEGORIA_EXPANSAO = 'expansao';
 export const TIPOS_EXPANSAO = [
@@ -42,6 +43,8 @@ export function normalizarExpansao(bruto) {
         // 🧱 Fechada com a barreira invertida (o lado de fora reforçado): segredo do usuário.
         invertida: tipo === 'fechada' && b.invertida === true,
         efeitosInimigos: b.efeitosInimigos && typeof b.efeitosInimigos === 'object' ? b.efeitosInimigos : null,
+        // 🌀 Especial (Alma, core/planoExpansao.js): além dos inimigos, quem mais vai para o plano.
+        ...(tipo === 'especial' ? { levarAliados: b.levarAliados === true, levarNeutros: b.levarNeutros === true } : {}),
     };
 }
 
@@ -78,8 +81,11 @@ export function posicaoDentro(ativa, pos, escala = ESCALA_PADRAO) {
 }
 
 // A ficha está dentro da área aberta? (precisa estar posicionada na cena da Expansão)
+// 🌀 Especial com plano (Alma): "dentro" é estar no plano, onde quer que o token esteja.
 export function fichaDentro(ativa, ficha, cenario) {
-    if (!ativa || !ativa.cenaId || !ficha) return false;
+    if (!ativa || !ficha) return false;
+    if (ativa.plano) return planoDe(ficha) === String(ativa.plano);
+    if (!ativa.cenaId) return false;
     const pos = getPosicaoEntidade(ficha, ativa.cenaId);
     if (!pos || (pos.cenaId && pos.cenaId !== ativa.cenaId)) return false;
     return posicaoDentro(ativa, pos, escalaDaCena(cenario, ativa.cenaId));
@@ -126,7 +132,7 @@ const mesmoDono = (a, b) => sanitizar(a.dono) === sanitizar(b.dono);
 // `x` é sobrepujada por alguma outra aberta (um nível só)? Poder desconhecido (0) nunca sobrepuja nem é sobrepujado.
 const sobrepujadaPorAlguem = (x, abertas, poderDe) => {
     const px = poderNaDisputa(x, poderDe);
-    return px > 0 && (abertas || []).some(y => y && y !== x && !mesmoDono(x, y) && areasSeCruzam(x.ativa, y.ativa) && poderNaDisputa(y, poderDe) >= px * PODER_SOBREPUJA);
+    return px > 0 && (abertas || []).some(y => y && y !== x && !mesmoDono(x, y) && !(y.ativa && y.ativa.plano) && areasSeCruzam(x.ativa, y.ativa) && poderNaDisputa(y, poderDe) >= px * PODER_SOBREPUJA);
 };
 
 // `minha` e cada item de `abertas` = { dono, ficha, poder, ativa } (expansoesAbertas). `poderDe(ficha)` = Poder Calculado atual (só quando
@@ -134,11 +140,12 @@ const sobrepujadaPorAlguem = (x, abertas, poderDe) => {
 // → { sobrepujadaPor: { dono, poder } | null, colisao: [chaves] }
 export function resolverDisputa(minha, abertas, poderDe) {
     const saida = { sobrepujadaPor: null, colisao: [] };
-    if (!minha || !minha.ativa) return saida;
+    // 🌀 A Especial com plano (Alma) não tem área no Mapa: fica fora da disputa por área.
+    if (!minha || !minha.ativa || minha.ativa.plano) return saida;
     const meu = poderNaDisputa(minha, poderDe);
     let maisForte = null;
     (abertas || []).forEach((outra) => {
-        if (!outra || outra === minha || mesmoDono(outra, minha) || !areasSeCruzam(minha.ativa, outra.ativa)) return;
+        if (!outra || outra === minha || mesmoDono(outra, minha) || (outra.ativa && outra.ativa.plano) || !areasSeCruzam(minha.ativa, outra.ativa)) return;
         const dele = poderNaDisputa(outra, poderDe);
         if (meu > 0 && dele >= meu * PODER_SOBREPUJA && !sobrepujadaPorAlguem(outra, abertas, poderDe)) {
             if (!maisForte || dele > maisForte.valor) maisForte = { valor: dele, dono: outra.dono, poder: outra.poder };

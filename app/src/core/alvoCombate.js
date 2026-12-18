@@ -14,7 +14,22 @@ import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, TEXTO_DANO_VERDADEIRO, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { passosSobDominioSimples } from './dominioSimples.js';
+import { motivoOutroPlano, chavesDePlanosAbertos } from './planoExpansao.js';
+import useStore from '../stores/useStore.js';
 import { ehNpc, getTipoPersonagem, TIPO_JOGADOR } from './tipoPersonagem.js';
+
+// Planos abertos na mesa (para ignorar marcas velhas). Sem store (testes), confia na marca. Cache pelas referências do store.
+let cachePlanos = null;
+export function chavesDePlanosAbertosDaMesa() {
+    try {
+        const st = useStore.getState ? useStore.getState() : null;
+        if (!st || !st.personagens) return null;
+        if (cachePlanos && cachePlanos.p === st.personagens && cachePlanos.m === st.minhaFicha) return cachePlanos.v;
+        const v = chavesDePlanosAbertos({ ...st.personagens, ...(st.meuNome && st.minhaFicha ? { [String(st.meuNome).replace(/[.#$\[\]\/]/g, '_').trim()]: st.minhaFicha } : {}) });
+        cachePlanos = { p: st.personagens, m: st.minhaFicha, v };
+        return v;
+    } catch (e) { return null; }
+}
 
 export const PREFIXO_ALVO_PERSONAGEM = 'pj:';
 
@@ -69,7 +84,13 @@ export function defesaEfetivaDoAlvo(alvo) {
 // iniciativa, iniciativa > 0). O Mestre e os NPCs (como ator ou como alvo) nunca são limitados.
 // Devolve o motivo do bloqueio ou null se está liberado. `fichaAtor` ausente = sem checagem.
 export function motivoBloqueioAlvo({ fichaAtor, atorEhMestre = false, alvo }) {
-    if (!alvo || !alvo.isPersonagem || !fichaAtor || atorEhMestre) return null;
+    if (!alvo || !alvo.isPersonagem || !fichaAtor) return null;
+    // O Mestre agindo com a própria ficha nunca é barrado (nem pelo plano); controlando um NPC, o NPC obedece ao plano.
+    if (atorEhMestre && !ehNpc(fichaAtor)) return null;
+    // 🌀 Plano de uma Expansão Especial (Alma): só se alcança quem está no mesmo plano.
+    const outroPlano = motivoOutroPlano(fichaAtor, alvo.ficha, chavesDePlanosAbertosDaMesa());
+    if (outroPlano) return outroPlano;
+    if (atorEhMestre) return null;
     if (ehNpc(fichaAtor) || alvo.tipoPersonagem !== TIPO_JOGADOR) return null;
     const atorEmCombate = Number(fichaAtor.iniciativa) > 0;
     const alvoEmCombate = Number(alvo.ficha && alvo.ficha.iniciativa) > 0;
