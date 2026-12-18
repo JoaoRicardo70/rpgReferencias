@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { descreverEstadosDoStandee } from '../../core/estadosNoStandee';
 import { AdditiveBlending, CatmullRomCurve3, DoubleSide, TubeGeometry, Vector3 } from 'three';
-import { montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, progressoNoTrajeto, flutuacao, faseDoNome, ritmoDoEncadeamento, inclinacaoDoVoo, CAMINHO_CURTO_PARA_ENCADEAR } from '../../core/movimento3D';
+import { montarTrajeto, posicaoNoTrajeto, pulinhoNoTrajeto, progressoNoTrajeto, flutuacao, faseDoNome, ritmoDoEncadeamento, inclinacaoDoVoo, trajetoDoPassoDoTeclado, CAMINHO_CURTO_PARA_ENCADEAR } from '../../core/movimento3D';
 import { trajetoDoArremesso } from '../../core/arremesso3D';
 import { foiArraste } from '../../core/camera3D';
 import {
@@ -22,6 +22,10 @@ const RAPIDEZ_DA_INCLINACAO = 6; // quão rápido a inclinação do voo acompanh
 const ALTURA_PARA_PLANAR = 0.3; // casas: acima disso ele está no ar (inclina nas curvas)
 const COR_DA_MIRA = '#ff003c';
 const PULSO_DA_MIRA = 5; // radianos por segundo: o anel do alvo pulsa devagar
+const PRAZO_DA_PREVISAO = 4; // segundos: passo previsto que as regras não confirmaram (recusado) volta para onde elas dizem
+const LEMBRAR_PREVISAO_POR = 8; // segundos: até quando o eco atrasado de um passo previsto (conexão lenta) é reconhecido
+const PREVISOES_LEMBRADAS = 24;
+const chaveDoDesenho = (x, y, alt) => `${x},${y},${alt}`;
 
 // 🏃🪧 Um personagem no 3D: um standee (placa em pé com a imagem da ficha, sobre uma base na cor do jogador) que vira
 // de frente para a câmera. Sem imagem, ou se ela não carregar, a placa mostra a inicial; vulto é uma placa cinza com "?".
@@ -33,7 +37,10 @@ const PULSO_DA_MIRA = 5; // radianos por segundo: o anel do alvo pulsa devagar
 // para a câmera seguir. `escondido`: em primeira pessoa o próprio standee some (a câmera está nos olhos dele).
 // 🩸 `tk.estados`: { itens, resto } de core/estadosNoStandee.js (as condições ativas, em cima do nome).
 // 🎯 `mirado`: é o alvo dos meus ataques — um anel vermelho pulsando no pé e o nome com a mira.
-export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClicar, arremesso = null, registro = null, escondido = false, mirado = false }) {
+// ⌨️🔮 `previsao` (ref, só no personagem que eu movo): o passo que o teclado acabou de mandar. Ele já sai andando no mesmo
+// quadro, em trechos retos e velocidade constante (core/movimento3D.js, trajetoDoPassoDoTeclado), sem esperar a posição
+// das regras; quando ela chega igual (o eco), nada muda. Se não chegar (passo recusado), em PRAZO_DA_PREVISAO ele volta.
+export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClicar, arremesso = null, registro = null, escondido = false, mirado = false, previsao = null }) {
     const temEstados = !!(tk.estados && Array.isArray(tk.estados.itens) && (tk.estados.itens.length > 0 || tk.estados.resto > 0));
     const grupo = useRef(null);
     const placa = useRef(null);
@@ -60,13 +67,30 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
     const ultimoEraCurto = useRef(false); // só um passo curto (teclado) emenda: um clique longo antes não dita o ritmo
     const anterior = useRef(null); // posição desenhada no quadro anterior (velocidade para inclinar no voo)
     const inclinacao = useRef(0);
+    const seqVisto = useRef(previsao?.current?.seq || 0); // último passo previsto já desenhado
+    const previstas = useRef([]); // [{ chave, quando }] passos previstos cujo eco nas regras ainda pode chegar
+    const aguardando = useRef(false); // o último passo previsto ainda não foi confirmado pelas regras
+    const ultimaPrevisaoEm = useRef(-Infinity);
+    const regras = useRef(null); // a posição das regras agora (para voltar se a previsão não se confirmar)
+    regras.current = { x: tk.x, y: tk.y, alt: altitude };
 
     // Mudou a posição nas regras: monta o caminho a partir de onde ele está desenhado (mesmo no meio de outro caminho).
     // Se é um arremesso, o caminho é o voo reto; o efeito pode chegar antes ou depois da posição (cada um vem por um lado).
     useEffect(() => {
-        const chave = `${tk.x},${tk.y},${altitude}`;
+        const chave = chaveDoDesenho(tk.x, tk.y, altitude);
         const mesmaPosicao = chave === ultimaPosicao.current;
         ultimaPosicao.current = chave;
+        // O eco de um passo do teclado que já está sendo (ou vai ser, neste quadro) desenhado: nada a refazer.
+        if (!idArremesso) {
+            const pendente = previsao?.current;
+            if (pendente && pendente.seq !== seqVisto.current && pendente.nome === tk.nome && chaveDoDesenho(pendente.x, pendente.y, pendente.alt) === chave) return;
+            const i = previstas.current.findIndex(p => p.chave === chave);
+            if (i >= 0) {
+                if (i === previstas.current.length - 1) aguardando.current = false;
+                previstas.current = previstas.current.slice(i + 1); // os anteriores a ele não vêm mais
+                return;
+            }
+        }
         if (mesmaPosicao && !idArremesso) return; // só o arremesso terminou: nada a refazer
         const [cx, ca, cz] = atual.current;
         const voo = idArremesso ? trajetoDoArremesso(atual.current, { x: tk.x, y: tk.y, alt: altitude }, efeito.current?.impacto) : null;
@@ -109,6 +133,41 @@ export default function TokenAnimado3D({ tk, altitude, alturas, mapSize, aoClica
 
     useFrame((estado, delta) => {
         relogio.current += Math.min(delta, PASSO_MAXIMO);
+        // ⌨️ Passo novo do teclado: trecho reto até lá. Emendando num passo do teclado que acabou (ou acaba) agora, sai do
+        // fim dele no instante certo, então a velocidade é a mesma de um passo para o outro; senão sai de onde está.
+        const prev = previsao?.current;
+        if (prev && prev.seq !== seqVisto.current && prev.nome === tk.nome && efeito.current?.id) {
+            seqVisto.current = prev.seq; // sendo arremessado: o passo não é desenhado (nem depois, quando o voo acabar)
+        } else if (prev && prev.seq !== seqVisto.current && prev.nome === tk.nome) {
+            seqVisto.current = prev.seq;
+            const antes = trajeto.current;
+            let origem = atual.current;
+            let comeca = relogio.current;
+            if (antes?.teclado && relogio.current - inicio.current >= antes.duracao) {
+                origem = antes.pontos[antes.pontos.length - 1];
+                comeca = Math.max(inicio.current + antes.duracao, relogio.current - PASSO_MAXIMO);
+            }
+            const novo = trajetoDoPassoDoTeclado(origem, [prev.x + 0.5, prev.alt, prev.y + 0.5], prev.ritmo);
+            if (novo) {
+                trajeto.current = novo;
+                inicio.current = comeca;
+                ultimoEraCurto.current = true;
+            }
+            previstas.current = [...previstas.current.filter(p => relogio.current - p.quando <= LEMBRAR_PREVISAO_POR), { chave: chaveDoDesenho(prev.x, prev.y, prev.alt), quando: relogio.current }].slice(-PREVISOES_LEMBRADAS);
+            aguardando.current = true;
+            ultimaPrevisaoEm.current = relogio.current;
+        }
+        // A previsão não se confirmou (passo recusado pelas regras): volta para onde elas dizem.
+        if (aguardando.current && !trajeto.current && relogio.current - ultimaPrevisaoEm.current > PRAZO_DA_PREVISAO) {
+            aguardando.current = false;
+            previstas.current = []; // um eco que ainda chegue depois disso conta como movimento normal (anda até lá)
+            const r = regras.current;
+            const [cx, ca, cz] = atual.current;
+            if (r && (Math.abs(cx - (r.x + 0.5)) > 1e-6 || Math.abs(cz - (r.y + 0.5)) > 1e-6 || Math.abs(ca - r.alt) > 1e-6)) {
+                const volta = montarTrajeto({ x: cx - 0.5, y: cz - 0.5, alt: ca }, { x: r.x, y: r.y, alt: r.alt }, relevo.current);
+                if (volta) { trajeto.current = volta; inicio.current = relogio.current; ultimoEraCurto.current = false; } else atual.current = [r.x + 0.5, r.alt, r.y + 0.5];
+            }
+        }
         const caminho = trajeto.current;
         let pulinho = 0;
         let tombo = 0;

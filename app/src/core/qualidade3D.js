@@ -17,11 +17,12 @@ export const CHAVE_QUALIDADE_3D = 'rpgQualidade3D';
 // - antisserrilhado: bordas suaves (só muda ao recriar a cena);
 // - anisotropia: TETO da nitidez das texturas vistas de lado (chão ao longe; cada textura tem a sua, até este teto);
 // - granulado: o relevo fino do chão gerado (bump);
-// - faiscas: fração das faíscas dos golpes (EfeitosPoder3D).
+// - faiscas: fração das faíscas dos golpes (EfeitosPoder3D);
+// - grama: tufos de grama 3D por casa no chão gerado (Grama3D; 0 = sem grama).
 const NIVEIS = {
-    [QUALIDADE_ALTA]: { rotulo: '✨ Alta', dpr: [1, 2], sombras: true, mapaDeSombra: 2048, antisserrilhado: true, anisotropia: 16, granulado: true, faiscas: 1 },
-    [QUALIDADE_MEDIA]: { rotulo: '⚖️ Média', dpr: [1, 1.25], sombras: true, mapaDeSombra: 1024, antisserrilhado: true, anisotropia: 4, granulado: true, faiscas: 0.6 },
-    [QUALIDADE_BAIXA]: { rotulo: '🐢 Baixa', dpr: [0.75, 1], sombras: false, mapaDeSombra: 512, antisserrilhado: false, anisotropia: 1, granulado: false, faiscas: 0.35 },
+    [QUALIDADE_ALTA]: { rotulo: '✨ Alta', dpr: [1, 2], sombras: true, mapaDeSombra: 2048, antisserrilhado: true, anisotropia: 16, granulado: true, faiscas: 1, grama: 6 },
+    [QUALIDADE_MEDIA]: { rotulo: '⚖️ Média', dpr: [1, 1.25], sombras: true, mapaDeSombra: 1024, antisserrilhado: true, anisotropia: 4, granulado: true, faiscas: 0.6, grama: 3 },
+    [QUALIDADE_BAIXA]: { rotulo: '🐢 Baixa', dpr: [0.75, 1], sombras: false, mapaDeSombra: 512, antisserrilhado: false, anisotropia: 1, granulado: false, faiscas: 0.35, grama: 0 },
 };
 
 export const qualidadeValida = (q) => (QUALIDADES.includes(q) ? q : QUALIDADE_PADRAO);

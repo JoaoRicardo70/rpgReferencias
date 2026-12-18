@@ -968,7 +968,7 @@ export function MapaFormProvider({ children }) {
                     avisoBarreiraEm.current = agora;
                     st.adicionarAviso?.(`🧱 A barreira da Expansão ${bloqueio.exp.poder.nome} impede ${bloqueio.sentido === 'sair' ? 'a saída' : 'a entrada'}. Use o painel 🌀 Expansões no Mapa para tentar atravessar.`, 'alerta');
                 }
-                return;
+                return false; // não moveu (o teclado do 3D usa isso para não desenhar o passo)
             }
         }
         // 🎭 Atuando como um NPC: o clique move a ficha DELE (só os campos de posição), não a do Mestre.
@@ -1026,13 +1026,14 @@ export function MapaFormProvider({ children }) {
     // sem a barra "Ir para lá" (que existe para um clique sem querer não teleportar ninguém). Conta como movimento normal.
     // A própria ficha só vai para o servidor 500 ms depois do ÚLTIMO passo (debounce): andando sem parar, os outros só veriam
     // o fim. Então, andando, grava também no máximo 1 vez por segundo (só o que mudou: a posição). NPC grava direto a cada passo.
+    // Devolve false quando o passo não foi aceito (o 3D já desenha o passo na hora e precisa saber para não desenhá-lo).
     const ultimaGravacaoDoTeclado = useRef(0);
     const moverPorTeclado = useCallback((x, y, z) => {
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
         // O Mestre escolhendo a casa de uma ilusão: o teclado não mexe em ninguém.
-        if (isMestre && useStore.getState().escolhendoCasa) return;
+        if (isMestre && useStore.getState().escolhendoCasa) return false;
         setMovimentoPendente(null);
-        handleCellClick(x, y, Number.isFinite(z) ? z : 0);
+        if (handleCellClick(x, y, Number.isFinite(z) ? z : 0) === false) return false;
         if (!atorAtivo) {
             const agora = Date.now();
             if (agora - ultimaGravacaoDoTeclado.current >= 1000) {
@@ -1040,6 +1041,7 @@ export function MapaFormProvider({ children }) {
                 salvarFirebaseImediato().catch(() => {}); // se falhar, o salvamento normal (debounce) tenta de novo
             }
         }
+        return true;
     }, [handleCellClick, isMestre, atorAtivo]);
 
     // 🚪 Tirar um token de JOGADOR do Mapa (só desta cena): o Mestre tira qualquer um; cada jogador

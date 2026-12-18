@@ -3,6 +3,7 @@ import { Canvas, events as eventosPadrao } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D, RepeatWrapping } from 'three';
 import Relevo3D from './Relevo3D';
+import Grama3D from './Grama3D';
 import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
 import ControleDeCamera3D from './ControleDeCamera3D';
@@ -160,6 +161,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
     const posicoes = useRef(new Map()); // onde cada token está desenhado agora (TokenAnimado3D escreve, a câmera lê)
+    const passoPrevisto = useRef(null); // ⌨️🔮 o último passo do teclado (MovimentoPorTeclado3D escreve, o token do foco desenha na hora)
     const tokenDoFoco = focoNome ? (tokens || []).find(tk => tk.nome === focoNome) : null;
     const focoNoMapa = !!tokenDoFoco;
     const primeiraPessoa = modoCamera === CAMERA_PRIMEIRA_PESSOA;
@@ -393,6 +395,10 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
 
                 <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} escala={escala} />
                 {enfeites.length > 0 && <Relevo3D blocos={enfeites} escala={escala} />}
+                {/* 🌱 Grama de verdade onde o chão gerado é verde (a qualidade decide quanta; o Cego não vê). */}
+                {!escuro && fundoDaCena && opcoes.grama > 0 && (
+                    <Grama3D fundo={fundoDaCena} chave={chaveDoFundoDaCena} mapSize={mapSize} alturas={alturas} porCasa={opcoes.grama} />
+                )}
 
                 <Grid
                     args={[mapSize, mapSize]}
@@ -406,6 +412,17 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                     fadeDistance={mapSize * 3}
                 />
 
+                {/* ⌨️ Andar pelo teclado, relativo à câmera (só Seguir e 1ª pessoa). Antes dos tokens: no mesmo quadro o token já sai andando (previsão). */}
+                <MovimentoPorTeclado3D
+                    ativo={tecladoLigado && tabuleiroEmUso}
+                    foco={tokenDoFoco}
+                    alturas={alturas}
+                    mapSize={mapSize}
+                    escala={escala}
+                    intervalo={intervaloDoTeclado}
+                    aoMover={moverPorTeclado}
+                    previsao={passoPrevisto}
+                />
                 {tokens.map((tk) => (
                     // Altitude em metros (a mesma do 2D) convertida para casas, na proporção do relevo. O token anda/voa até ela.
                     <TokenAnimado3D
@@ -419,6 +436,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                         registro={posicoes}
                         escondido={primeiraPessoa && tk.nome === focoNome}
                         mirado={!!alvoNome && tk.nome === alvoNome}
+                        previsao={tk.nome === focoNome ? passoPrevisto : null}
                     />
                 ))}
                 {/* 💥 Onda do impacto e estilhaços do último arremesso (o Cego não vê). */}
@@ -429,16 +447,6 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 {!escuro && Array.isArray(efeitosPoder) && efeitosPoder.length > 0 && (
                     <EfeitosPoder3D efeitos={efeitosPoder} posicoes={posicoes} escondido={primeiraPessoa ? focoNome : null} qualidade={qualidade} />
                 )}
-                {/* ⌨️ Andar pelo teclado, relativo à câmera (só Seguir e 1ª pessoa). */}
-                <MovimentoPorTeclado3D
-                    ativo={tecladoLigado && tabuleiroEmUso}
-                    foco={tokenDoFoco}
-                    alturas={alturas}
-                    mapSize={mapSize}
-                    escala={escala}
-                    intervalo={intervaloDoTeclado}
-                    aoMover={moverPorTeclado}
-                />
                 {/* 🏚️ Estruturas desabando, poeira e cratera (o Cego não vê). */}
                 {!escuro && desabamentos.map(d => <Desabamento3D key={d.id} efeito={d.efeito} estruturaDe={estruturaDe} primeiraPessoa={primeiraPessoa} />)}
                 {/* Depois dos tokens: no mesmo quadro, a câmera já lê onde eles acabaram de ser desenhados. */}

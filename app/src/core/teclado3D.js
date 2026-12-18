@@ -91,3 +91,38 @@ export function proximoPasso(de, intencao, giro, { alturas = new Map(), mapSize 
     if (x === x0 && y === y0 && z === z0) return null;
     return { x, y, z };
 }
+
+// 🔮 Passos que o teclado já mandou gravar. As props podem trazê-los de volta atrasadas (o NPC do Mestre vem pelo
+// servidor): uma posição das regras que é um desses passos é só o eco do que o teclado fez, não um movimento de fora.
+// Cada passo vale por LEMBRAR_PASSO_POR segundos (folga para uma conexão lenta); quando as regras mostram um deles, os
+// mais antigos saem (os ecos chegam em ordem: os de antes não vêm mais), então voltar por fora para uma casa antiga vale.
+export const LEMBRAR_PASSOS = 24;
+export const LEMBRAR_PASSO_POR = 8;
+
+export function chaveDaPosicao(p) {
+    if (!p) return '';
+    return `${Math.round(Number(p.x) || 0)}_${Math.round(Number(p.y) || 0)}_${Math.round(Number(p.z) || 0)}`;
+}
+
+// Lista nova com `chave` lembrada agora (a mais recente no fim), sem as vencidas e no máximo `max`.
+export function lembrarPasso(lista, chave, agora, { max = LEMBRAR_PASSOS, validade = LEMBRAR_PASSO_POR } = {}) {
+    const vivos = (Array.isArray(lista) ? lista : []).filter(p => p && p.chave !== chave && agora - p.quando <= validade);
+    vivos.push({ chave, quando: agora });
+    return vivos.slice(-max);
+}
+
+// O teclado deve voltar a partir da posição das regras? Sim se ainda não tem alvo, ou se as regras mostram um lugar que
+// não é o alvo nem um eco recente de um passo dele (alguém o moveu por fora: clique na casa, arremesso, o Mestre...).
+export function deveRessincronizar(alvo, regras, enviados, agora, validade = LEMBRAR_PASSO_POR) {
+    if (!alvo) return true;
+    const kr = chaveDaPosicao(regras);
+    if (kr === chaveDaPosicao(alvo)) return false;
+    return !(Array.isArray(enviados) ? enviados : []).some(p => p && p.chave === kr && agora - p.quando <= validade);
+}
+
+// As regras mostraram o passo `chave`: os passos lembrados antes dele saem (o eco deles não vem mais). Sem ele, igual.
+export function podarAteOEco(lista, chave) {
+    const l = Array.isArray(lista) ? lista : [];
+    const i = l.findIndex(p => p && p.chave === chave);
+    return i > 0 ? l.slice(i) : l;
+}

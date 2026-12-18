@@ -238,6 +238,27 @@ export function ritmoDoEncadeamento({ emMovimento = false, desdeQueParou = Infin
     return limitar(Number(desdeOInicioAnterior), RITMO_MINIMO, RITMO_MAXIMO);
 }
 
+// ⌨️ Um passo do teclado, desenhado na hora em que a tecla manda (sem esperar a posição das regras voltar): um trecho
+// reto de `de` até `para` ([x, altura, z] em casas, centros) em velocidade constante, em exatamente `ritmo` segundos (o
+// intervalo entre os passos). Emendando no fim do anterior, a velocidade não muda de um passo para o outro, mesmo
+// voando e subindo ao mesmo tempo. Sem distância, null.
+export const RITMO_MINIMO_DO_TECLADO = 0.05;
+export function trajetoDoPassoDoTeclado(de, para, ritmo) {
+    if (!Array.isArray(de) || !Array.isArray(para) || de.length < 3 || para.length < 3) return null;
+    const a = de.map(Number); const b = para.map(Number);
+    if (![...a, ...b].every(Number.isFinite)) return null;
+    const comprimento = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (comprimento < 1e-6) return null;
+    return {
+        voando: a[1] > 0.01 || b[1] > 0.01,
+        pontos: [a, b],
+        comprimento,
+        duracao: Math.max(RITMO_MINIMO_DO_TECLADO, Number(ritmo) || 0),
+        encadeado: true,
+        teclado: true,
+    };
+}
+
 // No ar, o standee se inclina para o lado em que está indo (como quem plana). `lateral` = casas/s para a direita da câmera.
 export const INCLINACAO_MAXIMA_NO_VOO = 0.3; // radianos
 export function inclinacaoDoVoo(lateral) {

@@ -325,13 +325,20 @@ describe('MovimentoPorTeclado3D - ressincronizar com as props', () => {
         apertar('KeyW'); quadro();
         expect(aoMover).toHaveBeenLastCalledWith(10, 9, 0);
     });
-    it('parado por pouco tempo (<= 2 intervalos) ainda vale o alvo do teclado', () => {
+    it('movido por fora mesmo há pouco: a posição nova das props vale na hora (não é eco de um passo do teclado)', () => {
         const { rerender } = montar();
         apertar('KeyW'); quadro(); soltar('KeyW');
         rerender({ foco: { ...FOCO, x: 10, y: 10 } });
         quadros(3); // 0.3
         apertar('KeyW'); quadros(3); // espera o intervalo
-        expect(aoMover).toHaveBeenLastCalledWith(5, 3, 0);
+        expect(aoMover).toHaveBeenLastCalledWith(10, 9, 0);
+    });
+    it('props atrasadas mostrando um passo já mandado (eco) não puxam o teclado de volta', () => {
+        const { rerender } = montar(); // intervalo 0.25
+        apertar('KeyW'); quadros(4); // passos (5,4) e (5,3)
+        rerender({ foco: { ...FOCO, x: 5, y: 4 } }); // o servidor só agora trouxe o primeiro
+        quadros(3);
+        expect(aoMover).toHaveBeenLastCalledWith(5, 2, 0);
     });
     it('trocar foco.nome esquece o alvo (outro personagem) e anda na hora', () => {
         const { rerender } = montar();

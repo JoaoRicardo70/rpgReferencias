@@ -59,21 +59,45 @@ uniform float uJanelaAltura;
 uniform float uJanelaAndar;
 float janelaSorteio(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 `;
+// Por andar: uma faixa (laje) entre os andares; janelas com caixilho, uma divisória no meio das largas e o reflexo do céu
+// no alto do vidro; as acesas com força e tom um pouco diferentes (cortina, lâmpada). O térreo é a vitrine (vidro mais
+// alto e mais luz). Perto do chão a fachada escurece um pouco (a rua faz sombra), o que dá peso ao prédio.
 const APLICAR_JANELAS = `
 if (abs(vJanelaNormal.y) < 0.5) {
     bool lateralX = abs(vJanelaNormal.x) > 0.5;
     float u = lateralX ? vJanelaPos.z : vJanelaPos.x;
     float coluna = u * uJanelaPorCasa;
-    float andar = vJanelaPos.y / max(uJanelaAndar, 0.001);
+    float andarH = max(uJanelaAndar, 0.001);
+    float andar = vJanelaPos.y / andarH;
+    float terreo = 1.0 - step(1.0, andar);
     float fu = fract(coluna);
     float fv = fract(andar);
-    float meiaL = uJanelaLargura * 0.5;
-    float meiaA = uJanelaAltura * 0.5;
-    float naJanela = step(0.5 - meiaL, fu) * step(fu, 0.5 + meiaL) * step(0.5 - meiaA, fv) * step(fv, 0.5 + meiaA);
+    float meiaL = mix(uJanelaLargura, min(0.92, uJanelaLargura + 0.25), terreo) * 0.5;
+    float meiaA = mix(uJanelaAltura, min(0.86, uJanelaAltura + 0.25), terreo) * 0.5;
+    float centroV = mix(0.5, 0.45, terreo);
+    float naJanela = step(0.5 - meiaL, fu) * step(fu, 0.5 + meiaL) * step(centroV - meiaA, fv) * step(fv, centroV + meiaA);
+    // caixilho: uma borda fina por dentro da janela e, nas largas, uma divisória no meio
+    float bordaU = min(fu - (0.5 - meiaL), (0.5 + meiaL) - fu);
+    float bordaV = min(fv - (centroV - meiaA), (centroV + meiaA) - fv);
+    float caixilho = naJanela * (1.0 - step(0.035, min(bordaU, bordaV * 0.6)));
+    caixilho = max(caixilho, naJanela * step(0.62, meiaL * 2.0) * (1.0 - step(0.018, abs(fu - 0.5))));
+    float vidro = naJanela * (1.0 - caixilho);
     float lado = lateralX ? sign(vJanelaNormal.x) * 3.0 : sign(vJanelaNormal.z) * 7.0;
-    float acesa = step(1.0 - uJanelaAcesas, janelaSorteio(vec2(floor(coluna) + lado * 101.0, floor(andar) + lado)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, uJanelaVidro, naJanela);
-    totalEmissiveRadiance += naJanela * acesa * uJanelaLuz * uJanelaForca;
+    vec2 celula = vec2(floor(coluna) + lado * 101.0, floor(andar) + lado);
+    float sorteio = janelaSorteio(celula);
+    float acesa = step(1.0 - min(1.0, uJanelaAcesas + terreo * 0.35), sorteio);
+    float tom = janelaSorteio(celula + 17.3);
+    float alturaNaJanela = clamp((fv - (centroV - meiaA)) / max(2.0 * meiaA, 0.001), 0.0, 1.0);
+    // laje entre os andares e sombra da rua
+    float laje = (1.0 - step(0.06, fv)) * (1.0 - naJanela);
+    diffuseColor.rgb *= mix(1.0, 0.78, laje);
+    diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, andarH * 2.5, vJanelaPos.y));
+    vec3 vidroCor = mix(uJanelaVidro, uJanelaVidro * 1.9 + vec3(0.05, 0.07, 0.09), smoothstep(0.55, 1.0, alturaNaJanela) * 0.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vidroCor, vidro);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55, caixilho);
+    vec3 luz = uJanelaLuz * mix(vec3(1.0), vec3(1.08, 0.94, 0.8), step(0.7, tom)) * mix(0.55, 1.0, tom);
+    float cortina = mix(1.0, 0.65, step(0.82, tom) * step(alturaNaJanela, 0.45));
+    totalEmissiveRadiance += vidro * acesa * luz * uJanelaForca * cortina * mix(1.0, 1.25, terreo);
 }
 `;
 

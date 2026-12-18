@@ -210,6 +210,43 @@ describe('moverPorTeclado - NPC em que o Mestre atua', () => {
     });
 });
 
+describe('moverPorTeclado - valor de retorno (aceitou ou não)', () => {
+    it('true num movimento normal', () => {
+        const s = baseState(); montar(s);
+        let r; act(() => { r = probe.moverPorTeclado(5, 6, 0); });
+        expect(r).toBe(true);
+    });
+    it('true também para NPC em que o Mestre atua', () => {
+        const npc = { isNPC: true, posicao: { x: 1, y: 1, z: 0, cenaId: 'default' }, posicoes: { default: { x: 1, y: 1, z: 0, cenaId: 'default' } }, vida: { atual: 1 }, combate: {}, poderes: [], inventario: [], passivas: [], dominios: {} };
+        const s = baseState({ isMestre: true, personagens: { Toga: npc }, atorCombate: { nome: 'Toga' } }); montar(s);
+        let r; act(() => { r = probe.moverPorTeclado(5, 6, 0); });
+        expect(r).toBe(true);
+    });
+    it.each([[NaN, 1], [1, undefined], ['a', 1], [Infinity, 1], [1, NaN]])('coordenadas inválidas (%j, %j): false', (x, y) => {
+        const s = baseState(); montar(s);
+        let r; act(() => { r = probe.moverPorTeclado(x, y, 0); });
+        expect(r).toBe(false);
+        expect(s.updateFicha).not.toHaveBeenCalled();
+    });
+    it('Mestre escolhendo casa: false', () => {
+        const s = baseState({ isMestre: true, escolhendoCasa: { tipo: 'ilusao' } }); montar(s);
+        let r; act(() => { r = probe.moverPorTeclado(5, 6, 0); });
+        expect(r).toBe(false);
+        expect(s.updateFicha).not.toHaveBeenCalled();
+    });
+    it('Jogador com escolhendoCasa não é bloqueado: true', () => {
+        const s = baseState({ isMestre: false, escolhendoCasa: { tipo: 'ilusao' } }); montar(s);
+        let r; act(() => { r = probe.moverPorTeclado(5, 6, 0); });
+        expect(r).toBe(true);
+    });
+    it('recusado: não mexe na ficha nem salva', () => {
+        const s = baseState({ isMestre: true, escolhendoCasa: { tipo: 'ilusao' } }); montar(s);
+        act(() => { probe.moverPorTeclado(5, 6, 0); });
+        expect(salvarFirebaseImediato).not.toHaveBeenCalled();
+        expect(salvarFichaSilencioso).not.toHaveBeenCalled();
+    });
+});
+
 describe('MapaGrelha (visão 3D) passa o teclado ao Tabuleiro3D', () => {
     const entrar3D = () => { act(() => { probe.setModo3D(true); }); };
     it('moverPorTeclado do contexto e intervalo padrão (undefined) para a própria ficha', () => {

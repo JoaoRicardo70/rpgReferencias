@@ -31,25 +31,25 @@ export const FORMAS_RELEVO = {
     // (3 m na escala da cena), com parte delas acesa.
     predio_0: [ // escritório de vidro: janelas largas, muitas acesas em ciano
         { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#5e6678', brilho: '#00ccff', emissao: 0.04, variacao: 0.06,
-            janelas: { vidro: '#132a3a', luz: '#7fe8ff', acesas: 0.45, forca: 1.1, porCasa: 3, largura: 0.78, altura: 0.6 } },
-        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#00ffcc', emissao: 0.08 },
+            janelas: { vidro: '#132a3a', luz: '#7fe8ff', acesas: 0.45, forca: 1.1, porCasa: 2, largura: 0.86, altura: 0.66 } },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 1, cor: '#1c2a34', brilho: '#00ffcc', emissao: 0.05 },
     ],
     predio_1: [ // tijolo: janelas pequenas, luz âmbar
         { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#7a665c', brilho: '#ff8844', emissao: 0.03, variacao: 0.07,
-            janelas: { vidro: '#2a1e16', luz: '#ffc46a', acesas: 0.35, forca: 1.0, porCasa: 3, largura: 0.5, altura: 0.5 } },
-        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.85, cor: '#4a3a30', brilho: '#ff8844', emissao: 0.08 },
+            janelas: { vidro: '#2a1e16', luz: '#ffc46a', acesas: 0.35, forca: 1.0, porCasa: 2, largura: 0.56, altura: 0.48 } },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 1, cor: '#4a3a30', brilho: '#ff8844', emissao: 0.05 },
     ],
     predio_2: [ // torre escura: poucas luzes frias e letreiros magenta no alto
         { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#4a5462', brilho: '#0088ff', emissao: 0.04, variacao: 0.05,
-            janelas: { vidro: '#0e1420', luz: '#b0c8ff', acesas: 0.2, forca: 0.9, porCasa: 4, largura: 0.6, altura: 0.55 } },
+            janelas: { vidro: '#0e1420', luz: '#b0c8ff', acesas: 0.2, forca: 0.9, porCasa: 2, largura: 0.64, altura: 0.5 } },
         { geometria: 'caixa', base: 0.82, topo: 0.86, largura: 1.02, cor: '#2a0a24', brilho: '#ff00aa', emissao: 0.9 },
         { geometria: 'caixa', base: 0.91, topo: 0.94, largura: 1.02, cor: '#2a0a24', brilho: '#ff00aa', emissao: 0.9 },
-        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.8, cor: '#0a1a24', brilho: '#ff00aa', emissao: 0.1 },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 1, cor: '#161c26', brilho: '#ff00aa', emissao: 0.06 },
     ],
     predio_3: [ // concreto claro: janelas escuras, quase nenhuma acesa
         { geometria: 'caixa', base: 0, topo: 0.99, largura: 1, cor: '#8a8c92', brilho: '#ffffff', emissao: 0.02, variacao: 0.06,
-            janelas: { vidro: '#2a2e36', luz: '#fff2cc', acesas: 0.08, forca: 0.8, porCasa: 3, largura: 0.6, altura: 0.45 } },
-        { geometria: 'caixa', base: 0.99, topo: 1, largura: 0.85, cor: '#6a6c72', brilho: '#00ccff', emissao: 0.1 },
+            janelas: { vidro: '#2a2e36', luz: '#fff2cc', acesas: 0.08, forca: 0.8, porCasa: 2, largura: 0.6, altura: 0.44 } },
+        { geometria: 'caixa', base: 0.99, topo: 1, largura: 1, cor: '#6a6c72', brilho: '#00ccff', emissao: 0.05 },
     ],
     casa: [
         { geometria: 'caixa', base: 0, topo: 0.62, largura: 1, cor: '#cdbb9a', brilho: '#ffcc88', emissao: 0.03, variacao: 0.08 },
