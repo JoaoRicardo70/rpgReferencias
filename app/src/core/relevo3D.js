@@ -55,6 +55,8 @@ export const FORMAS_RELEVO = {
         { geometria: 'caixa', base: 0, topo: 0.62, largura: 1, cor: '#cdbb9a', brilho: '#ffcc88', emissao: 0.03, variacao: 0.08 },
         // telhados com as 3 cores do 2D (vermelho, azul, marrom), pela variante da casa
         { geometria: 'piramide', base: 0.62, topo: 1, largura: 1, cor: '#8a3b2c', coresPorVariante: ['#963e30', '#4e688e', '#765a3c'], variacao: 0.06 },
+        // alicerce de pedra: faixa um tiquinho para fora da parede, no pé da casa (no fim: as outras partes mantêm a ordem)
+        { geometria: 'caixa', base: 0, topo: 0.08, largura: 1.02, cor: '#6f6a62', variacao: 0.06 },
     ],
     // Árvore: copa em duas camadas (a de baixo larga e escura, a de cima menor e mais clara), como a luz bate de cima.
     arvore: [
@@ -83,13 +85,23 @@ export const FORMAS_RELEVO = {
     ],
     tronco: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.9, deitado: true, cor: TRONCO }],
     carro: [
-        // as 5 cores de carro do 2D, pela variante
+        // a lataria nas 5 cores de carro do 2D (pela variante), a cabine de vidro e as rodas (faixa escura embaixo, no fim)
         { geometria: 'caixa', base: 0, topo: 0.55, largura: 0.8, cor: '#2a2f3a', coresPorVariante: ['#bc302c', '#345caa', '#e2e2e6', '#28282e', '#e2b834'], brilho: '#ff00aa', emissao: 0.06 },
-        { geometria: 'caixa', base: 0.55, topo: 1, largura: 0.5, cor: '#1a1e26', brilho: '#00ccff', emissao: 0.2 },
+        { geometria: 'caixa', base: 0.55, topo: 1, largura: 0.52, cor: '#1a1e26', brilho: '#00ccff', emissao: 0.2 },
+        { geometria: 'caixa', base: 0, topo: 0.2, largura: 0.84, cor: '#141416' },
     ],
-    poco: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.8, cor: '#7c7a74' }],
+    // Poço: a boca de pedra, um poste e o telhadinho.
+    poco: [
+        { geometria: 'cilindro', base: 0, topo: 0.5, largura: 0.8, cor: '#7c7a74', variacao: 0.06 },
+        { geometria: 'cilindro', base: 0.48, topo: 0.8, largura: 0.08, cor: TRONCO },
+        { geometria: 'piramide', base: 0.76, topo: 1, largura: 0.9, cor: '#765a3c', variacao: 0.06 },
+    ],
     pedra: [{ geometria: 'dodecaedro', base: 0, topo: 1, largura: 0.95, cor: '#6f6c66', variacao: 0.14 }],
-    estalagmite: [{ geometria: 'cone', base: 0, topo: 1, largura: 0.7, cor: '#6b5c50', variacao: 0.12 }],
+    // Estalagmite: base larga e a ponta mais clara.
+    estalagmite: [
+        { geometria: 'cone', base: 0, topo: 0.7, largura: 0.75, cor: '#5f5146', variacao: 0.12 },
+        { geometria: 'cone', base: 0.45, topo: 1, largura: 0.4, cor: '#857464', variacao: 0.1 },
+    ],
     cristal: [{ geometria: 'octaedro', base: 0, topo: 1, largura: 0.6, cor: '#3a2a5c', brilho: '#ff00ff', emissao: 0.9 }],
     // Montanhas: colunas de rocha em prisma (como basalto), cada uma num tom.
     pico: [{ geometria: 'prisma', base: 0, topo: 1, largura: 1, cor: '#7d7264', variacao: 0.12 }],

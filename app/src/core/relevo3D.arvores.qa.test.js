@@ -53,3 +53,44 @@ describe('vegetação em camadas', () => {
         expect(topo.base).toBeGreaterThan(corpo.base);
     });
 });
+
+describe('estruturas e objetos em camadas', () => {
+    it('poco: boca, poste fino e telhado em pirâmide que chega a 1', () => {
+        const p = FORMAS_RELEVO.poco;
+        expect(p).toHaveLength(3);
+        expect(p[1].largura).toBeLessThan(0.2);
+        expect(p[1].largura).toBeLessThan(p[0].largura);
+        expect(p[2].geometria).toBe('piramide');
+        expect(p[2].topo).toBe(1);
+    });
+    it('estalagmite: dois cones que estreitam e sobem', () => {
+        const [a, b] = FORMAS_RELEVO.estalagmite;
+        expect(FORMAS_RELEVO.estalagmite).toHaveLength(2);
+        expect(a.geometria).toBe('cone');
+        expect(b.geometria).toBe('cone');
+        expect(b.largura).toBeLessThan(a.largura);
+        expect(b.topo).toBeGreaterThan(a.topo);
+        expect(b.base).toBeGreaterThan(a.base);
+    });
+    it('casa: telhado continua em casa[1] e o alicerce é a última parte', () => {
+        const c = FORMAS_RELEVO.casa;
+        expect(c[1].geometria).toBe('piramide');
+        expect(c[1].coresPorVariante).toHaveLength(3);
+        const al = c[c.length - 1];
+        expect(al.geometria).toBe('caixa');
+        expect(al.base).toBe(0);
+        expect(al.topo).toBeLessThan(0.2);
+        expect(al.largura).toBeGreaterThan(c[0].largura);
+        expect(al.coresPorVariante).toBeUndefined();
+    });
+    it('carro: lataria em casa[0] com 5 cores e rodas escuras por último', () => {
+        const c = FORMAS_RELEVO.carro;
+        expect(c[0].coresPorVariante).toHaveLength(5);
+        const rodas = c[c.length - 1];
+        expect(c.length).toBeGreaterThan(2);
+        expect(rodas.base).toBe(0);
+        expect(rodas.topo).toBeLessThanOrEqual(0.25);
+        expect(rodas.largura).toBeGreaterThan(c[0].largura);
+        expect(rodas.coresPorVariante).toBeUndefined();
+    });
+});

@@ -1,3 +1,4 @@
+import { FORMAS_RELEVO } from '../../core/relevo3D';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
@@ -24,9 +25,9 @@ describe('Relevo3D', () => {
         const { container } = montar({ blocos });
         expect(container.querySelectorAll('instancedmesh')).toHaveLength(3); // manual_duro (1) + manual_leve (1) + escombros (1)
     });
-    it('forma com 2 partes gera 2 instancedMesh', () => {
+    it('forma com várias partes gera uma instancedMesh por parte', () => {
         const { container } = montar({ blocos: [{ x: 0, y: 0, altura: 2, metros: 3, tipo: 'duro', forma: 'casa', nome: 'c' }] });
-        expect(container.querySelectorAll('instancedmesh')).toHaveLength(2);
+        expect(container.querySelectorAll('instancedmesh')).toHaveLength(FORMAS_RELEVO.casa.length);
     });
     it('ignora tipos desconhecidos', () => {
         const { container } = montar({ blocos: [{ x: 0, y: 0, altura: 1, tipo: 'zzz', forma: 'zzz' }] });
