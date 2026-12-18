@@ -23,7 +23,7 @@ export const COR_PECA_PADRAO = '#6b5a48';
 //   deitado: cilindro deitado (tronco caído); brilho/emissao: luz neon própria da peça.
 //   variacao: quanto o tom muda de uma casa para outra (0.1 = ±10%); coresPorVariante: a cor vem da variante do objeto (como no 2D).
 //   janelas: fachada com janelas por andar (vidro, luz, fração acesa, janelas por casa, tamanho dentro da célula da janela).
-const TRONCO = '#5a3e2b';
+const TRONCO = '#6e4c34'; // marrom mais claro: com a luz de cima, o tronco não vira um risco preto
 export const MODELOS_PREDIO = 4; // as mesmas 4 variantes que o 2D desenha
 export const FORMAS_RELEVO = {
     // Prédios: os 4 modelos do 2D (mesmas cores), cada um com sua fachada. Nada passa do topo (sem antena nem recuo):
@@ -56,19 +56,31 @@ export const FORMAS_RELEVO = {
         // telhados com as 3 cores do 2D (vermelho, azul, marrom), pela variante da casa
         { geometria: 'piramide', base: 0.62, topo: 1, largura: 1, cor: '#8a3b2c', coresPorVariante: ['#963e30', '#4e688e', '#765a3c'], variacao: 0.06 },
     ],
+    // Árvore: copa em duas camadas (a de baixo larga e escura, a de cima menor e mais clara), como a luz bate de cima.
     arvore: [
-        { geometria: 'cilindro', base: 0, topo: 0.4, largura: 0.18, cor: TRONCO, variacao: 0.1 },
-        { geometria: 'icosaedro', base: 0.3, topo: 1, largura: 0.95, cor: '#2f6b35', brilho: '#00ff88', emissao: 0.03, variacao: 0.16 },
+        { geometria: 'cilindro', base: 0, topo: 0.34, largura: 0.16, cor: TRONCO, variacao: 0.1 },
+        { geometria: 'icosaedro', base: 0.2, topo: 0.8, largura: 1, cor: '#2a6331', brilho: '#00ff88', emissao: 0.03, variacao: 0.16 },
+        { geometria: 'icosaedro', base: 0.55, topo: 1, largura: 0.72, cor: '#3f8a44', brilho: '#00ff88', emissao: 0.03, variacao: 0.14 },
     ],
+    // Pinheiro: três andares de cone, cada um mais estreito e mais claro.
     pinheiro: [
-        { geometria: 'cilindro', base: 0, topo: 0.22, largura: 0.16, cor: TRONCO },
-        { geometria: 'cone', base: 0.15, topo: 1, largura: 0.85, cor: '#1f4d2b', brilho: '#00ff88', emissao: 0.03, variacao: 0.14 },
+        { geometria: 'cilindro', base: 0, topo: 0.2, largura: 0.14, cor: TRONCO },
+        { geometria: 'cone', base: 0.12, topo: 0.58, largura: 0.95, cor: '#1c4727', brilho: '#00ff88', emissao: 0.03, variacao: 0.14 },
+        { geometria: 'cone', base: 0.38, topo: 0.8, largura: 0.72, cor: '#235633', brilho: '#00ff88', emissao: 0.03, variacao: 0.12 },
+        { geometria: 'cone', base: 0.6, topo: 1, largura: 0.48, cor: '#2c693c', brilho: '#00ff88', emissao: 0.03, variacao: 0.1 },
     ],
+    // Pinheiro com neve: verde-escuro embaixo, salpicado no meio e a ponta branca.
     pinheiro_neve: [
-        { geometria: 'cilindro', base: 0, topo: 0.22, largura: 0.16, cor: TRONCO },
-        { geometria: 'cone', base: 0.15, topo: 1, largura: 0.85, cor: '#c9d6dc', brilho: '#00ccff', emissao: 0.04, variacao: 0.06 },
+        { geometria: 'cilindro', base: 0, topo: 0.2, largura: 0.14, cor: TRONCO },
+        { geometria: 'cone', base: 0.12, topo: 0.58, largura: 0.95, cor: '#2a4a3a', brilho: '#00ccff', emissao: 0.03, variacao: 0.1 },
+        { geometria: 'cone', base: 0.38, topo: 0.8, largura: 0.72, cor: '#9fb4bc', brilho: '#00ccff', emissao: 0.04, variacao: 0.06 },
+        { geometria: 'cone', base: 0.6, topo: 1, largura: 0.48, cor: '#eef4f8', brilho: '#ffffff', emissao: 0.05, variacao: 0.03 },
     ],
-    cacto: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.32, cor: '#3d7a3a', brilho: '#00ff88', emissao: 0.03, variacao: 0.12 }],
+    // Cacto: corpo e topo arredondado.
+    cacto: [
+        { geometria: 'cilindro', base: 0, topo: 0.9, largura: 0.32, cor: '#3d7a3a', brilho: '#00ff88', emissao: 0.03, variacao: 0.12 },
+        { geometria: 'esfera', base: 0.8, topo: 1, largura: 0.32, cor: '#468a42', brilho: '#00ff88', emissao: 0.03, variacao: 0.12 },
+    ],
     tronco: [{ geometria: 'cilindro', base: 0, topo: 1, largura: 0.9, deitado: true, cor: TRONCO }],
     carro: [
         // as 5 cores de carro do 2D, pela variante

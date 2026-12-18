@@ -4374,6 +4374,8 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .mapa-3d-entrar:hover { background: rgba(0, 255, 204, 0.15); }
 /* Abaixo da gaveta de painéis (9960), do Livro de Combate (9980), da Sexta-Feira e das janelas: eles continuam por cima. */
 .mapa-3d-tela-cheia { position: fixed; inset: 0; z-index: 9950; background: #000; }
+/* Na tela cheia a barra de ações ocupa o pé da tela: a dica da câmera (WASD, 1ª pessoa) sobe para o topo, no meio. */
+.mapa-3d-tela-cheia .camera3d-dica { top: 14px; bottom: auto; }
 .mapa-3d-tabuleiro { position: absolute; inset: 0; }
 /* A barra fica abaixo dos botões de câmera do Tabuleiro3D (.camera3d-barra, no canto de cima). */
 .mapa-3d-barra { position: absolute; top: 52px; left: 8px; max-width: calc(100vw - 16px); z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 10px; border: 1px solid rgba(0, 136, 255, 0.6); border-radius: 10px; background: rgba(0, 8, 20, 0.72); backdrop-filter: blur(4px); color: #ddd; font-size: 0.9em; }
