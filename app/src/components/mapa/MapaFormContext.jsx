@@ -31,6 +31,7 @@ import { golpeEquipado } from '../../core/classesMecanicas';
 import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { normalizarFundo, tamanhoDaCena, tamanhoValido, TAMANHO_CENARIO } from '../../core/cenariosGerados';
+import { camposDoClima } from '../../core/clima3D';
 import { camposPosicaoNaCena } from '../../core/gavetaNpc';
 import { aplicarVisaoEnganada } from '../../core/ilusoes';
 import useCegueira from '../shared/useCegueira';
@@ -600,6 +601,21 @@ export function MapaFormProvider({ children }) {
             if (!fundo) return false;
             novoCenario.lista[cenaId].fundo = fundo;
         }
+        salvarCenarioCompleto(novoCenario);
+        return true;
+    }, [isMestre, cenario]);
+
+    // 🌦️ Hora do dia e clima de uma cena (só o 3D muda: céu, luz, chuva/neve). Dia e limpo não são gravados.
+    const definirClimaDaCena = useCallback((cenaId, hora, clima) => {
+        if (!isMestre) return false;
+        const cena = cenario && cenario.lista ? cenario.lista[cenaId] : null;
+        if (!cena) return false;
+        const campos = camposDoClima(hora, clima);
+        const novoCenario = JSON.parse(JSON.stringify(cenario));
+        ['hora', 'clima'].forEach(k => {
+            if (campos[k]) novoCenario.lista[cenaId][k] = campos[k];
+            else delete novoCenario.lista[cenaId][k];
+        });
         salvarCenarioCompleto(novoCenario);
         return true;
     }, [isMestre, cenario]);
@@ -1836,7 +1852,7 @@ export function MapaFormProvider({ children }) {
         cenaAtivaIdGlobal, cenaRenderId, cenaAtual, isModoRP, mestreVendoRP, setMestreVendoRP,
         tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         toggleModoRP, togglePresencaTaverna, changeVantagem, changeDesvantagem,
-        handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
+        handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, definirClimaDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, handleCellClick,
         alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido, arremessarPersonagem,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
@@ -1853,7 +1869,7 @@ export function MapaFormProvider({ children }) {
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
         jogadorDaVez, infoDaVez, fmt, toggleModoRP, togglePresencaTaverna, changeVantagem,
-        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido, arremessarPersonagem,
+        changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, definirClimaDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido, arremessarPersonagem,
         getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno,
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,

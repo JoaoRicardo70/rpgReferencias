@@ -3,6 +3,7 @@ import useStore from '../../stores/useStore';
 import { useMapaForm } from './MapaFormContext';
 import { TAMANHOS_MAPA, TAMANHO_CENARIO } from '../../core/cenariosGerados';
 import { destacarZona } from '../../core/zonas3D';
+import { HORAS, CLIMAS, climaDaCena, textoDoClima } from '../../core/clima3D';
 import { calcularDisputaPoder, getPoderDeEntidade, formatarPoderDisputa } from '../../core/disputaPoder';
 import { getPontosVidaTotal } from '../../core/danoProporcional';
 import { calcularDanoRapido } from '../../core/danoRapido';
@@ -105,8 +106,10 @@ export function MapaMestreGerenciadorCenas() {
     const ctx = useMapaForm();
     // 🏞️ Cena cujo cenário pronto está sendo trocado (a janela abre logo abaixo da lista).
     const [trocandoCenaId, setTrocandoCenaId] = useState(null);
+    // 🌦️ Cena cuja hora/clima está aberta para trocar.
+    const [climaCenaId, setClimaCenaId] = useState(null);
     if (!ctx) return FALLBACK;
-    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaTamanho, setNovaCenaTamanho, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena } = ctx;
+    const { isMestre, souCriador, isModoRP, mestreVendoRP, cenario, cenaAtivaIdGlobal, cenaRenderId, setCenaVisualizadaId, ativarCena, deletarCena, definirAcessoCena, jogadores, novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaTamanho, setNovaCenaTamanho, novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador, uploadingMap, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, definirClimaDaCena } = ctx;
     if (!isMestre || (isModoRP && !mestreVendoRP)) return null;
     // 🔥 Cena marcada "apenasCriador" só existe pro Mestre Supremo enquanto não for publicada pra
     // mesa toda — Co-Mestres nem sabem que ela existe até o Criador dar "Publicar para Todos"
@@ -130,11 +133,34 @@ export function MapaMestreGerenciadorCenas() {
                             {!isVisualizada && <button className="btn-neon btn-blue btn-small" onClick={() => setCenaVisualizadaId(id)} style={{ padding: '2px 8px', fontSize: '0.8em', margin: '0 0 0 5px' }}>Ver Cena Oculta</button>}
                             {!isAtivaGlobal && <button className="btn-neon btn-green btn-small" onClick={() => ativarCena(id)} style={{ padding: '2px 8px', fontSize: '0.8em', margin: '0 0 0 5px' }}>Publicar para Todos</button>}
                             {definirFundoDaCena && <button className="btn-neon btn-small" onClick={() => setTrocandoCenaId(trocandoCenaId === id ? null : id)} title="Trocar o cenário pronto desta cena (ou voltar à imagem)" aria-pressed={trocandoCenaId === id} style={{ padding: '2px 8px', fontSize: '0.8em', margin: '0 0 0 5px' }}>🏞️</button>}
+                            {definirClimaDaCena && <button type="button" className={`btn-neon btn-small cena-clima-botao${climaCenaId === id ? ' ativo' : ''}`} onClick={() => setClimaCenaId(climaCenaId === id ? null : id)} title={`Hora e clima no 3D: ${textoDoClima(cena)}`} aria-pressed={climaCenaId === id}>🌦️</button>}
                             <button className="btn-neon btn-red btn-small" onClick={() => deletarCena(id)} style={{ padding: '2px 8px', fontSize: '0.8em', margin: 0 }}>X</button>
                         </div>
                     );
                 })}
             </div>
+            {/* 🌦️ Hora do dia e clima da cena: valem para todos, só no 3D (céu, luz, chuva, neve, relâmpagos, estrelas). */}
+            {climaCenaId && definirClimaDaCena && cenario?.lista?.[climaCenaId] && (() => {
+                const atual = climaDaCena(cenario.lista[climaCenaId]);
+                return (
+                    <div className="cena-clima-painel" role="group" aria-label="Hora e clima da cena no 3D">
+                        <strong>🌦️ {nomeDaCenaNaRegiao(cenario.lista[climaCenaId])}: hora e clima (só no 3D)</strong>
+                        <label>
+                            <span>Hora:</span>
+                            <select className="input-neon" value={atual.hora} onChange={e => definirClimaDaCena(climaCenaId, e.target.value, atual.clima)}>
+                                {HORAS.map(h => <option key={h.id} value={h.id}>{h.rotulo}</option>)}
+                            </select>
+                        </label>
+                        <label>
+                            <span>Clima:</span>
+                            <select className="input-neon" value={atual.clima} onChange={e => definirClimaDaCena(climaCenaId, atual.hora, e.target.value)}>
+                                {CLIMAS.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+                            </select>
+                        </label>
+                        <button type="button" className="btn-neon btn-small" onClick={() => setClimaCenaId(null)}>Fechar</button>
+                    </div>
+                );
+            })()}
             {trocandoCenaId && definirFundoDaCena && cenario?.lista?.[trocandoCenaId] && (
                 <CenarioPronto
                     key={trocandoCenaId}

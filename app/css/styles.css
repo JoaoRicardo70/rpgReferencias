@@ -4695,3 +4695,9 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .zona3d-etiqueta-caixa { pointer-events: none; }
 .zona3d-etiqueta { white-space: nowrap; padding: 3px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #f4f8ff; background: rgba(6, 8, 15, 0.82); border: 1px solid; }
 .zona3d-etiqueta.destaque { font-size: 13px; box-shadow: 0 0 12px rgba(255, 255, 255, 0.35); }
+
+/* 🌦️ Hora e clima da cena (Gerenciador de Cenas; vale só no 3D) */
+.cena-clima-botao { padding: 2px 8px; font-size: 0.8em; margin: 0 0 0 5px; }
+.cena-clima-painel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; border-radius: 5px; background: #0a0f1a; border: 1px solid rgba(0, 200, 255, 0.5); color: #cfe8ff; }
+.cena-clima-painel label { display: flex; align-items: center; gap: 5px; font-size: 0.85em; color: #aac; }
+.cena-clima-painel select { padding: 4px; margin: 0; }

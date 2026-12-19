@@ -6,6 +6,8 @@ import Relevo3D from './Relevo3D';
 import Grama3D from './Grama3D';
 import Regua3D from './Regua3D';
 import Zonas3D from './Zonas3D';
+import Clima3D from './Clima3D';
+import { ambienteComClima, climaDaCena } from '../../core/clima3D';
 import { zonasParaO3D } from '../../core/zonas3D';
 import { medirRegua, teclaDaRegua } from '../../core/regua3D';
 import TokenAnimado3D from './TokenAnimado3D';
@@ -133,7 +135,7 @@ function LuzDoSol({ mapSize, ambiente, sombras = true, mapaDeSombra = 2048 }) {
             <primitive object={alvo} />
             <directionalLight
                 key={mapaDeSombra}
-                position={[centro + mapSize * 0.6, mapSize * 1.4, centro + mapSize * 0.35]}
+                position={[centro + mapSize * (ambiente.direcaoSol?.[0] ?? 0.6), mapSize * (ambiente.direcaoSol?.[1] ?? 1.4), centro + mapSize * (ambiente.direcaoSol?.[2] ?? 0.35)]}
                 target={alvo}
                 color={ambiente.sol}
                 intensity={ambiente.forcaSol}
@@ -269,7 +271,6 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
 
     const escala = metrosPorCasa(cena);
     const centro = mapSize / 2;
-    const ambiente = ambienteDaCena(cena, escuro);
     // ⚙️ Qualidade gráfica deste computador (core/qualidade3D.js): o botão da barra da câmera troca e guarda.
     const [qualidade, setQualidade] = useState(() => lerQualidadeSalva());
     const opcoes = useMemo(() => opcoesDaQualidade(qualidade), [qualidade]);
@@ -284,6 +285,13 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     // 🌲 O bioma continua em volta do tabuleiro com objetos 3D de verdade (só visual, sem clique; o Cego não vê).
     const fundoDaCena = fundoGeradoDaCena(cena);
     const chaveDoFundoDaCena = fundoDaCena ? chaveDoFundo(fundoDaCena) : '';
+    // 🌦️ A hora do dia e o clima da cena (o Mestre escolhe) por cima do céu do bioma; o Cego continua no escuro.
+    // ambienteDaCena só lê o bioma, que está na chave do fundo (chaveDoFundo): por isso a chave basta nas dependências.
+    const horaDaCena = cena?.hora; const climaDaCenaAtual = cena?.clima;
+    const ambiente = useMemo(() => {
+        const base = ambienteDaCena(cena, escuro);
+        return escuro ? ambienteComClima(base, {}) : ambienteComClima(base, climaDaCena({ hora: horaDaCena, clima: climaDaCenaAtual }));
+    }, [chaveDoFundoDaCena, escuro, horaDaCena, climaDaCenaAtual]); // eslint-disable-line react-hooks/exhaustive-deps
     // 🟫 Chão próprio do 3D (cenário gerado): o desenho do 2D sem os objetos que já são 3D. Feito logo depois de abrir;
     // até lá vale a imagem do 2D. Imagem enviada pelo Mestre: é o cenário dele, fica como está.
     const [texturaDoChao, setTexturaDoChao] = useState(null);
@@ -463,7 +471,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             <Canvas key={chaveDaCena(qualidade)} className="tabuleiro3d-cena" events={eventosComMira} shadows={opcoes.sombras} dpr={opcoes.dpr} gl={{ antialias: opcoes.antisserrilhado }} camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
                 {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
                 <color attach="background" args={[ambiente.horizonte]} />
-                <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3, mapSize * 3.2]} />
+                <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3 * ambiente.nevoa.perto, mapSize * 3.2 * ambiente.nevoa.longe]} />
                 {!escuro && <CeuGradiente topo={ambiente.ceuTopo} horizonte={ambiente.horizonte} centro={[centro, 0, centro]} raio={Math.max(450, mapSize * 18)} />}
                 <LuzDoSol mapSize={mapSize} ambiente={ambiente} sombras={opcoes.sombras} mapaDeSombra={opcoes.mapaDeSombra} />
                 <OrbitControls
@@ -546,6 +554,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 )}
                 {/* 🏚️ Estruturas desabando, poeira e cratera (o Cego não vê). */}
                 {!escuro && desabamentos.map(d => <Desabamento3D key={d.id} efeito={d.efeito} estruturaDe={estruturaDe} primeiraPessoa={primeiraPessoa} />)}
+                {/* 🌦️ Chuva, neve, relâmpagos e estrelas (o Cego não vê). */}
+                {!escuro && <Clima3D ambiente={ambiente} mapSize={mapSize} fator={opcoes.clima ?? 1} />}
                 {/* 🌪️ Zonas de Efeito (volume, cor, nome e turnos). */}
                 {zonas3D.length > 0 && <Zonas3D zonas={zonas3D} />}
                 {/* 📏 A régua (só visual). */}
