@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo } from 'react';
 import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
 import Tabuleiro3D from './Tabuleiro3D';
+import { getAlcanceMaximo } from '../../core/alcance';
 import { useEfeitosDePoder3D } from './EfeitosPoder3D';
 import { useMirarNoMapa, useNomeDoAlvoMirado } from './MiraNoMapa3D';
 import { estadosDoStandee } from '../../core/estadosNoStandee';
@@ -200,7 +201,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         // 🖥️ HUD 3D (etapa a): o Palco decide se o tabuleiro fica na página ou em tela cheia; os avisos vão junto.
         return (
             <MapaPalco3D avisos={<>{avisoEscolha}{avisoCego}{barraConfirmacao}</>}>
-                <Tabuleiro3D mapSize={ladoMapa} tokens={tokensComEstados} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} alvoNome={nomeDoAlvo3D} inspecionarToken={(nome) => { if (naoDistingue && nome !== meuNome) { mirarVulto(nome); return; } inspecionar('jogador', nome); if (!(isMestre && escolhendoCasa)) mirarNoMapa(nome); }} />
+                <Tabuleiro3D mapSize={ladoMapa} tokens={tokensComEstados} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} alvoNome={nomeDoAlvo3D} alcanceRegua={nomeMovimento ? null : getAlcanceMaximo(ctx.minhaFicha, { padrao: null })} inspecionarToken={(nome) => { if (naoDistingue && nome !== meuNome) { mirarVulto(nome); return; } inspecionar('jogador', nome); if (!(isMestre && escolhendoCasa)) mirarNoMapa(nome); }} />
             </MapaPalco3D>
         );
     }

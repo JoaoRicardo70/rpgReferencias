@@ -4,6 +4,8 @@ import { OrbitControls, Grid } from '@react-three/drei';
 import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Object3D, RepeatWrapping } from 'three';
 import Relevo3D from './Relevo3D';
 import Grama3D from './Grama3D';
+import Regua3D from './Regua3D';
+import { medirRegua, teclaDaRegua } from '../../core/regua3D';
 import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
 import ControleDeCamera3D from './ControleDeCamera3D';
@@ -156,7 +158,7 @@ function LuzDoSol({ mapSize, ambiente, sombras = true, mapaDeSombra = 2048 }) {
 // teclado (WASD/Espaço/Shift nos modos Seguir e 1ª pessoa); `intervaloDoTeclado`: segundos entre passos segurando a tecla.
 // ✨ `efeitosPoder`: os golpes do feed que estão sendo animados agora (useEfeitosDePoder3D, em EfeitosPoder3D.jsx).
 // 🎯 `alvoNome`: o personagem mirado (anel vermelho no pé dele).
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null, alvoNome = null }) {
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null, alvoNome = null, alcanceRegua = null }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
@@ -178,6 +180,55 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         return () => document.removeEventListener('pointerdown', tocar, true);
     }, []);
     const tecladoLigado = !!moverPorTeclado && focoNoMapa && modoCamera !== CAMERA_LIVRE;
+
+    // 📏 Régua: mede do meu personagem (ou, sem ele no mapa, do 1º clique) até onde o mouse aponta; clicar fixa o fim
+    // (clicar de novo solta). Ligada, os cliques no tabuleiro medem em vez de mover. Botão, tecla R; Esc desliga.
+    const [reguaLigada, setReguaLigada] = useState(false);
+    const [reguaInicio, setReguaInicio] = useState(null);
+    const [reguaFim, setReguaFim] = useState(null);
+    const [reguaFixa, setReguaFixa] = useState(false);
+    const reguaNaCasa = useRef(''); // a última casa apontada (só troca o fim quando a casa muda)
+    const alternarRegua = useCallback(() => {
+        setReguaLigada(l => !l);
+        setReguaInicio(null); setReguaFim(null); setReguaFixa(false);
+        reguaNaCasa.current = '';
+    }, []);
+    useEffect(() => {
+        if (!tabuleiroEmUso && !reguaLigada) return undefined;
+        const aoApertar = (e) => {
+            if (e.defaultPrevented) return;
+            // R liga sempre que o tabuleiro está em uso; ligada, R e Esc desligam (menos escrevendo num campo).
+            if (teclaDaRegua(e) && (tabuleiroEmUso || reguaLigada)) { e.preventDefault(); alternarRegua(); return; }
+            if (e.code !== 'Escape' || !reguaLigada || e.repeat) return;
+            const tag = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+            // Na 1ª pessoa, o Esc é de sair dela (ou de soltar o mouse): a régua continua ligada.
+            if (primeiraPessoa || document.pointerLockElement) return;
+            alternarRegua();
+        };
+        window.addEventListener('keydown', aoApertar);
+        return () => window.removeEventListener('keydown', aoApertar);
+    }, [tabuleiroEmUso, reguaLigada, alternarRegua, primeiraPessoa]);
+    const origemDaRegua = tokenDoFoco
+        ? { x: tokenDoFoco.x, y: tokenDoFoco.y, z: tokenDoFoco.z, nome: tokenDoFoco.nome }
+        : reguaInicio;
+    const medidaDaRegua = reguaLigada && origemDaRegua && reguaFim
+        ? medirRegua(origemDaRegua, reguaFim, metrosPorCasa(cena), tokenDoFoco ? alcanceRegua : null)
+        : null;
+    // O ponto de uma casa: um personagem nela (que não seja eu) conta com a altura dele e o nome.
+    const pontoNaCasa = useCallback((x, y) => {
+        const tk = (tokens || []).find(t => t.x === x && t.y === y && t.nome !== focoNome);
+        return tk ? { x, y, z: Number(tk.z) || 0, nome: tk.nome } : { x, y, z: 0, nome: null };
+    }, [tokens, focoNome]);
+    const medirAte = useCallback((ponto) => {
+        reguaNaCasa.current = ponto ? `${ponto.x}_${ponto.y}` : ''; // o mouse voltando para outra casa troca o fim de novo
+        if (!tokenDoFoco && (!reguaInicio || reguaFixa)) { // sem personagem: o clique começa (ou recomeça) a medida
+            setReguaInicio(ponto); setReguaFim(null); setReguaFixa(false);
+            return;
+        }
+        if (reguaFixa) { setReguaFixa(false); setReguaFim(ponto); return; }
+        setReguaFim(ponto); setReguaFixa(true);
+    }, [tokenDoFoco, reguaInicio, reguaFixa]);
     const { travado: mouseTravado, recusada: travaRecusada } = useMouseTravado(primeiraPessoa);
 
     useEffect(() => {
@@ -298,8 +349,28 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         e.stopPropagation();
         if (foiArraste(e?.delta)) return; // arrastou para girar a câmera: não foi um clique na casa
         const casa = casaDoPonto(e.point.x, e.point.z, mapSize);
-        if (casa) moverJogador(casa.x, casa.y);
-    }, [mapSize, moverJogador]);
+        if (!casa) return;
+        if (reguaLigada) medirAte(pontoNaCasa(casa.x, casa.y));
+        else moverJogador(casa.x, casa.y);
+    }, [mapSize, moverJogador, reguaLigada, medirAte, pontoNaCasa]);
+    const clicarNaEstrutura = useCallback((x, y) => {
+        if (reguaLigada) medirAte(pontoNaCasa(x, y));
+        else moverJogador(x, y);
+    }, [reguaLigada, medirAte, pontoNaCasa, moverJogador]);
+    const clicarNoToken = useCallback((nome) => {
+        if (!reguaLigada) { if (inspecionarToken) inspecionarToken(nome); return; }
+        const tk = (tokens || []).find(t => t.nome === nome);
+        if (tk && nome !== focoNome) medirAte({ x: tk.x, y: tk.y, z: Number(tk.z) || 0, nome });
+    }, [reguaLigada, inspecionarToken, tokens, focoNome, medirAte]);
+    // Passando o mouse (ou a mira) pelo chão com a régua ligada e solta: o fim acompanha a casa apontada.
+    const handleChaoPasso = useCallback((e) => {
+        if (!reguaLigada || reguaFixa) return;
+        const casa = casaDoPonto(e.point.x, e.point.z, mapSize);
+        const chave = casa ? `${casa.x}_${casa.y}` : '';
+        if (chave === reguaNaCasa.current) return;
+        reguaNaCasa.current = chave;
+        if (casa) setReguaFim(pontoNaCasa(casa.x, casa.y));
+    }, [reguaLigada, reguaFixa, mapSize, pontoNaCasa]);
 
     // A câmera pode girar e arrastar, mas o ponto para onde olha não sai de cima do tabuleiro.
     const prenderCamera = useCallback((e) => {
@@ -352,8 +423,24 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 >
                     {opcoes.rotulo}
                 </button>
+                <button
+                    type="button"
+                    className={`btn-neon camera3d-botao camera3d-regua${reguaLigada ? ' ativo' : ''}`}
+                    aria-pressed={reguaLigada}
+                    title="Régua (R): mede até onde o mouse aponta, com a mesma conta do alcance. Clique fixa; Esc desliga."
+                    onClick={(e) => { alternarRegua(); setTabuleiroEmUso(true); if (e.detail > 0) e.currentTarget.blur(); }}
+                >
+                    📏 Régua
+                </button>
             </div>
-            {(primeiraPessoa || tecladoLigado) && (
+            {reguaLigada && (
+                <div className="camera3d-dica regua3d-dica">
+                    {tokenDoFoco || reguaInicio
+                        ? `📏 ${reguaFixa ? (tokenDoFoco ? 'medida fixa · clique de novo para soltar' : 'medida fixa · clique para começar outra') : 'aponte para medir · clique fixa'} · ${primeiraPessoa ? 'R desliga' : 'R ou Esc desliga'}`
+                        : `📏 clique onde a medida começa · ${primeiraPessoa ? 'R desliga' : 'R ou Esc desliga'}`}
+                </div>
+            )}
+            {!reguaLigada && (primeiraPessoa || tecladoLigado) && (
                 <div className="camera3d-dica">
                     {tecladoLigado && !tabuleiroEmUso
                         ? 'Clique no tabuleiro para andar com WASD'
@@ -383,7 +470,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 <Paisagem cena={cena} mapSize={mapSize} mapTexture={mapTexture} ambiente={ambiente} escuro={escuro} anisotropia={opcoes.anisotropia} />
 
                 {/* O tabuleiro: a imagem da cena cobre exatamente as casas. */}
-                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} receiveShadow onClick={handleChaoClick}>
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[centro, 0, centro]} receiveShadow onClick={handleChaoClick} onPointerMove={handleChaoPasso}>
                     <planeGeometry args={[mapSize, mapSize]} />
                     {/* key: trocar a imagem do chão (2D → chão próprio do 3D) compila um material novo já com ela. */}
                     {chao ? (
@@ -393,7 +480,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                     )}
                 </mesh>
 
-                <Relevo3D blocos={relevo} aoClicarCasa={moverJogador} escala={escala} />
+                <Relevo3D blocos={relevo} aoClicarCasa={clicarNaEstrutura} escala={escala} />
                 {enfeites.length > 0 && <Relevo3D blocos={enfeites} escala={escala} />}
                 {/* 🌱 Grama de verdade onde o chão gerado é verde (a qualidade decide quanta; o Cego não vê). */}
                 {!escuro && fundoDaCena && opcoes.grama > 0 && (
@@ -431,7 +518,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                         altitude={metrosEmCasas(tk.z, escala)}
                         alturas={alturas}
                         mapSize={mapSize}
-                        aoClicar={inspecionarToken}
+                        aoClicar={clicarNoToken}
                         arremesso={arremessoDoToken(arremesso, tk.nome, tk.x, tk.y)}
                         registro={posicoes}
                         escondido={primeiraPessoa && tk.nome === focoNome}
@@ -449,6 +536,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 )}
                 {/* 🏚️ Estruturas desabando, poeira e cratera (o Cego não vê). */}
                 {!escuro && desabamentos.map(d => <Desabamento3D key={d.id} efeito={d.efeito} estruturaDe={estruturaDe} primeiraPessoa={primeiraPessoa} />)}
+                {/* 📏 A régua (só visual). */}
+                {medidaDaRegua && <Regua3D origem={origemDaRegua} destino={reguaFim} medida={medidaDaRegua} escala={escala} fixa={reguaFixa} />}
                 {/* Depois dos tokens: no mesmo quadro, a câmera já lê onde eles acabaram de ser desenhados. */}
                 <ControleDeCamera3D modo={modoCamera} focoNome={focoNome} posicoes={posicoes} aoSairDaPrimeiraPessoa={sairDaPrimeiraPessoa} alturas={alturas} />
             </Canvas>
