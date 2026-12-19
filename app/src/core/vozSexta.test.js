@@ -173,7 +173,7 @@ describe('mensagemErroMicrofone', () => {
     it('no-speech, audio-capture, network, language-not-supported têm mensagens próprias', () => {
         expect(mensagemErroMicrofone('no-speech')).toMatch(/Não ouvi nada/);
         expect(mensagemErroMicrofone('audio-capture')).toMatch(/Nenhum microfone/);
-        expect(mensagemErroMicrofone('network')).toMatch(/internet/);
+        expect(mensagemErroMicrofone('network')).toMatch(/Gemini/);
         expect(mensagemErroMicrofone('language-not-supported')).toMatch(/português/);
     });
     it('desconhecido / vazio / undefined usam mensagem padrão', () => {

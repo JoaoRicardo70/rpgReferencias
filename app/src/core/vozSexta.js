@@ -58,7 +58,7 @@ export function mensagemErroMicrofone(erro) {
             return 'O navegador bloqueou o microfone. Permita o acesso ao microfone para este site e tente de novo.';
         case 'no-speech': return 'Não ouvi nada. Clique no 🎤 e fale logo em seguida.';
         case 'audio-capture': return 'Nenhum microfone encontrado.';
-        case 'network': return 'O reconhecimento de voz não respondeu. Confira a internet; no app desktop ele não funciona, use o site no Chrome ou no Edge.';
+        case 'network': return 'O reconhecimento de voz do navegador não respondeu. Com a chave do Gemini cadastrada pelo Mestre, a Sexta-Feira passa a ouvir pelo Gemini (inclusive no app desktop).';
         case 'language-not-supported': return 'Este navegador não reconhece fala em português.';
         default: return 'Não foi possível usar o microfone agora.';
     }

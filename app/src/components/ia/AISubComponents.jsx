@@ -9,6 +9,8 @@ import { ModalSexta } from './DialogosSexta';
 import { resumoFichaDetalhado } from '../../core/sextaFeiraFerramentas';
 import { markdownParaTextoFalado } from '../../core/markdownSexta';
 import { configurarFalaSexta, juntarTextoFalado, mensagemErroMicrofone } from '../../core/vozSexta';
+import { modoDoDitado, ehAppDesktop, ditadoGeminiLembrado, lembrarDitadoGemini } from '../../core/ditadoVoz';
+import { podeGravarFala, gravarAteCalar, transcreverFala } from '../../services/ditadoGemini';
 import { fracaoVolumeSexta } from '../../core/configuracoes';
 import MarkdownSexta from './MarkdownSexta';
 import { ROTULO_TIPO } from '../../core/sextaFeiraCriacao';
@@ -389,27 +391,111 @@ function CampoMensagem() {
     );
 }
 
-// 🎤 Pergunta por voz (reconhecimento de voz do navegador; só existe no Chrome/Edge pelo site).
-// Clique para falar; ao terminar a frase (ou clicar de novo) o texto é enviado e a resposta é
-// lida em voz alta. Com um arquivo anexado, o texto só vai para o campo (o envio fica com você).
+// 🎤 Pergunta por voz. Dois jeitos de ouvir (core/ditadoVoz.js):
+//   - 'navegador': o reconhecimento de voz do Chrome/Edge (mostra o texto enquanto você fala);
+//   - 'gemini': no app desktop (onde o do navegador não existe de verdade) ou se ele falhou com "network":
+//     a Sexta grava até você parar de falar e o Gemini transcreve com a chave da mesa.
+// Clique para falar; ao terminar a frase (ou clicar de novo) o texto é enviado e a resposta é lida em voz alta.
+// Com um arquivo anexado, o texto só vai para o campo (o envio fica com você).
 function BotaoMicrofone() {
     const ctx = useAIForm();
     const [ouvindo, setOuvindo] = useState(false);
+    const [transcrevendo, setTranscrevendo] = useState(false);
     const [parcial, setParcial] = useState('');
+    const [falhouNavegador, setFalhouNavegador] = useState(ditadoGeminiLembrado);
     const reconhecedorRef = useRef(null);
+    const gravacaoRef = useRef(null);
+    const montadoRef = useRef(true);
+    const abortarRef = useRef(null);
     const ctxRef = useRef(ctx);
     ctxRef.current = ctx;
-    useEffect(() => () => {
-        const rec = reconhecedorRef.current;
-        if (!rec) return;
-        rec.onresult = null; rec.onerror = null; rec.onend = null;
-        try { rec.abort(); } catch (e) { /* já parado */ }
+    useEffect(() => {
+        // StrictMode monta, desmonta e monta de novo: volta a marcar como montado.
+        montadoRef.current = true;
+        return () => {
+            montadoRef.current = false;
+            const rec = reconhecedorRef.current;
+            if (rec) {
+                rec.onresult = null; rec.onerror = null; rec.onend = null;
+                try { rec.abort(); } catch (e) { /* já parado */ }
+            }
+            gravacaoRef.current?.parar();
+            abortarRef.current?.abort();
+        };
     }, []);
     const Reconhecimento = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
-    if (!ctx || !Reconhecimento) return null;
+    const modo = modoDoDitado({
+        temReconhecimento: !!Reconhecimento,
+        temGravacao: podeGravarFala(),
+        iaConfigurada: !!ctx?.iaConfigurada,
+        desktop: typeof navigator !== 'undefined' && ehAppDesktop(navigator.userAgent),
+        falhouAntes: falhouNavegador,
+    });
+    if (!ctx || !modo) return null;
 
     const avisar = (texto) => ctxRef.current?.dialogos?.avisar?.(texto, 'erro');
-    const comecar = () => {
+
+    // O que foi falado vai para a conversa (igual nos dois modos).
+    const entregarFala = (falado) => {
+        const atual = ctxRef.current;
+        if (!falado || !atual) return;
+        const texto = juntarTextoFalado(atual.mensagem, falado);
+        // Sem enviar agora (anexo, resposta em andamento ou IA sem chave): o texto fica no campo.
+        if (atual.nomeArquivo || atual.carregando || !atual.iaConfigurada) {
+            atual.setMensagem(texto);
+            // Sem chave: o envio direto não mexe no campo e só mostra o aviso de configuração.
+            if (!atual.iaConfigurada) atual.enviarMensagem(texto);
+            return;
+        }
+        atual.setMensagem('');
+        atual.enviarMensagem(texto, { porVoz: true });
+    };
+
+    const comecarGemini = async () => {
+        ctx.pararVoz?.();
+        let gravacao;
+        try { gravacao = gravarAteCalar(); } catch (e) { avisar(mensagemErroMicrofone('falha')); return; }
+        gravacaoRef.current = gravacao;
+        setOuvindo(true);
+        setParcial('');
+        let resultado;
+        try {
+            resultado = await gravacao.resultado;
+        } catch (err) {
+            gravacaoRef.current = null;
+            if (!montadoRef.current) return;
+            setOuvindo(false);
+            const nome = err?.name;
+            avisar(mensagemErroMicrofone(nome === 'NotAllowedError' || nome === 'SecurityError' ? 'not-allowed' : nome === 'NotFoundError' ? 'audio-capture' : 'falha'));
+            return;
+        }
+        gravacaoRef.current = null;
+        if (!montadoRef.current) return;
+        setOuvindo(false);
+        if (resultado.motivo === 'sem-fala') { avisar(mensagemErroMicrofone('no-speech')); return; }
+        setTranscrevendo(true);
+        const abortar = typeof AbortController === 'function' ? new AbortController() : null;
+        abortarRef.current = abortar;
+        try {
+            const atual = ctxRef.current;
+            const falado = await transcreverFala({
+                chave: atual?.sextaFeiraConfig?.chaveGemini,
+                modelo: atual?.sextaFeiraConfig?.modelo,
+                amostras: resultado.amostras,
+                sinal: abortar ? abortar.signal : null,
+            });
+            if (!montadoRef.current) return;
+            if (!falado) { avisar(mensagemErroMicrofone('no-speech')); return; }
+            entregarFala(falado);
+        } catch (err) {
+            if (montadoRef.current) avisar(err?.message || mensagemErroMicrofone('falha'));
+        } finally {
+            if (abortarRef.current === abortar) abortarRef.current = null;
+            if (montadoRef.current) setTranscrevendo(false);
+        }
+    };
+
+    const comecarNavegador = () => {
         let rec;
         try { rec = new Reconhecimento(); } catch (e) { avisar(mensagemErroMicrofone('falha')); return; }
         rec.lang = 'pt-BR';
@@ -419,6 +505,7 @@ function BotaoMicrofone() {
         let final = '';
         let interino = '';
         let falhou = false;
+        let trocarParaGemini = false;
         rec.onresult = (e) => {
             interino = '';
             for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -430,26 +517,26 @@ function BotaoMicrofone() {
         rec.onerror = (e) => {
             if (e.error === 'aborted') return;
             falhou = true;
+            // "network" = o serviço de voz do navegador não existe/não responde aqui: passa a ouvir pelo Gemini.
+            if (e.error === 'network' && podeGravarFala() && ctxRef.current?.iaConfigurada) {
+                trocarParaGemini = true;
+                lembrarDitadoGemini();
+                return;
+            }
             avisar(mensagemErroMicrofone(e.error));
         };
         rec.onend = () => {
             reconhecedorRef.current = null;
             setOuvindo(false);
             setParcial('');
-            // Alguns navegadores encerram sem "fechar" a última frase: usa o que já tinha sido ouvido.
-            const falado = (final.trim() || interino).trim();
-            const atual = ctxRef.current;
-            if (falhou || !falado || !atual) return;
-            const texto = juntarTextoFalado(atual.mensagem, falado);
-            // Sem enviar agora (anexo, resposta em andamento ou IA sem chave): o texto fica no campo.
-            if (atual.nomeArquivo || atual.carregando || !atual.iaConfigurada) {
-                atual.setMensagem(texto);
-                // Sem chave: o envio direto não mexe no campo e só mostra o aviso de configuração.
-                if (!atual.iaConfigurada) atual.enviarMensagem(texto);
+            if (trocarParaGemini) {
+                if (montadoRef.current) { setFalhouNavegador(true); comecarGemini(); }
                 return;
             }
-            atual.setMensagem('');
-            atual.enviarMensagem(texto, { porVoz: true });
+            // Alguns navegadores encerram sem "fechar" a última frase: usa o que já tinha sido ouvido.
+            const falado = (final.trim() || interino).trim();
+            if (falhou) return;
+            entregarFala(falado);
         };
         // A Sexta-Feira para de falar, senão o microfone ouve a própria voz dela.
         ctx.pararVoz?.();
@@ -459,14 +546,23 @@ function BotaoMicrofone() {
             setOuvindo(true);
         } catch (e) { avisar(mensagemErroMicrofone('falha')); }
     };
-    const parar = () => { try { reconhecedorRef.current?.stop(); } catch (e) { /* já parado */ } };
+    const comecar = modo === 'gemini' ? comecarGemini : comecarNavegador;
+    const parar = () => {
+        if (gravacaoRef.current) { gravacaoRef.current.parar(); return; }
+        try { reconhecedorRef.current?.stop(); } catch (e) { /* já parado */ }
+    };
 
-    const rotulo = ouvindo ? 'Parar de ouvir e enviar' : 'Falar com a Sexta-Feira';
+    const rotulo = transcrevendo ? 'Transcrevendo o que você falou' : ouvindo ? 'Parar de ouvir e enviar' : 'Falar com a Sexta-Feira';
+    const textoOuvindo = modo === 'gemini' ? 'Ouvindo... (pare de falar para enviar)' : 'Ouvindo...';
     return (
         <div className="sexta-mic">
-            {ouvindo && <div className="sexta-mic-parcial" aria-live="polite">🎤 {parcial || 'Ouvindo...'}</div>}
+            {(ouvindo || transcrevendo) && (
+                <div className="sexta-mic-parcial" aria-live="polite">
+                    {transcrevendo ? '✍️ Transcrevendo...' : `🎤 ${parcial || textoOuvindo}`}
+                </div>
+            )}
             <button type="button" className={`btn-neon sexta-mic-btn${ouvindo ? ' ouvindo' : ''}`}
-                onClick={ouvindo ? parar : comecar} disabled={!ouvindo && ctx.carregando}
+                onClick={ouvindo ? parar : comecar} disabled={transcrevendo || (!ouvindo && ctx.carregando)}
                 title={rotulo} aria-label={rotulo}>🎤</button>
         </div>
     );
