@@ -4707,3 +4707,16 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .ping3d-etiqueta { white-space: nowrap; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(6, 8, 15, 0.85); border: 2px solid; animation: ping3d-surgir 0.35s ease-out; }
 @keyframes ping3d-surgir { from { transform: translateY(-8px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
 .camera3d-ping { margin-left: 8px; }
+
+/* ❔ Dica de controles do mapa 3D (primeira vez e botão ❔) */
+.camera3d-ajuda { margin-left: 8px; min-width: 36px; }
+.ajuda3d-canto { position: absolute; top: 56px; left: 8px; z-index: 3; max-width: calc(100% - 16px); max-height: calc(100% - 72px); display: flex; }
+.ajuda3d-cartao { width: min(460px, 100%); max-height: 100%; overflow-y: auto; padding: 18px 20px; border-radius: 12px; background: rgba(6, 10, 20, 0.95); border: 1px solid rgba(0, 255, 204, 0.55); box-shadow: 0 0 24px rgba(0, 255, 204, 0.18); color: #e6f1ff; }
+.ajuda3d-cartao h3 { margin: 0 0 10px; color: #00ffcc; font-size: 1.15em; }
+.ajuda3d-secao h4 { margin: 12px 0 6px; color: #ffcc00; font-size: 0.95em; }
+.ajuda3d-secao ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ajuda3d-secao li { display: flex; align-items: baseline; gap: 10px; font-size: 0.88em; color: #c8d6e8; }
+.ajuda3d-teclas { display: inline-flex; gap: 4px; flex: none; min-width: 110px; }
+.ajuda3d-teclas kbd { padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(0, 255, 204, 0.5); background: rgba(0, 255, 204, 0.08); color: #00ffcc; font: 600 0.85em inherit; white-space: nowrap; }
+.ajuda3d-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 0.8em; color: #8aa0b8; }
+.ajuda3d-ok { margin: 0; padding: 8px 18px; }

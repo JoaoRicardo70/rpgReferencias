@@ -8,6 +8,8 @@ import Regua3D from './Regua3D';
 import Zonas3D from './Zonas3D';
 import Clima3D from './Clima3D';
 import Pings3D from './Pings3D';
+import AjudaControles3D from './AjudaControles3D';
+import { jaViuAjuda, marcarAjudaVista } from '../../core/ajuda3D';
 import { teclaDoPing } from '../../core/ping3D';
 import { ambienteComClima, climaDaCena } from '../../core/clima3D';
 import { zonasParaO3D } from '../../core/zonas3D';
@@ -185,6 +187,10 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         document.addEventListener('pointerdown', tocar, true);
         return () => document.removeEventListener('pointerdown', tocar, true);
     }, []);
+    // ❔ Dica de controles: abre sozinha na primeira vez neste computador; o botão ❔ abre de novo. É um cartão no canto
+    // que não trava nada (dá para já ir andando e testando com ele aberto).
+    const [ajudaAberta, setAjudaAberta] = useState(() => !jaViuAjuda());
+    const fecharAjuda = useCallback(() => { marcarAjudaVista(); setAjudaAberta(false); }, []);
     const tecladoLigado = !!moverPorTeclado && focoNoMapa && modoCamera !== CAMERA_LIVRE;
 
     // 📏 Régua: mede do meu personagem (ou, sem ele no mapa, do 1º clique) até onde o mouse aponta; clicar fixa o fim
@@ -491,6 +497,16 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 >
                     📏 Régua
                 </button>
+                <button
+                    type="button"
+                    className={`btn-neon camera3d-botao camera3d-ajuda${ajudaAberta ? ' ativo' : ''}`}
+                    aria-pressed={ajudaAberta}
+                    aria-label="Controles do mapa 3D"
+                    title="Controles do mapa 3D"
+                    onClick={(e) => { if (ajudaAberta) fecharAjuda(); else setAjudaAberta(true); if (e.detail > 0) e.currentTarget.blur(); }}
+                >
+                    ❔
+                </button>
                 {aoPingar && (
                     <button
                         type="button"
@@ -503,6 +519,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                     </button>
                 )}
             </div>
+            <AjudaControles3D aberta={ajudaAberta} aoFechar={fecharAjuda} temPersonagem={focoNoMapa} />
             {pingArmado && (
                 <div className="camera3d-dica">📍 clique na casa que todos devem olhar · G marca onde o mouse aponta</div>
             )}
