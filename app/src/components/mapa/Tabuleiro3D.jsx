@@ -5,6 +5,8 @@ import { TextureLoader as THREE_TextureLoader, SRGBColorSpace, CanvasTexture, Ob
 import Relevo3D from './Relevo3D';
 import Grama3D from './Grama3D';
 import Regua3D from './Regua3D';
+import Zonas3D from './Zonas3D';
+import { zonasParaO3D } from '../../core/zonas3D';
 import { medirRegua, teclaDaRegua } from '../../core/regua3D';
 import TokenAnimado3D from './TokenAnimado3D';
 import CeuGradiente from './CeuGradiente';
@@ -158,7 +160,7 @@ function LuzDoSol({ mapSize, ambiente, sombras = true, mapaDeSombra = 2048 }) {
 // teclado (WASD/Espaço/Shift nos modos Seguir e 1ª pessoa); `intervaloDoTeclado`: segundos entre passos segurando a tecla.
 // ✨ `efeitosPoder`: os golpes do feed que estão sendo animados agora (useEfeitosDePoder3D, em EfeitosPoder3D.jsx).
 // 🎯 `alvoNome`: o personagem mirado (anel vermelho no pé dele).
-export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null, alvoNome = null, alcanceRegua = null }) {
+export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, inspecionarToken, escuro = false, cena = null, focoNome = null, arremesso = null, moverPorTeclado = null, intervaloDoTeclado, efeitosPoder = null, alvoNome = null, alcanceRegua = null, zonas = null, zonasSemNome = false }) {
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
@@ -343,6 +345,14 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     const enfeites = useMemo(
         () => (escuro || !fundoDaCena ? [] : blocosEmVolta(fundoDaCena, mapSize, escala)),
         [chaveDoFundoDaCena, mapSize, escala, escuro] // eslint-disable-line react-hooks/exhaustive-deps
+    );
+
+    // 🌪️ Zonas de Efeito desta cena (a lista já vem filtrada pela cena e pela cegueira do MapaGrelha).
+    // A lista chega nova a cada desenho do pai: a chave (só o que muda o desenho) evita refazer as zonas à toa.
+    const chaveDasZonas = JSON.stringify((Array.isArray(zonas) ? zonas : []).map(z => z && [z.id, z.x, z.y, z.z, z.raio, z.rgb, z.nome, z.duracao]));
+    const zonas3D = useMemo(
+        () => zonasParaO3D(zonas, { cenaId: null, escala, mapSize, semNome: zonasSemNome }),
+        [chaveDasZonas, escala, mapSize, zonasSemNome] // eslint-disable-line react-hooks/exhaustive-deps
     );
 
     const handleChaoClick = useCallback((e) => {
@@ -536,6 +546,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 )}
                 {/* 🏚️ Estruturas desabando, poeira e cratera (o Cego não vê). */}
                 {!escuro && desabamentos.map(d => <Desabamento3D key={d.id} efeito={d.efeito} estruturaDe={estruturaDe} primeiraPessoa={primeiraPessoa} />)}
+                {/* 🌪️ Zonas de Efeito (volume, cor, nome e turnos). */}
+                {zonas3D.length > 0 && <Zonas3D zonas={zonas3D} />}
                 {/* 📏 A régua (só visual). */}
                 {medidaDaRegua && <Regua3D origem={origemDaRegua} destino={reguaFim} medida={medidaDaRegua} escala={escala} fixa={reguaFixa} />}
                 {/* Depois dos tokens: no mesmo quadro, a câmera já lê onde eles acabaram de ser desenhados. */}

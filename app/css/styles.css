@@ -4690,3 +4690,8 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .regua3d-rotulo.dentro { border-color: rgba(57, 255, 136, 0.8); box-shadow: 0 0 10px rgba(57, 255, 136, 0.35); }
 .regua3d-rotulo.fora { border-color: rgba(255, 77, 106, 0.85); box-shadow: 0 0 10px rgba(255, 77, 106, 0.35); }
 .regua3d-etiqueta { pointer-events: none; }
+
+/* 🌪️ Zonas de Efeito no mapa 3D */
+.zona3d-etiqueta-caixa { pointer-events: none; }
+.zona3d-etiqueta { white-space: nowrap; padding: 3px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #f4f8ff; background: rgba(6, 8, 15, 0.82); border: 1px solid; }
+.zona3d-etiqueta.destaque { font-size: 13px; box-shadow: 0 0 12px rgba(255, 255, 255, 0.35); }
