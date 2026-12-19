@@ -22,9 +22,9 @@ describe('Relevo3D - clique x arraste', () => {
         const mover = vi.fn();
         const onClick = montar(mover);
         onClick(ev({ delta: 0 }));
-        expect(mover).toHaveBeenCalledWith(1, 2);
+        expect(mover).toHaveBeenCalledWith(1, 2, expect.anything()); // o evento vai junto (Alt+clique = Olhem aqui)
         onClick(ev({ delta: 3, instanceId: 1 }));
-        expect(mover).toHaveBeenLastCalledWith(4, 5);
+        expect(mover).toHaveBeenLastCalledWith(4, 5, expect.anything());
     });
     it('exatamente 6 px ainda é clique; mais que isso (arraste) é ignorado', () => {
         const mover = vi.fn();
@@ -44,7 +44,7 @@ describe('Relevo3D - clique x arraste', () => {
     it('sem delta no evento conta como clique', () => {
         const mover = vi.fn();
         montar(mover)(ev({}));
-        expect(mover).toHaveBeenCalledWith(1, 2);
+        expect(mover).toHaveBeenCalledWith(1, 2, expect.anything()); // o evento vai junto (Alt+clique = Olhem aqui)
     });
     it('instanceId inexistente, sem aoClicarCasa: não quebra', () => {
         const mover = vi.fn();

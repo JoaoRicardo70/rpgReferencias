@@ -170,7 +170,7 @@ function PecasDaParte({ parte, blocos, aoClicarCasa, escala }) {
         e.stopPropagation();
         if (foiArraste(e?.delta)) return; // arrastou para girar a câmera: não foi um clique na casa
         const b = blocos[e.instanceId];
-        if (b && aoClicarCasa) aoClicarCasa(b.x, b.y);
+        if (b && aoClicarCasa) aoClicarCasa(b.x, b.y, e); // o evento vai junto (Alt+clique marca "Olhem aqui")
     }, [blocos, aoClicarCasa]);
 
     const material = materialDaParte(parte);

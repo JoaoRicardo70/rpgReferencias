@@ -24,7 +24,7 @@ describe('Relevo3D - clique só com aoClicarCasa', () => {
         const p = props(mover);
         expect(typeof p.onClick).toBe('function');
         p.onClick({ stopPropagation: vi.fn(), instanceId: 0, delta: 0 });
-        expect(mover).toHaveBeenCalledWith(-2, 3);
+        expect(mover).toHaveBeenCalledWith(-2, 3, expect.anything()); // o evento vai junto (Alt+clique = Olhem aqui)
     });
     it('continua projetando e recebendo sombra', () => {
         const p = props(undefined);

@@ -4701,3 +4701,9 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .cena-clima-painel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; border-radius: 5px; background: #0a0f1a; border: 1px solid rgba(0, 200, 255, 0.5); color: #cfe8ff; }
 .cena-clima-painel label { display: flex; align-items: center; gap: 5px; font-size: 0.85em; color: #aac; }
 .cena-clima-painel select { padding: 4px; margin: 0; }
+
+/* 📍 "Olhem aqui" no mapa 3D */
+.ping3d-etiqueta-caixa { pointer-events: none; }
+.ping3d-etiqueta { white-space: nowrap; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(6, 8, 15, 0.85); border: 2px solid; animation: ping3d-surgir 0.35s ease-out; }
+@keyframes ping3d-surgir { from { transform: translateY(-8px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.camera3d-ping { margin-left: 8px; }
