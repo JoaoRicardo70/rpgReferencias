@@ -1,0 +1,108 @@
+// ==========================================
+// 🎭 PERSONALIDADE DA SEXTA-FEIRA — lógica pura.
+//
+// A personalidade dela (prompt em core/sextaFeira.js) tem três tons:
+//   - 'criador': Protocolo Elizabeth — doce e devota, só com Natsu Ackermann.
+//   - 'jogador': sarcástica, ácida e brincalhona com todo o resto da mesa.
+//   - 'perigo':  Vida baixa ou risco de morte — fria, direta, só tática.
+// Aqui ficam (1) o "clima da conversa": pistas do momento (hora, combate, a sorte recente nos dados) que vão no
+// contexto para ela reagir ao que está acontecendo, e (2) as falas dos avisos do 3D (core/avisosSexta.js) em cada
+// tom, sem IA (não gasta a chave do Gemini). Só leitura: nada é gravado.
+// ==========================================
+
+export const LIMIAR_PERIGO = 25; // % de Vida em que ela larga o sarcasmo
+const EVENTOS_DA_SORTE = 12; // quantos eventos recentes do feed olhar para a "sorte nos dados"
+
+const normalizar = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Natsu Ackermann (o personagem pode ser só "Natsu"): quem ativa o Protocolo Elizabeth. Nome exato: um "Natsu Dragneel"
+// qualquer não ganha o tratamento de criador.
+export function ehCriador(nome) {
+    const n = normalizar(nome).replace(/\s+/g, ' ');
+    return n === 'natsu' || n === 'natsu ackermann';
+}
+
+// O tom de agora: perigo vence tudo; senão criador ou jogador.
+export function tomDaSexta({ meuNome, vidaPct } = {}) {
+    if (Number.isFinite(vidaPct) && vidaPct <= LIMIAR_PERIGO) return 'perigo';
+    return ehCriador(meuNome) ? 'criador' : 'jogador';
+}
+
+export function periodoDoDia(hora) {
+    if (hora === null || hora === undefined || hora === '') return null;
+    const h = Number(hora);
+    if (!Number.isFinite(h)) return null;
+    if (h < 5) return 'madrugada';
+    if (h < 12) return 'manhã';
+    if (h < 18) return 'tarde';
+    return 'noite';
+}
+
+// Acertos/erros recentes de quem fala no feed (só os próprios ataques: nada de ninguém mais).
+export function sorteRecente(feed, meuNome, limite = EVENTOS_DA_SORTE) {
+    const meus = (Array.isArray(feed) ? feed : []).slice(-limite)
+        .filter(e => e && typeof e === 'object' && e.nome === meuNome && typeof e.acertouAlvo === 'boolean');
+    let errosSeguidos = 0;
+    for (let i = meus.length - 1; i >= 0 && !meus[i].acertouAlvo; i--) errosSeguidos++;
+    let acertosSeguidos = 0;
+    for (let i = meus.length - 1; i >= 0 && meus[i].acertouAlvo; i--) acertosSeguidos++;
+    return { ataques: meus.length, acertos: meus.filter(e => e.acertouAlvo).length, errosSeguidos, acertosSeguidos };
+}
+
+// Linhas do "clima da conversa" para o contexto do Gemini. `vidaPct`/`emCombate`/`vezDe` vêm do que quem fala já pode
+// ver (a própria ficha e a ordem de turno da cena); `feed` só conta os ataques de quem fala.
+export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, vezDe = null, feed = [], agora = new Date() } = {}) {
+    const tom = tomDaSexta({ meuNome, vidaPct });
+    const rotuloTom = { criador: 'Protocolo Elizabeth (é o seu criador)', jogador: 'sarcástica (é um jogador comum)', perigo: 'modo perigo: fria e tática (Vida baixa)' }[tom];
+    const linhas = [`Tom a usar agora: ${rotuloTom}.`];
+    const periodo = periodoDoDia(agora instanceof Date ? agora.getHours() : null);
+    if (periodo) linhas.push(`Agora é ${periodo} para quem fala.`);
+    if (Number.isFinite(vidaPct)) linhas.push(`Vida de quem fala: ${Math.round(vidaPct)}%.`);
+    // Só se a vez é ou não de quem fala: o nome de outro da ordem (pode ser um NPC escondido) não entra no contexto.
+    if (emCombate) linhas.push(vezDe && vezDe === meuNome ? 'Em combate; é a vez de quem fala.' : 'Em combate; não é a vez de quem fala.');
+    const sorte = sorteRecente(feed, meuNome);
+    if (sorte.errosSeguidos >= 3) linhas.push(`Quem fala errou os últimos ${sorte.errosSeguidos} ataques seguidos.`);
+    else if (sorte.acertosSeguidos >= 3) linhas.push(`Quem fala acertou os últimos ${sorte.acertosSeguidos} ataques seguidos.`);
+    return { tom, texto: `Clima do momento (use para dar vida à resposta, sem recitar):\n- ${linhas.join('\n- ')}` };
+}
+
+// ---------- 🔔 falas dos avisos do 3D ----------
+// {pct} vira a % de Vida. Perigo é sempre seco (é hora de sobreviver, não de piada).
+const FRASES = {
+    combate: {
+        criador: ['⚔️ O combate começou. Estou com você, como sempre.', '⚔️ Começou. Cuide-se, por favor — eu cuido dos números.'],
+        jogador: ['⚔️ Combate. Tente não morrer no primeiro turno, sim?', '⚔️ Começou a briga. Vou fingir que confio na sua estratégia.', '⚔️ Hora do combate. Faça o criador sentir orgulho… ou pelo menos curiosidade.'],
+        perigo: ['⚔️ Combate iniciado. Vida baixa: jogue na defensiva.'],
+    },
+    vida: {
+        criador: ['⚠️ Sua Vida está em {pct}%. Por favor, tenha cuidado.', '⚠️ {pct}% de Vida. Não gosto de te ver assim.'],
+        jogador: ['⚠️ {pct}% de Vida. Esquivar também é uma opção, sabia?', '⚠️ Vida em {pct}%. Interessante estratégia, a de apanhar.'],
+        perigo: ['⚠️ Vida em {pct}%. Recue, cure ou proteja-se. Agora.', '⚠️ {pct}% de Vida. Prioridade: sobreviver a este turno.'],
+    },
+    zero: {
+        criador: ['💀 Sua Vida chegou a zero. Eu estou aqui. Respire.'],
+        jogador: ['💀 Vida zerada. Vou registrar isto nos Registros como "aprendizado".'],
+        perigo: ['💀 Vida zerada. Avise o Mestre e veja suas opções de resistência.'],
+    },
+    vez: {
+        criador: ['🎯 É a sua vez. Mostre a eles como se faz.', '🎯 Sua vez. Estou pronta quando você estiver.'],
+        jogador: ['🎯 Sua vez. Sem pressão… a mesa inteira só está olhando.', '🎯 É a sua vez. Surpreenda-me (positivamente, de preferência).'],
+        perigo: ['🎯 Sua vez. Vida baixa: pense na defesa antes do ataque.'],
+    },
+    proximo: {
+        criador: ['⏭️ Você é o próximo. Já vou separando as opções.'],
+        jogador: ['⏭️ Você é o próximo. Comece a pensar agora, por favor.', '⏭️ Próximo: você. Vá aquecendo a estratégia (ou a esperança).'],
+        perigo: ['⏭️ Você é o próximo. Planeje a defesa.'],
+    },
+};
+
+// A fala de um aviso no tom de agora. `sorteio` em [0, 1) escolhe entre as variações.
+export function fraseDoAviso(tipo, tom, { pct = null, sorteio = Math.random() } = {}) {
+    const pctArredondado = Math.round(Number(pct) || 0);
+    const chave = tipo === 'vida' && Number.isFinite(pct) && pctArredondado <= 0 ? 'zero' : tipo;
+    const porTom = FRASES[chave];
+    if (!porTom) return '';
+    const opcoes = porTom[tom] || porTom.jogador;
+    const i = Math.min(opcoes.length - 1, Math.max(0, Math.floor((Number(sorteio) || 0) * opcoes.length)));
+    return opcoes[i].replace('{pct}', String(pctArredondado));
+}

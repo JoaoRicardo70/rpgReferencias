@@ -37,18 +37,18 @@ describe('AvisosSexta3D', () => {
         render(<AvisosSexta3D />);
         act(() => { vi.advanceTimersByTime(CARENCIA_AVISOS - 1000); });
         ajustar({ minhaFicha: ficha(10) });
-        expect(screen.queryByText(/Sua Vida/)).toBeNull();
+        expect(screen.queryByText(/\d+% de Vida|Vida em \d+%/)).toBeNull();
     });
 
     it('avisa depois da carência, some sozinho após 6 s', () => {
         render(<AvisosSexta3D />);
         act(() => { vi.advanceTimersByTime(CARENCIA_AVISOS + 100); });
         ajustar({ minhaFicha: ficha(40) });
-        expect(screen.getByText(/Sua Vida está em 40%/)).toBeTruthy();
+        expect(screen.getByText(/40%/)).toBeTruthy();
         act(() => { vi.advanceTimersByTime(DURACAO_AVISO - 100); });
-        expect(screen.queryByText(/Sua Vida/)).not.toBeNull();
+        expect(screen.queryByText(/\d+% de Vida|Vida em \d+%/)).not.toBeNull();
         act(() => { vi.advanceTimersByTime(200); });
-        expect(screen.queryByText(/Sua Vida/)).toBeNull();
+        expect(screen.queryByText(/\d+% de Vida|Vida em \d+%/)).toBeNull();
     });
 
     it('botão ✕ dispensa o aviso', () => {
@@ -56,7 +56,7 @@ describe('AvisosSexta3D', () => {
         act(() => { vi.advanceTimersByTime(CARENCIA_AVISOS + 100); });
         ajustar({ minhaFicha: ficha(40) });
         fireEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }));
-        expect(screen.queryByText(/Sua Vida/)).toBeNull();
+        expect(screen.queryByText(/\d+% de Vida|Vida em \d+%/)).toBeNull();
     });
 
     it('"é a sua vez" substitui "você é o próximo"', () => {
@@ -64,10 +64,10 @@ describe('AvisosSexta3D', () => {
         ajustar({ resumoTurnoMapa: ordemCom(0) });
         act(() => { vi.advanceTimersByTime(CARENCIA_AVISOS + 100); });
         ajustar({ resumoTurnoMapa: ordemCom(1) });
-        expect(screen.getByText(/Você é o próximo/)).toBeTruthy();
+        expect(screen.getByText(/próximo/i)).toBeTruthy();
         ajustar({ resumoTurnoMapa: ordemCom(2) });
-        expect(screen.getByText(/É a sua vez/)).toBeTruthy();
-        expect(screen.queryByText(/Você é o próximo/)).toBeNull();
+        expect(screen.getByText(/sua vez/i)).toBeTruthy();
+        expect(screen.queryByText(/próximo/i)).toBeNull();
     });
 
     it('voz: alterna, persiste e só fala quando ligada', () => {
@@ -81,7 +81,8 @@ describe('AvisosSexta3D', () => {
         expect(screen.getByText('🔊')).toBeTruthy();
         ajustar({ minhaFicha: ficha(20) });
         expect(speak).toHaveBeenCalledTimes(1);
-        expect(speak.mock.calls[0][0].text).toBe('Sua Vida está em 20%.');
+        expect(speak.mock.calls[0][0].text).toMatch(/20%/);
+        expect(speak.mock.calls[0][0].text).not.toMatch(/⚠/);
         fireEvent.click(screen.getByText('🔊'));
         expect(localStorage.getItem(CHAVE_VOZ)).toBe('0');
         ajustar({ minhaFicha: ficha(5) });
@@ -100,7 +101,7 @@ describe('AvisosSexta3D', () => {
         render(<AvisosSexta3D />);
         act(() => { vi.advanceTimersByTime(CARENCIA_AVISOS + 100); });
         expect(() => ajustar({ minhaFicha: ficha(40) })).not.toThrow();
-        expect(screen.getByText(/Sua Vida/)).toBeTruthy();
+        expect(screen.getByText(/40%/)).toBeTruthy();
     });
 
     it('desmontar limpa timers', () => {

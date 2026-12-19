@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { fraseDoAviso } from './personalidadeSexta.js';
 import {
     vidaDaFicha, porcentagemDeVida, fotoParaAvisos, avisosNovos, textoFaladoDoAviso,
     avisosFalados, definirAvisosFalados, CHAVE_VOZ, LIMIARES_VIDA,
@@ -7,6 +8,8 @@ import {
 const ficha = (atual, base = 100) => ({ vida: { base, atual } });
 const foto = (over = {}) => ({ meuNome: 'Ana', vida: { atual: 100, pct: 100 }, emCombate: false, vezDe: null, proximo: null, turno: '', ...over });
 const vida = (atual) => ({ atual, pct: atual });
+const zero = () => 0;
+const op = { momento: 1, sorteio: zero };
 
 describe('vidaDaFicha / porcentagemDeVida', () => {
     it('calcula atual e pct', () => {
@@ -54,20 +57,36 @@ describe('avisosNovos', () => {
         expect(avisosNovos(foto(), foto({ meuNome: 'Outro', vida: vida(5) }))).toEqual([]);
     });
     it('cruzar 50% avisa atenção', () => {
-        const r = avisosNovos(foto({ vida: vida(60) }), foto({ vida: vida(45) }));
+        const r = avisosNovos(foto({ vida: vida(60) }), foto({ vida: vida(45) }), op);
         expect(r).toHaveLength(1);
-        expect(r[0]).toMatchObject({ tipo: 'vida', nivel: 'atencao' });
+        expect(r[0]).toMatchObject({ tipo: 'vida', nivel: 'atencao', tom: 'jogador' });
+        expect(r[0].texto).toBe(fraseDoAviso('vida', 'jogador', { pct: 45, sorteio: 0 }));
         expect(r[0].texto).toMatch(/45%/);
     });
     it('vários limiares de uma vez: pega o pior (perigo)', () => {
-        const r = avisosNovos(foto({ vida: vida(80) }), foto({ vida: vida(8) }));
+        const r = avisosNovos(foto({ vida: vida(80) }), foto({ vida: vida(8) }), op);
         expect(r.filter(a => a.tipo === 'vida')).toHaveLength(1);
-        expect(r[0].nivel).toBe('perigo');
+        expect(r[0]).toMatchObject({ nivel: 'perigo', tom: 'perigo' });
+        expect(r[0].texto).toBe(fraseDoAviso('vida', 'perigo', { pct: 8, sorteio: 0 }));
         expect(r[0].texto).toMatch(/8%/);
     });
     it('zero de vida', () => {
-        const r = avisosNovos(foto({ vida: vida(20) }), foto({ vida: vida(0) }));
-        expect(r[0].texto).toMatch(/zero/);
+        const r = avisosNovos(foto({ vida: vida(20) }), foto({ vida: vida(0) }), op);
+        expect(r[0].tipo).toBe('vida');
+        expect(r[0].tom).toBe('perigo');
+        expect(r[0].texto).toBe(fraseDoAviso('vida', 'perigo', { pct: 0, sorteio: 0 }));
+        expect(r[0].texto).toMatch(/zerada/);
+    });
+    it('criador (Natsu Ackermann) recebe o tom criador; perigo vence', () => {
+        const a = avisosNovos(foto({ meuNome: 'Natsu Ackermann', vida: vida(60) }), foto({ meuNome: 'Natsu Ackermann', vida: vida(45) }), op);
+        expect(a[0].tom).toBe('criador');
+        expect(a[0].texto).toBe(fraseDoAviso('vida', 'criador', { pct: 45, sorteio: 0 }));
+        const b = avisosNovos(foto({ meuNome: 'Natsu Ackermann', vida: vida(60) }), foto({ meuNome: 'Natsu Ackermann', vida: vida(20) }), op);
+        expect(b[0].tom).toBe('perigo');
+    });
+    it('o sorteio escolhe a variação', () => {
+        const f = (s) => avisosNovos(foto({ vida: vida(60) }), foto({ vida: vida(45) }), { momento: 1, sorteio: () => s })[0].texto;
+        expect(f(0)).not.toBe(f(0.99));
     });
     it('teto subiu (pct cai, atual igual) → nada', () => {
         expect(avisosNovos(foto({ vida: { atual: 40, pct: 60 } }), foto({ vida: { atual: 40, pct: 30 } }))).toEqual([]);
@@ -84,8 +103,9 @@ describe('avisosNovos', () => {
         expect(avisosNovos(foto({ vida: null }), foto({ vida: vida(1) }))).toEqual([]);
     });
     it('combate começou', () => {
-        const r = avisosNovos(foto(), foto({ emCombate: true, vezDe: 'X', proximo: 'Y', turno: 't' }));
+        const r = avisosNovos(foto(), foto({ emCombate: true, vezDe: 'X', proximo: 'Y', turno: 't' }), op);
         expect(r.map(a => a.tipo)).toEqual(['combate']);
+        expect(r[0]).toMatchObject({ nivel: 'info', tom: 'jogador', texto: fraseDoAviso('combate', 'jogador', { sorteio: 0 }) });
     });
     it('combate começou e é a minha vez: combate + vez', () => {
         const r = avisosNovos(foto(), foto({ emCombate: true, vezDe: 'Ana', turno: 't' }));
@@ -98,7 +118,7 @@ describe('avisosNovos', () => {
         expect(avisosNovos(ant, { ...ant })).toEqual([]);
     });
     it('ids únicos', () => {
-        const r = avisosNovos(foto({ vida: vida(60) }), foto({ vida: vida(40), emCombate: true, vezDe: 'Ana', turno: 't' }), 123);
+        const r = avisosNovos(foto({ vida: vida(60) }), foto({ vida: vida(40), emCombate: true, vezDe: 'Ana', turno: 't' }), { momento: 123 });
         expect(new Set(r.map(a => a.id)).size).toBe(r.length);
     });
 });

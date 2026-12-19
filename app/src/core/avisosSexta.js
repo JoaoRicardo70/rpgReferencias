@@ -4,6 +4,7 @@
 // como a mesa estava com como ficou. Só leitura: nada é gravado.
 // ==========================================
 import { getTetoExibidoComFator } from './vitals.js';
+import { tomDaSexta, fraseDoAviso } from './personalidadeSexta.js';
 
 export const LIMIARES_VIDA = [50, 25, 10]; // % — avisa ao CRUZAR para baixo
 export const DURACAO_AVISO = 6000; // ms na tela
@@ -49,26 +50,30 @@ export function fotoParaAvisos({ minhaFicha, meuNome, resumoTurno } = {}) {
 
 // Avisos que surgem da mudança `antes` → `agora`. Na primeira foto (antes = null) não avisa nada: quem abre o
 // tabuleiro no meio do combate não leva uma enxurrada de avisos velhos.
-export function avisosNovos(antes, agora, momento = Date.now()) {
+// As falas seguem o tom da Sexta (core/personalidadeSexta.js): doce com o criador, ácida com os outros, fria em perigo.
+// `opcoes.sorteio()` → [0, 1) escolhe a variação de cada fala; `opcoes.momento` entra no id (os testes passam fixos).
+export function avisosNovos(antes, agora, { momento = Date.now(), sorteio = Math.random } = {}) {
     if (!antes || !agora || antes.meuNome !== agora.meuNome) return [];
     const avisos = [];
-    const aviso = (tipo, texto, nivel = 'info') => avisos.push({ id: `${tipo}_${momento}_${avisos.length}`, tipo, texto, nivel });
+    const tom = tomDaSexta({ meuNome: agora.meuNome, vidaPct: agora.vida ? agora.vida.pct : null });
+    const aviso = (tipo, nivel = 'info', pct = null) => avisos.push({
+        id: `${tipo}_${momento}_${avisos.length}`, tipo, nivel, tom, texto: fraseDoAviso(tipo, tom, { pct, sorteio: sorteio() }),
+    });
 
-    if (!antes.emCombate && agora.emCombate) aviso('combate', '⚔️ O combate começou.');
+    if (!antes.emCombate && agora.emCombate) aviso('combate');
 
     // Só quando a Vida de fato CAIU (um teto maior por Forma/buff baixa a % sem dano nenhum e não avisa).
     if (antes.vida && agora.vida && agora.vida.atual < antes.vida.atual) {
         const cruzados = LIMIARES_VIDA.filter(l => antes.vida.pct > l && agora.vida.pct <= l);
         if (cruzados.length) {
             const pior = Math.min(...cruzados);
-            const pct = Math.round(agora.vida.pct);
-            aviso('vida', pct <= 0 ? '💀 Sua Vida chegou a zero.' : `⚠️ Sua Vida está em ${pct}%.`, pior <= 25 ? 'perigo' : 'atencao');
+            aviso('vida', pior <= 25 ? 'perigo' : 'atencao', agora.vida.pct);
         }
     }
 
     if (agora.emCombate && agora.meuNome && agora.turno !== antes.turno) {
-        if (agora.vezDe === agora.meuNome) aviso('vez', '🎯 É a sua vez.', 'destaque');
-        else if (agora.proximo === agora.meuNome) aviso('proximo', '⏭️ Você é o próximo.');
+        if (agora.vezDe === agora.meuNome) aviso('vez', 'destaque');
+        else if (agora.proximo === agora.meuNome) aviso('proximo');
     }
     return avisos;
 }

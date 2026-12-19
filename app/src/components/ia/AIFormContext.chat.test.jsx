@@ -597,3 +597,28 @@ describe('resumirSessao', () => {
         expect(chamarGemini.mock.calls[0][0].systemInstruction).toContain('segredo X');
     });
 });
+
+describe('clima do momento na instrucao de sistema', () => {
+    it('com a mesa ligada: inclui "Clima do momento" e a Vida de quem fala', async () => {
+        useStore.setState({ minhaFicha: { vida: { base: 100, atual: 40 } } });
+        chamarGemini.mockResolvedValue('ok');
+        const { result } = montar();
+        await enviar(result, 'oi');
+        const si = chamarGemini.mock.calls[0][0].systemInstruction;
+        expect(si).toContain('Clima do momento');
+        expect(si).toContain('Tom a usar agora');
+        expect(si).toContain('Vida de quem fala: 40%');
+    });
+    it('com a mesa desligada: tem o clima (tom + hora) mas nao "Vida de quem fala"', async () => {
+        localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ mesa: false }));
+        useStore.setState({ minhaFicha: { vida: { base: 100, atual: 40 } } });
+        chamarGemini.mockResolvedValue('ok');
+        const { result } = montar();
+        await enviar(result, 'oi');
+        const si = chamarGemini.mock.calls[0][0].systemInstruction;
+        expect(si).toContain('Clima do momento');
+        expect(si).toContain('Tom a usar agora');
+        expect(si).not.toContain('Vida de quem fala');
+        expect(si).not.toContain('Em combate');
+    });
+});

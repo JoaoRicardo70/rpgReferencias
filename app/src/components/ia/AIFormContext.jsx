@@ -17,6 +17,8 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
+import { climaDaConversa } from '../../core/personalidadeSexta';
+import { fotoParaAvisos } from '../../core/avisosSexta';
 import {
     montarLinhasSessao, listarDestinosRegistros, montarPedidoResumo, extrairDestinoSugerido, montarTextoMemoria,
 } from '../../core/sextaFeiraSessao';
@@ -781,9 +783,19 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             };
             const memoria = preferencias.memoria ? montarTextoMemoria(loja.sextaFeiraMemoria, isMestre) : '';
             // Sem "Dados da mesa": nem a ficha, nem as ferramentas — só quem fala e o papel.
-            const contextoFicha = preferencias.mesa
+            // 🎭 Clima do momento (core/personalidadeSexta.js): o tom certo e o que está acontecendo, para ela reagir.
+            // Sem "Dados da mesa", só o tom (que depende de quem fala) e a hora.
+            const foto = preferencias.mesa ? fotoParaAvisos({ minhaFicha: loja.minhaFicha, meuNome, resumoTurno: loja.resumoTurnoMapa }) : null;
+            const clima = climaDaConversa({
+                meuNome,
+                vidaPct: foto && foto.vida ? foto.vida.pct : null,
+                emCombate: !!(foto && foto.emCombate),
+                vezDe: foto ? foto.vezDe : null,
+                feed: preferencias.mesa ? loja.feedCombate : [],
+            });
+            const contextoFicha = `${preferencias.mesa
                 ? montarContextoInicial(estadoMesa)
-                : `Quem fala: ${meuNome || 'Desconhecido'}\nPapel: ${isMestre ? 'Mestre' : 'Jogador'}\n(Quem fala desligou o acesso aos dados da mesa nesta conversa.)`;
+                : `Quem fala: ${meuNome || 'Desconhecido'}\nPapel: ${isMestre ? 'Mestre' : 'Jogador'}\n(Quem fala desligou o acesso aos dados da mesa nesta conversa.)`}\n${clima.texto}`;
             const systemInstruction = montarInstrucaoSistema({ contextoFicha, lore, memoria, semFerramentas: !preferencias.mesa });
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
