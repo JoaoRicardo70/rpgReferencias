@@ -16,6 +16,7 @@ import usePedidosCriacao from '../../hooks/usePedidosCriacao';
 import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
+import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
 import {
     montarLinhasSessao, listarDestinosRegistros, montarPedidoResumo, extrairDestinoSugerido, montarTextoMemoria,
 } from '../../core/sextaFeiraSessao';
@@ -786,8 +787,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             const systemInstruction = montarInstrucaoSistema({ contextoFicha, lore, memoria, semFerramentas: !preferencias.mesa });
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
-            const soMestre = ['propor_tier_list', 'poder_do_grupo'];
-            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO].filter(d => !(
+            const soMestre = ['propor_tier_list', 'poder_do_grupo', ...ACOES_SO_MESTRE];
+            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES].filter(d => !(
                 (!preferencias.lore && d.name === 'buscar_lore') || (!preferencias.memoria && d.name === 'memorizar_fato')
                 || (!isMestre && soMestre.includes(d.name))
             ));
@@ -806,9 +807,15 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ferramentas: preferencias.mesa ? {
                     declaracoes,
                     // Pedido de uma ferramenta de fonte desligada é recusado.
-                    executar: (nome, args) => (declaracoes.some(d => d.name === nome) || !DECLARACOES_FERRAMENTAS.some(d => d.name === nome)
-                        ? executarFerramenta(nome, args, estadoMesa, opcoesFerramentas)
-                        : { erro: 'Essa fonte está desligada nesta conversa.' }),
+                    executar: (nome, args) => (NOMES_ACOES.includes(nome)
+                        // 🤖 Mapa (core/sextaFeiraAcoes.js): lê a visão do Mapa NA HORA do pedido; o clima pede o OK do Mestre.
+                        ? executarAcaoMapa(nome, args, { ...estadoMesa, mapa: useStore.getState().mapaSexta }, {
+                            ...(useStore.getState().acoesSextaMapa || {}),
+                            confirmar: (opcoes) => dialogos.confirmar(opcoes),
+                        })
+                        : ((declaracoes.some(d => d.name === nome) || !DECLARACOES_FERRAMENTAS.some(d => d.name === nome))
+                            ? executarFerramenta(nome, args, estadoMesa, opcoesFerramentas)
+                            : { erro: 'Essa fonte está desligada nesta conversa.' })),
                 } : null,
                 aoReceberTexto: (parcial) => setRespostaParcial(parcial),
             });

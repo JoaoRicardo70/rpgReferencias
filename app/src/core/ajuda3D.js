@@ -51,6 +51,7 @@ export function secoesDaAjuda({ temPersonagem = true } = {}) {
             { teclas: ['R'], texto: 'régua: mede casas e metros até onde o mouse aponta (clique fixa)' },
             { teclas: ['G'], texto: '"Olhem aqui": marca a casa apontada para todos (Alt+clique também)' },
             { teclas: ['✨'], texto: 'qualidade gráfica: Alta, Média ou Baixa (para PC mais fraco)' },
+            { teclas: ['🔔'], texto: 'a Sexta-Feira avisa à direita: Vida baixa, sua vez, você é o próximo (🔈 liga a voz)' },
         ],
     });
     return secoes;

@@ -62,6 +62,8 @@ import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
 import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo, chavesDePlanosAbertosDaMesa } from '../../core/alvoCombate';
 import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
+import { visaoDoMapaParaSexta, chaveDaVisao } from '../../core/sextaFeiraAcoes';
+import { enviarPing } from '../../services/ping';
 
 // 🎯 O Dano Rápido do Mestre conta como GOLPE (nível normal): dispara o evento `atingido` dos gatilhos de quem o sofre.
 
@@ -1836,6 +1838,29 @@ export function MapaFormProvider({ children }) {
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps -- chaveResumoTurno já resume ordemIniciativa/turnoAtualIndex/cena/foraDaOrdem
     }, [chaveResumoTurno]);
+
+    // 🤖 Sexta-Feira no Mapa (core/sextaFeiraAcoes.js): publica o que ESTA pessoa vê na cena exibida (tokens3D já sem
+    // ocultos, com ilusões e cegueira aplicadas) só quando muda, e registra ações estáveis que leem a versão atual.
+    const visaoSexta = useMemo(() => visaoDoMapaParaSexta({ tokens3D, meuNome, cenaId: cenaRenderId, cena: cenaAtual }), [tokens3D, meuNome, cenaRenderId, cenaAtual]);
+    const chaveVisaoSexta = chaveDaVisao(visaoSexta);
+    useEffect(() => {
+        useStore.getState?.()?.setMapaSexta?.(visaoSexta);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- chaveVisaoSexta resume visaoSexta
+    }, [chaveVisaoSexta]);
+    const acoesSextaRef = useRef({ cenaRenderId, definirClimaDaCena });
+    useEffect(() => { acoesSextaRef.current = { cenaRenderId, definirClimaDaCena }; }, [cenaRenderId, definirClimaDaCena]);
+    useEffect(() => {
+        const acoes = {
+            marcar: ({ x, y, z }) => enviarPing({ x, y, z, cenaId: acoesSextaRef.current.cenaRenderId }),
+            definirClima: (cenaId, hora, clima) => acoesSextaRef.current.definirClimaDaCena(cenaId || acoesSextaRef.current.cenaRenderId, hora, clima),
+        };
+        useStore.getState?.()?.setAcoesSextaMapa?.(acoes);
+        return () => {
+            const estado = useStore.getState?.();
+            if (estado?.acoesSextaMapa === acoes) estado.setAcoesSextaMapa?.(null);
+            if (estado?.mapaSexta) estado.setMapaSexta?.(null);
+        };
+    }, []);
 
     const value = useMemo(() => ({
         minhaFicha, meuNome, personagens, feedCombate, isMestre, souCriador, alvoSelecionado, cenario, abaAtiva,

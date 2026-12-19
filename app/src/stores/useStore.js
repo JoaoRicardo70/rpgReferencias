@@ -347,6 +347,13 @@ const useStore = create(
         // MapaFormContext.jsx e core/turnos.js.
         acoesOrdemTurnoMapa: null,
         setAcoesOrdemTurnoMapa: (acoes) => set((state) => { state.acoesOrdemTurnoMapa = acoes || null; }),
+        // 🤖 O que a Sexta-Feira enxerga e pode fazer no Mapa (core/sextaFeiraAcoes.js): o MapaFormProvider publica a
+        // cena exibida com os personagens que ESTA pessoa vê ({ cenaId, cenaNome, escala, hora, clima, tokens }) e
+        // ações estáveis ({ marcar({ x, y, z }), definirClima(cenaId, hora, clima) }).
+        mapaSexta: null,
+        setMapaSexta: (visao) => set((state) => { state.mapaSexta = visao || null; }),
+        acoesSextaMapa: null,
+        setAcoesSextaMapa: (acoes) => set((state) => { state.acoesSextaMapa = acoes || null; }),
         setDivisorPoderMesa: (valor) => set((state) => {
             const v = (parseFloat(valor) > 0) ? parseFloat(valor) : 1;
             state.divisorPoderMesa = v;

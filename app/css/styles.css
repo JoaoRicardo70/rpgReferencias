@@ -4720,3 +4720,19 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .ajuda3d-teclas kbd { padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(0, 255, 204, 0.5); background: rgba(0, 255, 204, 0.08); color: #00ffcc; font: 600 0.85em inherit; white-space: nowrap; }
 .ajuda3d-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 0.8em; color: #8aa0b8; }
 .ajuda3d-ok { margin: 0; padding: 8px 18px; }
+
+/* 🔔 Avisos da Sexta-Feira no 3D (AvisosSexta3D.jsx): meio da direita, sem bloquear o tabuleiro. */
+.avisos-sexta3d { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); z-index: 3; width: min(300px, calc(100% - 16px)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.avisos-sexta3d-lista { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.avisos-sexta3d-item { pointer-events: auto; width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; padding: 8px 10px 8px 12px; border-radius: 10px; border: 1px solid rgba(0, 255, 204, 0.55); border-left: 4px solid #00ffcc; background: rgba(6, 10, 20, 0.92); box-shadow: 0 0 16px rgba(0, 255, 204, 0.2); color: #e6f1ff; animation: avisosSexta3dEntra 0.25s ease-out; }
+.avisos-sexta3d-item.nivel-atencao { border-color: rgba(255, 204, 0, 0.6); border-left-color: #ffcc00; box-shadow: 0 0 16px rgba(255, 204, 0, 0.2); }
+.avisos-sexta3d-item.nivel-perigo { border-color: rgba(255, 0, 60, 0.7); border-left-color: #ff003c; box-shadow: 0 0 18px rgba(255, 0, 60, 0.3); }
+.avisos-sexta3d-item.nivel-destaque { border-color: rgba(255, 0, 170, 0.6); border-left-color: #ff00aa; box-shadow: 0 0 18px rgba(255, 0, 170, 0.25); }
+.avisos-sexta3d-quem { grid-column: 1; font-size: 0.7em; letter-spacing: 0.08em; text-transform: uppercase; color: #00ffcc; }
+.avisos-sexta3d-texto { grid-column: 1; font-weight: bold; font-size: 0.95em; }
+.avisos-sexta3d-fechar { grid-column: 2; grid-row: 1 / span 2; width: 26px; height: 26px; border: none; border-radius: 6px; background: transparent; color: #8aa0b8; cursor: pointer; font-size: 0.9em; }
+.avisos-sexta3d-fechar:hover, .avisos-sexta3d-fechar:focus-visible { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.avisos-sexta3d-voz { pointer-events: auto; width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(0, 255, 204, 0.45); background: rgba(6, 10, 20, 0.85); color: #e6f1ff; cursor: pointer; }
+.avisos-sexta3d-voz.ativo { border-color: #00ffcc; box-shadow: 0 0 8px rgba(0, 255, 204, 0.4); }
+@keyframes avisosSexta3dEntra { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .avisos-sexta3d-item { animation: none; } }

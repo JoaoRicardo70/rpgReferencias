@@ -9,6 +9,7 @@ import Zonas3D from './Zonas3D';
 import Clima3D from './Clima3D';
 import Pings3D from './Pings3D';
 import AjudaControles3D from './AjudaControles3D';
+import AvisosSexta3D from './AvisosSexta3D';
 import { jaViuAjuda, marcarAjudaVista } from '../../core/ajuda3D';
 import { teclaDoPing } from '../../core/ping3D';
 import { ambienteComClima, climaDaCena } from '../../core/clima3D';
@@ -520,6 +521,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                 )}
             </div>
             <AjudaControles3D aberta={ajudaAberta} aoFechar={fecharAjuda} temPersonagem={focoNoMapa} />
+            {/* 🔔 A Sexta-Feira avisa sozinha: Vida baixa, sua vez, você é o próximo. */}
+            <AvisosSexta3D />
             {pingArmado && (
                 <div className="camera3d-dica">📍 clique na casa que todos devem olhar · G marca onde o mouse aponta</div>
             )}
