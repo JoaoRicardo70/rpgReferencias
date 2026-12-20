@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     normalizarPoder, normalizarMagia, normalizarItem, normalizarTierList, normalizarProposta,
     avaliarEquilibrio, anexarNaLista, resumirProposta, DECLARACOES_CRIACAO, TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE,
-    ATRIBUTOS_EFEITO, PROPRIEDADES_EFEITO, IDS_RANKS, ELEMENTOS_CONHECIDOS, CAMPO_FICHA_POR_TIPO,
+    ATRIBUTOS_EFEITO, PROPRIEDADES_EFEITO, IDS_RANKS, ELEMENTOS_CONHECIDOS, CAMPO_FICHA_POR_TIPO, removerDaLista,
 } from './sextaFeiraCriacao';
 
 describe('normalizarPoder', () => {
@@ -412,5 +412,37 @@ describe('normalizarMagia - limite de dados do elemento', () => {
     it('elemento de nivel alto (Vida 2500) comporta mais dados', () => {
         const r = normalizarMagia({ nome: 'Onda', elemento: 'Vida', dadosExtraQtd: 100, dadosExtraFaces: 20 });
         expect(r.objeto.dadosExtraQtd).toBe(100);
+    });
+});
+
+describe('removerDaLista', () => {
+    it('tira so o item com o id (comparando como string)', () => {
+        const r = removerDaLista([{ id: 1, nome: 'A' }, { id: 2, nome: 'B' }], '1');
+        expect(r).toEqual([{ id: 2, nome: 'B' }]);
+    });
+    it('id inexistente: lista igual', () => {
+        expect(removerDaLista([{ id: 1 }], 9)).toEqual([{ id: 1 }]);
+    });
+    it('aceita objeto estilo Firebase e descarta nulos', () => {
+        expect(removerDaLista({ 0: { id: 'a' }, 1: null, 2: { id: 'b' } }, 'a')).toEqual([{ id: 'b' }]);
+    });
+    it('null/undefined/primitivo: lista vazia', () => {
+        expect(removerDaLista(null, 1)).toEqual([]);
+        expect(removerDaLista(undefined, 1)).toEqual([]);
+        expect(removerDaLista('x', 1)).toEqual([]);
+    });
+    it('nao muta a lista original', () => {
+        const l = [{ id: 1 }, { id: 2 }];
+        removerDaLista(l, 1);
+        expect(l).toHaveLength(2);
+    });
+});
+
+describe('DECLARACOES_CRIACAO > substitui', () => {
+    it('so as propor_* tem substitui', () => {
+        DECLARACOES_CRIACAO.forEach((d) => {
+            const tem = !!d.parameters?.properties?.substitui;
+            expect(tem).toBe(d.name.startsWith('propor_'));
+        });
     });
 });

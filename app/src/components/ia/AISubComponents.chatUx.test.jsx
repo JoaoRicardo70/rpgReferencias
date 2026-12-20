@@ -389,12 +389,13 @@ describe('PainelContextoSexta', () => {
             expect(screen.getByRole('button', { name: botoes.lore }).getAttribute('aria-pressed')).toBe('false');
             expect(screen.getByRole('button', { name: botoes.voz }).getAttribute('aria-pressed')).toBe('true');
         });
-        it('desligar Dados da mesa faz o proximo envio ir sem ferramentas', async () => {
+        it('desligar Dados da mesa faz o proximo envio ir so com as ferramentas de criacao', async () => {
             chamarGemini.mockResolvedValue('r');
             montar();
             fireEvent.click(screen.getByRole('button', { name: botoes.mesa }));
             await act(async () => { fireEvent.click(screen.getByText(ATALHOS_JOGADOR[0].rotulo)); });
-            expect(chamarGemini.mock.calls[0][0].ferramentas).toBeNull();
+            const { declaracoes } = chamarGemini.mock.calls[0][0].ferramentas;
+            expect(declaracoes.every(d => d.name.startsWith('propor_'))).toBe(true);
         });
     });
 });

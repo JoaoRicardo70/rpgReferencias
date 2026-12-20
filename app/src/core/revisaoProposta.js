@@ -1,0 +1,103 @@
+// ==========================================
+// ✏️ REVISÃO DE PROPOSTAS DA SEXTA-FEIRA — lógica pura.
+//
+// Co-criação: quando o Mestre (ou o jogador) pede um ajuste ("aumenta o dano pra 6d8"), a Sexta-Feira não cria um
+// cartão novo do zero: ela chama a mesma ferramenta propor_* com `substitui` = id da proposta anterior. O cartão
+// novo vira a versão seguinte (v2, v3…), mostra o que mudou e o anterior sai de cena.
+// ==========================================
+
+export const SUBSTITUI_SCHEMA = {
+    type: 'STRING',
+    description: 'Ao AJUSTAR uma proposta que ainda está aberta (cartão "nova"), passe aqui o id dela (ex.: "prop_123_0"): o cartão vira a versão seguinte e mostra o que mudou. Mande a proposta COMPLETA de novo, não só o que mudou. Para algo novo, omita.',
+};
+
+// Acrescenta `substitui` às ferramentas propor_* (as outras ficam como estão).
+export function comSubstitui(declaracao) {
+    if (!declaracao || !String(declaracao.name || '').startsWith('propor_')) return declaracao;
+    const parametros = declaracao.parameters || { type: 'OBJECT', properties: {} };
+    return { ...declaracao, parameters: { ...parametros, properties: { ...(parametros.properties || {}), substitui: SUBSTITUI_SCHEMA } } };
+}
+
+const ROTULOS = {
+    nome: 'Nome', descricao: 'Descrição', categoria: 'Categoria', vertente: 'Vertente', elemento: 'Elemento',
+    dadosQtd: 'Qtd. de dados', dadosFaces: 'Faces do dado', custoPercentual: 'Custo (%)', energia: 'Energia', acao: 'Ação',
+    alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
+    suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
+    iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
+};
+const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
+const MAX_TEXTO = 60;
+
+const curto = (v) => {
+    if (v === undefined || v === null || v === '') return '—';
+    if (typeof v === 'boolean') return v ? 'sim' : 'não';
+    if (typeof v === 'number' || typeof v === 'string') {
+        const s = String(v);
+        return s.length > MAX_TEXTO ? `${s.slice(0, MAX_TEXTO - 1)}…` : s;
+    }
+    return null; // objeto/lista: tratado à parte
+};
+
+const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// Rótulo de um item de lista (efeito, estado, buff…): nome, id ou atributo.
+function rotuloItem(item) {
+    if (!item || typeof item !== 'object') return curto(item) || '?';
+    const base = item.nome || item.id || item.atributo || '?';
+    if (item.atributo && item.valor !== undefined) return `${base}${item.nome ? ` (${item.atributo})` : ''} = ${item.dado || item.valor}`;
+    if (item.stacks) return `${base} ×${item.stacks}`;
+    return String(base);
+}
+
+// Lista legível do que mudou entre duas versões de uma proposta (só o que é diferente).
+export function diferencasProposta(antes, depois) {
+    const a = antes && typeof antes === 'object' ? antes : {};
+    const d = depois && typeof depois === 'object' ? depois : {};
+    const chaves = [...new Set([...Object.keys(a), ...Object.keys(d)])].filter(k => !IGNORAR.has(k));
+    const linhas = [];
+    // Dados juntos ("4d8 → 6d8") em vez de duas linhas.
+    const temDados = ['dadosQtd', 'dadosFaces'].some(k => !igual(a[k], d[k]));
+    if (temDados && (a.dadosQtd || d.dadosQtd)) {
+        const dado = (o) => (o.dadosQtd && o.dadosFaces ? `${o.dadosQtd}d${o.dadosFaces}` : '—');
+        linhas.push(`Dados: ${dado(a)} → ${dado(d)}`);
+    }
+    chaves.forEach((k) => {
+        if ((k === 'dadosQtd' || k === 'dadosFaces') && temDados) return;
+        if (igual(a[k], d[k])) return;
+        const rotulo = ROTULOS[k] || k;
+        const va = a[k];
+        const vd = d[k];
+        if (Array.isArray(va) || Array.isArray(vd)) {
+            const la = (Array.isArray(va) ? va : []).map(rotuloItem);
+            const ld = (Array.isArray(vd) ? vd : []).map(rotuloItem);
+            const saiu = la.filter(x => !ld.includes(x));
+            const entrou = ld.filter(x => !la.includes(x));
+            if (entrou.length) linhas.push(`${rotulo}: + ${entrou.join(', ')}`);
+            if (saiu.length) linhas.push(`${rotulo}: − ${saiu.join(', ')}`);
+            if (!entrou.length && !saiu.length) linhas.push(`${rotulo}: ajustados`);
+            return;
+        }
+        const ca = curto(va);
+        const cd = curto(vd);
+        if (ca !== null && cd !== null) linhas.push(k === 'descricao' ? `${rotulo}: reescrita` : `${rotulo}: ${ca} → ${cd}`);
+        else linhas.push(`${rotulo}: ajustado`);
+    });
+    return linhas;
+}
+
+// Procura a proposta a ser substituída no histórico: precisa existir, ser do mesmo tipo e ainda estar aberta.
+export function acharPropostaAberta(historico, id, tipo) {
+    if (!id) return null;
+    for (let i = (historico || []).length - 1; i >= 0; i--) {
+        const p = (historico[i]?.propostas || []).find(x => x && x.id === id);
+        if (p) return p.estado === 'nova' && p.tipo === tipo ? p : null;
+    }
+    return null;
+}
+
+// Uma linha por cartão de uma resposta, para o histórico mandado ao Gemini (assim ela sabe os ids para ajustar).
+export function linhaDosCartoes(propostas) {
+    const lista = (Array.isArray(propostas) ? propostas : []).filter(p => p && p.id);
+    if (!lista.length) return '';
+    return `[Cartões desta resposta: ${lista.map(p => `${p.id} = ${p.tipo} "${p.objeto?.nome || 'Tier List'}" v${p.versao || 1} (${p.estado || 'nova'})`).join('; ')}]`;
+}

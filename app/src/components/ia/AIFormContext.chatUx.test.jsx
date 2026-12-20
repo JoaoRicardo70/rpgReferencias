@@ -196,13 +196,16 @@ describe('preferencias', () => {
         expect(nomes(arg.ferramentas.declaracoes)).not.toContain('memorizar_fato');
         expect(nomes(arg.ferramentas.declaracoes)).toContain('buscar_lore');
     });
-    it('mesa off: ferramentas null, contexto minimo, instrucao sem a linha de ferramentas', async () => {
+    it('mesa off: so as ferramentas de criacao, contexto minimo, instrucao sem a linha de ferramentas', async () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ mesa: false }));
         chamarGemini.mockResolvedValue('r');
         const { result } = montar();
         await digitarEEnviar(result, 'oi');
         const arg = chamarGemini.mock.calls[0][0];
-        expect(arg.ferramentas).toBeNull();
+        // Só as propor_* (não leem a mesa): ela nunca despeja o JSON da criação no texto.
+        expect(arg.ferramentas.declaracoes.length).toBeGreaterThan(0);
+        expect(arg.ferramentas.declaracoes.every(d => d.name.startsWith('propor_'))).toBe(true);
+        expect(await arg.ferramentas.executar('consultar_ficha', { nome: 'Ana' })).toEqual({ erro: 'Os dados da mesa estão desligados nesta conversa.' });
         expect(arg.systemInstruction).toContain('Quem fala: Ana');
         expect(arg.systemInstruction).toContain('Papel: Jogador');
         expect(arg.systemInstruction).toContain('desligou o acesso aos dados da mesa');

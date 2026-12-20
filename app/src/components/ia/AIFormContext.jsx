@@ -14,6 +14,7 @@ import usePedidosCriacao from '../../hooks/usePedidosCriacao';
 import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
+import { acharPropostaAberta, diferencasProposta } from '../../core/revisaoProposta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -742,12 +743,29 @@ export function AIFormProvider({ children }) {
             };
             // Propostas de criação feitas nesta resposta (viram cartões na mensagem da Sexta-Feira).
             const propostasDoTurno = [];
+            // ✏️ Ajustes (core/revisaoProposta.js): cartões abertos de respostas anteriores que esta resposta substitui.
+            const substituidas = new Set();
+            let seqProposta = 0; // id único mesmo quando um ajuste troca um cartão desta resposta no lugar
             const opcoesFerramentas = {
-                registrarProposta: async (p) => {
-                    const id = `prop_${Date.now()}_${propostasDoTurno.length}`;
+                registrarProposta: async ({ substitui, ...p }) => {
+                    const id = `prop_${Date.now()}_${seqProposta++}_${Math.random().toString(36).slice(2, 6)}`;
                     const extras = {};
                     // Tier List: fica presa ao capítulo aberto AGORA; NPC: à cena publicada agora.
                     if (p.tipo === 'tierlist') { extras.foco = loreFoco; extras.capituloId = capituloAtivoObj?.id; extras.capituloTitulo = capituloAtivoObj?.titulo || ''; }
+                    // Ajuste de um cartão aberto (desta resposta ou de uma anterior), para o mesmo alvo: vira a versão seguinte.
+                    // Um cartão antigo já ajustado nesta resposta: o novo ajuste encadeia na versão nova (não cria duas v2).
+                    const idxNoTurno = substitui ? propostasDoTurno.findIndex(x => (x.id === substitui || x.substitui === substitui || x.raiz === substitui) && x.tipo === p.tipo) : -1;
+                    const anterior = idxNoTurno >= 0 ? propostasDoTurno[idxNoTurno] : acharPropostaAberta(historicoBase, substitui, p.tipo);
+                    const mesmaFicha = anterior && (anterior.alvo || '') === (p.alvo || '');
+                    if (anterior && mesmaFicha) {
+                        const versao = (anterior.versao || 1) + 1;
+                        const mudancas = diferencasProposta(anterior.objeto, p.objeto);
+                        // `raiz`: o cartão original da cadeia (v1), para quantos ajustes vierem na mesma resposta caírem no mesmo cartão.
+                        const nova = { id, ...p, ...extras, estado: 'nova', versao, mudancas, substitui: anterior.id, raiz: anterior.raiz || anterior.id };
+                        if (idxNoTurno >= 0) propostasDoTurno.splice(idxNoTurno, 1, nova);
+                        else { substituidas.add(anterior.id); propostasDoTurno.push(nova); }
+                        return { id, versao, mudancas };
+                    }
                     propostasDoTurno.push({ id, ...p, ...extras, estado: 'nova' });
                     return id;
                 },
@@ -787,6 +805,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 || (!isMestre && soMestre.includes(d.name))
             ));
 
+            // Só as propor_* (poder_do_grupo também mora em DECLARACOES_CRIACAO, mas lê as fichas do grupo).
+            const declaracoesCriacao = declaracoes.filter(d => d.name.startsWith('propor_') && DECLARACOES_CRIACAO.some(c => c.name === d.name));
+
             let textoPedido = msgUsuario || 'Faça um resumo do arquivo anexado.';
             const dicaMencoes = descreverMencoes(msgUsuario, alvosMencao, { comFerramentas: preferencias.mesa });
             if (dicaMencoes) textoPedido += `\n\n(${dicaMencoes})`;
@@ -813,10 +834,27 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                         : ((declaracoes.some(d => d.name === nome) || !DECLARACOES_FERRAMENTAS.some(d => d.name === nome))
                             ? executarFerramenta(nome, args, estadoMesa, opcoesFerramentas)
                             : { erro: 'Essa fonte está desligada nesta conversa.' })),
-                } : null,
+                } : {
+                    // Sem "Dados da mesa": só as ferramentas de criação (não leem a mesa), para ela nunca despejar JSON no texto.
+                    declaracoes: declaracoesCriacao,
+                    // A resposta volta enxuta: sem avaliação de equilíbrio (lida da ficha) nem dicas de ferramentas desligadas.
+                    executar: async (nome, args) => {
+                        if (!declaracoesCriacao.some(d => d.name === nome)) return { erro: 'Os dados da mesa estão desligados nesta conversa.' };
+                        const r = await executarFerramenta(nome, args, estadoMesa, opcoesFerramentas);
+                        if (!r || r.erro) return r && r.erro ? { erro: String(r.erro).replace(/\s*Use listar_personagens\.?/, '') } : r;
+                        const { equilibrio, ...enxuto } = r;
+                        return enxuto;
+                    },
+                },
                 aoReceberTexto: (parcial) => { setRespostaParcial(parcial); falaGradual?.acrescentar(parcial); },
             });
-            setHistorico(prev => [...prev, { role: 'ai', texto: resposta, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) }]);
+            setHistorico(prev => [
+                // O cartão antigo de um ajuste sai de cena (fica no histórico como "substituído pela v2").
+                ...(substituidas.size ? prev.map(m => (!Array.isArray(m.propostas) || !m.propostas.some(x => substituidas.has(x.id)) ? m : {
+                    ...m, propostas: m.propostas.map(x => (substituidas.has(x.id) && x.estado === 'nova' ? { ...x, estado: 'substituida' } : x)),
+                })) : prev),
+                { role: 'ai', texto: resposta, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) },
+            ]);
             falaGradual?.terminar(resposta);
         } catch (err) {
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
@@ -931,13 +969,12 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
     // Pedidos de jogadores (gravar, validar, aprovar, recusar): hooks/usePedidosCriacao.js, o mesmo
     // usado pelas notificações da aba do Mestre.
-    const { gravarNaFicha, aprovarPendente, recusarPendente } = usePedidosCriacao(dialogos);
+    const { gravarNaFicha, removerDaFichaGravada, aprovarPendente, recusarPendente } = usePedidosCriacao(dialogos);
 
     // Grava de fato uma criação já validada (usado pelo Mestre, direto ou ao aprovar um pedido).
     const gravarCriacao = useCallback(async ({ tipo, objeto, alvo, quantidade, cenaId: cenaProposta, foco: focoProposta, capituloId: capituloProposta }) => {
         if (tipo === 'poder' || tipo === 'magia' || tipo === 'item' || tipo === 'combo' || tipo === 'followup') {
-            await gravarNaFicha({ tipo, objeto, alvo });
-            return;
+            return gravarNaFicha({ tipo, objeto, alvo });
         }
         if (tipo === 'tierlist') {
             const foco = focoProposta || loreFoco;
@@ -965,13 +1002,15 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // já que o estado 'aplicada' só chega ao histórico depois da gravação.
     const aplicandoRef = useRef(new Set());
     const aplicarProposta = useCallback(async (msgIdx, propostaId) => {
-        const proposta = historico[msgIdx]?.propostas?.find(p => p.id === propostaId);
+        // Lê o histórico ATUAL (o clique pode ter sido há 1,4 s, durante a animação de montagem): cartão já ajustado/descartado não grava.
+        const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
         if (!isMestre || !proposta || proposta.estado !== 'nova' || aplicandoRef.current.has(propostaId)) return false;
         aplicandoRef.current.add(propostaId);
         try {
-            await gravarCriacao(proposta);
-            atualizarProposta(msgIdx, propostaId, { estado: 'aplicada' });
-            dialogos.avisar(`✅ ${proposta.objeto?.nome || 'Tier List'} aplicado${proposta.alvo ? ` em ${proposta.alvo}` : ''}.`);
+            const gravado = await gravarCriacao(proposta);
+            // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
+            atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && gravado.campo ? { gravado } : {}) });
+            dialogos.avisar(`✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
             dialogos.avisar(`Não foi possível aplicar: ${err?.message || 'erro desconhecido'}.`, 'erro');
@@ -979,10 +1018,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } finally {
             aplicandoRef.current.delete(propostaId);
         }
-    }, [isMestre, historico, gravarCriacao, atualizarProposta, dialogos]);
+    }, [isMestre, gravarCriacao, atualizarProposta, dialogos]);
 
     const enviarPropostaParaAprovacao = useCallback(async (msgIdx, propostaId) => {
-        const proposta = historico[msgIdx]?.propostas?.find(p => p.id === propostaId);
+        const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
         if (!proposta || proposta.estado !== 'nova' || !mesaId) return false;
         if (!TIPOS_PEDIDO_JOGADOR.includes(proposta.tipo)) return false;
         try {
@@ -994,7 +1033,33 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             dialogos.avisar(`Não foi possível enviar: ${err?.message || 'erro desconhecido'}.`, 'erro');
             return false;
         }
-    }, [historico, mesaId, meuNome, atualizarProposta, dialogos]);
+    }, [mesaId, meuNome, atualizarProposta, dialogos]);
+
+    // ↩️ Desfaz uma criação montada na ficha: tira o item (pelo id) e o cartão volta a ficar aberto, para ajustar e montar de novo.
+    const desfazerProposta = useCallback(async (msgIdx, propostaId) => {
+        const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
+        if (!isMestre || !proposta || proposta.estado !== 'aplicada' || !proposta.gravado) return false;
+        const ok = await dialogos.confirmar({
+            titulo: '↩️ Desfazer na ficha?',
+            mensagem: `Tira "${proposta.objeto?.nome || 'a criação'}" da ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}, inclusive o que tiver sido mexido nela depois de montada.`,
+            textoConfirmar: 'Desfazer',
+        });
+        if (!ok) return false;
+        try {
+            const removido = await removerDaFichaGravada(proposta.gravado);
+            if (removido === false) {
+                atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });
+                dialogos.avisar(`"${proposta.objeto?.nome || 'A criação'}" já não estava na ficha: o cartão voltou a ficar aberto.`);
+                return true;
+            }
+            atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });
+            dialogos.avisar(`↩️ ${proposta.objeto?.nome || 'Criação'} desfeito: a ficha voltou a ser como era.`);
+            return true;
+        } catch (err) {
+            dialogos.avisar(`Não foi possível desfazer: ${err?.message || 'erro desconhecido'}.`, 'erro');
+            return false;
+        }
+    }, [isMestre, removerDaFichaGravada, atualizarProposta, dialogos]);
 
     const descartarProposta = useCallback((msgIdx, propostaId) => {
         atualizarProposta(msgIdx, propostaId, { estado: 'descartada' });
@@ -1038,7 +1103,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
-        sextaFeiraPendentes, aplicarProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
+        sextaFeiraPendentes, aplicarProposta, desfazerProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
     }), [
         minhaFicha, meuNome, personagens, subAba, mensagem, historico, carregando,
         loreFoco, novoPersonagem, novoAvatar, capitulosPresente, capituloAtivoId, arcoAtivoIdPresente,
@@ -1053,7 +1118,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
-        sextaFeiraPendentes, aplicarProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
+        sextaFeiraPendentes, aplicarProposta, desfazerProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
     ]);
 
     return (

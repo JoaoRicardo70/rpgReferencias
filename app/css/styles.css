@@ -1928,6 +1928,19 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-criacao-avisos { color: #ffb366; list-style: none; padding-left: 0; }
 .sexta-criacao-acoes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .sexta-criacao-estado { color: #aab; font-size: 0.82em; font-weight: bold; }
+.sexta-criacao-substituida { opacity: 0.55; }
+/* ✏️ Ajuste por conversa: selo da versão e o que mudou. */
+.sexta-criacao-versao { padding: 1px 7px; border-radius: 8px; border: 1px solid #ff00aa; color: #ff00aa; font-size: 0.75em; font-weight: bold; }
+.sexta-criacao-mudancas { margin: 6px 0; padding: 6px 10px; border-left: 3px solid #ff00aa; background: rgba(255, 0, 170, 0.07); border-radius: 6px; font-size: 0.85em; }
+.sexta-criacao-mudancas-titulo { color: #ff7ad1; font-weight: bold; }
+.sexta-criacao-mudancas ul { margin: 4px 0 0; padding-left: 18px; }
+/* 🛠️ Montando na ficha: as linhas aparecem uma a uma, como alguém preenchendo. */
+.sexta-criacao-montando { border-color: #00ffcc; box-shadow: 0 0 16px rgba(0, 255, 204, 0.35); }
+.sexta-criacao-montando-aviso { margin: 4px 0; color: #00ffcc; font-size: 0.85em; font-weight: bold; animation: sextaMontandoPulso 0.9s ease-in-out infinite; }
+.sexta-criacao-montando .sexta-criacao-efeitos li { animation: sextaMontandoLinha 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 110ms + 150ms); }
+@keyframes sextaMontandoLinha { from { opacity: 0; transform: translateX(-8px); background: rgba(0, 255, 204, 0.25); } to { opacity: 1; transform: none; background: transparent; } }
+@keyframes sextaMontandoPulso { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .sexta-criacao-montando .sexta-criacao-efeitos li, .sexta-criacao-montando-aviso { animation: none; } }
 .sexta-pendentes { border-top-color: rgba(255, 204, 0, 0.4); }
 .sexta-pendentes .sexta-painel-titulo { color: #ffd84d; }
 .sexta-pendente { display: flex; flex-direction: column; gap: 6px; background: rgba(0, 0, 0, 0.35); border: 1px solid #3a3320; border-radius: 6px; padding: 7px 8px; }

@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
 import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarFichaSilencioso } from '../services/firebase-sync';
-import { CAMPO_FICHA_POR_TIPO, TIPOS_PEDIDO_JOGADOR, anexarNaLista, normalizarProposta } from '../core/sextaFeiraCriacao';
+import { CAMPO_FICHA_POR_TIPO, TIPOS_PEDIDO_JOGADOR, anexarNaLista, removerDaLista, normalizarProposta } from '../core/sextaFeiraCriacao';
 import { aplicarExcecaoRaca, ehHabilidadeDeRaca, racasAcessoPadraoParaFicha } from '../core/racas';
 import { verificarAcessoHabilidadeRaca } from '../core/racasAcesso';
-import { anexarNaFicha, enviarPendente, registrarDecisao, reivindicarPendente } from '../services/sextaFeiraDados';
+import { anexarNaFicha, removerDaFicha, enviarPendente, registrarDecisao, reivindicarPendente } from '../services/sextaFeiraDados';
 
 // 🛠️ PEDIDOS DE CRIAÇÃO DOS JOGADORES (Sexta-Feira): gravar na ficha, aprovar e recusar.
 // Usado pelo painel da Sexta-Feira (AIFormContext) e pela aba do Mestre (notificações + Grimório),
@@ -50,13 +50,31 @@ export default function usePedidosCriacao(dialogos) {
             objeto = acessoRaca.objeto;
         }
         const novo = { ...objeto, id: Date.now() };
-        if (sanitizarNome(alvo || '') === sanitizarNome(meuNome || '')) {
+        const propria = sanitizarNome(alvo || '') === sanitizarNome(meuNome || '');
+        if (propria) {
             updateFicha((f) => { f[campo] = anexarNaLista(f[campo], novo); });
             salvarFichaSilencioso();
         } else {
             await anexarNaFicha(mesaId, alvo, campo, novo);
         }
+        // Onde foi parar: é o que o ↩️ Desfazer da Sexta-Feira usa.
+        return { campo, id: novo.id, alvo, propria };
     }, [meuNome, mesaId, updateFicha, decidirAcessoRaca, dialogos]);
+
+    // ↩️ Tira da ficha uma criação gravada por gravarNaFicha (pelo id; o resto da ficha fica como está).
+    // Devolve false se o item já não estava lá (nada a desfazer).
+    const removerDaFichaGravada = useCallback(async ({ campo, id, alvo }) => {
+        // Só os campos onde a Sexta-Feira grava (o histórico do chat é local e pode ter sido mexido).
+        if (!Object.values(CAMPO_FICHA_POR_TIPO).includes(campo) || id === undefined || id === null) throw new Error('Não sei o que desfazer.');
+        const tem = (lista) => (Array.isArray(lista) ? lista : (lista && typeof lista === 'object' ? Object.values(lista) : [])).some(x => x && String(x.id) === String(id));
+        if (sanitizarNome(alvo || '') === sanitizarNome(meuNome || '')) {
+            if (!tem(useStore.getState().minhaFicha?.[campo])) return false;
+            updateFicha((f) => { f[campo] = removerDaLista(f[campo], id); });
+            salvarFichaSilencioso();
+            return true;
+        }
+        return removerDaFicha(mesaId, alvo, campo, id);
+    }, [meuNome, mesaId, updateFicha]);
 
     // Tudo é validado DE NOVO antes de gravar (o pedido veio do banco e qualquer um da mesa
     // consegue escrever lá): o tipo, o objeto, e que o pedido é para a própria ficha de quem
@@ -133,5 +151,5 @@ export default function usePedidosCriacao(dialogos) {
         }
     }, [isMestre, mesaId, dialogos]);
 
-    return { gravarNaFicha, validarPedido, aprovarPendente, recusarPendente };
+    return { gravarNaFicha, removerDaFichaGravada, validarPedido, aprovarPendente, recusarPendente };
 }

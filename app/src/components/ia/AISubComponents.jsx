@@ -12,7 +12,7 @@ import { modoDoDitado, ehAppDesktop, ditadoGeminiLembrado, lembrarDitadoGemini }
 import { podeGravarFala, gravarAteCalar, transcreverFala } from '../../services/ditadoGemini';
 import { falar, temVoz, estaFalando, pararVoz as calarSexta, assinarFimDaFala } from '../../services/falaSexta';
 import MarkdownSexta from './MarkdownSexta';
-import { ROTULO_TIPO } from '../../core/sextaFeiraCriacao';
+import { ROTULO_TIPO, descreverDestinoPedido } from '../../core/sextaFeiraCriacao';
 import DetalhesCriacao from './DetalhesCriacao';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import GravadorPanel from './GravadorPanel';
@@ -204,32 +204,65 @@ function BotaoOuvir({ texto }) {
     return <button type="button" className="sexta-chip-btn" onClick={ouvir} title="Ouvir esta resposta" aria-label="Ouvir esta resposta">🔊</button>;
 }
 
-const ESTADO_PROPOSTA = { aplicada: '✅ Aplicada', enviada: '⏳ Enviada ao Mestre', descartada: '🗑️ Descartada' };
+const ESTADO_PROPOSTA = { aplicada: '✅ Aplicada', enviada: '⏳ Enviada ao Mestre', descartada: '🗑️ Descartada', substituida: '✏️ Substituída por uma versão nova (abaixo)' };
+const TIPOS_NA_FICHA = ['poder', 'magia', 'item', 'combo', 'followup'];
+// Tempo da animação de "montando na ficha" antes de gravar (sem animação, grava na hora).
+const MONTAGEM_MS = 1400;
+const semAnimacao = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function CartaoProposta({ proposta, msgIdx }) {
     const ctx = useAIForm();
     const [ocupado, setOcupado] = useState(false);
+    const [montando, setMontando] = useState(false);
+    const montadoRef = useRef(true);
+    useEffect(() => { montadoRef.current = true; return () => { montadoRef.current = false; }; }, []);
     if (!ctx) return null;
     const { isMestre } = ctx;
     const titulo = proposta.tipo === 'tierlist' ? 'Tier List' : (proposta.objeto?.nome || 'Sem nome');
-    const executar = async (fn) => { setOcupado(true); try { await fn(msgIdx, proposta.id); } finally { setOcupado(false); } };
-    const podeEnviar = !isMestre && ['poder', 'magia', 'item', 'combo', 'followup'].includes(proposta.tipo);
+    const executar = async (fn) => { setOcupado(true); try { await fn(msgIdx, proposta.id); } finally { if (montadoRef.current) setOcupado(false); } };
+    const podeEnviar = !isMestre && TIPOS_NA_FICHA.includes(proposta.tipo);
+    const naFicha = TIPOS_NA_FICHA.includes(proposta.tipo);
+    // 🛠️ Montar na ficha: as linhas da criação vão aparecendo uma a uma (como alguém preenchendo) e aí grava.
+    const montar = async () => {
+        if (!naFicha || semAnimacao()) { await executar(ctx.aplicarProposta); return; }
+        setOcupado(true);
+        setMontando(true);
+        await new Promise(r => setTimeout(r, MONTAGEM_MS));
+        if (!montadoRef.current) return;
+        setMontando(false);
+        await executar(ctx.aplicarProposta);
+    };
+    const destino = naFicha ? descreverDestinoPedido(proposta.tipo, proposta.objeto) : null;
+    const estado = proposta.estado || 'nova';
     return (
-        <div className={`sexta-criacao sexta-criacao-${proposta.estado || 'nova'}`}>
+        <div className={`sexta-criacao sexta-criacao-${estado}${montando ? ' sexta-criacao-montando' : ''}`}>
             <div className="sexta-criacao-topo">
                 <span className="sexta-criacao-tipo">🛠️ {ROTULO_TIPO[proposta.tipo] || proposta.tipo}{proposta.quantidade > 1 ? ` × ${proposta.quantidade}` : ''}</span>
                 <strong className="sexta-criacao-nome">{titulo}</strong>
+                {proposta.versao > 1 && <span className="sexta-criacao-versao" title="Versão ajustada na conversa">v{proposta.versao}</span>}
                 {proposta.alvo && <span className="sexta-criacao-alvo">para {proposta.alvo}</span>}
                 {proposta.cenaNome && <span className="sexta-criacao-alvo">na cena "{proposta.cenaNome}"</span>}
                 {proposta.tipo === 'tierlist' && proposta.capituloTitulo && <span className="sexta-criacao-alvo">no capítulo "{proposta.capituloTitulo}"</span>}
             </div>
-            <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />
+            {Array.isArray(proposta.mudancas) && proposta.mudancas.length > 0 && estado !== 'substituida' && (
+                <div className="sexta-criacao-mudancas">
+                    <span className="sexta-criacao-mudancas-titulo">✏️ O que mudou desde a v{proposta.versao - 1}</span>
+                    <ul>{proposta.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
+                </div>
+            )}
+            {montando && <div className="sexta-criacao-montando-aviso" aria-live="polite">🛠️ Montando na ficha{proposta.alvo ? ` de ${proposta.alvo}` : ''}…</div>}
+            {estado !== 'substituida' && <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />}
             <div className="sexta-criacao-acoes">
-                {proposta.estado && proposta.estado !== 'nova' ? (
-                    <span className="sexta-criacao-estado">{ESTADO_PROPOSTA[proposta.estado] || proposta.estado}</span>
+                {estado === 'aplicada' && proposta.gravado ? (
+                    <>
+                        <span className="sexta-criacao-estado">✅ Montada na ficha{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
+                        {isMestre && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title="Tira da ficha e deixa o cartão aberto para ajustar">↩️ Desfazer</button>}
+                    </>
+                ) : estado !== 'nova' ? (
+                    <span className="sexta-criacao-estado">{ESTADO_PROPOSTA[estado] || estado}</span>
                 ) : (
                     <>
-                        {isMestre && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={() => executar(ctx.aplicarProposta)}>✅ Aplicar</button>}
+                        {isMestre && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{naFicha ? '🛠️ Montar na ficha' : '✅ Aplicar'}</button>}
                         {podeEnviar && <button type="button" className="sexta-chip-btn azul" disabled={ocupado} onClick={() => executar(ctx.enviarPropostaParaAprovacao)}>📨 Enviar para aprovação</button>}
                         {!isMestre && !podeEnviar && <span className="sexta-criacao-estado">Só o Mestre pode aplicar isto.</span>}
                         <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => ctx.descartarProposta(msgIdx, proposta.id)}>Descartar</button>

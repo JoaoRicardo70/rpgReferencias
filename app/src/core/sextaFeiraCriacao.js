@@ -11,6 +11,7 @@
 //   magia                  -> components/arsenal/ElementosFormContext.jsx (salvarNovoElem)
 //   item                   -> components/arsenal/ArsenalFormContext.jsx (salvarNovoItem)
 // ==========================================
+import { comSubstitui } from './revisaoProposta.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO } from './efeitos-constants.js';
 import { normalizarPasta } from './pastas.js';
@@ -670,6 +671,12 @@ export function anexarNaLista(atual, objeto) {
     return [...base.filter(Boolean), objeto];
 }
 
+// ↩️ Desfazer uma criação montada pela Sexta-Feira: tira da lista o item com esse id (o resto fica como está).
+export function removerDaLista(atual, id) {
+    const base = Array.isArray(atual) ? atual : (atual && typeof atual === 'object' ? Object.values(atual) : []);
+    return base.filter(item => item && String(item.id) !== String(id));
+}
+
 // Resumo curto pra cartões e pra lista de pendências do Mestre.
 export function resumirProposta(tipo, objeto, { extras: comExtras = true } = {}) {
     const base = resumirBase(tipo, objeto);
@@ -885,7 +892,8 @@ export const DECLARACOES_CRIACAO = [
             required: ['ranks'],
         },
     },
-];
+// ✏️ `substitui` em todas as propor_*: ajuste vira a versão seguinte do mesmo cartão (core/revisaoProposta.js).
+].map(comSubstitui);
 
 export const TIPO_POR_FERRAMENTA = {
     propor_habilidade: 'poder', propor_magia: 'magia', propor_item: 'item', propor_tier_list: 'tierlist', propor_combo: 'combo', propor_follow_up: 'followup',

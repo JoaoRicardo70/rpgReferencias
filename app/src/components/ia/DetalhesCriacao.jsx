@@ -13,13 +13,13 @@ export default function DetalhesCriacao({ tipo, objeto, avisos }) {
             {objeto.descricao && <p className="sexta-criacao-descricao">{objeto.descricao}</p>}
             {extras.length > 0 && (
                 <ul className="sexta-criacao-efeitos">
-                    {extras.map((linha, i) => <li key={i}>{linha}</li>)}
+                    {extras.map((linha, i) => <li key={i} style={{ '--i': i }}>{linha}</li>)}
                 </ul>
             )}
             {efeitos.length > 0 && (
                 <ul className="sexta-criacao-efeitos">
                     {efeitos.map((e, i) => (
-                        <li key={i}>{e.passivo ? '🛡️' : '⚡'} {e.nome}: <code>{e.atributo}</code> · <code>{e.propriedade}</code> = <strong>{e.valor}</strong></li>
+                        <li key={i} style={{ '--i': extras.length + i }}>{e.passivo ? '🛡️' : '⚡'} {e.nome}: <code>{e.atributo}</code> · <code>{e.propriedade}</code> = <strong>{e.valor}</strong></li>
                     ))}
                 </ul>
             )}

@@ -145,21 +145,33 @@ describe('CartaoProposta - jogador', () => {
 describe('CartaoProposta - Mestre', () => {
     beforeEach(() => useStore.setState({ isMestre: true, meuNome: 'Ana' }));
 
-    it('mostra Aplicar e nao mostra Enviar para aprovacao', async () => {
+    it('mostra Montar na ficha e nao mostra Enviar para aprovacao', async () => {
         montar();
         await enviar([HAB]);
-        expect(within(cartao()).getByText('✅ Aplicar')).toBeTruthy();
+        expect(within(cartao()).getByText('🛠️ Montar na ficha')).toBeTruthy();
         expect(within(cartao()).queryByText('📨 Enviar para aprovação')).toBeNull();
         expect(within(cartao()).queryByText('Só o Mestre pode aplicar isto.')).toBeNull();
     });
-    it('Aplicar grava na ficha e mostra Aplicada', async () => {
+    it('Montar na ficha anima, grava na ficha e mostra Montada na ficha', async () => {
         montar();
         await enviar([HAB]);
-        fireEvent.click(screen.getByText('✅ Aplicar'));
-        await waitFor(() => expect(cartao().textContent).toContain('✅ Aplicada'));
+        fireEvent.click(screen.getByText('🛠️ Montar na ficha'));
+        // Durante a montagem o cartão mostra o aviso e ainda não gravou.
+        expect(cartao().textContent).toContain('Montando na ficha');
+        expect(useStore.getState().minhaFicha.poderes || []).toHaveLength(0);
+        await waitFor(() => expect(cartao().textContent).toContain('✅ Montada na ficha'), { timeout: 4000 });
         expect(useStore.getState().minhaFicha.poderes).toHaveLength(1);
         expect(salvarFichaSilencioso).toHaveBeenCalled();
-        expect(screen.queryByText('✅ Aplicar')).toBeNull();
+        expect(screen.queryByText('🛠️ Montar na ficha')).toBeNull();
+    });
+    it('Desfazer tira da ficha e deixa o cartao aberto de novo', async () => {
+        montar();
+        await enviar([HAB]);
+        fireEvent.click(screen.getByText('🛠️ Montar na ficha'));
+        await waitFor(() => expect(cartao().textContent).toContain('✅ Montada na ficha'), { timeout: 4000 });
+        fireEvent.click(within(cartao()).getByText('↩️ Desfazer'));
+        await waitFor(() => expect(within(cartao()).getByText('🛠️ Montar na ficha')).toBeTruthy());
+        expect(useStore.getState().minhaFicha.poderes).toHaveLength(0);
     });
     it('alvo diferente aparece como "para Bruno"', async () => {
         montar();

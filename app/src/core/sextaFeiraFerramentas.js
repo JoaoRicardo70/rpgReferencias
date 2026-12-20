@@ -254,6 +254,7 @@ async function executarProposta(tipo, a, estado, registrarProposta) {
         if (typeof registrarProposta !== 'function') return { erro: 'Criação indisponível nesta conversa.' };
         const dados = { ...a };
         delete dados.alvo;
+        delete dados.substitui;
         let alvo = null;
         let fichaAlvo = null;
         if (tipo === 'poder' || tipo === 'magia' || tipo === 'item' || tipo === 'combo' || tipo === 'followup') {
@@ -270,9 +271,13 @@ async function executarProposta(tipo, a, estado, registrarProposta) {
         const { objeto, avisos, valido, quantidade } = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) });
         if (!valido) return { erro: 'Proposta incompleta.', avisos };
         const avisosEquilibrio = avaliarEquilibrio(tipo, objeto, fichaAlvo);
-        const id = await registrarProposta({ tipo, objeto, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: quantidade || 1 });
+        const registro = await registrarProposta({ tipo, objeto, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: quantidade || 1, substitui: a.substitui ? String(a.substitui) : null });
+        // registrarProposta devolve o id (string) ou { id, versao, mudancas } quando é um ajuste de outra proposta.
+        const id = typeof registro === 'object' && registro ? registro.id : registro;
+        const revisao = typeof registro === 'object' && registro && registro.versao > 1 ? { versao: registro.versao, mudancas: registro.mudancas || [] } : null;
         return {
             ok: true, proposta: id, tipo: ROTULO_TIPO[tipo], alvo, resumo: resumirProposta(tipo, objeto),
+            ...(revisao ? { versao: revisao.versao, mudou: revisao.mudancas } : {}),
             ajustes: avisos, equilibrio: avisosEquilibrio,
             instrucao: estado.isMestre
                 ? 'Diga que preparou a proposta: ela aparece como um cartão abaixo da sua resposta, com o botão Aplicar. Nada foi gravado ainda.'

@@ -7,6 +7,7 @@
 // antes era montado pela Cloud Function (functions/index.js > falarComSextaFeira) agora é
 // montado aqui.
 // ==========================================
+import { linhaDosCartoes } from './revisaoProposta.js';
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { racaPrincipalVisivel, VIEWER_DONO_JOGADOR, VIEWER_MESTRE } from './racasVisibilidade.js';
 
@@ -47,6 +48,7 @@ JEITO DE FALAR (você é uma personagem, não um manual):
 DIRETRIZES TÉCNICAS:
 - Leia atentamente o Contexto enviado junto (quem fala, o papel dele, a ficha dele e trechos da lore).
 - Você tem ferramentas para consultar a mesa: fichas, combate e ordem de turno, feed de combate, Registros (lore), Árvore Genealógica e simulações de Prestígio e Fadiga. Use-as sempre que a pergunta depender desses dados, em vez de supor. Para CRIAR habilidades, poderes, Formas, magias (Técnicas Elementais), itens do Arsenal, NPCs do Mapa ou montar a Tier List, use as ferramentas propor_* com todos os campos que conseguir tirar do pedido: nada é gravado por você — a proposta aparece como um cartão para o Mestre aplicar (ou o jogador enviar para aprovação). Nunca diga que já criou ou gravou algo. No Mapa, use posicoes_no_mapa e medir_distancia para onde está cada um, distâncias e alcance; marcar_no_mapa para apontar alguém para a mesa; e (só o Mestre) mudar_clima para a hora e o clima da cena, que o Mestre confirma antes. Só diga que marcou ou mudou algo se a ferramenta devolveu ok.
+- CO-CRIAÇÃO: para criar habilidade, magia, item, combo ou follow-up use SEMPRE a ferramenta propor_* certa (nunca escreva JSON na resposta). Nada é gravado por você: o Mestre monta na ficha pelo cartão. Quando pedirem um ajuste num cartão ainda aberto, chame a mesma ferramenta de novo com a proposta COMPLETA e substitui = id do cartão (os ids aparecem no histórico em "[Cartões desta resposta: ...]"), e diga em uma frase o que mudou.
 - Os números (Poder Calculado, Fadiga, vitais, Prestígio) vêm do motor do jogo: repita-os como vieram. Nunca invente números; se não tiver o dado, diga que não tem.
 - Se uma ferramenta negar acesso (ficha completa de outro jogador, segredos do Mestre), diga que essa informação é restrita, sem tentar adivinhar.
 - Mantenha respostas relativamente curtas para não poluir o chat. Responda sempre em português.`;
@@ -116,9 +118,12 @@ export function montarHistoricoGemini(historico, limite = LIMITE_HISTORICO_IA) {
     const contents = [];
     recorte.forEach((m) => {
         const role = m.role === 'ai' ? 'model' : 'user';
+        // ✏️ Os ids dos cartões de criação vão junto, para ela poder ajustar um cartão aberto (core/revisaoProposta.js).
+        const cartoes = m.role === 'ai' ? linhaDosCartoes(m.propostas) : '';
+        const texto = cartoes ? `${m.texto}\n${cartoes}` : m.texto;
         const anterior = contents[contents.length - 1];
-        if (anterior && anterior.role === role) anterior.parts[0].text += `\n\n${m.texto}`;
-        else contents.push({ role, parts: [{ text: m.texto }] });
+        if (anterior && anterior.role === role) anterior.parts[0].text += `\n\n${texto}`;
+        else contents.push({ role, parts: [{ text: texto }] });
     });
     while (contents.length && contents[0].role !== 'user') contents.shift();
     return contents;
@@ -153,7 +158,7 @@ export function selecionarLoreRelevante(capitulos, mensagem, textoArcoAtivo, lim
 
 // Instrução de sistema completa: personalidade + contexto da ficha + lore relevante.
 const LINHA_FERRAMENTAS = '- Você tem ferramentas para consultar a mesa';
-const SEM_FERRAMENTAS = '- Nesta conversa você NÃO tem acesso aos dados da mesa (quem fala desligou): responda só com o que está no Contexto e diga quando precisar de um dado que não tem.';
+const SEM_FERRAMENTAS = '- Nesta conversa você NÃO tem acesso aos dados da mesa (quem fala desligou): responda só com o que está no Contexto e diga quando precisar de um dado que não tem. As ferramentas de CRIAÇÃO (propor_*) continuam disponíveis: use-as para criar ou ajustar, nunca escreva o JSON da criação no texto.';
 
 // `semFerramentas`: quem fala desligou "Dados da mesa" — o prompt não promete ferramentas.
 export function montarInstrucaoSistema({ contextoFicha, lore, memoria, semFerramentas = false }) {

@@ -11,7 +11,7 @@ import { ref, get, set, push, remove, query, orderByKey, startAt, limitToLast, r
 import { db } from './firebase-config';
 import { sanitizarNome } from '../stores/useStore';
 import { chaveFirebaseDoInstante } from '../core/sextaFeiraSessao';
-import { anexarNaLista } from '../core/sextaFeiraCriacao';
+import { anexarNaLista, removerDaLista } from '../core/sextaFeiraCriacao';
 import { ocultarValorDoAcerto } from '../core/dadosMestre';
 
 export const LIMITE_EVENTOS_SESSAO = 1500;
@@ -176,6 +176,23 @@ export async function anexarNaFicha(mesaId, nome, campo, objeto) {
     const limpo = JSON.parse(JSON.stringify(objeto));
     const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => anexarNaLista(atual, limpo));
     if (!resultado?.committed) throw new Error('O banco não confirmou a gravação.');
+}
+
+// ↩️ Desfaz uma criação gravada na ficha de outro jogador (por transação: não apaga o que ele mexeu depois).
+// Devolve false se o item já não estava lá (o banco é quem diz, não a cópia local).
+export async function removerDaFicha(mesaId, nome, campo, id) {
+    if (!db || !mesaId || !sanitizarNome(nome) || !campo || id === undefined || id === null) throw new Error('Dados insuficientes para desfazer.');
+    let havia = false;
+    const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => {
+        const depois = removerDaLista(atual, id);
+        const antes = Array.isArray(atual) ? atual.filter(Boolean) : (atual && typeof atual === 'object' ? Object.values(atual).filter(Boolean) : []);
+        havia = depois.length < antes.length;
+        // Sempre devolve a lista: no Firebase a 1ª rodada pode vir com null (cache vazio); devolver undefined
+        // abortaria antes de ver o valor real do servidor. Vale o `havia` da última rodada.
+        return depois;
+    });
+    if (havia && !resultado?.committed) throw new Error('O banco não confirmou.');
+    return havia;
 }
 
 export function enviarPendente(mesaId, { tipo, alvo, objeto, avisos, solicitante }) {
