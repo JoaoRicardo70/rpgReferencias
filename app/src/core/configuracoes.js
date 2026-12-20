@@ -10,6 +10,7 @@ export const CHAVE_VOLUME_MUSICA = 'rpg_volume_musica';
 export const PADROES_CONFIG = {
     volumeVozes: 100,     // % aplicado por cima do volume individual de cada jogador (0-100)
     volumeSexta: 100,     // % da voz da Sexta-Feira (0-100)
+    velocidadeSexta: 120, // % da velocidade da fala da Sexta-Feira (70-180); 100 = a do navegador, que soa arrastada
     tamanhoInterface: 100, // % de zoom do app (80-130)
     reduzirAnimacoes: false,
     // 🎲 Animação do dado: física (cai, quica e rola), simples (arremesso fixo) ou desligada.
@@ -28,6 +29,7 @@ export const OPCOES_ENUM_CONFIG = {
 export const LIMITES_CONFIG = {
     volumeVozes: [0, 100],
     volumeSexta: [0, 100],
+    velocidadeSexta: [70, 180],
     tamanhoInterface: [80, 130]
 };
 
@@ -79,6 +81,7 @@ export function assinarConfig(fn) {
 // Fração 0-1 pra multiplicar volumes.
 export const fracaoVolumeVozes = (config) => (config || lerConfig()).volumeVozes / 100;
 export const fracaoVolumeSexta = (config) => (config || lerConfig()).volumeSexta / 100;
+export const fracaoVelocidadeSexta = (config) => (config || lerConfig()).velocidadeSexta / 100;
 
 // ----- Volume da música (Jukebox): mesma chave de sempre, agora com aviso pra tela de Configurações e o player ficarem juntos -----
 const ouvintesMusica = new Set();

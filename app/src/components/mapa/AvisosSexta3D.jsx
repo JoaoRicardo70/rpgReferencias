@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { fotoParaAvisos, avisosNovos, textoFaladoDoAviso, avisosFalados, definirAvisosFalados, DURACAO_AVISO, MAX_AVISOS, CARENCIA_AVISOS } from '../../core/avisosSexta';
 import { configurarFalaSexta } from '../../core/vozSexta';
-import { fracaoVolumeSexta } from '../../core/configuracoes';
+import { fracaoVolumeSexta, fracaoVelocidadeSexta } from '../../core/configuracoes';
 
 // 🔊 Fala o aviso com a voz da Sexta-Feira (Web Speech). Não corta uma fala em andamento: entra na fila.
 function falarAviso(texto) {
@@ -11,7 +11,7 @@ function falarAviso(texto) {
         const falado = textoFaladoDoAviso(texto);
         if (!falado) return;
         const fala = new window.SpeechSynthesisUtterance(falado);
-        configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], fracaoVolumeSexta());
+        configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], fracaoVolumeSexta(), fracaoVelocidadeSexta());
         window.speechSynthesis.speak(fala);
     } catch (e) { /* sem voz */ }
 }

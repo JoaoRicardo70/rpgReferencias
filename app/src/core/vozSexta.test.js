@@ -186,3 +186,15 @@ describe('mensagemErroMicrofone', () => {
         expect(new Set(ms).size).toBe(6);
     });
 });
+
+describe('configurarFalaSexta - velocidade', () => {
+    it('padrao 1', () => { const f = {}; configurarFalaSexta(f, []); expect(f.rate).toBe(1); });
+    it('aplica a velocidade', () => { const f = {}; configurarFalaSexta(f, [], 1, 1.2); expect(f.rate).toBe(1.2); });
+    it('limita entre 0.5 e 2', () => {
+        const a = {}; configurarFalaSexta(a, [], 1, 5); expect(a.rate).toBe(2);
+        const b = {}; configurarFalaSexta(b, [], 1, 0.1); expect(b.rate).toBe(0.5);
+    });
+    it('invalida cai para 1', () => {
+        [NaN, 'x', 0, -1, undefined].forEach((inv) => { const f = {}; configurarFalaSexta(f, [], 1, inv); expect(f.rate).toBe(1); });
+    });
+});

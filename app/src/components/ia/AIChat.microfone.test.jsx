@@ -23,7 +23,7 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 const CHAVE_PREF = 'rpgSextaFeira_preferencias';
 const campo = () => screen.getByLabelText('Mensagem para a Sexta-Feira');
 const montar = () => render(<AIFormProvider><AIChat /></AIFormProvider>);
-const botaoMic = () => screen.queryByRole('button', { name: /Falar com a Sexta-Feira|Parar de ouvir/ });
+const botaoMic = () => screen.queryByRole('button', { name: /^(Falar com a Sexta-Feira|Parar de ouvir|Interromper a Sexta-Feira)/ });
 
 let instancias;
 let falhaStart;

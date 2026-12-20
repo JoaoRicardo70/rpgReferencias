@@ -33,9 +33,11 @@ export function escolherVozFeminina(vozes) {
     return ordem.find(Boolean) || null;
 }
 
-// Aplica a voz feminina numa fala; sem voz feminina, deixa o tom mais agudo.
-export function configurarFalaSexta(fala, vozes, volume = 1) {
+// Aplica a voz feminina numa fala; sem voz feminina, deixa o tom mais agudo. `velocidade`: 1 = a do navegador.
+export function configurarFalaSexta(fala, vozes, volume = 1, velocidade = 1) {
     fala.lang = 'pt-BR';
+    const v = Number(velocidade);
+    fala.rate = Math.min(2, Math.max(0.5, Number.isFinite(v) && v > 0 ? v : 1));
     // Volume escolhido nas Configurações (0 a 1).
     fala.volume = Math.min(1, Math.max(0, Number.isFinite(Number(volume)) ? Number(volume) : 1));
     const voz = escolherVozFeminina(vozes);

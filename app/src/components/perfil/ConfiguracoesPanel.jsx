@@ -29,8 +29,9 @@ function SecaoAudio({ config }) {
         try {
             if (typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
             window.speechSynthesis.cancel();
-            const fala = new window.SpeechSynthesisUtterance('Olá! Este é o volume da minha voz.');
-            configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], lerConfig().volumeSexta / 100);
+            const fala = new window.SpeechSynthesisUtterance('Olá! Este é o volume e a velocidade da minha voz.');
+            const atual = lerConfig();
+            configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], atual.volumeSexta / 100, atual.velocidadeSexta / 100);
             window.speechSynthesis.speak(fala);
         } catch (e) { /* sem voz no navegador */ }
     }, []);
@@ -44,6 +45,8 @@ function SecaoAudio({ config }) {
                 <Controle rotulo="Voz da Sexta-Feira" valor={config.volumeSexta} onChange={v => salvarConfig({ volumeSexta: v })} />
                 <button type="button" className="btn-neon config-botao" onClick={testarSexta}>🔊 Testar</button>
             </div>
+            <Controle rotulo="Velocidade da fala da Sexta-Feira" valor={config.velocidadeSexta} min={LIMITES_CONFIG.velocidadeSexta[0]} max={LIMITES_CONFIG.velocidadeSexta[1]}
+                onChange={v => salvarConfig({ velocidadeSexta: v })} dica="100% é a velocidade normal do navegador (costuma soar arrastada)." />
         </div>
     );
 }

@@ -8,9 +8,7 @@ import {
     adicionarMensagemUsuario, selecionarLoreRelevante, montarInstrucaoSistema,
     listarAlvosMencao, descreverMencoes, normalizarCapitulos,
 } from '../../core/sextaFeira';
-import { markdownParaTextoFalado } from '../../core/markdownSexta';
-import { configurarFalaSexta } from '../../core/vozSexta';
-import { fracaoVolumeSexta } from '../../core/configuracoes';
+import { pararVoz, comecarFalaGradual } from '../../services/falaSexta';
 import { useDialogosSexta } from './DialogosSexta';
 import usePedidosCriacao from '../../hooks/usePedidosCriacao';
 import { chamarGemini } from '../../services/sextaFeiraIA';
@@ -52,24 +50,7 @@ function salvarPreferenciasChat(pref) {
     try { localStorage.setItem(CHAVE_PREFERENCIAS_CHAT, JSON.stringify(pref)); } catch (e) { /* sem localStorage */ }
 }
 
-// 🔊 Leitura em voz alta (Web Speech API do navegador, sem custo). Sem suporte, não faz nada.
-// O Chrome só carrega a lista de vozes depois do primeiro getVoices(): já pede aqui, para a voz
-// feminina estar disponível na primeira fala.
-try { if (typeof window !== 'undefined') window.speechSynthesis?.getVoices?.(); } catch (e) { /* sem voz */ }
-function pararVoz() {
-    try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* sem voz */ }
-}
-function falarTexto(texto) {
-    try {
-        if (typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
-        const falado = markdownParaTextoFalado(texto);
-        if (!falado) return;
-        window.speechSynthesis.cancel();
-        const fala = new window.SpeechSynthesisUtterance(falado);
-        configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], fracaoVolumeSexta());
-        window.speechSynthesis.speak(fala);
-    } catch (e) { /* sem voz */ }
-}
+// 🔊 Leitura em voz alta: services/falaSexta.js (frase a frase, começando enquanto a resposta ainda chega).
 
 // Cópia local da conversa, separada por mesa (a de uma mesa nunca aparece na outra).
 function chaveChatLocal(mesaId, nome) { return `rpgSextaFeira_chat_${mesaId || 'semMesa'}_${nome}`; }
@@ -737,6 +718,7 @@ export function AIFormProvider({ children }) {
     // usuário já deve estar no histórico; `historicoBase` é a conversa ANTES dela.
     const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false }) => {
         setCarregando(true);
+        let falaGradual = null;
         try {
             // Jogadores não recebem trechos do Futuro (spoilers) quando os Registros são da mesa.
             const capitulosParaIA = podeVerFuturo ? [...capitulosPresente, ...capitulosFuturo] : capitulosPresente;
@@ -811,6 +793,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             if (textoAnexo) textoPedido += `\n\n--- CONTEÚDO DO ARQUIVO ANEXADO (${nomeAnexo}) ---\n${textoAnexo}\n--- FIM DO ARQUIVO ---`;
             const contents = adicionarMensagemUsuario(montarHistoricoGemini(historicoBase), textoPedido);
 
+            // Pergunta feita pelo 🎤 é respondida em voz alta mesmo com a leitura automática desligada; a fala começa
+            // na primeira frase pronta, sem esperar a resposta inteira (como numa call).
+            falaGradual = (preferencias.voz || falarResposta) ? comecarFalaGradual() : null;
             const resposta = await chamarGemini({
                 chave: sextaFeiraConfig.chaveGemini,
                 modelo: sextaFeiraConfig.modelo || MODELO_GEMINI_PADRAO,
@@ -829,12 +814,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                             ? executarFerramenta(nome, args, estadoMesa, opcoesFerramentas)
                             : { erro: 'Essa fonte está desligada nesta conversa.' })),
                 } : null,
-                aoReceberTexto: (parcial) => setRespostaParcial(parcial),
+                aoReceberTexto: (parcial) => { setRespostaParcial(parcial); falaGradual?.acrescentar(parcial); },
             });
             setHistorico(prev => [...prev, { role: 'ai', texto: resposta, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) }]);
-            // Pergunta feita pelo 🎤 é respondida em voz alta mesmo com a leitura automática desligada.
-            if (preferencias.voz || falarResposta) falarTexto(resposta);
+            falaGradual?.terminar(resposta);
         } catch (err) {
+            // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
+            falaGradual?.terminar('');
             console.error('[Sexta-Feira]', err);
             setHistorico(prev => [...prev, { role: 'erro', texto: err?.message || 'Erro ao contactar a IA.' }]);
         } finally {

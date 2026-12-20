@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
     CHAVE_CONFIG, CHAVE_VOLUME_MUSICA, PADROES_CONFIG, lerConfig, salvarConfig, restaurarConfig, assinarConfig,
-    lerVolumeMusica, salvarVolumeMusica, assinarVolumeMusica, aplicarConfigVisual, fracaoVolumeVozes, fracaoVolumeSexta,
+    lerVolumeMusica, salvarVolumeMusica, assinarVolumeMusica, aplicarConfigVisual, fracaoVolumeVozes, fracaoVolumeSexta, fracaoVelocidadeSexta,
     OPCOES_ENUM_CONFIG, getConfigDado
 } from './configuracoes';
 
@@ -296,5 +296,24 @@ describe('getConfigDado', () => {
     });
     it('reduzirAnimacoes respeita o modo desligado', () => {
         expect(getConfigDado({ ...PADROES_CONFIG, reduzirAnimacoes: true, dadoModo: 'desligado' }).modo).toBe('desligado');
+    });
+});
+
+describe('velocidadeSexta', () => {
+    it('padrao 120 e limites 70-180', () => {
+        expect(PADROES_CONFIG.velocidadeSexta).toBe(120);
+        expect(salvarConfig({ velocidadeSexta: 10 }).velocidadeSexta).toBe(70);
+        expect(salvarConfig({ velocidadeSexta: 999 }).velocidadeSexta).toBe(180);
+        expect(salvarConfig({ velocidadeSexta: 150 }).velocidadeSexta).toBe(150);
+    });
+    it('valor invalido volta ao padrao', () => {
+        localStorage.setItem(CHAVE_CONFIG, JSON.stringify({ velocidadeSexta: 'lixo' }));
+        expect(lerConfig().velocidadeSexta).toBe(120);
+    });
+    it('fracaoVelocidadeSexta', () => {
+        expect(fracaoVelocidadeSexta({ velocidadeSexta: 100 })).toBe(1);
+        expect(fracaoVelocidadeSexta()).toBe(1.2);
+        salvarConfig({ velocidadeSexta: 80 });
+        expect(fracaoVelocidadeSexta()).toBe(0.8);
     });
 });

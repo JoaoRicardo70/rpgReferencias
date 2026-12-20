@@ -9,7 +9,7 @@
 
 export const TAXA_DITADO = 16000; // Hz: bom para fala e deixa o áudio pequeno (≈32 KB/s)
 export const MAX_SEGUNDOS_DITADO = 30;
-export const SILENCIO_PARA_PARAR = 1400; // ms de silêncio depois de falar → envia
+export const SILENCIO_PARA_PARAR = 1000; // ms de silêncio depois de falar → envia
 export const ESPERA_SEM_FALA = 8000; // ms sem ouvir nada → desiste ("não ouvi nada")
 export const NIVEL_DE_FALA = 0.02; // RMS (0–1) acima disto conta como voz
 export const CHAVE_DITADO_GEMINI = 'rpgDitadoGemini'; // '1' = o reconhecimento do navegador já falhou aqui

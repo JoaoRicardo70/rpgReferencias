@@ -7,11 +7,10 @@ import {
 } from '../../core/sextaFeira';
 import { ModalSexta } from './DialogosSexta';
 import { resumoFichaDetalhado } from '../../core/sextaFeiraFerramentas';
-import { markdownParaTextoFalado } from '../../core/markdownSexta';
-import { configurarFalaSexta, juntarTextoFalado, mensagemErroMicrofone } from '../../core/vozSexta';
+import { juntarTextoFalado, mensagemErroMicrofone } from '../../core/vozSexta';
 import { modoDoDitado, ehAppDesktop, ditadoGeminiLembrado, lembrarDitadoGemini } from '../../core/ditadoVoz';
 import { podeGravarFala, gravarAteCalar, transcreverFala } from '../../services/ditadoGemini';
-import { fracaoVolumeSexta } from '../../core/configuracoes';
+import { falar, temVoz, estaFalando, pararVoz as calarSexta, assinarFimDaFala } from '../../services/falaSexta';
 import MarkdownSexta from './MarkdownSexta';
 import { ROTULO_TIPO } from '../../core/sextaFeiraCriacao';
 import DetalhesCriacao from './DetalhesCriacao';
@@ -200,15 +199,8 @@ function ResumirSessaoMestre() {
 
 // 🔊 Lê uma resposta em voz alta (Web Speech API do navegador). Some se o navegador não tiver voz.
 function BotaoOuvir({ texto }) {
-    if (typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return null;
-    const ouvir = () => {
-        try {
-            window.speechSynthesis.cancel();
-            const fala = new window.SpeechSynthesisUtterance(markdownParaTextoFalado(texto));
-            configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], fracaoVolumeSexta());
-            window.speechSynthesis.speak(fala);
-        } catch (e) { /* sem voz */ }
-    };
+    if (!temVoz()) return null;
+    const ouvir = () => { falar(texto); };
     return <button type="button" className="sexta-chip-btn" onClick={ouvir} title="Ouvir esta resposta" aria-label="Ouvir esta resposta">🔊</button>;
 }
 
@@ -403,6 +395,14 @@ function BotaoMicrofone() {
     const [transcrevendo, setTranscrevendo] = useState(false);
     const [parcial, setParcial] = useState('');
     const [falhouNavegador, setFalhouNavegador] = useState(ditadoGeminiLembrado);
+    // 📞 Modo conversa (como uma call): depois que ela responde falando, o microfone abre de novo sozinho.
+    const [emChamada, setEmChamada] = useState(false);
+    const [falando, setFalando] = useState(false);
+    const emChamadaRef = useRef(false);
+    const aguardandoRef = useRef(false); // mandou uma fala na chamada e espera ela terminar de responder
+    const filaRef = useRef(null); // fala dita (interrompendo) enquanto a resposta anterior ainda chegava: vai em seguida
+    const descartarRef = useRef(false); // desligou a chamada no meio da fala: o que foi ouvido não é enviado
+    const comecarRef = useRef(null);
     const reconhecedorRef = useRef(null);
     const gravacaoRef = useRef(null);
     const montadoRef = useRef(true);
@@ -423,6 +423,48 @@ function BotaoMicrofone() {
             abortarRef.current?.abort();
         };
     }, []);
+    // Volta a ouvir quando a resposta acabou de chegar E ela terminou de falar (o que vier por último).
+    const retomarSePronto = useRef(() => {});
+    retomarSePronto.current = () => {
+        if (!emChamadaRef.current || !aguardandoRef.current) return;
+        if (ctxRef.current?.carregando || estaFalando()) return;
+        aguardandoRef.current = false;
+        setTimeout(() => {
+            // Se o microfone já foi aberto na mão (🎤/🔇) nesse intervalo, não abre de novo.
+            if (!montadoRef.current || !emChamadaRef.current || reconhecedorRef.current || gravacaoRef.current) return;
+            comecarRef.current?.();
+        }, 250);
+    };
+    useEffect(() => assinarFimDaFala((motivo) => {
+        if (!montadoRef.current) return;
+        setFalando(estaFalando());
+        if (motivo === 'fim') retomarSePronto.current();
+    }), []);
+    const carregandoAgora = !!ctx?.carregando;
+    useEffect(() => {
+        setFalando(estaFalando());
+        if (carregandoAgora) return;
+        // Erro da IA (cota, chave…) também desliga a chamada, senão ela ficaria reabrindo o microfone à toa.
+        const ultima = ctxRef.current?.historico?.at?.(-1);
+        if (emChamadaRef.current && ultima && ultima.role === 'erro') {
+            filaRef.current = null;
+            emChamadaRef.current = false;
+            aguardandoRef.current = false;
+            setEmChamada(false);
+            return;
+        }
+        // Fala que esperava a resposta anterior terminar: manda agora.
+        const naFila = filaRef.current;
+        if (naFila && emChamadaRef.current) {
+            filaRef.current = null;
+            aguardandoRef.current = true;
+            ctxRef.current?.setMensagem?.('');
+            ctxRef.current?.enviarMensagem?.(naFila, { porVoz: true });
+            return;
+        }
+        filaRef.current = null;
+        retomarSePronto.current();
+    }, [carregandoAgora]);
     const Reconhecimento = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
     const modo = modoDoDitado({
         temReconhecimento: !!Reconhecimento,
@@ -433,26 +475,52 @@ function BotaoMicrofone() {
     });
     if (!ctx || !modo) return null;
 
-    const avisar = (texto) => ctxRef.current?.dialogos?.avisar?.(texto, 'erro');
+    const avisarErro = (texto) => ctxRef.current?.dialogos?.avisar?.(texto, 'erro');
+    const encerrarChamada = (texto) => {
+        emChamadaRef.current = false;
+        aguardandoRef.current = false;
+        setEmChamada(false);
+        if (texto) ctxRef.current?.dialogos?.avisar?.(texto, 'ok');
+    };
+    // Qualquer erro de microfone/transcrição desliga a chamada (senão ela ficaria tentando ouvir em loop).
+    const avisar = (texto) => {
+        if (emChamadaRef.current) encerrarChamada();
+        avisarErro(texto);
+    };
+    // "Não ouvi nada" na chamada = desligar, sem cara de erro.
+    const semFala = () => {
+        if (emChamadaRef.current) encerrarChamada('📞 Chamada com a Sexta-Feira encerrada (não ouvi mais nada).');
+        else avisarErro(mensagemErroMicrofone('no-speech'));
+    };
 
     // O que foi falado vai para a conversa (igual nos dois modos).
     const entregarFala = (falado) => {
         const atual = ctxRef.current;
-        if (!falado || !atual) return;
+        if (descartarRef.current) { descartarRef.current = false; return; }
+        if (!atual) return;
+        if (!falado) { if (emChamadaRef.current) semFala(); return; }
         const texto = juntarTextoFalado(atual.mensagem, falado);
+        // Na chamada, falou por cima enquanto a resposta anterior ainda chegava: entra na fila e vai em seguida.
+        if (emChamadaRef.current && atual.carregando && !atual.nomeArquivo && atual.iaConfigurada) {
+            filaRef.current = texto;
+            return;
+        }
         // Sem enviar agora (anexo, resposta em andamento ou IA sem chave): o texto fica no campo.
         if (atual.nomeArquivo || atual.carregando || !atual.iaConfigurada) {
+            if (emChamadaRef.current) encerrarChamada();
             atual.setMensagem(texto);
             // Sem chave: o envio direto não mexe no campo e só mostra o aviso de configuração.
             if (!atual.iaConfigurada) atual.enviarMensagem(texto);
             return;
         }
         atual.setMensagem('');
+        if (emChamadaRef.current) aguardandoRef.current = true;
         atual.enviarMensagem(texto, { porVoz: true });
     };
 
     const comecarGemini = async () => {
-        ctx.pararVoz?.();
+        descartarRef.current = false;
+        calarSexta();
         let gravacao;
         try { gravacao = gravarAteCalar(); } catch (e) { avisar(mensagemErroMicrofone('falha')); return; }
         gravacaoRef.current = gravacao;
@@ -472,7 +540,8 @@ function BotaoMicrofone() {
         gravacaoRef.current = null;
         if (!montadoRef.current) return;
         setOuvindo(false);
-        if (resultado.motivo === 'sem-fala') { avisar(mensagemErroMicrofone('no-speech')); return; }
+        if (descartarRef.current) { descartarRef.current = false; return; }
+        if (resultado.motivo === 'sem-fala') { semFala(); return; }
         setTranscrevendo(true);
         const abortar = typeof AbortController === 'function' ? new AbortController() : null;
         abortarRef.current = abortar;
@@ -485,7 +554,7 @@ function BotaoMicrofone() {
                 sinal: abortar ? abortar.signal : null,
             });
             if (!montadoRef.current) return;
-            if (!falado) { avisar(mensagemErroMicrofone('no-speech')); return; }
+            if (!falado) { semFala(); return; }
             entregarFala(falado);
         } catch (err) {
             if (montadoRef.current) avisar(err?.message || mensagemErroMicrofone('falha'));
@@ -496,6 +565,7 @@ function BotaoMicrofone() {
     };
 
     const comecarNavegador = () => {
+        descartarRef.current = false;
         let rec;
         try { rec = new Reconhecimento(); } catch (e) { avisar(mensagemErroMicrofone('falha')); return; }
         rec.lang = 'pt-BR';
@@ -523,6 +593,7 @@ function BotaoMicrofone() {
                 lembrarDitadoGemini();
                 return;
             }
+            if (e.error === 'no-speech') { semFala(); return; }
             avisar(mensagemErroMicrofone(e.error));
         };
         rec.onend = () => {
@@ -539,7 +610,7 @@ function BotaoMicrofone() {
             entregarFala(falado);
         };
         // A Sexta-Feira para de falar, senão o microfone ouve a própria voz dela.
-        ctx.pararVoz?.();
+        calarSexta();
         try {
             rec.start();
             reconhecedorRef.current = rec;
@@ -547,23 +618,45 @@ function BotaoMicrofone() {
         } catch (e) { avisar(mensagemErroMicrofone('falha')); }
     };
     const comecar = modo === 'gemini' ? comecarGemini : comecarNavegador;
+    comecarRef.current = comecar;
     const parar = () => {
         if (gravacaoRef.current) { gravacaoRef.current.parar(); return; }
         try { reconhecedorRef.current?.stop(); } catch (e) { /* já parado */ }
     };
+    // Enquanto ela fala, o 🎤 corta a fala e já começa a ouvir (como interromper alguém na call).
+    const interromperEOuvir = () => { aguardandoRef.current = false; calarSexta(); comecar(); };
+    const alternarChamada = () => {
+        if (emChamadaRef.current) {
+            encerrarChamada();
+            filaRef.current = null;
+            calarSexta();
+            // Desligar não envia o que estava sendo ouvido.
+            if (reconhecedorRef.current || gravacaoRef.current) { descartarRef.current = true; parar(); }
+            else if (transcrevendo) descartarRef.current = true;
+            return;
+        }
+        emChamadaRef.current = true;
+        setEmChamada(true);
+        if (!ouvindo && !transcrevendo && !ctx.carregando) comecar();
+        else if (ctx.carregando) aguardandoRef.current = true;
+    };
 
-    const rotulo = transcrevendo ? 'Transcrevendo o que você falou' : ouvindo ? 'Parar de ouvir e enviar' : 'Falar com a Sexta-Feira';
+    const rotulo = transcrevendo ? 'Transcrevendo o que você falou' : ouvindo ? 'Parar de ouvir e enviar' : falando ? 'Interromper a Sexta-Feira e falar' : 'Falar com a Sexta-Feira';
     const textoOuvindo = modo === 'gemini' ? 'Ouvindo... (pare de falar para enviar)' : 'Ouvindo...';
+    const statusChamada = emChamada && !ouvindo && !transcrevendo ? (falando ? '📞 A Sexta-Feira está falando — 🎤 interrompe' : '📞 Em chamada — ela está pensando...') : '';
+    const rotuloChamada = emChamada ? 'Desligar a chamada com a Sexta-Feira' : 'Modo conversa: falar com a Sexta-Feira como numa call';
     return (
         <div className="sexta-mic">
-            {(ouvindo || transcrevendo) && (
+            {(ouvindo || transcrevendo || statusChamada) && (
                 <div className="sexta-mic-parcial" aria-live="polite">
-                    {transcrevendo ? '✍️ Transcrevendo...' : `🎤 ${parcial || textoOuvindo}`}
+                    {transcrevendo ? '✍️ Transcrevendo...' : ouvindo ? `🎤 ${parcial || textoOuvindo}` : statusChamada}
                 </div>
             )}
             <button type="button" className={`btn-neon sexta-mic-btn${ouvindo ? ' ouvindo' : ''}`}
-                onClick={ouvindo ? parar : comecar} disabled={transcrevendo || (!ouvindo && ctx.carregando)}
-                title={rotulo} aria-label={rotulo}>🎤</button>
+                onClick={ouvindo ? parar : falando ? interromperEOuvir : comecar} disabled={transcrevendo || (!ouvindo && !falando && ctx.carregando)}
+                title={rotulo} aria-label={rotulo}>{falando && !ouvindo ? '🔇' : '🎤'}</button>
+            <button type="button" className={`btn-neon sexta-mic-btn sexta-chamada-btn${emChamada ? ' em-chamada' : ''}`}
+                onClick={alternarChamada} aria-pressed={emChamada} title={rotuloChamada} aria-label={rotuloChamada}>📞</button>
         </div>
     );
 }

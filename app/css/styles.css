@@ -1767,7 +1767,9 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-envio-anexar.com-anexo { border-color: #ffcc00; color: #ffcc00; }
 .sexta-envio-btn { flex: 0 0 auto; width: 120px; height: 60px; padding: 0 20px; margin: 0; border-color: #00ffcc; color: #00ffcc; }
 .sexta-envio-btn:disabled { opacity: 0.4; }
-.sexta-mic { flex: none; }
+.sexta-mic { flex: none; display: flex; gap: 6px; }
+/* 📞 Modo conversa: verde enquanto a chamada está ligada. */
+.sexta-chamada-btn.em-chamada { border-color: #00ff88; color: #00ff88; box-shadow: 0 0 12px rgba(0, 255, 136, 0.45); }
 .sexta-mic-btn { width: 45px; height: 60px; padding: 0; margin: 0; border-color: #555; color: #888; font-size: 1.2em; }
 .sexta-mic-btn:disabled { opacity: 0.4; }
 .sexta-mic-btn.ouvindo { border-color: #ff003c; color: #ff003c; box-shadow: 0 0 14px rgba(255, 0, 60, 0.55); animation: sexta-mic-pulso 1.2s ease-in-out infinite; }
