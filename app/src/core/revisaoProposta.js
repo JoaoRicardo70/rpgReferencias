@@ -24,6 +24,7 @@ const ROTULOS = {
     alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
     suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
     iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
+    custoValor: 'Custo', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
 };
 const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
 const MAX_TEXTO = 60;

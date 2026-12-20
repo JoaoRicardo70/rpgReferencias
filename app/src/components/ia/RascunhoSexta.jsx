@@ -21,7 +21,7 @@ export default function RascunhoSexta({ campo }) {
     const visivel = !!(rascunho && rascunho.campo === campo && souEuMesmo
         && sanitizarNome(rascunho.dono || '') === sanitizarNome(meuNome || ''));
 
-    const linhas = useMemo(() => (visivel ? linhasDoRascunho(rascunho.tipo, rascunho.objeto) : []), [visivel, rascunho]);
+    const linhas = useMemo(() => (visivel ? linhasDoRascunho(rascunho.tipo, rascunho.objeto, rascunho.edicao) : []), [visivel, rascunho]);
     // A escrita (re)começa quando o rascunho aparece aqui ou ganha uma versão nova.
     const [decorrido, setDecorrido] = useState(0);
     const chave = visivel ? `${rascunho.id}@${rascunho.em}` : '';
@@ -43,7 +43,7 @@ export default function RascunhoSexta({ campo }) {
     return (
         <div className={`sexta-rascunho${completo ? ' pronto' : ''}`} ref={rolarAteODestaque}>
             <div className="sexta-rascunho-topo">
-                <span className="sexta-rascunho-titulo" role="status">{completo ? '📝 Rascunho da Sexta-Feira' : '✍️ A Sexta-Feira está escrevendo…'}</span>
+                <span className="sexta-rascunho-titulo" role="status">{rascunho.edicao ? (completo ? '✏️ Edição proposta pela Sexta-Feira' : '✏️ A Sexta-Feira está editando…') : (completo ? '📝 Rascunho da Sexta-Feira' : '✍️ A Sexta-Feira está escrevendo…')}</span>
                 {rascunho.versao > 1 && <span className="sexta-criacao-versao" title="Versão ajustada na conversa">v{rascunho.versao}</span>}
                 <button type="button" className="sexta-rascunho-fechar" onClick={() => setRascunho(null)} title="Esconder o rascunho (o cartão da conversa continua)" aria-label="Esconder o rascunho">✕</button>
             </div>
@@ -59,7 +59,7 @@ export default function RascunhoSexta({ campo }) {
             </ul>
             {completo && (
                 <p className="sexta-rascunho-dica">
-                    Ainda não está na ficha: {isMestre ? 'use 🛠️ Montar na ficha no cartão da conversa.' : 'envie para o Mestre aprovar pelo cartão da conversa.'}
+                    {rascunho.edicao ? 'Nada mudou ainda: ' : 'Ainda não está na ficha: '}{isMestre ? `use ${rascunho.edicao ? '✏️ Aplicar edição' : '🛠️ Montar na ficha'} no cartão da conversa.` : 'envie para o Mestre aprovar pelo cartão da conversa.'}
                 </p>
             )}
         </div>

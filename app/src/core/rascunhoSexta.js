@@ -7,6 +7,7 @@
 // (que reescreve o rascunho). Aqui: o que o rascunho mostra e quanto dele já foi "digitado".
 // ==========================================
 import { CAMPO_FICHA_POR_TIPO, resumirProposta, descreverExtrasProposta } from './sextaFeiraCriacao.js';
+import { linhasDaEdicao } from './edicaoSexta.js';
 
 export const TIPOS_RASCUNHO = ['poder', 'magia', 'item', 'combo', 'followup'];
 export const MS_POR_CARACTERE = 18;     // ~55 caracteres por segundo
@@ -22,10 +23,14 @@ export function campoDoRascunho(tipo) {
 }
 
 // Proposta → rascunho da store, ou null (tipo sem lugar na ficha).
-export function criarRascunho({ id, tipo, objeto, versao }, agora = Date.now()) {
+// ✏️ Edição (core/edicaoSexta.js): o rascunho mostra só o que muda no item que já existe.
+export function criarRascunho({ id, tipo, objeto, versao, edicao }, agora = Date.now()) {
     const campo = campoDoRascunho(tipo);
     if (!campo || !objeto || id === undefined || id === null) return null;
-    return { id: String(id), tipo, campo, objeto, versao: Number(versao) > 1 ? Number(versao) : 1, em: agora };
+    return {
+        id: String(id), tipo, campo, objeto, versao: Number(versao) > 1 ? Number(versao) : 1, em: agora,
+        edicao: edicao ? { nome: String(edicao.nome || objeto.nome || ''), linhas: linhasDaEdicao(edicao) } : null,
+    };
 }
 
 export function rascunhoRecente(rascunho, agora = Date.now()) {
@@ -38,8 +43,12 @@ function cortar(texto) {
     return letras.length > LIMITE_TEXTO ? `${letras.slice(0, LIMITE_TEXTO - 1).join('')}…` : t;
 }
 
-// O que o rascunho mostra: [{ rotulo, texto }], na ordem em que é "escrito".
-export function linhasDoRascunho(tipo, objeto) {
+// O que o rascunho mostra: [{ rotulo, texto }], na ordem em que é "escrito". Numa edição, só o que muda.
+export function linhasDoRascunho(tipo, objeto, edicao = null) {
+    if (edicao) {
+        return [{ rotulo: 'Editando', texto: cortar(edicao.nome) || 'item' }, ...(edicao.linhas || []).map(t => ({ rotulo: '', texto: cortar(t) }))]
+            .filter(l => l.texto).slice(0, LIMITE_LINHAS);
+    }
     if (!objeto) return [];
     const linhas = [{ rotulo: 'Nome', texto: cortar(objeto.nome) || 'Sem nome' }];
     const resumo = resumirProposta(tipo, objeto, { extras: false });

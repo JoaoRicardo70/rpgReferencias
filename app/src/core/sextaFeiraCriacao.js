@@ -12,6 +12,7 @@
 //   item                   -> components/arsenal/ArsenalFormContext.jsx (salvarNovoItem)
 // ==========================================
 import { comSubstitui } from './revisaoProposta.js';
+import { comEditar } from './edicaoSexta.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO } from './efeitos-constants.js';
 import { normalizarPasta } from './pastas.js';
@@ -154,6 +155,8 @@ export function ordenarPedidosPendentes(pendentes) {
             solicitante: texto(p.solicitante, 60),
             avisos: (Array.isArray(p.avisos) ? p.avisos : []).map(a => texto(a, 300)).filter(Boolean),
             em: Number(p.em) || 0,
+            // ✏️ Pedido de edição: a marca segue junto (só como dica; o que vale sai de core/pedidoEdicao.js, da ficha de verdade).
+            ...(p.edicao && typeof p.edicao === 'object' ? { edicao: { id: p.edicao.id, chaves: Array.isArray(p.edicao.chaves) ? p.edicao.chaves : [] } } : {}),
         }]);
     });
     return lista.sort(([, a], [, b]) => b.em - a.em);
@@ -893,7 +896,7 @@ export const DECLARACOES_CRIACAO = [
         },
     },
 // ✏️ `substitui` em todas as propor_*: ajuste vira a versão seguinte do mesmo cartão (core/revisaoProposta.js).
-].map(comSubstitui);
+].map(comSubstitui).map(comEditar);
 
 export const TIPO_POR_FERRAMENTA = {
     propor_habilidade: 'poder', propor_magia: 'magia', propor_item: 'item', propor_tier_list: 'tierlist', propor_combo: 'combo', propor_follow_up: 'followup',

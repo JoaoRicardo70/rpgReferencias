@@ -189,6 +189,10 @@ function limparVazios(v) {
 }
 const canonico = (v) => JSON.stringify(limparVazios(v));
 
+// Estado de uso em jogo de um poder/Técnica/item (usos, Forma ativa, recarga, equipado…): uma edição vinda de outra pessoa
+// nunca mexe nele (core/edicaoSexta.js).
+export const CHAVES_DE_ESTADO_ITEM = ['formaAtivaId', 'configAtivaId', 'recargaRestante', 'estagioAtual', 'usosRestantes', 'armado', 'mestreDesligou', 'ativa', 'equipado'];
+
 // Lista editada localmente: o local vence, mas um item que o Mestre (ou a Sexta-Feira) acabou de DAR (marca concedidoEm)
 // não se perde. E o contrário: um item dado que SUMIU da mesa (o Mestre desfez) sai daqui também — senão o próximo save
 // desta ficha o gravava de volta.
@@ -200,7 +204,22 @@ function comConcedidos(base, local, remotoBruto) {
     const naBase = idsDe(base);
     const noRemoto = idsDe(remoto);
     const desfeito = (i) => !!(i && i.concedidoEm && i.id != null && naBase.has(String(i.id)) && !noRemoto.has(String(i.id)));
-    const mantidos = local.some(desfeito) ? local.filter(i => !desfeito(i)) : local;
+    let mantidos = local.some(desfeito) ? local.filter(i => !desfeito(i)) : local;
+    // ✏️ Item que alguém editou na mesa (marca editadoEm nova): a versão da mesa vale (core/edicaoSexta.js).
+    const edicaoNaBase = new Map((Array.isArray(base) ? base : []).filter(i => i && i.id != null).map(i => [String(i.id), i.editadoEm]));
+    const remotoPorId = new Map(remoto.filter(i => i && i.id != null).map(i => [String(i.id), i]));
+    const editadoNaMesa = (i) => {
+        if (!i || i.id == null) return null;
+        const r = remotoPorId.get(String(i.id));
+        return r && r.editadoEm && r.editadoEm !== edicaoNaBase.get(String(i.id)) && r.editadoEm !== i.editadoEm ? r : null;
+    };
+    // O estado em jogo (usos, Forma ativa, equipado…) da cópia local continua: a edição da mesa nunca mexe nele.
+    const comEstadoLocal = (r, i) => {
+        const estado = {};
+        CHAVES_DE_ESTADO_ITEM.forEach((k) => { if (i[k] !== undefined) estado[k] = i[k]; });
+        return { ...r, ...estado };
+    };
+    if (mantidos.some(editadoNaMesa)) mantidos = mantidos.map(i => { const r = editadoNaMesa(i); return r ? comEstadoLocal(r, i) : i; });
     const conhecidos = new Set([...(Array.isArray(base) ? base : []), ...local].filter(Boolean).map(i => String(i.id)));
     const novos = remoto.filter(i => i && i.concedidoEm && i.id != null && !conhecidos.has(String(i.id)));
     return novos.length ? [...mantidos, ...novos] : mantidos;

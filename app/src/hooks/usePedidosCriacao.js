@@ -4,7 +4,9 @@ import { salvarFichaSilencioso } from '../services/firebase-sync';
 import { CAMPO_FICHA_POR_TIPO, TIPOS_PEDIDO_JOGADOR, anexarNaLista, removerDaLista, normalizarProposta } from '../core/sextaFeiraCriacao';
 import { aplicarExcecaoRaca, ehHabilidadeDeRaca, racasAcessoPadraoParaFicha } from '../core/racas';
 import { verificarAcessoHabilidadeRaca } from '../core/racasAcesso';
-import { anexarNaFicha, removerDaFicha, enviarPendente, registrarDecisao, reivindicarPendente } from '../services/sextaFeiraDados';
+import { anexarNaFicha, removerDaFicha, enviarPendente, registrarDecisao, reivindicarPendente, editarNaFichaRemota } from '../services/sextaFeiraDados';
+import { aplicarMudancas, acharItemParaEditar } from '../core/edicaoSexta';
+import { verificarPedidoDeEdicao, fichaDoAlvo } from '../core/pedidoEdicao';
 
 // 🛠️ PEDIDOS DE CRIAÇÃO DOS JOGADORES (Sexta-Feira): gravar na ficha, aprovar e recusar.
 // Usado pelo painel da Sexta-Feira (AIFormContext) e pela aba do Mestre (notificações + Grimório),
@@ -76,6 +78,27 @@ export default function usePedidosCriacao(dialogos) {
         return removerDaFicha(mesaId, alvo, campo, id);
     }, [meuNome, mesaId, updateFicha]);
 
+    // ✏️ Grava a edição de um item que já está na ficha (core/edicaoSexta.js): só as `chaves` recebem `valores`, por cima
+    // do item ATUAL. A própria ficha pelo store; a de outro jogador por transação. Serve também para o ↩️ Desfazer
+    // (com os valores de antes). Devolve { campo, id, alvo, propria, edicao: true } ou false se o item não estava lá.
+    const editarNaFicha = useCallback(async ({ campo, id, alvo, valores, chaves }) => {
+        if (!Object.values(CAMPO_FICHA_POR_TIPO).includes(campo) || id === undefined || id === null) throw new Error('Não sei o que editar.');
+        const propria = sanitizarNome(alvo || '') === sanitizarNome(meuNome || '');
+        if (propria) {
+            if (!acharItemParaEditar(useStore.getState().minhaFicha, campo, String(id))) return false;
+            const agora = Date.now();
+            updateFicha((f) => {
+                const listaAtual = Array.isArray(f[campo]) ? f[campo] : (f[campo] && typeof f[campo] === 'object' ? Object.values(f[campo]) : []);
+                f[campo] = listaAtual.map(item => (item && String(item.id) === String(id) ? { ...aplicarMudancas(item, valores, chaves), editadoEm: agora } : item));
+            });
+            salvarFichaSilencioso();
+        } else {
+            const achou = await editarNaFichaRemota(mesaId, alvo, campo, id, valores, chaves);
+            if (!achou) return false;
+        }
+        return { campo, id, alvo, propria, edicao: true };
+    }, [meuNome, mesaId, updateFicha]);
+
     // Tudo é validado DE NOVO antes de gravar (o pedido veio do banco e qualquer um da mesa
     // consegue escrever lá): o tipo, o objeto, e que o pedido é para a própria ficha de quem
     // pediu, que precisa existir na mesa.
@@ -89,6 +112,13 @@ export default function usePedidosCriacao(dialogos) {
         const existe = sanitizarNome(alvo) === sanitizarNome(loja.meuNome || '')
             || Object.keys(loja.personagens || {}).some(n => sanitizarNome(n) === sanitizarNome(alvo));
         if (!existe) return { erro: `O personagem "${alvo}" não existe nesta mesa.` };
+        // ✏️ Pedido de edição: o item precisa existir na ficha, e só campos conhecidos do objeto validado mudam.
+        // O "antes/depois" escrito no pedido não vale: tudo sai da ficha de verdade e do objeto validado (core/pedidoEdicao.js).
+        if (pedido.edicao) {
+            const verificada = verificarPedidoDeEdicao(pedido, fichaDoAlvo(loja, alvo));
+            if (!verificada || verificada.erro) return { erro: verificada?.erro || 'Pedido de edição inválido.' };
+            return { objeto, alvo, edicao: verificada };
+        }
         return { objeto, alvo };
     }, []);
 
@@ -115,14 +145,17 @@ export default function usePedidosCriacao(dialogos) {
             return false;
         }
         if (!pedido) { dialogos.avisar('Este pedido já foi tratado.', 'erro'); return false; }
-        const { objeto, alvo, erro } = validarPedido(pedido);
+        const { objeto, alvo, erro, edicao } = validarPedido(pedido);
         if (erro) {
             Promise.resolve(enviarPendente(mesaId, pedido)).catch(() => {});
             dialogos.avisar(erro, 'erro');
             return false;
         }
         try {
-            await gravarNaFicha({ tipo: pedido.tipo, objeto, alvo, excecaoConfirmada });
+            if (edicao) {
+                const feito = await editarNaFicha({ campo: edicao.campo, id: edicao.id, alvo, valores: edicao.depois, chaves: edicao.chaves });
+                if (!feito) throw new Error('o item não está mais na ficha');
+            } else await gravarNaFicha({ tipo: pedido.tipo, objeto, alvo, excecaoConfirmada });
         } catch (err) {
             // Não gravou: devolve o pedido pra fila, pra não sumir.
             Promise.resolve(enviarPendente(mesaId, pedido)).catch(() => {});
@@ -130,9 +163,9 @@ export default function usePedidosCriacao(dialogos) {
             return false;
         }
         Promise.resolve(registrarDecisao(mesaId, { solicitante: pedido.solicitante, nomeCriacao: objeto.nome, tipo: pedido.tipo, aprovado: true })).catch(() => {});
-        dialogos.avisar(`✅ "${objeto.nome}" aprovado e adicionado a ${alvo}.`);
+        dialogos.avisar(edicao ? `✅ Edição de "${objeto.nome}" aprovada na ficha de ${alvo}.` : `✅ "${objeto.nome}" aprovado e adicionado a ${alvo}.`);
         return true;
-    }, [isMestre, mesaId, gravarNaFicha, dialogos, validarPedido, decidirAcessoRaca]);
+    }, [isMestre, mesaId, gravarNaFicha, editarNaFicha, dialogos, validarPedido, decidirAcessoRaca]);
 
     const recusarPendente = useCallback(async (id, { semConfirmar = false } = {}) => {
         const pedido = useStore.getState().sextaFeiraPendentes?.[id];
@@ -151,5 +184,5 @@ export default function usePedidosCriacao(dialogos) {
         }
     }, [isMestre, mesaId, dialogos]);
 
-    return { gravarNaFicha, removerDaFichaGravada, validarPedido, aprovarPendente, recusarPendente };
+    return { gravarNaFicha, editarNaFicha, removerDaFichaGravada, validarPedido, aprovarPendente, recusarPendente };
 }

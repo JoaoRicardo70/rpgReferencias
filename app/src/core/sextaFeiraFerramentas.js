@@ -1,4 +1,5 @@
 import { htmlParaTexto } from "./escaparHtml.js";
+import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer } from './edicaoSexta.js';
 // ==========================================
 // SEXTA-FEIRA — FERRAMENTAS (function calling do Gemini), lógica pura.
 //
@@ -24,7 +25,7 @@ import {
     calcularBaseDoPrestigio, getPontosPrestigioDisponiveis,
 } from './prestigioDistribuicao.js';
 import {
-    TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, avaliarEquilibrio, resumirProposta, ROTULO_TIPO,
+    TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, avaliarEquilibrio, resumirProposta, ROTULO_TIPO, CAMPO_FICHA_POR_TIPO,
 } from './sextaFeiraCriacao.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
@@ -126,7 +127,23 @@ export const DECLARACOES_FERRAMENTAS = [
             },
         },
     },
+    {
+        name: 'ver_item_da_ficha',
+        description: 'Mostra como está, campo a campo, um poder/habilidade, Técnica Elemental, item, Combo ou Follow Up da ficha. Use antes de editar algo que já existe (propor_* com "editar"). Jogadores só veem a própria ficha.',
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                tipo: { type: 'STRING', enum: ['habilidade', 'magia', 'item', 'combo', 'follow_up'], description: 'O que é: habilidade (poderes/Formas), magia (Técnica Elemental), item, combo ou follow_up.' },
+                item: { type: 'STRING', description: 'Nome (ou id) do item na ficha.' },
+                nome: { type: 'STRING', description: 'Personagem (vazio = quem está perguntando).' },
+            },
+            required: ['tipo', 'item'],
+        },
+    },
 ];
+
+// Tipo da ferramenta de ver/editar → campo da ficha.
+const CAMPO_POR_TIPO_VER = { habilidade: 'poderes', magia: 'ataquesElementais', item: 'inventario', combo: 'combos', follow_up: 'followUps' };
 
 // ---------- utilitários ----------
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
@@ -255,6 +272,7 @@ async function executarProposta(tipo, a, estado, registrarProposta) {
         const dados = { ...a };
         delete dados.alvo;
         delete dados.substitui;
+        delete dados.editar;
         let alvo = null;
         let fichaAlvo = null;
         if (tipo === 'poder' || tipo === 'magia' || tipo === 'item' || tipo === 'combo' || tipo === 'followup') {
@@ -268,6 +286,10 @@ async function executarProposta(tipo, a, estado, registrarProposta) {
             ...(estado.meuNome ? [estado.meuNome] : []),
             ...Object.keys(estado.personagens || {}),
         ];
+        // ✏️ Edição de algo que já existe na ficha (core/edicaoSexta.js): o que veio por cima do item atual.
+        if (a.editar !== undefined && a.editar !== null && String(a.editar).trim()) {
+            return executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos });
+        }
         const { objeto, avisos, valido, quantidade } = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) });
         if (!valido) return { erro: 'Proposta incompleta.', avisos };
         const avisosEquilibrio = avaliarEquilibrio(tipo, objeto, fichaAlvo);
@@ -286,6 +308,49 @@ async function executarProposta(tipo, a, estado, registrarProposta) {
     } catch (err) {
         return { erro: `Falha ao preparar a proposta (${err?.message || 'erro desconhecido'}).` };
     }
+}
+
+async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos }) {
+    const campo = CAMPO_FICHA_POR_TIPO[tipo];
+    if (!campo || !fichaAlvo) return { erro: 'Só dá para editar poderes, Técnicas, itens, Combos e Follow Ups de uma ficha.' };
+    const existente = acharItemParaEditar(fichaAlvo, campo, a.editar);
+    if (!existente) return { erro: `Não achei "${a.editar}" (${ROTULO_TIPO[tipo]}) na ficha de ${alvo}, ou há mais de um com esse nome. Use ver_item_da_ficha ou o nome exato.` };
+    const { dados, enviados } = dadosParaEditar(existente, a);
+    const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
+    const { objeto, avisos, valido } = normalizarProposta(tipo, dados, opcoesNorm);
+    if (!valido) return { erro: 'A edição deixaria o item incompleto.', avisos };
+    // O mesmo item normalizado sem o que ela mandou: o que difere entre os dois é o que ela mudou (core/edicaoSexta.js).
+    const semEnvio = normalizarProposta(tipo, dadosParaEditar(existente, {}).dados, opcoesNorm).objeto;
+    const edicao = montarEdicao(existente, objeto, enviados, semEnvio);
+    if (edicao.chaves.length === 0) return { erro: `Nada mudaria em "${existente.nome}": mande só os campos que mudam, com os valores novos.` };
+    const avisosEquilibrio = avaliarEquilibrio(tipo, edicao.final, fichaAlvo);
+    const registro = await registrarProposta({
+        tipo, objeto: edicao.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: 1,
+        substitui: a.substitui ? String(a.substitui) : null,
+        edicao: { id: existente.id, campo, nome: existente.nome || '', chaves: edicao.chaves, antes: edicao.antes, depois: edicao.depois },
+    });
+    const id = typeof registro === 'object' && registro ? registro.id : registro;
+    return {
+        ok: true, proposta: id, tipo: ROTULO_TIPO[tipo], alvo, edicao: existente.nome, mudancas: linhasDaEdicao(edicao),
+        ajustes: avisos, equilibrio: avisosEquilibrio,
+        instrucao: estado.isMestre
+            ? 'Diga em poucas palavras o que vai mudar: o cartão mostra o antes → depois, com o botão para aplicar. Nada foi gravado ainda.'
+            : 'Diga em poucas palavras o que vai mudar: o cartão mostra o antes → depois e o jogador pode enviar para o Mestre aprovar. Nada foi gravado ainda.',
+    };
+}
+
+function verItemDaFicha(a, estado) {
+    const campo = CAMPO_POR_TIPO_VER[a.tipo];
+    if (!campo) return { erro: 'Tipo inválido: habilidade, magia, item, combo ou follow_up.' };
+    const achado = resolverPersonagem(estado, a.nome);
+    if (!achado) return { erro: `Não encontrei o personagem "${a.nome || 'de quem pergunta'}".` };
+    if (!podeVerDetalhes(estado, achado.nome)) return { erro: 'Jogadores só veem os itens da própria ficha.' };
+    const item = acharItemParaEditar(achado.ficha, campo, a.item);
+    if (!item) {
+        const nomes = lista(achado.ficha[campo]).map(i => i && i.nome).filter(Boolean).slice(0, 40);
+        return { erro: `Não achei "${a.item}" (ou há mais de um com esse nome).`, existentes: nomes };
+    }
+    return { personagem: achado.nome, item: clonar(itemParaVer(item)) };
 }
 
 // Jogadores de verdade (fichas de NPC criadas pela Árvore ficam de fora).
@@ -327,6 +392,7 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
     const a = args || {};
     if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta);
     if (nomeFerramenta === 'poder_do_grupo') return poderDoGrupo(estado);
+    if (nomeFerramenta === 'ver_item_da_ficha') { try { return verItemDaFicha(a, estado); } catch (err) { return { erro: `Falha ao ler o item (${err?.message || 'erro desconhecido'}).` }; } }
     try {
         switch (nomeFerramenta) {
             case 'listar_personagens': {

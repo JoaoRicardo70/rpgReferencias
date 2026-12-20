@@ -16,6 +16,8 @@ import { ROTULO_TIPO, descreverDestinoPedido } from '../../core/sextaFeiraCriaca
 import { regrasSemMecanica, pedidoParaEncaixar } from '../../core/revisaoProposta';
 import DetalhesCriacao from './DetalhesCriacao';
 import { TIPOS_RASCUNHO } from '../../core/rascunhoSexta';
+import MudancasDaEdicao, { EdicaoDoPedido } from './MudancasDaEdicao';
+import { verificarPedidoDeEdicao, fichaDoAlvo } from '../../core/pedidoEdicao';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import GravadorPanel from './GravadorPanel';
 import AIArvoreGenealogica from './AIArvoreGenealogica'; // <-- ADIÇÃO: Importando o novo componente
@@ -235,12 +237,13 @@ function CartaoProposta({ proposta, msgIdx }) {
         await executar(ctx.aplicarProposta);
     };
     const destino = naFicha ? descreverDestinoPedido(proposta.tipo, proposta.objeto) : null;
-    const regras = naFicha ? regrasSemMecanica(proposta.objeto) : [];
+    const edicao = naFicha && proposta.edicao ? proposta.edicao : null;
+    const regras = naFicha && !edicao ? regrasSemMecanica(proposta.objeto) : [];
     const estado = proposta.estado || 'nova';
     return (
         <div className={`sexta-criacao sexta-criacao-${estado}${montando ? ' sexta-criacao-montando' : ''}`}>
             <div className="sexta-criacao-topo">
-                <span className="sexta-criacao-tipo">🛠️ {ROTULO_TIPO[proposta.tipo] || proposta.tipo}{proposta.quantidade > 1 ? ` × ${proposta.quantidade}` : ''}</span>
+                <span className="sexta-criacao-tipo">{edicao ? '✏️ Edição ·' : '🛠️'} {ROTULO_TIPO[proposta.tipo] || proposta.tipo}{proposta.quantidade > 1 ? ` × ${proposta.quantidade}` : ''}</span>
                 <strong className="sexta-criacao-nome">{titulo}</strong>
                 {proposta.versao > 1 && <span className="sexta-criacao-versao" title="Versão ajustada na conversa">v{proposta.versao}</span>}
                 {proposta.alvo && <span className="sexta-criacao-alvo">para {proposta.alvo}</span>}
@@ -253,8 +256,10 @@ function CartaoProposta({ proposta, msgIdx }) {
                     <ul>{proposta.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
                 </div>
             )}
-            {montando && <div className="sexta-criacao-montando-aviso" aria-live="polite">🛠️ Montando na ficha{proposta.alvo ? ` de ${proposta.alvo}` : ''}…</div>}
-            {estado !== 'substituida' && <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />}
+            {montando && <div className="sexta-criacao-montando-aviso" aria-live="polite">{edicao ? '✏️ Editando' : '🛠️ Montando'} na ficha{proposta.alvo ? ` de ${proposta.alvo}` : ''}…</div>}
+            {estado !== 'substituida' && (edicao
+                ? <MudancasDaEdicao edicao={edicao} />
+                : <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />)}
             {estado === 'nova' && regras.length > 0 && (
                 <div className="sexta-criacao-regras">
                     <span className="sexta-criacao-regras-titulo">📝 Ainda só em texto (vão como nota no Grimório)</span>
@@ -278,14 +283,14 @@ function CartaoProposta({ proposta, msgIdx }) {
             <div className="sexta-criacao-acoes">
                 {estado === 'aplicada' && proposta.gravado ? (
                     <>
-                        <span className="sexta-criacao-estado">✅ Montada na ficha{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
-                        {isMestre && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title="Tira da ficha e deixa o cartão aberto para ajustar">↩️ Desfazer</button>}
+                        <span className="sexta-criacao-estado">{edicao ? '✅ Editado na ficha' : '✅ Montada na ficha'}{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
+                        {isMestre && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title={edicao ? 'Devolve o item ao que era e deixa o cartão aberto para ajustar' : 'Tira da ficha e deixa o cartão aberto para ajustar'}>↩️ Desfazer</button>}
                     </>
                 ) : estado !== 'nova' ? (
                     <span className="sexta-criacao-estado">{ESTADO_PROPOSTA[estado] || estado}</span>
                 ) : (
                     <>
-                        {isMestre && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{naFicha ? '🛠️ Montar na ficha' : '✅ Aplicar'}</button>}
+                        {isMestre && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{edicao ? '✏️ Aplicar edição' : (naFicha ? '🛠️ Montar na ficha' : '✅ Aplicar')}</button>}
                         {podeEnviar && <button type="button" className="sexta-chip-btn azul" disabled={ocupado} onClick={() => executar(ctx.enviarPropostaParaAprovacao)}>📨 Enviar para aprovação</button>}
                         {!isMestre && !podeEnviar && <span className="sexta-criacao-estado">Só o Mestre pode aplicar isto.</span>}
                         <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => ctx.descartarProposta(msgIdx, proposta.id)}>Descartar</button>
@@ -304,13 +309,15 @@ function CartaoEscrevendo({ proposta, meuNome }) {
     return (
         <div className="sexta-criacao sexta-criacao-nova sexta-criacao-montando sexta-criacao-escrevendo">
             <div className="sexta-criacao-topo">
-                <span className="sexta-criacao-tipo">🛠️ {ROTULO_TIPO[proposta.tipo] || proposta.tipo}</span>
+                <span className="sexta-criacao-tipo">{proposta.edicao ? '✏️ Edição ·' : '🛠️'} {ROTULO_TIPO[proposta.tipo] || proposta.tipo}</span>
                 <strong className="sexta-criacao-nome">{titulo}</strong>
                 {proposta.versao > 1 && <span className="sexta-criacao-versao" title="Versão ajustada na conversa">v{proposta.versao}</span>}
                 {proposta.alvo && <span className="sexta-criacao-alvo">para {proposta.alvo}</span>}
             </div>
-            <div className="sexta-criacao-montando-aviso" aria-live="polite">✍️ {naMinhaFicha ? 'Escrevendo o rascunho na sua ficha…' : 'Preparando o cartão…'}</div>
-            <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />
+            <div className="sexta-criacao-montando-aviso" aria-live="polite">{proposta.edicao ? '✏️' : '✍️'} {naMinhaFicha ? (proposta.edicao ? 'Mostrando a edição na sua ficha…' : 'Escrevendo o rascunho na sua ficha…') : 'Preparando o cartão…'}</div>
+            {proposta.edicao
+                ? <MudancasDaEdicao edicao={proposta.edicao} />
+                : <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />}
         </div>
     );
 }
@@ -320,7 +327,12 @@ function PendentesMestre() {
     const ctx = useAIForm();
     const [aberto, setAberto] = useState(null);
     const [ocupado, setOcupado] = useState(null);
+    // ✏️ Pedido de edição: o antes → depois vem da ficha de verdade, nunca do que o pedido diz (core/pedidoEdicao.js).
+    const meuNomeLoja = useStore(s => s.meuNome);
+    const minhaFicha = useStore(s => s.minhaFicha);
+    const personagens = useStore(s => s.personagens);
     if (!ctx || !ctx.isMestre) return null;
+    const edicaoVerificada = (p) => verificarPedidoDeEdicao(p, fichaDoAlvo({ meuNome: meuNomeLoja, minhaFicha, personagens }, p.alvo));
     const pedidos = Object.entries(ctx.sextaFeiraPendentes || {})
         .filter(([, p]) => p && p.objeto)
         .sort(([, a], [, b]) => (Number(a.em) || 0) - (Number(b.em) || 0));
@@ -333,9 +345,11 @@ function PendentesMestre() {
                 <div key={id} className="sexta-pendente">
                     <button type="button" className="sexta-pendente-cabecalho" onClick={() => setAberto(aberto === id ? null : id)} aria-expanded={aberto === id}>
                         <strong>{p.objeto.nome}</strong>
-                        <small>{ROTULO_TIPO[p.tipo] || p.tipo} · {p.solicitante}{p.alvo && p.alvo !== p.solicitante ? ` → ${p.alvo}` : ''}</small>
+                        <small>{p.edicao ? '✏️ Edição · ' : ''}{ROTULO_TIPO[p.tipo] || p.tipo} · {p.solicitante}{p.alvo && p.alvo !== p.solicitante ? ` → ${p.alvo}` : ''}</small>
                     </button>
-                    {aberto === id && <DetalhesCriacao tipo={p.tipo} objeto={p.objeto} avisos={p.avisos} />}
+                    {aberto === id && (p.edicao
+                        ? <EdicaoDoPedido verificada={edicaoVerificada(p)} />
+                        : <DetalhesCriacao tipo={p.tipo} objeto={p.objeto} avisos={p.avisos} />)}
                     <div className="sexta-criacao-acoes">
                         <button type="button" className="sexta-chip-btn verde" disabled={ocupado === id} onClick={() => agir(ctx.aprovarPendente, id)}>✅ Aprovar</button>
                         <button type="button" className="sexta-chip-btn vermelho" disabled={ocupado === id} onClick={() => agir(ctx.recusarPendente, id)}>❌ Recusar</button>

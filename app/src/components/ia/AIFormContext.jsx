@@ -840,7 +840,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 rascunhosDoTurno.add(rascunho.id);
                 useStore.getState().setRascunhoSexta?.({ ...rascunho, dono: meuNome });
                 const destino = destinoDoDestaque(rascunho.campo);
-                if (destino) navegarPelaSexta({ ...destino, rascunho: rascunho.id });
+                // ✏️ Edição: o item que vai mudar também pisca.
+                if (destino) navegarPelaSexta({ ...destino, rascunho: rascunho.id, ...(prop.edicao ? { destaque: { campo: rascunho.campo, id: prop.edicao.id } } : {}) });
             };
             const opcoesFerramentas = {
                 registrarProposta: async ({ substitui, ...p }) => {
@@ -1075,7 +1076,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
     // Pedidos de jogadores (gravar, validar, aprovar, recusar): hooks/usePedidosCriacao.js, o mesmo
     // usado pelas notificações da aba do Mestre.
-    const { gravarNaFicha, removerDaFichaGravada, aprovarPendente, recusarPendente } = usePedidosCriacao(dialogos);
+    const { gravarNaFicha, editarNaFicha, removerDaFichaGravada, aprovarPendente, recusarPendente } = usePedidosCriacao(dialogos);
 
     // Grava de fato uma criação já validada (usado pelo Mestre, direto ou ao aprovar um pedido).
     const gravarCriacao = useCallback(async ({ tipo, objeto, alvo, quantidade, cenaId: cenaProposta, foco: focoProposta, capituloId: capituloProposta }) => {
@@ -1113,14 +1114,20 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         if (!isMestre || !proposta || proposta.estado !== 'nova' || aplicandoRef.current.has(propostaId)) return false;
         aplicandoRef.current.add(propostaId);
         try {
-            const gravado = await gravarCriacao(proposta);
+            // ✏️ Edição de algo que já existe (core/edicaoSexta.js): só os campos que mudam, por cima do item atual.
+            const gravado = proposta.edicao
+                ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.depois, chaves: proposta.edicao.chaves })
+                : await gravarCriacao(proposta);
+            if (proposta.edicao && !gravado) throw new Error(`"${proposta.edicao.nome || 'o item'}" não está mais na ficha`);
             // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
             atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && gravado.campo ? { gravado } : {}) });
             // 🛠️ Na MINHA ficha: o app vai sozinho até onde ficou e o item pisca (core/destaqueSexta.js).
             // Na aba Oráculo a conversa passa para a gaveta (navegarPelaSexta), para o cartão montado não se perder.
             const destino = gravado && gravado.propria ? destinoDoDestaque(gravado.campo) : null;
             if (destino) navegarPelaSexta({ ...destino, destaque: { campo: gravado.campo, id: gravado.id } });
-            dialogos.avisar(`✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
+            dialogos.avisar(proposta.edicao
+                ? `✏️ ${proposta.objeto?.nome || 'Item'} editado na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`
+                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
             dialogos.avisar(`Não foi possível aplicar: ${err?.message || 'erro desconhecido'}.`, 'erro');
@@ -1128,14 +1135,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } finally {
             aplicandoRef.current.delete(propostaId);
         }
-    }, [isMestre, gravarCriacao, atualizarProposta, dialogos, navegarPelaSexta]);
+    }, [isMestre, gravarCriacao, editarNaFicha, atualizarProposta, dialogos, navegarPelaSexta]);
 
     const enviarPropostaParaAprovacao = useCallback(async (msgIdx, propostaId) => {
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
         if (!proposta || proposta.estado !== 'nova' || !mesaId) return false;
         if (!TIPOS_PEDIDO_JOGADOR.includes(proposta.tipo)) return false;
         try {
-            await enviarPendente(mesaId, { tipo: proposta.tipo, alvo: proposta.alvo, objeto: proposta.objeto, avisos: proposta.avisos, solicitante: meuNome });
+            await enviarPendente(mesaId, { tipo: proposta.tipo, alvo: proposta.alvo, objeto: proposta.objeto, avisos: proposta.avisos, solicitante: meuNome, edicao: proposta.edicao || null });
             atualizarProposta(msgIdx, propostaId, { estado: 'enviada' });
             dialogos.avisar('📨 Enviado para o Mestre aprovar.');
             return true;
@@ -1149,14 +1156,19 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     const desfazerProposta = useCallback(async (msgIdx, propostaId) => {
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
         if (!isMestre || !proposta || proposta.estado !== 'aplicada' || !proposta.gravado) return false;
+        const ehEdicao = !!(proposta.gravado.edicao && proposta.edicao);
         const ok = await dialogos.confirmar({
             titulo: '↩️ Desfazer na ficha?',
-            mensagem: `Tira "${proposta.objeto?.nome || 'a criação'}" da ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}, inclusive o que tiver sido mexido nela depois de montada.`,
+            mensagem: ehEdicao
+                ? `Devolve "${proposta.edicao.nome || 'o item'}" ao que era antes da edição${proposta.alvo ? ` (ficha de ${proposta.alvo})` : ''}, nos campos que a edição mudou.`
+                : `Tira "${proposta.objeto?.nome || 'a criação'}" da ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}, inclusive o que tiver sido mexido nela depois de montada.`,
             textoConfirmar: 'Desfazer',
         });
         if (!ok) return false;
         try {
-            const removido = await removerDaFichaGravada(proposta.gravado);
+            const removido = ehEdicao
+                ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.antes, chaves: proposta.edicao.chaves })
+                : await removerDaFichaGravada(proposta.gravado);
             if (removido === false) {
                 atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });
                 dialogos.avisar(`"${proposta.objeto?.nome || 'A criação'}" já não estava na ficha: o cartão voltou a ficar aberto.`);
@@ -1169,7 +1181,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             dialogos.avisar(`Não foi possível desfazer: ${err?.message || 'erro desconhecido'}.`, 'erro');
             return false;
         }
-    }, [isMestre, removerDaFichaGravada, atualizarProposta, dialogos]);
+    }, [isMestre, removerDaFichaGravada, editarNaFicha, atualizarProposta, dialogos]);
 
     // 📝 Tira do cartão aberto uma regra que não virou mecânica (ela sairia como nota de texto no Grimório).
     const tirarRegraDaProposta = useCallback((msgIdx, propostaId, regra) => {

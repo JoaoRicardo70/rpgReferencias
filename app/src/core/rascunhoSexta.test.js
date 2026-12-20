@@ -16,7 +16,7 @@ describe('campoDoRascunho / criarRascunho', () => {
     });
     it('cria rascunho', () => {
         const r = criarRascunho({ id: 'p1', tipo: 'poder', objeto: { nome: 'X' }, versao: 3 }, 500);
-        expect(r).toEqual({ id: 'p1', tipo: 'poder', campo: 'poderes', objeto: { nome: 'X' }, versao: 3, em: 500 });
+        expect(r).toEqual({ id: 'p1', tipo: 'poder', campo: 'poderes', objeto: { nome: 'X' }, versao: 3, em: 500, edicao: null });
         expect(criarRascunho({ id: 'p1', tipo: 'poder', objeto: {} }, 1).versao).toBe(1);
         expect(criarRascunho({ id: 7, tipo: 'item', objeto: {}, versao: 0 }, 1).id).toBe('7');
     });

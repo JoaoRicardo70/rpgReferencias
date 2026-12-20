@@ -3,6 +3,9 @@ import useStore, { sanitizarNome } from '../../stores/useStore';
 import { useMestreForm } from './MestreFormContext';
 import usePedidosCriacao from '../../hooks/usePedidosCriacao';
 import DetalhesCriacao from '../ia/DetalhesCriacao';
+import { linhasDaEdicao } from '../../core/edicaoSexta';
+import { verificarPedidoDeEdicao, fichaDoAlvo } from '../../core/pedidoEdicao';
+import { EdicaoDoPedido } from '../ia/MudancasDaEdicao';
 import { descreverDestinoPedido, ordenarPedidosPendentes, resumirProposta, tempoDesde } from '../../core/sextaFeiraCriacao';
 import { abaDoPedido } from '../../core/grimorioLeitura';
 
@@ -56,6 +59,12 @@ function BotoesDecisao({ id, ocupado, aoAprovar, aoRecusar }) {
 }
 
 // Nome da ficha na mesa (chave de `personagens`) de quem pediu, ou null se não existe mais.
+// ✏️ Uma linha com o que um pedido de edição (verificado) muda, ou o motivo de ele não valer.
+function resumoDaEdicao(verificada) {
+    if (!verificada || verificada.erro) return `⚠️ ${verificada?.erro || 'Pedido de edição inválido.'}`;
+    return linhasDaEdicao(verificada).join(' · ');
+}
+
 function acharNomeNaMesa(personagens, nome) {
     const alvo = sanitizarNome(nome || '');
     if (!alvo) return null;
@@ -66,6 +75,8 @@ export function MestreNotificacoesPedidos() {
     const ctx = useMestreForm();
     const pendentes = useStore(s => s.sextaFeiraPendentes);
     const personagens = useStore(s => s.personagens);
+    const meuNomeLoja = useStore(s => s.meuNome);
+    const minhaFicha = useStore(s => s.minhaFicha);
     const [agora, setAgora] = useState(() => Date.now());
     const [ocupado, setOcupado] = useState(null);
     const { aviso, dialogos } = useAvisoLocal();
@@ -99,14 +110,14 @@ export function MestreNotificacoesPedidos() {
                 return (
                     <div key={id} className="mestre-notificacao">
                         <div className="mestre-notificacao-cabecalho">
-                            <span><strong>{p.solicitante || 'Alguém'}</strong> pediu {destino.oQue}</span>
+                            <span><strong>{p.solicitante || 'Alguém'}</strong> pediu {p.edicao ? `para editar ${destino.oQue}` : destino.oQue}</span>
                             <small>{tempoDesde(p.em, agora)}</small>
                         </div>
                         <div className="mestre-notificacao-nome">{p.objeto.nome}</div>
                         <dl className="mestre-notificacao-dados">
                             <dt>Página</dt><dd>{destino.pagina} › {destino.local}</dd>
                             <dt>Tipo</dt><dd>{destino.tipo}</dd>
-                            <dt>Resumo</dt><dd>{resumirProposta(p.tipo, p.objeto)}</dd>
+                            <dt>{p.edicao ? 'Muda' : 'Resumo'}</dt><dd>{p.edicao ? resumoDaEdicao(verificarPedidoDeEdicao(p, fichaDoAlvo({ meuNome: meuNomeLoja, minhaFicha, personagens }, p.alvo))) : resumirProposta(p.tipo, p.objeto)}</dd>
                             {avisos > 0 && <><dt>Atenção</dt><dd className="mestre-notificacao-alerta">⚠️ {avisos === 1 ? '1 aviso de equilíbrio' : `${avisos} avisos de equilíbrio`}</dd></>}
                         </dl>
                         {nomeNaMesa ? (
@@ -134,6 +145,9 @@ export function MestreNotificacoesPedidos() {
 export function PedidosNaFicha({ nome, secao, aba, pedidoFocoId }) {
     const pendentes = useStore(s => s.sextaFeiraPendentes);
     const isMestre = useStore(s => s.isMestre);
+    const personagensLoja = useStore(s => s.personagens);
+    const meuNomeLoja = useStore(s => s.meuNome);
+    const minhaFicha = useStore(s => s.minhaFicha);
     const [ocupado, setOcupado] = useState(null);
     const { aviso, dialogos } = useAvisoLocal();
     const { aprovarPendente, recusarPendente } = usePedidosCriacao(dialogos);
@@ -171,13 +185,16 @@ export function PedidosNaFicha({ nome, secao, aba, pedidoFocoId }) {
                 return (
                     <div key={id} ref={emFoco ? focoRef : null} className={`pedido-ficha${emFoco ? ' em-foco' : ''}`}>
                         <div className="pedido-ficha-topo">
-                            <span className="pedido-ficha-selo">⏳ Aguardando sua aprovação</span>
+                            <span className="pedido-ficha-selo">⏳ {p.edicao ? 'Edição aguardando sua aprovação' : 'Aguardando sua aprovação'}</span>
                             <strong className="pedido-ficha-nome">{p.objeto.nome}</strong>
                         </div>
                         <div className="pedido-ficha-meta">
                             Pedido de {p.solicitante} à Sexta-Feira · {destino.pagina} › {destino.local} · {destino.tipo}
                         </div>
-                        <DetalhesCriacao tipo={p.tipo} objeto={p.objeto} avisos={p.avisos} />
+                        {/* ✏️ Pedido de edição (core/edicaoSexta.js): só o que muda no item que já existe. */}
+                        {p.edicao
+                            ? <EdicaoDoPedido verificada={verificarPedidoDeEdicao(p, fichaDoAlvo({ meuNome: meuNomeLoja, minhaFicha, personagens: personagensLoja }, p.alvo))} />
+                            : <DetalhesCriacao tipo={p.tipo} objeto={p.objeto} avisos={p.avisos} />}
                         <BotoesDecisao
                             id={id}
                             ocupado={ocupado === id}

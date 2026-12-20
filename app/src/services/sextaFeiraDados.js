@@ -12,6 +12,7 @@ import { db } from './firebase-config';
 import { sanitizarNome } from '../stores/useStore';
 import { chaveFirebaseDoInstante } from '../core/sextaFeiraSessao';
 import { anexarNaLista, removerDaLista } from '../core/sextaFeiraCriacao';
+import { aplicarMudancas } from '../core/edicaoSexta';
 import { ocultarValorDoAcerto } from '../core/dadosMestre';
 
 export const LIMITE_EVENTOS_SESSAO = 1500;
@@ -198,10 +199,33 @@ export async function removerDaFicha(mesaId, nome, campo, id) {
     return havia;
 }
 
-export function enviarPendente(mesaId, { tipo, alvo, objeto, avisos, solicitante }) {
+// ✏️ Edita, por transação, um item da ficha de outro jogador: só as `chaves` recebem `valores` (core/edicaoSexta.js).
+// editadoEm: o app do dono troca a cópia dele deste item pela da mesa (core/utils.js mesclarComRemoto), sem precisar de F5.
+// Devolve false se o item já não estava lá.
+export async function editarNaFichaRemota(mesaId, nome, campo, id, valores, chaves) {
+    if (!db || !mesaId || !sanitizarNome(nome) || !campo || id === undefined || id === null || !Array.isArray(chaves)) throw new Error('Dados insuficientes para editar.');
+    const limpos = JSON.parse(JSON.stringify(valores || {}));
+    const agora = Date.now();
+    let achou = false;
+    const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => {
+        const listaAtual = Array.isArray(atual) ? atual.filter(Boolean) : (atual && typeof atual === 'object' ? Object.values(atual).filter(Boolean) : []);
+        achou = false;
+        // Sempre devolve a lista (a 1ª rodada pode vir vazia do cache); vale o `achou` da última rodada.
+        return listaAtual.map((item) => {
+            if (!item || String(item.id) !== String(id)) return item;
+            achou = true;
+            return { ...aplicarMudancas(item, limpos, chaves), editadoEm: agora };
+        });
+    });
+    if (achou && !resultado?.committed) throw new Error('O banco não confirmou.');
+    return achou;
+}
+
+export function enviarPendente(mesaId, { tipo, alvo, objeto, avisos, solicitante, edicao }) {
     if (!db || !mesaId || !objeto) return Promise.reject(new Error('Dados insuficientes para enviar.'));
     return push(ref(db, `${base(mesaId)}/pendentes`), JSON.parse(JSON.stringify({
         tipo, alvo: alvo || '', objeto, avisos: avisos || [], solicitante: String(solicitante || '').substring(0, 60), em: Date.now(),
+        ...(edicao ? { edicao } : {}),
     })));
 }
 
