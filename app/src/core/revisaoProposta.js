@@ -85,6 +85,24 @@ export function diferencasProposta(antes, depois) {
     return linhas;
 }
 
+// 📝 Regras que não viraram mecânica (objeto.notasIA): uma por linha, sem marcadores de lista.
+export function regrasSemMecanica(objeto) {
+    return String((objeto && objeto.notasIA) || '').split(/\r?\n/)
+        .map(l => l.replace(/^\s*(?:[-•*–]\s*|\d+[.)]\s+)/, '').trim())
+        .filter((l, i, todas) => l && todas.indexOf(l) === i)
+        .slice(0, 20);
+}
+
+// Tira uma dessas regras (pelo texto) e devolve o notasIA novo.
+export function semARegra(objeto, regra) {
+    return regrasSemMecanica(objeto).filter(l => l !== regra).join('\n');
+}
+
+// Pedido para a Sexta-Feira encaixar uma regra como mecânica, no mesmo cartão.
+export function pedidoParaEncaixar(proposta, regra) {
+    return `Tenta transformar esta regra do cartão ${proposta.id} ("${proposta.objeto?.nome || ''}") em mecânica de verdade, ajustando o MESMO cartão (substitui = ${proposta.id}): "${regra}". Se não houver campo no sistema para isso, me diga qual e deixe como texto.`;
+}
+
 // Procura a proposta a ser substituída no histórico: precisa existir, ser do mesmo tipo e ainda estar aberta.
 export function acharPropostaAberta(historico, id, tipo) {
     if (!id) return null;

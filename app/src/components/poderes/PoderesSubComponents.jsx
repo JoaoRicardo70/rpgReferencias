@@ -1,4 +1,5 @@
 import { TIPOS_ACAO_TECNICA } from '../../core/acoesTecnica';
+import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
@@ -849,6 +850,8 @@ const PLURAL_COM_ARTIGO = Object.fromEntries(CATEGORIAS_PODER.map(c => [c.id, c.
 export function PoderesLista() {
     const ctx = usePoderesForm();
     const cenarioRacas = useStore(s => s.cenario);
+    // 🛠️ Item que a Sexta-Feira acabou de montar: pisca e vem para o meio da tela (core/destaqueSexta.js).
+    const destaqueSexta = useStore(s => s.destaqueSexta);
     // Dono da ficha exibida (no Grimório da Entidade do Mestre é o personagem mirado): alvo dos serviços de Raça.
     const nomeDono = ctx ? ctx.meuNome : '';
     // O Grimório da Entidade do Mestre mira personagens (por nome).
@@ -909,7 +912,8 @@ export function PoderesLista() {
                     const energiaOver = Math.floor(curMana * overDec) + Math.floor(curAura * overDec) + Math.floor(curChakra * overDec);
                     
                     return (
-                        <div key={p.id} className={`grimorio-poder${isEquipped ? ' ativo' : ''}`}>
+                        <div key={p.id} className={`grimorio-poder${isEquipped ? ' ativo' : ''}${ehDestaque(destaqueSexta, 'poderes', p.id) ? ' destaque-sexta' : ''}`}
+                            ref={ehDestaque(destaqueSexta, 'poderes', p.id) ? rolarAteODestaque : undefined}>
                             
                             {p.notasIA && (
                                 <div className="grimorio-poder-nota">

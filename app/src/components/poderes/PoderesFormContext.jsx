@@ -494,6 +494,22 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (!persistirRascunho) cancelarEdicaoPoder();
     }, [persistirRascunho, gravarRascunho, cancelarEdicaoPoder]);
 
+    // 🛠️ A Sexta-Feira montou uma habilidade/poder na MINHA ficha: abre a categoria e a pasta dela (o item pisca na
+    // lista — PoderesSubComponents). Uma vez por destaque; o rascunho de cada categoria fica como estava (trocarAba).
+    const destaqueSexta = useStore(s => s.destaqueSexta);
+    const destaqueTratadoRef = useRef(null);
+    useEffect(() => {
+        if (!souEuMesmo || !destaqueSexta || destaqueSexta.campo !== 'poderes') return;
+        const chave = `${destaqueSexta.id}@${destaqueSexta.em}`;
+        if (destaqueTratadoRef.current === chave) return;
+        const p = (minhaFicha?.poderes || []).find(po => po && String(po.id) === String(destaqueSexta.id));
+        if (!p) return;
+        destaqueTratadoRef.current = chave;
+        const categoria = categoriaDoPoderFicha(p);
+        if (categoria && categoria !== (idCategoriaPoder(abaAtual) || String(abaAtual || '').toLowerCase())) trocarAba(categoria);
+        abrirPastaDoPoder(categoria, p.pasta);
+    }, [destaqueSexta, souEuMesmo, minhaFicha, abaAtual, trocarAba, abrirPastaDoPoder]);
+
     // 📚 A aba 🧬 Habilidades de Raça também aparece quando a biblioteca da mesa tem algo disponível para a Raça do personagem (mesmo sem nenhum poder dela).
     const temDisponiveisBiblioteca = useMemo(() => disponiveisParaJogador(cenarioMesa, minhaFicha).length > 0, [cenarioMesa, minhaFicha]);
     // Aba aberta que deixou de existir para esta ficha (liberação retirada, ou o Mestre abriu outra entidade sem a liberação e sem poderes ali): volta para Habilidades.

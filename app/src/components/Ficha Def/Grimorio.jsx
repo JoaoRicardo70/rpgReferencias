@@ -8,6 +8,8 @@ import { FichaCondicoesEElementais } from '../ficha/FichaSubComponents';
 import { useFichaAtiva, useCallSaveAtivo, useSalvarImediatoAtivo } from './FichaAlvoContext';
 import { TEMAS_PADRAO } from '../../core/temas';
 import { normalizarCorDestaque, migrarEsteticaGrimorio, montarEsteticaGrimorio, varsCssGrimorio, contrasteBaixo, cssParaHex } from '../../core/grimorioEstetica';
+import { destinoDoDestaque } from '../../core/destaqueSexta';
+import useStore from '../../stores/useStore';
 
 // 📖 O Grimório herda o estilo do app (Perfil > Aparência: classe `theme-*` no <body>): painéis, botões (.btn-neon),
 // caixas (.def-box) e campos usam os mesmos tokens do tema. As personalizações são cor de destaque, de texto e de
@@ -71,6 +73,13 @@ export default function GrimorioPanel() {
     const idBase = useId();
 
     const [paginaAtual, setPaginaAtual] = useState(1);
+    // 🛠️ A Sexta-Feira montou algo no MEU Grimório: abre a página onde ficou (core/destaqueSexta.js).
+    const destaqueSexta = useStore(s => s.destaqueSexta);
+    useEffect(() => {
+        if (!souEuMesmo || !destaqueSexta) return;
+        const destino = destinoDoDestaque(destaqueSexta.campo);
+        if (destino && destino.paginaGrimorio) setPaginaAtual(destino.paginaGrimorio);
+    }, [destaqueSexta, souEuMesmo]);
     const [painelCores, setPainelCores] = useState(false);
     const [salvando, setSalvando] = useState(false);
     // Cores escolhidas e ainda não gravadas (null = vale o que está na ficha). A gravação é adiada para não salvar a

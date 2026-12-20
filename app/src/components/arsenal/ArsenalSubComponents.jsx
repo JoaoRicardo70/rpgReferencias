@@ -1,4 +1,5 @@
 import React from 'react';
+import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
@@ -248,6 +249,8 @@ export function ArsenalForjarButton() {
 }
 
 export function ArsenalInventarioList() {
+    // 🛠️ Item que a Sexta-Feira acabou de montar: pisca e vem para o meio da tela (core/destaqueSexta.js).
+    const destaqueSexta = useStore(s => s.destaqueSexta);
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
     const { inventario: inventarioCompleto, toggleEquiparItem, editarItem, deletarItem, salvarFormaItem, deletarFormaItem, ativarFormaItem, atualizarCampoItem } = ctx;
@@ -272,7 +275,7 @@ export function ArsenalInventarioList() {
                     const propText = bTipo.replace('_', ' ').toUpperCase();
 
                     return (
-                        <div key={p.id} className="def-box" style={{ borderLeft: `5px solid ${c}`, background: bg, marginBottom: 10 }}>
+                        <div key={p.id} className={`def-box${ehDestaque(destaqueSexta, 'inventario', p.id) ? ' destaque-sexta' : ''}`} ref={ehDestaque(destaqueSexta, 'inventario', p.id) ? rolarAteODestaque : undefined} style={{ borderLeft: `5px solid ${c}`, background: bg, marginBottom: 10 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 15 }}>
                                 <div>
                                     <h3 style={{ margin: 0, color: c, textShadow: `0 0 10px ${c}` }}>

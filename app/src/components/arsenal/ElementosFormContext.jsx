@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useRef, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
 import { dadosLimitadosDaTecnica } from '../../core/limiteDados';
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
@@ -161,6 +161,19 @@ export function ElementosFormProvider({ children }) {
 
     const [abaAtual, setAbaAtual] = useState('basicos'); 
     const [elemSelecionado, setElemSelecionado] = useState('Neutro');
+    // 🛠️ A Sexta-Feira montou uma Técnica Elemental na MINHA ficha: abre o capítulo do elemento dela (core/destaqueSexta.js).
+    // Uma vez por destaque (id@em): depois disso o capítulo escolhido à mão não é desfeito por uma atualização da ficha.
+    const destaqueSexta = useStore(s => s.destaqueSexta);
+    const destaqueTratadoRef = useRef(null);
+    useEffect(() => {
+        if (!souEuMesmo || !destaqueSexta || destaqueSexta.campo !== 'ataquesElementais') return;
+        const chave = `${destaqueSexta.id}@${destaqueSexta.em}`;
+        if (destaqueTratadoRef.current === chave) return;
+        const magia = (fichaAtiva?.ataquesElementais || []).find(m => m && String(m.id) === String(destaqueSexta.id));
+        if (!magia) return;
+        destaqueTratadoRef.current = chave;
+        setElemSelecionado(magia.elemento || 'Neutro');
+    }, [destaqueSexta, souEuMesmo, fichaAtiva]);
     const [nomeElem, setNomeElem] = useState('');
     const [descricaoElem, setDescricaoElem] = useState(''); 
     const [elementosAfetados, setElementosAfetados] = useState('');

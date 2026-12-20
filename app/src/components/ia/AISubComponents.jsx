@@ -13,6 +13,7 @@ import { podeGravarFala, gravarAteCalar, transcreverFala } from '../../services/
 import { falar, temVoz, estaFalando, pararVoz as calarSexta, assinarFimDaFala } from '../../services/falaSexta';
 import MarkdownSexta from './MarkdownSexta';
 import { ROTULO_TIPO, descreverDestinoPedido } from '../../core/sextaFeiraCriacao';
+import { regrasSemMecanica, pedidoParaEncaixar } from '../../core/revisaoProposta';
 import DetalhesCriacao from './DetalhesCriacao';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import GravadorPanel from './GravadorPanel';
@@ -233,6 +234,7 @@ function CartaoProposta({ proposta, msgIdx }) {
         await executar(ctx.aplicarProposta);
     };
     const destino = naFicha ? descreverDestinoPedido(proposta.tipo, proposta.objeto) : null;
+    const regras = naFicha ? regrasSemMecanica(proposta.objeto) : [];
     const estado = proposta.estado || 'nova';
     return (
         <div className={`sexta-criacao sexta-criacao-${estado}${montando ? ' sexta-criacao-montando' : ''}`}>
@@ -252,6 +254,26 @@ function CartaoProposta({ proposta, msgIdx }) {
             )}
             {montando && <div className="sexta-criacao-montando-aviso" aria-live="polite">🛠️ Montando na ficha{proposta.alvo ? ` de ${proposta.alvo}` : ''}…</div>}
             {estado !== 'substituida' && <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />}
+            {estado === 'nova' && regras.length > 0 && (
+                <div className="sexta-criacao-regras">
+                    <span className="sexta-criacao-regras-titulo">📝 Ainda só em texto (vão como nota no Grimório)</span>
+                    <ul>
+                        {regras.map(regra => (
+                            <li key={regra}>
+                                <span className="sexta-criacao-regra-texto">{regra}</span>
+                                <span className="sexta-criacao-regra-acoes">
+                                    <button type="button" className="sexta-chip-btn" disabled={ocupado || ctx.carregando}
+                                        title="Pede para a Sexta-Feira transformar esta regra em mecânica, no mesmo cartão"
+                                        onClick={() => ctx.enviarMensagem(pedidoParaEncaixar(proposta, regra))}>🔁 Encaixar</button>
+                                    <button type="button" className="sexta-chip-btn" disabled={ocupado}
+                                        title="Tira esta regra da criação" aria-label={`Tirar a regra: ${regra}`}
+                                        onClick={() => ctx.tirarRegraDaProposta(msgIdx, proposta.id, regra)}>✕</button>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             <div className="sexta-criacao-acoes">
                 {estado === 'aplicada' && proposta.gravado ? (
                     <>

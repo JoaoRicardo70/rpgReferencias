@@ -350,6 +350,10 @@ const useStore = create(
         // 🤖 O que a Sexta-Feira enxerga e pode fazer no Mapa (core/sextaFeiraAcoes.js): o MapaFormProvider publica a
         // cena exibida com os personagens que ESTA pessoa vê ({ cenaId, cenaNome, escala, hora, clima, tokens }) e
         // ações estáveis ({ marcar({ x, y, z }), definirClima(cenaId, hora, clima) }).
+        // 🛠️ Criação que a Sexta-Feira acabou de montar NA MINHA ficha ({ campo, id, em }): o Grimório/Arsenal abre no
+        // lugar certo e o item pisca (core/destaqueSexta.js). Some sozinho depois de alguns segundos.
+        destaqueSexta: null,
+        setDestaqueSexta: (destaque) => set((state) => { state.destaqueSexta = destaque || null; }),
         mapaSexta: null,
         setMapaSexta: (visao) => set((state) => { state.mapaSexta = visao || null; }),
         acoesSextaMapa: null,

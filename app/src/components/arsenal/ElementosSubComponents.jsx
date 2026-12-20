@@ -1,5 +1,6 @@
 import { getLimiteDadosTecnica, danoMaximoDosDados } from '../../core/limiteDados';
 import useStore from '../../stores/useStore';
+import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
@@ -347,6 +348,8 @@ export function ElementosFormMagia() {
 export function ElementosMagiaCard({ magia }) {
     const ctx = useElementosForm();
     const isMestreCartao = useStore(s => s.isMestre);
+    // 🛠️ Técnica que a Sexta-Feira acabou de montar: pisca e vem para o meio da tela (core/destaqueSexta.js).
+    const destaqueSexta = useStore(s => s.destaqueSexta);
 
     if (!ctx) return null;
     const { toggleEquiparElem, editarElem, deletarElem, profGlobal, getModificadorDoisDigitos, minhaFicha, elementosInatos, liberarRequisitosElem } = ctx;
@@ -413,8 +416,9 @@ export function ElementosMagiaCard({ magia }) {
     const cd = 8 + modBase + profGlobal + bonusBuffTemporario(minhaFicha, 'cd');
     const bonusAcerto = modBase + profGlobal;
 
+    const destacada = ehDestaque(destaqueSexta, 'ataquesElementais', magia.id);
     return (
-        <div style={{ 
+        <div className={destacada ? 'destaque-sexta' : undefined} ref={destacada ? rolarAteODestaque : undefined} style={{ 
             border: isEquipped ? `2px solid ${corPura}` : `1px dashed currentColor`, 
             background: isEquipped ? 'rgba(0,0,0,0.05)' : 'transparent', 
             opacity: isEquipped ? 1 : 0.7,

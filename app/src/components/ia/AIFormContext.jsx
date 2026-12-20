@@ -14,7 +14,8 @@ import usePedidosCriacao from '../../hooks/usePedidosCriacao';
 import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
-import { acharPropostaAberta, diferencasProposta } from '../../core/revisaoProposta';
+import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
+import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -1010,6 +1011,18 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             const gravado = await gravarCriacao(proposta);
             // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
             atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && gravado.campo ? { gravado } : {}) });
+            // 🛠️ Na MINHA ficha: o app vai sozinho até onde ficou e o item pisca (core/destaqueSexta.js).
+            const destino = gravado && gravado.propria ? destinoDoDestaque(gravado.campo) : null;
+            if (destino) {
+                const loja = useStore.getState();
+                loja.setDestaqueSexta?.({ campo: gravado.campo, id: gravado.id, em: Date.now() });
+                if (destino.paginaFicha) loja.abrirFichaNaPagina?.(destino.paginaFicha);
+                else loja.setAbaAtiva?.(destino.aba);
+                setTimeout(() => {
+                    const atual = useStore.getState();
+                    if (atual.destaqueSexta && String(atual.destaqueSexta.id) === String(gravado.id)) atual.setDestaqueSexta?.(null);
+                }, DURACAO_DESTAQUE);
+            }
             dialogos.avisar(`✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
@@ -1061,6 +1074,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         }
     }, [isMestre, removerDaFichaGravada, atualizarProposta, dialogos]);
 
+    // 📝 Tira do cartão aberto uma regra que não virou mecânica (ela sairia como nota de texto no Grimório).
+    const tirarRegraDaProposta = useCallback((msgIdx, propostaId, regra) => {
+        const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
+        if (!proposta || proposta.estado !== 'nova' || !proposta.objeto) return;
+        atualizarProposta(msgIdx, propostaId, { objeto: { ...proposta.objeto, notasIA: semARegra(proposta.objeto, regra) } });
+    }, [atualizarProposta]);
+
     const descartarProposta = useCallback((msgIdx, propostaId) => {
         atualizarProposta(msgIdx, propostaId, { estado: 'descartada' });
     }, [atualizarProposta]);
@@ -1103,7 +1123,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
-        sextaFeiraPendentes, aplicarProposta, desfazerProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
+        sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
     }), [
         minhaFicha, meuNome, personagens, subAba, mensagem, historico, carregando,
         loreFoco, novoPersonagem, novoAvatar, capitulosPresente, capituloAtivoId, arcoAtivoIdPresente,
@@ -1118,7 +1138,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
-        sextaFeiraPendentes, aplicarProposta, desfazerProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
+        sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
     ]);
 
     return (
