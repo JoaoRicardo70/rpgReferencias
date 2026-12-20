@@ -81,6 +81,11 @@ function SecaoAudio({ config }) {
                 </label>
             )}
             {avisoVoz && <p className="config-aviso" role="status">{avisoVoz}</p>}
+            <label className="config-linha config-linha-check">
+                <input type="checkbox" checked={config.interromperFalando} onChange={e => salvarConfig({ interromperFalando: e.target.checked })} />
+                <span className="config-rotulo">📞 Interromper a Sexta-Feira falando por cima</span>
+                <span className="config-dica">Na chamada, é só começar a falar que ela para. Use com fone: com caixa de som ela pode ouvir a própria voz e se interromper.</span>
+            </label>
         </div>
     );
 }

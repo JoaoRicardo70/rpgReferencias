@@ -20,6 +20,7 @@ import useStore from '../../stores/useStore';
 import * as dados from '../../services/sextaFeiraDados';
 import { chamarGemini } from '../../services/sextaFeiraIA';
 import { pararVoz } from '../../services/falaSexta';
+import { reiniciarChamadaParaTeste } from '../../services/chamadaSexta';
 
 const campo = () => screen.getByLabelText('Mensagem para a Sexta-Feira');
 const montar = () => render(<AIFormProvider><AIChat /></AIFormProvider>);
@@ -68,6 +69,8 @@ beforeEach(() => {
     });
 });
 afterEach(() => {
+    // 📞 A chamada é do módulo (services/chamadaSexta.js): zera entre um teste e outro.
+    act(() => { reiniciarChamadaParaTeste(); });
     act(() => { pararVoz(); });
     cleanup(); vi.restoreAllMocks();
     delete window.SpeechRecognition; delete window.webkitSpeechRecognition;
@@ -177,14 +180,18 @@ describe('modo conversa - reabertura do microfone', () => {
 });
 
 describe('modo conversa - encerramento', () => {
-    it('no-speech do navegador encerra a chamada com toast ok (sem erro)', async () => {
+    // 📞 Silêncio não desliga mais: numa call a gente pensa antes de falar (services/chamadaSexta.js).
+    it('no-speech na chamada: segue em chamada, sem aviso, e o microfone volta a ouvir', async () => {
         montar(); clicar(botaoChamada());
         act(() => ultimo().onerror({ error: 'no-speech' }));
-        expect(botaoChamada().getAttribute('aria-pressed')).toBe('false');
-        expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/Chamada com a Sexta-Feira encerrada/));
-        expect(window.alert).not.toHaveBeenCalledWith(expect.stringMatching(/Não ouvi nada/));
+        fim(ultimo());
+        expect(botaoChamada().getAttribute('aria-pressed')).toBe('true');
+        expect(window.alert).not.toHaveBeenCalled();
+        await esperar(400);
+        expect(instancias).toHaveLength(2);
+        expect(ultimo().start).toHaveBeenCalled();
     });
-    it('reabrir e ninguem falar: encerra a chamada', async () => {
+    it('reabrir e ninguem falar: continua ouvindo', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
         await dizer('oi');
@@ -193,6 +200,16 @@ describe('modo conversa - encerramento', () => {
         await esperar(400);
         expect(instancias).toHaveLength(2);
         fim(ultimo()); // terminou sem nenhuma fala
+        expect(botaoChamada().getAttribute('aria-pressed')).toBe('true');
+        await esperar(400);
+        expect(instancias).toHaveLength(3);
+    });
+    it('minutos sem ninguem falar: a chamada cai sozinha com aviso', async () => {
+        const agora = Date.now();
+        const relogio = vi.spyOn(Date, 'now').mockReturnValue(agora);
+        montar(); clicar(botaoChamada());
+        relogio.mockReturnValue(agora + 4 * 60 * 1000);
+        fim(ultimo()); // mais uma escuta sem fala, já depois do limite
         expect(botaoChamada().getAttribute('aria-pressed')).toBe('false');
         expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/encerrada/));
     });

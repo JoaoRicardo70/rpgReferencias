@@ -4411,6 +4411,13 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 /* O painel de informações (fontes, estado) não cabe na gaveta estreita: fica na aba Oráculo. */
 .sexta-gaveta .sexta-painel { display: none; }
 @media (max-width: 600px) { .sexta-gaveta-botao-texto { display: none; } }
+/* 📞 Chamada com a Sexta-Feira fora da gaveta (services/chamadaSexta.js): indicador em cima do botão dela. */
+.sexta-gaveta-botao.em-chamada { box-shadow: 0 0 14px var(--cor-sucesso); }
+.sexta-chamada-flutuante { position: fixed; right: 16px; bottom: 136px; z-index: 9970; display: flex; align-items: stretch; max-width: min(360px, calc(100vw - 32px)); border: 1px solid var(--cor-sucesso); border-radius: 22px; background: var(--bg-body-2); box-shadow: 0 0 10px var(--cor-sucesso); overflow: hidden; }
+.sexta-chamada-flutuante.falando { border-color: var(--cor-primaria); box-shadow: 0 0 12px var(--cor-primaria); }
+.sexta-chamada-flutuante-status { flex: 1; min-width: 0; min-height: 40px; padding: 0 14px; border: none; background: transparent; color: #eee; font-family: inherit; font-size: 0.85em; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.sexta-chamada-flutuante-desligar { flex: none; min-width: 44px; border: none; border-left: 1px solid rgba(255, 255, 255, 0.15); background: rgba(var(--cor-secundaria-rgb), 0.2); color: #fff; cursor: pointer; font-size: 1em; }
+.sexta-chamada-flutuante-desligar:hover { background: rgba(var(--cor-secundaria-rgb), 0.45); }
 
 /* 🖥️ HUD 3D (etapa a): palco do tabuleiro 3D na página e em tela cheia (components/mapa/MapaPalco3D.jsx). Só o 3D usa. */
 .mapa-3d-palco { position: relative; height: 60vh; background: #000; border-radius: 5px; overflow: hidden; border: 2px solid #0088ff; box-shadow: 0 0 20px rgba(0, 136, 255, 0.4); }

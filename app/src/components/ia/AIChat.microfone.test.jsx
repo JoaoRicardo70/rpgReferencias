@@ -19,6 +19,7 @@ import { AIFormProvider } from './AIFormContext';
 import useStore from '../../stores/useStore';
 import * as dados from '../../services/sextaFeiraDados';
 import { chamarGemini } from '../../services/sextaFeiraIA';
+import { reiniciarChamadaParaTeste } from '../../services/chamadaSexta';
 
 const CHAVE_PREF = 'rpgSextaFeira_preferencias';
 const campo = () => screen.getByLabelText('Mensagem para a Sexta-Feira');
@@ -70,6 +71,8 @@ beforeEach(() => {
     });
 });
 afterEach(() => {
+    // 📞 A chamada é do módulo (services/chamadaSexta.js): zera entre um teste e outro.
+    act(() => { reiniciarChamadaParaTeste(); });
     cleanup(); vi.restoreAllMocks();
     delete window.SpeechRecognition; delete window.webkitSpeechRecognition;
     delete window.speechSynthesis; delete window.SpeechSynthesisUtterance;

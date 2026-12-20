@@ -16,6 +16,8 @@ export const PADROES_CONFIG = {
     // 🎙️ Voz da Sexta-Feira: neural (Gemini, com a chave do Mestre; cai na do navegador se falhar) ou a do navegador.
     vozSexta: 'neural',
     vozNeuralNome: VOZ_NEURAL_PADRAO,
+    // 📞 Na chamada, começar a falar enquanto ela fala corta a fala dela (melhor com fone: com caixa de som ela pode se ouvir).
+    interromperFalando: false,
     tamanhoInterface: 100, // % de zoom do app (80-130)
     reduzirAnimacoes: false,
     // 🎲 Animação do dado: física (cai, quica e rola), simples (arremesso fixo) ou desligada.
@@ -53,6 +55,7 @@ function normalizar(bruto, base = PADROES_CONFIG) {
     });
     if (typeof bruto.reduzirAnimacoes === 'boolean') saida.reduzirAnimacoes = bruto.reduzirAnimacoes;
     if (typeof bruto.dadoMao === 'boolean') saida.dadoMao = bruto.dadoMao;
+    if (typeof bruto.interromperFalando === 'boolean') saida.interromperFalando = bruto.interromperFalando;
     Object.keys(OPCOES_ENUM_CONFIG).forEach(k => { if (OPCOES_ENUM_CONFIG[k].includes(bruto[k])) saida[k] = bruto[k]; });
     return saida;
 }

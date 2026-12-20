@@ -20,6 +20,7 @@ import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } fro
 import { DECLARACOES_TELA, NOMES_TELA, DESTINOS_TELA, executarAcaoTela } from '../../core/telaSexta';
 import { DECLARACAO_OLHAR_TELA, NOME_OLHAR_TELA, adicionarImagensAoPedido, nomeDaAba } from '../../core/visaoSexta';
 import { capturarTela } from '../../services/capturaTela';
+import { lerChamada } from '../../services/chamadaSexta';
 import { criarRascunho } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -145,8 +146,9 @@ export function AIFormProvider({ children, local = 'aba' }) {
     const [mensagem, setMensagem] = useState('');
     const [historico, setHistorico] = useState([]);
     const [carregando, setCarregando] = useState(false);
-    // 🔇 Sair da aba/app não deixa a Sexta-Feira falando sozinha.
-    useEffect(() => () => pararVoz(), []);
+    // 🔇 Sair da aba/app não deixa a Sexta-Feira falando sozinha — menos na chamada 📞: ali a conversa só troca de lugar
+    // (aba Oráculo → gaveta) e ela termina a frase; quem a cala é desligar ou interromper (services/chamadaSexta.js).
+    useEffect(() => () => { if (!lerChamada().emChamada) pararVoz(); }, []);
 
     // Texto da resposta enquanto ela ainda está sendo escrita (streaming); null quando parada.
     const [respostaParcial, setRespostaParcial] = useState(null);
@@ -989,6 +991,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 { role: 'ai', texto: resposta, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) },
             ]);
             falaGradual?.terminar(resposta);
+            return true;
         } catch (err) {
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
             falaGradual?.terminar('');
@@ -997,6 +1000,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             if (r && rascunhosDoTurno.has(r.id)) useStore.getState().setRascunhoSexta?.(null);
             console.error('[Sexta-Feira]', err);
             setHistorico(prev => [...prev, { role: 'erro', texto: err?.message || 'Erro ao contactar a IA.' }]);
+            return false;
         } finally {
             setRespostaParcial(null);
             setPropostasParciais([]);
@@ -1032,7 +1036,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         // Histórico ANTES desta mensagem: vai junto pro Gemini como memória da conversa.
         const historicoBase = historico;
         setHistorico(prev => [...prev, { role: 'user', texto: displayMsg }]);
-        await processarEnvio({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta: !!opcoes?.porVoz, comTela });
+        // Devolve se a Sexta-Feira respondeu (a chamada 📞 desliga quando a IA falha: services/chamadaSexta.js).
+        return processarEnvio({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta: !!opcoes?.porVoz, comTela });
     }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio, podeVerTela, verTela]);
 
     // 📝 RESUMO DE SESSÃO (só Mestre): junta o feed de combate e as falas transcritas do período,
