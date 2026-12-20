@@ -17,7 +17,9 @@ import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeira
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
-import { DECLARACOES_TELA, NOMES_TELA, executarAcaoTela } from '../../core/telaSexta';
+import { DECLARACOES_TELA, NOMES_TELA, DESTINOS_TELA, executarAcaoTela } from '../../core/telaSexta';
+import { DECLARACAO_OLHAR_TELA, NOME_OLHAR_TELA, adicionarImagensAoPedido, nomeDaAba } from '../../core/visaoSexta';
+import { capturarTela } from '../../services/capturaTela';
 import { criarRascunho } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -111,6 +113,9 @@ function racaParaIA(cenario, ficha, isMestre) {
     return v.oculta ? (v.texto || 'N/A') : ((ficha && ficha.bio && ficha.bio.raca) || 'N/A');
 }
 
+// Marca da mensagem que levou a foto da tela (o ↻ Tentar de novo tira uma foto nova).
+const MARCA_TELA = '👁️ [Tela anexada]';
+
 // `local`: onde esta conversa está na tela — 'aba' (aba Oráculo, que sai de cena se a Sexta mudar de aba) ou 'gaveta'
 // (a gaveta lateral, que fica por cima de qualquer aba).
 export function AIFormProvider({ children, local = 'aba' }) {
@@ -149,6 +154,9 @@ export function AIFormProvider({ children, local = 'aba' }) {
     const [propostasParciais, setPropostasParciais] = useState([]);
     const [arquivoTexto, setArquivoTexto] = useState('');
     const [nomeArquivo, setNomeArquivo] = useState('');
+    // 👁️ A próxima mensagem leva uma foto da tela (só na gaveta: na aba da Sexta-Feira a tela é o próprio chat).
+    const [verTela, setVerTela] = useState(false);
+    const podeVerTela = local === 'gaveta';
     const chatRef = useRef(null);
     const fileInputRef = useRef(null);
 
@@ -801,7 +809,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
 
     // Monta o pedido (contexto, lore, memória, ferramentas) e fala com o Gemini. A mensagem do
     // usuário já deve estar no histórico; `historicoBase` é a conversa ANTES dela.
-    const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false }) => {
+    const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false, comTela = false }) => {
         setCarregando(true);
         let falaGradual = null;
         const rascunhosDoTurno = new Set();
@@ -902,10 +910,22 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ? montarContextoInicial(estadoMesa)
                 : `Quem fala: ${meuNome || 'Desconhecido'}\nPapel: ${isMestre ? 'Mestre' : 'Jogador'}\n(Quem fala desligou o acesso aos dados da mesa nesta conversa.)`}\n${clima.texto}`;
             const systemInstruction = montarInstrucaoSistema({ contextoFicha, lore, memoria, semFerramentas: !preferencias.mesa });
+            // 👁️ Ferramenta olhar_a_tela: ela mesma pede a foto quando a pergunta depende do que aparece.
+            const olharTela = async () => {
+                if (!podeVerTela) return { erro: 'Aqui a tela de quem fala é o próprio chat (aba da Sexta-Feira). Peça para te chamarem pela gaveta (botão da Sexta-Feira) em outra aba.' };
+                const r = await capturarTela();
+                if (!r.imagens.length) return { erro: r.erro || 'Não consegui tirar a foto da tela.' };
+                return {
+                    ok: true, aba: nomeDaAba(useStore.getState().abaAtiva, DESTINOS_TELA), fotos: r.imagens.map(i => i.rotulo),
+                    instrucao: 'As fotos vêm junto desta resposta. Descreva só o que ajuda na pergunta; não invente o que não dá para ver.',
+                    __imagens: r.imagens,
+                };
+            };
+            const declaracoesVisao = podeVerTela ? [DECLARACAO_OLHAR_TELA] : [];
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
             const soMestre = ['propor_tier_list', 'poder_do_grupo', ...ACOES_SO_MESTRE];
-            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA].filter(d => !(
+            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA, ...declaracoesVisao].filter(d => !(
                 (!preferencias.lore && d.name === 'buscar_lore') || (!preferencias.memoria && d.name === 'memorizar_fato')
                 || (!isMestre && soMestre.includes(d.name))
             ));
@@ -919,7 +939,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             const dicaMencoes = descreverMencoes(msgUsuario, alvosMencao, { comFerramentas: preferencias.mesa });
             if (dicaMencoes) textoPedido += `\n\n(${dicaMencoes})`;
             if (textoAnexo) textoPedido += `\n\n--- CONTEÚDO DO ARQUIVO ANEXADO (${nomeAnexo}) ---\n${textoAnexo}\n--- FIM DO ARQUIVO ---`;
-            const contents = adicionarMensagemUsuario(montarHistoricoGemini(historicoBase), textoPedido);
+            // 👁️ Foto da tela junto com a mensagem (botão 👁️): tirada agora, sem a gaveta por cima (services/capturaTela.js).
+            const abaDaFoto = nomeDaAba(useStore.getState().abaAtiva, DESTINOS_TELA);
+            const fotoDaTela = comTela && podeVerTela ? await capturarTela() : null;
+            if (fotoDaTela && !fotoDaTela.imagens.length) textoPedido += `\n\n(A pessoa tentou te mostrar a tela, mas a foto falhou: ${fotoDaTela.erro || 'erro desconhecido'}.)`;
+            const contents = adicionarImagensAoPedido(adicionarMensagemUsuario(montarHistoricoGemini(historicoBase), textoPedido), fotoDaTela ? fotoDaTela.imagens : [], abaDaFoto);
 
             // Pergunta feita pelo 🎤 é respondida em voz alta mesmo com a leitura automática desligada; a fala começa
             // na primeira frase pronta, sem esperar a resposta inteira (como numa call).
@@ -932,7 +956,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ferramentas: preferencias.mesa ? {
                     declaracoes,
                     // Pedido de uma ferramenta de fonte desligada é recusado.
-                    executar: (nome, args) => (NOMES_TELA.includes(nome) ? executarTela(nome, args, true) : NOMES_ACOES.includes(nome)
+                    executar: (nome, args) => (nome === NOME_OLHAR_TELA ? olharTela() : NOMES_TELA.includes(nome) ? executarTela(nome, args, true) : NOMES_ACOES.includes(nome)
                         // 🤖 Mapa (core/sextaFeiraAcoes.js): lê a visão do Mapa NA HORA do pedido; o clima pede o OK do Mestre.
                         ? executarAcaoMapa(nome, args, { ...estadoMesa, mapa: useStore.getState().mapaSexta }, {
                             ...(useStore.getState().acoesSextaMapa || {}),
@@ -943,9 +967,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                             : { erro: 'Essa fonte está desligada nesta conversa.' })),
                 } : {
                     // Sem "Dados da mesa": só as ferramentas de criação (não leem a mesa), para ela nunca despejar JSON no texto.
-                    declaracoes: [...declaracoesCriacao, ...DECLARACOES_TELA],
+                    declaracoes: [...declaracoesCriacao, ...DECLARACOES_TELA, ...declaracoesVisao],
                     // A resposta volta enxuta: sem avaliação de equilíbrio (lida da ficha) nem dicas de ferramentas desligadas.
                     executar: async (nome, args) => {
+                        if (nome === NOME_OLHAR_TELA) return olharTela();
                         if (NOMES_TELA.includes(nome)) return executarTela(nome, args, false);
                         if (!declaracoesCriacao.some(d => d.name === nome)) return { erro: 'Os dados da mesa estão desligados nesta conversa.' };
                         const r = await executarFerramenta(nome, args, estadoMesa, opcoesFerramentas);
@@ -977,7 +1002,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setPropostasParciais([]);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela]);
 
     const avisarSemChave = useCallback(() => {
         setHistorico(prev => [...prev, { role: 'erro', texto: isMestre
@@ -989,21 +1014,26 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // `opcoes.porVoz`: a pergunta veio do microfone, então a resposta também é falada.
     const enviarMensagem = useCallback(async (textoDireto, opcoes) => {
         const direto = typeof textoDireto === 'string';
-        const msgUsuario = (direto ? textoDireto : mensagem).trim();
+        const textoDigitado = (direto ? textoDireto : mensagem).trim();
         const textoAnexo = direto ? '' : arquivoTexto;
         const nomeAnexo = direto ? '' : nomeArquivo;
-        if ((!msgUsuario && !textoAnexo) || carregando) return;
+        // 👁️ A foto vale para a próxima mensagem, digitada ou falada pelo 🎤.
+        const comTela = podeVerTela && verTela;
+        if ((!textoDigitado && !textoAnexo && !comTela) || carregando) return;
         if (!iaConfigurada) { avisarSemChave(); return; }
+        const msgUsuario = textoDigitado || (comTela && !textoAnexo ? 'O que você vê na minha tela?' : '');
 
         if (!direto) { setMensagem(''); setArquivoTexto(''); setNomeArquivo(''); }
+        if (comTela) setVerTela(false);
 
-        const displayMsg = nomeAnexo ? `${msgUsuario || 'Analise o documento anexado.'}\n📄 [Arquivo: ${nomeAnexo}]` : msgUsuario;
-        ultimoPedidoRef.current = { displayMsg, msgUsuario, textoAnexo, nomeAnexo };
+        const comArquivo = nomeAnexo ? `${msgUsuario || 'Analise o documento anexado.'}\n📄 [Arquivo: ${nomeAnexo}]` : msgUsuario;
+        const displayMsg = comTela ? `${comArquivo}\n${MARCA_TELA}` : comArquivo;
+        ultimoPedidoRef.current = { displayMsg, msgUsuario, textoAnexo, nomeAnexo, comTela };
         // Histórico ANTES desta mensagem: vai junto pro Gemini como memória da conversa.
         const historicoBase = historico;
         setHistorico(prev => [...prev, { role: 'user', texto: displayMsg }]);
-        await processarEnvio({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta: !!opcoes?.porVoz });
-    }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio]);
+        await processarEnvio({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta: !!opcoes?.porVoz, comTela });
+    }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio, podeVerTela, verTela]);
 
     // 📝 RESUMO DE SESSÃO (só Mestre): junta o feed de combate e as falas transcritas do período,
     // pede à Sexta-Feira uma crônica e sugere onde guardar nos Registros (o Mestre confirma no
@@ -1065,7 +1095,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const ultimo = ultimoPedidoRef.current;
         const pedido = ultimo && ultimo.displayMsg === pedidoMsg.texto
             ? ultimo
-            : { msgUsuario: String(pedidoMsg.texto).replace(/\n📄 \[Arquivo: [^\]]*\]$/, ''), textoAnexo: '', nomeAnexo: '' };
+            : {
+                msgUsuario: String(pedidoMsg.texto).replace(`\n${MARCA_TELA}`, '').replace(/\n📄 \[Arquivo: [^\]]*\]$/, ''),
+                textoAnexo: '', nomeAnexo: '', comTela: String(pedidoMsg.texto).endsWith(MARCA_TELA),
+            };
         setHistorico(historico.slice(0, idx + 1));
         await processarEnvio({ ...pedido, historicoBase: historico.slice(0, idx) });
     }, [carregando, iaConfigurada, avisarSemChave, historico, resumirSessao, processarEnvio]);
@@ -1230,7 +1263,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         adicionarArco, editarTituloArco, apagarArco, 
         atualizarTexto, salvarNoRegistro, 
         montarContextoFicha, enviarMensagem, handleKeyDown,
-        arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo,
+        arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, verTela, setVerTela, podeVerTela,
         fileInputRef, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira,
@@ -1246,7 +1279,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         adicionarCapitulo, editarTituloCapitulo, apagarCapitulo, adicionarArco, editarTituloArco, apagarArco,
         atualizarTexto, salvarNoRegistro,
         montarContextoFicha, enviarMensagem, handleKeyDown,
-        arquivoTexto, nomeArquivo, handleArquivoSelecionado, limparChat,
+        arquivoTexto, nomeArquivo, verTela, podeVerTela, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,

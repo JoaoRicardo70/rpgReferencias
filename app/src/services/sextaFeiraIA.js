@@ -7,8 +7,41 @@
 // 🛠️ Com `ferramentas` ({ declaracoes, executar }), roda o ciclo de function calling: o Gemini
 // pede uma ou mais ferramentas (core/sextaFeiraFerramentas.js), o navegador executa e devolve o
 // resultado, até ele responder em texto (no máximo MAX_RODADAS_FERRAMENTAS pedidos).
+//
+// 👁️ Uma ferramenta pode devolver fotos em `__imagens` ([{ mimeType, data }], ex.: olhar_a_tela): elas vão dentro da
+// resposta da ferramenta (functionResponse.parts, Gemini 3+). Se o modelo recusar (400), vão como partes soltas no
+// mesmo turno; se recusar de novo, saem e ela é avisada de que não conseguiu ver.
 // ==========================================
 import { MODELO_GEMINI_PADRAO } from '../core/sextaFeira';
+import { parteDeImagem } from '../core/visaoSexta';
+
+export const CHAVE_IMAGENS_FERRAMENTA = '__imagens';
+const MAX_IMAGENS_POR_FERRAMENTA = 3;
+
+// Tira as fotos do resultado de uma ferramenta: { resto (o que vai como JSON), imagens }.
+export function separarImagens(resultado) {
+    if (!resultado || typeof resultado !== 'object' || !Array.isArray(resultado[CHAVE_IMAGENS_FERRAMENTA])) return { resto: resultado, imagens: [] };
+    const { [CHAVE_IMAGENS_FERRAMENTA]: imagens, ...resto } = resultado;
+    return { resto, imagens: imagens.filter(i => i && typeof i.data === 'string' && i.data && typeof i.mimeType === 'string').slice(0, MAX_IMAGENS_POR_FERRAMENTA) };
+}
+
+// Partes do turno de respostas das ferramentas, conforme o jeito de mandar as fotos: 'dentro' | 'solta' | 'sem'.
+export function partesDasRespostas(respostas, modo = 'dentro') {
+    const partes = [];
+    const soltas = [];
+    (respostas || []).forEach(({ fr, imagens = [] }) => {
+        const functionResponse = { ...fr };
+        if (imagens.length && modo === 'dentro') functionResponse.parts = imagens.map(parteDeImagem).filter(Boolean);
+        if (imagens.length && modo === 'solta') soltas.push(...imagens.map(parteDeImagem).filter(Boolean));
+        if (imagens.length && modo === 'sem') {
+            const anterior = fr.response?.resultado;
+            const base = anterior && typeof anterior === 'object' ? anterior : { resultado: anterior ?? null };
+            functionResponse.response = { resultado: { ...base, aviso: 'A imagem não chegou (este modelo não aceitou fotos): diga que não conseguiu ver a tela.' } };
+        }
+        partes.push({ functionResponse });
+    });
+    return [...partes, ...soltas];
+}
 
 const URL_BASE_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TEMPO_LIMITE_MS = 60000;
@@ -29,6 +62,8 @@ export function traduzirErroGemini(status, mensagemApi = '') {
 // fetch com tempo limite + JSON + erros traduzidos.
 // sinalExterno: AbortSignal de quem chamou (botão Cancelar); aborta o pedido e vira um erro { cancelado: true }.
 function erroCancelado() { const e = new Error('Leitura cancelada.'); e.cancelado = true; return e; }
+// Erro da API com o status junto (o ciclo de ferramentas decide se tenta de novo sem as fotos).
+function erroDaApi(status, mensagemApi) { const e = new Error(traduzirErroGemini(status, mensagemApi)); e.status = status; return e; }
 async function requisitar(fetchImpl, url, init, sinalExterno = null) {
     if (sinalExterno?.aborted) throw erroCancelado();
     const controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -51,7 +86,7 @@ async function requisitar(fetchImpl, url, init, sinalExterno = null) {
             if (controle?.signal.aborted) throw new Error('O Gemini demorou demais para responder. Tente de novo.');
             dados = null;
         }
-        if (!resposta.ok) throw new Error(traduzirErroGemini(resposta.status, dados?.error?.message));
+        if (!resposta.ok) throw erroDaApi(resposta.status, dados?.error?.message);
         return dados;
     } finally {
         if (timer) clearTimeout(timer);
@@ -95,7 +130,7 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco) {
         if (!resposta.ok) {
             let dados = null;
             try { dados = await resposta.json(); } catch (e) { dados = null; }
-            throw new Error(traduzirErroGemini(resposta.status, dados?.error?.message));
+            throw erroDaApi(resposta.status, dados?.error?.message);
         }
         const processarLinha = (linha) => {
             const l = linha.trim();
@@ -104,7 +139,7 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco) {
             if (!json || json === '[DONE]') return;
             let pedaco = null;
             try { pedaco = JSON.parse(json); } catch (e) { return; }
-            if (pedaco?.error) throw new Error(traduzirErroGemini(Number(pedaco.error.code) || 500, pedaco.error.message));
+            if (pedaco?.error) throw erroDaApi(Number(pedaco.error.code) || 500, pedaco.error.message);
             aoPedaco(pedaco);
         };
         const leitor = resposta.body && typeof resposta.body.getReader === 'function' ? resposta.body.getReader() : null;
@@ -149,6 +184,9 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
     const urlStream = `${URL_BASE_GEMINI}/${encodeURIComponent(nomeModelo)}:streamGenerateContent?alt=sse`;
     const usarFerramentas = !!(ferramentas && Array.isArray(ferramentas.declaracoes) && ferramentas.declaracoes.length && typeof ferramentas.executar === 'function');
     const conversa = [...(contents || [])];
+    // 👁️ Turnos de respostas com fotos (para remontar se o modelo recusar o jeito de mandar).
+    const turnosComImagem = [];
+    let modoImagem = 'dentro';
 
     for (let rodada = 0; rodada <= MAX_RODADAS_FERRAMENTAS; rodada++) {
         const corpo = { systemInstruction: { parts: [{ text: systemInstruction || '' }] }, contents: conversa };
@@ -162,25 +200,36 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
             body: JSON.stringify(corpo),
         };
         let dados;
-        if (typeof aoReceberTexto === 'function') {
-            const partesJuntas = [];
-            let textoRodada = '';
-            let finishReason;
-            let promptFeedback;
-            aoReceberTexto('');
-            await requisitarStream(fetchImpl, urlStream, init, (pedaco) => {
-                const cand = pedaco?.candidates?.[0];
-                if (pedaco?.promptFeedback) promptFeedback = pedaco.promptFeedback;
-                if (cand?.finishReason) finishReason = cand.finishReason;
-                (cand?.content?.parts || []).forEach((p) => {
-                    if (!p) return;
-                    partesJuntas.push(p);
-                    if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; aoReceberTexto(textoRodada); }
+        try {
+            if (typeof aoReceberTexto === 'function') {
+                const partesJuntas = [];
+                let textoRodada = '';
+                let finishReason;
+                let promptFeedback;
+                aoReceberTexto('');
+                await requisitarStream(fetchImpl, urlStream, init, (pedaco) => {
+                    const cand = pedaco?.candidates?.[0];
+                    if (pedaco?.promptFeedback) promptFeedback = pedaco.promptFeedback;
+                    if (cand?.finishReason) finishReason = cand.finishReason;
+                    (cand?.content?.parts || []).forEach((p) => {
+                        if (!p) return;
+                        partesJuntas.push(p);
+                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; aoReceberTexto(textoRodada); }
+                    });
                 });
-            });
-            dados = { candidates: [{ content: { role: 'model', parts: partesJuntas }, ...(finishReason ? { finishReason } : {}) }], ...(promptFeedback ? { promptFeedback } : {}) };
-        } else {
-            dados = await requisitar(fetchImpl, url, init, sinal);
+                dados = { candidates: [{ content: { role: 'model', parts: partesJuntas }, ...(finishReason ? { finishReason } : {}) }], ...(promptFeedback ? { promptFeedback } : {}) };
+            } else {
+                dados = await requisitar(fetchImpl, url, init, sinal);
+            }
+        } catch (err) {
+            // O modelo recusou as fotos da ferramenta: tenta o próximo jeito (soltas → sem) nesta mesma rodada.
+            if (err?.status === 400 && turnosComImagem.length && modoImagem !== 'sem') {
+                modoImagem = modoImagem === 'dentro' ? 'solta' : 'sem';
+                turnosComImagem.forEach((t) => { conversa[t.idx] = { role: 'user', parts: partesDasRespostas(t.respostas, modoImagem) }; });
+                rodada--;
+                continue;
+            }
+            throw err;
         }
 
         const partes = dados?.candidates?.[0]?.content?.parts || [];
@@ -200,9 +249,11 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
             const { name, args, id } = parte.functionCall;
             let resultado;
             try { resultado = await ferramentas.executar(name, args || {}); } catch (err) { resultado = { erro: err?.message || 'Falha na ferramenta.' }; }
-            respostas.push({ functionResponse: { ...(id ? { id } : {}), name, response: { resultado: resultado ?? null } } });
+            const { resto, imagens } = separarImagens(resultado);
+            respostas.push({ fr: { ...(id ? { id } : {}), name, response: { resultado: resto ?? null } }, imagens });
         }
-        conversa.push({ role: 'user', parts: respostas });
+        conversa.push({ role: 'user', parts: partesDasRespostas(respostas, modoImagem) });
+        if (respostas.some(r => r.imagens.length)) turnosComImagem.push({ idx: conversa.length - 1, respostas });
     }
     throw new Error('A Sexta-Feira se perdeu consultando os dados. Tente perguntar de outro jeito.');
 }

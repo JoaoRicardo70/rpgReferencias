@@ -1765,6 +1765,9 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-envio-linha { display: flex; gap: 10px; align-items: flex-start; position: relative; }
 .sexta-envio-anexar { flex: none; width: 45px; height: 60px; padding: 0; margin: 0; border-color: #555; color: #888; font-size: 1.2em; }
 .sexta-envio-anexar.com-anexo { border-color: #ffcc00; color: #ffcc00; }
+/* 👁️ Foto da tela para a Sexta-Feira (core/visaoSexta.js) */
+.sexta-envio-tela.com-anexo { border-color: var(--cor-primaria); color: var(--cor-primaria); box-shadow: 0 0 8px rgba(var(--cor-primaria-rgb), 0.35); }
+.sexta-anexo-tela { background: rgba(var(--cor-primaria-rgb), 0.08); border-color: var(--cor-primaria); color: var(--cor-primaria); }
 .sexta-envio-btn { flex: 0 0 auto; width: 120px; height: 60px; padding: 0 20px; margin: 0; border-color: #00ffcc; color: #00ffcc; }
 .sexta-envio-btn:disabled { opacity: 0.4; }
 .sexta-mic { flex: none; display: flex; gap: 6px; }

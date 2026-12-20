@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AparenciaPanel from './AparenciaPanel';
 import { ACOES_ATALHO, getTodosAtalhos, salvarAtalho, restaurarAtalhos, eventoParaAtalho, formatarAtalho } from '../../core/atalhos';
 import {
     lerConfig, salvarConfig, restaurarConfig, assinarConfig, aplicarConfigVisual, LIMITES_CONFIG,
     lerVolumeMusica, salvarVolumeMusica, assinarVolumeMusica
 } from '../../core/configuracoes';
-import { configurarFalaSexta } from '../../core/vozSexta';
+import { VOZES_NEURAIS } from '../../core/vozNeural';
+import { falar, assinarFimDaFala, podeVozNeural, erroVozNeural } from '../../services/falaSexta';
+import useStore from '../../stores/useStore';
 
 const OPCOES_MODIFICADOR = ['Alt', 'Ctrl', 'Ctrl+Alt', 'Ctrl+Shift', 'Alt+Shift'];
 
@@ -25,16 +27,27 @@ function SecaoAudio({ config }) {
     const [musica, setMusica] = useState(() => lerVolumeMusica());
     useEffect(() => assinarVolumeMusica(setMusica), []);
 
+    const temChave = useStore(s => !!(s.sextaFeiraConfig && s.sextaFeiraConfig.chaveGemini));
+    const [avisoVoz, setAvisoVoz] = useState('');
+    const pararTeste = useRef(null);
+    // 🎙️ O teste usa o mesmo alto-falante das respostas: voz neural (se der) ou a do navegador.
     const testarSexta = useCallback(() => {
-        try {
-            if (typeof window === 'undefined' || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') return;
-            window.speechSynthesis.cancel();
-            const fala = new window.SpeechSynthesisUtterance('Olá! Este é o volume e a velocidade da minha voz.');
-            const atual = lerConfig();
-            configurarFalaSexta(fala, window.speechSynthesis.getVoices?.() || [], atual.volumeSexta / 100, atual.velocidadeSexta / 100);
-            window.speechSynthesis.speak(fala);
-        } catch (e) { /* sem voz no navegador */ }
+        setAvisoVoz('');
+        pararTeste.current?.();
+        const neural = podeVozNeural();
+        // Assina depois de falar(): o pararVoz() de dentro dele avisaria o fim do teste anterior.
+        const ok = falar('Chefe, sensores calibrados. Este é o volume e o ritmo da minha voz.');
+        if (!ok) { setAvisoVoz('Este navegador não tem voz disponível.'); return; }
+        const parar = assinarFimDaFala((motivo) => {
+            if (motivo === 'inicio') return;
+            parar();
+            pararTeste.current = null;
+            setAvisoVoz(neural ? erroVozNeural() : '');
+        });
+        pararTeste.current = parar;
     }, []);
+    // Saiu da tela com o teste tocando: para de escutar (sem mexer em estado depois de desmontar).
+    useEffect(() => () => { pararTeste.current?.(); }, []);
 
     return (
         <div className="def-box config-secao">
@@ -46,7 +59,28 @@ function SecaoAudio({ config }) {
                 <button type="button" className="btn-neon config-botao" onClick={testarSexta}>🔊 Testar</button>
             </div>
             <Controle rotulo="Velocidade da fala da Sexta-Feira" valor={config.velocidadeSexta} min={LIMITES_CONFIG.velocidadeSexta[0]} max={LIMITES_CONFIG.velocidadeSexta[1]}
-                onChange={v => salvarConfig({ velocidadeSexta: v })} dica="100% é a velocidade normal do navegador (costuma soar arrastada)." />
+                onChange={v => salvarConfig({ velocidadeSexta: v })} dica="100% é a velocidade normal do navegador (costuma soar arrastada). Na voz neural, vira o ritmo da fala." />
+            <label className="config-linha">
+                <span className="config-rotulo">Voz da Sexta-Feira</span>
+                <select className="input-neon config-select" value={config.vozSexta} onChange={e => salvarConfig({ vozSexta: e.target.value })} aria-label="Tipo de voz da Sexta-Feira">
+                    <option value="neural">Neural (Gemini): natural, como numa call</option>
+                    <option value="navegador">Do navegador: grátis e sem atraso</option>
+                </select>
+                <span className="config-dica">
+                    {config.vozSexta === 'neural' && !temChave
+                        ? 'A voz neural usa a chave do Gemini cadastrada pelo Mestre: sem ela, fala com a voz do navegador.'
+                        : 'A neural gasta a cota da chave do Gemini; se ela falhar, a fala cai na voz do navegador sozinha.'}
+                </span>
+            </label>
+            {config.vozSexta === 'neural' && (
+                <label className="config-linha">
+                    <span className="config-rotulo">Timbre</span>
+                    <select className="input-neon config-select" value={config.vozNeuralNome} onChange={e => salvarConfig({ vozNeuralNome: e.target.value })} aria-label="Timbre da voz neural">
+                        {VOZES_NEURAIS.map(v => <option key={v.id} value={v.id}>{v.rotulo}</option>)}
+                    </select>
+                </label>
+            )}
+            {avisoVoz && <p className="config-aviso" role="status">{avisoVoz}</p>}
         </div>
     );
 }

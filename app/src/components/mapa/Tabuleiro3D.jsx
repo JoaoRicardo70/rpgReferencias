@@ -10,6 +10,7 @@ import Clima3D from './Clima3D';
 import Pings3D from './Pings3D';
 import AjudaControles3D from './AjudaControles3D';
 import AvisosSexta3D from './AvisosSexta3D';
+import CapturadorDaCena3D from './CapturadorDaCena3D';
 import { jaViuAjuda, marcarAjudaVista } from '../../core/ajuda3D';
 import { teclaDoPing } from '../../core/ping3D';
 import { ambienteComClima, climaDaCena } from '../../core/clima3D';
@@ -545,6 +546,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             {/* className: a cena vira um "andar" próprio, então os nomes (Html) não passam por cima da barra da câmera. */}
             <Canvas key={chaveDaCena(qualidade)} className="tabuleiro3d-cena" events={eventosComMira} shadows={opcoes.sombras} dpr={opcoes.dpr} gl={{ antialias: opcoes.antisserrilhado }} camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
                 {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
+                {/* 👁️ A Sexta-Feira enxerga a cena quando tira uma foto da tela (services/capturaTela.js). */}
+                <CapturadorDaCena3D />
                 <color attach="background" args={[ambiente.horizonte]} />
                 <fog attach="fog" args={[ambiente.horizonte, mapSize * 1.3 * ambiente.nevoa.perto, mapSize * 3.2 * ambiente.nevoa.longe]} />
                 {!escuro && <CeuGradiente topo={ambiente.ceuTopo} horizonte={ambiente.horizonte} centro={[centro, 0, centro]} raio={Math.max(450, mapSize * 18)} />}

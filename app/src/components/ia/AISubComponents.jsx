@@ -830,8 +830,9 @@ function PainelContextoSexta() {
 export function AIChat() {
     const ctx = useAIForm();
     if (!ctx) return FALLBACK;
-    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem } = ctx;
-    const podeEnviar = !carregando && (mensagem.trim() || arquivoTexto);
+    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem, verTela, setVerTela, podeVerTela } = ctx;
+    const comTela = !!(podeVerTela && verTela);
+    const podeEnviar = !carregando && (mensagem.trim() || arquivoTexto || comTela);
 
     return (
         <div className="sexta-chat-layout">
@@ -875,9 +876,19 @@ export function AIChat() {
                             <button onClick={() => { setArquivoTexto(''); setNomeArquivo(''); }} className="sexta-anexo-remover" title="Remover arquivo" aria-label="Remover arquivo">✕</button>
                         </div>
                     )}
+                    {comTela && (
+                        <div className="sexta-anexo sexta-anexo-tela">
+                            <span>👁️ A próxima mensagem leva uma foto da sua tela (sem esta gaveta).</span>
+                            <button onClick={() => setVerTela(false)} className="sexta-anexo-remover" title="Não mandar a tela" aria-label="Não mandar a tela">✕</button>
+                        </div>
+                    )}
                     <div className="sexta-envio-linha">
                         <input type="file" ref={fileInputRef} accept=".pdf,.txt,.md" onChange={handleArquivoSelecionado} style={{ display: 'none' }} />
                         <button className={`btn-neon sexta-envio-anexar${nomeArquivo ? ' com-anexo' : ''}`} onClick={() => fileInputRef.current?.click()} title="Anexar PDF, TXT ou MD" aria-label="Anexar PDF, TXT ou MD">📎</button>
+                        {podeVerTela && (
+                            <button type="button" className={`btn-neon sexta-envio-anexar sexta-envio-tela${comTela ? ' com-anexo' : ''}`} onClick={() => setVerTela(!verTela)}
+                                title="Mostrar a tela para a Sexta-Feira" aria-label="Mostrar a tela para a Sexta-Feira" aria-pressed={comTela}>👁️</button>
+                        )}
                         <CampoMensagem />
                         <BotaoMicrofone />
                         <button className="btn-neon sexta-envio-btn" onClick={enviarMensagem} disabled={!podeEnviar}>{carregando ? '...' : 'ENVIAR'}</button>

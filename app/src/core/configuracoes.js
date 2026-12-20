@@ -4,6 +4,8 @@
 // têm os próprios módulos (temasApp, modoNavegacao, coresDado, atalhos).
 // ==========================================
 
+import { IDS_VOZES_NEURAIS, VOZ_NEURAL_PADRAO } from './vozNeural.js';
+
 export const CHAVE_CONFIG = 'rpg_config';
 export const CHAVE_VOLUME_MUSICA = 'rpg_volume_musica';
 
@@ -11,6 +13,9 @@ export const PADROES_CONFIG = {
     volumeVozes: 100,     // % aplicado por cima do volume individual de cada jogador (0-100)
     volumeSexta: 100,     // % da voz da Sexta-Feira (0-100)
     velocidadeSexta: 120, // % da velocidade da fala da Sexta-Feira (70-180); 100 = a do navegador, que soa arrastada
+    // 🎙️ Voz da Sexta-Feira: neural (Gemini, com a chave do Mestre; cai na do navegador se falhar) ou a do navegador.
+    vozSexta: 'neural',
+    vozNeuralNome: VOZ_NEURAL_PADRAO,
     tamanhoInterface: 100, // % de zoom do app (80-130)
     reduzirAnimacoes: false,
     // 🎲 Animação do dado: física (cai, quica e rola), simples (arremesso fixo) ou desligada.
@@ -23,7 +28,9 @@ export const PADROES_CONFIG = {
 
 export const OPCOES_ENUM_CONFIG = {
     dadoModo: ['fisica', 'simples', 'desligado'],
-    dadoEfeitos: ['intensos', 'suaves', 'desligados']
+    dadoEfeitos: ['intensos', 'suaves', 'desligados'],
+    vozSexta: ['neural', 'navegador'],
+    vozNeuralNome: IDS_VOZES_NEURAIS
 };
 
 export const LIMITES_CONFIG = {
