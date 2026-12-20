@@ -173,7 +173,10 @@ export const LIMITE_DECISOES = 50;
 // não sobrescreve o que o dono da ficha acabou de gravar nem perde itens entre leituras.
 export async function anexarNaFicha(mesaId, nome, campo, objeto) {
     if (!db || !mesaId || !sanitizarNome(nome) || !campo || !objeto) throw new Error('Dados insuficientes para gravar.');
-    const limpo = JSON.parse(JSON.stringify(objeto));
+    // concedidoEm: o app do dono da ficha mescla a cópia dele com a da mesa (core/utils.js mesclarComRemoto) e, se a lista
+    // dele estiver diferente da última sincronizada, só aceita itens novos com esta marca — sem ela a criação não aparecia
+    // até um F5, e o próximo salvamento dele podia apagá-la da mesa.
+    const limpo = { ...JSON.parse(JSON.stringify(objeto)), concedidoEm: Date.now() };
     const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => anexarNaLista(atual, limpo));
     if (!resultado?.committed) throw new Error('O banco não confirmou a gravação.');
 }

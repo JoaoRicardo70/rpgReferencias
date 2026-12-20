@@ -8,7 +8,7 @@
 // ==========================================
 import { CAMPO_FICHA_POR_TIPO, resumirProposta, descreverExtrasProposta } from './sextaFeiraCriacao.js';
 
-export const TIPOS_RASCUNHO = ['poder', 'magia', 'item'];
+export const TIPOS_RASCUNHO = ['poder', 'magia', 'item', 'combo', 'followup'];
 export const MS_POR_CARACTERE = 18;     // ~55 caracteres por segundo
 export const PAUSA_ENTRE_LINHAS = 120;  // ms
 export const DURACAO_MAX_ESCRITA = 4500; // textos longos digitam mais rápido para caber nisto
@@ -46,6 +46,16 @@ export function linhasDoRascunho(tipo, objeto) {
     if (resumo) linhas.push({ rotulo: 'Tipo', texto: cortar(resumo) });
     if (objeto.descricao) linhas.push({ rotulo: 'Descrição', texto: cortar(objeto.descricao) });
     descreverExtrasProposta(objeto).forEach(t => linhas.push({ rotulo: '', texto: cortar(t) }));
+    if (tipo === 'combo') {
+        [objeto.iniciador, ...(Array.isArray(objeto.passos) ? objeto.passos : [])].forEach((g, i) => {
+            if (g) linhas.push({ rotulo: i === 0 ? 'Início' : `Golpe ${i + 1}`, texto: cortar(g.nome) || '—' });
+        });
+    }
+    if (tipo === 'followup') {
+        (Array.isArray(objeto.niveis) ? objeto.niveis : []).forEach((n, i) => {
+            if (n) linhas.push({ rotulo: `Nível ${i + 1}`, texto: cortar(n.descricao) || `${Number(n.combos) || 0} Combo(s) para liberar` });
+        });
+    }
     [...(objeto.efeitos || []).map(e => ({ e, passivo: false })), ...(objeto.efeitosPassivos || []).map(e => ({ e, passivo: true }))]
         .forEach(({ e, passivo }) => {
             if (!e) return;

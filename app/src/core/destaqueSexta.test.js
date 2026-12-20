@@ -11,7 +11,10 @@ describe('destinoDoDestaque', () => {
     it('inventario abre a Ficha Definitiva na página 5', () => {
         expect(destinoDoDestaque('inventario')).toEqual({ aba: 'aba-Ficha Def', paginaFicha: 5 });
     });
-    it.each([['combos'], ['followups'], [''], [undefined], [null], [42]])('campo %s não tem navegação', (c) => {
+    it.each([['combos'], ['followUps']])('%s abre a Ficha Definitiva no capítulo Combos da página 8', (c) => {
+        expect(destinoDoDestaque(c)).toEqual({ aba: 'aba-Ficha Def', paginaFicha: 8, capituloFicha: 'combos' });
+    });
+    it.each([['followups'], [''], [undefined], [null], [42]])('campo %s não tem navegação', (c) => {
         expect(destinoDoDestaque(c)).toBeNull();
     });
 });

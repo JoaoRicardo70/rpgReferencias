@@ -11,7 +11,7 @@ const semAnimacao = () => typeof window !== 'undefined' && typeof window.matchMe
 
 // ✍️ O rascunho que a Sexta-Feira está escrevendo na MINHA ficha (core/rascunhoSexta.js), no topo da lista onde a
 // criação vai ficar (Poderes, Elementos ou Arsenal). Nada aqui é gravado: montar continua pelo cartão da conversa.
-// `campo`: 'poderes' | 'ataquesElementais' | 'inventario' — só aparece na lista do campo do rascunho.
+// `campo`: 'poderes' | 'ataquesElementais' | 'inventario' | 'combos' | 'followUps' — só aparece na lista do campo do rascunho.
 export default function RascunhoSexta({ campo }) {
     const rascunho = useStore(s => s.rascunhoSexta);
     const meuNome = useStore(s => s.meuNome);

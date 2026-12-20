@@ -748,7 +748,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 if (d && String(d.id) === String(marca.id) && d.em === marca.em) atual.setDestaqueSexta?.(null);
             }, DURACAO_DESTAQUE);
         }
-        if (destino.paginaFicha) loja.abrirFichaNaPagina?.(destino.paginaFicha);
+        if (destino.paginaFicha) loja.abrirFichaNaPagina?.(destino.paginaFicha, destino.capituloFicha || null);
         else {
             loja.setAbaAtiva?.(destino.aba);
             if (destino.paginaGrimorio) loja.pedirPaginaGrimorio?.(destino.paginaGrimorio);

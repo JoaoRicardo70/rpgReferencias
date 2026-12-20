@@ -11,11 +11,12 @@ export const DURACAO_DESTAQUE = 8000; // ms
 //   poderes           → Grimório, página 🗡️ Poderes
 //   ataquesElementais → Grimório, página 🌊 Elementos
 //   inventario        → Ficha Definitiva, página 5 (Relicário/Arsenal)
-// Combos e Follow-ups não têm uma lista fixa para abrir: ficam sem navegação (o cartão diz onde estão).
+//   combos, followUps → Ficha Definitiva, página 8 (Combate), capítulo 🥋 Combos
 export function destinoDoDestaque(campo) {
     if (campo === 'poderes') return { aba: 'aba-grimorio', paginaGrimorio: 1 };
     if (campo === 'ataquesElementais') return { aba: 'aba-grimorio', paginaGrimorio: 2 };
     if (campo === 'inventario') return { aba: 'aba-Ficha Def', paginaFicha: 5 };
+    if (campo === 'combos' || campo === 'followUps') return { aba: 'aba-Ficha Def', paginaFicha: 8, capituloFicha: 'combos' };
     return null;
 }
 

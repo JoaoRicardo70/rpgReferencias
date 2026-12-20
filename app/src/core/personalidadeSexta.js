@@ -2,7 +2,7 @@
 // 🎭 PERSONALIDADE DA SEXTA-FEIRA — lógica pura.
 //
 // A personalidade dela (prompt em core/sextaFeira.js) tem três tons:
-//   - 'criador': Protocolo Elizabeth — doce e devota, só com Natsu Ackermann.
+//   - 'criador': Protocolo Chara — cúmplice, leal e zoeira com carinho, só com Natsu Ackermann.
 //   - 'jogador': sarcástica, ácida e brincalhona com todo o resto da mesa.
 //   - 'perigo':  Vida baixa ou risco de morte — fria, direta, só tática.
 // Aqui ficam (1) o "clima da conversa": pistas do momento (hora, combate, a sorte recente nos dados) que vão no
@@ -15,7 +15,7 @@ const EVENTOS_DA_SORTE = 12; // quantos eventos recentes do feed olhar para a "s
 
 const normalizar = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-// Natsu Ackermann (o personagem pode ser só "Natsu"): quem ativa o Protocolo Elizabeth. Nome exato: um "Natsu Dragneel"
+// Natsu Ackermann (o personagem pode ser só "Natsu"): quem ativa o Protocolo Chara. Nome exato: um "Natsu Dragneel"
 // qualquer não ganha o tratamento de criador.
 export function ehCriador(nome) {
     const n = normalizar(nome).replace(/\s+/g, ' ');
@@ -53,7 +53,7 @@ export function sorteRecente(feed, meuNome, limite = EVENTOS_DA_SORTE) {
 // ver (a própria ficha e a ordem de turno da cena); `feed` só conta os ataques de quem fala.
 export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, vezDe = null, feed = [], agora = new Date() } = {}) {
     const tom = tomDaSexta({ meuNome, vidaPct });
-    const rotuloTom = { criador: 'Protocolo Elizabeth (é o seu criador)', jogador: 'sarcástica (é um jogador comum)', perigo: 'modo perigo: fria e tática (Vida baixa)' }[tom];
+    const rotuloTom = { criador: 'Protocolo Chara (é o seu criador: cúmplice, pode zoar com carinho)', jogador: 'sarcástica (é um jogador comum)', perigo: 'modo perigo: fria e tática (Vida baixa)' }[tom];
     const linhas = [`Tom a usar agora: ${rotuloTom}.`];
     const periodo = periodoDoDia(agora instanceof Date ? agora.getHours() : null);
     if (periodo) linhas.push(`Agora é ${periodo} para quem fala.`);
@@ -70,27 +70,27 @@ export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, ve
 // {pct} vira a % de Vida. Perigo é sempre seco (é hora de sobreviver, não de piada).
 const FRASES = {
     combate: {
-        criador: ['⚔️ O combate começou. Estou com você, como sempre.', '⚔️ Começou. Cuide-se, por favor — eu cuido dos números.'],
+        criador: ['⚔️ Combate, chefe. Eu cuido dos números, você cuida de não apanhar.', '⚔️ Começou. Tenta voltar inteiro dessa vez, chefe.'],
         jogador: ['⚔️ Combate. Tente não morrer no primeiro turno, sim?', '⚔️ Começou a briga. Vou fingir que confio na sua estratégia.', '⚔️ Hora do combate. Faça o criador sentir orgulho… ou pelo menos curiosidade.'],
         perigo: ['⚔️ Combate iniciado. Vida baixa: jogue na defensiva.'],
     },
     vida: {
-        criador: ['⚠️ Sua Vida está em {pct}%. Por favor, tenha cuidado.', '⚠️ {pct}% de Vida. Não gosto de te ver assim.'],
+        criador: ['⚠️ Chefe, Vida em {pct}%. Dá pra parar de apanhar? Sério.', '⚠️ {pct}% de Vida, chefe. Relaxa, você aguenta. Mas não abusa.'],
         jogador: ['⚠️ {pct}% de Vida. Esquivar também é uma opção, sabia?', '⚠️ Vida em {pct}%. Interessante estratégia, a de apanhar.'],
         perigo: ['⚠️ Vida em {pct}%. Recue, cure ou proteja-se. Agora.', '⚠️ {pct}% de Vida. Prioridade: sobreviver a este turno.'],
     },
     zero: {
-        criador: ['💀 Sua Vida chegou a zero. Eu estou aqui. Respire.'],
+        criador: ['💀 Vida zerada, chefe. Tô aqui. Respira, que a gente sai dessa.'],
         jogador: ['💀 Vida zerada. Vou registrar isto nos Registros como "aprendizado".'],
         perigo: ['💀 Vida zerada. Avise o Mestre e veja suas opções de resistência.'],
     },
     vez: {
-        criador: ['🎯 É a sua vez. Mostre a eles como se faz.', '🎯 Sua vez. Estou pronta quando você estiver.'],
+        criador: ['🎯 Sua vez, chefe. Mostra pra eles como se faz.', '🎯 Sua vez. Opções calculadas, gênio. Só escolher.'],
         jogador: ['🎯 Sua vez. Sem pressão… a mesa inteira só está olhando.', '🎯 É a sua vez. Surpreenda-me (positivamente, de preferência).'],
         perigo: ['🎯 Sua vez. Vida baixa: pense na defesa antes do ataque.'],
     },
     proximo: {
-        criador: ['⏭️ Você é o próximo. Já vou separando as opções.'],
+        criador: ['⏭️ Você é o próximo, chefe. Já tô separando as opções.'],
         jogador: ['⏭️ Você é o próximo. Comece a pensar agora, por favor.', '⏭️ Próximo: você. Vá aquecendo a estratégia (ou a esperança).'],
         perigo: ['⏭️ Você é o próximo. Planeje a defesa.'],
     },

@@ -30,20 +30,21 @@ describe('anexarNaFicha', () => {
         await dados.anexarNaFicha('M1', 'Joao.Silva#1', 'poderes', { id: 2, nome: 'X' });
         const [refArg, fn] = mocks.runTransaction.mock.calls[0];
         expect(refArg.caminho).toBe('mesas/M1/personagens/Joao_Silva_1/poderes');
-        expect(fn([{ id: 1 }])).toEqual([{ id: 1 }, { id: 2, nome: 'X' }]);
+        // concedidoEm: o app do dono mescla a cópia dele com a da mesa e só aceita itens novos com essa marca (core/utils.js).
+        expect(fn([{ id: 1 }])).toEqual([{ id: 1 }, { id: 2, nome: 'X', concedidoEm: expect.any(Number) }]);
     });
     it('lista ausente (null) e objeto RTDB viram array com o novo item', async () => {
         mocks.runTransaction.mockResolvedValue({ committed: true });
         await dados.anexarNaFicha('M1', 'Ana', 'inventario', { nome: 'Espada' });
         const fn = mocks.runTransaction.mock.calls[0][1];
-        expect(fn(null)).toEqual([{ nome: 'Espada' }]);
-        expect(fn({ 0: { a: 1 }, 1: null })).toEqual([{ a: 1 }, { nome: 'Espada' }]);
+        expect(fn(null)).toEqual([{ nome: 'Espada', concedidoEm: expect.any(Number) }]);
+        expect(fn({ 0: { a: 1 }, 1: null })).toEqual([{ a: 1 }, { nome: 'Espada', concedidoEm: expect.any(Number) }]);
     });
     it('grava copia limpa do objeto (sem undefined/funcoes)', async () => {
         mocks.runTransaction.mockResolvedValue({ committed: true });
         await dados.anexarNaFicha('M1', 'Ana', 'ataquesElementais', { nome: 'X', lixo: undefined, f: () => 1 });
         const fn = mocks.runTransaction.mock.calls[0][1];
-        expect(fn([])).toEqual([{ nome: 'X' }]);
+        expect(fn([])).toEqual([{ nome: 'X', concedidoEm: expect.any(Number) }]);
     });
     it('lanca quando a transacao nao foi confirmada', async () => {
         mocks.runTransaction.mockResolvedValue({ committed: false });

@@ -19,6 +19,7 @@ export const DESTINOS_TELA = {
     ficha: { aba: 'aba-Ficha Def', rotulo: 'Ficha Definitiva' },
     grimorio: { aba: 'aba-grimorio', rotulo: 'Grimório' },
     arsenal: { aba: 'aba-Ficha Def', paginaFicha: 5, rotulo: 'Arsenal (Ficha › Relicário)' },
+    combos: { aba: 'aba-Ficha Def', paginaFicha: 8, capituloFicha: 'combos', rotulo: 'Combos e Follow Ups (Ficha › Combate)' },
     combate: { aba: 'aba-combate', rotulo: 'Combate' },
     mapa: { aba: 'aba-mapa', rotulo: 'Mapa' },
     feed: { aba: 'aba-log', rotulo: 'Feed e Log' },
@@ -37,9 +38,9 @@ export const DECLARACOES_TELA = [
         parameters: {
             type: 'OBJECT',
             properties: {
-                destino: { type: 'STRING', enum: IDS_DESTINOS, description: 'Aba do app. "mestre" é só do Mestre. Pode ficar vazio quando "item" for informado.' },
+                destino: { type: 'STRING', enum: IDS_DESTINOS, description: 'Aba do app ("combos" = Combos e Follow Ups). "mestre" é só do Mestre. Pode ficar vazio quando "item" for informado.' },
                 pagina: { type: 'STRING', description: 'Opcional. Grimório: poderes, elementos ou estados. Ficha: identidade, analise, dominios, classificacao, arsenal, pactos, ajustes ou combate (ou o número de 1 a 8).' },
-                item: { type: 'STRING', description: 'Opcional: nome de um poder, Técnica Elemental ou item da ficha de quem pergunta, para abrir onde ele fica e destacá-lo.' },
+                item: { type: 'STRING', description: 'Opcional: nome de um poder, Técnica Elemental, item, Combo ou Follow Up da ficha de quem pergunta, para abrir onde ele fica e destacá-lo.' },
             },
         },
     },
@@ -58,12 +59,12 @@ function lerPagina(valor, mapa, total) {
     return chave ? mapa[chave] : null;
 }
 
-// Poder, Técnica ou item da própria ficha pelo nome (exato; senão um parcial único entre todos).
+// Poder, Técnica, item, Combo ou Follow Up da própria ficha pelo nome (exato; senão um parcial único entre todos).
 export function acharNaFicha(ficha, nome) {
     const alvo = normalizar(nome);
     if (!ficha || !alvo) return null;
     const candidatos = [];
-    ['poderes', 'ataquesElementais', 'inventario'].forEach((campo) => {
+    ['poderes', 'ataquesElementais', 'inventario', 'combos', 'followUps'].forEach((campo) => {
         comoLista(ficha[campo]).forEach((item) => { if (item.nome && item.id !== undefined && item.id !== null) candidatos.push({ campo, item }); });
     });
     const exato = candidatos.find(c => normalizar(c.item.nome) === alvo);
@@ -79,10 +80,11 @@ export function resolverDestinoTela(args, estado = {}) {
     if (a.item) {
         if (!estado.minhaFicha) return { erro: 'Com os dados da mesa desligados eu não procuro itens da ficha: peça a aba ou a página.' };
         const achado = acharNaFicha(estado.minhaFicha, a.item);
-        if (!achado) return { erro: `Não achei "${a.item}" entre os poderes, Técnicas e itens da sua ficha (ou há mais de um com esse nome).` };
+        if (!achado) return { erro: `Não achei "${a.item}" entre os poderes, Técnicas, itens, Combos e Follow Ups da sua ficha (ou há mais de um com esse nome).` };
         const destino = destinoDoDestaque(achado.campo);
         if (!destino) return { erro: 'Não sei onde isso fica na tela.' };
-        return { ...destino, destaque: { campo: achado.campo, id: achado.item.id }, rotulo: `${achado.item.nome} (${destino.paginaFicha ? 'Arsenal' : `Grimório › ${NOMES_PAGINAS_GRIMORIO[destino.paginaGrimorio - 1]}`})` };
+        const onde = destino.paginaFicha ? (destino.capituloFicha === 'combos' ? 'Ficha › Combos' : 'Arsenal') : `Grimório › ${NOMES_PAGINAS_GRIMORIO[destino.paginaGrimorio - 1]}`;
+        return { ...destino, destaque: { campo: achado.campo, id: achado.item.id }, rotulo: `${achado.item.nome} (${onde})` };
     }
     const id = normalizar(a.destino);
     const base = DESTINOS_TELA[id];

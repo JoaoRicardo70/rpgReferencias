@@ -189,12 +189,21 @@ function limparVazios(v) {
 }
 const canonico = (v) => JSON.stringify(limparVazios(v));
 
-// Lista editada localmente: o local vence, mas um item que o Mestre acabou de DAR (marca concedidoEm) não se perde.
-function comConcedidos(base, local, remoto) {
+// Lista editada localmente: o local vence, mas um item que o Mestre (ou a Sexta-Feira) acabou de DAR (marca concedidoEm)
+// não se perde. E o contrário: um item dado que SUMIU da mesa (o Mestre desfez) sai daqui também — senão o próximo save
+// desta ficha o gravava de volta.
+function comConcedidos(base, local, remotoBruto) {
+    // A lista inteira sumiu da mesa (o Firebase apaga []): vale como lista vazia, para o desfazer do último item também valer.
+    const remoto = remotoBruto === null || remotoBruto === undefined ? [] : remotoBruto;
     if (!Array.isArray(local) || !Array.isArray(remoto)) return local;
+    const idsDe = (lista) => new Set((Array.isArray(lista) ? lista : []).filter(i => i && i.id != null).map(i => String(i.id)));
+    const naBase = idsDe(base);
+    const noRemoto = idsDe(remoto);
+    const desfeito = (i) => !!(i && i.concedidoEm && i.id != null && naBase.has(String(i.id)) && !noRemoto.has(String(i.id)));
+    const mantidos = local.some(desfeito) ? local.filter(i => !desfeito(i)) : local;
     const conhecidos = new Set([...(Array.isArray(base) ? base : []), ...local].filter(Boolean).map(i => String(i.id)));
     const novos = remoto.filter(i => i && i.concedidoEm && i.id != null && !conhecidos.has(String(i.id)));
-    return novos.length ? [...local, ...novos] : local;
+    return novos.length ? [...mantidos, ...novos] : mantidos;
 }
 
 export function isFisico(s) {

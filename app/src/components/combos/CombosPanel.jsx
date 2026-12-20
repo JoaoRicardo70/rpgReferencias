@@ -10,12 +10,17 @@ import {
 import { aplicarEscolhaCombo, acaoFaltando, definirEstadoDeCombo } from './aplicarCombo';
 import EditorCombo from './EditorCombo';
 import EditorFollowUp from './EditorFollowUp';
+import RascunhoSexta from '../ia/RascunhoSexta';
+import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 
 // 🥋 Combos e Follow Ups (core/combos.js): onde o jogador monta os Combos, vê em que ponto está e usa os Follow Ups.
 // É opcional: sem nenhum Combo criado nada muda no resto do app. O aviso de escolha depois de um golpe que acerta é o ComboPrompt.
 export default function CombosPanel() {
     // A ficha em foco: a minha, ou a do personagem que o Mestre abriu na Ficha Definitiva.
-    const { ficha: minhaFicha, updateFicha, nome: meuNome } = useFichaAtiva();
+    const { ficha: minhaFicha, updateFicha, nome: meuNome, souEuMesmo } = useFichaAtiva();
+    // 🛠️ Combo/Follow Up que a Sexta-Feira acabou de montar (ou abrir) na MINHA ficha: pisca (core/destaqueSexta.js).
+    const destaqueSexta = useStore(s => s.destaqueSexta);
+    const destacado = (campo, id) => souEuMesmo && ehDestaque(destaqueSexta, campo, id);
     const salvarAtivo = useCallSaveAtivo();
     const adicionarAviso = useStore(s => s.adicionarAviso);
     const [edicao, setEdicao] = useState(null);
@@ -159,8 +164,9 @@ export default function CombosPanel() {
 
             <section aria-label="Meus Combos">
                 <h4>Meus Combos</h4>
+                <RascunhoSexta campo="combos" />
                 {combos.map(c => (
-                    <div key={c.id} className="combo-cartao">
+                    <div key={c.id} className={`combo-cartao${destacado('combos', c.id) ? ' destaque-sexta' : ''}`} ref={destacado('combos', c.id) ? rolarAteODestaque : undefined}>
                         <div><strong>{c.nome}</strong><span className="combo-resumo">{resumirCombo(c)}</span></div>
                         <div className="combo-acoes">
                             <button type="button" className="combo-mini" aria-label={`Editar o Combo ${c.nome}`} onClick={() => setEdicao({ tipo: 'combo', dados: c })}>✏️</button>
@@ -173,11 +179,12 @@ export default function CombosPanel() {
 
             <section aria-label="Follow Ups">
                 <h4>Follow Ups</h4>
+                <RascunhoSexta campo="followUps" />
                 {followUps.map(fu => {
                     const nivel = nivelDoFollowUp(fu, estado);
                     const custo = custos[fu.id] && fu.acoesPermitidas.includes(custos[fu.id]) ? custos[fu.id] : fu.acoesPermitidas[0];
                     return (
-                        <div key={fu.id} className="combo-cartao">
+                        <div key={fu.id} className={`combo-cartao${destacado('followUps', fu.id) ? ' destaque-sexta' : ''}`} ref={destacado('followUps', fu.id) ? rolarAteODestaque : undefined}>
                             <div>
                                 <strong>{fu.nome}</strong>
                                 <span className="combo-resumo">Nível {nivel + 1}/{fu.niveis.length}{estado.followUps[fu.id]?.ativo ? ' · em uso' : ''}</span>
