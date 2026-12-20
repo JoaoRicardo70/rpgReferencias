@@ -17,6 +17,8 @@ import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeira
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
+import { DECLARACOES_TELA, NOMES_TELA, executarAcaoTela } from '../../core/telaSexta';
+import { criarRascunho } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
 import {
@@ -57,6 +59,19 @@ function salvarPreferenciasChat(pref) {
 // Cópia local da conversa, separada por mesa (a de uma mesa nunca aparece na outra).
 function chaveChatLocal(mesaId, nome) { return `rpgSextaFeira_chat_${mesaId || 'semMesa'}_${nome}`; }
 
+// 🖥️ PASSAGEM DA CONVERSA (aba Oráculo → gaveta lateral). Quando a Sexta-Feira mexe na tela a partir da aba Oráculo, a
+// aba sai de cena e a conversa continua na gaveta. A aba grava a conversa no navegador antes de sair e deixa aqui a
+// marca da passagem: a gaveta que abre em seguida confia nessa cópia (a da mesa, gravada com espera, pode estar atrás)
+// e a regrava na mesa.
+const VALIDADE_PASSAGEM = 20000; // ms
+const passagensConversa = new Map();
+function marcarPassagem(chave) { passagensConversa.set(chave, Date.now()); }
+// Não apaga a marca ao ler (o StrictMode monta duas vezes): ela só vale por alguns segundos.
+function passagemRecente(chave) {
+    const em = passagensConversa.get(chave);
+    return !!em && Date.now() - em <= VALIDADE_PASSAGEM;
+}
+
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
 
 // --- GERADOR DE RANKS ---
@@ -96,7 +111,9 @@ function racaParaIA(cenario, ficha, isMestre) {
     return v.oculta ? (v.texto || 'N/A') : ((ficha && ficha.bio && ficha.bio.raca) || 'N/A');
 }
 
-export function AIFormProvider({ children }) {
+// `local`: onde esta conversa está na tela — 'aba' (aba Oráculo, que sai de cena se a Sexta mudar de aba) ou 'gaveta'
+// (a gaveta lateral, que fica por cima de qualquer aba).
+export function AIFormProvider({ children, local = 'aba' }) {
     const minhaFicha = useStore(s => s.minhaFicha);
     const meuNome = useStore(s => s.meuNome) || 'Desconhecido';
     const personagens = useStore(s => s.personagens) || {};
@@ -128,6 +145,8 @@ export function AIFormProvider({ children }) {
 
     // Texto da resposta enquanto ela ainda está sendo escrita (streaming); null quando parada.
     const [respostaParcial, setRespostaParcial] = useState(null);
+    // ✍️ Cartões que a Sexta-Feira já preparou nesta resposta, mostrados enquanto ela ainda escreve.
+    const [propostasParciais, setPropostasParciais] = useState([]);
     const [arquivoTexto, setArquivoTexto] = useState('');
     const [nomeArquivo, setNomeArquivo] = useState('');
     const chatRef = useRef(null);
@@ -211,6 +230,8 @@ export function AIFormProvider({ children }) {
         } catch (e) { local = []; }
         aguardandoLocalRef.current = local;
         setHistorico(local);
+        // Recém-chegada da aba Oráculo (a Sexta mudou de aba): a cópia local é a mais nova.
+        const passou = passagemRecente(chaveChatLocal(mesaId, meuNome));
         if (!mesaId) return undefined;
         let cancelado = false;
         carregarChat(mesaId, meuNome).then((remoto) => {
@@ -219,13 +240,14 @@ export function AIFormProvider({ children }) {
             const atual = historicoRef.current;
             const mexeu = atual !== local;
             let final;
-            if (!mexeu) final = temRemoto ? remoto : local;
+            if (passou) final = atual;
+            else if (!mexeu) final = temRemoto ? remoto : local;
             else if (local.every((m, i) => atual[i] === m)) final = [...(temRemoto ? remoto : local), ...atual.slice(local.length)];
             else final = atual; // limpou (ou trocou) a conversa enquanto carregava: vale o que está na tela
             ultimoChatSalvoRef.current = temRemoto ? JSON.stringify(remoto.slice(-LIMITE_MENSAGENS_CHAT_SALVAS)) : null;
             chatCarregadoRef.current = `${mesaId}|${meuNome}`;
             if (final !== atual) setHistorico(final);
-            if (mexeu) {
+            if (mexeu || passou) {
                 ultimoChatSalvoRef.current = JSON.stringify(final.slice(-LIMITE_MENSAGENS_CHAT_SALVAS));
                 Promise.resolve(salvarChat(mesaId, meuNome, final)).catch(() => { ultimoChatSalvoRef.current = null; });
             }
@@ -269,6 +291,7 @@ export function AIFormProvider({ children }) {
         });
         if (ok) {
             setHistorico([]);
+            useStore.getState().setRascunhoSexta?.(null);
             try { localStorage.removeItem(chaveChatLocal(mesaId, meuNome)); localStorage.removeItem(`rpgSextaFeira_chat_${meuNome}`); } catch (e) { /* sem localStorage */ }
         }
     }, [meuNome, mesaId, dialogos]);
@@ -635,7 +658,7 @@ export function AIFormProvider({ children }) {
         return true;
     }, [historicoDisponivel, mesaId, capitulosPresente, capitulosFuturo, capituloAtivoObj, setCapitulosPresente, setCapitulosFuturo]);
 
-    useEffect(() => { if (subAba === 'chat' && chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; }, [historico, subAba, respostaParcial, carregando]);
+    useEffect(() => { if (subAba === 'chat' && chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; }, [historico, subAba, respostaParcial, propostasParciais, carregando]);
 
     const extrairTextoPDF = useCallback(async (file) => {
         const arrayBuffer = await file.arrayBuffer();
@@ -710,6 +733,66 @@ export function AIFormProvider({ children }) {
 
     const ultimoPedidoRef = useRef(null);
 
+    // 🖥️ A SEXTA-FEIRA MEXE NA TELA (core/telaSexta.js): abre a aba/página e, se for o caso, destaca um item.
+    // Na gaveta lateral acontece na hora (a conversa fica por cima da aba nova). Na aba Oráculo, sair da aba no meio da
+    // resposta a cortaria: a mudança espera a resposta terminar; aí a conversa é gravada, passa para a gaveta e a tela muda.
+    const [navegacaoPendente, setNavegacaoPendente] = useState(null);
+    const navegarAgora = useCallback((destino) => {
+        const loja = useStore.getState();
+        if (destino.destaque) {
+            const marca = { ...destino.destaque, em: Date.now() };
+            loja.setDestaqueSexta?.(marca);
+            setTimeout(() => {
+                const atual = useStore.getState();
+                const d = atual.destaqueSexta;
+                if (d && String(d.id) === String(marca.id) && d.em === marca.em) atual.setDestaqueSexta?.(null);
+            }, DURACAO_DESTAQUE);
+        }
+        if (destino.paginaFicha) loja.abrirFichaNaPagina?.(destino.paginaFicha);
+        else {
+            loja.setAbaAtiva?.(destino.aba);
+            if (destino.paginaGrimorio) loja.pedirPaginaGrimorio?.(destino.paginaGrimorio);
+        }
+    }, []);
+    const navegarPelaSexta = useCallback((destino) => {
+        if (!destino || !destino.aba) return false;
+        if (local === 'gaveta') { navegarAgora(destino); return 'agora'; }
+        setNavegacaoPendente(destino);
+        return 'depois';
+    }, [local, navegarAgora]);
+    useEffect(() => {
+        if (!navegacaoPendente || carregando) return;
+        const destino = navegacaoPendente;
+        setNavegacaoPendente(null);
+        // A conversa desta aba vai para a gaveta: grava a cópia local AGORA (a desta aba some com ela) e marca a passagem.
+        if (meuNome && !aguardandoLocalRef.current) {
+            const chave = chaveChatLocal(mesaId, meuNome);
+            try { localStorage.setItem(chave, JSON.stringify(historico)); } catch (e) { /* sem localStorage */ }
+            marcarPassagem(chave);
+        }
+        const loja = useStore.getState();
+        // O rascunho que pediu esta mudança "aparece" agora (a categoria/capítulo dele abre logo que a tela muda).
+        const r = loja.rascunhoSexta;
+        if (destino.rascunho && r && r.id === destino.rascunho) loja.setRascunhoSexta?.({ ...r, em: Date.now() });
+        loja.setSextaGavetaAberta?.(true);
+        navegarAgora(destino);
+    }, [navegacaoPendente, carregando, historico, mesaId, meuNome, navegarAgora]);
+
+    // O rascunho na ficha sai de cena quando o cartão dele é montado, enviado ou descartado (core/rascunhoSexta.js).
+    useEffect(() => {
+        if (carregando) return;
+        // Conversa ainda carregando do navegador: espera ela chegar.
+        if (aguardandoLocalRef.current) return;
+        const r = useStore.getState().rascunhoSexta;
+        if (!r || sanitizarNome(r.dono || '') !== sanitizarNome(meuNome || '')) return;
+        for (const m of historico) {
+            const p = Array.isArray(m.propostas) ? m.propostas.find(x => x && x.id === r.id) : null;
+            if (p) { if ((p.estado || 'nova') !== 'nova') useStore.getState().setRascunhoSexta?.(null); return; }
+        }
+        // O cartão sumiu da conversa (↻ Tentar de novo, mensagem refeita): o rascunho vai junto.
+        useStore.getState().setRascunhoSexta?.(null);
+    }, [historico, carregando, meuNome]);
+
     // Nomes/arcos que dá pra mencionar com @ no chat.
     const personagensStore = useStore(s => s.personagens);
     const alvosMencao = useMemo(() => listarAlvosMencao({
@@ -721,6 +804,7 @@ export function AIFormProvider({ children }) {
     const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false }) => {
         setCarregando(true);
         let falaGradual = null;
+        const rascunhosDoTurno = new Set();
         try {
             // Jogadores não recebem trechos do Futuro (spoilers) quando os Registros são da mesa.
             const capitulosParaIA = podeVerFuturo ? [...capitulosPresente, ...capitulosFuturo] : capitulosPresente;
@@ -747,6 +831,17 @@ export function AIFormProvider({ children }) {
             // ✏️ Ajustes (core/revisaoProposta.js): cartões abertos de respostas anteriores que esta resposta substitui.
             const substituidas = new Set();
             let seqProposta = 0; // id único mesmo quando um ajuste troca um cartão desta resposta no lugar
+            // ✍️ Cada cartão novo aparece na hora no chat; o que vai para a MINHA ficha vira um rascunho escrito lá.
+            const aoRegistrar = (prop) => {
+                setPropostasParciais([...propostasDoTurno]);
+                if (sanitizarNome(prop.alvo || meuNome || '') !== sanitizarNome(meuNome || '')) return;
+                const rascunho = criarRascunho(prop);
+                if (!rascunho) return;
+                rascunhosDoTurno.add(rascunho.id);
+                useStore.getState().setRascunhoSexta?.({ ...rascunho, dono: meuNome });
+                const destino = destinoDoDestaque(rascunho.campo);
+                if (destino) navegarPelaSexta({ ...destino, rascunho: rascunho.id });
+            };
             const opcoesFerramentas = {
                 registrarProposta: async ({ substitui, ...p }) => {
                     const id = `prop_${Date.now()}_${seqProposta++}_${Math.random().toString(36).slice(2, 6)}`;
@@ -765,9 +860,12 @@ export function AIFormProvider({ children }) {
                         const nova = { id, ...p, ...extras, estado: 'nova', versao, mudancas, substitui: anterior.id, raiz: anterior.raiz || anterior.id };
                         if (idxNoTurno >= 0) propostasDoTurno.splice(idxNoTurno, 1, nova);
                         else { substituidas.add(anterior.id); propostasDoTurno.push(nova); }
+                        aoRegistrar(nova);
                         return { id, versao, mudancas };
                     }
-                    propostasDoTurno.push({ id, ...p, ...extras, estado: 'nova' });
+                    const nova = { id, ...p, ...extras, estado: 'nova' };
+                    propostasDoTurno.push(nova);
+                    aoRegistrar(nova);
                     return id;
                 },
                 carregarArvore,
@@ -801,13 +899,15 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
             const soMestre = ['propor_tier_list', 'poder_do_grupo', ...ACOES_SO_MESTRE];
-            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES].filter(d => !(
+            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA].filter(d => !(
                 (!preferencias.lore && d.name === 'buscar_lore') || (!preferencias.memoria && d.name === 'memorizar_fato')
                 || (!isMestre && soMestre.includes(d.name))
             ));
 
             // Só as propor_* (poder_do_grupo também mora em DECLARACOES_CRIACAO, mas lê as fichas do grupo).
             const declaracoesCriacao = declaracoes.filter(d => d.name.startsWith('propor_') && DECLARACOES_CRIACAO.some(c => c.name === d.name));
+            // 🖥️ Mexer na tela de quem fala vale sempre (sem "Dados da mesa", só abas e páginas: não procura itens da ficha).
+            const executarTela = (nome, args, comFicha) => executarAcaoTela(nome, args, { isMestre, minhaFicha: comFicha ? useStore.getState().minhaFicha : null }, { navegar: navegarPelaSexta });
 
             let textoPedido = msgUsuario || 'Faça um resumo do arquivo anexado.';
             const dicaMencoes = descreverMencoes(msgUsuario, alvosMencao, { comFerramentas: preferencias.mesa });
@@ -826,7 +926,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ferramentas: preferencias.mesa ? {
                     declaracoes,
                     // Pedido de uma ferramenta de fonte desligada é recusado.
-                    executar: (nome, args) => (NOMES_ACOES.includes(nome)
+                    executar: (nome, args) => (NOMES_TELA.includes(nome) ? executarTela(nome, args, true) : NOMES_ACOES.includes(nome)
                         // 🤖 Mapa (core/sextaFeiraAcoes.js): lê a visão do Mapa NA HORA do pedido; o clima pede o OK do Mestre.
                         ? executarAcaoMapa(nome, args, { ...estadoMesa, mapa: useStore.getState().mapaSexta }, {
                             ...(useStore.getState().acoesSextaMapa || {}),
@@ -837,9 +937,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                             : { erro: 'Essa fonte está desligada nesta conversa.' })),
                 } : {
                     // Sem "Dados da mesa": só as ferramentas de criação (não leem a mesa), para ela nunca despejar JSON no texto.
-                    declaracoes: declaracoesCriacao,
+                    declaracoes: [...declaracoesCriacao, ...DECLARACOES_TELA],
                     // A resposta volta enxuta: sem avaliação de equilíbrio (lida da ficha) nem dicas de ferramentas desligadas.
                     executar: async (nome, args) => {
+                        if (NOMES_TELA.includes(nome)) return executarTela(nome, args, false);
                         if (!declaracoesCriacao.some(d => d.name === nome)) return { erro: 'Os dados da mesa estão desligados nesta conversa.' };
                         const r = await executarFerramenta(nome, args, estadoMesa, opcoesFerramentas);
                         if (!r || r.erro) return r && r.erro ? { erro: String(r.erro).replace(/\s*Use listar_personagens\.?/, '') } : r;
@@ -860,13 +961,17 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } catch (err) {
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
             falaGradual?.terminar('');
+            // A resposta falhou: o rascunho que ela começou a escrever na ficha sai junto.
+            const r = useStore.getState().rascunhoSexta;
+            if (r && rascunhosDoTurno.has(r.id)) useStore.getState().setRascunhoSexta?.(null);
             console.error('[Sexta-Feira]', err);
             setHistorico(prev => [...prev, { role: 'erro', texto: err?.message || 'Erro ao contactar a IA.' }]);
         } finally {
             setRespostaParcial(null);
+            setPropostasParciais([]);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta]);
 
     const avisarSemChave = useCallback(() => {
         setHistorico(prev => [...prev, { role: 'erro', texto: isMestre
@@ -1012,17 +1117,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
             atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && gravado.campo ? { gravado } : {}) });
             // 🛠️ Na MINHA ficha: o app vai sozinho até onde ficou e o item pisca (core/destaqueSexta.js).
+            // Na aba Oráculo a conversa passa para a gaveta (navegarPelaSexta), para o cartão montado não se perder.
             const destino = gravado && gravado.propria ? destinoDoDestaque(gravado.campo) : null;
-            if (destino) {
-                const loja = useStore.getState();
-                loja.setDestaqueSexta?.({ campo: gravado.campo, id: gravado.id, em: Date.now() });
-                if (destino.paginaFicha) loja.abrirFichaNaPagina?.(destino.paginaFicha);
-                else loja.setAbaAtiva?.(destino.aba);
-                setTimeout(() => {
-                    const atual = useStore.getState();
-                    if (atual.destaqueSexta && String(atual.destaqueSexta.id) === String(gravado.id)) atual.setDestaqueSexta?.(null);
-                }, DURACAO_DESTAQUE);
-            }
+            if (destino) navegarPelaSexta({ ...destino, destaque: { campo: gravado.campo, id: gravado.id } });
             dialogos.avisar(`✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
@@ -1031,7 +1128,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } finally {
             aplicandoRef.current.delete(propostaId);
         }
-    }, [isMestre, gravarCriacao, atualizarProposta, dialogos]);
+    }, [isMestre, gravarCriacao, atualizarProposta, dialogos, navegarPelaSexta]);
 
     const enviarPropostaParaAprovacao = useCallback(async (msgIdx, propostaId) => {
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
@@ -1121,7 +1218,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        preferencias, alternarPreferencia, respostaParcial, alvosMencao, tentarDeNovo, pararVoz,
+        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
     }), [
@@ -1136,7 +1233,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        preferencias, alternarPreferencia, respostaParcial, alvosMencao, tentarDeNovo,
+        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
     ]);

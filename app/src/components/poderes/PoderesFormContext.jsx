@@ -19,6 +19,7 @@ import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
 import { fatorDaFicha } from '../../services/vidaCombate';
 import React, { createContext, useContext, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import useStore from '../../stores/useStore';
+import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
 import { getMaximo } from '../../core/attributes';
 import { enviarParaFeed } from '../../services/firebase-sync';
@@ -509,6 +510,18 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (categoria && categoria !== (idCategoriaPoder(abaAtual) || String(abaAtual || '').toLowerCase())) trocarAba(categoria);
         abrirPastaDoPoder(categoria, p.pasta);
     }, [destaqueSexta, souEuMesmo, minhaFicha, abaAtual, trocarAba, abrirPastaDoPoder]);
+    // ✍️ A Sexta-Feira está escrevendo o rascunho de um poder para a MINHA ficha: abre a categoria dele (o rascunho
+    // aparece no topo da lista — components/ia/RascunhoSexta.jsx). Uma vez por rascunho, e só logo que ele aparece.
+    const rascunhoSexta = useStore(s => s.rascunhoSexta);
+    const rascunhoTratadoRef = useRef(null);
+    useEffect(() => {
+        if (!souEuMesmo || !rascunhoSexta || rascunhoSexta.campo !== 'poderes' || !rascunhoRecente(rascunhoSexta)) return;
+        const chave = `${rascunhoSexta.id}@${rascunhoSexta.em}`;
+        if (rascunhoTratadoRef.current === chave) return;
+        rascunhoTratadoRef.current = chave;
+        const categoria = categoriaDoPoderFicha(rascunhoSexta.objeto || {});
+        if (categoria && categoria !== (idCategoriaPoder(abaAtual) || String(abaAtual || '').toLowerCase())) trocarAba(categoria);
+    }, [rascunhoSexta, souEuMesmo, abaAtual, trocarAba]);
 
     // 📚 A aba 🧬 Habilidades de Raça também aparece quando a biblioteca da mesa tem algo disponível para a Raça do personagem (mesmo sem nenhum poder dela).
     const temDisponiveisBiblioteca = useMemo(() => disponiveisParaJogador(cenarioMesa, minhaFicha).length > 0, [cenarioMesa, minhaFicha]);

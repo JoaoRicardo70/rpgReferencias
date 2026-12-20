@@ -1,6 +1,7 @@
 import { getLimiteDadosTecnica, danoMaximoDosDados } from '../../core/limiteDados';
 import useStore from '../../stores/useStore';
 import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
+import RascunhoSexta from '../ia/RascunhoSexta';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
@@ -502,6 +503,7 @@ export function ElementosMagiaLista() {
 
     return (
         <div style={{ marginTop: '20px' }}>
+            <RascunhoSexta campo="ataquesElementais" />
             {magiasDoGrupo.length > 0 ? (
                 <>
                     <h3 style={{ fontSize: '1.2em', opacity: 0.8, textTransform: 'uppercase', letterSpacing: '1px', borderBottom: '2px solid currentColor', paddingBottom: '5px' }}>

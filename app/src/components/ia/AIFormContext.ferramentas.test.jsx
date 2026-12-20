@@ -20,6 +20,7 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO } from '../../core/sextaFeiraCriacao';
 import { DECLARACOES_ACOES, ACOES_SO_MESTRE } from '../../core/sextaFeiraAcoes';
+import { DECLARACOES_TELA } from '../../core/telaSexta';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
 
 const fichaAna = () => ({
@@ -69,6 +70,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
             ...DECLARACOES_FERRAMENTAS,
             ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up'].includes(d.name)),
             ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)),
+            ...DECLARACOES_TELA,
         ]);
         expect(typeof arg.ferramentas.executar).toBe('function');
     });

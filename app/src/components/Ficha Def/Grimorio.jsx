@@ -9,6 +9,7 @@ import { useFichaAtiva, useCallSaveAtivo, useSalvarImediatoAtivo } from './Ficha
 import { TEMAS_PADRAO } from '../../core/temas';
 import { normalizarCorDestaque, migrarEsteticaGrimorio, montarEsteticaGrimorio, varsCssGrimorio, contrasteBaixo, cssParaHex } from '../../core/grimorioEstetica';
 import { destinoDoDestaque } from '../../core/destaqueSexta';
+import { pedidoDePaginaValido } from '../../core/telaSexta';
 import useStore from '../../stores/useStore';
 
 // 📖 O Grimório herda o estilo do app (Perfil > Aparência: classe `theme-*` no <body>): painéis, botões (.btn-neon),
@@ -80,6 +81,12 @@ export default function GrimorioPanel() {
         const destino = destinoDoDestaque(destaqueSexta.campo);
         if (destino && destino.paginaGrimorio) setPaginaAtual(destino.paginaGrimorio);
     }, [destaqueSexta, souEuMesmo]);
+    // 🖥️ A Sexta-Feira pediu uma página do MEU Grimório (abrir_na_tela, rascunho): vale só se for recente (core/telaSexta.js).
+    const grimorioPaginaPedida = useStore(s => s.grimorioPaginaPedida);
+    useEffect(() => {
+        if (!souEuMesmo || !pedidoDePaginaValido(grimorioPaginaPedida)) return;
+        if (PAGINAS.some(p => p.id === grimorioPaginaPedida.pagina)) setPaginaAtual(grimorioPaginaPedida.pagina);
+    }, [grimorioPaginaPedida, souEuMesmo]);
     const [painelCores, setPainelCores] = useState(false);
     const [salvando, setSalvando] = useState(false);
     // Cores escolhidas e ainda não gravadas (null = vale o que está na ficha). A gravação é adiada para não salvar a

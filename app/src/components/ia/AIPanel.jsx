@@ -6,7 +6,7 @@ import { AIHeader, AIAreaCentral } from './AISubComponents';
 export default function AIPanel() {
     return (
         <DialogosSextaProvider>
-            <AIFormProvider>
+            <AIFormProvider local="aba">
                 <div className="sexta-aba">
                     <AIHeader />
                     <AIAreaCentral />

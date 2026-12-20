@@ -354,6 +354,13 @@ const useStore = create(
         // lugar certo e o item pisca (core/destaqueSexta.js). Some sozinho depois de alguns segundos.
         destaqueSexta: null,
         setDestaqueSexta: (destaque) => set((state) => { state.destaqueSexta = destaque || null; }),
+        // ✍️ Rascunho que a Sexta-Feira está escrevendo NA MINHA ficha ({ id, tipo, campo, objeto, versao, em }), antes de
+        // montar: aparece no Grimório/Arsenal sendo digitado (core/rascunhoSexta.js). Nada disso é gravado na ficha.
+        rascunhoSexta: null,
+        setRascunhoSexta: (rascunho) => set((state) => { state.rascunhoSexta = rascunho || null; }),
+        // 🖥️ Página do Grimório pedida pela Sexta-Feira ({ pagina, em }): vale por alguns segundos (core/telaSexta.js).
+        grimorioPaginaPedida: null,
+        pedirPaginaGrimorio: (pagina) => set((state) => { state.grimorioPaginaPedida = { pagina: Number(pagina) || 1, em: Date.now() }; }),
         mapaSexta: null,
         setMapaSexta: (visao) => set((state) => { state.mapaSexta = visao || null; }),
         acoesSextaMapa: null,
@@ -631,7 +638,7 @@ const useStore = create(
             console.log("✅ Importação de Status concluída com sucesso!");
         }),
 
-        resetFicha: () => set((state) => { state.minhaFicha = deepClone(fichaPadrao); state.fichaDono = ''; }),
+        resetFicha: () => set((state) => { state.minhaFicha = deepClone(fichaPadrao); state.fichaDono = ''; state.rascunhoSexta = null; state.destaqueSexta = null; }),
     }))
 );
 export default useStore;

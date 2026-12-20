@@ -1,5 +1,6 @@
 import { TIPOS_ACAO_TECNICA } from '../../core/acoesTecnica';
 import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
+import RascunhoSexta from '../ia/RascunhoSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
@@ -1224,6 +1225,7 @@ export function PoderesLista() {
 
     return (
         <div className="grimorio-lista">
+            <RascunhoSexta campo="poderes" />
             {abaAtual === 'habilidadeRaca' && <ResumoDominioRacial cenario={cenarioRacas} ficha={minhaFicha} viewer={viewerRaca} />}
             {abaAtual === 'habilidadeRaca' && <DisponiveisBiblioteca cenario={cenarioRacas} ficha={minhaFicha} entidade={entidadeDono} isMestre={!!isMestre} viewer={viewerRaca} />}
             {itensFiltrados.length === 0 ? (

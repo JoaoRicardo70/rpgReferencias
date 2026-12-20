@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import useStore from '../../stores/useStore';
+import useStore, { sanitizarNome } from '../../stores/useStore';
 import { useAIForm, TODOS_RANKS, PERIODOS_RESUMO } from './AIFormContext';
 import {
     MODELO_GEMINI_PADRAO, ATALHOS_JOGADOR, ATALHOS_MESTRE, detectarMencaoAtiva, aplicarMencao, filtrarAlvosMencao,
@@ -15,6 +15,7 @@ import MarkdownSexta from './MarkdownSexta';
 import { ROTULO_TIPO, descreverDestinoPedido } from '../../core/sextaFeiraCriacao';
 import { regrasSemMecanica, pedidoParaEncaixar } from '../../core/revisaoProposta';
 import DetalhesCriacao from './DetalhesCriacao';
+import { TIPOS_RASCUNHO } from '../../core/rascunhoSexta';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import GravadorPanel from './GravadorPanel';
 import AIArvoreGenealogica from './AIArvoreGenealogica'; // <-- ADIÇÃO: Importando o novo componente
@@ -291,6 +292,25 @@ function CartaoProposta({ proposta, msgIdx }) {
                     </>
                 )}
             </div>
+        </div>
+    );
+}
+
+// ✍️ Cartão que a Sexta-Feira acabou de preparar, mostrado enquanto ela ainda escreve a resposta: as linhas entram uma
+// a uma. Os botões (Montar, Enviar, Descartar) chegam quando a resposta termina, no cartão de verdade.
+function CartaoEscrevendo({ proposta, meuNome }) {
+    const titulo = proposta.tipo === 'tierlist' ? 'Tier List' : (proposta.objeto?.nome || 'Sem nome');
+    const naMinhaFicha = TIPOS_RASCUNHO.includes(proposta.tipo) && sanitizarNome(proposta.alvo || meuNome || '') === sanitizarNome(meuNome || '');
+    return (
+        <div className="sexta-criacao sexta-criacao-nova sexta-criacao-montando sexta-criacao-escrevendo">
+            <div className="sexta-criacao-topo">
+                <span className="sexta-criacao-tipo">🛠️ {ROTULO_TIPO[proposta.tipo] || proposta.tipo}</span>
+                <strong className="sexta-criacao-nome">{titulo}</strong>
+                {proposta.versao > 1 && <span className="sexta-criacao-versao" title="Versão ajustada na conversa">v{proposta.versao}</span>}
+                {proposta.alvo && <span className="sexta-criacao-alvo">para {proposta.alvo}</span>}
+            </div>
+            <div className="sexta-criacao-montando-aviso" aria-live="polite">✍️ {naMinhaFicha ? 'Escrevendo o rascunho na sua ficha…' : 'Preparando o cartão…'}</div>
+            <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />
         </div>
     );
 }
@@ -796,7 +816,7 @@ function PainelContextoSexta() {
 export function AIChat() {
     const ctx = useAIForm();
     if (!ctx) return FALLBACK;
-    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, mensagem } = ctx;
+    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem } = ctx;
     const podeEnviar = !carregando && (mensagem.trim() || arquivoTexto);
 
     return (
@@ -822,6 +842,11 @@ export function AIChat() {
                             <div className="sexta-msg-balao sexta-msg-escrevendo">
                                 <div className="sexta-msg-rotulo">SEXTA-FEIRA</div>
                                 {respostaParcial ? <MarkdownSexta texto={respostaParcial} /> : <div className="sexta-msg-texto sexta-pensando">Consultando os dados da mesa<span className="sexta-reticencias" /></div>}
+                                {(propostasParciais || []).length > 0 && (
+                                    <div className="sexta-msg-propostas">
+                                        {propostasParciais.map(p => <CartaoEscrevendo key={p.id} proposta={p} meuNome={meuNome} />)}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}

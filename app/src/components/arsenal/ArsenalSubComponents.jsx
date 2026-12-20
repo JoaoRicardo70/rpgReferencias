@@ -1,5 +1,6 @@
 import React from 'react';
 import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
+import RascunhoSexta from '../ia/RascunhoSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
@@ -259,6 +260,7 @@ export function ArsenalInventarioList() {
 
     return (
         <div id="lista-inventario-salvos" style={{ marginTop: 15 }}>
+            <RascunhoSexta campo="inventario" />
             {inventario.length === 0 ? (
                 <p style={{ color: 'var(--txt-mudo)' }}>Nenhum equipamento na sua forja.</p>
             ) : (

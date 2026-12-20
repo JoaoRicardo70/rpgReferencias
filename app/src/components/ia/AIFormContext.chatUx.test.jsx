@@ -21,9 +21,10 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO } from '../../core/sextaFeiraCriacao';
 import { DECLARACOES_ACOES, ACOES_SO_MESTRE } from '../../core/sextaFeiraAcoes';
+import { DECLARACOES_TELA } from '../../core/telaSexta';
 
 // Jogadores recebem as ferramentas de consulta + as propor_* de personagem (sem npc/tier list/poder_do_grupo).
-const DECLARACOES_JOGADOR = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up'].includes(d.name)), ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name))];
+const DECLARACOES_JOGADOR = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up'].includes(d.name)), ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)), ...DECLARACOES_TELA];
 import { chaveFirebaseDoInstante } from '../../core/sextaFeiraSessao';
 
 const CHAVE_PREF = 'rpgSextaFeira_preferencias';
@@ -204,7 +205,8 @@ describe('preferencias', () => {
         const arg = chamarGemini.mock.calls[0][0];
         // Só as propor_* (não leem a mesa): ela nunca despeja o JSON da criação no texto.
         expect(arg.ferramentas.declaracoes.length).toBeGreaterThan(0);
-        expect(arg.ferramentas.declaracoes.every(d => d.name.startsWith('propor_'))).toBe(true);
+        // Sem os dados da mesa: as propor_* e a abrir_na_tela (mexer na tela de quem fala não lê a mesa).
+        expect(arg.ferramentas.declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela')).toBe(true);
         expect(await arg.ferramentas.executar('consultar_ficha', { nome: 'Ana' })).toEqual({ erro: 'Os dados da mesa estão desligados nesta conversa.' });
         expect(arg.systemInstruction).toContain('Quem fala: Ana');
         expect(arg.systemInstruction).toContain('Papel: Jogador');
@@ -238,7 +240,7 @@ describe('preferencias', () => {
         const { result } = montar();
         await digitarEEnviar(result, 'oi');
         const arg = chamarGemini.mock.calls[0][0];
-        expect(arg.ferramentas.declaracoes).toHaveLength(DECLARACOES_FERRAMENTAS.length + DECLARACOES_CRIACAO.length + DECLARACOES_ACOES.length);
+        expect(arg.ferramentas.declaracoes).toHaveLength(DECLARACOES_FERRAMENTAS.length + DECLARACOES_CRIACAO.length + DECLARACOES_ACOES.length + DECLARACOES_TELA.length);
         expect(nomes(arg.ferramentas.declaracoes)).toEqual(expect.arrayContaining(['propor_tier_list', 'poder_do_grupo']));
     });
 

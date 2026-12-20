@@ -1951,6 +1951,21 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .destaque-sexta { outline: 2px solid #00ffcc; outline-offset: 3px; border-radius: 6px; animation: sextaDestaque 1.2s ease-in-out 4; }
 @keyframes sextaDestaque { 50% { box-shadow: 0 0 22px rgba(0, 255, 204, 0.65); outline-color: #ff00aa; } }
 @media (prefers-reduced-motion: reduce) { .destaque-sexta { animation: none; } }
+/* ✍️ Rascunho que a Sexta-Feira está escrevendo na ficha (components/ia/RascunhoSexta.jsx): ainda não gravado. */
+.sexta-rascunho { margin: 0 0 14px; padding: 10px 12px; border: 1px dashed #00ffcc; border-radius: 8px; background: rgba(0, 255, 204, 0.06); box-shadow: 0 0 14px rgba(0, 255, 204, 0.18); color: inherit; }
+.sexta-rascunho.pronto { border-style: dashed; box-shadow: none; }
+.sexta-rascunho-topo { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sexta-rascunho-titulo { flex: 1; color: #00ffcc; font-size: 0.8em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+.sexta-rascunho-fechar { background: none; border: none; color: inherit; opacity: 0.6; cursor: pointer; font-family: inherit; padding: 2px 6px; }
+.sexta-rascunho-fechar:hover, .sexta-rascunho-fechar:focus-visible { opacity: 1; }
+.sexta-rascunho-linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 0.9em; line-height: 1.45; overflow-wrap: anywhere; }
+.sexta-rascunho-linhas li.sexta-rascunho-nome { font-size: 1.15em; font-weight: bold; }
+.sexta-rascunho-rotulo { opacity: 0.6; margin-right: 6px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; }
+.sexta-rascunho-cursor { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: #00ffcc; animation: sextaCursor 0.8s steps(1) infinite; }
+@keyframes sextaCursor { 50% { opacity: 0; } }
+.sexta-rascunho-dica { margin: 8px 0 0; font-size: 0.8em; opacity: 0.75; font-style: italic; }
+.sexta-msg-propostas { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .sexta-rascunho-cursor { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .sexta-criacao-montando .sexta-criacao-efeitos li, .sexta-criacao-montando-aviso { animation: none; } }
 .sexta-pendentes { border-top-color: rgba(255, 204, 0, 0.4); }
 .sexta-pendentes .sexta-painel-titulo { color: #ffd84d; }

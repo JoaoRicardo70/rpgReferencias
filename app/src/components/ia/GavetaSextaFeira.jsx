@@ -46,7 +46,7 @@ export default function GavetaSextaFeira({ aberta = true }) {
                 <button ref={fecharRef} type="button" className="sexta-gaveta-fechar" onClick={fechar} aria-label="Fechar a Sexta-Feira">✕</button>
             </div>
             <div className="sexta-gaveta-corpo">
-                <AIFormProvider>
+                <AIFormProvider local="gaveta">
                     <AIChat />
                 </AIFormProvider>
             </div>

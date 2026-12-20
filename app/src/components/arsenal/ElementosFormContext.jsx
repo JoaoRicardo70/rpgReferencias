@@ -5,6 +5,7 @@ import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import { lerRespostaTecnicas, prepararImportacaoTecnicas, montarTecnicaFinal } from '../../core/importadorTecnicas';
 import { normalizarGatilho, normalizarEfeito, normalizarValorReacao } from '../../core/reacoes';
 import useStore from '../../stores/useStore';
+import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { modificadorDezena } from '../../core/utils';
@@ -174,6 +175,16 @@ export function ElementosFormProvider({ children }) {
         destaqueTratadoRef.current = chave;
         setElemSelecionado(magia.elemento || 'Neutro');
     }, [destaqueSexta, souEuMesmo, fichaAtiva]);
+    // ✍️ Rascunho de uma Técnica que a Sexta-Feira está escrevendo para a MINHA ficha: abre o capítulo do elemento dela.
+    const rascunhoSexta = useStore(s => s.rascunhoSexta);
+    const rascunhoTratadoRef = useRef(null);
+    useEffect(() => {
+        if (!souEuMesmo || !rascunhoSexta || rascunhoSexta.campo !== 'ataquesElementais' || !rascunhoRecente(rascunhoSexta)) return;
+        const chave = `${rascunhoSexta.id}@${rascunhoSexta.em}`;
+        if (rascunhoTratadoRef.current === chave) return;
+        rascunhoTratadoRef.current = chave;
+        setElemSelecionado(String(rascunhoSexta.objeto?.elemento || '').trim() || 'Neutro');
+    }, [rascunhoSexta, souEuMesmo]);
     const [nomeElem, setNomeElem] = useState('');
     const [descricaoElem, setDescricaoElem] = useState(''); 
     const [elementosAfetados, setElementosAfetados] = useState('');
