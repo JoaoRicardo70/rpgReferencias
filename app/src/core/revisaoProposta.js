@@ -114,6 +114,35 @@ export function acharPropostaAberta(historico, id, tipo) {
     return null;
 }
 
+// ✏️ O cartão (rascunho) desta conversa que a Sexta-Feira quer editar por nome ou id: ele ainda não está na ficha, então
+// `editar` e ver_item_da_ficha procuram aqui antes. `cartoes` vai do mais antigo ao mais novo; só conta o mesmo tipo e o
+// mesmo alvo. Devolve { cartao } (aberto: vira a versão seguinte), { enviado } (já foi para o Mestre aprovar) ou null.
+const normalizarNome = (s) => String(s ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function acharCartaoParaEditar(cartoes, { tipo, alvo, referencia } = {}) {
+    const ref = String(referencia ?? '').trim();
+    if (!ref || !tipo) return null;
+    const todos = (Array.isArray(cartoes) ? cartoes : []).filter(p => p && p.id);
+    // Uma versão já ajustada nesta resposta continua 'nova' no histórico até a resposta terminar: fica de fora.
+    // (Dois ajustes na mesma resposta trocam a v2 pela v3: a v1 só aparece como `raiz` da v3.)
+    const superados = new Set();
+    todos.forEach((p) => { if (p.substitui) superados.add(p.substitui); if (p.raiz && p.raiz !== p.id) superados.add(p.raiz); });
+    const vivos = todos.filter(p => !superados.has(p.id) && p.tipo === tipo
+        && (p.alvo || '') === (alvo || '') && ['nova', 'enviada'].includes(p.estado || 'nova'));
+    const doMaisNovo = [...vivos].reverse();
+    let achado = doMaisNovo.find(p => p.id === ref || p.raiz === ref || p.substitui === ref);
+    if (!achado) {
+        const alvoNome = normalizarNome(ref);
+        // Mesmo nome em dois cartões: vale o mais novo (é dele que a conversa está falando).
+        achado = doMaisNovo.find(p => normalizarNome(p.objeto?.nome) === alvoNome);
+        if (!achado && alvoNome) {
+            const parciais = doMaisNovo.filter(p => normalizarNome(p.objeto?.nome).includes(alvoNome));
+            if (parciais.length === 1) achado = parciais[0];
+        }
+    }
+    if (!achado) return null;
+    return (achado.estado || 'nova') === 'nova' ? { cartao: achado } : { enviado: achado };
+}
+
 // Uma linha por cartão de uma resposta, para o histórico mandado ao Gemini (assim ela sabe os ids para ajustar).
 export function linhaDosCartoes(propostas) {
     const lista = (Array.isArray(propostas) ? propostas : []).filter(p => p && p.id);

@@ -1,5 +1,6 @@
 import { htmlParaTexto } from "./escaparHtml.js";
-import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer } from './edicaoSexta.js';
+import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer, escolherChaves } from './edicaoSexta.js';
+import { acharCartaoParaEditar } from './revisaoProposta.js';
 // ==========================================
 // SEXTA-FEIRA — FERRAMENTAS (function calling do Gemini), lógica pura.
 //
@@ -144,6 +145,8 @@ export const DECLARACOES_FERRAMENTAS = [
 
 // Tipo da ferramenta de ver/editar → campo da ficha.
 const CAMPO_POR_TIPO_VER = { habilidade: 'poderes', magia: 'ataquesElementais', item: 'inventario', combo: 'combos', follow_up: 'followUps' };
+// Tipo da ferramenta de ver → tipo da proposta (para achar o cartão aberto da conversa).
+const TIPO_PROPOSTA_POR_TIPO_VER = { habilidade: 'poder', magia: 'magia', item: 'item', combo: 'combo', follow_up: 'followup' };
 
 // ---------- utilitários ----------
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
@@ -265,7 +268,7 @@ function trechosComTermo(capitulos, termo, rotulo) {
 }
 
 // ---------- 🛠️ criação com confirmação (core/sextaFeiraCriacao.js) ----------
-async function executarProposta(tipo, a, estado, registrarProposta) {
+async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaConversa) {
     try {
         if (TIPOS_SO_MESTRE.includes(tipo) && !estado.isMestre) return { erro: 'Só o Mestre pode preparar isso.' };
         if (typeof registrarProposta !== 'function') return { erro: 'Criação indisponível nesta conversa.' };
@@ -288,6 +291,14 @@ async function executarProposta(tipo, a, estado, registrarProposta) {
         ];
         // ✏️ Edição de algo que já existe na ficha (core/edicaoSexta.js): o que veio por cima do item atual.
         if (a.editar !== undefined && a.editar !== null && String(a.editar).trim()) {
+            // O rascunho que ela acabou de escrever ainda é um cartão (não está na ficha): editar = ajustar o cartão.
+            const achadoCartao = alvo ? acharCartaoParaEditar(lerCartoes(cartoesDaConversa), { tipo, alvo, referencia: a.editar }) : null;
+            if (achadoCartao && achadoCartao.enviado) {
+                return { erro: `O cartão "${achadoCartao.enviado.objeto?.nome || a.editar}" já foi enviado ao Mestre e espera aprovação: diga isso. Dá para editar depois que ele aprovar (aí está na ficha), ou preparar um cartão novo já corrigido (sem editar).` };
+            }
+            if (achadoCartao && achadoCartao.cartao) {
+                return executarAjusteDeCartao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos }, achadoCartao.cartao);
+            }
             return executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos });
         }
         const { objeto, avisos, valido, quantidade } = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) });
@@ -314,7 +325,7 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     const campo = CAMPO_FICHA_POR_TIPO[tipo];
     if (!campo || !fichaAlvo) return { erro: 'Só dá para editar poderes, Técnicas, itens, Combos e Follow Ups de uma ficha.' };
     const existente = acharItemParaEditar(fichaAlvo, campo, a.editar);
-    if (!existente) return { erro: `Não achei "${a.editar}" (${ROTULO_TIPO[tipo]}) na ficha de ${alvo}, ou há mais de um com esse nome. Use ver_item_da_ficha ou o nome exato.` };
+    if (!existente) return { erro: `Não achei "${a.editar}" (${ROTULO_TIPO[tipo]}) na ficha de ${alvo} nem nos cartões abertos desta conversa, ou há mais de um com esse nome. Use ver_item_da_ficha ou o nome exato (ou o id do cartão).` };
     const { dados, enviados } = dadosParaEditar(existente, a);
     const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
     const { objeto, avisos, valido } = normalizarProposta(tipo, dados, opcoesNorm);
@@ -339,12 +350,67 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     };
 }
 
-function verItemDaFicha(a, estado) {
+// Cartões desta conversa (do mais antigo ao mais novo); sem a função, nenhum.
+function lerCartoes(cartoesDaConversa) {
+    try { return typeof cartoesDaConversa === 'function' ? (cartoesDaConversa() || []) : []; } catch (e) { return []; }
+}
+
+// ✏️ `editar` apontando para um cartão aberto (o rascunho que ela escreveu): só o que ela mandou muda, por cima da
+// versão atual do cartão, e o resultado vira a versão seguinte do MESMO cartão (substitui = id dele).
+async function executarAjusteDeCartao(tipo, a, estado, registrarProposta, contexto, cartao) {
+    const { alvo, fichaAlvo, nomesConhecidos } = contexto;
+    // Cartão que já é uma edição de algo da ficha: as mudanças dele + as novas, sempre contra o item REAL da ficha.
+    if (cartao.edicao && cartao.edicao.id !== undefined) {
+        const campo = CAMPO_FICHA_POR_TIPO[tipo];
+        // Só pelo id: se o item sumiu, nunca cai num outro de nome parecido.
+        const original = campo && fichaAlvo ? lista(fichaAlvo[campo]).find(i => i && typeof i === 'object' && String(i.id) === String(cartao.edicao.id)) : null;
+        if (!original) return { erro: `O item que o cartão "${cartao.objeto?.nome || ''}" edita não está mais na ficha de ${alvo}.` };
+        // dadosParaEditar ignora os argumentos de controle (alvo, editar, substitui) do que ela mandou.
+        return executarEdicao(tipo, {
+            ...escolherChaves(cartao.objeto, cartao.edicao.chaves), ...a,
+            editar: String(original.id), substitui: cartao.id,
+        }, estado, registrarProposta, contexto);
+    }
+    const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
+    const base = cartao.objeto || {};
+    const { dados, enviados } = dadosParaEditar(base, a);
+    const { objeto, avisos, valido } = normalizarProposta(tipo, dados, opcoesNorm);
+    if (!valido) return { erro: 'O ajuste deixaria o cartão incompleto.', avisos };
+    const semEnvio = normalizarProposta(tipo, dadosParaEditar(base, {}).dados, opcoesNorm).objeto;
+    const ajuste = montarEdicao(base, objeto, enviados, semEnvio);
+    if (ajuste.chaves.length === 0) return { erro: `Nada mudaria no cartão "${base.nome || ''}": mande só os campos que mudam, com os valores novos.` };
+    const avisosEquilibrio = avaliarEquilibrio(tipo, ajuste.final, fichaAlvo);
+    const registro = await registrarProposta({
+        tipo, objeto: ajuste.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: cartao.quantidade || 1, substitui: cartao.id,
+    });
+    const id = typeof registro === 'object' && registro ? registro.id : registro;
+    const versao = typeof registro === 'object' && registro ? registro.versao : undefined;
+    return {
+        ok: true, proposta: id, tipo: ROTULO_TIPO[tipo], alvo, resumo: resumirProposta(tipo, ajuste.final),
+        ...(versao ? { versao } : {}), mudou: linhasDaEdicao(ajuste),
+        ajustes: avisos, equilibrio: avisosEquilibrio,
+        instrucao: 'Diga em uma frase o que mudou: o MESMO cartão virou a versão seguinte (o rascunho na ficha se reescreve). Nada foi gravado ainda.',
+    };
+}
+
+function verItemDaFicha(a, estado, cartoesDaConversa) {
     const campo = CAMPO_POR_TIPO_VER[a.tipo];
     if (!campo) return { erro: 'Tipo inválido: habilidade, magia, item, combo ou follow_up.' };
     const achado = resolverPersonagem(estado, a.nome);
     if (!achado) return { erro: `Não encontrei o personagem "${a.nome || 'de quem pergunta'}".` };
     if (!podeVerDetalhes(estado, achado.nome)) return { erro: 'Jogadores só veem os itens da própria ficha.' };
+    // O rascunho que ela escreveu nesta conversa vem antes da ficha: é dele que estão falando.
+    const doCartao = acharCartaoParaEditar(lerCartoes(cartoesDaConversa), { tipo: TIPO_PROPOSTA_POR_TIPO_VER[a.tipo], alvo: achado.nome, referencia: a.item });
+    if (doCartao) {
+        const c = doCartao.cartao || doCartao.enviado;
+        return {
+            personagem: achado.nome, cartao: c.id,
+            situacao: doCartao.cartao
+                ? 'Cartão aberto nesta conversa (ainda não está na ficha). Para mudar, use a propor_* com editar = este nome ou o id do cartão, mandando só o que muda: vira a versão seguinte do mesmo cartão.'
+                : 'Cartão já enviado ao Mestre, esperando aprovação: ainda não dá para editar.',
+            item: clonar(itemParaVer(c.objeto)),
+        };
+    }
     const item = acharItemParaEditar(achado.ficha, campo, a.item);
     if (!item) {
         const nomes = lista(achado.ficha[campo]).map(i => i && i.nome).filter(Boolean).slice(0, 40);
@@ -388,11 +454,11 @@ function poderDoGrupo(estado) {
 // `memorizar({ texto, soMestre })`: async, grava um fato na memória da mesa (só chamada pro Mestre).
 // `registrarProposta({ tipo, objeto, alvo, avisos, quantidade })`: guarda uma proposta de criação
 //   (vira cartão de confirmação no chat) e devolve o id dela. Nada é gravado na ficha aqui.
-export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta } = {}) {
+export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa } = {}) {
     const a = args || {};
-    if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta);
+    if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta, cartoesDaConversa);
     if (nomeFerramenta === 'poder_do_grupo') return poderDoGrupo(estado);
-    if (nomeFerramenta === 'ver_item_da_ficha') { try { return verItemDaFicha(a, estado); } catch (err) { return { erro: `Falha ao ler o item (${err?.message || 'erro desconhecido'}).` }; } }
+    if (nomeFerramenta === 'ver_item_da_ficha') { try { return verItemDaFicha(a, estado, cartoesDaConversa); } catch (err) { return { erro: `Falha ao ler o item (${err?.message || 'erro desconhecido'}).` }; } }
     try {
         switch (nomeFerramenta) {
             case 'listar_personagens': {

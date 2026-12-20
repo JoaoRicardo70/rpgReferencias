@@ -869,6 +869,11 @@ export function AIFormProvider({ children, local = 'aba' }) {
                     aoRegistrar(nova);
                     return id;
                 },
+                // ✏️ Cartões da conversa (os de respostas anteriores + os desta), para ela editar o rascunho que escreveu.
+                cartoesDaConversa: () => [
+                    ...(historicoBase || []).flatMap(m => (Array.isArray(m?.propostas) ? m.propostas : [])),
+                    ...propostasDoTurno,
+                ],
                 carregarArvore,
                 carregarTranscricoes: (desde) => carregarTranscricoesDesde(mesaId, desde),
                 // Gravar na memória permanente (vai no prompt de todos) pede o OK do Mestre: o modelo pode ter sido induzido por texto de jogador.

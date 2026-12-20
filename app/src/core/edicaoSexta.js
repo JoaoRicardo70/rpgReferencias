@@ -11,7 +11,7 @@ import { CHAVES_DE_ESTADO_ITEM } from './utils.js';
 
 export const EDITAR_SCHEMA = {
     type: 'STRING',
-    description: 'Para MUDAR algo que JÁ EXISTE na ficha do alvo (em vez de criar outro), passe aqui o nome exato (ou o id) do item existente. Mande só os campos que mudam: os que você não mandar ficam como estão. Listas (efeitos, passos, níveis…) vão inteiras, como devem ficar. Use ver_item_da_ficha antes para ver como ele está.',
+    description: 'Para MUDAR algo que JÁ EXISTE na ficha do alvo (em vez de criar outro), passe aqui o nome exato (ou o id) do item existente. Também vale para um cartão ainda aberto desta conversa (o rascunho que você acabou de escrever): nome ou id do cartão, e ele vira a versão seguinte. Mande só os campos que mudam: os que você não mandar ficam como estão. Listas (efeitos, passos, níveis…) vão inteiras, como devem ficar. Use ver_item_da_ficha antes para ver como ele está.',
 };
 
 // Ferramentas que ganham `editar` (a Tier List não é um item da ficha).
