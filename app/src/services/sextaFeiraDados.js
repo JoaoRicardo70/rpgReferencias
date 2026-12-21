@@ -10,8 +10,9 @@
 import { ref, get, set, push, remove, query, orderByKey, startAt, limitToLast, runTransaction } from 'firebase/database';
 import { db } from './firebase-config';
 import { sanitizarNome } from '../stores/useStore';
-import { chaveFirebaseDoInstante } from '../core/sextaFeiraSessao';
-import { anexarNaLista, removerDaLista } from '../core/sextaFeiraCriacao';
+// Módulos leves (o carregamento inicial não puxa a Sexta inteira por aqui).
+import { chaveFirebaseDoInstante } from '../core/chaveFirebase';
+import { anexarNaLista, removerDaLista } from '../core/listaFirebase';
 import { aplicarMudancas } from '../core/edicaoSexta';
 import { ocultarValorDoAcerto } from '../core/dadosMestre';
 

@@ -4,7 +4,7 @@ import { db } from './firebase-config';
 import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarCamposPersonagem, salvarFichaSilencioso, enviarParaFeed } from './firebase-sync';
 import { enviarEnsinamento } from './ensinar';
-import { anexarNaLista } from '../core/sextaFeiraCriacao';
+import { anexarNaLista } from '../core/listaFirebase';
 import { montarItemConcedido, liberacaoNecessaria, motivoSemAcessoDeRaca, ehNpcFicha as ehNpc } from '../core/concessaoCapacidades';
 import { ehHabilidadeDeRaca } from '../core/racas';
 import { jogadorJaTem, TIPO_REGISTRO_TECNICA } from '../core/registroCapacidades';

@@ -719,17 +719,9 @@ export function avaliarEquilibrio(tipo, objeto, fichaAlvo) {
     return avisos;
 }
 
-// Anexa um item novo a uma lista da ficha que pode ter vindo do banco como objeto ({0:..,1:..}).
-export function anexarNaLista(atual, objeto) {
-    const base = Array.isArray(atual) ? atual : (atual && typeof atual === 'object' ? Object.values(atual) : []);
-    return [...base.filter(Boolean), objeto];
-}
-
-// ↩️ Desfazer uma criação montada pela Sexta-Feira: tira da lista o item com esse id (o resto fica como está).
-export function removerDaLista(atual, id) {
-    const base = Array.isArray(atual) ? atual : (atual && typeof atual === 'object' ? Object.values(atual) : []);
-    return base.filter(item => item && String(item.id) !== String(id));
-}
+// Listas da ficha que podem ter vindo do banco como objeto ({0:..,1:..}): moram em core/listaFirebase.js (leve) e são
+// reexportadas aqui para quem já importava daqui.
+export { anexarNaLista, removerDaLista } from './listaFirebase.js';
 
 // Resumo curto pra cartões e pra lista de pendências do Mestre.
 export function resumirProposta(tipo, objeto, { extras: comExtras = true } = {}) {

@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import useStore from '../../stores/useStore';
-import { ordenarPedidosPendentes } from '../../core/sextaFeiraCriacao';
+import useQtdPedidosSexta from '../../hooks/useQtdPedidosSexta';
 import { GRUPOS_NAVEGACAO, ABA_MESTRE } from '../../core/navegacao';
 
 const CHAVE_EXPANDIDA = 'rpgSidebarExpandida';
@@ -21,8 +21,8 @@ export default function Sidebar({ onResetClick, children }) {
     const souMestreReal = useStore(s => s.souMestreReal);
     const modoJogador = useStore(s => s.modoJogador);
     const setModoJogador = useStore(s => s.setModoJogador);
-    // 🔔 Pedidos de criação dos jogadores à Sexta-Feira esperando o Mestre (detalhes na aba do Mestre).
-    const qtdPedidos = useStore(s => (s.isMestre ? ordenarPedidosPendentes(s.sextaFeiraPendentes).length : 0));
+    // 🔔 Pedidos de criação dos jogadores à Sexta-Feira esperando o Mestre (detalhes na aba do Mestre; a conta carrega sob demanda: hooks/useQtdPedidosSexta.js).
+    const qtdPedidos = useQtdPedidosSexta();
 
     const [expandida, setExpandida] = useState(lerExpandida);
 

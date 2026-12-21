@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
 import useBotaoArrastavel from '../../hooks/useBotaoArrastavel';
-import { ordenarPedidosPendentes } from '../../core/sextaFeiraCriacao';
+import useQtdPedidosSexta from '../../hooks/useQtdPedidosSexta';
 import { listarDestinos, posicaoNoCirculo } from '../../core/navegacao';
 
 // 🔮 Orbe de navegação (modos "Orbe radial" e "Mesa com painéis"): sem nenhuma barra fixa. Um botão pequeno e arrastável
@@ -14,7 +14,8 @@ export default function OrbeNavegacao({ sessao }) {
     const abaAtiva = useStore(s => s.abaAtiva);
     const setAbaAtiva = useStore(s => s.setAbaAtiva);
     const isMestre = useStore(s => s.isMestre);
-    const qtdPedidos = useStore(s => (s.isMestre ? ordenarPedidosPendentes(s.sextaFeiraPendentes).length : 0));
+    // 🔔 Pedidos à Sexta-Feira esperando o Mestre (a conta carrega sob demanda: hooks/useQtdPedidosSexta.js).
+    const qtdPedidos = useQtdPedidosSexta();
 
     const [aberto, setAberto] = useState(false);
     const [destaque, setDestaque] = useState(null);

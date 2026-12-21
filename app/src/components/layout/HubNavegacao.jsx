@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import useStore from '../../stores/useStore';
-import { ordenarPedidosPendentes } from '../../core/sextaFeiraCriacao';
+import useQtdPedidosSexta from '../../hooks/useQtdPedidosSexta';
 import { MODOS_HUB, modoHubDaAba, ABA_HUB } from '../../core/modoNavegacao';
 import { listarDestinos, ABA_MESTRE } from '../../core/navegacao';
 
@@ -10,7 +10,8 @@ export default function HubNavegacao({ sessao }) {
     const setAbaAtiva = useStore(s => s.setAbaAtiva);
     const isMestre = useStore(s => s.isMestre);
     const meuNome = useStore(s => s.meuNome);
-    const qtdPedidos = useStore(s => (s.isMestre ? ordenarPedidosPendentes(s.sextaFeiraPendentes).length : 0));
+    // 🔔 Pedidos à Sexta-Feira esperando o Mestre (a conta carrega sob demanda: hooks/useQtdPedidosSexta.js).
+    const qtdPedidos = useQtdPedidosSexta();
 
     const nomes = useMemo(() => {
         const mapa = {};

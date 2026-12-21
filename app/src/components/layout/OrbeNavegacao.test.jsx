@@ -1,6 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
+import { carregarContadorDePedidos } from '../../hooks/useQtdPedidosSexta';
+
+// O selo de pedidos carrega a conta sob demanda (hooks/useQtdPedidosSexta.js): já carregada, ele aparece na hora.
+beforeAll(async () => { await carregarContadorDePedidos(); });
+
 import OrbeNavegacao from './OrbeNavegacao';
 import useStore from '../../stores/useStore';
 import { listarDestinos } from '../../core/navegacao';

@@ -1,6 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { carregarContadorDePedidos } from '../../hooks/useQtdPedidosSexta';
+
+// O selo de pedidos carrega a conta sob demanda (hooks/useQtdPedidosSexta.js): já carregada, ele aparece na hora.
+beforeAll(async () => { await carregarContadorDePedidos(); });
+
 import HubNavegacao, { BarraModoHub } from './HubNavegacao';
 import useStore from '../../stores/useStore';
 import { MODOS_HUB } from '../../core/modoNavegacao';

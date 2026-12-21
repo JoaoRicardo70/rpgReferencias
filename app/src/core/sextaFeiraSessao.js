@@ -9,33 +9,12 @@
 // ==========================================
 import { resumirEventoFeed } from './sextaFeiraFerramentas.js';
 
-const ALFABETO_PUSH = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+// As chaves de push() moram em core/chaveFirebase.js (leve); reexportadas aqui para quem já importava daqui.
+import { chaveFirebaseDoInstante, instanteDaChaveFirebase } from './chaveFirebase.js';
+export { chaveFirebaseDoInstante, instanteDaChaveFirebase };
 
 export const LIMITE_TEXTO_SESSAO = 30000;
 export const LIMITE_MEMORIA_IA = 3000;
-
-// Menor chave de push() possível no instante `ms` (os 12 caracteres aleatórios no mínimo).
-export function chaveFirebaseDoInstante(ms) {
-    let t = Math.max(0, Math.floor(Number(ms) || 0));
-    let prefixo = '';
-    for (let i = 0; i < 8; i++) {
-        prefixo = ALFABETO_PUSH.charAt(t % 64) + prefixo;
-        t = Math.floor(t / 64);
-    }
-    return prefixo + '-'.repeat(12);
-}
-
-// Instante (ms) em que uma chave de push() foi criada, ou null se não parecer uma.
-export function instanteDaChaveFirebase(chave) {
-    if (typeof chave !== 'string' || chave.length < 8) return null;
-    let t = 0;
-    for (let i = 0; i < 8; i++) {
-        const v = ALFABETO_PUSH.indexOf(chave.charAt(i));
-        if (v < 0) return null;
-        t = t * 64 + v;
-    }
-    return t;
-}
 
 function horaCurta(ms) {
     const d = new Date(ms);
