@@ -4,7 +4,22 @@ import { ref, set, get } from 'firebase/database';
 import { db } from '../../services/firebase-config';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { verificarMesaExistente, registrarNovaMesa, sairConta } from '../../services/firebase-sync';
-import Swal from 'sweetalert2';
+
+// 🪶 As janelas de senha (sweetalert2) só são baixadas quando uma delas abre: o carregamento inicial do app fica mais leve.
+let swalCarregando = null;
+function carregarSwal() {
+    if (!swalCarregando) swalCarregando = import('sweetalert2').then(m => m.default).catch((e) => { swalCarregando = null; throw e; });
+    return swalCarregando;
+}
+// Sem conseguir baixar (sem conexão), a janela conta como cancelada.
+async function abrirJanela(opcoes) {
+    let Swal;
+    try { Swal = await carregarSwal(); } catch (e) {
+        alert('Não consegui abrir a janela (sem conexão?). Tente de novo.');
+        return { isConfirmed: false, isDenied: false, isDismissed: true, value: undefined };
+    }
+    return Swal.fire(opcoes);
+}
 
 export default function LobbyNeon() {
     const setMesaId = useStore(s => s.setMesaId);
@@ -151,11 +166,11 @@ export default function LobbyNeon() {
     };
 
     const criarMesa = async () => {
-        const decisao = await Swal.fire({ title: 'Proteger com Senha?', showDenyButton: true, showCancelButton: true, confirmButtonText: 'Sim (Com Senha)', denyButtonText: 'Não (Pública)', background: '#0a0a0a', color: '#fff', confirmButtonColor: '#00ffcc', denyButtonColor: '#333' });
+        const decisao = await abrirJanela({ title: 'Proteger com Senha?', showDenyButton: true, showCancelButton: true, confirmButtonText: 'Sim (Com Senha)', denyButtonText: 'Não (Pública)', background: '#0a0a0a', color: '#fff', confirmButtonColor: '#00ffcc', denyButtonColor: '#333' });
         if (decisao.isDismissed) return;
         let senha = '';
         if (decisao.isConfirmed) {
-            const { value: s } = await Swal.fire({ title: 'Digite a Senha', input: 'password', background: '#0a0a0a', color: '#fff', confirmButtonColor: '#00ffcc' });
+            const { value: s } = await abrirJanela({ title: 'Digite a Senha', input: 'password', background: '#0a0a0a', color: '#fff', confirmButtonColor: '#00ffcc' });
             if (!s) return; senha = s;
         }
         const novoCodigo = 'MESA-' + Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -169,10 +184,10 @@ export default function LobbyNeon() {
         if (!resultado.existe) return alert('Sinal não encontrado na Membrana!');
         let checkFinal = resultado;
         if (!resultado.senhaCorreta) {
-            const { value: s } = await Swal.fire({ title: 'Acesso Restrito!', input: 'password', background: '#0a0a0a', color: '#fff', confirmButtonColor: '#0088ff', showCancelButton: true });
+            const { value: s } = await abrirJanela({ title: 'Acesso Restrito!', input: 'password', background: '#0a0a0a', color: '#fff', confirmButtonColor: '#0088ff', showCancelButton: true });
             if (!s) return;
             const reCheck = await verificarMesaExistente(id, s);
-            if (!reCheck.senhaCorreta) return Swal.fire({ title: 'Acesso Negado', text: 'Senha Incorreta!', icon: 'error', background: '#0a0a0a', color: '#fff' });
+            if (!reCheck.senhaCorreta) return abrirJanela({ title: 'Acesso Negado', text: 'Senha Incorreta!', icon: 'error', background: '#0a0a0a', color: '#fff' });
             checkFinal = reCheck;
         }
         salvarNoHistorico(id, id, !!(checkFinal.mestres && checkFinal.mestres[sanitizarNome(userLogado)]));

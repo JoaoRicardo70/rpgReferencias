@@ -1,11 +1,20 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import Peer from 'peerjs';
 import { montarIceServers, temTurnConfigurado } from '../core/iceServers';
 import { idDeVoz } from '../core/volumesVoz';
 import { ESPERA_ATENDER_MS, avaliarSaudeDaChamada, deveDiscar, ligacoesSemDono } from '../core/saudeChamada';
 import {
     FFT_SIZE, SENSIBILIDADE_PADRAO, criarPortaoDeVoz, estadoPortao, faixaDeVoz, medirNivelDeVoz
 } from '../core/audioVoz';
+
+// 🪶 O peerjs só é baixado quando a antena vai ser criada (depois de entrar com um nome): o carregamento inicial fica mais leve.
+// Depois de baixado uma vez, a antena nova (troca de personagem, religação) nasce na hora, como antes.
+let peerjsModulo = null;
+let peerjsCarregando = null;
+export function carregarPeerJs() {
+    if (peerjsModulo) return Promise.resolve(peerjsModulo);
+    if (!peerjsCarregando) peerjsCarregando = import('peerjs').then((m) => { peerjsModulo = m.default; return peerjsModulo; }).catch((e) => { peerjsCarregando = null; throw e; });
+    return peerjsCarregando;
+}
 
 // Nem todo navegador chega a reportar 'failed': sem nenhum par de candidatos que funcione (o caso
 // clássico de NAT sem TURN) o Chrome às vezes trava em 'checking' e pula direto pra 'disconnected'
@@ -191,78 +200,93 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
         const ICE_SERVERS = montarIceServers(import.meta.env);
 
         console.log(`[VOZ] A ligar à Central de Rádio com ID: anime-rpg-${meuIDTelefone}`);
-        
-        const novoPeer = new Peer(`anime-rpg-${meuIDTelefone}`, {
-            config: { iceServers: ICE_SERVERS },
-            debug: 2 
-        });
 
         let retryTimeout;
         let peerAberto = false;
         let cancelado = false;
+        let novoPeer = null;
 
-        novoPeer.on('open', (id) => {
+        const criarAntena = (Peer) => {
             if (cancelado) return;
-            peerAberto = true;
-            tentativasFalhasRef.current = 0;
-            console.log(`[VOZ] Ligação estabelecida com sucesso! ID Central: ${id}`);
-            setPeerObj(novoPeer);
-        });
+            novoPeer = new Peer(`anime-rpg-${meuIDTelefone}`, {
+                config: { iceServers: ICE_SERVERS },
+                debug: 2 
+            });
 
-        novoPeer.on('call', (call) => {
-            console.log(`[VOZ] A receber chamada de: ${call.peer}`);
-            // Estranho (não está na sala da mesa): não atende e não devolve o microfone.
-            if (!idsDaSalaRef.current.includes(call.peer)) {
-                console.warn(`[VOZ] Chamada de ${call.peer} recusada: não está na sala.`);
-                try { call.close(); } catch (e) { /* já fechada */ }
-                return;
-            }
-            // Marca já aqui (antes até de atender) pra "FORÇAR LIGAÇÃO"/o auto-dialer não discarem
-            // por cima enquanto essa chamada recebida ainda está sendo negociada: com as duas pontas
-            // ligando ao mesmo tempo, o app cria DUAS conexões WebRTC pro mesmo amigo, e qual delas
-            // "vence" (e carrega o áudio de verdade) vira sorte -- é assim que um lado passa a ouvir
-            // "conectado" só silêncio enquanto o outro lado escuta normalmente.
-            chamadasEmAndamento.current.add(call.peer);
+            novoPeer.on('open', (id) => {
+                if (cancelado) return;
+                peerAberto = true;
+                tentativasFalhasRef.current = 0;
+                console.log(`[VOZ] Ligação estabelecida com sucesso! ID Central: ${id}`);
+                setPeerObj(novoPeer);
+            });
 
-            const attemptAnswer = (tentativas = 0) => {
-                if (meuStreamRef.current) {
-                    console.log(`[VOZ] A atender chamada de ${call.peer}...`);
-                    call.answer(meuStreamRef.current);
-                    registrarChamada(call, call.peer, call.peer.replace(/^anime-rpg-/, ''));
-                } else {
-                    if (tentativas < 10) setTimeout(() => attemptAnswer(tentativas + 1), 500);
-                    else { chamadasEmAndamento.current.delete(call.peer); try { call.close(); } catch (e) { /* já fechada */ } }
+            novoPeer.on('call', (call) => {
+                console.log(`[VOZ] A receber chamada de: ${call.peer}`);
+                // Estranho (não está na sala da mesa): não atende e não devolve o microfone.
+                if (!idsDaSalaRef.current.includes(call.peer)) {
+                    console.warn(`[VOZ] Chamada de ${call.peer} recusada: não está na sala.`);
+                    try { call.close(); } catch (e) { /* já fechada */ }
+                    return;
                 }
-            };
-            attemptAnswer();
-        });
+                // Marca já aqui (antes até de atender) pra "FORÇAR LIGAÇÃO"/o auto-dialer não discarem
+                // por cima enquanto essa chamada recebida ainda está sendo negociada: com as duas pontas
+                // ligando ao mesmo tempo, o app cria DUAS conexões WebRTC pro mesmo amigo, e qual delas
+                // "vence" (e carrega o áudio de verdade) vira sorte -- é assim que um lado passa a ouvir
+                // "conectado" só silêncio enquanto o outro lado escuta normalmente.
+                chamadasEmAndamento.current.add(call.peer);
 
-        novoPeer.on('disconnected', () => { if (!novoPeer.destroyed) novoPeer.reconnect(); });
-        novoPeer.on('error', (err) => {
-            // peer-unavailable = o amigo ainda não abriu o rádio; o auto-dialer tenta de novo sozinho.
-            if (err.type === 'peer-unavailable') return;
-            setVoiceStatus(`Erro de Ligação: ${err.type}`);
-            // Erros fatais (ex.: unavailable-id, quando o servidor ainda guarda o ID da sessão
-            // anterior) deixavam o rádio morto para sempre. Recria a antena após uma pausa.
-            // Só recria se o peer nunca chegou a abrir, ou se o ID está ocupado: depois de aberto,
-            // quedas de sinalização são tratadas por 'disconnected' -> reconnect(), e destruir o peer
-            // cortaria as chamadas de voz que seguem funcionando ponto a ponto.
-            const fatal = err.type === 'unavailable-id'
-                || (!peerAberto && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type));
-            if (fatal) {
-                setPeerObj(null);
-                novoPeer.destroy();
-                // Espera 4s, 8s, 16s... até 60s, para não martelar o servidor de sinalização.
-                const espera = Math.min(60000, 4000 * 2 ** tentativasFalhasRef.current);
-                tentativasFalhasRef.current += 1;
-                retryTimeout = setTimeout(() => setTentativaPeer(t => t + 1), espera);
-            }
+                const attemptAnswer = (tentativas = 0) => {
+                    if (meuStreamRef.current) {
+                        console.log(`[VOZ] A atender chamada de ${call.peer}...`);
+                        call.answer(meuStreamRef.current);
+                        registrarChamada(call, call.peer, call.peer.replace(/^anime-rpg-/, ''));
+                    } else {
+                        if (tentativas < 10) setTimeout(() => attemptAnswer(tentativas + 1), 500);
+                        else { chamadasEmAndamento.current.delete(call.peer); try { call.close(); } catch (e) { /* já fechada */ } }
+                    }
+                };
+                attemptAnswer();
+            });
+
+            novoPeer.on('disconnected', () => { if (!novoPeer.destroyed) novoPeer.reconnect(); });
+            novoPeer.on('error', (err) => {
+                // peer-unavailable = o amigo ainda não abriu o rádio; o auto-dialer tenta de novo sozinho.
+                if (err.type === 'peer-unavailable') return;
+                setVoiceStatus(`Erro de Ligação: ${err.type}`);
+                // Erros fatais (ex.: unavailable-id, quando o servidor ainda guarda o ID da sessão
+                // anterior) deixavam o rádio morto para sempre. Recria a antena após uma pausa.
+                // Só recria se o peer nunca chegou a abrir, ou se o ID está ocupado: depois de aberto,
+                // quedas de sinalização são tratadas por 'disconnected' -> reconnect(), e destruir o peer
+                // cortaria as chamadas de voz que seguem funcionando ponto a ponto.
+                const fatal = err.type === 'unavailable-id'
+                    || (!peerAberto && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type));
+                if (fatal) {
+                    setPeerObj(null);
+                    novoPeer.destroy();
+                    // Espera 4s, 8s, 16s... até 60s, para não martelar o servidor de sinalização.
+                    const espera = Math.min(60000, 4000 * 2 ** tentativasFalhasRef.current);
+                    tentativasFalhasRef.current += 1;
+                    retryTimeout = setTimeout(() => setTentativaPeer(t => t + 1), espera);
+                }
+            });
+        };
+
+        if (peerjsModulo) criarAntena(peerjsModulo);
+        else carregarPeerJs().then(criarAntena).catch((err) => {
+            // Sem conseguir baixar o rádio (sem conexão) ou criar a antena: tenta de novo com a mesma espera crescente dos erros fatais.
+            if (cancelado) return;
+            console.error('[VOZ] Não consegui ligar o rádio:', err);
+            setVoiceStatus('Erro de Ligação: não consegui ligar o rádio');
+            const espera = Math.min(60000, 4000 * 2 ** tentativasFalhasRef.current);
+            tentativasFalhasRef.current += 1;
+            retryTimeout = setTimeout(() => setTentativaPeer(t => t + 1), espera);
         });
 
         return () => {
             cancelado = true;
             clearTimeout(retryTimeout);
-            novoPeer.destroy();
+            if (novoPeer) novoPeer.destroy();
             // A antena antiga morreu: nada de reaproveitar a chamada ou o peer dela com o ID novo.
             setPeerObj(null);
             setConexoes([]);

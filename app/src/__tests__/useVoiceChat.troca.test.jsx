@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
 
 const criados = [];
@@ -26,7 +26,10 @@ vi.mock('../core/iceServers', () => ({
     temTurnConfigurado: () => false
 }));
 
-import { useVoiceChat } from '../hooks/useVoiceChat';
+import { useVoiceChat, carregarPeerJs } from '../hooks/useVoiceChat';
+
+// O peerjs é baixado sob demanda: já carregado, a antena nasce na hora (como numa troca de personagem no app).
+beforeAll(async () => { await carregarPeerJs(); });
 
 beforeEach(() => {
     criados.length = 0;
