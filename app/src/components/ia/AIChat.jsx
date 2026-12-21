@@ -15,6 +15,9 @@ import { TIPOS_RASCUNHO } from '../../core/rascunhoSexta';
 import MudancasDaEdicao, { EdicaoDoPedido } from './MudancasDaEdicao';
 import { verificarPedidoDeEdicao, fichaDoAlvo } from '../../core/pedidoEdicao';
 import { FALLBACK } from './fallbackIA';
+import { mostrarBarra, percentualProgresso, textoProgresso } from '../../core/progressoSexta';
+import SeletorBlocosTexto from '../shared/SeletorBlocosTexto';
+import { MAX_CHARS_ANEXO } from './AIFormContext';
 
 function AcoesMensagemIA({ msg }) {
     const ctx = useAIForm();
@@ -104,6 +107,30 @@ const TIPOS_NA_FICHA = ['poder', 'magia', 'item', 'combo', 'followup'];
 // Tempo da animação de "montando na ficha" antes de gravar (sem animação, grava na hora).
 const MONTAGEM_MS = 1400;
 const semAnimacao = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ⏳ Barra do que a Sexta-Feira está fazendo (core/progressoSexta.js): etapa, ferramenta, consultas, criações e tempo.
+// Aparece quando ela usa ferramentas ou demora alguns segundos; o relógio anda sozinho a cada segundo.
+function BarraProgressoSexta({ progresso }) {
+    const [agora, setAgora] = useState(() => Date.now());
+    useEffect(() => {
+        if (!progresso) return undefined;
+        setAgora(Date.now());
+        const timer = setInterval(() => setAgora(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [progresso]);
+    if (!progresso || !mostrarBarra(progresso, agora)) return null;
+    const pct = percentualProgresso(progresso, agora);
+    const texto = textoProgresso(progresso, agora);
+    return (
+        <div className="sexta-progresso">
+            <div className="sexta-progresso-barra" role="progressbar" aria-label="Progresso da Sexta-Feira" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={texto}>
+                <div className="sexta-progresso-preenchida" style={{ width: `${pct}%` }} />
+            </div>
+            {/* O texto muda a cada segundo (relógio): fora do aria-live da conversa para não ser lido sem parar. */}
+            <div className="sexta-progresso-texto" aria-hidden="true">{texto}</div>
+        </div>
+    );
+}
 
 function CartaoProposta({ proposta, msgIdx }) {
     const ctx = useAIForm();
@@ -483,7 +510,9 @@ function PainelContextoSexta() {
 export function AIChat() {
     const ctx = useAIForm();
     if (!ctx) return FALLBACK;
-    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem, verTela, setVerTela, podeVerTela } = ctx;
+    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem, verTela, setVerTela, podeVerTela, anexoCompleto, escolherPartesDoAnexo, progressoSexta } = ctx;
+    // 📑 O anexo inteiro (antes do corte), quando ainda é o mesmo do chip.
+    const anexoInteiro = anexoCompleto && anexoCompleto.nome === nomeArquivo ? anexoCompleto : null;
     const comTela = !!(podeVerTela && verTela);
     const podeEnviar = !carregando && (mensagem.trim() || arquivoTexto || comTela);
 
@@ -516,6 +545,7 @@ export function AIChat() {
                         <div className="sexta-msg sexta-msg-ai">
                             <div className="sexta-msg-balao sexta-msg-escrevendo">
                                 <div className="sexta-msg-rotulo">SEXTA-FEIRA</div>
+                                <BarraProgressoSexta progresso={progressoSexta} />
                                 {respostaParcial ? <MarkdownSexta texto={respostaParcial} /> : <div className="sexta-msg-texto sexta-pensando">Consultando os dados da mesa<span className="sexta-reticencias" /></div>}
                                 {(propostasParciais || []).length > 0 && (
                                     <div className="sexta-msg-propostas">
@@ -532,9 +562,13 @@ export function AIChat() {
                 <div className="sexta-envio">
                     {nomeArquivo && (
                         <div className="sexta-anexo">
-                            <span>📄 {nomeArquivo}</span>
+                            <span>📄 {nomeArquivo}{anexoInteiro && anexoInteiro.escolha ? ` · ✂️ ${anexoInteiro.escolha.escolhidos} de ${anexoInteiro.escolha.total} seções` : ''}{anexoInteiro && arquivoTexto.length > MAX_CHARS_ANEXO ? ' · ainda cortado no limite' : ''}</span>
                             <button onClick={() => { setArquivoTexto(''); setNomeArquivo(''); }} className="sexta-anexo-remover" title="Remover arquivo" aria-label="Remover arquivo">✕</button>
                         </div>
+                    )}
+                    {nomeArquivo && anexoInteiro && typeof escolherPartesDoAnexo === 'function' && (
+                        <SeletorBlocosTexto texto={anexoInteiro.texto} onAplicar={escolherPartesDoAnexo} rotuloAplicar="✂️ Mandar só as marcadas" desativado={carregando}
+                            aviso={anexoInteiro.texto.length > MAX_CHARS_ANEXO ? `O arquivo inteiro passa de ${MAX_CHARS_ANEXO.toLocaleString('pt-BR')} caracteres: sem escolher, só o começo vai para a Sexta-Feira.` : ''} />
                     )}
                     {comTela && (
                         <div className="sexta-anexo sexta-anexo-tela">

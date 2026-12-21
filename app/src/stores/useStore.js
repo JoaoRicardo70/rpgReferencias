@@ -358,6 +358,10 @@ const useStore = create(
         // montar: aparece no Grimório/Arsenal sendo digitado (core/rascunhoSexta.js). Nada disso é gravado na ficha.
         rascunhoSexta: null,
         setRascunhoSexta: (rascunho) => set((state) => { state.rascunhoSexta = rascunho || null; }),
+        // ✅ Botão do rascunho no Grimório/Arsenal ({ id, acao: 'aprovar' | 'descartar', em, rodando? }): o cartão da conversa
+        // (AIFormContext, montado na gaveta ou na aba Oráculo) executa e limpa. Só um pedido por vez.
+        acaoRascunhoSexta: null,
+        setAcaoRascunhoSexta: (acao) => set((state) => { state.acaoRascunhoSexta = acao || null; }),
         // 🖥️ Página do Grimório pedida pela Sexta-Feira ({ pagina, em }): vale por alguns segundos (core/telaSexta.js).
         grimorioPaginaPedida: null,
         pedirPaginaGrimorio: (pagina) => set((state) => { state.grimorioPaginaPedida = { pagina: Number(pagina) || 1, em: Date.now() }; }),

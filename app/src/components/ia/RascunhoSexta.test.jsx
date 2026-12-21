@@ -73,7 +73,8 @@ describe('RascunhoSexta', () => {
         useStore.setState({ isMestre: true, rascunhoSexta: rasc() });
         const { container } = render(<RascunhoSexta campo="poderes" />);
         act(() => { vi.advanceTimersByTime(6000); });
-        expect(container.textContent).toMatch(/Montar na ficha/);
+        // O Mestre aprova direto no rascunho (✅ Aprovar e montar); o jogador manda para o Mestre.
+        expect(container.textContent).toMatch(/Aprovar e montar/);
     });
     it('mostra versão v2', () => {
         useStore.setState({ rascunhoSexta: rasc({ versao: 2 }) });

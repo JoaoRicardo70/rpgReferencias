@@ -1,5 +1,6 @@
 import React from 'react';
 import { MENSAGEM_SEM_CHAVE, descreverFalhas } from '../../core/transcricaoIA';
+import { SeletorBlocosCampo } from '../shared/SeletorBlocosTexto';
 
 // ✨ Caminho principal do Círculo de Invocação: texto + "Ler com a IA" (progresso, cancelar, erro).
 // Só apresenta; quem lê e guarda o estado é PoderesImportadorIA.
@@ -9,6 +10,7 @@ export default function LerTextoComIA({ texto, onTexto, configurada, lendo, prog
     return (
         <div className="importador-ia">
             <textarea className="importador-ia-texto" value={texto} onChange={e => onTexto(e.target.value)} placeholder="Cole aqui os textos longos..." aria-label="Texto das habilidades" disabled={lendo} />
+            <SeletorBlocosCampo texto={texto} onTexto={onTexto} desativado={lendo} />
             {!configurada && <div className="importador-ia-semchave">{MENSAGEM_SEM_CHAVE}</div>}
             <div className="importador-ia-acoes">
                 <button type="button" className="importador-ia-botao" onClick={onLer} disabled={!configurada || lendo || vazio}>

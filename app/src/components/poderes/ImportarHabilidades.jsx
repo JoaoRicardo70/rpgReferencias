@@ -4,6 +4,7 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
 import { MENSAGEM_SEM_CHAVE, classificarErroLeitura } from '../../core/transcricaoIA';
 import { lerRespostaDaIA } from '../../core/importadorIA';
+import { SeletorBlocosCampo } from '../shared/SeletorBlocosTexto';
 import { montarPromptHabilidades, prepararPreviaHabilidades, vagasDeHabilidade, selosDaPrevia } from '../../core/importadorHabilidades';
 
 const INSTRUCAO = 'Você extrai habilidades de textos de fichas de RPG. Copie fielmente o que está escrito, sem inventar nada. Responda somente com o JSON pedido.';
@@ -65,6 +66,7 @@ export default function ImportarHabilidades({ poder, existentes, onGravar, onFec
             {!previa ? (
                 <>
                     <textarea className="input-neon hab-form-largo" aria-label="Texto das Habilidades" placeholder="Cole o texto do Poder com as habilidades dele" value={texto} onChange={e => setTexto(e.target.value)} />
+                    <SeletorBlocosCampo texto={texto} onTexto={setTexto} desativado={lendo} />
                     <div className="hab-efeitos-linha">
                         <button type="button" className="btn-neon btn-green" disabled={lendo} onClick={lerComIA}>{lendo ? 'Lendo…' : '✨ Ler com a IA'}</button>
                         <button type="button" className="btn-neon" onClick={onFechar}>Fechar</button>

@@ -28,6 +28,7 @@ import FichaTecnica from '../shared/FichaTecnica';
 import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDaTecnica, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
+import { SeletorBlocosCampo } from '../shared/SeletorBlocosTexto';
 
 const FALLBACK = <div style={{ opacity: 0.5, padding: 10 }}>Elementos provider não encontrado...</div>;
 
@@ -85,6 +86,7 @@ export function ElementosImportadorIA() {
                     {fase === 1 ? (
                         <>
                             <textarea value={textoDocs} onChange={e => setTextoDocs(e.target.value)} placeholder="Cole aqui os manuscritos, feitiços e grimórios extensos..." style={{ width: '100%', height: '120px', background: 'transparent', padding: '10px', resize: 'vertical' }} />
+                            <SeletorBlocosCampo texto={textoDocs} onTexto={setTextoDocs} />
                             <button onClick={gerarPrompt} style={{ width: '100%', marginTop: '10px', padding: '8px' }}>1. Copiar Feitiço de Extração (Prompt)</button>
                             <LerDeImagemIA montarPrompt={() => montarPromptTecnicas(TEXTO_DAS_IMAGENS, nomesElementos, elemSelecionado)} onResposta={(texto) => { setJsonResposta(texto); const ok = lerResposta(texto); if (!ok) setFase(2); return ok; }} />
                         </>

@@ -28,6 +28,7 @@ import {
 } from './prestigioDistribuicao.js';
 import {
     TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, avaliarEquilibrio, resumirProposta, ROTULO_TIPO, CAMPO_FICHA_POR_TIPO,
+    comPastaDoElemento, pastaDoElemento,
 } from './sextaFeiraCriacao.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
@@ -311,8 +312,11 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
             ]),
             padrao: estado.fichaPadrao || {},
         } : {};
-        const { objeto, avisos, valido, quantidade } = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })), ...extrasNpc });
+        const normalizado = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })), ...extrasNpc });
+        const { avisos, valido, quantidade } = normalizado;
         if (!valido) return { erro: 'Proposta incompleta.', avisos };
+        // 🗂️ Poder novo vai para a pasta do elemento no Grimório (Fogo, Luz… ou Neutro).
+        const objeto = tipo === 'poder' ? comPastaDoElemento(normalizado.objeto) : normalizado.objeto;
         if (tipo === 'npc' && Object.keys(estado.personagens || {}).some(n => normalizar(n) === normalizar(objeto.nome))) {
             avisos.push(`Já existe um personagem "${objeto.nome}" na mesa: criar vai perguntar se sobrescreve a ficha dele.`);
         }
@@ -413,6 +417,10 @@ async function executarAjusteDeCartao(tipo, a, estado, registrarProposta, contex
     const semEnvio = normalizarProposta(tipo, dadosParaEditar(base, {}).dados, opcoesNorm).objeto;
     const ajuste = montarEdicao(base, objeto, enviados, semEnvio);
     if (ajuste.chaves.length === 0) return { erro: `Nada mudaria no cartão "${base.nome || ''}": mande só os campos que mudam, com os valores novos.` };
+    // 🗂️ O elemento mudou num poder que estava na pasta automática: a pasta acompanha o elemento novo.
+    if (tipo === 'poder' && ajuste.final && !enviados.includes('pasta') && base.pasta === pastaDoElemento(base)) {
+        ajuste.final = { ...ajuste.final, pasta: pastaDoElemento(ajuste.final) };
+    }
     const avisosEquilibrio = avaliarEquilibrio(tipo, ajuste.final, fichaAlvo);
     const registro = await registrarProposta({
         tipo, objeto: ajuste.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: cartao.quantidade || 1, substitui: cartao.id,

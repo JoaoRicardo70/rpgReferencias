@@ -397,6 +397,22 @@ const SUPORTE_SCHEMA = {
     },
 };
 
+// 🗂️ Pasta do Grimório de um poder criado pela Sexta-Feira: a do elemento dele ("Fogo", "Luz"…) ou "Neutro" quando não
+// tem elemento. Uma "/" no nome do elemento não vira subpasta (core/pastas.js).
+export const PASTA_SEM_ELEMENTO = 'Neutro';
+export function pastaDoElemento(objeto) {
+    const bruto = String((objeto && objeto.elemento) || '').replace(/\//g, '-').replace(/\s+/g, ' ').trim();
+    // "fogo", "Água" e "Agua" caem na mesma pasta do elemento conhecido (mesma grafia das Técnicas Elementais).
+    const conhecido = bruto ? ELEMENTOS_CONHECIDOS.find(e => semAcento(e) === semAcento(bruto)) : null;
+    return normalizarPasta(conhecido || bruto || PASTA_SEM_ELEMENTO);
+}
+
+// Poder novo sem pasta escolhida vai para a pasta do elemento (cópia; o original não muda).
+export function comPastaDoElemento(objeto) {
+    if (!objeto || typeof objeto !== 'object' || normalizarPasta(objeto.pasta)) return objeto;
+    return { ...objeto, pasta: pastaDoElemento(objeto) };
+}
+
 export function normalizarPoder(dados, opcoesCriacao = {}) {
     const d = dados || {};
     const contadoresFicha = Array.isArray(opcoesCriacao && opcoesCriacao.contadores) ? opcoesCriacao.contadores : [];

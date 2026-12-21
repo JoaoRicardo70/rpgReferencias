@@ -15,6 +15,9 @@ export const PAUSA_ENTRE_LINHAS = 120;  // ms
 export const DURACAO_MAX_ESCRITA = 4500; // textos longos digitam mais rápido para caber nisto
 // Abrir a categoria/capítulo do rascunho só logo depois de ele aparecer (voltar à página dias depois não muda nada).
 export const JANELA_NAVEGACAO_RASCUNHO = 10000;
+// ✅ Um clique em Aprovar/Descartar no rascunho vale por este tempo: sem conversa aberta para executar, é esquecido
+// (nunca grava muito depois do clique) e os botões voltam.
+export const VALIDADE_ACAO_RASCUNHO_MS = 12000;
 const LIMITE_LINHAS = 14;
 const LIMITE_TEXTO = 220;
 

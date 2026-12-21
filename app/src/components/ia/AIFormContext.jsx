@@ -14,6 +14,7 @@ import usePedidosCriacao from '../../hooks/usePedidosCriacao';
 import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
+import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
@@ -23,7 +24,7 @@ import { capturarTela } from '../../services/capturaTela';
 import { lerChamada } from '../../services/chamadaSexta';
 import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '../../core/confiancaSexta';
 import { montarFichaNpc } from '../../core/npcSexta';
-import { criarRascunho } from '../../core/rascunhoSexta';
+import { criarRascunho, VALIDADE_ACAO_RASCUNHO_MS } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
 import {
@@ -54,6 +55,14 @@ export function useAIForm() {
 function racaParaIA(cenario, ficha, isMestre) {
     const v = racaPrincipalVisivel(cenario, ficha, isMestre ? VIEWER_MESTRE : VIEWER_DONO_JOGADOR);
     return v.oculta ? (v.texto || 'N/A') : ((ficha && ficha.bio && ficha.bio.raca) || 'N/A');
+}
+
+// 📄 Tamanho máximo do anexo que vai para o Gemini (o resto é cortado). Um anexo maior pode ter as partes escolhidas
+// (📑 seletor de blocos, core/blocosTexto.js) antes de ir.
+export const MAX_CHARS_ANEXO = 15000;
+export function cortarAnexo(texto) {
+    const t = String(texto || '');
+    return t.length > MAX_CHARS_ANEXO ? `${t.substring(0, MAX_CHARS_ANEXO)}\n...[TEXTO TRUNCADO]` : t;
 }
 
 // Marca da mensagem que levou a foto da tela (o ↻ Tentar de novo tira uma foto nova).
@@ -103,6 +112,10 @@ export function AIFormProvider({ children, local = 'aba' }) {
     const [propostasParciais, setPropostasParciais] = useState([]);
     const [arquivoTexto, setArquivoTexto] = useState('');
     const [nomeArquivo, setNomeArquivo] = useState('');
+    // 📑 O anexo inteiro (antes do corte), para escolher só algumas partes: { nome, texto, escolha?: { escolhidos, total } }.
+    const [anexoCompleto, setAnexoCompleto] = useState(null);
+    // ⏳ O que a Sexta-Feira está fazendo agora (barra de progresso no chat, core/progressoSexta.js); null = parada.
+    const [progressoSexta, setProgressoSexta] = useState(null);
     // 👁️ A próxima mensagem leva uma foto da tela (só na gaveta: na aba da Sexta-Feira a tela é o próprio chat).
     const [verTela, setVerTela] = useState(false);
     const podeVerTela = local === 'gaveta';
@@ -625,7 +638,9 @@ export function AIFormProvider({ children, local = 'aba' }) {
         for (let i = 1; i <= pdf.numPages; i++) {
             const page = await pdf.getPage(i);
             const content = await page.getTextContent();
-            textoCompleto += content.items.map(item => item.str).join(' ') + '\n';
+            // Mantém as quebras de linha do PDF (hasEOL): os títulos das seções continuam em linhas próprias (📑 seletor de blocos).
+            const pagina = content.items.map(item => `${item.str}${item.hasEOL ? '\n' : ' '}`).join('');
+            textoCompleto += pagina.replace(/[ \t]+\n/g, '\n').replace(/[ \t\n]+$/, '') + '\n';
         }
         return textoCompleto;
     }, []);
@@ -639,12 +654,17 @@ export function AIFormProvider({ children, local = 'aba' }) {
             else if (file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md')) texto = await file.text();
             else { dialogos.avisar('Formato não suportado. Use PDF, TXT ou MD.', 'erro'); return; }
             
-            const MAX_CHARS = 15000;
-            if (texto.length > MAX_CHARS) texto = texto.substring(0, MAX_CHARS) + '\n...[TEXTO TRUNCADO]';
-            setArquivoTexto(texto); setNomeArquivo(file.name);
+            setAnexoCompleto({ nome: file.name, texto });
+            setArquivoTexto(cortarAnexo(texto)); setNomeArquivo(file.name);
         } catch (err) { dialogos.avisar('Erro ao ler o arquivo.', 'erro'); } 
         finally { e.target.value = ''; }
     }, [extrairTextoPDF, dialogos]);
+
+    // 📑 Só as partes marcadas do anexo vão para a Sexta-Feira (ainda cortadas em MAX_CHARS_ANEXO).
+    const escolherPartesDoAnexo = useCallback((textoEscolhido, escolha) => {
+        setArquivoTexto(cortarAnexo(textoEscolhido));
+        setAnexoCompleto(a => (a ? { ...a, escolha: escolha || null } : a));
+    }, []);
 
     const montarContextoFicha = useCallback(() => {
         if (!minhaFicha) return { nome: meuNome };
@@ -763,6 +783,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
     // usuário já deve estar no histórico; `historicoBase` é a conversa ANTES dela.
     const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false, comTela = false }) => {
         setCarregando(true);
+        setProgressoSexta(progressoInicial('conversa'));
         let falaGradual = null;
         const rascunhosDoTurno = new Set();
         try {
@@ -935,6 +956,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     },
                 },
                 aoReceberTexto: (parcial) => { setRespostaParcial(parcial); falaGradual?.acrescentar(parcial); },
+                aoProgresso: (evento) => setProgressoSexta(p => avancarProgresso(p, evento)),
             });
             setHistorico(prev => [
                 // O cartão antigo de um ajuste sai de cena (fica no histórico como "substituído pela v2").
@@ -960,6 +982,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } finally {
             setRespostaParcial(null);
             setPropostasParciais([]);
+            setProgressoSexta(null);
             setCarregando(false);
         }
     }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela]);
@@ -1008,6 +1031,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const rotulo = PERIODOS_RESUMO[periodo] || PERIODOS_RESUMO.hoje;
         setHistorico(prev => [...prev, { role: 'user', tipo: 'pedidoResumo', periodo, texto: `📝 Resumir a sessão ${rotulo}` }]);
         setCarregando(true);
+        setProgressoSexta(progressoInicial('resumo'));
         try {
             let desde = periodo === '6h' ? Date.now() - 6 * 3600000 : inicioDoDia();
             if (periodo === 'ultimo') desde = (await lerUltimoResumoEm(mesaId)) || inicioDoDia();
@@ -1035,6 +1059,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             console.error('[Sexta-Feira] resumo de sessão', err);
             setHistorico(prev => [...prev, { role: 'erro', texto: err?.message || 'Não foi possível resumir a sessão.' }]);
         } finally {
+            setProgressoSexta(null);
             setCarregando(false);
         }
     }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria]);
@@ -1164,15 +1189,20 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             .filter(x => x.msgIdx >= 0);
         if (!prontos.length) return;
         prontos.forEach(x => autoAplicarRef.current.delete(x.id));
+        // 🗑️ Um Descartar pedido pelo rascunho (store.acaoRascunhoSexta) vale mais que o Protocolo total.
+        const descartePendente = (id) => { const a = useStore.getState().acaoRascunhoSexta; return !!(a && a.id === id && a.acao === 'descartar'); };
         (async () => {
-            for (const { id, msgIdx } of prontos) await aplicarProposta(msgIdx, id);
+            for (const { id, msgIdx } of prontos) { if (!descartePendente(id)) await aplicarProposta(msgIdx, id); }
         })();
     }, [historico, aplicarProposta]);
 
+    // Pedidos sendo enviados agora: o botão do cartão e o do rascunho não mandam o mesmo pedido duas vezes.
+    const enviandoRef = useRef(new Set());
     const enviarPropostaParaAprovacao = useCallback(async (msgIdx, propostaId) => {
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
-        if (!proposta || proposta.estado !== 'nova' || !mesaId) return false;
+        if (!proposta || proposta.estado !== 'nova' || !mesaId || enviandoRef.current.has(propostaId)) return false;
         if (!TIPOS_PEDIDO_JOGADOR.includes(proposta.tipo)) return false;
+        enviandoRef.current.add(propostaId);
         try {
             await enviarPendente(mesaId, { tipo: proposta.tipo, alvo: proposta.alvo, objeto: proposta.objeto, avisos: proposta.avisos, solicitante: meuNome, edicao: proposta.edicao || null });
             atualizarProposta(msgIdx, propostaId, { estado: 'enviada' });
@@ -1181,6 +1211,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } catch (err) {
             dialogos.avisar(`Não foi possível enviar: ${err?.message || 'erro desconhecido'}.`, 'erro');
             return false;
+        } finally {
+            enviandoRef.current.delete(propostaId);
         }
     }, [mesaId, meuNome, atualizarProposta, dialogos]);
 
@@ -1245,8 +1277,51 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     }, [atualizarProposta]);
 
     const descartarProposta = useCallback((msgIdx, propostaId) => {
+        // Já está sendo montado/enviado: descartar agora deixaria o cartão "descartado" com o item na ficha.
+        if (aplicandoRef.current.has(propostaId) || enviandoRef.current.has(propostaId)) {
+            dialogos.avisar('Este cartão já está sendo montado ou enviado. Se não quiser, use ↩️ Desfazer quando terminar.', 'erro');
+            return false;
+        }
         atualizarProposta(msgIdx, propostaId, { estado: 'descartada' });
-    }, [atualizarProposta]);
+        return true;
+    }, [atualizarProposta, dialogos]);
+
+    // ✅ Botões do rascunho no Grimório/Arsenal (RascunhoSexta → store.acaoRascunhoSexta): o mesmo que os botões do cartão.
+    // Se o cartão ainda não chegou ao histórico (resposta terminando), espera; se sumiu da conversa, o pedido é esquecido.
+    const acaoRascunho = useStore(s => s.acaoRascunhoSexta);
+    useEffect(() => {
+        if (!acaoRascunho || acaoRascunho.rodando || aguardandoLocalRef.current) return;
+        const loja = useStore.getState();
+        // Pedido velho que nenhuma conversa pegou (ficou parado sem conversa aberta): é esquecido, nunca grava muito depois
+        // do clique. O que ESTA conversa marcou como aguardando a resposta terminar não vence.
+        if (!acaoRascunho.aguardando && Date.now() - (Number(acaoRascunho.em) || 0) > VALIDADE_ACAO_RASCUNHO_MS) { loja.setAcaoRascunhoSexta?.(null); return; }
+        const msgIdx = historico.findIndex(m => Array.isArray(m?.propostas) && m.propostas.some(p => p && p.id === acaoRascunho.id));
+        if (msgIdx < 0) {
+            if (!carregando) loja.setAcaoRascunhoSexta?.(null);
+            // A resposta ainda está chegando: o pedido espera por ela (sem prazo), preso a esta conversa.
+            else if (!acaoRascunho.aguardando) loja.setAcaoRascunhoSexta?.({ ...acaoRascunho, aguardando: true });
+            return;
+        }
+        const proposta = historico[msgIdx].propostas.find(p => p.id === acaoRascunho.id);
+        if ((proposta.estado || 'nova') !== 'nova') { loja.setAcaoRascunhoSexta?.(null); return; }
+        loja.setAcaoRascunhoSexta?.({ ...acaoRascunho, rodando: true });
+        (async () => {
+            try {
+                if (acaoRascunho.acao === 'descartar') descartarProposta(msgIdx, proposta.id);
+                else if (podeAplicarDireto(proposta, { meuNome, isMestre, nickLogin: nickDaConta() })) await aplicarProposta(msgIdx, proposta.id);
+                else if (TIPOS_PEDIDO_JOGADOR.includes(proposta.tipo)) await enviarPropostaParaAprovacao(msgIdx, proposta.id);
+                else dialogos.avisar('Só o Mestre pode aplicar isto.', 'erro');
+            } finally {
+                const atual = useStore.getState().acaoRascunhoSexta;
+                if (atual && atual.id === acaoRascunho.id && atual.em === acaoRascunho.em) useStore.getState().setAcaoRascunhoSexta?.(null);
+            }
+        })();
+    }, [acaoRascunho, historico, carregando, meuNome, isMestre, descartarProposta, aplicarProposta, enviarPropostaParaAprovacao, dialogos]);
+    // Esta conversa saiu de cena com um pedido esperando por ela: o pedido vai junto (nunca roda muito depois).
+    useEffect(() => () => {
+        const a = useStore.getState().acaoRascunhoSexta;
+        if (a && a.aguardando && !a.rodando) useStore.getState().setAcaoRascunhoSexta?.(null);
+    }, []);
 
     // 🔔 O aviso "o Mestre aprovou/recusou seu pedido" vive em components/combate/EfeitosDeFundo.jsx (aparece em qualquer aba).
 
@@ -1274,6 +1349,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         atualizarTexto, salvarNoRegistro, 
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, verTela, setVerTela, podeVerTela,
+        anexoCompleto, escolherPartesDoAnexo, progressoSexta,
         fileInputRef, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
@@ -1291,6 +1367,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         atualizarTexto, salvarNoRegistro,
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, verTela, podeVerTela, handleArquivoSelecionado, limparChat,
+        anexoCompleto, escolherPartesDoAnexo, progressoSexta,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,

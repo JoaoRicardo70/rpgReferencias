@@ -181,7 +181,9 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco) {
 // escrita (a cada rodada de ferramentas o texto parcial recomeça).
 // configuracaoGeracao: generationConfig da API (ex.: { responseMimeType: 'application/json' } pede a saída em JSON).
 // sinal: AbortSignal para cancelar (só nas chamadas sem streaming).
-export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS }) {
+// aoProgresso(evento): { tipo: 'rodada', rodada, max } a cada ida ao Gemini e { tipo: 'ferramenta', nome } antes de cada
+// ferramenta (barra de progresso, core/progressoSexta.js). Um erro dentro dele nunca derruba a resposta.
+export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null }) {
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada: o Mestre precisa cadastrar a chave do Gemini.');
     const nomeModelo = String(modelo || MODELO_GEMINI_PADRAO).trim() || MODELO_GEMINI_PADRAO;
     const url = `${URL_BASE_GEMINI}/${encodeURIComponent(nomeModelo)}:generateContent`;
@@ -192,8 +194,10 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
     const turnosComImagem = [];
     let modoImagem = 'dentro';
     let tentativasInstavel = 0;
+    const avisarProgresso = (evento) => { if (typeof aoProgresso === 'function') { try { aoProgresso(evento); } catch (e) { /* só a barra */ } } };
 
     for (let rodada = 0; rodada <= MAX_RODADAS_FERRAMENTAS; rodada++) {
+        avisarProgresso({ tipo: 'rodada', rodada, max: MAX_RODADAS_FERRAMENTAS });
         const corpo = { systemInstruction: { parts: [{ text: systemInstruction || '' }] }, contents: conversa };
         if (configuracaoGeracao && typeof configuracaoGeracao === 'object') corpo.generationConfig = configuracaoGeracao;
         // Na última rodada não oferece mais ferramentas: força a resposta em texto.
@@ -263,6 +267,7 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
         const respostas = [];
         for (const parte of chamadas) {
             const { name, args, id } = parte.functionCall;
+            avisarProgresso({ tipo: 'ferramenta', nome: name });
             let resultado;
             try { resultado = await ferramentas.executar(name, args || {}); } catch (err) { resultado = { erro: err?.message || 'Falha na ferramenta.' }; }
             const { resto, imagens } = separarImagens(resultado);
