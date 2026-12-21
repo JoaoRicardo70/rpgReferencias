@@ -113,13 +113,16 @@ describe('chamarGemini - streaming', () => {
         [500, 'x', /instável/],
         [404, 'x', /não existe mais/],
     ])('error no stream com code %i e traduzido', async (code, message, re) => {
-        const resp = respostaStream(paraChunks(evento({ error: { code, message } }), 64));
-        await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(resp) })).rejects.toThrow(re);
-        expect(resp._leitor.cancel).toHaveBeenCalled();
+        // 5xx (instável) é pedido de novo MAX_TENTATIVAS_INSTAVEL vezes antes de virar erro; os outros, não.
+        const f = vi.fn(() => respostaStream(paraChunks(evento({ error: { code, message } }), 64)));
+        await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f, esperaInstavelMs: 0 })).rejects.toThrow(re);
+        expect(f).toHaveBeenCalledTimes(code >= 500 ? 3 : 1);
+        expect(f.mock.results[0].value._leitor.cancel).toHaveBeenCalled();
     });
     it('error sem code numerico cai em 500 (instavel)', async () => {
-        const resp = respostaStream(paraChunks(evento({ error: { message: 'x' } }), 64));
-        await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(resp) })).rejects.toThrow(/instável/);
+        const f = vi.fn(() => respostaStream(paraChunks(evento({ error: { message: 'x' } }), 64)));
+        await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f, esperaInstavelMs: 0 })).rejects.toThrow(/instável/);
+        expect(f).toHaveBeenCalledTimes(3);
     });
     it('cancel que lanca sincronamente ou rejeita nao mascara o erro original', async () => {
         const sse = evento({ error: { code: 429, message: 'q' } });

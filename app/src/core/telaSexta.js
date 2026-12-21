@@ -101,6 +101,17 @@ export function resolverDestinoTela(args, estado = {}) {
         if (!p) return { erro: 'Páginas da Ficha: identidade, analise, dominios, classificacao, arsenal, pactos, ajustes ou combate (1 a 8).' };
         return { ...destino, paginaFicha: p, rotulo: `Ficha › ${NOMES_PAGINAS_FICHA[p - 1]}` };
     }
+    // Página do Grimório ou da Ficha pedida com outra aba (ex.: "mestre" + "elementos"): avisa em vez de abrir a aba errada
+    // dizendo que deu certo. A própria aba com o mesmo nome (destino "combate", página "combate") continua valendo.
+    const nomePagina = normalizar(a.pagina).replace(/^pagina\s*/, '').replace(/[^a-z0-9]/g, '');
+    if (nomePagina.length >= 3 && !/^\d+$/.test(nomePagina) && !destino.paginaFicha && !nomePagina.startsWith(id) && !id.startsWith(nomePagina)) {
+        // Só o nome exato de uma página (nada de "est" virar Estados): é um aviso, não pode barrar pedido que funcionava.
+        const doGrimorio = Object.prototype.hasOwnProperty.call(PAGINAS_GRIMORIO, nomePagina);
+        const daFicha = Object.prototype.hasOwnProperty.call(PAGINAS_FICHA, nomePagina);
+        if (doGrimorio || daFicha) {
+            return { erro: `A página "${a.pagina}" não fica em ${destino.rotulo}: é ${doGrimorio ? 'do Grimório (destino "grimorio")' : 'da Ficha (destino "ficha")'}. Chame de novo com esse destino.` };
+        }
+    }
     return destino;
 }
 

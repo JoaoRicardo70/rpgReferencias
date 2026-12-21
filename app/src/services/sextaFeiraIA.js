@@ -46,6 +46,10 @@ export function partesDasRespostas(respostas, modo = 'dentro') {
 const URL_BASE_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TEMPO_LIMITE_MS = 60000;
 export const MAX_RODADAS_FERRAMENTAS = 5;
+// 🔁 Falha passageira do Gemini (5xx, "instável"): a mesma rodada é pedida de novo algumas vezes antes de virar erro na conversa.
+// Só a rodada que falhou é refeita (as ferramentas que já rodaram, como abrir_na_tela, não rodam de novo).
+export const MAX_TENTATIVAS_INSTAVEL = 2;
+export const ESPERA_INSTAVEL_MS = 800;
 
 // Mensagem amigável pra cada falha conhecida da API.
 export function traduzirErroGemini(status, mensagemApi = '') {
@@ -177,7 +181,7 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco) {
 // escrita (a cada rodada de ferramentas o texto parcial recomeça).
 // configuracaoGeracao: generationConfig da API (ex.: { responseMimeType: 'application/json' } pede a saída em JSON).
 // sinal: AbortSignal para cancelar (só nas chamadas sem streaming).
-export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch }) {
+export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS }) {
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada: o Mestre precisa cadastrar a chave do Gemini.');
     const nomeModelo = String(modelo || MODELO_GEMINI_PADRAO).trim() || MODELO_GEMINI_PADRAO;
     const url = `${URL_BASE_GEMINI}/${encodeURIComponent(nomeModelo)}:generateContent`;
@@ -187,6 +191,7 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
     // 👁️ Turnos de respostas com fotos (para remontar se o modelo recusar o jeito de mandar).
     const turnosComImagem = [];
     let modoImagem = 'dentro';
+    let tentativasInstavel = 0;
 
     for (let rodada = 0; rodada <= MAX_RODADAS_FERRAMENTAS; rodada++) {
         const corpo = { systemInstruction: { parts: [{ text: systemInstruction || '' }] }, contents: conversa };
@@ -200,6 +205,8 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
             body: JSON.stringify(corpo),
         };
         let dados;
+        // Algum texto desta rodada já apareceu na tela (aí não dá para refazer a rodada sem repetir o que foi mostrado/falado).
+        let textoMostrado = false;
         try {
             if (typeof aoReceberTexto === 'function') {
                 const partesJuntas = [];
@@ -214,7 +221,7 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
                     (cand?.content?.parts || []).forEach((p) => {
                         if (!p) return;
                         partesJuntas.push(p);
-                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; aoReceberTexto(textoRodada); }
+                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; if (p.text) textoMostrado = true; aoReceberTexto(textoRodada); }
                     });
                 });
                 dados = { candidates: [{ content: { role: 'model', parts: partesJuntas }, ...(finishReason ? { finishReason } : {}) }], ...(promptFeedback ? { promptFeedback } : {}) };
@@ -229,8 +236,17 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
                 rodada--;
                 continue;
             }
+            // Gemini instável (5xx): espera um pouco e pede a mesma rodada de novo.
+            if (err?.status >= 500 && !textoMostrado && tentativasInstavel < MAX_TENTATIVAS_INSTAVEL && !sinal?.aborted) {
+                tentativasInstavel++;
+                if (esperaInstavelMs > 0) await new Promise(r => setTimeout(r, esperaInstavelMs * tentativasInstavel));
+                if (sinal?.aborted) throw erroCancelado();
+                rodada--;
+                continue;
+            }
             throw err;
         }
+        tentativasInstavel = 0;
 
         const partes = dados?.candidates?.[0]?.content?.parts || [];
         // Na última rodada (sem ferramentas oferecidas) qualquer functionCall é ignorado e vale o texto.

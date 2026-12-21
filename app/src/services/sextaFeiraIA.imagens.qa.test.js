@@ -116,10 +116,14 @@ describe('chamarGemini com fotos da ferramenta', () => {
         await expect(chamarGemini({ ...base, ferramentas: { declaracoes: decl, executar }, fetchImpl: f })).rejects.toMatchObject({ status: 400 });
         expect(f).toHaveBeenCalledTimes(1);
     });
-    it('outros erros (500) carregam o status e não refazem', async () => {
+    it('outros erros (500) carregam o status e não refazem sem as fotos (só a mesma rodada, como instável)', async () => {
         const f = vi.fn().mockResolvedValueOnce(pedido(chamada)).mockResolvedValue(resp(500, {}));
-        await expect(chamarGemini({ ...base, ferramentas: { declaracoes: decl, executar }, fetchImpl: f })).rejects.toMatchObject({ status: 500 });
-        expect(f).toHaveBeenCalledTimes(2);
+        let vezes = 0;
+        const executarUmaVez = async (...args) => { vezes++; return executar(...args); };
+        await expect(chamarGemini({ ...base, ferramentas: { declaracoes: decl, executar: executarUmaVez }, fetchImpl: f, esperaInstavelMs: 0 })).rejects.toMatchObject({ status: 500 });
+        // 1 pedido + a rodada que falhou (1 + 2 novas tentativas); as fotos continuam dentro da resposta.
+        expect(f).toHaveBeenCalledTimes(4);
+        expect(vezes).toBe(1);
     });
     it('ferramenta sem fotos continua igual (sem parts)', async () => {
         const f = vi.fn().mockResolvedValueOnce(pedido(chamada)).mockResolvedValueOnce(texto('ok'));
