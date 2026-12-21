@@ -15,6 +15,7 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
 import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
+import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
@@ -924,12 +925,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // Pergunta feita pelo 🎤 é respondida em voz alta mesmo com a leitura automática desligada; a fala começa
             // na primeira frase pronta, sem esperar a resposta inteira (como numa call).
             falaGradual = (preferencias.voz || falarResposta) ? comecarFalaGradual() : null;
-            const resposta = await chamarGemini({
-                chave: sextaFeiraConfig.chaveGemini,
-                modelo: sextaFeiraConfig.modelo || MODELO_GEMINI_PADRAO,
-                systemInstruction,
-                contents,
-                ferramentas: preferencias.mesa ? {
+            const ferramentasBase = preferencias.mesa ? {
                     declaracoes,
                     // Pedido de uma ferramenta de fonte desligada é recusado.
                     executar: (nome, args) => (nome === NOME_OLHAR_TELA ? olharTela() : NOMES_TELA.includes(nome) ? executarTela(nome, args, true) : NOMES_ACOES.includes(nome)
@@ -954,10 +950,50 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                         const { equilibrio, ...enxuto } = r;
                         return enxuto;
                     },
+                };
+            // 🛠️ Erros das propor_* deste turno (core/cartaoPrometido.js): viram aviso se nenhum cartão sair.
+            const errosCriacao = [];
+            const ferramentasTurno = {
+                declaracoes: ferramentasBase.declaracoes,
+                executar: async (nome, args) => {
+                    const r = await ferramentasBase.executar(nome, args);
+                    if (String(nome).startsWith('propor_') && r && r.erro) errosCriacao.push(textoDoErro(r));
+                    return r;
                 },
-                aoReceberTexto: (parcial) => { setRespostaParcial(parcial); falaGradual?.acrescentar(parcial); },
+            };
+            // `antes`: texto já mostrado (a nova tentativa continua embaixo dele); a fala só acompanha a primeira.
+            const pedir = (conversa, { comFala = false, antes = '', ferramentas = ferramentasTurno } = {}) => chamarGemini({
+                chave: sextaFeiraConfig.chaveGemini,
+                modelo: sextaFeiraConfig.modelo || MODELO_GEMINI_PADRAO,
+                systemInstruction,
+                contents: conversa,
+                ferramentas,
+                aoReceberTexto: (parcial) => { setRespostaParcial(antes ? `${antes}\n\n${parcial}` : parcial); if (comFala) falaGradual?.acrescentar(parcial); },
                 aoProgresso: (evento) => setProgressoSexta(p => avancarProgresso(p, evento)),
             });
+            let resposta = await pedir(contents, { comFala: true });
+            // 🛠️ Ela disse que preparou um cartão mas nenhum saiu (ou a propor_* falhou): pede uma vez que crie de verdade.
+            const temCriacao = ferramentasTurno.declaracoes.some(d => String(d.name).startsWith('propor_'));
+            if (precisaInsistir({ propostas: propostasDoTurno.length, resposta, temCriacao, errosCriacao })) {
+                const primeira = resposta;
+                // Só criação e leitura: o que já mexeu na mesa (Mapa, tela, memória, clima) não roda de novo.
+                const soCriacao = {
+                    declaracoes: ferramentasTurno.declaracoes.filter(d => podeNaInsistencia(d.name)),
+                    executar: (nome, args) => (podeNaInsistencia(nome) ? ferramentasTurno.executar(nome, args) : { erro: 'Agora só a criação do cartão.' }),
+                };
+                let insistencia = '';
+                try {
+                    insistencia = await pedir([...contents, { role: 'model', parts: [{ text: primeira }] }, { role: 'user', parts: [{ text: mensagemInsistir(errosCriacao) }] }], { antes: primeira, ferramentas: soCriacao });
+                } catch (e) { /* a primeira resposta continua valendo, com o aviso abaixo */ }
+                resposta = insistencia ? `${primeira}\n\n${insistencia}` : primeira;
+                // Ainda sem cartão e ela não explicou o porquê com uma pergunta: aviso honesto.
+                if (!propostasDoTurno.length && (!insistencia || prometeuCartao(insistencia) || !terminaEmPergunta(insistencia))) {
+                    resposta = `${resposta}\n\n${avisoSemCartao(errosCriacao)}`;
+                }
+            } else if (!propostasDoTurno.length && temCriacao && prometeuCartao(resposta)) {
+                // Uma propor_* recusou de propósito (permissão, já enviado…) e ela ainda falou como se o cartão existisse.
+                resposta = `${resposta}\n\n${avisoSemCartao(errosCriacao)}`;
+            }
             setHistorico(prev => [
                 // O cartão antigo de um ajuste sai de cena (fica no histórico como "substituído pela v2").
                 ...(substituidas.size ? prev.map(m => (!Array.isArray(m.propostas) || !m.propostas.some(x => substituidas.has(x.id)) ? m : {
