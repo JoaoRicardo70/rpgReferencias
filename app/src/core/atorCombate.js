@@ -9,7 +9,8 @@ import { getPosicaoEntidade } from './alcance.js';
 
 // Valor serializado usado nos selects: 'n:<nome>' (ficha NPC).
 export function valorDoAtor(ator) {
-    if (!ator) return '';
+    // Ator sem nome não vira "n:undefined" (que voltaria como um ator chamado "undefined").
+    if (!ator || !ator.nome) return '';
     return `n:${ator.nome}`;
 }
 

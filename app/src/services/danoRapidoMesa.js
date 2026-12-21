@@ -36,7 +36,7 @@ export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, al
     // ⚖️ Golpe anulado pela Disputa de Poder: só registra no feed — não mexe na Vida, não gera
     // Fadiga nem troca o "último elemento recebido" do alvo.
     if (disputa && disputa.ativa && valorBruto <= 0) {
-        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `⚔️ O golpe de ${atacante.nome} em ${alvo.nome} não surtiu efeito!`, textoMestre: `${descreverDisputa(disputa)} (digitado: ${valorDigitado})` });
+        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `⚔️ O golpe${atacante && atacante.nome ? ` de ${atacante.nome}` : ''} em ${alvo.nome} não surtiu efeito!`, textoMestre: `${descreverDisputa(disputa)} (digitado: ${valorDigitado})` });
         return;
     }
 
