@@ -893,7 +893,7 @@ function PaginaUtilitaria() {
                 <button onClick={addCopia} style={{ background: 'transparent', border: '1px solid currentColor', color: 'inherit', padding: '10px 20px', fontSize: '1.1em', fontWeight: 'bold', cursor: 'pointer' }}>+ ARMAZENAR</button>
             </div>
             {copias.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '10px' }}>
                     {copias.map(c => (
                         <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.05)', padding: '10px', borderRadius: '5px', borderLeft: '3px solid currentColor' }}>
                             <div><div style={{ fontWeight: 'bold' }}>{c.nome}</div><div style={{ fontSize: '0.85em', opacity: 0.8, marginTop: '2px' }}>{c.efeito}</div></div>

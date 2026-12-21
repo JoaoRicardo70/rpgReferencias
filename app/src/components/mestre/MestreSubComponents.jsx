@@ -435,7 +435,7 @@ export function MestreVisorJogadores() {
             />
 
             {abaVisor === 'jogadores' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '15px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: '15px' }}>
                     {herois.map(renderCard)}
                     {herois.length === 0 && <div style={{ color: '#aaa', fontStyle: 'italic' }}>{buscaNormalizada ? 'Nenhum jogador corresponde à busca.' : 'Nenhum jogador encontrado.'}</div>}
                 </div>
@@ -461,7 +461,7 @@ export function MestreVisorJogadores() {
                             </button>
 
                             {pastasAbertas[familia] && (
-                                <div style={{ padding: '15px', background: 'rgba(0,0,0,0.3)', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '15px' }}>
+                                <div style={{ padding: '15px', background: 'rgba(0,0,0,0.3)', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: '15px' }}>
                                     {lista.map(renderCard)}
                                 </div>
                             )}

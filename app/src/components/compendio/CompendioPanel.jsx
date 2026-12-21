@@ -32,7 +32,7 @@ export default function CompendioPanel({ className, children }) {
                 {hasChildren ? children : (
                     <>
                         <CompendioSidebar />
-                        <div style={{ flex: '1', background: 'rgba(20, 20, 30, 0.8)', padding: '30px', borderRadius: '8px', border: '1px solid #444', height: '70vh', overflowY: 'auto' }}>
+                        <div className="compendio-conteudo" style={{ flex: '1', background: 'rgba(20, 20, 30, 0.8)', padding: '30px', borderRadius: '8px', border: '1px solid #444', height: '70vh', overflowY: 'auto' }}>
                             <CompendioAreaCentral />
                         </div>
                     </>

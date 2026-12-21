@@ -573,7 +573,7 @@ function PaginaPassivas() {
                     ? `Este é o estado ATIVO no momento — as tags abaixo contam pro Poder do Scouter.`
                     : `Este estado não está ativo agora — as tags abaixo ficam guardadas, mas só passam a contar quando "${estadoInfo.label}" for selecionado no Altar da Relíquia (Capítulo 1).`}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '30px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(350px, 100%), 1fr))', gap: '30px' }}>
                 <div style={{ border: '1px dashed currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.02)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px' }}>
                         <h2 style={{ margin: 0, fontSize: '1.4em', color: '#00ffcc' }}>✨ Passivas ({estadoInfo.label})</h2>
@@ -826,7 +826,7 @@ function PaginaSuprimentos() {
                     <button onClick={() => handleArrayItem('notas', 'add')} style={{ padding: '8px 15px', background: 'transparent', border: '1px solid currentColor', color: 'inherit', fontWeight: 'bold', cursor: 'pointer' }}>+ Nova Folha</button>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '20px' }}>
                     {notasArray.map((nota, i) => (
                         <div key={nota.id} style={{ position: 'relative', background: 'rgba(0,0,0,0.05)', padding: '15px', borderRadius: '6px', borderTop: '3px solid currentColor', boxShadow: '2px 2px 10px rgba(0,0,0,0.1)' }}>
                             <button onClick={() => { if(window.confirm('Queimar folha?')) handleArrayItem('notas', 'remove', i); }} style={{ position: 'absolute', top: '5px', right: '5px', background: 'transparent', border: 'none', color: '#ff003c', cursor: 'pointer', fontWeight: 'bold' }}>✖</button>

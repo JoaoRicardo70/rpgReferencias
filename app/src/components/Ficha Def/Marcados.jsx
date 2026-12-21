@@ -350,7 +350,7 @@ const CampoNumeroConfirmavel = ({ valor, onConfirmar, styleExtra = {} }) => {
     );
 };
 
-const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "text", isNumber = false, onFocusChange, displayOverride, soAoSair = false }) => {
+const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "text", isNumber = false, onFocusChange, displayOverride, soAoSair = false, className }) => {
     const [focused, setFocused] = useState(false);
     // soAoSair: o que se digita fica num rascunho e só é aplicado ao sair do campo (ou Enter). Campo vazio não muda nada.
     const [rascunho, setRascunho] = useState(null);
@@ -387,6 +387,7 @@ const CampoMagico = ({ valor, onChange, placeholder, styleExtra = {}, type = "te
             onBlur={sair}
             onKeyDown={soAoSair ? (e) => { if (e.key === 'Enter') e.currentTarget.blur(); } : undefined}
             placeholder={placeholder}
+            className={className}
             style={{ background: 'transparent', border: 'none', borderBottom: '1px dashed currentColor', fontFamily: 'inherit', fontSize: 'inherit', color: 'inherit', fontWeight: 'inherit', fontStyle: 'inherit', outline: 'none', padding: '0 5px', width: '100px', ...styleExtra }}
         />
     );
@@ -857,7 +858,7 @@ const DominiosPanel = ({ ficha, updateFicha, callSave }) => (
             <h1 style={{ fontSize: '3em', fontStyle: 'italic', fontWeight: 'bold', margin: '0', paddingBottom: '10px', borderBottom: `2px dashed currentColor` }}>A Hierarquia de Domínios</h1>
             <p style={{ opacity: 0.7, fontStyle: 'italic', marginTop: '5px' }}>O Conhecimento Absoluto das Artes Místicas e Marciais</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '25px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '25px' }}>
             {Object.entries(CATEGORIAS_DOMINIO).map(([catKey, catData]) => (<QuadranteCategoria key={catKey} catKey={catKey} catData={catData} dominiosSalvos={ficha?.dominios || {}} updateFicha={updateFicha} callSave={callSave} />))}
         </div>
     </div>
@@ -1522,7 +1523,7 @@ export default function MarcadosPanel() {
     };
 
     return (
-        <div style={{
+        <div className="ficha-diario" style={{
             width: '95%', maxWidth: '1200px', margin: '0 auto', minHeight: '100%', height: 'auto',
             backgroundColor: localCorFundo, color: localCorTexto, fontFamily: fonteDiario,
             padding: '40px 40px 80px 40px', borderRadius: '12px', position: 'relative', transition: 'background 0.3s ease, color 0.3s ease',
@@ -1688,19 +1689,19 @@ export default function MarcadosPanel() {
                 
                 {paginaAtual === 1 && (
                     <>
-                        <div style={{ flex: '1 1 450px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                            <div style={{ display: 'flex', alignItems: 'baseline', borderBottom: '2px solid currentColor', paddingBottom: '5px', marginBottom: '10px', width: 'fit-content' }}>
+                        <div className="ficha-diario-coluna" style={{ flex: '1 1 450px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                            <div className="ficha-diario-nome-linha" style={{ display: 'flex', alignItems: 'baseline', borderBottom: '2px solid currentColor', paddingBottom: '5px', marginBottom: '10px', width: 'fit-content' }}>
                                 <span style={{ fontSize: '3.5em', fontStyle: 'italic', fontWeight: 'bold', margin: 0 }}>/</span>
-                                <CampoMagico valor={minhaFicha.bio?.apelido !== undefined ? minhaFicha.bio.apelido : nomeFichaAtiva} onChange={(v) => salvar('bio.apelido', v)} placeholder="Nome" styleExtra={{ fontSize: '3.5em', fontStyle: 'italic', fontWeight: 'bold', minWidth: '300px', width: 'auto', borderBottom: 'none' }} />
+                                <CampoMagico valor={minhaFicha.bio?.apelido !== undefined ? minhaFicha.bio.apelido : nomeFichaAtiva} onChange={(v) => salvar('bio.apelido', v)} placeholder="Nome" className="ficha-diario-nome" styleExtra={{ fontSize: '3.5em', fontStyle: 'italic', fontWeight: 'bold', minWidth: '300px', width: 'auto', borderBottom: 'none' }} />
                                 <span style={{ fontSize: '3.5em', fontStyle: 'italic', fontWeight: 'bold', margin: 0 }}>©</span>
                             </div>
-                            <h2 style={{ fontSize: '2.2em', fontStyle: 'italic', fontWeight: 'bold', margin: '0 0 20px 0', display: 'flex', alignItems: 'center' }}>
+                            <h2 className="ficha-diario-titulo" style={{ fontSize: '2.2em', fontStyle: 'italic', fontWeight: 'bold', margin: '0 0 20px 0', display: 'flex', alignItems: 'center' }}>
                                 <LabelMagico valor={getLabel('tituloLv', '- Limite quebrado - LV')} onChange={(v) => setLabel('tituloLv', v)} />
                                 <CampoMagico valor={minhaFicha.bio?.nivel} onChange={(v) => salvar('bio.nivel', v)} styleExtra={{ width: '60px', borderBottom: 'none', marginLeft: '10px' }} isNumber={true} type="number" />
                             </h2>
 
                             {/* 🌟 SCOUTER HOLOGRÁFICO BLINDADO 🌟 */}
-                            <div style={{
+                            <div className="ficha-scouter" style={{
                                 marginTop: '15px', marginBottom: '25px', padding: '25px 30px',
                                 background: 'rgba(15, 15, 20, 0.75)',
                                 backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
@@ -1749,7 +1750,7 @@ export default function MarcadosPanel() {
                                     </div>
                                 </div>
 
-                                <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', gap: '15px', position: 'relative', zIndex: 1, borderTop: `1px solid rgba(255,255,255,0.05)`, paddingTop: '15px' }}>
+                                <div className="ficha-scouter-restringir" style={{ marginTop: '20px', display: 'flex', alignItems: 'center', gap: '15px', position: 'relative', zIndex: 1, borderTop: `1px solid rgba(255,255,255,0.05)`, paddingTop: '15px' }}>
                                     <span title="Restringir o Poder: quanto do seu Poder Calculado você está USANDO (de 0% a 100%). Menos Poder em uso = menos Fadiga (ou 'pegar leve' com o adversário). Não esconde nada de ninguém. É uma AÇÃO LIVRE: dá pra mudar a qualquer momento, até fora do seu turno, sem gastar nada." style={{ color: '#fff', opacity: 0.7, fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase' }}>Restringir Poder:</span>
                                     <input 
                                         type="range" min={Math.min(limiteSupressao, 100)} max="100" step="0.1" value={supressao > 100 ? 100 : supressao}
@@ -2058,7 +2059,7 @@ export default function MarcadosPanel() {
                             </div>
                         </div>
 
-                        <div style={{ flex: '1 1 450px', display: 'flex', flexDirection: 'column' }}>
+                        <div className="ficha-diario-coluna" style={{ flex: '1 1 450px', display: 'flex', flexDirection: 'column' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 0 10px 5px' }}>
                                 <h2 style={{ fontSize: '2em', fontStyle: 'italic', fontWeight: 'bold', margin: 0, display: 'flex' }}>
                                     <LabelMagico valor={getLabel('tituloBase', '> STATUS PRINCIPAIS')} onChange={(v) => setLabel('tituloBase', v)} />

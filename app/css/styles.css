@@ -727,7 +727,7 @@ input:focus, select:focus {
 .form-title-fire { margin-top: 0; color: #ff4d4d; }
 .mt-25 { margin-top: 25px; }
 .elem-filter-label { font-size: 1.2em; text-align: center; border-bottom: 1px solid #ff4d4d; padding-bottom: 10px; margin-bottom: 20px; }
-.elem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.elem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 20px; }
 .border-mint { border-color: #00ffcc; }
 .text-mint { color: #00ffcc; }
 .text-center { text-align: center; }
@@ -2271,7 +2271,7 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .habilidade-grupo { margin-top: 12px; }
 .habilidade-grupo-titulo { margin: 0 0 8px 0; font-size: 0.85em; color: var(--neon-cyan, #00ffff); border-bottom: 1px dashed #333; padding-bottom: 4px; }
 .habilidade-grupo-titulo span { color: #888; font-weight: normal; font-size: 0.85em; }
-.habilidade-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.habilidade-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; }
 .habilidade-card { border: 1px solid #333; border-radius: 8px; padding: 8px; background: rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 6px; }
 .habilidade-card-passiva { border-left: 3px solid #00ffcc; }
 .habilidade-card-off { opacity: 0.55; }
@@ -2766,7 +2766,8 @@ body.theme-mescla ::-webkit-scrollbar-thumb { background: linear-gradient(var(--
 .orbe-sessao .troca-rapida-painel { top: auto; bottom: calc(100% + 8px); }
 .sessao-botao-modo-jogador { padding: 3px 10px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2); background: transparent; color: inherit; font-family: inherit; font-size: 0.8em; cursor: pointer; }
 .sessao-botao-modo-jogador.ativa { border-color: #ff00ff; background: rgba(255, 0, 255, 0.2); }
-.orbe-anel { position: relative; flex: 0 0 auto; animation: orbe-abre 0.22s ease-out; }
+/* --orbe-escala: o tamanho do anel (telas baixas e celular encolhem); a animação de abrir termina nele, sem pulo. */
+.orbe-anel { --orbe-escala: 1; position: relative; flex: 0 0 auto; transform: scale(var(--orbe-escala)); animation: orbe-abre 0.22s ease-out; }
 .orbe-item { position: absolute; transform: translate(-50%, -50%); width: 78px; height: 78px; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px solid color-mix(in srgb, var(--cor-grupo, var(--cor-primaria)) 65%, transparent); background: rgba(8, 10, 20, 0.94); color: #fff; font-family: inherit; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
 .orbe-item:hover, .orbe-item:focus-visible, .orbe-item.ativa { transform: translate(-50%, -50%) scale(1.14); border-color: var(--cor-grupo, var(--cor-primaria)); box-shadow: 0 0 18px var(--cor-grupo, var(--cor-primaria)); outline: none; }
 .orbe-item.ativa { background: color-mix(in srgb, var(--cor-grupo, var(--cor-primaria)) 25%, rgba(8, 10, 20, 0.94)); }
@@ -2777,8 +2778,8 @@ body.theme-mescla ::-webkit-scrollbar-thumb { background: linear-gradient(var(--
 .orbe-centro-nome { margin-top: 6px; font-size: 1.15em; font-weight: bold; color: var(--cor-primaria); }
 .orbe-centro-dica { margin-top: 2px; font-size: 0.75em; opacity: 0.65; letter-spacing: 1px; }
 .orbe-sessao { margin-top: 4px; max-width: min(900px, 94vw); }
-@keyframes orbe-abre { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: scale(1); } }
-@media (max-height: 720px) { .orbe-anel { transform: scale(0.78); margin: -60px 0; } }
+@keyframes orbe-abre { from { opacity: 0; transform: scale(calc(var(--orbe-escala, 1) * 0.82)); } to { opacity: 1; transform: scale(var(--orbe-escala, 1)); } }
+@media (max-height: 720px) { .orbe-anel { --orbe-escala: 0.78; margin: -60px 0; } }
 @media (prefers-reduced-motion: reduce) { .orbe-anel, .orbe-fundo { animation: none; } }
 
 /* 🏠 Hub por modos */
@@ -4819,3 +4820,37 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .grimorio-poder-acoes-linha .btn-neon { flex: 1 1 auto; white-space: nowrap; word-break: normal; }
 .arsenal-item-tipo { color: var(--txt-suave); font-size: 0.85em; margin: 5px 0 0; }
 .arsenal-item-acoes { display: flex; gap: 10px; align-items: flex-start; align-self: flex-start; }
+
+/* ==========================================
+   📱 CELULAR (até 600 px): menos margem em volta e a Ficha (Marcados.jsx) cabendo na largura da tela.
+   O Mapa fica de fora (o 2D continua como está). Os !important vencem os estilos escritos no próprio componente.
+   ========================================== */
+@media (max-width: 600px) {
+    .app-layout:not(.nav-mesa) .main-content:not(.modo-mapa) { padding: 40px 6px 16px; } /* o modo Mesa continua sem margem */
+    .glass-panel:not(#aba-mapa) { padding: 10px; }
+    .ficha-diario { width: 100% !important; padding: 16px 10px 60px !important; }
+    .ficha-diario .swoop-container { gap: 20px !important; }
+    .ficha-diario-coluna { flex-basis: 100% !important; min-width: 0; }
+    .ficha-diario-nome-linha { width: auto !important; max-width: 100%; }
+    .ficha-diario-nome { min-width: 0 !important; width: 100% !important; font-size: 2.2em !important; }
+    .ficha-diario-titulo { font-size: 1.4em !important; flex-wrap: wrap; }
+    .ficha-scouter { padding: 16px 12px !important; }
+    .ficha-scouter-restringir { flex-wrap: wrap; gap: 8px !important; }
+    .regen-resumo { overflow-x: auto; }
+    .regen-tabela { font-size: 0.75em; }
+    .app-layout.nav-orbe .main-content:not(.modo-mapa) { padding-top: 96px; } /* o botão redondo do menu fica em cima, à esquerda */
+    /* Menu redondo: o anel (até 490 px) encolhe para caber na tela; os botões continuam com mais de 50 px para o dedo. */
+    .orbe-anel { --orbe-escala: 0.7; margin: -74px; }
+    /* Lore do Mundo: o menu do Grimório fica em cima e o texto embaixo, com a largura toda. */
+    .compendio-panel { flex-direction: column; align-items: stretch !important; }
+    .compendio-menu { flex: 0 0 auto !important; padding: 12px !important; }
+    .compendio-menu h3 { margin-bottom: 0; padding-bottom: 8px !important; }
+    .compendio-menu-lista { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; margin-top: 10px !important; }
+    .compendio-menu-lista .btn-neon { margin: 0; padding: 8px !important; font-size: 0.78em; }
+    .compendio-conteudo { padding: 12px !important; height: auto !important; min-height: 60vh; }
+    /* Sexta-Feira: o campo de escrever ganha a linha toda; anexar, olho, microfone e Enviar ficam embaixo. */
+    .sexta-envio-linha { flex-wrap: wrap; gap: 8px; }
+    .sexta-campo { flex: 1 1 100%; order: -1; }
+    .sexta-envio-btn { flex: 1 1 auto; height: 48px; }
+    .sexta-envio-anexar, .sexta-mic-btn { height: 48px; }
+}

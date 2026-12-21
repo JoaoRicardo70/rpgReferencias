@@ -173,7 +173,7 @@ export function AtaqueArmaEquipada() {
                 </div>
                 <div style={{ flex: 1, minWidth: '200px', background: 'rgba(0,255,255,0.05)', padding: 10, borderRadius: 5 }}>
                     <label style={{ color: '#0ff', fontSize: '0.85em', fontWeight: 'bold' }}>Energia de Combustão da Arma</label>
-                    <div style={{ display: 'flex', gap: 10, marginTop: 5 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 5 }}>
                         <select className="input-neon" value={armaEnergiaCombustao} onChange={e => setArmaEnergiaCombustao(e.target.value)} style={{ flex: 1, padding: 5 }}>
                             {ENERGIA_LIST.map(en => <option key={en.value} value={en.value}>{en.label}</option>)}
                         </select>
@@ -476,7 +476,7 @@ export function AtaqueBotoesAcao() {
                 </label>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 5 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 5 }}>
                 <button className="btn-neon btn-gold" onClick={salvarConfigAtaque} style={{ flex: 1 }}>Salvar Config</button>
                 <button className="btn-neon btn-blue" onClick={salvarAtaque} title="Salvar este ataque montado (arma, habilidades e magias ativas) para executar rápido" style={{ flex: 1 }}>💾 Salvar Ataque</button>
                 <button

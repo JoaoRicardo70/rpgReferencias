@@ -239,7 +239,7 @@ export default function AbaDominios() {
     return (
         <div style={{ padding: '10px' }}>
             <h2 style={{ color: '#ffcc00', borderBottom: '2px solid #ffcc00', paddingBottom: '10px', marginBottom: '20px' }}>💎 HIERARQUIA DE DOMÍNIOS</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '15px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '15px' }}>
                 {renderSecao("🔥 Manipulação Elemental", "elementos", "#ff6600")}
                 {renderSecao("🔮 Artes de Mana (Grimório)", "mana", "#0088ff")}
                 {renderSecao("🌀 Artes de Chakra (Shinobi)", "chakra", "#00ffcc")}
