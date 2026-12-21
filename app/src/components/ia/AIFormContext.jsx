@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { ref, set, get, update } from 'firebase/database';
+import { ref, set, get, update, runTransaction } from 'firebase/database';
 import { db, auth } from '../../services/firebase-config';
 import useStore, { sanitizarNome, fichaPadrao } from '../../stores/useStore';
 import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
@@ -1353,6 +1353,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         }
         // Remover: só os campos da voz (nunca o nó inteiro: a chave do Gemini pode existir mesmo sem a escuta ter chegado).
         await update(caminho, { chaveAzure: null, regiaoAzure: null });
+        // Sem chave nenhuma, o que sobra no nó (atualizadoEm, modelo) não serve para nada: apaga o nó. Só confere o que está no servidor
+        // (a chave do Gemini pode existir sem a escuta ter chegado): sem cópia local, não mexe.
+        try { Promise.resolve(runTransaction(caminho, (atual) => (atual && !atual.chaveGemini && !atual.chaveAzure ? null : undefined))).catch(() => {}); } catch (e) { /* limpeza é opcional */ }
         const restante = { ...anterior };
         delete restante.chaveAzure;
         delete restante.regiaoAzure;

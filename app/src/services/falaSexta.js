@@ -71,12 +71,33 @@ export function podeVozNeural() { return ordemDasVozes().length > 0; }
 export const erroVozNeural = () => [ultimoErro.azure, ultimoErro.neural].filter(Boolean).join(' ');
 
 // O plano grátis do Azure aceita poucos pedidos ao mesmo tempo: no máximo 2 no ar, o resto espera a vez (na ordem).
+// A espera tem prazo próprio (PRAZO_VEZ_AZURE_MS) e acaba se a fala for cortada: o trecho sai em outra voz em vez de esperar
+// para sempre atrás de pedidos lentos. Devolve true = pegou a vez (precisa liberarAzure depois); false = desistiu.
 const MAX_AZURE_NO_AR = 2;
+export const PRAZO_VEZ_AZURE_MS = 15000;
 let azureNoAr = 0;
 const esperandoAzure = [];
-function vezDoAzure() {
-    if (azureNoAr < MAX_AZURE_NO_AR) { azureNoAr++; return Promise.resolve(); }
-    return new Promise((r) => esperandoAzure.push(r));
+function vezDoAzure(sinal) {
+    if (azureNoAr < MAX_AZURE_NO_AR) { azureNoAr++; return Promise.resolve(true); }
+    if (sinal && sinal.aborted) return Promise.resolve(false);
+    return new Promise((resolver) => {
+        let timer = null;
+        const sair = (pegou) => {
+            clearTimeout(timer);
+            if (sinal) sinal.removeEventListener('abort', desistir);
+            resolver(pegou);
+        };
+        const vez = () => sair(true);
+        // Sai da fila antes de responder: liberarAzure nunca entrega a vez a quem já desistiu.
+        function desistir() {
+            const i = esperandoAzure.indexOf(vez);
+            if (i >= 0) esperandoAzure.splice(i, 1);
+            sair(false);
+        }
+        esperandoAzure.push(vez);
+        timer = setTimeout(desistir, PRAZO_VEZ_AZURE_MS);
+        if (sinal) sinal.addEventListener('abort', desistir, { once: true });
+    });
 }
 function liberarAzure() {
     const proximo = esperandoAzure.shift();
@@ -133,7 +154,11 @@ async function pedirAudioDe(tipo, texto, sinal, minha, vozForcada = '') {
     try {
         let pedido;
         if (tipo === 'azure') {
-            await vezDoAzure();
+            // Fila cheia demais (ou a fala foi cortada): este trecho vai para a próxima voz, sem pausar a da Microsoft.
+            if (!(await vezDoAzure(sinal))) {
+                if (valeErro()) ultimoErro.azure = 'A voz da Microsoft está ocupada: alguns trechos saíram em outra voz.';
+                return null;
+            }
             naFila = true;
             if (!valeErro()) return null;
         }
