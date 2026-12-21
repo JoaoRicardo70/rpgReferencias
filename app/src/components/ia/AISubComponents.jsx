@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { useAIForm, TODOS_RANKS, PERIODOS_RESUMO } from './AIFormContext';
 import {
@@ -7,7 +7,9 @@ import {
 } from '../../core/sextaFeira';
 import { ModalSexta } from './DialogosSexta';
 import { resumoFichaDetalhado } from '../../core/sextaFeiraFerramentas';
-import { falar, temVoz } from '../../services/falaSexta';
+import { falar, temVoz, testarVozAzure } from '../../services/falaSexta';
+import { normalizarRegiaoAzure } from '../../core/vozAzure';
+import { lerConfig } from '../../core/configuracoes';
 import {
     lerChamada, assinarChamada, registrarConversa, retomarChamada, podeOuvir,
     comecarAOuvir, pararEEnviar, interromperEOuvir, alternarChamada,
@@ -1032,8 +1034,96 @@ export function AIConfig() {
                 )}
             </div>
             {status && <p className="sexta-config-status">{status}</p>}
+            <VozAzureConfig />
             <MemoriaMesaConfig />
             <p className="sexta-config-aviso">⚠️ Qualquer pessoa desta mesa consegue ler a chave (o navegador dela precisa usá-la). Use uma chave só para isto. Se desconfiar de abuso, apague a chave no AI Studio, crie outra e salve aqui: vale para a mesa toda na hora.</p>
+        </div>
+    );
+}
+
+// 🎙️ Voz natural da Microsoft (Azure Speech, plano gratuito F0): as vozes "Natural" do Edge em qualquer navegador e no
+// app desktop. Chave + região gravadas na config da mesa; cada jogador escolhe a voz nas Configurações.
+function VozAzureConfig() {
+    const ctx = useAIForm();
+    const configAtual = ctx?.sextaFeiraConfig;
+    const [chave, setChave] = useState(configAtual?.chaveAzure || '');
+    const [regiao, setRegiao] = useState(configAtual?.regiaoAzure || '');
+    const [mostrar, setMostrar] = useState(false);
+    const [status, setStatus] = useState('');
+    const [testando, setTestando] = useState(false);
+
+    useEffect(() => {
+        setChave(configAtual?.chaveAzure || '');
+        setRegiao(configAtual?.regiaoAzure || '');
+    }, [configAtual?.chaveAzure, configAtual?.regiaoAzure]);
+
+    const testar = useCallback(async () => {
+        setTestando(true);
+        setStatus('Testando a voz...');
+        try {
+            const r = await testarVozAzure({ chave, regiao, voz: lerConfig().vozAzureNome });
+            setStatus(r.ok ? '✅ Funcionou! Se ouviu a voz, é só salvar.' : `❌ ${r.erro}`);
+        } finally {
+            setTestando(false);
+        }
+    }, [chave, regiao]);
+
+    const salvarVozAzure = ctx?.salvarVozAzureSexta;
+    const salvar = useCallback(async (novaChave, novaRegiao) => {
+        setStatus('Salvando...');
+        try {
+            const ok = await salvarVozAzure?.({ chaveAzure: novaChave, regiaoAzure: novaRegiao });
+            if (!ok) { setStatus('❌ Não foi possível salvar (confira a região; só o Mestre conectado à mesa pode salvar).'); return; }
+            setStatus(novaChave.trim() ? '✅ Voz natural salva para a mesa toda.' : '🗑️ Voz natural removida.');
+        } catch (e) {
+            setStatus(`❌ Não foi possível salvar (${e?.message || 'erro desconhecido'}).`);
+        }
+    }, [salvarVozAzure]);
+
+    const confirmarDialogo = ctx?.dialogos?.confirmar;
+    const remover = useCallback(async () => {
+        const ok = await confirmarDialogo?.({ titulo: '🗑️ Remover voz natural', mensagem: 'Remover a chave do Azure? A Sexta volta a falar com o Gemini ou com a voz do navegador.', textoConfirmar: 'Remover', perigo: true });
+        if (!ok) return;
+        setChave('');
+        setRegiao('');
+        salvar('', '');
+    }, [confirmarDialogo, salvar]);
+
+    if (!ctx) return null;
+    const regiaoOk = !!normalizarRegiaoAzure(regiao);
+
+    return (
+        <div className="sexta-voz-azure">
+            <h4 className="sexta-config-titulo">🎙️ Voz natural (Microsoft Azure)</h4>
+            <p className="sexta-config-texto">
+                As mesmas vozes "Natural" do Edge (Francisca, Thalita...), mas funcionando no Chrome e no app desktop.
+                No plano <strong>Gratuito (F0)</strong> são 500 mil caracteres por mês sem cobrança: se a cota acabar, ela só cai para outra voz até o mês virar.
+            </p>
+            <ol className="sexta-config-passos">
+                <li>Acesse <strong>portal.azure.com</strong> e crie uma conta gratuita (a Microsoft pode pedir um cartão só para confirmar a identidade).</li>
+                <li>Procure <strong>Serviços de Fala</strong> (Speech services) → <strong>Criar</strong>. Em <strong>Tipo de preço</strong>, escolha <strong>Free F0</strong>. Região sugerida: <strong>Brazil South</strong>.</li>
+                <li>Abra o recurso → <strong>Chaves e Ponto de Extremidade</strong>. Copie a <strong>Chave 1</strong> e a <strong>Local/Região</strong>, cole abaixo, teste e salve.</li>
+            </ol>
+            <label className="sexta-config-campo">
+                <span>Chave do Azure</span>
+                <div className="sexta-config-linha">
+                    <input className="input-neon" type={mostrar ? 'text' : 'password'} value={chave} onChange={e => setChave(e.target.value)} placeholder="Chave 1 do recurso de Fala" autoComplete="off" spellCheck={false} />
+                    <button type="button" className="btn-neon sexta-config-btn-icone" onClick={() => setMostrar(v => !v)} title={mostrar ? 'Esconder chave' : 'Mostrar chave'}>{mostrar ? '🙈' : '👁️'}</button>
+                </div>
+            </label>
+            <label className="sexta-config-campo">
+                <span>Região</span>
+                <input className="input-neon" type="text" value={regiao} onChange={e => setRegiao(e.target.value)} placeholder="brazilsouth" spellCheck={false} />
+            </label>
+            <div className="sexta-config-linha">
+                <button type="button" className="btn-neon btn-blue" onClick={testar} disabled={!chave.trim() || !regiaoOk || testando}>{testando ? '...' : '🔊 Testar voz'}</button>
+                <button type="button" className="btn-neon btn-green" onClick={() => salvar(chave, regiao)} disabled={!chave.trim() || !regiaoOk}>💾 Guardar voz</button>
+                {configAtual?.chaveAzure && (
+                    <button type="button" className="btn-neon btn-red" onClick={remover}>🗑️ Remover</button>
+                )}
+            </div>
+            {status && <p className="sexta-config-status" role="status">{status}</p>}
+            <p className="sexta-config-aviso">⚠️ Use só um recurso <strong>Free F0</strong>: a chave fica legível para a mesa, e num recurso pago (S0) o uso de outra pessoa poderia gerar cobrança.</p>
         </div>
     );
 }

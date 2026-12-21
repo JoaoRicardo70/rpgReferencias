@@ -6,6 +6,7 @@ import {
     lerVolumeMusica, salvarVolumeMusica, assinarVolumeMusica
 } from '../../core/configuracoes';
 import { VOZES_NEURAIS } from '../../core/vozNeural';
+import { VOZES_AZURE } from '../../core/vozAzure';
 import { falar, assinarFimDaFala, podeVozNeural, erroVozNeural } from '../../services/falaSexta';
 import useStore from '../../stores/useStore';
 
@@ -28,6 +29,7 @@ function SecaoAudio({ config }) {
     useEffect(() => assinarVolumeMusica(setMusica), []);
 
     const temChave = useStore(s => !!(s.sextaFeiraConfig && s.sextaFeiraConfig.chaveGemini));
+    const temAzure = useStore(s => !!(s.sextaFeiraConfig && s.sextaFeiraConfig.chaveAzure && s.sextaFeiraConfig.regiaoAzure));
     const [avisoVoz, setAvisoVoz] = useState('');
     const pararTeste = useRef(null);
     // 🎙️ O teste usa o mesmo alto-falante das respostas: voz neural (se der) ou a do navegador.
@@ -63,15 +65,28 @@ function SecaoAudio({ config }) {
             <label className="config-linha">
                 <span className="config-rotulo">Voz da Sexta-Feira</span>
                 <select className="input-neon config-select" value={config.vozSexta} onChange={e => salvarConfig({ vozSexta: e.target.value })} aria-label="Tipo de voz da Sexta-Feira">
+                    <option value="azure">Natural (Microsoft): a voz do Edge em qualquer lugar</option>
                     <option value="neural">Neural (Gemini): natural, como numa call</option>
                     <option value="navegador">Do navegador: grátis e sem atraso</option>
                 </select>
                 <span className="config-dica">
-                    {config.vozSexta === 'neural' && !temChave
-                        ? 'A voz neural usa a chave do Gemini cadastrada pelo Mestre: sem ela, fala com a voz do navegador.'
-                        : 'A neural gasta a cota da chave do Gemini; se ela falhar, a fala cai na voz do navegador sozinha.'}
+                    {config.vozSexta === 'azure' && !temAzure
+                        ? 'A voz natural usa a chave do Azure cadastrada pelo Mestre (aba Sexta-Feira, ⚙️ Config). Sem ela, tenta o Gemini e depois a voz do navegador.'
+                        : config.vozSexta === 'neural' && !temChave
+                            ? 'A voz neural usa a chave do Gemini cadastrada pelo Mestre: sem ela, fala com a voz do navegador.'
+                            : config.vozSexta === 'navegador'
+                                ? 'Usa só as vozes instaladas no navegador/computador.'
+                                : 'Se a voz escolhida falhar (cota, rede), ela tenta a outra voz natural e, por último, a do navegador.'}
                 </span>
             </label>
+            {config.vozSexta === 'azure' && (
+                <label className="config-linha">
+                    <span className="config-rotulo">Timbre</span>
+                    <select className="input-neon config-select" value={config.vozAzureNome} onChange={e => salvarConfig({ vozAzureNome: e.target.value })} aria-label="Timbre da voz natural">
+                        {VOZES_AZURE.map(v => <option key={v.id} value={v.id}>{v.rotulo}</option>)}
+                    </select>
+                </label>
+            )}
             {config.vozSexta === 'neural' && (
                 <label className="config-linha">
                     <span className="config-rotulo">Timbre</span>

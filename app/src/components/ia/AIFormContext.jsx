@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { ref, set, get } from 'firebase/database';
+import { ref, set, get, update } from 'firebase/database';
 import { db, auth } from '../../services/firebase-config';
 import useStore, { sanitizarNome, fichaPadrao } from '../../stores/useStore';
 import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
@@ -23,6 +23,7 @@ import { capturarTela } from '../../services/capturaTela';
 import { lerChamada } from '../../services/chamadaSexta';
 import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '../../core/confiancaSexta';
 import { montarFichaNpc } from '../../core/npcSexta';
+import { normalizarRegiaoAzure } from '../../core/vozAzure';
 import { criarRascunho } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -1324,12 +1325,38 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     const salvarConfigSextaFeira = useCallback(async ({ chaveGemini, modelo }) => {
         if (!isMestre || !mesaId || !db) return false;
         const chave = String(chaveGemini || '').trim();
+        // A voz da Microsoft mora no mesmo nó: trocar ou remover a chave do Gemini não apaga a dela.
+        const atual = useStore.getState().sextaFeiraConfig || {};
+        const vozAzure = atual.chaveAzure && atual.regiaoAzure ? { chaveAzure: atual.chaveAzure, regiaoAzure: atual.regiaoAzure } : null;
         const novaConfig = chave
-            ? { chaveGemini: chave, modelo: String(modelo || '').trim() || MODELO_GEMINI_PADRAO, atualizadoEm: Date.now() }
-            : null;
+            ? { chaveGemini: chave, modelo: String(modelo || '').trim() || MODELO_GEMINI_PADRAO, ...(vozAzure || {}), atualizadoEm: Date.now() }
+            : (vozAzure ? { ...vozAzure, atualizadoEm: Date.now() } : null);
         await set(ref(db, `mesas/${mesaId}/sextaFeira/config`), novaConfig);
         // Status "online" na hora, sem depender da escuta (ex.: escuta recusada antes de as regras mudarem).
         useStore.getState().setSextaFeiraConfig(novaConfig);
+        return true;
+    }, [isMestre, mesaId]);
+
+    // 🎙️ Voz natural da Microsoft (Azure): chave + região, no mesmo nó da config (só Mestre). Chave vazia = remove.
+    const salvarVozAzureSexta = useCallback(async ({ chaveAzure, regiaoAzure }) => {
+        if (!isMestre || !mesaId || !db) return false;
+        const chave = String(chaveAzure || '').trim();
+        const regiao = normalizarRegiaoAzure(regiaoAzure);
+        const caminho = ref(db, `mesas/${mesaId}/sextaFeira/config`);
+        const anterior = useStore.getState().sextaFeiraConfig || {};
+        if (chave && !regiao) return false; // chave sem região válida: não salva (nem apaga)
+        if (chave && regiao) {
+            const campos = { chaveAzure: chave, regiaoAzure: regiao, atualizadoEm: Date.now() };
+            await update(caminho, campos);
+            useStore.getState().setSextaFeiraConfig({ ...anterior, ...campos });
+            return true;
+        }
+        // Remover: só os campos da voz (nunca o nó inteiro: a chave do Gemini pode existir mesmo sem a escuta ter chegado).
+        await update(caminho, { chaveAzure: null, regiaoAzure: null });
+        const restante = { ...anterior };
+        delete restante.chaveAzure;
+        delete restante.regiaoAzure;
+        useStore.getState().setSextaFeiraConfig(Object.keys(restante).length ? restante : null);
         return true;
     }, [isMestre, mesaId]);
 
@@ -1356,7 +1383,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, verTela, setVerTela, podeVerTela,
         fileInputRef, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
-        sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira,
+        sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
@@ -1372,7 +1399,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, verTela, podeVerTela, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
-        sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira,
+        sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,

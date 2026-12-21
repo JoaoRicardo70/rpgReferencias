@@ -5,6 +5,7 @@
 // ==========================================
 
 import { IDS_VOZES_NEURAIS, VOZ_NEURAL_PADRAO } from './vozNeural.js';
+import { IDS_VOZES_AZURE, VOZ_AZURE_PADRAO } from './vozAzure.js';
 
 export const CHAVE_CONFIG = 'rpg_config';
 export const CHAVE_VOLUME_MUSICA = 'rpg_volume_musica';
@@ -13,8 +14,10 @@ export const PADROES_CONFIG = {
     volumeVozes: 100,     // % aplicado por cima do volume individual de cada jogador (0-100)
     volumeSexta: 100,     // % da voz da Sexta-Feira (0-100)
     velocidadeSexta: 120, // % da velocidade da fala da Sexta-Feira (70-180); 100 = a do navegador, que soa arrastada
-    // 🎙️ Voz da Sexta-Feira: neural (Gemini, com a chave do Mestre; cai na do navegador se falhar) ou a do navegador.
-    vozSexta: 'neural',
+    // 🎙️ Voz da Sexta-Feira: natural da Microsoft (Azure), neural do Gemini (ambas com a chave do Mestre; se uma falha,
+    // tenta a outra e depois a do navegador) ou só a do navegador.
+    vozSexta: 'azure',
+    vozAzureNome: VOZ_AZURE_PADRAO,
     vozNeuralNome: VOZ_NEURAL_PADRAO,
     // 📞 Na chamada, começar a falar enquanto ela fala corta a fala dela (melhor com fone: com caixa de som ela pode se ouvir).
     interromperFalando: false,
@@ -31,7 +34,8 @@ export const PADROES_CONFIG = {
 export const OPCOES_ENUM_CONFIG = {
     dadoModo: ['fisica', 'simples', 'desligado'],
     dadoEfeitos: ['intensos', 'suaves', 'desligados'],
-    vozSexta: ['neural', 'navegador'],
+    vozSexta: ['azure', 'neural', 'navegador'],
+    vozAzureNome: IDS_VOZES_AZURE,
     vozNeuralNome: IDS_VOZES_NEURAIS
 };
 

@@ -8,16 +8,20 @@
 //   microfone usa isso para voltar a ouvir. Sem voz no navegador, avisa 'fim' logo (a conversa não trava).
 // A lógica de frases mora em core/falaGradual.js; a escolha da voz em core/vozSexta.js.
 //
-// 🎙️ Voz neural (core/vozNeural.js): com a opção ligada nas Configurações e a chave do Gemini cadastrada, cada frase
-// vira áudio do Gemini e toca em ordem (Web Audio). Se um pedido falha (cota, chave, rede), aquela frase sai na voz do
-// navegador e a voz neural descansa um tempo. A ordem das frases nunca embaralha: tudo da mesma fala passa pela fila.
+// 🎙️ Vozes naturais: Microsoft/Azure (core/vozAzure.js, as vozes "Natural" do Edge) e Gemini (core/vozNeural.js),
+// com as chaves cadastradas pelo Mestre. Cada trecho vira áudio e toca em ordem (Web Audio). A voz escolhida nas
+// Configurações vem primeiro; se um pedido falha (cota, chave, rede), o trecho tenta a outra voz natural e, por último,
+// a do navegador, e a voz que falhou descansa um tempo. A ordem das frases nunca embaralha: tudo passa pela fila.
 // ==========================================
 import useStore from '../stores/useStore';
 import { configurarFalaSexta } from '../core/vozSexta';
 import { fracaoVolumeSexta, fracaoVelocidadeSexta, lerConfig } from '../core/configuracoes';
 import {
-    URL_VOZ_NEURAL, montarPedidoVoz, estiloDaVoz, extrairAudio, agruparFrases, base64ParaBytes, decodificarAudio, pausaDepoisDoErro,
+    URL_VOZ_NEURAL, montarPedidoVoz, estiloDaVoz, extrairAudio, agruparFrases, base64ParaBytes, decodificarAudio, pausaDepoisDoErro, ehWav,
 } from '../core/vozNeural';
+import {
+    VOZ_AZURE_PADRAO, urlVozAzure, normalizarRegiaoAzure, montarSsmlAzure, cabecalhosAzure, pausaDepoisDoErroAzure, mensagemErroAzure,
+} from '../core/vozAzure';
 import { markdownParaTextoFalado } from '../core/markdownSexta';
 import { dividirEmFrases, frasesNovas, restoParaFalar } from '../core/falaGradual';
 
@@ -27,9 +31,11 @@ let geracao = 0; // muda a cada pararVoz(): frases de uma fala antiga não conta
 
 const sintese = () => (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null);
 
-// ---------- 🎙️ voz neural ----------
-let pausadaAte = 0;      // depois de um erro, a voz neural descansa até aqui
-let ultimoErroNeural = '';
+// ---------- 🎙️ vozes naturais ----------
+// Cada voz externa descansa sozinha depois de um erro (a outra continua valendo).
+const descanso = { azure: 0, neural: 0 };
+const ultimoErro = { azure: '', neural: '' }; // último erro de cada voz (a tela de Configurações explica a queda)
+let vozAzureRecusada = ''; // timbre que a região recusou (400): passa a usar a Francisca
 let contexto = null;     // AudioContext (criado na primeira fala)
 let fonteAtual = null;   // trecho tocando agora (para o pararVoz cortar)
 let controlador = null;  // cancela os pedidos ainda no ar quando a fala para
@@ -38,16 +44,44 @@ let modoDaFala = null;   // 'neural' | 'navegador': decidido na primeira frase d
 let primeiraDaFala = true;
 
 const classeAudio = () => (typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext || null) : null);
-const chaveGemini = () => { try { return String(useStore.getState().sextaFeiraConfig?.chaveGemini || '').trim(); } catch (e) { return ''; } };
+const configDaMesa = () => { try { return useStore.getState().sextaFeiraConfig || {}; } catch (e) { return {}; } };
+const chaveGemini = () => String(configDaMesa().chaveGemini || '').trim();
+const credenciaisAzure = () => {
+    const c = configDaMesa();
+    return { chave: String(c.chaveAzure || '').trim(), regiao: normalizarRegiaoAzure(c.regiaoAzure) };
+};
 
-// A voz neural pode ser usada agora? (opção ligada, chave cadastrada, navegador com áudio, sem estar descansando)
-export function podeVozNeural() {
-    const c = lerConfig();
-    return c.vozSexta === 'neural' && !!chaveGemini() && !!classeAudio() && typeof fetch === 'function' && Date.now() >= pausadaAte;
+function vozPronta(tipo) {
+    if (!classeAudio() || typeof fetch !== 'function' || Date.now() < descanso[tipo]) return false;
+    if (tipo === 'azure') { const c = credenciaisAzure(); return !!(c.chave && c.regiao); }
+    return !!chaveGemini();
 }
 
-// Último erro da voz neural (para a tela de Configurações explicar por que caiu na voz do navegador).
-export const erroVozNeural = () => ultimoErroNeural;
+// Vozes naturais que podem falar agora, na ordem de tentativa: a escolhida nas Configurações primeiro.
+export function ordemDasVozes(c = lerConfig()) {
+    if (c.vozSexta === 'navegador') return [];
+    const ordem = c.vozSexta === 'neural' ? ['neural', 'azure'] : ['azure', 'neural'];
+    return ordem.filter(vozPronta);
+}
+
+// Alguma voz natural pode ser usada agora? (opção ligada, chave cadastrada, navegador com áudio, sem estar descansando)
+export function podeVozNeural() { return ordemDasVozes().length > 0; }
+
+// Erros das vozes naturais (para a tela de Configurações explicar por que caiu em outra voz).
+export const erroVozNeural = () => [ultimoErro.azure, ultimoErro.neural].filter(Boolean).join(' ');
+
+// O plano grátis do Azure aceita poucos pedidos ao mesmo tempo: no máximo 2 no ar, o resto espera a vez (na ordem).
+const MAX_AZURE_NO_AR = 2;
+let azureNoAr = 0;
+const esperandoAzure = [];
+function vezDoAzure() {
+    if (azureNoAr < MAX_AZURE_NO_AR) { azureNoAr++; return Promise.resolve(); }
+    return new Promise((r) => esperandoAzure.push(r));
+}
+function liberarAzure() {
+    const proximo = esperandoAzure.shift();
+    if (proximo) proximo(); else azureNoAr = Math.max(0, azureNoAr - 1);
+}
 
 export const temVoz = () => !!sintese() || podeVozNeural();
 
@@ -81,24 +115,45 @@ export function pararVoz() {
 const PRAZO_AUDIO_MS = 15000;  // pedido de voz parado mais que isso: o trecho sai na voz do navegador
 const PRAZO_RETOMAR_MS = 2000; // o navegador não liberou o som nesse tempo: voz do navegador
 
-// Pede o áudio de um trecho. Devolve { taxa, amostras } ou null (aí o trecho sai na voz do navegador).
+// Pede o áudio de um trecho a UMA voz externa. Devolve { taxa, amostras } ou null.
 // Tem prazo próprio: uma rede travada nunca prende a fila (nem o modo chamada do microfone, que espera o 'fim').
-async function pedirAudio(texto, sinal, minha) {
-    if (Date.now() < pausadaAte) return null;
+async function pedirAudioDe(tipo, texto, sinal, minha, vozForcada = '') {
+    if (Date.now() < descanso[tipo]) return null;
     const c = lerConfig();
+    const nomeVoz = tipo === 'azure' ? 'voz da Microsoft' : 'voz neural';
     const prazo = typeof AbortController === 'function' ? new AbortController() : null;
     const cancelarPorFora = () => prazo?.abort();
     if (sinal) { if (sinal.aborted) return null; sinal.addEventListener('abort', cancelarPorFora, { once: true }); }
-    const timer = prazo ? setTimeout(() => prazo.abort(), PRAZO_AUDIO_MS) : null;
-    // Erro de uma fala que já foi cortada não conta (não pausa a voz neural de quem vem depois).
+    let timer = null; // o prazo só começa a contar quando o pedido sai (não durante a espera da vez)
+    // Erro de uma fala que já foi cortada não conta (não pausa a voz de quem vem depois).
     const valeErro = () => minha === geracao && !(sinal && sinal.aborted);
+    const falhou = (ms, texto) => { if (valeErro()) { descanso[tipo] = Date.now() + ms; ultimoErro[tipo] = texto; } return null; };
+    let vozAzure = '';
+    let naFila = false;
     try {
-        const pedido = fetch(URL_VOZ_NEURAL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveGemini() },
-            body: JSON.stringify(montarPedidoVoz({ texto, voz: c.vozNeuralNome, estilo: estiloDaVoz(fracaoVelocidadeSexta(c)) })),
-            signal: prazo?.signal,
-        });
+        let pedido;
+        if (tipo === 'azure') {
+            await vezDoAzure();
+            naFila = true;
+            if (!valeErro()) return null;
+        }
+        if (prazo) timer = setTimeout(() => prazo.abort(), PRAZO_AUDIO_MS);
+        if (tipo === 'azure') {
+            const { chave, regiao } = credenciaisAzure();
+            vozAzure = vozForcada || (c.vozAzureNome === vozAzureRecusada ? VOZ_AZURE_PADRAO : c.vozAzureNome);
+            pedido = fetch(urlVozAzure(regiao), {
+                method: 'POST', headers: cabecalhosAzure(chave),
+                body: montarSsmlAzure({ texto, voz: vozAzure, velocidade: fracaoVelocidadeSexta(c) }),
+                signal: prazo?.signal,
+            });
+        } else {
+            pedido = fetch(URL_VOZ_NEURAL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveGemini() },
+                body: JSON.stringify(montarPedidoVoz({ texto, voz: c.vozNeuralNome, estilo: estiloDaVoz(fracaoVelocidadeSexta(c)) })),
+                signal: prazo?.signal,
+            });
+        }
         // O pedido original pode rejeitar depois da corrida: sem aviso de rejeição solta.
         if (prazo) pedido.catch(() => {});
         // Garante o prazo mesmo se o fetch ignorar o sinal de cancelamento (promessa que nunca resolve não prende a fila).
@@ -106,38 +161,59 @@ async function pedirAudio(texto, sinal, minha) {
             prazo.signal.addEventListener('abort', () => rejeitar(Object.assign(new Error('Pedido cancelado.'), { name: 'AbortError' })), { once: true });
         })]) : await pedido;
         if (!resp.ok) {
+            if (tipo === 'azure') {
+                // Timbre que a região não tem: tenta de novo na Francisca (e lembra para as próximas falas).
+                if (resp.status === 400 && vozAzure !== VOZ_AZURE_PADRAO && !vozForcada && valeErro()) {
+                    if (timer) clearTimeout(timer);
+                    try { resp.body?.cancel?.(); } catch (e) { /* sem corpo */ }
+                    liberarAzure();
+                    naFila = false;
+                    const deNovo = await pedirAudioDe(tipo, texto, sinal, minha, VOZ_AZURE_PADRAO);
+                    // Só marca o timbre como recusado se a Francisca deu certo (senão o problema era outro).
+                    if (deNovo) vozAzureRecusada = vozAzure;
+                    return deNovo;
+                }
+                try { resp.body?.cancel?.(); } catch (e) { /* sem corpo */ }
+                return falhou(pausaDepoisDoErroAzure(resp.status), `Voz da Microsoft indisponível (${resp.status}: ${mensagemErroAzure(resp.status)}). Usando outra voz por enquanto.`);
+            }
             let msg = '';
             try { msg = (await resp.json())?.error?.message || ''; } catch (e) { /* corpo sem JSON */ }
-            if (valeErro()) {
-                pausadaAte = Date.now() + pausaDepoisDoErro(resp.status);
-                ultimoErroNeural = `Voz neural indisponível (${resp.status}${msg ? `: ${msg}` : ''}). Usando a voz do navegador por enquanto.`;
-            }
-            return null;
+            return falhou(pausaDepoisDoErro(resp.status, msg), `Voz neural indisponível (${resp.status}${msg ? `: ${msg}` : ''}). Usando outra voz por enquanto.`);
         }
-        const audio = extrairAudio(await resp.json());
-        const decodificado = audio ? decodificarAudio(base64ParaBytes(audio.data), audio.mimeType) : null;
+        let decodificado = null;
+        if (tipo === 'azure') {
+            const bytes = new Uint8Array(await resp.arrayBuffer());
+            // Só WAV de verdade: outra coisa tocaria como chiado.
+            decodificado = ehWav(bytes) ? decodificarAudio(bytes, 'audio/wav') : null;
+        } else {
+            const audio = extrairAudio(await resp.json());
+            decodificado = audio ? decodificarAudio(base64ParaBytes(audio.data), audio.mimeType) : null;
+        }
         if (!decodificado || !decodificado.amostras.length) {
-            if (valeErro()) {
-                pausadaAte = Date.now() + pausaDepoisDoErro(0);
-                ultimoErroNeural = 'A voz neural respondeu sem áudio. Usando a voz do navegador por enquanto.';
-            }
-            return null;
+            return falhou(tipo === 'azure' ? pausaDepoisDoErroAzure(0) : pausaDepoisDoErro(0), `A ${nomeVoz} respondeu sem áudio. Usando outra voz por enquanto.`);
         }
-        ultimoErroNeural = '';
+        ultimoErro[tipo] = '';
         return decodificado;
     } catch (err) {
-        if (valeErro()) {
-            // Abortado aqui sem ninguém ter parado a fala = estourou o prazo.
-            pausadaAte = Date.now() + pausaDepoisDoErro(0);
-            ultimoErroNeural = err?.name === 'AbortError'
-                ? 'A voz neural demorou demais. Usando a voz do navegador por enquanto.'
-                : 'Sem conexão com a voz neural. Usando a voz do navegador por enquanto.';
-        }
-        return null;
+        // Abortado aqui sem ninguém ter parado a fala = estourou o prazo.
+        return falhou(tipo === 'azure' ? pausaDepoisDoErroAzure(0) : pausaDepoisDoErro(0), err?.name === 'AbortError'
+            ? `A ${nomeVoz} demorou demais. Usando outra voz por enquanto.`
+            : `Sem conexão com a ${nomeVoz}. Usando outra voz por enquanto.`);
     } finally {
         if (timer) clearTimeout(timer);
         if (sinal) sinal.removeEventListener('abort', cancelarPorFora);
+        if (naFila) liberarAzure();
     }
+}
+
+// Pede o áudio de um trecho: a voz preferida e, se ela falhar, a outra. null = o trecho sai na voz do navegador.
+async function pedirAudio(texto, sinal, minha) {
+    for (const tipo of ordemDasVozes()) {
+        if (minha !== geracao || (sinal && sinal.aborted)) return null;
+        const audio = await pedirAudioDe(tipo, texto, sinal, minha);
+        if (audio) return audio;
+    }
+    return null;
 }
 
 function obterContexto() {
@@ -242,6 +318,39 @@ function enfileirar(frases) {
         try { s.speak(fala); } catch (e) { acabou(); }
     });
     if (comecou && pendentes > 0 && minha === geracao) avisar('inicio');
+}
+
+// 🔍 Teste da voz da Microsoft com a chave e a região digitadas (antes de salvar): fala uma frase e devolve
+// { ok: true } ou { ok: false, erro } com o motivo em português.
+export async function testarVozAzure({ chave, regiao, voz = VOZ_AZURE_PADRAO } = {}) {
+    const url = urlVozAzure(regiao);
+    if (!String(chave || '').trim()) return { ok: false, erro: 'Cole a chave do recurso de Fala.' };
+    if (!url) return { ok: false, erro: 'Região inválida. Use o nome que aparece em "Local/Região", ex.: brazilsouth ou eastus.' };
+    if (!classeAudio() || typeof fetch !== 'function') return { ok: false, erro: 'Este navegador não consegue tocar áudio.' };
+    pararVoz();
+    const minha = geracao;
+    const prazo = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = prazo ? setTimeout(() => prazo.abort(), PRAZO_AUDIO_MS) : null;
+    try {
+        const resp = await fetch(url, {
+            method: 'POST', headers: cabecalhosAzure(chave), signal: prazo?.signal,
+            body: montarSsmlAzure({ texto: 'Chefe, voz natural conectada. Agora eu falo assim o tempo todo.', voz, velocidade: fracaoVelocidadeSexta() }),
+        });
+        if (!resp.ok) return { ok: false, erro: `O Azure recusou: ${mensagemErroAzure(resp.status)}.` };
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        const audio = ehWav(bytes) ? decodificarAudio(bytes, 'audio/wav') : null;
+        if (!audio || !audio.amostras.length) return { ok: false, erro: 'O Azure respondeu sem áudio.' };
+        // Chave nova funcionando: a voz da Microsoft não precisa mais descansar.
+        descanso.azure = 0;
+        ultimoErro.azure = '';
+        vozAzureRecusada = '';
+        const tocou = await tocar(audio, minha);
+        return tocou ? { ok: true } : { ok: false, erro: 'A chave funciona, mas o navegador não deixou tocar o som. Clique na página e tente de novo.' };
+    } catch (err) {
+        return { ok: false, erro: err?.name === 'AbortError' ? 'O Azure demorou demais para responder.' : 'Sem conexão com o Azure (confira a região).' };
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
 }
 
 // Fala um texto (markdown) do começo, calando o que estava sendo falado.

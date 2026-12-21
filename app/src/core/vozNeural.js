@@ -148,7 +148,9 @@ export function decodificarAudio(bytes, mime = '') {
 }
 
 // Erros em que vale desistir da voz neural por um tempo (e falar com a do navegador): chave/permissão, cota, modelo.
-export function pausaDepoisDoErro(status) {
+// A cota DIÁRIA do plano grátis (poucas falas por dia) só volta no dia seguinte: descansa 1 h em vez de insistir a cada minuto.
+export function pausaDepoisDoErro(status, mensagem = '') {
+    if (status === 429 && /per ?day|daily|PerDay|por dia/i.test(String(mensagem || ''))) return 60 * 60000;
     if (status === 429) return 60000;           // cota: tenta de novo em 1 min
     if (status === 401 || status === 403) return 10 * 60000; // chave sem acesso ao TTS
     if (status === 404 || status === 400) return 10 * 60000; // modelo ou pedido recusado
