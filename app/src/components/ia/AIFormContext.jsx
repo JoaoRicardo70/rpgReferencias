@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { ref, set, get, update, runTransaction } from 'firebase/database';
+import { ref, set, get } from 'firebase/database';
 import { db, auth } from '../../services/firebase-config';
 import useStore, { sanitizarNome, fichaPadrao } from '../../stores/useStore';
 import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
@@ -23,7 +23,6 @@ import { capturarTela } from '../../services/capturaTela';
 import { lerChamada } from '../../services/chamadaSexta';
 import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '../../core/confiancaSexta';
 import { montarFichaNpc } from '../../core/npcSexta';
-import { normalizarRegiaoAzure } from '../../core/vozAzure';
 import { criarRascunho } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -38,80 +37,10 @@ import {
 } from '../../services/sextaFeiraDados';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
-// Períodos do "Resumir sessão" (valor -> rótulo). 'ultimo' = desde o último resumo feito.
-export const PERIODOS_RESUMO = { hoje: 'de hoje', '6h': 'das últimas 6 horas', ultimo: 'desde o último resumo' };
-
-// Depois de tanto tempo sem mexer num arco, a próxima edição guarda o texto anterior como versão.
-const INTERVALO_VERSAO_EDICAO_MS = 10 * 60 * 1000;
-
-function inicioDoDia() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
-
-// 🎚️ Preferências do chat guardadas neste navegador (fontes que a Sexta-Feira usa + voz).
-const CHAVE_PREFERENCIAS_CHAT = 'rpgSextaFeira_preferencias';
-// protocoloTotal (⚡, só quem tem confiança total — core/confiancaSexta.js): as criações que a pessoa pode aplicar entram sozinhas.
-export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false };
-function lerPreferenciasChat() {
-    try {
-        const salvo = JSON.parse(localStorage.getItem(CHAVE_PREFERENCIAS_CHAT) || 'null');
-        return { ...PREFERENCIAS_CHAT_PADRAO, ...(salvo && typeof salvo === 'object' ? salvo : {}) };
-    } catch (e) { return { ...PREFERENCIAS_CHAT_PADRAO }; }
-}
-function salvarPreferenciasChat(pref) {
-    try { localStorage.setItem(CHAVE_PREFERENCIAS_CHAT, JSON.stringify(pref)); } catch (e) { /* sem localStorage */ }
-}
-
-// 🔊 Leitura em voz alta: services/falaSexta.js (frase a frase, começando enquanto a resposta ainda chega).
-
-// Cópia local da conversa, separada por mesa (a de uma mesa nunca aparece na outra).
-function chaveChatLocal(mesaId, nome) { return `rpgSextaFeira_chat_${mesaId || 'semMesa'}_${nome}`; }
-
-// 🖥️ PASSAGEM DA CONVERSA (aba Oráculo → gaveta lateral). Quando a Sexta-Feira mexe na tela a partir da aba Oráculo, a
-// aba sai de cena e a conversa continua na gaveta. A aba grava a conversa no navegador antes de sair e deixa aqui a
-// marca da passagem: a gaveta que abre em seguida confia nessa cópia (a da mesa, gravada com espera, pode estar atrás)
-// e a regrava na mesa.
-const VALIDADE_PASSAGEM = 20000; // ms
-const passagensConversa = new Map();
-function marcarPassagem(chave) { passagensConversa.set(chave, Date.now()); }
-// Não apaga a marca ao ler (o StrictMode monta duas vezes): ela só vale por alguns segundos.
-function passagemRecente(chave) {
-    const em = passagensConversa.get(chave);
-    return !!em && Date.now() - em <= VALIDADE_PASSAGEM;
-}
-
-// 📄 O leitor de PDF (pdfjs, pesado) só é baixado quando alguém anexa um PDF: o chat e a gaveta abrem mais leves.
-let pdfjsCarregando = null;
-function carregarPdfjs() {
-    if (!pdfjsCarregando) {
-        pdfjsCarregando = import('pdfjs-dist').then((pdfjsLib) => {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
-            return pdfjsLib;
-        }).catch((err) => { pdfjsCarregando = null; throw err; });
-    }
-    return pdfjsCarregando;
-}
-
-// --- GERADOR DE RANKS ---
-export const baseRanks = [
-    { id: 'EX', cor: '#ffffff', text: '#000' },
-    { id: 'Z+', cor: '#e040fb', text: '#000' }, { id: 'Z', cor: '#aa00ff', text: '#fff' }, { id: 'Z-', cor: '#7b1fa2', text: '#fff' },
-    { id: 'S+', cor: '#ff5252', text: '#000' }, { id: 'S', cor: '#ff003c', text: '#fff' }, { id: 'S-', cor: '#c50000', text: '#fff' },
-    { id: 'A+', cor: '#ffff00', text: '#000' }, { id: 'A', cor: '#ffcc00', text: '#000' }, { id: 'A-', cor: '#f57f17', text: '#000' },
-    { id: 'B+', cor: '#18ffff', text: '#000' }, { id: 'B', cor: '#00ffcc', text: '#000' }, { id: 'B-', cor: '#00b8d4', text: '#000' },
-    { id: 'C+', cor: '#448aff', text: '#000' }, { id: 'C', cor: '#0088ff', text: '#fff' }, { id: 'C-', cor: '#01579b', text: '#fff' },
-    { id: 'D+', cor: '#69f0ae', text: '#000' }, { id: 'D', cor: '#00e676', text: '#000' }, { id: 'D-', cor: '#00c853', text: '#000' },
-];
-
-export const extendedLetters = ['E','F','G','H','I','J','K','L','M','N','O','P','Q','R'];
-export const extendedRanks = [];
-extendedLetters.forEach((letra, i) => {
-    const val = Math.max(40, 140 - (i * 7)); 
-    const hex = val.toString(16).padStart(2, '0');
-    const cor = `#${hex}${hex}${hex}`; 
-    extendedRanks.push({ id: `${letra}+`, cor: cor, text: '#fff' });
-    extendedRanks.push({ id: `${letra}`, cor: cor, text: '#fff' });
-    extendedRanks.push({ id: `${letra}-`, cor: cor, text: '#fff' });
-});
-export const TODOS_RANKS = [...baseRanks, ...extendedRanks];
+import useConfigSextaFeira from './useConfigSextaFeira';
+import { PERIODOS_RESUMO, INTERVALO_VERSAO_EDICAO_MS, inicioDoDia, PREFERENCIAS_CHAT_PADRAO, lerPreferenciasChat, salvarPreferenciasChat, chaveChatLocal, marcarPassagem, passagemRecente, carregarPdfjs, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS } from './sextaFeiraChatLocal';
+// Reexportados: quem importava daqui continua funcionando.
+export { PERIODOS_RESUMO, PREFERENCIAS_CHAT_PADRAO, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS };
 
 const AIFormContext = createContext(null);
 
@@ -1321,47 +1250,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
     // 🔔 O aviso "o Mestre aprovou/recusou seu pedido" vive em components/combate/EfeitosDeFundo.jsx (aparece em qualquer aba).
 
-    // ⚙️ Config da Sexta-Feira na mesa (só Mestre/Co-Mestre). Lida por hooks/useSextaFeiraMesa.js.
-    const salvarConfigSextaFeira = useCallback(async ({ chaveGemini, modelo }) => {
-        if (!isMestre || !mesaId || !db) return false;
-        const chave = String(chaveGemini || '').trim();
-        // A voz da Microsoft mora no mesmo nó: trocar ou remover a chave do Gemini não apaga a dela.
-        const atual = useStore.getState().sextaFeiraConfig || {};
-        const vozAzure = atual.chaveAzure && atual.regiaoAzure ? { chaveAzure: atual.chaveAzure, regiaoAzure: atual.regiaoAzure } : null;
-        const novaConfig = chave
-            ? { chaveGemini: chave, modelo: String(modelo || '').trim() || MODELO_GEMINI_PADRAO, ...(vozAzure || {}), atualizadoEm: Date.now() }
-            : (vozAzure ? { ...vozAzure, atualizadoEm: Date.now() } : null);
-        await set(ref(db, `mesas/${mesaId}/sextaFeira/config`), novaConfig);
-        // Status "online" na hora, sem depender da escuta (ex.: escuta recusada antes de as regras mudarem).
-        useStore.getState().setSextaFeiraConfig(novaConfig);
-        return true;
-    }, [isMestre, mesaId]);
-
-    // 🎙️ Voz natural da Microsoft (Azure): chave + região, no mesmo nó da config (só Mestre). Chave vazia = remove.
-    const salvarVozAzureSexta = useCallback(async ({ chaveAzure, regiaoAzure }) => {
-        if (!isMestre || !mesaId || !db) return false;
-        const chave = String(chaveAzure || '').trim();
-        const regiao = normalizarRegiaoAzure(regiaoAzure);
-        const caminho = ref(db, `mesas/${mesaId}/sextaFeira/config`);
-        const anterior = useStore.getState().sextaFeiraConfig || {};
-        if (chave && !regiao) return false; // chave sem região válida: não salva (nem apaga)
-        if (chave && regiao) {
-            const campos = { chaveAzure: chave, regiaoAzure: regiao, atualizadoEm: Date.now() };
-            await update(caminho, campos);
-            useStore.getState().setSextaFeiraConfig({ ...anterior, ...campos });
-            return true;
-        }
-        // Remover: só os campos da voz (nunca o nó inteiro: a chave do Gemini pode existir mesmo sem a escuta ter chegado).
-        await update(caminho, { chaveAzure: null, regiaoAzure: null });
-        // Sem chave nenhuma, o que sobra no nó (atualizadoEm, modelo) não serve para nada: apaga o nó. Só confere o que está no servidor
-        // (a chave do Gemini pode existir sem a escuta ter chegado): sem cópia local, não mexe.
-        try { Promise.resolve(runTransaction(caminho, (atual) => (atual && !atual.chaveGemini && !atual.chaveAzure ? null : undefined))).catch(() => {}); } catch (e) { /* limpeza é opcional */ }
-        const restante = { ...anterior };
-        delete restante.chaveAzure;
-        delete restante.regiaoAzure;
-        useStore.getState().setSextaFeiraConfig(Object.keys(restante).length ? restante : null);
-        return true;
-    }, [isMestre, mesaId]);
+    // ⚙️ Config da Sexta-Feira na mesa (só Mestre/Co-Mestre): components/ia/useConfigSextaFeira.js. Lida por hooks/useSextaFeiraMesa.js.
+    const { salvarConfigSextaFeira, salvarVozAzureSexta } = useConfigSextaFeira({ isMestre, mesaId });
 
     const handleKeyDown = useCallback((e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensagem(); } }, [enviarMensagem]);
 
