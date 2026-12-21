@@ -187,9 +187,11 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     // ⌨️ O teclado só anda com o personagem quando o tabuleiro está em uso: o último clique foi dentro dele. Clicou fora
     // (no chat, na ficha...), as teclas voltam a ser da página (Espaço rola, setas, botões).
     const caixa = useRef(null);
-    const [tabuleiroEmUso, setTabuleiroEmUso] = useState(false);
+    const [tabuleiroTocado, setTabuleiroTocado] = useState(false);
+    // Com o Mapa escondido (outra aba aberta pela Sexta, por atalho...), as teclas são da página; voltando, valem de novo.
+    const tabuleiroEmUso = tabuleiroTocado && naTela;
     useEffect(() => {
-        const tocar = (e) => setTabuleiroEmUso(!!caixa.current && caixa.current.contains(e.target));
+        const tocar = (e) => setTabuleiroTocado(!!caixa.current && caixa.current.contains(e.target));
         document.addEventListener('pointerdown', tocar, true);
         return () => document.removeEventListener('pointerdown', tocar, true);
     }, []);
@@ -212,7 +214,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         reguaNaCasa.current = '';
     }, []);
     useEffect(() => {
-        if (!tabuleiroEmUso && !reguaLigada) return undefined;
+        if (!naTela || (!tabuleiroEmUso && !reguaLigada)) return undefined; // Mapa escondido: R e Esc são da página
         const aoApertar = (e) => {
             if (e.defaultPrevented) return;
             // R liga sempre que o tabuleiro está em uso; ligada, R e Esc desligam (menos escrevendo num campo).
@@ -226,7 +228,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
         };
         window.addEventListener('keydown', aoApertar);
         return () => window.removeEventListener('keydown', aoApertar);
-    }, [tabuleiroEmUso, reguaLigada, alternarRegua, primeiraPessoa]);
+    }, [naTela, tabuleiroEmUso, reguaLigada, alternarRegua, primeiraPessoa]);
     // 📍 "Olhem aqui": G marca a casa apontada (mouse ou mira), Alt+clique marca a casa clicada, e o botão deixa o
     // próximo clique marcar. O ping vai para todos (services/ping.js); aqui só se decide onde.
     const [pingArmado, setPingArmado] = useState(false);
@@ -470,7 +472,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             aria-pressed={modoCamera === modo}
             disabled={modo !== CAMERA_LIVRE && !focoNoMapa}
             title={modo !== CAMERA_LIVRE && !focoNoMapa ? 'Coloque o seu personagem no Mapa primeiro' : titulo}
-            onClick={(e) => { setModoCamera(modo); setTabuleiroEmUso(true); if (e.detail > 0) e.currentTarget.blur(); }}
+            onClick={(e) => { setModoCamera(modo); setTabuleiroTocado(true); if (e.detail > 0) e.currentTarget.blur(); }}
         >
             {texto}
         </button>
@@ -499,7 +501,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                     className={`btn-neon camera3d-botao camera3d-regua${reguaLigada ? ' ativo' : ''}`}
                     aria-pressed={reguaLigada}
                     title="Régua (R): mede até onde o mouse aponta, com a mesma conta do alcance. Clique fixa; Esc desliga."
-                    onClick={(e) => { alternarRegua(); setTabuleiroEmUso(true); if (e.detail > 0) e.currentTarget.blur(); }}
+                    onClick={(e) => { alternarRegua(); setTabuleiroTocado(true); if (e.detail > 0) e.currentTarget.blur(); }}
                 >
                     📏 Régua
                 </button>
@@ -519,7 +521,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
                         className={`btn-neon camera3d-botao camera3d-ping${pingArmado ? ' ativo' : ''}`}
                         aria-pressed={pingArmado}
                         title="Olhem aqui (G): marca uma casa para todos verem por alguns segundos. Com o botão, o próximo clique marca; Alt+clique também marca."
-                        onClick={(e) => { setPingArmado(a => !a); setTabuleiroEmUso(true); if (e.detail > 0) e.currentTarget.blur(); }}
+                        onClick={(e) => { setPingArmado(a => !a); setTabuleiroTocado(true); if (e.detail > 0) e.currentTarget.blur(); }}
                     >
                         📍 Olhem aqui
                     </button>

@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import Tabuleiro3D from './Tabuleiro3D';
+import useStore from '../../stores/useStore';
 
 const h = vi.hoisted(() => ({ teclado: [] }));
 vi.mock('./Relevo3D', () => ({ default: () => null }));
@@ -10,7 +11,9 @@ vi.mock('./EfeitosArremesso3D', () => ({ default: () => null }));
 vi.mock('./MovimentoPorTeclado3D', () => ({ default: (p) => { h.teclado.push(p); return <div data-testid="teclado" data-ativo={String(p.ativo)} />; } }));
 vi.mock('@react-three/fiber', () => ({ Canvas: ({ children, className }) => <div data-testid="canvas" className={className}>{children}</div>, useFrame: () => {}, useThree: () => ({}) }));
 vi.mock('@react-three/drei', () => ({ OrbitControls: () => null, Grid: () => null, Sky: () => null, Html: ({ children }) => <div>{children}</div> }));
-
+
+// As teclas do 3D só valem com o Mapa na tela (core/navegacao.js > mapaEstaNaTela).
+beforeEach(() => { useStore.setState({ abaAtiva: 'aba-mapa' }); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); h.teclado.length = 0; });
 
 const TOKENS = [{ nome: 'Alice', x: 1, y: 1, z: 0, cor: '#0f0' }, { nome: 'Bruno', x: 3, y: 3, z: 0, cor: '#f00' }];
