@@ -51,6 +51,12 @@ export const DESTINO_HUB = { id: 'aba-hub', icone: '🏠', nome: 'Mesa (tela ini
 // Comunicação: chamada de voz). As demais só existem enquanto estão na tela — navegar fica leve.
 export const ABAS_SEMPRE_MONTADAS = ['aba-mapa', 'aba-comunicacao'];
 
+// 🗺️ O Mapa está à vista? Ele fica montado (e escondido) nas outras abas; no modo Mesa continua ao fundo. Fora da vista,
+// as cenas 3D param de desenhar (Tabuleiro3D, GloboTerra3D), como já acontece quando a aba do navegador fica em segundo plano.
+export function mapaEstaNaTela(abaAtiva, modoNavegacao) {
+    return abaAtiva === 'aba-mapa' || modoNavegacao === 'mesa';
+}
+
 export function abaPrecisaFicarMontada(id) {
     return ABAS_SEMPRE_MONTADAS.includes(id);
 }

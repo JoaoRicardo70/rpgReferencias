@@ -11,6 +11,8 @@ import Pings3D from './Pings3D';
 import AjudaControles3D from './AjudaControles3D';
 import AvisosSexta3D from './AvisosSexta3D';
 import CapturadorDaCena3D from './CapturadorDaCena3D';
+import useStore from '../../stores/useStore';
+import { mapaEstaNaTela } from '../../core/navegacao';
 import { jaViuAjuda, marcarAjudaVista } from '../../core/ajuda3D';
 import { teclaDoPing } from '../../core/ping3D';
 import { ambienteComClima, climaDaCena } from '../../core/clima3D';
@@ -172,6 +174,8 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     const [mapTexture, setMapTexture] = useState(null);
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
+    // 💤 Mapa escondido (outra aba aberta): a cena para de desenhar e volta de onde estava quando o Mapa reaparece.
+    const naTela = useStore(s => mapaEstaNaTela(s.abaAtiva, s.modoNavegacao));
     const posicoes = useRef(new Map()); // onde cada token está desenhado agora (TokenAnimado3D escreve, a câmera lê)
     const passoPrevisto = useRef(null); // ⌨️🔮 o último passo do teclado (MovimentoPorTeclado3D escreve, o token do foco desenha na hora)
     const tokenDoFoco = focoNome ? (tokens || []).find(tk => tk.nome === focoNome) : null;
@@ -544,7 +548,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             {/* 🎯 A mira do centro, com o mouse travado na 1ª pessoa: os cliques valem onde ela aponta. */}
             {primeiraPessoa && mouseTravado && <div className="camera3d-mira" aria-hidden="true" />}
             {/* className: a cena vira um "andar" próprio, então os nomes (Html) não passam por cima da barra da câmera. */}
-            <Canvas key={chaveDaCena(qualidade)} className="tabuleiro3d-cena" events={eventosComMira} shadows={opcoes.sombras} dpr={opcoes.dpr} gl={{ antialias: opcoes.antisserrilhado }} camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
+            <Canvas key={chaveDaCena(qualidade)} frameloop={naTela ? 'always' : 'never'} className="tabuleiro3d-cena" events={eventosComMira} shadows={opcoes.sombras} dpr={opcoes.dpr} gl={{ antialias: opcoes.antisserrilhado }} camera={{ position: [centro, mapSize * 1.1, mapSize * 1.4], fov: 50, far: 1200 }}>
                 {/* 🕶️ Personagem Cego: sem céu, quase sem luz (ambienteDaCena devolve a escuridão). */}
                 {/* 👁️ A Sexta-Feira enxerga a cena quando tira uma foto da tela (services/capturaTela.js). */}
                 <CapturadorDaCena3D />

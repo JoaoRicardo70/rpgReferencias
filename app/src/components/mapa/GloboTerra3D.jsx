@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { AdditiveBlending as THREE_AdditiveBlending, BackSide as THREE_BackSide, CanvasTexture as THREE_CanvasTexture, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace } from 'three';
+import useStore from '../../stores/useStore';
+import { mapaEstaNaTela } from '../../core/navegacao';
 import { CONTINENTES_RUNETERRA, ILHAS_RUNETERRA, ALTURA_MAPA, LARGURA_MAPA, pontosDoCaminho, costaOrganica, sorteadorComSemente } from '../../core/globoTerra';
 
 // ==========================================
@@ -173,6 +175,7 @@ function Planeta({ estado, parado }) {
 
 export default function GloboTerra3D() {
     const reduzir = typeof document !== 'undefined' && (document.body.classList.contains('reduzir-animacoes') || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+    const naTela = useStore(s => mapaEstaNaTela(s.abaAtiva, s.modoNavegacao)); // 💤 Mapa escondido: o globo para de girar
     const estado = useRef({ arrastando: false, ultimoX: 0, ultimoY: 0, ultimoT: 0, rotY: 0, rotX: 0.12, velY: 0.06, velX: 0, velAuto: 0.06 });
 
     const aoPressionar = (e) => {
@@ -200,7 +203,7 @@ export default function GloboTerra3D() {
 
     return (
         <div className="globo-3d" onPointerDown={aoPressionar} onPointerMove={aoMover} onPointerUp={aoSoltar} onPointerCancel={aoSoltar} onPointerLeave={aoSoltar}>
-            <Canvas camera={{ position: [0, 0, 4.8], fov: 30 }} gl={{ alpha: true, antialias: true }} dpr={[1, 2]}>
+            <Canvas frameloop={naTela ? 'always' : 'never'} camera={{ position: [0, 0, 4.8], fov: 30 }} gl={{ alpha: true, antialias: true }} dpr={[1, 2]}>
                 <Planeta estado={estado} parado={reduzir} />
             </Canvas>
         </div>
