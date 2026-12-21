@@ -24,6 +24,10 @@ import { useElementosForm, emogis, cores, BONUS_OPTIONS, NIVEIS_DOMINIO } from '
 import { getNivelDominio, getFracaoDominio, calcularReducaoDanoElemental } from '../../core/dominios';
 import { getInfoPolaridade } from '../../core/polaridade';
 import { bonusBuffTemporario } from '../../core/aoAcertar';
+import FichaTecnica from '../shared/FichaTecnica';
+import FormularioRecolhivel from '../shared/FormularioRecolhivel';
+import { blocosDaTecnica, etiquetasDeEstados } from '../../core/fichaTecnica';
+import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 
 const FALLBACK = <div style={{ opacity: 0.5, padding: 10 }}>Elementos provider não encontrado...</div>;
 
@@ -387,7 +391,6 @@ export function ElementosMagiaCard({ magia }) {
     const bTipo = magia.bonusTipo || 'nenhum';
     const propText = bTipo === 'nenhum' ? 'Básico' : bTipo.replace('_', ' ').toUpperCase();
     const bValorStr = bTipo === 'nenhum' ? '' : `: ${bTipo.includes('mult_') ? 'x' : '+'}${magia.bonusValor || 0}`;
-    const dadosStr = magia.dadosExtraQtd > 0 ? ` | Dados Extra: +${magia.dadosExtraQtd}d${magia.dadosExtraFaces || 20}` : '';
     
     const custoFinal = isInato ? 0 : (magia.custoValor * redCustoMult);
     let txtCusto = `${custoFinal}% (${energiaAtiva?.toUpperCase()})`;
@@ -397,7 +400,6 @@ export function ElementosMagiaCard({ magia }) {
 
     const mec = magia.tipoMecanica || 'ataque';
     const alvoStr = magia.alvosAfetados === 'inimigos' ? 'Inimigos' : magia.alvosAfetados === 'aliados' ? 'Aliados' : 'Todos';
-    const durStr = magia.duracaoZona > 0 ? `${magia.duracaoZona} Turnos` : 'Instantâneo';
     
     let regente = 'inteligencia';
     let modBase = 0;
@@ -427,16 +429,10 @@ export function ElementosMagiaCard({ magia }) {
             transition: 'all 0.3s ease'
         }}>
             
-            {magia.notasIA && (
-                <div style={{ padding: '4px 10px', fontSize: '0.85em', fontStyle: 'italic', borderBottom: '1px dashed currentColor', marginBottom: '10px', opacity: 0.8 }}>
-                    <strong>Anotação Adicional:</strong> {magia.notasIA}
-                </div>
-            )}
-
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 15 }}>
                 <div style={{ flex: 1 }}>
                     <h3 style={{ margin: 0, color: corPura, fontSize: '1.4em', fontWeight: 'bold' }}>
-                        {emogis[elemText] || '\u2728'} {magia.nome || 'Magia'} <span style={{fontSize: '0.6em', opacity: 0.6, color: 'inherit'}}>(Alcance: {magia.alcanceQuad || 1}Q)</span>
+                        {emogis[elemText] || '\u2728'} {magia.nome || 'Magia'}
                     </h3>
                     
                     {magia.uso === 'infusao' && <span className="uso-habilidade-selo" title="Desequipa sozinha quando o golpe termina">✨ Infusão: Ação Bônus, vale 1 golpe</span>}
@@ -448,10 +444,20 @@ export function ElementosMagiaCard({ magia }) {
                         </p>
                     )}
 
+                    {/* 📋 Ficha técnica (core/fichaTecnica.js): Dados, Custo, Alcance, Área… em blocos; a regra especial no fim. */}
+                    <FichaTecnica
+                        blocos={blocosDaTecnica(magia, { custoTexto: txtCusto })}
+                        efeitos={(magia.efeitos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                        passivos={(magia.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                        estados={etiquetasDeEstados(magia.aplicaEstados)}
+                        regra={magia.notasIA || ''}
+                        vazio="Sem efeito numérico extra."
+                    />
                     <div style={{ fontSize: '0.9em', marginTop: '10px', opacity: 0.9 }}>
-                        <strong>Mecânica:</strong> {mec.toUpperCase()} {mec === 'saving' ? `(CD ${cd} - ${magia.savingAttr?.toUpperCase()})` : mec === 'ataque' ? `(+${bonusAcerto} Acerto)` : ''}
+                        <strong>Execução:</strong> {mec.toUpperCase()} {mec === 'saving' ? `(CD ${cd} - ${magia.savingAttr?.toUpperCase()})` : mec === 'ataque' ? `(+${bonusAcerto} Acerto)` : ''}
                         <br/>
-                        {magia.areaQuad > 0 && <span><strong>Área:</strong> {magia.areaQuad}Q | <strong>Alvos:</strong> {alvoStr} | <strong>Zona:</strong> {durStr}<br/></span>}
+                        {/* Área e Zona já estão nos blocos da ficha técnica: aqui só quem a área atinge. */}
+                        {magia.areaQuad > 0 && <span><strong>Alvos:</strong> {alvoStr}<br/></span>}
                         {magia.elementosAfetados && <span><strong>Reage com:</strong> {magia.elementosAfetados}<br/></span>}
                     </div>
 
@@ -470,8 +476,8 @@ export function ElementosMagiaCard({ magia }) {
                     )}
 
                     <div style={{ fontSize: '0.85em', marginTop: '10px', opacity: 0.7, borderTop: '1px dotted currentColor', paddingTop: '5px' }}>
-                        <strong>Bônus:</strong> {propText}{bValorStr}{dadosStr} <br/>
-                        <strong>Custo:</strong> {txtCusto}
+                        {/* Dados e Custo já estão nos blocos da ficha técnica acima. */}
+                        <strong>Bônus:</strong> {propText}{bValorStr}
                     </div>
                 </div>
 
@@ -524,5 +530,20 @@ export function ElementosMagiaLista() {
                 </>
             )}
         </div>
+    );
+}
+
+// ➕ Formulário de Técnica recolhido quando o elemento aberto já tem Técnicas (components/shared/FormularioRecolhivel.jsx).
+export function ElementosFormRecolhivel() {
+    const ctx = useElementosForm();
+    if (!ctx) return <ElementosFormMagia />;
+    return (
+        <FormularioRecolhivel
+            rotulo={`Criar Técnica de ${ctx.elemSelecionado || 'elemento'}`}
+            forcarAberto={!(ctx.magiasDoGrupo || []).length || !!String(ctx.nomeElem || '').trim() || !!String(ctx.descricaoElem || '').trim()}
+            editando={!!ctx.elemEditandoId}
+        >
+            <ElementosFormMagia />
+        </FormularioRecolhivel>
     );
 }

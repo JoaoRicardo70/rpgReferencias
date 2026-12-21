@@ -1,7 +1,7 @@
 import React from 'react';
 import { ElementosFormProvider } from './ElementosFormContext';
 import EnsinamentosRecebidos from '../shared/EnsinamentosRecebidos';
-import { ElementosNavegacaoLivro, ElementosGrimorio, ElementosFormMagia, ElementosMagiaLista, ElementosImportadorIA } from './ElementosSubComponents';
+import { ElementosNavegacaoLivro, ElementosGrimorio, ElementosFormRecolhivel, ElementosMagiaLista, ElementosImportadorIA } from './ElementosSubComponents';
 
 export default function ElementosPanel({ className, children }) {
     const hasChildren = React.Children.count(children) > 0
@@ -15,7 +15,7 @@ export default function ElementosPanel({ className, children }) {
                         {/* 🔥 A NAVEGAÇÃO DE PÁGINAS ENTROU AQUI! 🔥 */}
                         <ElementosNavegacaoLivro />
                         <ElementosGrimorio />
-                        <ElementosFormMagia />
+                        <ElementosFormRecolhivel />
                         <ElementosMagiaLista />
                     </>
                 )}

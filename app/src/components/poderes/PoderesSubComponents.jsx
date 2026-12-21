@@ -13,6 +13,9 @@ import AoAcertarEditor from '../shared/AoAcertarEditor';
 import SuporteEditor from '../shared/SuporteEditor';
 import React, { useState, useId, useMemo, useRef, useEffect } from 'react';
 import { usePoderesForm, SINGULAR } from './PoderesFormContext';
+import FichaTecnica from '../shared/FichaTecnica';
+import FormularioRecolhivel from '../shared/FormularioRecolhivel';
+import { blocosDoPoder, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriasNaoLiberadas, idCategoriaPoder, usaMaestriaRequerida, textoGrauSingularidade, DICA_LIBERAR_CATEGORIAS } from '../../core/categoriasPoder';
 import { SECOES_FORM, resumirSecoes, rascunhoTemConteudo } from '../../core/rascunhoPoder';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
@@ -916,18 +919,11 @@ export function PoderesLista() {
                         <div key={p.id} className={`grimorio-poder${isEquipped ? ' ativo' : ''}${ehDestaque(destaqueSexta, 'poderes', p.id) ? ' destaque-sexta' : ''}`}
                             ref={ehDestaque(destaqueSexta, 'poderes', p.id) ? rolarAteODestaque : undefined}>
                             
-                            {p.notasIA && (
-                                <div className="grimorio-poder-nota">
-                                    <strong>Anotação Adicional:</strong> {p.notasIA}
-                                </div>
-                            )}
-
                             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 15 }}>
                                 {p.imagemUrl && <img className="grimorio-poder-img" src={p.imagemUrl} alt="" loading="lazy" />}
                                 <div style={{ flex: 1 }}>
                                     <h3 style={{ margin: 0, fontSize: '1.4em', fontWeight: 'bold' }}>
-                                        {p.nome || 'Poder'} 
-                                        <span style={{fontSize: '0.6em', opacity: 0.6, fontWeight: 'normal'}}> (Alcance: {p.alcance || 1}Q)</span>
+                                        {p.nome || 'Poder'}{' '}
                                         {p.vertente && (
                                             <span className="grimorio-selo">
                                                 {pVertenteLower.includes('elemental') ? `🌪️ ELEMENTAL: ${p.elemento || '?'}` : p.vertente.toUpperCase()}
@@ -997,17 +993,14 @@ export function PoderesLista() {
                                         </p>
                                     )}
 
-                                    <div style={{ fontSize: '0.85em', marginTop: '10px', opacity: 0.7, borderTop: '1px dotted currentColor', paddingTop: '5px' }}>
-                                        <strong>Mecânica:</strong> {txtArr.join(' | ') || 'Sem bônus matemático.'}
-                                        {(p.efeitosPassivos || []).length > 0 && (
-                                            <span style={{ display: 'block', marginTop: '4px', fontStyle: 'italic' }}>
-                                                {(p.efeitosPassivos || []).map(e => {
-                                                    if (!e) return '';
-                                                    return resumirEfeitoParaCartao(e, '[PASSIVO] ');
-                                                }).filter(Boolean).join(' | ')}
-                                            </span>
-                                        )}
-                                    </div>
+                                    {/* 📋 Ficha técnica (core/fichaTecnica.js): Dano, Custo, Alcance… em blocos; efeitos em etiquetas; a regra em texto no fim. */}
+                                    <FichaTecnica
+                                        blocos={blocosDoPoder(p)}
+                                        efeitos={txtArr}
+                                        passivos={(p.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                                        estados={etiquetasDeEstados(p.aplicaEstados)}
+                                        regra={p.notasIA || ''}
+                                    />
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: '120px' }}>
                                     
@@ -1263,6 +1256,12 @@ export function PoderesAuditoria() {
     );
 }
 
+// Há algo escrito no formulário (nome, descrição, efeitos — digitado, importado ou vindo da Sexta-Feira)? Aí ele não se esconde.
+function temRascunhoNaTela(ctx) {
+    return !!(String(ctx.nomePoder || '').trim() || String(ctx.descricaoPoder || '').trim()
+        || (ctx.efeitosTemp || []).length || (ctx.efeitosTempPassivos || []).length);
+}
+
 export function PoderesAreaCentral() {
     const ctx = usePoderesForm();
     const uid = useId();
@@ -1275,7 +1274,14 @@ export function PoderesAreaCentral() {
                 <EnsinamentosRecebidos tipo="poder" />
                 <PoderesImportadorIA />
                 <ModelosPoderAssistente />
-                <PoderesFormEditor />
+                {/* ➕ Com itens na lista, o formulário fica recolhido: o que já existe (e o que a Sexta criou) vem primeiro. */}
+                <FormularioRecolhivel
+                    rotulo={`Criar ${(SINGULAR[abaAtual] || 'Poder/Habilidade').toLowerCase()}`}
+                    forcarAberto={!ctx || !(ctx.itensFiltrados || []).length || temRascunhoNaTela(ctx)}
+                    editando={!!(ctx && ctx.poderEditandoId)}
+                >
+                    <PoderesFormEditor />
+                </FormularioRecolhivel>
                 <PoderesLista />
                 <PoderesAuditoria />
             </div>

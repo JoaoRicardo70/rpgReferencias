@@ -35,7 +35,6 @@ import {
     chaveVersaoArco, salvarVersaoArco, listarVersoesArco, guardarNaLixeira, listarLixeira, removerDaLixeira,
     enviarPendente,
 } from '../../services/sextaFeiraDados';
-import * as pdfjsLib from 'pdfjs-dist';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 // Períodos do "Resumir sessão" (valor -> rótulo). 'ultimo' = desde o último resumo feito.
@@ -78,7 +77,17 @@ function passagemRecente(chave) {
     return !!em && Date.now() - em <= VALIDADE_PASSAGEM;
 }
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+// 📄 O leitor de PDF (pdfjs, pesado) só é baixado quando alguém anexa um PDF: o chat e a gaveta abrem mais leves.
+let pdfjsCarregando = null;
+function carregarPdfjs() {
+    if (!pdfjsCarregando) {
+        pdfjsCarregando = import('pdfjs-dist').then((pdfjsLib) => {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+            return pdfjsLib;
+        }).catch((err) => { pdfjsCarregando = null; throw err; });
+    }
+    return pdfjsCarregando;
+}
 
 // --- GERADOR DE RANKS ---
 export const baseRanks = [
@@ -680,6 +689,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
 
     const extrairTextoPDF = useCallback(async (file) => {
         const arrayBuffer = await file.arrayBuffer();
+        const pdfjsLib = await carregarPdfjs();
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         let textoCompleto = '';
         for (let i = 1; i <= pdf.numPages; i++) {

@@ -4791,3 +4791,30 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .avisos-sexta3d-voz.ativo { border-color: #00ffcc; box-shadow: 0 0 8px rgba(0, 255, 204, 0.4); }
 @keyframes avisosSexta3dEntra { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .avisos-sexta3d-item { animation: none; } }
+
+/* 📋 Ficha técnica dos cartões (components/shared/FichaTecnica.jsx): blocos de leitura rápida + efeitos em etiquetas. */
+.ficha-tecnica { margin-top: 10px; padding-top: 8px; border-top: 1px dotted rgba(var(--cor-primaria-rgb), 0.35); display: flex; flex-direction: column; gap: 8px; }
+.ficha-tecnica-blocos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ficha-tecnica-bloco { min-width: 72px; padding: 4px 10px; border: 1px solid rgba(var(--cor-primaria-rgb), 0.35); border-radius: 8px; background: rgba(var(--cor-primaria-rgb), 0.06); }
+.ficha-tecnica-bloco dt { font-size: 0.68em; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.65; }
+.ficha-tecnica-bloco dd { margin: 0; font-weight: bold; font-size: 0.95em; color: var(--cor-primaria); }
+.ficha-tecnica-efeitos { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 0.82em; }
+.ficha-tecnica-rotulo { margin-right: 2px; opacity: 0.8; }
+.ficha-tecnica-vazio { opacity: 0.6; font-style: italic; }
+.ficha-tecnica-etiqueta { padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(var(--cor-primaria-rgb), 0.4); background: rgba(var(--cor-primaria-rgb), 0.08); white-space: nowrap; }
+.ficha-tecnica-etiqueta.passivo { border-style: dashed; opacity: 0.9; }
+.ficha-tecnica-etiqueta.estado { border-color: rgba(var(--cor-secundaria-rgb), 0.5); background: rgba(var(--cor-secundaria-rgb), 0.1); }
+.ficha-tecnica-regra { margin: 0; padding: 6px 10px; font-size: 0.85em; border-left: 3px solid var(--cor-destaque); background: rgba(var(--cor-destaque-rgb), 0.06); border-radius: 0 6px 6px 0; }
+
+/* ➕ Formulário de criar recolhido quando já há itens (components/shared/FormularioRecolhivel.jsx). */
+.formulario-recolhivel:not(.aberto) > .formulario-recolhivel-conteudo { display: none; }
+.formulario-recolhivel-barra { width: 100%; margin: 0 0 10px; padding: 10px 14px; border: 1px dashed rgba(var(--cor-primaria-rgb), 0.5); border-radius: 10px; background: rgba(var(--cor-primaria-rgb), 0.05); color: var(--cor-primaria); font-family: inherit; font-weight: bold; text-align: left; cursor: pointer; }
+.formulario-recolhivel-barra:hover { background: rgba(var(--cor-primaria-rgb), 0.12); }
+
+/* 🔔 Botões dos gatilhos no cartão: do tamanho do texto, não da largura toda. */
+.gatilho-poder-linha .btn-neon { width: auto; flex: none; margin: 0; padding: 3px 10px; font-size: 0.85em; }
+/* Reescrever/Rasgar lado a lado sem quebrar a palavra no meio. */
+.grimorio-poder-acoes-linha { display: flex; gap: 6px; }
+.grimorio-poder-acoes-linha .btn-neon { flex: 1 1 auto; white-space: nowrap; word-break: normal; }
+.arsenal-item-tipo { color: var(--txt-suave); font-size: 0.85em; margin: 5px 0 0; }
+.arsenal-item-acoes { display: flex; gap: 10px; align-items: flex-start; align-self: flex-start; }

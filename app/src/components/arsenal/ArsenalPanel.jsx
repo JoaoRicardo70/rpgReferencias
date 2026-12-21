@@ -11,7 +11,8 @@ import {
     ArsenalEfeitosAtivos,
     ArsenalEfeitosPassivos,
     ArsenalForjarButton,
-    ArsenalInventarioList
+    ArsenalInventarioList,
+    ArsenalFormRecolhivel
 } from './ArsenalSubComponents';
 
 export default function ArsenalPanel({ className, children }) {
@@ -21,6 +22,7 @@ export default function ArsenalPanel({ className, children }) {
             <div className={['arsenal-panel', className].filter(Boolean).join(' ')}>
                 {hasChildren ? children : (
                     <>
+                        <ArsenalFormRecolhivel>
                         <div className="def-box" id="form-item-box">
                             <ArsenalFormTitle />
                             <ArsenalNomeInput />
@@ -35,6 +37,7 @@ export default function ArsenalPanel({ className, children }) {
                             <ArsenalEfeitosPassivos />
                             <ArsenalForjarButton />
                         </div>
+                        </ArsenalFormRecolhivel>
                         <ArsenalInventarioList />
                     </>
                 )}

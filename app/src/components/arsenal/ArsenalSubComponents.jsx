@@ -8,6 +8,10 @@ import SuporteEditor from '../shared/SuporteEditor';
 import ToggleEfeitosAtivos from './ToggleEfeitosAtivos';
 import { useArsenalForm, RARIDADES, BONUS_OPTIONS } from './ArsenalFormContext';
 import useStore from '../../stores/useStore';
+import FichaTecnica from '../shared/FichaTecnica';
+import FormularioRecolhivel from '../shared/FormularioRecolhivel';
+import { blocosDoItem, etiquetasDeEstados } from '../../core/fichaTecnica';
+import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import { tiposArmaDaMesa } from '../../core/requisitosHabilidade';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import FormasEditor from '../shared/FormasEditor';
@@ -271,10 +275,6 @@ export function ArsenalInventarioList() {
                     const bg = isEquipped ? 'rgba(255,204,0,0.1)' : 'rgba(0,0,0,0.4)';
                     const icon = p.tipo === 'arma' ? '\u2694\uFE0F' : p.tipo === 'armadura' ? '\uD83D\uDEE1\uFE0F' : '\uD83D\uDD2E';
 
-                    const bTipo = p.bonusTipo || '';
-                    const isMult = bTipo.includes('mult_');
-                    const prefixo = isMult ? 'x' : '+';
-                    const propText = bTipo.replace('_', ' ').toUpperCase();
 
                     return (
                         <div key={p.id} className={`def-box${ehDestaque(destaqueSexta, 'inventario', p.id) ? ' destaque-sexta' : ''}`} ref={ehDestaque(destaqueSexta, 'inventario', p.id) ? rolarAteODestaque : undefined} style={{ borderLeft: `5px solid ${c}`, background: bg, marginBottom: 10 }}>
@@ -283,14 +283,20 @@ export function ArsenalInventarioList() {
                                     <h3 style={{ margin: 0, color: c, textShadow: `0 0 10px ${c}` }}>
                                         {icon} {p.nome || 'Item'}
                                     </h3>
-                                    <p style={{ color: 'var(--txt-suave)', fontSize: '0.85em', margin: '5px 0 0' }}>
-                                        {(p.tipo || '').toUpperCase()}{p.armaTipo ? ` (${p.armaTipo.charAt(0).toUpperCase() + p.armaTipo.slice(1)})` : ''}{p.raridade ? ` | ${(p.raridade || '').charAt(0).toUpperCase() + (p.raridade || '').slice(1)}` : ''}{p.tipo === 'arma' && p.dadosQtd ? ` | Dano: ${p.dadosQtd}d${p.dadosFaces || 20}` : ''}{p.tipo === 'arma' ? ` | Alcance: ${p.alcance || 1}Q` : ''}
+                                    <p className="arsenal-item-tipo">
+                                        {(p.tipo || '').toUpperCase()}{p.armaTipo ? ` (${p.armaTipo.charAt(0).toUpperCase() + p.armaTipo.slice(1)})` : ''}
                                     </p>
-                                    <p style={{ color: 'var(--txt-ciano)', fontSize: '0.9em', margin: '5px 0 0' }}>
-                                        {propText}: <strong style={{ color: 'var(--txt-ouro)' }}>{prefixo}{p.bonusValor || 0}</strong>
-                                    </p>
+                                    {/* 📋 Ficha técnica (core/fichaTecnica.js): Dano, Alcance, Bônus, Raridade em blocos; efeitos em etiquetas. */}
+                                    <FichaTecnica
+                                        blocos={blocosDoItem(p)}
+                                        efeitos={(p.efeitos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                                        passivos={(p.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                                        estados={etiquetasDeEstados(p.aplicaEstados)}
+                                        regra={p.notasIA || ''}
+                                        vazio="Sem efeito extra."
+                                    />
                                 </div>
-                                <div style={{ display: 'flex', gap: 10 }}>
+                                <div className="arsenal-item-acoes">
                                     <button className="btn-neon" style={{ borderColor: c, color: c, padding: '5px 15px', fontSize: '1.1em', margin: 0 }} onClick={() => toggleEquiparItem(p.id)}>
                                         {isEquipped ? 'EQUIPADO' : 'GUARDADO'}
                                     </button>
@@ -332,5 +338,21 @@ export function ArsenalInventarioList() {
                 })
             )}
         </div>
+    );
+}
+
+// ➕ Formulário de forjar recolhido quando já há equipamentos (components/shared/FormularioRecolhivel.jsx).
+export function ArsenalFormRecolhivel({ children }) {
+    const ctx = useArsenalForm();
+    const equipamentos = ((ctx && ctx.inventario) || []).filter(i => i && i.tipo !== 'consumivel' && i.tipo !== 'mundano');
+    return (
+        <FormularioRecolhivel
+            rotulo="Forjar novo equipamento"
+            forcarAberto={!ctx || !equipamentos.length || !!String(ctx.nomeItem || '').trim()
+                || !!((ctx.efeitosTempArsenal || []).length || (ctx.efeitosTempPassivosArsenal || []).length)}
+            editando={!!(ctx && ctx.itemEditandoId)}
+        >
+            {children}
+        </FormularioRecolhivel>
     );
 }
