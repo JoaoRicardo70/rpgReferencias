@@ -3,6 +3,7 @@ import useStore, { sanitizarNome, fichaPadrao } from '../../stores/useStore';
 import { ref, set, onValue } from 'firebase/database'; // 🔥 INJETADO onValue PARA ESCUTA REAL-TIME 🔥
 import { database } from '../../services/firebase-config';
 import { useDialogosSexta } from './DialogosSexta';
+import { propsDeBotao } from '../shared/propsDeBotao';
 
 export default function AIArvoreGenealogica() {
     const personagens = useStore(s => s.personagens);
@@ -262,7 +263,7 @@ export default function AIArvoreGenealogica() {
         return (
             <li key={npc.id}>
                 {/* 🔥 LARGURA PADRONIZADA (width: 180px) ANTI-ESMAGAMENTO HORIZONTAL 🔥 */}
-                <div className="arvore-node-container" style={{ borderColor: isSelecionado ? '#00ffcc' : (isMorto ? '#ff4444' : '#333'), boxShadow: isSelecionado ? '0 0 15px rgba(0, 255, 204, 0.3)' : 'none' }} onClick={() => setNpcSelecionado(npc)}>
+                <div className="arvore-node-container" style={{ borderColor: isSelecionado ? '#00ffcc' : (isMorto ? '#ff4444' : '#333'), boxShadow: isSelecionado ? '0 0 15px rgba(0, 255, 204, 0.3)' : 'none' }} {...propsDeBotao(() => setNpcSelecionado(npc), `Selecionar ${npc.nome || 'personagem'}`)}>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-5px' }}>
                         <button onClick={(e) => { e.stopPropagation(); deletarNpc(npc.id); }} style={{ background: 'none', border: 'none', color: '#ff4444', fontSize: '14px', cursor: 'pointer' }}>✖</button>
                     </div>

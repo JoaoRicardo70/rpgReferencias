@@ -62,6 +62,7 @@ import { simularLancamento, quadroEm, velocidadeDoGesto } from '../../core/fisic
 import { calcularFaixasCritico, classificarCritico } from '../../core/critico';
 import { menorValorDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
 import { CanvasTexture as THREE_CanvasTexture, Euler as THREE_Euler, IcosahedronGeometry as THREE_IcosahedronGeometry, Matrix4 as THREE_Matrix4, Quaternion as THREE_Quaternion, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace, Vector3 as THREE_Vector3 } from 'three';
+import { propsDeBotao } from '../shared/propsDeBotao';
 
 // ============================================================================
 // 🎲 MOTOR 3D DO DADO D20 (REFATORADO PARA ALTO REALISMO)
@@ -482,7 +483,7 @@ export function MapaEconomiaAcoes() {
         for (let i = 0; i < max; i++) {
             const isAvail = i < atual;
             dots.push(
-                <div key={i} onClick={() => canEdit && toggleActionDot(tipo, isAvail, targetEntidade.nome)}
+                <div key={i} {...(canEdit ? propsDeBotao(() => toggleActionDot(tipo, isAvail, targetEntidade.nome), `${tipo} ${i + 1}: ${isAvail ? 'disponível' : 'gasta'}`) : { role: 'img', 'aria-label': `${tipo} ${i + 1}: ${isAvail ? 'disponível' : 'gasta'}` })}
                     style={{ width: 14, height: 14, borderRadius: '50%', background: isAvail ? color : 'transparent', border: `2px solid ${color}`, cursor: canEdit ? 'pointer' : 'default', boxShadow: isAvail ? `0 0 8px ${color}` : 'none', opacity: isAvail ? 1 : 0.3 }}
                 />
             );

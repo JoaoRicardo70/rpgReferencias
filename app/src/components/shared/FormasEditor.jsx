@@ -4,6 +4,7 @@ import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustar
 import { normalizarValorDanoDados } from '../../core/danoDados';
 import { normalizarGenjutsu } from '../../core/ilusoes';
 import { GenjutsuCampos } from './GenjutsuEditor';
+import { propsDeBotao } from './propsDeBotao';
 
 export default function FormasEditor({ className, itemRaridade, formas, formaAtivaId, configAtivaId, onSalvarForma, onDeletarForma, onAtivarForma, comGenjutsu = false }) {
     const [mostrarFormas, setMostrarFormas] = useState(false);
@@ -320,7 +321,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                         return (
                                         <div key={eIdx} style={{ color: 'var(--txt-ciano)', fontSize: '0.8em', display: 'flex', justifyContent: 'space-between', background: 'rgba(0,255,255,0.05)', padding: 4, marginBottom: 2 }}>
                                             <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace('_', ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}</span>
-                                            <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} onClick={() => removeEfeitoFromConfig(cIdx, eIdx, true)}>X</span>
+                                            <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} {...propsDeBotao(() => removeEfeitoFromConfig(cIdx, eIdx, true), 'Remover efeito')}>X</span>
                                         </div>
                                     )})}
 
@@ -342,7 +343,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                         return (
                                         <div key={eIdx} style={{ color: 'var(--txt-magenta)', fontSize: '0.8em', display: 'flex', justifyContent: 'space-between', background: 'rgba(255,0,255,0.05)', padding: 4, marginBottom: 2 }}>
                                             <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace('_', ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}</span>
-                                            <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} onClick={() => removeEfeitoFromConfig(cIdx, eIdx, false)}>X</span>
+                                            <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} {...propsDeBotao(() => removeEfeitoFromConfig(cIdx, eIdx, false), 'Remover efeito')}>X</span>
                                         </div>
                                     )})}
                                 </div>

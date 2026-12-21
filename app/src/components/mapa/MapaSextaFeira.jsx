@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom'; 
 import useStore from '../../stores/useStore'; 
 import { registrarTranscricao } from '../../services/sextaFeiraDados';
+import { propsDeBotao } from '../shared/propsDeBotao';
 
 export function MapaOlhoSextaFeira({ meuNome, personagens, minhaFicha, tavernaAtivos, meuStream, conexoes }) {
     const [gravando, setGravando] = useState(false);
@@ -110,7 +111,7 @@ export function MapaOlhoSextaFeira({ meuNome, personagens, minhaFicha, tavernaAt
 
     const hudSextaFeira = (
         <div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 2147483647, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '15px' }}>
-            <div onClick={() => setExpandido(!expandido)} style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(0, 20, 40, 0.85)', backdropFilter: 'blur(10px)', border: `2px solid ${gravando ? '#ff003c' : '#00ffcc'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', cursor: 'pointer', boxShadow: gravando ? '0 0 25px rgba(255,0,60,0.6)' : '0 0 15px rgba(0,255,204,0.4)', transition: 'all 0.3s ease' }}>
+            <div {...propsDeBotao(() => setExpandido(!expandido), expandido ? 'Recolher a Sexta-Feira' : 'Abrir a Sexta-Feira')} aria-expanded={expandido} style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(0, 20, 40, 0.85)', backdropFilter: 'blur(10px)', border: `2px solid ${gravando ? '#ff003c' : '#00ffcc'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', cursor: 'pointer', boxShadow: gravando ? '0 0 25px rgba(255,0,60,0.6)' : '0 0 15px rgba(0,255,204,0.4)', transition: 'all 0.3s ease' }}>
                 {gravando ? '🎙️' : '👁️'}
             </div>
 

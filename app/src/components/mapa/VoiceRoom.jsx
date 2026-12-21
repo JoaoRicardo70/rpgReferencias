@@ -5,6 +5,7 @@ import { httpsCallable } from 'firebase/functions';
 import { storage, functions } from '../../services/firebase-config';
 import useStore from '../../stores/useStore';
 import { racaPrincipalVisivel, VIEWER_OUTRO_JOGADOR } from '../../core/racasVisibilidade';
+import { propsDeBotao } from '../shared/propsDeBotao';
 
 export function PlayerDeAudioRemoto({ stream, volume, surdo, nome, sinkId }) {
     const audioRef = useRef(null);
@@ -288,7 +289,7 @@ export function MapaOlhoSextaFeira({ meuNome, personagens, minhaFicha, tavernaAt
                     </div>
                 </div>
             )}
-            <div onClick={() => setExpandido(!expandido)} style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(10,10,15,0.9)', border: '2px solid #0088ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', cursor: 'pointer', boxShadow: gravando ? '0 0 15px #ff003c' : 'none' }}>{gravando ? '🎙️' : '👁️'}</div>
+            <div {...propsDeBotao(() => setExpandido(!expandido), expandido ? 'Recolher a sala de voz' : 'Abrir a sala de voz')} aria-expanded={expandido} style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(10,10,15,0.9)', border: '2px solid #0088ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', cursor: 'pointer', boxShadow: gravando ? '0 0 15px #ff003c' : 'none' }}>{gravando ? '🎙️' : '👁️'}</div>
         </div>
     );
 }

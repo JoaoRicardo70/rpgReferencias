@@ -48,6 +48,7 @@ import { zerarRecargas } from '../../core/recargaPoder';
 import BarrasVida from '../shared/BarrasVida';
 import { FONTES_GANHO, ROTULO_FONTE, detalharGanhos, lerHistorico, removerGanhoDeFonte } from '../../core/ganhosFonte';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
+import { propsDeBotao } from '../shared/propsDeBotao';
 
 // ==========================================
 // 🛡️ DADOS DO COMPÊNDIO E FUNÇÕES SEGURAS
@@ -594,7 +595,7 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
         <div style={{ marginBottom: '15px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', fontSize: '1.2em' }}>
-                    {subItens && <span onClick={() => setAberta(!aberto)} style={{ cursor: 'pointer', width: '20px', display: 'inline-block', userSelect: 'none', fontWeight: 'bold' }}>{aberto ? 'v ' : '> '}</span>}
+                    {subItens && <span {...propsDeBotao(() => setAberta(!aberto), aberto ? 'Recolher' : 'Expandir')} style={{ cursor: 'pointer', width: '20px', display: 'inline-block', userSelect: 'none', fontWeight: 'bold' }}>{aberto ? 'v ' : '> '}</span>}
                     <LabelMagico valor={getLabel(labelKey, fallbackLabel)} onChange={(v) => setLabel(labelKey, v)} />
                 </div>
                 <div style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
@@ -1615,7 +1616,7 @@ export default function MarcadosPanel() {
                             </label>
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '15px', marginTop: '5px' }}>
                                 {PALETA_PREMIUM.map(p => (
-                                    <div key={`moldura-${p.cor}`} onClick={() => handleStyleChange('corMoldura', p.cor)} style={{ width: '24px', height: '24px', backgroundColor: p.cor, border: localCorMoldura === p.cor ? '2px solid #000' : '1px solid rgba(0,0,0,0.5)', cursor: 'pointer', borderRadius: '50%', boxShadow: `0 0 8px ${p.cor}80` }} title={`Pintar de ${p.nome}`} />
+                                    <div key={`moldura-${p.cor}`} {...propsDeBotao(() => handleStyleChange('corMoldura', p.cor), `Cor da moldura ${p.nome || p.cor}`)} style={{ width: '24px', height: '24px', backgroundColor: p.cor, border: localCorMoldura === p.cor ? '2px solid #000' : '1px solid rgba(0,0,0,0.5)', cursor: 'pointer', borderRadius: '50%', boxShadow: `0 0 8px ${p.cor}80` }} title={`Pintar de ${p.nome}`} />
                                 ))}
                             </div>
 
@@ -1667,7 +1668,7 @@ export default function MarcadosPanel() {
                                 <input type="color" value={localCorTinta} onChange={(e) => handleStyleChange('corTintaRadar', e.target.value)} style={{ width: '40px', height: '25px', border: 'none', cursor: 'pointer', background: 'transparent' }} />
                                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                                     {PALETA_PREMIUM.map(p => (
-                                        <div key={`tinta-${p.cor}`} onClick={() => handleStyleChange('corTintaRadar', p.cor)} style={{ width: '18px', height: '18px', backgroundColor: p.cor, border: localCorTinta === p.cor ? '2px solid #000' : '1px solid rgba(0,0,0,0.5)', cursor: 'pointer', borderRadius: '50%' }} title={`Tinta ${p.nome}`} />
+                                        <div key={`tinta-${p.cor}`} {...propsDeBotao(() => handleStyleChange('corTintaRadar', p.cor), `Cor do radar ${p.nome || p.cor}`)} style={{ width: '18px', height: '18px', backgroundColor: p.cor, border: localCorTinta === p.cor ? '2px solid #000' : '1px solid rgba(0,0,0,0.5)', cursor: 'pointer', borderRadius: '50%' }} title={`Tinta ${p.nome}`} />
                                     ))}
                                 </div>
                             </div>
@@ -2132,7 +2133,7 @@ export default function MarcadosPanel() {
                                                 </div>
                                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
                                                     {Array.from({ length: maxValSeguro }).map((_, i) => (
-                                                        <div key={i} onClick={() => alternarAcaoDeTurno(tipo, i < acao.atual)}
+                                                        <div key={i} {...propsDeBotao(() => alternarAcaoDeTurno(tipo, i < acao.atual), `${tipo} ${i + 1}: ${i < acao.atual ? 'disponível' : 'gasta'}`)}
                                                             style={{ width: '25px', height: '25px', border: '2px solid currentColor', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '1.2em', color: '#ff003c', background: 'rgba(255,255,255,0.2)' }}>
                                                             {i >= acao.atual ? 'X' : ''}
                                                         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useCompendioForm } from './CompendioFormContext';
 import { DESCRICAO_NIVEIS_CLASSE } from '../../core/classesMecanicas';
+import { propsDeBotao } from '../shared/propsDeBotao';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Compendio provider nao encontrado</div>;
 
@@ -276,7 +277,7 @@ export function CompendioGrandCard({ classe }) {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', justifyContent: 'center' }}>
                         {candidatos.map(c => (
                             <div key={c} style={{ background: 'rgba(0,0,0,0.6)', border: '1px solid #0088ff', color: '#00ccff', padding: '2px 8px', borderRadius: '12px', fontSize: '0.8em', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                {c} {isMestre && <span style={{ cursor: 'pointer', color: '#ff003c', fontWeight: 'bold', marginLeft: '3px' }} onClick={() => handleRemoverCandidato(classe.id, c)}>×</span>}
+                                {c} {isMestre && <span style={{ cursor: 'pointer', color: '#ff003c', fontWeight: 'bold', marginLeft: '3px' }} {...propsDeBotao(() => handleRemoverCandidato(classe.id, c), `Remover ${c}`)}>×</span>}
                             </div>
                         ))}
                     </div>
