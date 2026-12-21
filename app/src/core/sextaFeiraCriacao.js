@@ -13,6 +13,7 @@
 // ==========================================
 import { comSubstitui } from './revisaoProposta.js';
 import { comEditar } from './edicaoSexta.js';
+import { IDS_AMEACAS_NPC, AMEACA_PADRAO, ATRIBUTOS_NPC, VITAIS_NPC, MAX_LISTA_NPC, MAX_NOME_NPC, FATOR_VITAIS_NPC, numerosDoNpc, resumirNpc } from './npcSexta.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO } from './efeitos-constants.js';
 import { normalizarPasta } from './pastas.js';
@@ -78,7 +79,7 @@ export const IDS_RANKS = [
 
 // Onde cada tipo entra na ficha.
 export const CAMPO_FICHA_POR_TIPO = { poder: 'poderes', magia: 'ataquesElementais', item: 'inventario', combo: 'combos', followup: 'followUps' };
-export const ROTULO_TIPO = { poder: 'Habilidade/Poder/Forma', magia: 'Técnica Elemental', item: 'Item do Arsenal', tierlist: 'Tier List', combo: 'Combo', followup: 'Follow Up' };
+export const ROTULO_TIPO = { poder: 'Habilidade/Poder/Forma', magia: 'Técnica Elemental', item: 'Item do Arsenal', tierlist: 'Tier List', combo: 'Combo', followup: 'Follow Up', npc: 'Ficha de NPC' };
 // O que um jogador pode pedir pra própria ficha (o resto é só do Mestre).
 export const TIPOS_PEDIDO_JOGADOR = ['poder', 'magia', 'item', 'combo', 'followup'];
 
@@ -622,6 +623,55 @@ const SCHEMA_GOLPE = {
     descricao: { type: 'STRING' },
 };
 
+// 👹 Ficha de NPC (core/npcSexta.js): identidade + números calibrados pelo grupo + listas normalizadas como as outras
+// criações. `extras.medias` = médias do grupo (mediasDoGrupo); `extras.padrao` = o modelo de ficha do app.
+export function normalizarNpc(dados, extras = {}) {
+    const d = dados || {};
+    const avisos = [];
+    const ameaca = escolher(d.ameaca, IDS_AMEACAS_NPC, AMEACA_PADRAO, 'Ameaça', avisos);
+    const url = texto(d.avatarUrl, 500);
+    const listaDe = (v, normalizador, rotulo) => {
+        const brutos = Array.isArray(v) ? v : [];
+        if (brutos.length > MAX_LISTA_NPC) avisos.push(`${rotulo}: só os ${MAX_LISTA_NPC} primeiros entram (o resto, crie depois com alvo = o NPC).`);
+        return brutos.slice(0, MAX_LISTA_NPC).map((item) => {
+            const r = normalizador(item && typeof item === 'object' ? item : {});
+            r.avisos.forEach(a => avisos.push(`${rotulo} "${r.objeto?.nome || '?'}": ${a}`));
+            return r.valido ? r.objeto : null;
+        }).filter(Boolean);
+    };
+    const { valores, calculados } = numerosDoNpc({
+        ameaca,
+        // Vitais vêm como aparecem na ficha (a ficha guarda x1000); atributos vêm como a base.
+        explicitos: {
+            ...(d.atributos && typeof d.atributos === 'object' ? d.atributos : {}),
+            ...Object.fromEntries(Object.entries(d.vitais && typeof d.vitais === 'object' ? d.vitais : {}).map(([k, v]) => [k, Number(v) * FATOR_VITAIS_NPC])),
+        },
+        medias: extras.medias || {},
+        padrao: extras.padrao || {},
+    });
+    if (calculados.length && !Object.keys(extras.medias || {}).length) avisos.push('Sem fichas de jogadores para comparar: os números saíram do modelo padrão x ameaça.');
+    const objeto = {
+        nome: texto(d.nome, MAX_NOME_NPC),
+        ameaca,
+        bio: {
+            raca: texto(d.raca, 80), classe: texto(d.classe, 80), afiliacao: texto(d.afiliacao, 120), apelido: texto(d.apelido, 80),
+            idade: texto(d.idade, 40), fisico: texto(d.fisico, 200), alinhamento: texto(d.alinhamento, 60),
+        },
+        aparencia: texto(d.aparencia, 1500),
+        historia: texto(d.historia, 3000),
+        elemento: texto(d.elemento, 40),
+        avatar: /^https?:\/\//i.test(url) ? url : '',
+        numeros: valores,
+        calculados,
+        poderes: listaDe(d.poderes, p => normalizarPoder(p, {}), 'Poder'),
+        magias: listaDe(d.magias, normalizarMagia, 'Técnica'),
+        itens: listaDe(d.itens, normalizarItem, 'Item'),
+    };
+    if (url && !objeto.avatar) avisos.push('O link da imagem não é http(s): ficou sem retrato.');
+    if (!objeto.nome) avisos.push('Falta o nome.');
+    return { objeto, avisos, valido: !!objeto.nome };
+}
+
 export function normalizarProposta(tipo, dados, extras = {}) {
     switch (tipo) {
         case 'combo': return normalizarComboProposta(dados);
@@ -630,6 +680,7 @@ export function normalizarProposta(tipo, dados, extras = {}) {
         case 'magia': return normalizarMagia(dados);
         case 'item': return normalizarItem(dados);
         case 'tierlist': return normalizarTierList(dados, extras.nomesConhecidos);
+        case 'npc': return normalizarNpc(dados, extras);
         default: return { objeto: null, avisos: [`Tipo desconhecido: ${tipo}`], valido: false };
     }
 }
@@ -695,6 +746,7 @@ function resumirBase(tipo, objeto) {
     if (tipo === 'item') return `${objeto.tipo}${objeto.armaTipo ? ` (${objeto.armaTipo})` : ''} · ${objeto.raridade}${objeto.dadosQtd ? ` · ${objeto.dadosQtd}d${objeto.dadosFaces}` : ''}`;
 
     if (tipo === 'tierlist') return `${(objeto.ranks || []).length} personagem(ns) classificados`;
+    if (tipo === 'npc') return resumirNpc(objeto);
     if (tipo === 'combo') return `${resumirCombo(objeto)} · ${objeto.passos.length + 1} golpes`;
     if (tipo === 'followup') return `${objeto.niveis.length} nível(is) · ${objeto.acoesPermitidas.map(a => (ACOES_GOLPE.find(x => x.id === a) || {}).rotulo).join('/')} · ${objeto.quando === 'combo' ? 'durante um Combo' : 'a qualquer momento'}`;
     return '';
@@ -877,6 +929,38 @@ export const DECLARACOES_CRIACAO = [
         },
     },
     {
+        name: 'propor_npc',
+        description: 'SÓ MESTRE: prepara a FICHA COMPLETA de um NPC (identidade, aparência, história, atributos, vitais e os poderes/Técnicas/itens dele). Os números saem calibrados pelo GRUPO conforme a ameaça; só mande atributos/vitais se o Mestre der números. NÃO grava: vira um cartão que cria o NPC na mesa. Para poderes mais elaborados, crie o NPC e depois use propor_habilidade com alvo = nome do NPC.',
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                nome: { type: 'STRING', description: `Até ${MAX_NOME_NPC} caracteres.` },
+                ameaca: { type: 'STRING', enum: IDS_AMEACAS_NPC, description: 'lacaio (bucha), comum, forte (do nível do grupo), elite, chefe (enfrenta o grupo todo), calamidade (evento de campanha).' },
+                raca: { type: 'STRING' }, classe: { type: 'STRING' }, afiliacao: { type: 'STRING', description: 'Clã, facção ou panteão.' },
+                apelido: { type: 'STRING' }, idade: { type: 'STRING' }, fisico: { type: 'STRING' }, alinhamento: { type: 'STRING' },
+                aparencia: { type: 'STRING', description: 'Como ele é (para o Mestre descrever e para o retrato).' },
+                historia: { type: 'STRING', description: 'Origem, motivação, ganchos de história.' },
+                elemento: { type: 'STRING', description: 'Elemento principal, se tiver (Fogo, Raio, Trevas...).' },
+                avatarUrl: { type: 'STRING', description: 'Só se o Mestre deu um link de imagem.' },
+                atributos: { type: 'OBJECT', description: 'Só números que o Mestre deu (base). O resto é calculado pela ameaça.', properties: Object.fromEntries(ATRIBUTOS_NPC.map(k => [k, { type: 'NUMBER' }])) },
+                vitais: { type: 'OBJECT', description: 'Só números que o Mestre deu, como APARECEM na ficha (ex.: Vida 5000). O resto é calculado pela ameaça.', properties: Object.fromEntries(VITAIS_NPC.map(k => [k, { type: 'NUMBER' }])) },
+                poderes: {
+                    type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} habilidades/poderes/Formas.`,
+                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, categoria: { type: 'STRING', enum: IDS_CATEGORIA_PODER }, descricao: { type: 'STRING' }, dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, custoPercentual: { type: 'NUMBER' }, alcance: { type: 'NUMBER' }, area: { type: 'NUMBER' }, tipoAcao: { type: 'STRING', enum: ['acao', 'bonus', 'reacao', 'movimento', 'livre'] }, efeitos: EFEITOS_SCHEMA, efeitosPassivos: EFEITOS_SCHEMA, notasIA: { type: 'STRING' } }, required: ['nome'] },
+                },
+                magias: {
+                    type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} Técnicas Elementais.`,
+                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, custoValor: { type: 'NUMBER' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
+                },
+                itens: {
+                    type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} itens.`,
+                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, tipo: { type: 'STRING', enum: TIPOS_ITEM }, armaTipo: { type: 'STRING', enum: TIPOS_ARMA }, raridade: { type: 'STRING', enum: RARIDADES_ITEM }, dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, efeitos: EFEITOS_SCHEMA, efeitosPassivos: EFEITOS_SCHEMA }, required: ['nome', 'tipo'] },
+                },
+            },
+            required: ['nome', 'ameaca'],
+        },
+    },
+    {
         name: 'poder_do_grupo',
         description: 'SÓ MESTRE: Poder Calculado, Vida máxima e Fadiga dos personagens de jogadores, com médias — para equilibrar inimigos.',
         parameters: { type: 'OBJECT', properties: {} },
@@ -900,5 +984,6 @@ export const DECLARACOES_CRIACAO = [
 
 export const TIPO_POR_FERRAMENTA = {
     propor_habilidade: 'poder', propor_magia: 'magia', propor_item: 'item', propor_tier_list: 'tierlist', propor_combo: 'combo', propor_follow_up: 'followup',
+    propor_npc: 'npc',
 };
-export const TIPOS_SO_MESTRE = ['tierlist'];
+export const TIPOS_SO_MESTRE = ['tierlist', 'npc'];

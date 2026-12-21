@@ -1,10 +1,31 @@
 import React from 'react';
 import { resumirProposta, descreverExtrasProposta } from '../../core/sextaFeiraCriacao';
+import { linhasDoNpc } from '../../core/npcSexta';
 
 // 🛠️ Detalhes de uma criação: cartão da resposta da Sexta-Feira, pedidos pendentes no painel dela e
 // pedido em destaque no Grimório da aba do Mestre.
 export default function DetalhesCriacao({ tipo, objeto, avisos }) {
     if (!objeto) return null;
+    // 👹 Ficha de NPC (core/npcSexta.js): resumo, aparência/história e os números (* = calibrado pela ameaça).
+    if (tipo === 'npc') {
+        const linhas = linhasDoNpc(objeto);
+        return (
+            <div className="sexta-criacao-detalhes">
+                <div className="sexta-criacao-resumo">{resumirProposta(tipo, objeto, { extras: false })}</div>
+                {objeto.aparencia && <p className="sexta-criacao-descricao">{objeto.aparencia}</p>}
+                {objeto.historia && <p className="sexta-criacao-descricao">{objeto.historia}</p>}
+                <ul className="sexta-criacao-efeitos">
+                    {linhas.map((linha, i) => <li key={i} style={{ '--i': i }}>{linha}</li>)}
+                </ul>
+                {(objeto.calculados || []).length > 0 && <p className="sexta-criacao-nota">* calibrado pela ameaça e pela média do grupo.</p>}
+                {(avisos || []).length > 0 && (
+                    <ul className="sexta-criacao-avisos">
+                        {avisos.map((a, i) => <li key={i}>⚠️ {a}</li>)}
+                    </ul>
+                )}
+            </div>
+        );
+    }
     const extras = descreverExtrasProposta(objeto);
     const efeitos = [...(objeto.efeitos || []).map(e => ({ ...e, passivo: false })), ...(objeto.efeitosPassivos || []).map(e => ({ ...e, passivo: true }))];
     return (

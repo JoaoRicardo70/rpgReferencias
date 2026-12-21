@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { ref, set, get } from 'firebase/database';
-import { db } from '../../services/firebase-config';
-import useStore, { sanitizarNome } from '../../stores/useStore';
+import { db, auth } from '../../services/firebase-config';
+import useStore, { sanitizarNome, fichaPadrao } from '../../stores/useStore';
 import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
 import {
     MODELO_GEMINI_PADRAO, montarHistoricoGemini,
@@ -21,6 +21,8 @@ import { DECLARACOES_TELA, NOMES_TELA, DESTINOS_TELA, executarAcaoTela } from '.
 import { DECLARACAO_OLHAR_TELA, NOME_OLHAR_TELA, adicionarImagensAoPedido, nomeDaAba } from '../../core/visaoSexta';
 import { capturarTela } from '../../services/capturaTela';
 import { lerChamada } from '../../services/chamadaSexta';
+import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '../../core/confiancaSexta';
+import { montarFichaNpc } from '../../core/npcSexta';
 import { criarRascunho } from '../../core/rascunhoSexta';
 import { climaDaConversa } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
@@ -46,7 +48,8 @@ function inicioDoDia() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.
 
 // 🎚️ Preferências do chat guardadas neste navegador (fontes que a Sexta-Feira usa + voz).
 const CHAVE_PREFERENCIAS_CHAT = 'rpgSextaFeira_preferencias';
-export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false };
+// protocoloTotal (⚡, só quem tem confiança total — core/confiancaSexta.js): as criações que a pessoa pode aplicar entram sozinhas.
+export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false };
 function lerPreferenciasChat() {
     try {
         const salvo = JSON.parse(localStorage.getItem(CHAVE_PREFERENCIAS_CHAT) || 'null');
@@ -116,6 +119,11 @@ function racaParaIA(cenario, ficha, isMestre) {
 
 // Marca da mensagem que levou a foto da tela (o ↻ Tentar de novo tira uma foto nova).
 const MARCA_TELA = '👁️ [Tela anexada]';
+
+// 🔐 O nick da conta logada (a parte antes do @ do login), para a confiança do criador (core/confiancaSexta.js).
+function nickDaConta() {
+    try { return String(auth?.currentUser?.email || '').split('@')[0]; } catch (e) { return ''; }
+}
 
 // `local`: onde esta conversa está na tela — 'aba' (aba Oráculo, que sai de cena se a Sexta mudar de aba) ou 'gaveta'
 // (a gaveta lateral, que fica por cima de qualquer aba).
@@ -742,6 +750,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
     }, []);
 
     const ultimoPedidoRef = useRef(null);
+    // ⚡ Cartões da última resposta que o Protocolo total vai aplicar sozinho.
+    const autoAplicarRef = useRef(new Set());
 
     // 🖥️ A SEXTA-FEIRA MEXE NA TELA (core/telaSexta.js): abre a aba/página e, se for o caso, destaca um item.
     // Na gaveta lateral acontece na hora (a conversa fica por cima da aba nova). Na aba Oráculo, sair da aba no meio da
@@ -828,6 +838,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 minhaFicha: loja.minhaFicha, personagens: loja.personagens,
                 resumoTurnoMapa: loja.resumoTurnoMapa, cenario: loja.cenario, feedCombate: loja.feedCombate,
                 divisorPoderMesa: loja.divisorPoderMesa,
+                // 👹 Modelo de ficha do app: base dos números de um NPC quando não há jogadores para comparar.
+                fichaPadrao,
                 capitulosPresente, capitulosFuturo: podeVerFuturo ? capitulosFuturo : [],
             };
             const carregarArvore = async () => {
@@ -907,6 +919,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 emCombate: !!(foto && foto.emCombate),
                 vezDe: foto ? foto.vezDe : null,
                 feed: preferencias.mesa ? loja.feedCombate : [],
+                isMestre,
             });
             const contextoFicha = `${preferencias.mesa
                 ? montarContextoInicial(estadoMesa)
@@ -926,7 +939,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             const declaracoesVisao = podeVerTela ? [DECLARACAO_OLHAR_TELA] : [];
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
-            const soMestre = ['propor_tier_list', 'poder_do_grupo', ...ACOES_SO_MESTRE];
+            const soMestre = ['propor_tier_list', 'propor_npc', 'poder_do_grupo', ...ACOES_SO_MESTRE];
             const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA, ...declaracoesVisao].filter(d => !(
                 (!preferencias.lore && d.name === 'buscar_lore') || (!preferencias.memoria && d.name === 'memorizar_fato')
                 || (!isMestre && soMestre.includes(d.name))
@@ -990,6 +1003,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 })) : prev),
                 { role: 'ai', texto: resposta, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) },
             ]);
+            // ⚡ Protocolo total: o que quem fala pode aplicar entra sozinho (o efeito abaixo aplica quando o histórico atualizar).
+            propostasParaAutoAplicar(propostasDoTurno, { meuNome, isMestre, nickLogin: nickDaConta(), protocoloTotal: preferencias.protocoloTotal })
+                .forEach(id => autoAplicarRef.current.add(id));
             falaGradual?.terminar(resposta);
             return true;
         } catch (err) {
@@ -1126,6 +1142,24 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         if (tipo === 'poder' || tipo === 'magia' || tipo === 'item' || tipo === 'combo' || tipo === 'followup') {
             return gravarNaFicha({ tipo, objeto, alvo });
         }
+        // 👹 NPC (core/npcSexta.js): a ficha inteira entra na mesa (só o Mestre). Nome repetido pergunta antes de sobrescrever.
+        if (tipo === 'npc') {
+            if (!isMestre) throw new Error('Só o Mestre cria NPCs na mesa.');
+            if (!db || !mesaId) throw new Error('Sem conexão com a mesa.');
+            const chave = sanitizarNome(objeto?.nome || '');
+            if (!chave) throw new Error('O NPC está sem nome.');
+            if ((useStore.getState().personagens || {})[chave]) {
+                const sobrescrever = await dialogos.confirmar({
+                    titulo: '⚠️ Personagem já existe',
+                    mensagem: `Já existe "${chave}" na mesa. Sobrescrever a ficha dele com a do NPC da Sexta-Feira?`,
+                    textoConfirmar: 'Sobrescrever', perigo: true,
+                });
+                if (!sobrescrever) throw new Error('criação cancelada');
+            }
+            const agora = Date.now();
+            await set(ref(db, `mesas/${mesaId}/personagens/${chave}`), montarFichaNpc(objeto, fichaPadrao, agora));
+            return { npc: chave, dataCriacao: agora };
+        }
         if (tipo === 'tierlist') {
             const foco = focoProposta || loreFoco;
             const setCaps = foco === 'presente' ? setCapitulosPresente : setCapitulosFuturo;
@@ -1146,7 +1180,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             return;
         }
         throw new Error('Tipo de criação desconhecido.');
-    }, [gravarNaFicha, loreFoco, capituloAtivoId, capFuturoAtivoId, poolPersonagens]);
+    }, [gravarNaFicha, loreFoco, capituloAtivoId, capFuturoAtivoId, poolPersonagens, isMestre, mesaId, dialogos]);
 
     // Propostas sendo aplicadas agora: impede gravar duas vezes (duplo clique / chamadas paralelas),
     // já que o estado 'aplicada' só chega ao histórico depois da gravação.
@@ -1154,7 +1188,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     const aplicarProposta = useCallback(async (msgIdx, propostaId) => {
         // Lê o histórico ATUAL (o clique pode ter sido há 1,4 s, durante a animação de montagem): cartão já ajustado/descartado não grava.
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
-        if (!isMestre || !proposta || proposta.estado !== 'nova' || aplicandoRef.current.has(propostaId)) return false;
+        if (!podeAplicarDireto(proposta, { meuNome, isMestre, nickLogin: nickDaConta() }) || proposta.estado !== 'nova' || aplicandoRef.current.has(propostaId)) return false;
         aplicandoRef.current.add(propostaId);
         try {
             // ✏️ Edição de algo que já existe (core/edicaoSexta.js): só os campos que mudam, por cima do item atual.
@@ -1163,12 +1197,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 : await gravarCriacao(proposta);
             if (proposta.edicao && !gravado) throw new Error(`"${proposta.edicao.nome || 'o item'}" não está mais na ficha`);
             // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
-            atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && gravado.campo ? { gravado } : {}) });
+            atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && (gravado.campo || gravado.npc) ? { gravado } : {}) });
             // 🛠️ Na MINHA ficha: o app vai sozinho até onde ficou e o item pisca (core/destaqueSexta.js).
             // Na aba Oráculo a conversa passa para a gaveta (navegarPelaSexta), para o cartão montado não se perder.
             const destino = gravado && gravado.propria ? destinoDoDestaque(gravado.campo) : null;
             if (destino) navegarPelaSexta({ ...destino, destaque: { campo: gravado.campo, id: gravado.id } });
-            dialogos.avisar(proposta.edicao
+            dialogos.avisar(gravado && gravado.npc
+                ? `👹 ${proposta.objeto?.nome || 'NPC'} criado na mesa (Visor de Entidades e Gaveta de Tokens).`
+                : proposta.edicao
                 ? `✏️ ${proposta.objeto?.nome || 'Item'} editado na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`
                 : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
@@ -1178,7 +1214,20 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } finally {
             aplicandoRef.current.delete(propostaId);
         }
-    }, [isMestre, gravarCriacao, editarNaFicha, atualizarProposta, dialogos, navegarPelaSexta]);
+    }, [isMestre, meuNome, gravarCriacao, editarNaFicha, atualizarProposta, dialogos, navegarPelaSexta]);
+
+    // ⚡ Protocolo total: aplica os cartões marcados na resposta que acabou de chegar (um de cada vez, na ordem).
+    useEffect(() => {
+        if (!autoAplicarRef.current.size) return;
+        // Só tira da fila o cartão que já está no histórico (se o histórico ainda não chegou, tenta na próxima mudança).
+        const prontos = [...autoAplicarRef.current].map(id => ({ id, msgIdx: historicoRef.current.findIndex(m => Array.isArray(m?.propostas) && m.propostas.some(p => p.id === id)) }))
+            .filter(x => x.msgIdx >= 0);
+        if (!prontos.length) return;
+        prontos.forEach(x => autoAplicarRef.current.delete(x.id));
+        (async () => {
+            for (const { id, msgIdx } of prontos) await aplicarProposta(msgIdx, id);
+        })();
+    }, [historico, aplicarProposta]);
 
     const enviarPropostaParaAprovacao = useCallback(async (msgIdx, propostaId) => {
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
@@ -1198,8 +1247,30 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // ↩️ Desfaz uma criação montada na ficha: tira o item (pelo id) e o cartão volta a ficar aberto, para ajustar e montar de novo.
     const desfazerProposta = useCallback(async (msgIdx, propostaId) => {
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
-        if (!isMestre || !proposta || proposta.estado !== 'aplicada' || !proposta.gravado) return false;
+        if (!podeAplicarDireto(proposta, { meuNome, isMestre, nickLogin: nickDaConta() }) || proposta.estado !== 'aplicada' || !proposta.gravado) return false;
         const ehEdicao = !!(proposta.gravado.edicao && proposta.edicao);
+        // 👹 NPC: apaga a ficha da mesa, mas só se ainda for a que este cartão criou (mesmo carimbo de criação).
+        if (proposta.gravado.npc) {
+            const chave = proposta.gravado.npc;
+            const confirmou = await dialogos.confirmar({
+                titulo: '↩️ Apagar o NPC da mesa?',
+                mensagem: `Apaga a ficha de "${chave}" da mesa, inclusive o que tiver sido mexido nela depois de criada.`,
+                textoConfirmar: 'Apagar', perigo: true,
+            });
+            if (!confirmou) return false;
+            try {
+                const caminho = ref(db, `mesas/${mesaId}/personagens/${chave}`);
+                const atual = await get(caminho);
+                const aindaEla = atual.exists() && Number(atual.val()?.dataCriacao) === Number(proposta.gravado.dataCriacao);
+                if (aindaEla) await set(caminho, null);
+                atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });
+                dialogos.avisar(aindaEla ? `↩️ ${chave} apagado da mesa.` : `"${chave}" já não era a ficha criada por este cartão: nada foi apagado e o cartão voltou a ficar aberto.`);
+                return true;
+            } catch (err) {
+                dialogos.avisar(`Não foi possível desfazer: ${err?.message || 'erro desconhecido'}.`, 'erro');
+                return false;
+            }
+        }
         const ok = await dialogos.confirmar({
             titulo: '↩️ Desfazer na ficha?',
             mensagem: ehEdicao
@@ -1224,7 +1295,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             dialogos.avisar(`Não foi possível desfazer: ${err?.message || 'erro desconhecido'}.`, 'erro');
             return false;
         }
-    }, [isMestre, removerDaFichaGravada, editarNaFicha, atualizarProposta, dialogos]);
+    }, [isMestre, meuNome, mesaId, removerDaFichaGravada, editarNaFicha, atualizarProposta, dialogos]);
 
     // 📝 Tira do cartão aberto uma regra que não virou mecânica (ela sairia como nota de texto no Grimório).
     const tirarRegraDaProposta = useCallback((msgIdx, propostaId, regra) => {
@@ -1254,6 +1325,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
     const handleKeyDown = useCallback((e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensagem(); } }, [enviarMensagem]);
 
+    // 🔐 Confiança (core/confiancaSexta.js): Mestre e Natsu = total.
+    const confianca = nivelDeConfianca({ meuNome, isMestre, nickLogin: nickDaConta() });
+    const podeAplicar = useCallback((proposta) => podeAplicarDireto(proposta, { meuNome, isMestre, nickLogin: nickDaConta() }), [meuNome, isMestre]);
+
     const value = useMemo(() => ({
         minhaFicha, meuNome, personagens, subAba, setSubAba, mensagem, setMensagem,
         historico, setHistorico, carregando, setCarregando, chatRef, loreFoco, setLoreFoco,
@@ -1275,7 +1350,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
-        sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
+        sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
+        confianca, podeAplicar
     }), [
         minhaFicha, meuNome, personagens, subAba, mensagem, historico, carregando,
         loreFoco, novoPersonagem, novoAvatar, capitulosPresente, capituloAtivoId, arcoAtivoIdPresente,
@@ -1290,7 +1366,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
-        sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente
+        sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
+        confianca, podeAplicar
     ]);
 
     return (

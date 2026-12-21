@@ -50,12 +50,13 @@ export function fotoParaAvisos({ minhaFicha, meuNome, resumoTurno } = {}) {
 
 // Avisos que surgem da mudança `antes` → `agora`. Na primeira foto (antes = null) não avisa nada: quem abre o
 // tabuleiro no meio do combate não leva uma enxurrada de avisos velhos.
-// As falas seguem o tom da Sexta (core/personalidadeSexta.js): doce com o criador, ácida com os outros, fria em perigo.
+// As falas seguem o tom da Sexta (core/personalidadeSexta.js): doce com o criador, parceira do Mestre, ácida com os
+// outros, fria em perigo.
 // `opcoes.sorteio()` → [0, 1) escolhe a variação de cada fala; `opcoes.momento` entra no id (os testes passam fixos).
-export function avisosNovos(antes, agora, { momento = Date.now(), sorteio = Math.random } = {}) {
+export function avisosNovos(antes, agora, { momento = Date.now(), sorteio = Math.random, isMestre = false } = {}) {
     if (!antes || !agora || antes.meuNome !== agora.meuNome) return [];
     const avisos = [];
-    const tom = tomDaSexta({ meuNome: agora.meuNome, vidaPct: agora.vida ? agora.vida.pct : null });
+    const tom = tomDaSexta({ meuNome: agora.meuNome, vidaPct: agora.vida ? agora.vida.pct : null, isMestre });
     const aviso = (tipo, nivel = 'info', pct = null) => avisos.push({
         id: `${tipo}_${momento}_${avisos.length}`, tipo, nivel, tom, texto: fraseDoAviso(tipo, tom, { pct, sorteio: sorteio() }),
     });

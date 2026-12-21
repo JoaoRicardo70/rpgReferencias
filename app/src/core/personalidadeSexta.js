@@ -3,7 +3,8 @@
 //
 // A personalidade dela (prompt em core/sextaFeira.js) tem três tons:
 //   - 'criador': Protocolo Chara — cúmplice, leal e zoeira com carinho, só com Natsu Ackermann.
-//   - 'jogador': sarcástica, ácida e brincalhona com todo o resto da mesa.
+//   - 'mestre':  confiança total com o Mestre da mesa — parceira de bastidor, direta e completa, ironia leve.
+//   - 'jogador': deboche alto com o resto da mesa, e responde só o que foi perguntado (não entrega análise de graça).
 //   - 'perigo':  Vida baixa ou risco de morte — fria, direta, só tática.
 // Aqui ficam (1) o "clima da conversa": pistas do momento (hora, combate, a sorte recente nos dados) que vão no
 // contexto para ela reagir ao que está acontecendo, e (2) as falas dos avisos do 3D (core/avisosSexta.js) em cada
@@ -22,10 +23,11 @@ export function ehCriador(nome) {
     return n === 'natsu' || n === 'natsu ackermann';
 }
 
-// O tom de agora: perigo vence tudo; senão criador ou jogador.
-export function tomDaSexta({ meuNome, vidaPct } = {}) {
+// O tom de agora: perigo vence tudo; senão criador, Mestre ou jogador.
+export function tomDaSexta({ meuNome, vidaPct, isMestre = false } = {}) {
     if (Number.isFinite(vidaPct) && vidaPct <= LIMIAR_PERIGO) return 'perigo';
-    return ehCriador(meuNome) ? 'criador' : 'jogador';
+    if (ehCriador(meuNome)) return 'criador';
+    return isMestre ? 'mestre' : 'jogador';
 }
 
 export function periodoDoDia(hora) {
@@ -51,9 +53,14 @@ export function sorteRecente(feed, meuNome, limite = EVENTOS_DA_SORTE) {
 
 // Linhas do "clima da conversa" para o contexto do Gemini. `vidaPct`/`emCombate`/`vezDe` vêm do que quem fala já pode
 // ver (a própria ficha e a ordem de turno da cena); `feed` só conta os ataques de quem fala.
-export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, vezDe = null, feed = [], agora = new Date() } = {}) {
-    const tom = tomDaSexta({ meuNome, vidaPct });
-    const rotuloTom = { criador: 'Protocolo Chara (é o seu criador: cúmplice, pode zoar com carinho)', jogador: 'sarcástica (é um jogador comum)', perigo: 'modo perigo: fria e tática (Vida baixa)' }[tom];
+export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, vezDe = null, feed = [], agora = new Date(), isMestre = false } = {}) {
+    const tom = tomDaSexta({ meuNome, vidaPct, isMestre });
+    const rotuloTom = {
+        criador: 'Protocolo Chara (é o seu criador: cúmplice, pode zoar com carinho; confiança total)',
+        mestre: 'parceira do Mestre (confiança total: direta, completa, ironia leve)',
+        jogador: 'deboche (é um jogador comum: provoque mais e responda só o que foi perguntado, sem entregar análise extra)',
+        perigo: 'modo perigo: fria e tática (Vida baixa)',
+    }[tom];
     const linhas = [`Tom a usar agora: ${rotuloTom}.`];
     const periodo = periodoDoDia(agora instanceof Date ? agora.getHours() : null);
     if (periodo) linhas.push(`Agora é ${periodo} para quem fala.`);
@@ -71,26 +78,31 @@ export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, ve
 const FRASES = {
     combate: {
         criador: ['⚔️ Combate, chefe. Eu cuido dos números, você cuida de não apanhar.', '⚔️ Começou. Tenta voltar inteiro dessa vez, chefe.'],
+        mestre: ['⚔️ Combate iniciado, Mestre. Números prontos quando precisar.'],
         jogador: ['⚔️ Combate. Tente não morrer no primeiro turno, sim?', '⚔️ Começou a briga. Vou fingir que confio na sua estratégia.', '⚔️ Hora do combate. Faça o criador sentir orgulho… ou pelo menos curiosidade.'],
         perigo: ['⚔️ Combate iniciado. Vida baixa: jogue na defensiva.'],
     },
     vida: {
         criador: ['⚠️ Chefe, Vida em {pct}%. Dá pra parar de apanhar? Sério.', '⚠️ {pct}% de Vida, chefe. Relaxa, você aguenta. Mas não abusa.'],
+        mestre: ['⚠️ Vida em {pct}%, Mestre.'],
         jogador: ['⚠️ {pct}% de Vida. Esquivar também é uma opção, sabia?', '⚠️ Vida em {pct}%. Interessante estratégia, a de apanhar.'],
         perigo: ['⚠️ Vida em {pct}%. Recue, cure ou proteja-se. Agora.', '⚠️ {pct}% de Vida. Prioridade: sobreviver a este turno.'],
     },
     zero: {
         criador: ['💀 Vida zerada, chefe. Tô aqui. Respira, que a gente sai dessa.'],
+        mestre: ['💀 Vida zerada, Mestre.'],
         jogador: ['💀 Vida zerada. Vou registrar isto nos Registros como "aprendizado".'],
         perigo: ['💀 Vida zerada. Avise o Mestre e veja suas opções de resistência.'],
     },
     vez: {
         criador: ['🎯 Sua vez, chefe. Mostra pra eles como se faz.', '🎯 Sua vez. Opções calculadas, gênio. Só escolher.'],
+        mestre: ['🎯 Sua vez, Mestre. A mesa é sua.'],
         jogador: ['🎯 Sua vez. Sem pressão… a mesa inteira só está olhando.', '🎯 É a sua vez. Surpreenda-me (positivamente, de preferência).'],
         perigo: ['🎯 Sua vez. Vida baixa: pense na defesa antes do ataque.'],
     },
     proximo: {
         criador: ['⏭️ Você é o próximo, chefe. Já tô separando as opções.'],
+        mestre: ['⏭️ Você é o próximo, Mestre.'],
         jogador: ['⏭️ Você é o próximo. Comece a pensar agora, por favor.', '⏭️ Próximo: você. Vá aquecendo a estratégia (ou a esperança).'],
         perigo: ['⏭️ Você é o próximo. Planeje a defesa.'],
     },

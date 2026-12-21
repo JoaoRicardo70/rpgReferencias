@@ -1,6 +1,7 @@
 import { htmlParaTexto } from "./escaparHtml.js";
 import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer, escolherChaves } from './edicaoSexta.js';
 import { acharCartaoParaEditar } from './revisaoProposta.js';
+import { mediasDoGrupo } from './npcSexta.js';
 // ==========================================
 // SEXTA-FEIRA — FERRAMENTAS (function calling do Gemini), lógica pura.
 //
@@ -301,24 +302,57 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
             }
             return executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos });
         }
-        const { objeto, avisos, valido, quantidade } = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) });
+        // 👹 NPC (core/npcSexta.js): os números saem calibrados pelas fichas dos jogadores da mesa.
+        const extrasNpc = tipo === 'npc' ? {
+            // Só fichas de jogadores, cada uma uma vez: a de quem fala (se não for o Mestre) e as da mesa, sem repetir a dele.
+            medias: mediasDoGrupo([
+                ...(estado.minhaFicha && !estado.isMestre ? [estado.minhaFicha] : []),
+                ...Object.entries(estado.personagens || {}).filter(([n]) => normalizar(n) !== normalizar(estado.meuNome)).map(([, f]) => f),
+            ]),
+            padrao: estado.fichaPadrao || {},
+        } : {};
+        const { objeto, avisos, valido, quantidade } = normalizarProposta(tipo, dados, { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })), ...extrasNpc });
         if (!valido) return { erro: 'Proposta incompleta.', avisos };
+        if (tipo === 'npc' && Object.keys(estado.personagens || {}).some(n => normalizar(n) === normalizar(objeto.nome))) {
+            avisos.push(`Já existe um personagem "${objeto.nome}" na mesa: criar vai perguntar se sobrescreve a ficha dele.`);
+        }
         const avisosEquilibrio = avaliarEquilibrio(tipo, objeto, fichaAlvo);
         const registro = await registrarProposta({ tipo, objeto, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: quantidade || 1, substitui: a.substitui ? String(a.substitui) : null });
         // registrarProposta devolve o id (string) ou { id, versao, mudancas } quando é um ajuste de outra proposta.
         const id = typeof registro === 'object' && registro ? registro.id : registro;
         const revisao = typeof registro === 'object' && registro && registro.versao > 1 ? { versao: registro.versao, mudancas: registro.mudancas || [] } : null;
+        // 🎯 Protocolo de criação: o que o alvo já tem do mesmo tipo, para ela comparar e revisar o próprio cartão.
+        const referencias = referenciasDaFicha(tipo, fichaAlvo);
         return {
             ok: true, proposta: id, tipo: ROTULO_TIPO[tipo], alvo, resumo: resumirProposta(tipo, objeto),
             ...(revisao ? { versao: revisao.versao, mudou: revisao.mudancas } : {}),
             ajustes: avisos, equilibrio: avisosEquilibrio,
-            instrucao: estado.isMestre
+            ...(referencias.length ? { referencias } : {}),
+            revisao: 'Antes de responder, revise o cartão: compare com "referencias" (o que o alvo já tem) e leia "equilibrio" e "ajustes". Se algo destoar do nível do personagem ou do pedido, ajuste o MESMO cartão (substitui = este id) agora.',
+            instrucao: tipo === 'npc'
+                ? 'Diga que preparou a ficha do NPC: o cartão mostra os números (com * os calibrados pela ameaça) e o botão para criar o NPC na mesa. Nada foi gravado ainda.'
+                : estado.isMestre
                 ? 'Diga que preparou a proposta: ela aparece como um cartão abaixo da sua resposta, com o botão Aplicar. Nada foi gravado ainda.'
                 : 'Diga que preparou a proposta: ela aparece como um cartão abaixo da sua resposta, e o jogador pode enviá-la para o Mestre aprovar. Nada foi gravado ainda.',
         };
     } catch (err) {
         return { erro: `Falha ao preparar a proposta (${err?.message || 'erro desconhecido'}).` };
     }
+}
+
+// 🎯 Até 4 itens do mesmo tipo que o alvo já tem (nome, dados e custo): base de comparação para a criação nova.
+const CAMPO_REFERENCIA = { poder: 'poderes', magia: 'ataquesElementais', item: 'inventario' };
+export function referenciasDaFicha(tipo, ficha) {
+    const campo = CAMPO_REFERENCIA[tipo];
+    if (!campo || !ficha) return [];
+    return lista(ficha[campo])
+        .filter(i => i && typeof i === 'object' && i.nome && i.nome !== '📖 Linhagem & Lore')
+        .slice(-4)
+        .map((i) => {
+            const dados = Number(i.dadosQtd) > 0 ? `${i.dadosQtd}d${i.dadosFaces}` : (Number(i.dadosExtraQtd) > 0 ? `${i.dadosExtraQtd}d${i.dadosExtraFaces}` : 'sem dados');
+            const custo = i.custoPercentual !== undefined ? `${i.custoPercentual}%` : (i.custoValor !== undefined ? String(i.custoValor) : '');
+            return [String(i.nome).slice(0, 60), dados, custo ? `custo ${custo}` : ''].filter(Boolean).join(' · ');
+        });
 }
 
 async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos }) {

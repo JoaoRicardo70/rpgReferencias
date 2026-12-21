@@ -22,6 +22,9 @@ export default function AvisosSexta3D() {
     const minhaFicha = useStore(s => s.minhaFicha);
     const meuNome = useStore(s => s.meuNome);
     const resumoTurno = useStore(s => s.resumoTurnoMapa);
+    const isMestre = useStore(s => s.isMestre);
+    const isMestreRef = useRef(isMestre);
+    isMestreRef.current = isMestre;
     const [avisos, setAvisos] = useState([]);
     const [falados, setFalados] = useState(avisosFalados);
     const fotoAnterior = useRef(null);
@@ -40,7 +43,7 @@ export default function AvisosSexta3D() {
     useEffect(() => {
         const agora = fotoParaAvisos({ minhaFicha, meuNome, resumoTurno });
         // Nos primeiros instantes a ficha ainda troca de cópia (local → Firebase): só guarda a foto, sem avisar.
-        const novos = Date.now() - montadoEm.current < CARENCIA_AVISOS ? [] : avisosNovos(fotoAnterior.current, agora);
+        const novos = Date.now() - montadoEm.current < CARENCIA_AVISOS ? [] : avisosNovos(fotoAnterior.current, agora, { isMestre: !!isMestreRef.current });
         fotoAnterior.current = agora;
         if (!novos.length) return;
         // "Você é o próximo" perde o sentido quando chega a sua vez (ou o turno anda de novo).

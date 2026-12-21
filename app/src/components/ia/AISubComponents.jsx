@@ -223,10 +223,11 @@ function CartaoProposta({ proposta, msgIdx }) {
     const montadoRef = useRef(true);
     useEffect(() => { montadoRef.current = true; return () => { montadoRef.current = false; }; }, []);
     if (!ctx) return null;
-    const { isMestre } = ctx;
+    // 🔐 Quem pode aplicar direto (core/confiancaSexta.js): o Mestre, e o Natsu na própria ficha.
+    const podeAplicar = typeof ctx.podeAplicar === 'function' ? ctx.podeAplicar(proposta) : !!ctx.isMestre;
     const titulo = proposta.tipo === 'tierlist' ? 'Tier List' : (proposta.objeto?.nome || 'Sem nome');
     const executar = async (fn) => { setOcupado(true); try { await fn(msgIdx, proposta.id); } finally { if (montadoRef.current) setOcupado(false); } };
-    const podeEnviar = !isMestre && TIPOS_NA_FICHA.includes(proposta.tipo);
+    const podeEnviar = !podeAplicar && TIPOS_NA_FICHA.includes(proposta.tipo);
     const naFicha = TIPOS_NA_FICHA.includes(proposta.tipo);
     // 🛠️ Montar na ficha: as linhas da criação vão aparecendo uma a uma (como alguém preenchendo) e aí grava.
     const montar = async () => {
@@ -285,16 +286,16 @@ function CartaoProposta({ proposta, msgIdx }) {
             <div className="sexta-criacao-acoes">
                 {estado === 'aplicada' && proposta.gravado ? (
                     <>
-                        <span className="sexta-criacao-estado">{edicao ? '✅ Editado na ficha' : '✅ Montada na ficha'}{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
-                        {isMestre && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title={edicao ? 'Devolve o item ao que era e deixa o cartão aberto para ajustar' : 'Tira da ficha e deixa o cartão aberto para ajustar'}>↩️ Desfazer</button>}
+                        <span className="sexta-criacao-estado">{proposta.gravado.npc ? '👹 Criado na mesa' : edicao ? '✅ Editado na ficha' : '✅ Montada na ficha'}{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
+                        {podeAplicar && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title={proposta.gravado.npc ? 'Apaga o NPC da mesa e deixa o cartão aberto para ajustar' : edicao ? 'Devolve o item ao que era e deixa o cartão aberto para ajustar' : 'Tira da ficha e deixa o cartão aberto para ajustar'}>↩️ Desfazer</button>}
                     </>
                 ) : estado !== 'nova' ? (
                     <span className="sexta-criacao-estado">{ESTADO_PROPOSTA[estado] || estado}</span>
                 ) : (
                     <>
-                        {isMestre && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{edicao ? '✏️ Aplicar edição' : (naFicha ? '🛠️ Montar na ficha' : '✅ Aplicar')}</button>}
+                        {podeAplicar && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{edicao ? '✏️ Aplicar edição' : (naFicha ? '🛠️ Montar na ficha' : proposta.tipo === 'npc' ? '👹 Criar na mesa' : '✅ Aplicar')}</button>}
                         {podeEnviar && <button type="button" className="sexta-chip-btn azul" disabled={ocupado} onClick={() => executar(ctx.enviarPropostaParaAprovacao)}>📨 Enviar para aprovação</button>}
-                        {!isMestre && !podeEnviar && <span className="sexta-criacao-estado">Só o Mestre pode aplicar isto.</span>}
+                        {!podeAplicar && !podeEnviar && <span className="sexta-criacao-estado">Só o Mestre pode aplicar isto.</span>}
                         <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => ctx.descartarProposta(msgIdx, proposta.id)}>Descartar</button>
                     </>
                 )}
@@ -603,6 +604,13 @@ export function AIChat() {
                 <div className="sexta-chat-topo">
                     <span className="sexta-chat-memoria">📡 Memória Neural Ativa para: {meuNome}</span>
                     <div className="sexta-chat-topo-acoes">
+                        {ctx.confianca === 'total' && (
+                            <button type="button" className={`sexta-chat-protocolo${ctx.preferencias?.protocoloTotal ? ' ligado' : ''}`}
+                                onClick={() => ctx.alternarPreferencia('protocoloTotal')} aria-pressed={!!ctx.preferencias?.protocoloTotal}
+                                title="⚡ Protocolo total: o que você pode aplicar entra na ficha sozinho quando ela termina de responder (com ↩️ Desfazer no cartão)">
+                                ⚡ Protocolo total
+                            </button>
+                        )}
                         <ResumirSessaoMestre />
                         {historico.length > 0 && (
                             <button onClick={limparChat} className="sexta-chat-limpar" title="Zerar a conversa com a IA">🗑️ Limpar Memória</button>
