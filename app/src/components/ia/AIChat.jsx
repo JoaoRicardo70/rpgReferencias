@@ -16,6 +16,7 @@ import MudancasDaEdicao, { EdicaoDoPedido } from './MudancasDaEdicao';
 import { verificarPedidoDeEdicao, fichaDoAlvo } from '../../core/pedidoEdicao';
 import { FALLBACK } from './fallbackIA';
 import { mostrarBarra, percentualProgresso, textoProgresso } from '../../core/progressoSexta';
+import { NIVEIS_RACIOCINIO, ROTULOS_RACIOCINIO, DICAS_RACIOCINIO } from '../../core/raciocinioSexta';
 import SeletorBlocosTexto from '../shared/SeletorBlocosTexto';
 import { MAX_FATO_MEMORIA } from '../../core/fichaReferencia';
 import { MAX_CHARS_ANEXO } from './AIFormContext';
@@ -51,7 +52,7 @@ function AcoesMensagemIA({ msg }) {
             {podeEditarRegistros && (
                 <>
                     <span className="sexta-msg-acoes-rotulo">{msg.destinoSugerido ? 'Destino sugerido:' : 'Destino:'}</span>
-                    <select className="input-neon sexta-msg-acoes-select" value={destino} onChange={e => setDestino(e.target.value)}>
+                    <select className="input-neon sexta-msg-acoes-select" aria-label="Destino nos Registros" value={destino} onChange={e => setDestino(e.target.value)}>
                         <option value="novo_capitulo">➕ Criar Novo Capítulo Inteiro</option>
                         {capitulos.map(cap => (
                             <optgroup key={cap.id} label={`📖 ${cap.titulo}`}>
@@ -361,17 +362,50 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
 // ⚡ Perguntas prontas (um clique envia). O Mestre tem as dele.
 function AtalhosChat() {
     const ctx = useAIForm();
+    const faixaRef = useRef(null);
+    // Esmaecido só do lado que ainda tem atalho escondido.
+    const marcarPontas = useCallback(() => {
+        const faixa = faixaRef.current;
+        if (!faixa) return;
+        const sobra = faixa.scrollWidth - faixa.clientWidth;
+        faixa.dataset.maisEsquerda = faixa.scrollLeft > 2 ? '1' : '0';
+        faixa.dataset.maisDireita = sobra - faixa.scrollLeft > 2 ? '1' : '0';
+    }, []);
+    // Uma faixa só, que rola de lado com a roda do mouse. O ouvinte não é passivo para a roda não rolar a gaveta junto.
+    useEffect(() => {
+        const faixa = faixaRef.current;
+        if (!faixa) return undefined;
+        const aoRolar = (e) => {
+            if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || faixa.scrollWidth <= faixa.clientWidth) return;
+            const antes = faixa.scrollLeft;
+            faixa.scrollLeft += e.deltaY;
+            if (faixa.scrollLeft !== antes) e.preventDefault();
+        };
+        faixa.addEventListener('wheel', aoRolar, { passive: false });
+        marcarPontas();
+        const observador = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(marcarPontas) : null;
+        if (observador) observador.observe(faixa);
+        return () => { faixa.removeEventListener('wheel', aoRolar); if (observador) observador.disconnect(); };
+    }, [marcarPontas, ctx?.isMestre]);
     if (!ctx) return null;
     const atalhos = ctx.isMestre ? ATALHOS_MESTRE : ATALHOS_JOGADOR;
     return (
-        <div className="sexta-atalhos">
-            {atalhos.map(a => (
-                <button key={a.rotulo} type="button" className="sexta-atalho" onClick={() => ctx.enviarMensagem(a.texto)} disabled={ctx.carregando} title={a.texto}>{a.rotulo}</button>
-            ))}
+        <div className="sexta-atalhos" role="group" aria-label="Perguntas rápidas" ref={faixaRef} onScroll={marcarPontas}>
+            {atalhos.map(a => {
+                // "📊 Visão geral da mesa" → ícone e texto separados (o ícone fica num círculo).
+                const [icone, ...resto] = a.rotulo.split(' ');
+                return (
+                    <button key={a.rotulo} type="button" className="sexta-atalho" onClick={() => ctx.enviarMensagem(a.texto)} disabled={ctx.carregando} title={a.texto}>
+                        <span className="sexta-atalho-icone" aria-hidden="true">{icone}</span>{' '}
+                        <span className="sexta-atalho-texto">{resto.join(' ')}</span>
+                    </button>
+                );
+            })}
         </div>
     );
 }
 
+const ALTURA_MAX_CAMPO = 180;
 const ROTULO_TIPO_MENCAO = { cena: '🗺️ cena', personagem: '🧑 personagem', npc: '👾 NPC', arco: '📜 arco' };
 
 // Campo de mensagem com menções: "@" abre a lista de personagens, NPCs, arcos e a cena atual.
@@ -382,6 +416,26 @@ function CampoMensagem() {
     const carregandoCtx = !!ctx?.carregando;
     // Depois que a resposta chega, o cursor volta pro campo (ele fica desabilitado enquanto ela escreve).
     useEffect(() => { if (!carregandoCtx && campoRef.current && document.activeElement === document.body) campoRef.current.focus(); }, [carregandoCtx]);
+    // O campo cresce com o texto (até ALTURA_MAX_CAMPO) e volta a uma linha quando esvazia.
+    const textoAtual = ctx ? ctx.mensagem : '';
+    const ajustarAltura = useCallback(() => {
+        const el = campoRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        // scrollHeight não conta a borda (box-sizing: border-box): soma para o texto não ficar cortado.
+        const borda = el.offsetHeight - el.clientHeight;
+        el.style.height = `${Math.min(el.scrollHeight + borda, ALTURA_MAX_CAMPO)}px`;
+    }, []);
+    useEffect(() => { ajustarAltura(); }, [textoAtual, ajustarAltura]);
+    // A gaveta abriu ou mudou de largura: a altura certa muda junto.
+    useEffect(() => {
+        const el = campoRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return undefined;
+        let largura = el.clientWidth;
+        const observador = new ResizeObserver(() => { if (el.clientWidth !== largura) { largura = el.clientWidth; ajustarAltura(); } });
+        observador.observe(el);
+        return () => observador.disconnect();
+    }, [ajustarAltura]);
     if (!ctx) return null;
     const { mensagem, setMensagem, handleKeyDown, carregando, alvosMencao } = ctx;
     const opcoes = mencao ? filtrarAlvosMencao(alvosMencao, mencao.termo) : [];
@@ -428,13 +482,14 @@ function CampoMensagem() {
             <textarea
                 ref={campoRef}
                 className="input-neon sexta-campo-texto"
-                placeholder="Fale com a Sexta-Feira... (use @ para mencionar)"
+                placeholder="Fale com a Sexta… (@ menciona)"
                 aria-label="Mensagem para a Sexta-Feira"
                 aria-expanded={aberta}
                 aria-controls={aberta ? 'sexta-lista-mencoes' : undefined}
                 aria-activedescendant={aberta ? `sexta-mencao-${indice}` : undefined}
                 value={mensagem}
                 onChange={e => { setMensagem(e.target.value); atualizarMencao(e.target.value, e.target.selectionStart); }}
+                rows={1}
                 onKeyDown={aoTeclar}
                 onClick={e => atualizarMencao(e.target.value, e.target.selectionStart)}
                 onBlur={() => setMencao(null)}
@@ -474,10 +529,10 @@ function BotaoMicrofone() {
             {(statusChamada || textoAvulso) && (
                 <div className="sexta-mic-parcial" aria-live="polite">{statusChamada || textoAvulso}</div>
             )}
-            <button type="button" className={`btn-neon sexta-mic-btn${ouvindo ? ' ouvindo' : ''}`}
+            <button type="button" className={`sexta-ferramenta sexta-mic-btn${ouvindo ? ' ouvindo' : ''}`}
                 onClick={ouvindo ? pararEEnviar : falando ? interromperEOuvir : comecarAOuvir} disabled={transcrevendo || (!ouvindo && !falando && ctx.carregando)}
                 title={rotulo} aria-label={rotulo}>{falando && !ouvindo ? '🔇' : '🎤'}</button>
-            <button type="button" className={`btn-neon sexta-mic-btn sexta-chamada-btn${emChamada ? ' em-chamada' : ''}`}
+            <button type="button" className={`sexta-ferramenta sexta-mic-btn sexta-chamada-btn${emChamada ? ' em-chamada' : ''}`}
                 onClick={alternarChamada} aria-pressed={emChamada} title={rotuloChamada} aria-label={rotuloChamada}>📞</button>
         </div>
     );
@@ -582,6 +637,14 @@ export function AIChat() {
                                 ⚡ Protocolo total
                             </button>
                         )}
+                        {typeof ctx.definirRaciocinio === 'function' && (
+                            <label className="sexta-chat-raciocinio" title={DICAS_RACIOCINIO[ctx.preferencias?.raciocinio || 'auto']}>
+                                <span className="sexta-visualmente-oculto">Raciocínio da Sexta-Feira</span>
+                                <select value={ctx.preferencias?.raciocinio || 'auto'} onChange={e => ctx.definirRaciocinio(e.target.value)} disabled={carregando}>
+                                    {NIVEIS_RACIOCINIO.map(n => <option key={n} value={n}>{ROTULOS_RACIOCINIO[n]}</option>)}
+                                </select>
+                            </label>
+                        )}
                         <ResumirSessaoMestre />
                         {historico.length > 0 && (
                             <button onClick={limparChat} className="sexta-chat-limpar" title="Zerar a conversa com a IA">🗑️ Limpar Memória</button>
@@ -630,16 +693,25 @@ export function AIChat() {
                             <button onClick={() => setVerTela(false)} className="sexta-anexo-remover" title="Não mandar a tela" aria-label="Não mandar a tela">✕</button>
                         </div>
                     )}
-                    <div className="sexta-envio-linha">
-                        <input type="file" ref={fileInputRef} accept=".pdf,.txt,.md" onChange={handleArquivoSelecionado} style={{ display: 'none' }} />
-                        <button className={`btn-neon sexta-envio-anexar${nomeArquivo ? ' com-anexo' : ''}`} onClick={() => fileInputRef.current?.click()} title="Anexar PDF, TXT ou MD" aria-label="Anexar PDF, TXT ou MD">📎</button>
-                        {podeVerTela && (
-                            <button type="button" className={`btn-neon sexta-envio-anexar sexta-envio-tela${comTela ? ' com-anexo' : ''}`} onClick={() => setVerTela(!verTela)}
-                                title="Mostrar a tela para a Sexta-Feira" aria-label="Mostrar a tela para a Sexta-Feira" aria-pressed={comTela}>👁️</button>
-                        )}
+                    {/* ✍️ Compositor: o campo ocupa a largura toda; ferramentas e Enviar numa barra embaixo (cabe na gaveta). */}
+                    <div className={`sexta-compositor${carregando ? ' ocupado' : ''}`}>
                         <CampoMensagem />
-                        <BotaoMicrofone />
-                        <button className="btn-neon sexta-envio-btn" onClick={enviarMensagem} disabled={!podeEnviar}>{carregando ? '...' : 'ENVIAR'}</button>
+                        <div className="sexta-compositor-barra">
+                            <div className="sexta-compositor-ferramentas">
+                                <input type="file" ref={fileInputRef} accept=".pdf,.txt,.md" onChange={handleArquivoSelecionado} className="sexta-arquivo-oculto" tabIndex={-1} aria-hidden="true" />
+                                <button type="button" className={`sexta-ferramenta sexta-envio-anexar${nomeArquivo ? ' com-anexo' : ''}`} onClick={() => fileInputRef.current?.click()} title="Anexar PDF, TXT ou MD" aria-label="Anexar PDF, TXT ou MD">📎</button>
+                                {podeVerTela && (
+                                    <button type="button" className={`sexta-ferramenta sexta-envio-anexar sexta-envio-tela${comTela ? ' com-anexo' : ''}`} onClick={() => setVerTela(!verTela)}
+                                        title="Mostrar a tela para a Sexta-Feira" aria-label="Mostrar a tela para a Sexta-Feira" aria-pressed={comTela}>👁️</button>
+                                )}
+                                <BotaoMicrofone />
+                            </div>
+                            <span className="sexta-compositor-dica" aria-hidden="true">Enter envia · Shift+Enter quebra a linha</span>
+                            <button type="button" className="sexta-envio-btn" onClick={enviarMensagem} disabled={!podeEnviar}>
+                                <span>{carregando ? '...' : 'ENVIAR'}</span>
+                                {!carregando && <span className="sexta-envio-seta" aria-hidden="true">➤</span>}
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -139,7 +139,7 @@ describe('AIChat - atalhos', () => {
         chamarGemini.mockResolvedValue('resp');
         montar();
         fireEvent.change(campo(), { target: { value: 'rascunho', selectionStart: 8 } });
-        await act(async () => { fireEvent.click(screen.getByText(ATALHOS_JOGADOR[0].rotulo)); });
+        await act(async () => { fireEvent.click(screen.getByTitle(ATALHOS_JOGADOR[0].texto)); });
         expect(chamarGemini).toHaveBeenCalledTimes(1);
         expect(chamarGemini.mock.calls[0][0].contents.at(-1).parts[0].text).toContain(ATALHOS_JOGADOR[0].texto);
         expect(screen.getByText(ATALHOS_JOGADOR[0].texto, { exact: false, selector: '.sexta-msg-texto' })).toBeTruthy();
@@ -149,13 +149,13 @@ describe('AIChat - atalhos', () => {
         useStore.setState({ isMestre: true });
         chamarGemini.mockResolvedValue('resp');
         montar();
-        await act(async () => { fireEvent.click(screen.getByText(ATALHOS_MESTRE[1].rotulo)); });
+        await act(async () => { fireEvent.click(screen.getByTitle(ATALHOS_MESTRE[1].texto)); });
         expect(chamarGemini.mock.calls[0][0].contents.at(-1).parts[0].text).toContain(ATALHOS_MESTRE[1].texto);
     });
     it('sem chave: atalho mostra erro e nao chama a IA', async () => {
         useStore.setState({ sextaFeiraConfig: null });
         montar();
-        await act(async () => { fireEvent.click(screen.getByText(ATALHOS_JOGADOR[0].rotulo)); });
+        await act(async () => { fireEvent.click(screen.getByTitle(ATALHOS_JOGADOR[0].texto)); });
         expect(chamarGemini).not.toHaveBeenCalled();
         expect(document.querySelector('.sexta-msg-erro')).toBeTruthy();
     });
@@ -163,7 +163,8 @@ describe('AIChat - atalhos', () => {
 
 describe('CampoMensagem - @ menções', () => {
     const digitar = (valor, cursor = valor.length) => fireEvent.change(campo(), { target: { value: valor, selectionStart: cursor } });
-    const opcoes = () => screen.queryAllByRole('option');
+    // Só as opções da lista de menções (o chat também tem o seletor de 🧠 Raciocínio).
+    const opcoes = () => { const lista = screen.queryByRole('listbox', { name: 'Mencionar' }); return lista ? within(lista).queryAllByRole('option') : []; };
 
     it('sem @ nao mostra lista', () => {
         montar();
@@ -340,7 +341,7 @@ describe('PainelContextoSexta', () => {
         useStore.setState({ resumoTurnoMapa: { ordem: [{ nome: 'Ana' }], turnoAtualIndex: 0 } });
         chamarGemini.mockImplementation(() => new Promise(() => {}));
         montar();
-        await act(async () => { fireEvent.click(screen.getByText(ATALHOS_JOGADOR[0].rotulo)); });
+        await act(async () => { fireEvent.click(screen.getByTitle(ATALHOS_JOGADOR[0].texto)); });
         expect(estado()).toBe('Pensando...');
     });
     it('sem chave tem prioridade sobre combate', () => {
@@ -393,7 +394,7 @@ describe('PainelContextoSexta', () => {
             chamarGemini.mockResolvedValue('r');
             montar();
             fireEvent.click(screen.getByRole('button', { name: botoes.mesa }));
-            await act(async () => { fireEvent.click(screen.getByText(ATALHOS_JOGADOR[0].rotulo)); });
+            await act(async () => { fireEvent.click(screen.getByTitle(ATALHOS_JOGADOR[0].texto)); });
             const { declaracoes } = chamarGemini.mock.calls[0][0].ferramentas;
             expect(declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela' || d.name === 'ler_ficha_referencia')).toBe(true);
         });

@@ -103,7 +103,7 @@ export function textoProgresso(progresso, agora = Date.now()) {
     if (!progresso) return '';
     const s = segundosDecorridos(progresso, agora);
     const tempo = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
-    const base = progresso.atual || (progresso.fase === 'resumo' ? '📝 Escrevendo o resumo da sessão' : '💭 Pensando');
+    const base = progresso.atual || (progresso.fase === 'resumo' ? '📝 Escrevendo o resumo da sessão' : progresso.profundo ? '🧠 Pensando a fundo' : '💭 Pensando');
     return [
         base,
         progresso.rodada > 0 ? `etapa ${progresso.rodada + 1}` : '',

@@ -51,21 +51,21 @@ describe('AcoesMensagemIA (via AIChat)', () => {
         semear([{ role: 'ai', tipo: 'resumo', texto: 'Cronica', destinoSugerido: '1_11' }]);
         montar();
         expect(screen.getByText('Destino sugerido:')).toBeTruthy();
-        expect(screen.getByRole('combobox').value).toBe('1_11');
+        expect(screen.getByRole('combobox', { name: 'Destino nos Registros' }).value).toBe('1_11');
         expect(screen.getByText(/RESUMO DE SESSÃO/)).toBeTruthy();
     });
     it('resposta comum: destino padrao novo_capitulo e rotulo "Destino:"', () => {
         semear([{ role: 'ai', texto: 'Analise' }]);
         montar();
         expect(screen.getByText('Destino:')).toBeTruthy();
-        expect(screen.getByRole('combobox').value).toBe('novo_capitulo');
+        expect(screen.getByRole('combobox', { name: 'Destino nos Registros' }).value).toBe('novo_capitulo');
         expect(screen.queryByText(/RESUMO DE SESSÃO/)).toBeNull();
     });
     it('mensagens user/erro nao mostram acoes', () => {
         semear([{ role: 'user', texto: 'oi' }, { role: 'erro', texto: 'falhou' }]);
         montar();
         expect(screen.queryByText(/Enviar/)).toBeNull();
-        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.queryByRole('combobox', { name: 'Destino nos Registros' })).toBeNull();
     });
     it('resumo enviado ao arco escolhido com titulo "Resumo de Sessão da Sexta-Feira"', async () => {
         semear([{ role: 'ai', tipo: 'resumo', texto: 'Cronica da sessao', destinoSugerido: '1_11' }]);
@@ -83,7 +83,7 @@ describe('AcoesMensagemIA (via AIChat)', () => {
         semear([{ role: 'ai', texto: 'Analise X' }]);
         vi.spyOn(window, 'alert').mockImplementation(() => {});
         montar();
-        fireEvent.change(screen.getByRole('combobox'), { target: { value: '1_11' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Destino nos Registros' }), { target: { value: '1_11' } });
         await act(async () => { fireEvent.click(screen.getByText(/Enviar/)); });
         expect(useStore.getState().loreCapitulosPresente[0].arcos[0].texto).toContain('[Análise da Sexta-Feira - ');
         window.alert.mockRestore();
@@ -96,7 +96,7 @@ describe('AcoesMensagemIA (via AIChat)', () => {
         semear([{ role: 'ai', tipo: 'resumo', texto: 'R', destinoSugerido: '1_11' }]);
         vi.spyOn(window, 'alert').mockImplementation(() => {});
         montar();
-        const select = screen.getAllByRole('combobox').find(s => s.value === '1_11');
+        const select = screen.getAllByRole('combobox', { name: 'Destino nos Registros' }).find(s => s.value === '1_11');
         expect(within(select).queryByText(/Arco F/)).toBeNull();
         await act(async () => { fireEvent.click(screen.getByText(/Enviar/)); });
         expect(useStore.getState().loreCapitulosPresente[0].arcos[0].texto).toContain('R');
@@ -206,7 +206,7 @@ describe('ResumirSessaoMestre (via AIChat)', () => {
         await waitFor(() => expect(screen.getByText(/Resumo bonito/)).toBeTruthy());
         expect(screen.queryByText(/DESTINO: 1_11/)).toBeNull();
         expect(screen.getByText('Destino sugerido:')).toBeTruthy();
-        expect(screen.getAllByRole('combobox').some(s => s.value === '1_11')).toBe(true);
+        expect(screen.getAllByRole('combobox', { name: 'Destino nos Registros' }).some(s => s.value === '1_11')).toBe(true);
     });
 });
 

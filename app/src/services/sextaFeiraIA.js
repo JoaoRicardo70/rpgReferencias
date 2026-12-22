@@ -14,6 +14,7 @@
 // ==========================================
 import { MODELO_GEMINI_PADRAO } from '../core/sextaFeira';
 import { parteDeImagem } from '../core/visaoSexta';
+import { pensamentoLongo, TEMPO_LIMITE_PROFUNDO_MS, erroDePensamento } from '../core/raciocinioSexta';
 
 export const CHAVE_IMAGENS_FERRAMENTA = '__imagens';
 const MAX_IMAGENS_POR_FERRAMENTA = 3;
@@ -67,13 +68,13 @@ export function traduzirErroGemini(status, mensagemApi = '') {
 // sinalExterno: AbortSignal de quem chamou (botão Cancelar); aborta o pedido e vira um erro { cancelado: true }.
 function erroCancelado() { const e = new Error('Leitura cancelada.'); e.cancelado = true; return e; }
 // Erro da API com o status junto (o ciclo de ferramentas decide se tenta de novo sem as fotos).
-function erroDaApi(status, mensagemApi) { const e = new Error(traduzirErroGemini(status, mensagemApi)); e.status = status; return e; }
-async function requisitar(fetchImpl, url, init, sinalExterno = null) {
+function erroDaApi(status, mensagemApi) { const e = new Error(traduzirErroGemini(status, mensagemApi)); e.status = status; e.mensagemApi = String(mensagemApi || ''); return e; }
+async function requisitar(fetchImpl, url, init, sinalExterno = null, tempoLimite = TEMPO_LIMITE_MS) {
     if (sinalExterno?.aborted) throw erroCancelado();
     const controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const aoCancelar = () => { if (controle) controle.abort(); };
     if (sinalExterno && controle) sinalExterno.addEventListener('abort', aoCancelar, { once: true });
-    const timer = controle ? setTimeout(() => controle.abort(), TEMPO_LIMITE_MS) : null;
+    const timer = controle ? setTimeout(() => controle.abort(), tempoLimite) : null;
     // Cancelar e tempo limite valem também enquanto o corpo da resposta é lido.
     try {
         let resposta;
@@ -118,10 +119,10 @@ function erroSemTexto(dados) {
 // com o mesmo formato da resposta normal. Junta as partes numa resposta completa (pra o ciclo de
 // ferramentas funcionar igual) e avisa `aoPedaco` a cada pedaço. O tempo limite recomeça a cada
 // pedaço recebido (conta tempo parado, não o total).
-async function requisitarStream(fetchImpl, url, init, aoPedaco) {
+async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TEMPO_LIMITE_MS) {
     const controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
     let timer = null;
-    const armar = () => { if (!controle) return; if (timer) clearTimeout(timer); timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS); };
+    const armar = () => { if (!controle) return; if (timer) clearTimeout(timer); timer = setTimeout(() => controle.abort(), tempoLimite); };
     armar();
     try {
         let resposta;
@@ -183,7 +184,11 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco) {
 // sinal: AbortSignal para cancelar (só nas chamadas sem streaming).
 // aoProgresso(evento): { tipo: 'rodada', rodada, max } a cada ida ao Gemini e { tipo: 'ferramenta', nome } antes de cada
 // ferramenta (barra de progresso, core/progressoSexta.js). Um erro dentro dele nunca derruba a resposta.
-export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null }) {
+// maxRodadas: quantas idas com ferramentas cabem nesta resposta (core/raciocinioSexta.js: mais num pedido profundo).
+// Se o modelo recusar o thinkingConfig (400 que fala de "thinking"), a mesma rodada é refeita sem ele.
+export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS }) {
+    const limiteRodadas = Math.max(1, Math.min(12, Math.floor(Number(maxRodadas) || MAX_RODADAS_FERRAMENTAS)));
+    let geracao = configuracaoGeracao && typeof configuracaoGeracao === 'object' ? { ...configuracaoGeracao } : null;
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada: o Mestre precisa cadastrar a chave do Gemini.');
     const nomeModelo = String(modelo || MODELO_GEMINI_PADRAO).trim() || MODELO_GEMINI_PADRAO;
     const url = `${URL_BASE_GEMINI}/${encodeURIComponent(nomeModelo)}:generateContent`;
@@ -196,18 +201,20 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
     let tentativasInstavel = 0;
     const avisarProgresso = (evento) => { if (typeof aoProgresso === 'function') { try { aoProgresso(evento); } catch (e) { /* só a barra */ } } };
 
-    for (let rodada = 0; rodada <= MAX_RODADAS_FERRAMENTAS; rodada++) {
-        avisarProgresso({ tipo: 'rodada', rodada, max: MAX_RODADAS_FERRAMENTAS });
+    for (let rodada = 0; rodada <= limiteRodadas; rodada++) {
+        avisarProgresso({ tipo: 'rodada', rodada, max: limiteRodadas });
         const corpo = { systemInstruction: { parts: [{ text: systemInstruction || '' }] }, contents: conversa };
-        if (configuracaoGeracao && typeof configuracaoGeracao === 'object') corpo.generationConfig = configuracaoGeracao;
+        if (geracao && Object.keys(geracao).length) corpo.generationConfig = geracao;
         // Na última rodada não oferece mais ferramentas: força a resposta em texto.
-        if (usarFerramentas && rodada < MAX_RODADAS_FERRAMENTAS) corpo.tools = [{ functionDeclarations: ferramentas.declaracoes }];
+        if (usarFerramentas && rodada < limiteRodadas) corpo.tools = [{ functionDeclarations: ferramentas.declaracoes }];
 
         const init = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
             body: JSON.stringify(corpo),
         };
+        // Pensando a fundo o modelo pode ficar calado mais tempo antes do primeiro pedaço.
+        const tempoLimite = pensamentoLongo(geracao) ? TEMPO_LIMITE_PROFUNDO_MS : TEMPO_LIMITE_MS;
         let dados;
         // Algum texto desta rodada já apareceu na tela (aí não dá para refazer a rodada sem repetir o que foi mostrado/falado).
         let textoMostrado = false;
@@ -227,12 +234,19 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
                         partesJuntas.push(p);
                         if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; if (p.text) textoMostrado = true; aoReceberTexto(textoRodada); }
                     });
-                });
+                }, tempoLimite);
                 dados = { candidates: [{ content: { role: 'model', parts: partesJuntas }, ...(finishReason ? { finishReason } : {}) }], ...(promptFeedback ? { promptFeedback } : {}) };
             } else {
-                dados = await requisitar(fetchImpl, url, init, sinal);
+                dados = await requisitar(fetchImpl, url, init, sinal, tempoLimite);
             }
         } catch (err) {
+            // 🧠 O modelo não aceita esse thinkingConfig: segue sem ele (o padrão do modelo), na mesma rodada.
+            if (!textoMostrado && geracao?.thinkingConfig && erroDePensamento(err?.status, err?.mensagemApi || err?.message)) {
+                const { thinkingConfig, ...resto } = geracao;
+                geracao = resto;
+                rodada--;
+                continue;
+            }
             // O modelo recusou as fotos da ferramenta: tenta o próximo jeito (soltas → sem) nesta mesma rodada.
             if (err?.status === 400 && turnosComImagem.length && modoImagem !== 'sem') {
                 modoImagem = modoImagem === 'dentro' ? 'solta' : 'sem';
@@ -254,7 +268,7 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
 
         const partes = dados?.candidates?.[0]?.content?.parts || [];
         // Na última rodada (sem ferramentas oferecidas) qualquer functionCall é ignorado e vale o texto.
-        const podeUsarFerramentas = usarFerramentas && rodada < MAX_RODADAS_FERRAMENTAS;
+        const podeUsarFerramentas = usarFerramentas && rodada < limiteRodadas;
         const chamadas = podeUsarFerramentas ? partes.filter(p => p && p.functionCall && p.functionCall.name) : [];
         if (chamadas.length === 0) {
             const texto = textoDaResposta(dados);

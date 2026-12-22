@@ -15,6 +15,7 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
 import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
+import { NIVEIS_RACIOCINIO, nivelDoPedido, configuracaoDePensamento, rodadasDoNivel } from '../../core/raciocinioSexta';
 import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
@@ -775,6 +776,15 @@ export function AIFormProvider({ children, local = 'aba' }) {
             return nova;
         });
     }, []);
+    // 🧠 Nível de raciocínio (core/raciocinioSexta.js): uma escolha, não liga/desliga.
+    const definirRaciocinio = useCallback((nivel) => {
+        if (!NIVEIS_RACIOCINIO.includes(nivel)) return;
+        setPreferencias((atual) => {
+            const nova = { ...atual, raciocinio: nivel };
+            salvarPreferenciasChat(nova);
+            return nova;
+        });
+    }, []);
 
     const ultimoPedidoRef = useRef(null);
     // ⚡ Cartões da última resposta que o Protocolo total vai aplicar sozinho.
@@ -857,7 +867,9 @@ export function AIFormProvider({ children, local = 'aba' }) {
     // usuário já deve estar no histórico; `historicoBase` é a conversa ANTES dela.
     const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false, comTela = false }) => {
         setCarregando(true);
-        setProgressoSexta(progressoInicial('conversa'));
+        // 🧠 Quanto ela pensa nesta resposta: pouco numa conversa simples, a fundo em criações, contas e análises.
+        const nivelRaciocinio = nivelDoPedido(msgUsuario, { preferencia: preferencias.raciocinio, comAnexo: !!textoAnexo, comTela });
+        setProgressoSexta({ ...progressoInicial('conversa'), profundo: nivelRaciocinio === 'profundo' });
         let falaGradual = null;
         const rascunhosDoTurno = new Set();
         try {
@@ -1045,12 +1057,16 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 },
             };
             // `antes`: texto já mostrado (a nova tentativa continua embaixo dele); a fala só acompanha a primeira.
+            const modeloTurno = sextaFeiraConfig.modelo || MODELO_GEMINI_PADRAO;
+            const pensamento = configuracaoDePensamento(modeloTurno, nivelRaciocinio);
             const pedir = (conversa, { comFala = false, antes = '', ferramentas = ferramentasTurno } = {}) => chamarGemini({
                 chave: sextaFeiraConfig.chaveGemini,
-                modelo: sextaFeiraConfig.modelo || MODELO_GEMINI_PADRAO,
+                modelo: modeloTurno,
                 systemInstruction,
                 contents: conversa,
                 ferramentas,
+                ...(pensamento ? { configuracaoGeracao: pensamento } : {}),
+                maxRodadas: rodadasDoNivel(nivelRaciocinio),
                 aoReceberTexto: (parcial) => { setRespostaParcial(antes ? `${antes}\n\n${parcial}` : parcial); if (comFala) falaGradual?.acrescentar(parcial); },
                 aoProgresso: (evento) => setProgressoSexta(p => avancarProgresso(p, evento)),
             });
@@ -1514,7 +1530,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         atualizarTexto, salvarNoRegistro, 
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, verTela, setVerTela, podeVerTela,
-        anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas,
+        anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas, definirRaciocinio,
         fileInputRef, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
@@ -1533,7 +1549,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         atualizarTexto, salvarNoRegistro,
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, verTela, podeVerTela, handleArquivoSelecionado, limparChat,
-        anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas,
+        anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas, definirRaciocinio,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
