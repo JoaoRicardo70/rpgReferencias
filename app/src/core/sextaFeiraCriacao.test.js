@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
+import { FERRAMENTA_DO_LOTE,
     normalizarPoder, normalizarMagia, normalizarItem, normalizarTierList, normalizarProposta,
     avaliarEquilibrio, anexarNaLista, resumirProposta, DECLARACOES_CRIACAO, TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE,
     ATRIBUTOS_EFEITO, PROPRIEDADES_EFEITO, IDS_RANKS, ELEMENTOS_CONHECIDOS, CAMPO_FICHA_POR_TIPO, removerDaLista,
@@ -347,7 +347,7 @@ describe('resumirProposta', () => {
 describe('DECLARACOES_CRIACAO / constantes', () => {
     it('nomes esperados, sem duplicatas', () => {
         const nomes = DECLARACOES_CRIACAO.map(d => d.name);
-        expect(nomes).toEqual(['propor_habilidade', 'propor_combo', 'propor_follow_up', 'propor_magia', 'propor_item', 'propor_npc', 'poder_do_grupo', 'propor_tier_list']);
+        expect(nomes).toEqual(['propor_habilidade', 'propor_combo', 'propor_follow_up', 'propor_magia', 'propor_item', 'propor_npc', 'poder_do_grupo', 'propor_tier_list', 'propor_varias_habilidades', 'propor_varias_magias', 'propor_varios_itens']);
         expect(new Set(nomes).size).toBe(nomes.length);
     });
     it('todas tem description e parameters OBJECT; required existe em properties', () => {
@@ -377,7 +377,8 @@ describe('DECLARACOES_CRIACAO / constantes', () => {
         expect(ATRIBUTOS_EFEITO).toContain('forca');
     });
     it('TIPO_POR_FERRAMENTA cobre todas as propor_* e TIPOS_SO_MESTRE', () => {
-        DECLARACOES_CRIACAO.filter(d => d.name.startsWith('propor_')).forEach(d => expect(TIPO_POR_FERRAMENTA[d.name]).toBeTruthy());
+        // 📦 Os lotes (propor_varias_*) apontam para a ferramenta individual, que tem o tipo.
+        DECLARACOES_CRIACAO.filter(d => d.name.startsWith('propor_')).forEach(d => expect(TIPO_POR_FERRAMENTA[FERRAMENTA_DO_LOTE[d.name] || d.name]).toBeTruthy());
         expect(TIPOS_SO_MESTRE).toEqual(['tierlist', 'npc']);
         expect(CAMPO_FICHA_POR_TIPO).toEqual({ poder: 'poderes', magia: 'ataquesElementais', item: 'inventario', combo: 'combos', followup: 'followUps' });
     });
@@ -442,7 +443,8 @@ describe('DECLARACOES_CRIACAO > substitui', () => {
     it('so as propor_* tem substitui', () => {
         DECLARACOES_CRIACAO.forEach((d) => {
             const tem = !!d.parameters?.properties?.substitui;
-            expect(tem).toBe(d.name.startsWith('propor_'));
+            // 📦 Lote só cria cartões novos: sem substitui.
+            expect(tem).toBe(d.name.startsWith('propor_') && !FERRAMENTA_DO_LOTE[d.name]);
         });
     });
 });

@@ -34,7 +34,13 @@ export const ROTULOS_FERRAMENTA = {
     propor_follow_up: '🛠️ Montando um follow-up',
     propor_npc: '👹 Montando um NPC',
     propor_tier_list: '🏆 Montando a Tier List',
+    propor_varias_habilidades: '📦 Montando várias habilidades',
+    propor_varias_magias: '📦 Montando várias técnicas',
+    propor_varios_itens: '📦 Montando vários itens',
 };
+
+// Um lote conta cada item como uma criação (até este tanto por chamada).
+const MAX_ITENS_EVENTO = 10;
 
 export function rotuloDaFerramenta(nome) {
     const n = String(nome || '');
@@ -49,7 +55,7 @@ export function progressoInicial(fase = 'conversa', agora = Date.now()) {
 
 // Evento do serviço (services/sextaFeiraIA.js → aoProgresso):
 //   { tipo: 'rodada', rodada, max }  — começou mais uma ida ao Gemini
-//   { tipo: 'ferramenta', nome }      — uma ferramenta vai rodar
+//   { tipo: 'ferramenta', nome, quantidade? } — uma ferramenta vai rodar (num lote, quantidade = itens)
 export function avancarProgresso(progresso, evento) {
     const p = progresso || progressoInicial();
     if (!evento || typeof evento !== 'object') return p;
@@ -61,7 +67,10 @@ export function avancarProgresso(progresso, evento) {
     if (evento.tipo === 'ferramenta') {
         const nome = String(evento.nome || '');
         const criacao = nome.startsWith('propor_');
-        return { ...p, consultas: p.consultas + (criacao ? 0 : 1), criacoes: p.criacoes + (criacao ? 1 : 0), atual: rotuloDaFerramenta(nome) };
+        // Só os lotes (propor_varias_*) contam por item: o "itens" do propor_npc é o inventário do NPC.
+        const lote = /^propor_vari/.test(nome);
+        const quantas = criacao ? (lote ? Math.max(1, Math.min(MAX_ITENS_EVENTO, Math.floor(Number(evento.quantidade) || 1))) : 1) : 0;
+        return { ...p, consultas: p.consultas + (criacao ? 0 : 1), criacoes: p.criacoes + quantas, atual: rotuloDaFerramenta(nome) };
     }
     return p;
 }

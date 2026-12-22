@@ -267,7 +267,7 @@ export async function chamarGemini({ chave, modelo, systemInstruction, contents,
         const respostas = [];
         for (const parte of chamadas) {
             const { name, args, id } = parte.functionCall;
-            avisarProgresso({ tipo: 'ferramenta', nome: name });
+            avisarProgresso({ tipo: 'ferramenta', nome: name, quantidade: Array.isArray(args?.itens) ? args.itens.length : 1 });
             let resultado;
             try { resultado = await ferramentas.executar(name, args || {}); } catch (err) { resultado = { erro: err?.message || 'Falha na ferramenta.' }; }
             const { resto, imagens } = separarImagens(resultado);

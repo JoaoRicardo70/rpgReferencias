@@ -946,8 +946,12 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                         if (NOMES_TELA.includes(nome)) return executarTela(nome, args, false);
                         if (!declaracoesCriacao.some(d => d.name === nome)) return { erro: 'Os dados da mesa estão desligados nesta conversa.' };
                         const r = await executarFerramenta(nome, args, estadoMesa, opcoesFerramentas);
-                        if (!r || r.erro) return r && r.erro ? { erro: String(r.erro).replace(/\s*Use listar_personagens\.?/, '') } : r;
+                        if (!r || r.erro) return r && r.erro ? { erro: String(r.erro).replace(/\s*Use listar_personagens\.?/g, '') } : r;
                         const { equilibrio, ...enxuto } = r;
+                        // 📦 Lote: cada cartão também volta sem a avaliação lida da ficha nem a dica de ferramenta desligada.
+                        if (Array.isArray(enxuto.cartoes)) {
+                            enxuto.cartoes = enxuto.cartoes.map(({ equilibrio: _e, ...c }) => (c.erro ? { ...c, erro: String(c.erro).replace(/\s*Use listar_personagens\.?/, '') } : c));
+                        }
                         return enxuto;
                     },
                 };
@@ -1186,6 +1190,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // Propostas sendo aplicadas agora: impede gravar duas vezes (duplo clique / chamadas paralelas),
     // já que o estado 'aplicada' só chega ao histórico depois da gravação.
     const aplicandoRef = useRef(new Set());
+    // 📦 "Aprovar todos" rodando (aprovarTodasPropostas) e o último lugar da ficha para ir quando terminar.
+    const aprovandoTodasRef = useRef(false);
+    const ultimoDestinoRef = useRef(null);
     const aplicarProposta = useCallback(async (msgIdx, propostaId) => {
         // Lê o histórico ATUAL (o clique pode ter sido há 1,4 s, durante a animação de montagem): cartão já ajustado/descartado não grava.
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
@@ -1202,7 +1209,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // 🛠️ Na MINHA ficha: o app vai sozinho até onde ficou e o item pisca (core/destaqueSexta.js).
             // Na aba Oráculo a conversa passa para a gaveta (navegarPelaSexta), para o cartão montado não se perder.
             const destino = gravado && gravado.propria ? destinoDoDestaque(gravado.campo) : null;
-            if (destino) navegarPelaSexta({ ...destino, destaque: { campo: gravado.campo, id: gravado.id } });
+            // Durante o "Aprovar todos" a ida até a ficha fica para o fim (na aba Oráculo ela troca a conversa de lugar).
+            if (destino && aprovandoTodasRef.current) ultimoDestinoRef.current = { ...destino, destaque: { campo: gravado.campo, id: gravado.id } };
+            else if (destino) navegarPelaSexta({ ...destino, destaque: { campo: gravado.campo, id: gravado.id } });
             dialogos.avisar(gravado && gravado.npc
                 ? `👹 ${proposta.objeto?.nome || 'NPC'} criado na mesa (Visor de Entidades e Gaveta de Tokens).`
                 : proposta.edicao
@@ -1228,9 +1237,21 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         // 🗑️ Um Descartar pedido pelo rascunho (store.acaoRascunhoSexta) vale mais que o Protocolo total.
         const descartePendente = (id) => { const a = useStore.getState().acaoRascunhoSexta; return !!(a && a.id === id && a.acao === 'descartar'); };
         (async () => {
-            for (const { id, msgIdx } of prontos) { if (!descartePendente(id)) await aplicarProposta(msgIdx, id); }
+            // Vários cartões (lote): a ida até a ficha fica para o fim, como no "Aprovar todos".
+            const emLote = prontos.length > 1 && !aprovandoTodasRef.current;
+            if (emLote) { aprovandoTodasRef.current = true; ultimoDestinoRef.current = null; }
+            try {
+                for (const { id, msgIdx } of prontos) { if (!descartePendente(id)) await aplicarProposta(msgIdx, id); }
+            } finally {
+                if (emLote) {
+                    aprovandoTodasRef.current = false;
+                    const destino = ultimoDestinoRef.current;
+                    ultimoDestinoRef.current = null;
+                    if (destino) navegarPelaSexta(destino);
+                }
+            }
         })();
-    }, [historico, aplicarProposta]);
+    }, [historico, aplicarProposta, navegarPelaSexta]);
 
     // Pedidos sendo enviados agora: o botão do cartão e o do rascunho não mandam o mesmo pedido duas vezes.
     const enviandoRef = useRef(new Set());
@@ -1322,6 +1343,32 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         return true;
     }, [atualizarProposta, dialogos]);
 
+    // ✅ "Aprovar todos" de uma resposta com vários cartões (lote): cada cartão novo segue o seu caminho de sempre
+    // (monta direto quando pode; senão vai para o Mestre aprovar). Um de cada vez, na ordem.
+    const aprovarTodasPropostas = useCallback(async (msgIdx) => {
+        if (aprovandoTodasRef.current) return 0;
+        aprovandoTodasRef.current = true;
+        ultimoDestinoRef.current = null;
+        let feitas = 0;
+        try {
+            const ids = (historicoRef.current[msgIdx]?.propostas || []).filter(p => p && (p.estado || 'nova') === 'nova').map(p => p.id);
+            for (const id of ids) {
+                const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === id);
+                if (!proposta || (proposta.estado || 'nova') !== 'nova') continue;
+                let ok = false;
+                if (podeAplicarDireto(proposta, { meuNome, isMestre, nickLogin: nickDaConta() })) ok = await aplicarProposta(msgIdx, id);
+                else if (TIPOS_PEDIDO_JOGADOR.includes(proposta.tipo)) ok = await enviarPropostaParaAprovacao(msgIdx, id);
+                if (ok !== false) feitas++;
+            }
+        } finally {
+            aprovandoTodasRef.current = false;
+            const destino = ultimoDestinoRef.current;
+            ultimoDestinoRef.current = null;
+            if (destino) navegarPelaSexta(destino);
+        }
+        return feitas;
+    }, [meuNome, isMestre, aplicarProposta, enviarPropostaParaAprovacao, navegarPelaSexta]);
+
     // ✅ Botões do rascunho no Grimório/Arsenal (RascunhoSexta → store.acaoRascunhoSexta): o mesmo que os botões do cartão.
     // Se o cartão ainda não chegou ao histórico (resposta terminando), espera; se sumiu da conversa, o pedido é esquecido.
     const acaoRascunho = useStore(s => s.acaoRascunhoSexta);
@@ -1385,7 +1432,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         atualizarTexto, salvarNoRegistro, 
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, verTela, setVerTela, podeVerTela,
-        anexoCompleto, escolherPartesDoAnexo, progressoSexta,
+        anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas,
         fileInputRef, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
@@ -1403,7 +1450,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         atualizarTexto, salvarNoRegistro,
         montarContextoFicha, enviarMensagem, handleKeyDown,
         arquivoTexto, nomeArquivo, verTela, podeVerTela, handleArquivoSelecionado, limparChat,
-        anexoCompleto, escolherPartesDoAnexo, progressoSexta,
+        anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,

@@ -8,6 +8,14 @@ import { anexarNaFicha, removerDaFicha, enviarPendente, registrarDecisao, reivin
 import { aplicarMudancas, acharItemParaEditar } from '../core/edicaoSexta';
 import { verificarPedidoDeEdicao, fichaDoAlvo } from '../core/pedidoEdicao';
 
+// 🆔 Id de item novo: Date.now(), mas nunca repetido (vários cartões aprovados no mesmo milissegundo, "Aprovar todos"
+// e Protocolo total, ganhariam o mesmo id, e o ↩️ Desfazer de um tiraria os dois).
+let ultimoId = 0;
+export function idUnico(agora = Date.now()) {
+    ultimoId = Math.max(agora, ultimoId + 1);
+    return ultimoId;
+}
+
 // 🛠️ PEDIDOS DE CRIAÇÃO DOS JOGADORES (Sexta-Feira): gravar na ficha, aprovar e recusar.
 // Usado pelo painel da Sexta-Feira (AIFormContext) e pela aba do Mestre (notificações + Grimório),
 // pra que as duas telas sigam exatamente as mesmas regras.
@@ -51,7 +59,7 @@ export default function usePedidosCriacao(dialogos) {
         } else {
             objeto = acessoRaca.objeto;
         }
-        const novo = { ...objeto, id: Date.now() };
+        const novo = { ...objeto, id: idUnico() };
         const propria = sanitizarNome(alvo || '') === sanitizarNome(meuNome || '');
         if (propria) {
             updateFicha((f) => { f[campo] = anexarNaLista(f[campo], novo); });

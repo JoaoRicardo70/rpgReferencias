@@ -990,6 +990,40 @@ export const DECLARACOES_CRIACAO = [
 // ✏️ `substitui` em todas as propor_*: ajuste vira a versão seguinte do mesmo cartão (core/revisaoProposta.js).
 ].map(comSubstitui).map(comEditar);
 
+// 📦 LOTE: várias criações do mesmo tipo numa chamada só (um cartão por item). Feito para passar uma lista da ficha
+// para as mecânicas atuais de uma vez: cada item tem os mesmos campos da ferramenta individual (sem editar/substitui).
+export const MAX_LOTE = 10;
+const LIMITE_CAMPO_LOTE = 1000;
+export const FERRAMENTA_DO_LOTE = {
+    propor_varias_habilidades: 'propor_habilidade',
+    propor_varias_magias: 'propor_magia',
+    propor_varios_itens: 'propor_item',
+};
+const ROTULO_LOTE = { propor_varias_habilidades: 'habilidades/poderes', propor_varias_magias: 'Técnicas Elementais (magias)', propor_varios_itens: 'itens do Arsenal' };
+function declaracaoDeLote(nomeLote, nomeBase) {
+    const base = DECLARACOES_CRIACAO.find(d => d.name === nomeBase);
+    const { substitui, editar, alvo, ...todos } = base.parameters.properties;
+    // Só os campos principais (os esquemas grandes de efeitos, gatilhos e suporte ficam de fora para não pesar cada
+    // mensagem): efeito elaborado se ajusta depois no cartão, com a ferramenta individual (editar = id do cartão).
+    const camposItem = Object.fromEntries(Object.entries(todos).filter(([, v]) => JSON.stringify(v).length <= LIMITE_CAMPO_LOTE));
+    return {
+        name: nomeLote,
+        description: `Prepara VÁRIAS ${ROTULO_LOTE[nomeLote]} de uma vez (até ${MAX_LOTE}), um cartão por item. NÃO grava. `
+            + 'Use para passar uma lista (ex.: as técnicas de uma ficha anexada) para as mecânicas atuais: mantenha o NOME ORIGINAL de cada item '
+            + 'e adapte os números ao nível do alvo. Efeitos elaborados (estados, gatilhos, suporte) ficam para um ajuste depois, no cartão. '
+            + 'Mais de ' + MAX_LOTE + ' itens: faça em mais de uma chamada.',
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                alvo: alvo || ALVO_SCHEMA,
+                itens: { type: 'ARRAY', description: `Até ${MAX_LOTE} itens, cada um com os campos de ${nomeBase}.`, items: { type: 'OBJECT', properties: camposItem, required: base.parameters.required || ['nome'] } },
+            },
+            required: ['itens'],
+        },
+    };
+}
+DECLARACOES_CRIACAO.push(...Object.entries(FERRAMENTA_DO_LOTE).map(([lote, base]) => declaracaoDeLote(lote, base)));
+
 export const TIPO_POR_FERRAMENTA = {
     propor_habilidade: 'poder', propor_magia: 'magia', propor_item: 'item', propor_tier_list: 'tierlist', propor_combo: 'combo', propor_follow_up: 'followup',
     propor_npc: 'npc',

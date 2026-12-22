@@ -213,7 +213,8 @@ describe('Dados da mesa desligado', () => {
         nomes.filter(n => n !== 'poder_do_grupo' && n !== 'abrir_na_tela').forEach(n => expect(n.startsWith('propor_')).toBe(true));
         expect(nomes).toContain('propor_habilidade');
         // e todas aceitam substitui
-        chamarGemini.mock.calls[0][0].ferramentas.declaracoes.filter(d => d.name.startsWith('propor_')).forEach(d => expect(d.parameters.properties.substitui).toBeDefined());
+        // 📦 Os lotes (propor_varias_*) só criam cartões novos: sem substitui.
+        chamarGemini.mock.calls[0][0].ferramentas.declaracoes.filter(d => d.name.startsWith('propor_') && !d.name.startsWith('propor_vari')).forEach(d => expect(d.parameters.properties.substitui).toBeDefined());
     });
 
     it('resultado da proposta vem sem equilibrio e gera o cartão', async () => {

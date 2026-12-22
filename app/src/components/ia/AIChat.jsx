@@ -1,5 +1,5 @@
 // 💬 Sexta-Feira: o chat (mensagens, cartões de criação/edição, campo, microfone e contexto). Saiu de AISubComponents.jsx (que reexporta).
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { useAIForm, PERIODOS_RESUMO } from './AIFormContext';
 import { ATALHOS_JOGADOR, ATALHOS_MESTRE, detectarMencaoAtiva, aplicarMencao, filtrarAlvosMencao } from '../../core/sextaFeira';
@@ -279,6 +279,31 @@ function PendentesMestre() {
     );
 }
 
+// 📦 Vários cartões novos na mesma resposta (lote): um botão para aprovar todos de uma vez. Cada um segue o caminho
+// do próprio cartão (monta direto ou vai para o Mestre); o que não pode nem um nem outro fica para o cartão dele.
+function AprovarTodos({ propostas, msgIdx }) {
+    const ctx = useAIForm();
+    const [ocupado, setOcupado] = useState(false);
+    const novasLista = propostas.filter(p => p && (p.estado || 'nova') === 'nova');
+    const novas = novasLista.length;
+    // Jogador sem nada para montar direto: o botão só envia ao Mestre.
+    const algumDireto = !!ctx && novasLista.some(p => (typeof ctx.podeAplicar === 'function' ? ctx.podeAplicar(p) : !!ctx.isMestre));
+    const aprovar = useCallback(async () => {
+        if (!ctx || typeof ctx.aprovarTodasPropostas !== 'function') return;
+        setOcupado(true);
+        try { await ctx.aprovarTodasPropostas(msgIdx); } finally { setOcupado(false); }
+    }, [ctx, msgIdx]);
+    if (novas < 2 || !ctx || typeof ctx.aprovarTodasPropostas !== 'function') return null;
+    return (
+        <div className="sexta-aprovar-todos">
+            <button type="button" className="sexta-chip-btn verde" disabled={ocupado || ctx.carregando} onClick={aprovar}>
+                {ocupado ? '⏳ Um momento…' : algumDireto ? `✅ Aprovar todos (${novas})` : `📨 Enviar todos ao Mestre (${novas})`}
+            </button>
+            <small>{algumDireto ? 'Monta na ficha o que você pode aplicar; o resto vai para o Mestre aprovar.' : 'Cada cartão vai para o Mestre aprovar.'}</small>
+        </div>
+    );
+}
+
 function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
     const ctx = useAIForm();
     const papel = msg.role === 'user' ? 'user' : msg.role === 'erro' ? 'erro' : 'ai';
@@ -292,6 +317,7 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
                     <button type="button" className="sexta-chip-btn vermelho sexta-msg-retry" onClick={ctx.tentarDeNovo} disabled={ctx.carregando}>↻ Tentar de novo</button>
                 )}
             </div>
+            {papel === 'ai' && Array.isArray(msg.propostas) && <AprovarTodos propostas={msg.propostas} msgIdx={msgIdx} />}
             {papel === 'ai' && Array.isArray(msg.propostas) && msg.propostas.map(p => (
                 <CartaoProposta key={p.id} proposta={p} msgIdx={msgIdx} />
             ))}

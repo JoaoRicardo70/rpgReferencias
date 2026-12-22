@@ -4882,3 +4882,7 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .blocos-seletor-aviso { margin: 0; color: #ffcc00; font-size: 0.9em; }
 .blocos-seletor-aplicar { align-self: flex-start; font-weight: bold; }
 .blocos-seletor-recorte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; font-size: 0.85em; opacity: 0.9; }
+
+/* 📦 "Aprovar todos" de uma resposta com vários cartões (components/ia/AIChat.jsx) */
+.sexta-aprovar-todos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.sexta-aprovar-todos small { opacity: 0.7; font-size: 0.75em; }

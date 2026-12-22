@@ -56,7 +56,7 @@ export function mensagemInsistir(errosCriacao = []) {
     const erros = [...new Set((Array.isArray(errosCriacao) ? errosCriacao : []).filter(Boolean))].slice(0, 3);
     return '[Aviso do app, não da pessoa] Sua resposta fala de um cartão, mas nenhum cartão foi criado: '
         + (erros.length ? `a ferramenta de criação devolveu erro (${erros.join(' | ')}). ` : 'nenhuma ferramenta propor_* foi chamada. ')
-        + 'Se a criação já estava decidida, chame AGORA a propor_* certa com a criação completa (uma chamada por criação), corrigindo o que falhou. '
+        + 'Se a criação já estava decidida, chame AGORA a propor_* certa com a criação completa (várias do mesmo tipo: propor_varias_*), corrigindo o que falhou. '
         + 'Se você precisa de uma resposta da pessoa antes, a ferramenta disse para não criar, ou o cartão já tinha sido criado numa resposta ANTERIOR (está no histórico), NÃO chame: diga isso em uma frase. '
         + 'Depois responda em uma frase curta, sem repetir a explicação.';
 }

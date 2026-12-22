@@ -68,7 +68,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
         // Jogador: consulta + propor_habilidade/magia/item (sem as so-Mestre).
         expect(arg.ferramentas.declaracoes).toStrictEqual([
             ...DECLARACOES_FERRAMENTAS,
-            ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up'].includes(d.name)),
+            ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up', 'propor_varias_habilidades', 'propor_varias_magias', 'propor_varios_itens'].includes(d.name)),
             ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)),
             ...DECLARACOES_TELA,
         ]);

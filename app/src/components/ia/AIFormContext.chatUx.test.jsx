@@ -24,7 +24,7 @@ import { DECLARACOES_ACOES, ACOES_SO_MESTRE } from '../../core/sextaFeiraAcoes';
 import { DECLARACOES_TELA } from '../../core/telaSexta';
 
 // Jogadores recebem as ferramentas de consulta + as propor_* de personagem (sem npc/tier list/poder_do_grupo).
-const DECLARACOES_JOGADOR = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up'].includes(d.name)), ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)), ...DECLARACOES_TELA];
+const DECLARACOES_JOGADOR = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up', 'propor_varias_habilidades', 'propor_varias_magias', 'propor_varios_itens'].includes(d.name)), ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)), ...DECLARACOES_TELA];
 import { chaveFirebaseDoInstante } from '../../core/sextaFeiraSessao';
 
 const CHAVE_PREF = 'rpgSextaFeira_preferencias';

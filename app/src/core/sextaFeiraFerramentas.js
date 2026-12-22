@@ -28,7 +28,7 @@ import {
 } from './prestigioDistribuicao.js';
 import {
     TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, avaliarEquilibrio, resumirProposta, ROTULO_TIPO, CAMPO_FICHA_POR_TIPO,
-    comPastaDoElemento, pastaDoElemento,
+    comPastaDoElemento, pastaDoElemento, FERRAMENTA_DO_LOTE, MAX_LOTE,
 } from './sextaFeiraCriacao.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
@@ -344,6 +344,30 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
     }
 }
 
+// 📦 Várias criações de uma vez (propor_varias_*): cada item passa pelo mesmo caminho da criação individual e vira o
+// seu próprio cartão. A resposta volta enxuta (sem as referências repetidas), com o que saiu e o que falhou.
+async function executarLote(tipo, a, estado, registrarProposta, cartoesDaConversa) {
+    const itens = Array.isArray(a.itens) ? a.itens.filter(i => i && typeof i === 'object') : [];
+    if (!itens.length) return { erro: 'Mande a lista em "itens" (cada item com os campos da criação).' };
+    const deixados = Math.max(0, itens.length - MAX_LOTE);
+    const cartoes = [];
+    for (const item of itens.slice(0, MAX_LOTE)) {
+        const { editar, substitui, ...dados } = item;
+        const r = await executarProposta(tipo, { ...dados, alvo: dados.alvo || a.alvo }, estado, registrarProposta, cartoesDaConversa);
+        cartoes.push(r && r.ok
+            ? { nome: String(dados.nome || '').slice(0, 80), proposta: r.proposta, resumo: r.resumo, ...(r.ajustes?.length ? { ajustes: r.ajustes } : {}), ...(r.equilibrio?.length ? { equilibrio: r.equilibrio } : {}) }
+            : { nome: String(dados.nome || '').slice(0, 80), erro: [(r && r.erro) || 'Falhou.', ...(Array.isArray(r?.avisos) ? r.avisos.slice(0, 2) : [])].join(' ') });
+    }
+    const criados = cartoes.filter(c => c.proposta).length;
+    if (!criados) return { erro: `Nenhum cartão saiu: ${cartoes.map(c => `${c.nome || '?'}: ${c.erro}`).join(' | ')}`.slice(0, 600) };
+    return {
+        ok: true, criados, cartoes,
+        ...(deixados ? { faltaram: `${deixados} item(ns) passaram do limite de ${MAX_LOTE}: chame de novo com o resto.` } : {}),
+        instrucao: `Diga que preparou ${criados} cartões (eles aparecem abaixo da sua resposta${estado.isMestre ? ', com Aplicar e "Aprovar todos"' : ''}). `
+            + 'Cite em uma frase o que adaptou às mecânicas atuais. Se algum item falhou, diga qual e por quê. Nada foi gravado ainda.',
+    };
+}
+
 // 🎯 Até 4 itens do mesmo tipo que o alvo já tem (nome, dados e custo): base de comparação para a criação nova.
 const CAMPO_REFERENCIA = { poder: 'poderes', magia: 'ataquesElementais', item: 'inventario' };
 export function referenciasDaFicha(tipo, ficha) {
@@ -499,6 +523,7 @@ function poderDoGrupo(estado) {
 export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa } = {}) {
     const a = args || {};
     if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta, cartoesDaConversa);
+    if (FERRAMENTA_DO_LOTE[nomeFerramenta]) return executarLote(TIPO_POR_FERRAMENTA[FERRAMENTA_DO_LOTE[nomeFerramenta]], a, estado, registrarProposta, cartoesDaConversa);
     if (nomeFerramenta === 'poder_do_grupo') return poderDoGrupo(estado);
     if (nomeFerramenta === 'ver_item_da_ficha') { try { return verItemDaFicha(a, estado, cartoesDaConversa); } catch (err) { return { erro: `Falha ao ler o item (${err?.message || 'erro desconhecido'}).` }; } }
     try {
