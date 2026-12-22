@@ -6,7 +6,7 @@
 // TODA mensagem e guarda só fatos curtos, a ficha de referência só é lida quando ela chama ler_ficha_referencia, e só
 // a seção pedida (core/blocosTexto.js divide o texto pelos títulos).
 // ==========================================
-import { separarBlocos, ehDecorado } from './blocosTexto.js';
+import { separarBlocos, ehDecorado, ehTitulo } from './blocosTexto.js';
 
 // 📌 A Memória permanente guarda fatos curtos (vão em toda mensagem): este tanto por fato.
 export const MAX_FATO_MEMORIA = 500;
@@ -50,6 +50,8 @@ function nivelDoTitulo(bloco) {
     const linha = String(bloco.texto.split('\n')[0] || '').trim().slice(0, MAX_LINHA_TITULO);
     const md = linha.match(/^(#{1,6})\s+\S/);
     if (md) return md[1].length;
+    // "**Custo:**" / "DESCRIÇÃO:" decorados ainda são campos de uma técnica, não capítulos.
+    if (ehTituloDeCampo(bloco.titulo)) return 4;
     if (ehDecorado(linha) || /^\p{Extended_Pictographic}/u.test(linha)) return 1;
     const letras = linha.match(/\p{L}/gu) || [];
     if (letras.length >= 3 && !/\p{Ll}/u.test(linha)) return 1;
@@ -65,12 +67,47 @@ function ehIrmao(a, b) {
     const la = primeiraLinha(a);
     const lb = primeiraLinha(b);
     if (/^#{1,6}\s/.test(la) || /^#{1,6}\s/.test(lb)) return true;
-    if (/^\p{Extended_Pictographic}/u.test(la) && /^\p{Extended_Pictographic}/u.test(lb)) return true;
+    if (/^\p{Extended_Pictographic}/u.test(la) && /^\p{Extended_Pictographic}/u.test(lb)) return !(temPalavraDeCapitulo(a) && !temPalavraDeCapitulo(b));
     const caps = (l) => { const letras = l.match(/\p{L}/gu) || []; return letras.length >= 3 && !/\p{Ll}/u.test(l); };
     if (caps(la) !== caps(lb) || /:$/.test(la) !== /:$/.test(lb)) return false;
+    // "TÉCNICAS DE FOGO" e a técnica "BOLA DE FOGO": a palavra em comum não faz da técnica outro capítulo.
+    if (temPalavraDeCapitulo(a) && !temPalavraDeCapitulo(b)) return false;
     const pa = palavras(a.titulo);
     return [...palavras(b.titulo)].some(p => pa.has(p));
 }
+
+// "Descrição:", "Custo:", "Dano:"… são campos DENTRO de uma técnica, não uma técnica nova: não ganham marca própria,
+// ficam com a técnica de cima.
+const CAMPOS = new Set(['descricao', 'efeito', 'efeitos', 'custo', 'custos', 'dano', 'nome', 'tipo', 'elemento', 'alcance', 'area',
+    'duracao', 'requisito', 'requisitos', 'recarga', 'cooldown', 'observacao', 'observacoes', 'obs', 'nivel', 'rank', 'categoria',
+    'mana', 'chakra', 'energia', 'bonus', 'penalidade', 'condicao', 'condicoes', 'gatilho', 'aparencia', 'notas', 'nota', 'detalhes',
+    'mecanica', 'mecanicas', 'regra', 'regras', 'teste', 'acerto', 'defesa', 'usos', 'limite', 'limitacao', 'limitacoes', 'fraqueza', 'fraquezas']);
+// Campo só quando TODAS as palavras do título são de campo ("Custo de Mana:", "Descrição:"); "Dano Crítico:" ou
+// "Defesa Absoluta:" são técnicas. Títulos de capítulo (# , CAIXA ALTA) nunca são campo.
+const QUALIFICADORES_CAMPO = new Set(['de', 'do', 'da', 'e', 'base', 'total', 'extra', 'adicional', 'por', 'uso', 'turno']);
+function ehTituloDeCampo(titulo) {
+    const palavrasTitulo = semAcento(titulo).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!palavrasTitulo.length || palavrasTitulo.length > 4 || !CAMPOS.has(palavrasTitulo[0])) return false;
+    return palavrasTitulo.every(p => CAMPOS.has(p) || QUALIFICADORES_CAMPO.has(p));
+}
+function ehCampo(bloco, nivel) { return nivel >= 4 && ehTituloDeCampo(bloco.titulo); }
+// Título com palavra de capítulo ("Técnicas de Fogo", "PASSIVAS").
+// Um título que é só o elemento ("FOGO", "🔥 Água e Gelo") também é capítulo.
+const ELEMENTOS_CAPITULO = new Set(['fogo', 'agua', 'terra', 'vento', 'raio', 'raios', 'gelo', 'trevas', 'sombra', 'sombras', 'eletricidade',
+    'natureza', 'veneno', 'metal', 'sangue', 'arcano', 'divino', 'caos', 'vazio', 'tempo', 'espaco', 'gravidade', 'plasma', 'lava', 'neve', 'trovao']);
+function temPalavraDeCapitulo(bloco) {
+    const lista = [...palavras(bloco.titulo)];
+    return temPalavraForte(bloco) || (lista.length > 0 && lista.every(p => ELEMENTOS_CAPITULO.has(p)));
+}
+// "Técnicas…", "Elemento Fogo" (mas não o campo "Elemento:").
+function temPalavraForte(bloco) {
+    const lista = [...palavras(bloco.titulo)];
+    return lista.some(p => PALAVRAS_CAPITULO.has(p)) || (lista.includes('elemento') && lista.some(p => ELEMENTOS_CAPITULO.has(p)));
+}
+
+// Palavras de título de capítulo ("Técnicas de Fogo:", "Habilidades Passivas:").
+const PALAVRAS_CAPITULO = new Set(['tecnicas', 'habilidades', 'magias', 'poderes', 'passivas', 'ativas', 'ataques', 'golpes', 'feiticos',
+    'jutsus', 'artes', 'estilos', 'formas', 'transformacoes', 'itens', 'armas', 'equipamentos', 'invocacoes', 'elementos']);
 
 // Quantos termos da consulta aparecem no título e no conteúdo.
 function acertos(bloco, termos) {
@@ -118,51 +155,165 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
     const termos = termosDe(consulta);
     if (!termos.length) return { erro: 'Diga o nome da seção (ex.: "Técnicas de Fogo").', secoes: indice };
     const notas = blocos.map(b => acertos(b, termos));
+    const niveis = blocos.map(nivelDoTitulo);
+    // Capítulo de verdade: tem palavra de capítulo e não é uma técnica com campos logo embaixo ("Golpes Gêmeos:" +
+    // "Descrição:" é técnica).
+    // Título só com o elemento ("FOGO"): capítulo só com cara de capítulo (CAIXA ALTA, emoji, #) e se não vier dentro de
+    // um capítulo que já diz o elemento ("GELO" em "TÉCNICAS DE ÁGUA" é técnica). "Gelo:" no nível de "Título:" é técnica.
+    const tecnicaElemento = new Set();
+    let forteComElemento = false;
+    blocos.forEach((b, i) => {
+        if (niveis[i] < 4 && !temPalavraDeCapitulo(b)) return;
+        if (temPalavraForte(b)) forteComElemento = [...palavras(b.titulo)].some(p => ELEMENTOS_CAPITULO.has(p));
+        // "Fogo:" sem nada embaixo (só o título) é cabeçalho de capítulo, não técnica.
+        else if (temPalavraDeCapitulo(b) && ((niveis[i] >= 4 && (forteComElemento || b.texto.includes('\n')))
+            || (forteComElemento && !/^(#|\p{Extended_Pictographic})/u.test(primeiraLinha(b))))) tecnicaElemento.add(i);
+    });
+    const ehCap = (j) => !tecnicaElemento.has(j) && temPalavraDeCapitulo(blocos[j]) && !(blocos[j + 1] && ehCampo(blocos[j + 1], niveis[j + 1]));
+    // Pai de cada seção pelo nível do título (# > ## …; CAIXA ALTA acima de "Título:"): para o caminho "PODERES › Técnicas de Fogo".
+    const pai = new Array(blocos.length).fill(-1);
+    const pilha = [];
+    // No nível de "Título:", a técnica é do último "Técnicas de…:" aberto (até um título de nível acima).
+    let capituloAberto = -1;
+    blocos.forEach((_, i) => {
+        while (pilha.length && niveis[pilha[pilha.length - 1]] >= niveis[i]) pilha.pop();
+        if (pilha.length) pai[i] = pilha[pilha.length - 1];
+        pilha.push(i);
+        if (niveis[i] < 4) capituloAberto = -1;
+        else if (ehCap(i)) capituloAberto = i;
+        else if (capituloAberto >= 0 && !ehCampo(blocos[i], niveis[i])) pai[i] = capituloAberto;
+    });
+    // Dono de uma seção que entrou num capítulo pedido (a técnica "Bola Ardente:" é do capítulo "Técnicas de Fogo:").
+    const dono = new Map();
+    const caminhoDe = (i, profundidade = 0) => {
+        const acima = dono.has(i) ? dono.get(i) : pai[i];
+        if (acima < 0 || profundidade >= 3) return blocos[i].titulo;
+        return `${caminhoDe(acima, profundidade + 1)} › ${blocos[i].titulo}`;
+    };
+    // O capítulo leva junto tudo que vem embaixo (introdução, técnicas, "Descrição:"…) até o próximo capítulo:
+    // um título de nível acima, ou um "irmão" do mesmo nível (ehIrmao). Depois que o capítulo pegou um subtítulo de
+    // verdade (nível mais fundo), o próximo título do mesmo nível já é outro capítulo. Nunca passa de MAX_CAPITULO.
+    // Capítulos grandes demais cortados antes de MAX_CAPITULO: [capítulo, primeira seção que ficou de fora].
+    const cortes = [];
+    const conteudoDo = (i) => {
+        const nivel = niveis[i];
+        const filhos = [];
+        // Uma técnica ou habilidade solta ("Bola Ardente:", sem palavra de capítulo): só os campos dela ("Descrição:")
+        // e o texto sem título; o próximo título já é outra técnica.
+        if (nivel >= 4 && !ehCap(i)) {
+            let tam = blocos[i].tamanho;
+            for (let j = i + 1; j < blocos.length; j++) {
+                const campo = ehCampo(blocos[j], niveis[j]) || !ehTitulo(primeiraLinha(blocos[j]));
+                if (!campo) break;
+                if (tam + blocos[j].tamanho > MAX_CAPITULO) { cortes.push([i, j]); break; }
+                tam += blocos[j].tamanho;
+                filhos.push(j);
+            }
+            return filhos;
+        }
+        let teveFilho = false;
+        let tamanho = blocos[i].tamanho;
+        for (let j = i + 1; j < blocos.length; j++) {
+            const nj = niveis[j];
+            // Outro capítulo de verdade no mesmo nível ("Passivas:" depois de "Técnicas de Fogo:") também fecha este.
+            if (nj < nivel || (nj === nivel && (teveFilho || (!tecnicaElemento.has(j) && ehIrmao(blocos[i], blocos[j]))
+                || (tecnicaElemento.has(i) && temPalavraForte(blocos[j])) || (ehCap(i) && ehCap(j) && !(temPalavraForte(blocos[i]) && !temPalavraForte(blocos[j]) && !blocos[j].texto.includes('\n')))))) break;
+            if (tamanho + blocos[j].tamanho > MAX_CAPITULO) { cortes.push([i, j]); break; }
+            // Os campos ("Descrição:") de uma técnica em CAIXA ALTA não contam como subtítulo do capítulo.
+            if (nj > nivel && !(temPalavraDeCapitulo(blocos[i]) && ehCampo(blocos[j], nj))) teveFilho = true;
+            tamanho += blocos[j].tamanho;
+            filhos.push(j);
+        }
+        return filhos;
+    };
     // reduce (não Math.max(...lista)): uma ficha com centenas de milhares de títulos estouraria a pilha.
     const melhorTitulo = notas.reduce((m, n) => Math.max(m, n.noTitulo), 0);
     const escolhidos = new Set();
+    const capitulos = [];
+    const tambem = [];
+    let comRotulos = false;
     if (melhorTitulo > 0) {
+        comRotulos = true;
         // Os títulos com MAIS termos da consulta ("Técnicas de FOGO" ganha de "Técnicas de Água").
-        notas.forEach((n, i) => {
-            if (n.noTitulo !== melhorTitulo) return;
+        const candidatos = [];
+        notas.forEach((n, i) => { if (n.noTitulo === melhorTitulo) candidatos.push(i); });
+        // Entre os empatados, só os do nível mais alto: o capítulo "TÉCNICAS DE FOGO" (ou "## Fogo") ganha de uma
+        // habilidade solta de outra parte ("Fogo Interior:" em PASSIVAS). Todos no nível de "Título:": os que têm cara
+        // de capítulo ("Técnicas de…", "Habilidades…"); se nenhum tiver, todos (como antes).
+        const melhorNivel = candidatos.reduce((m, i) => Math.min(m, niveis[i]), Infinity);
+        let principais = candidatos.filter(i => niveis[i] === melhorNivel);
+        if (melhorNivel >= 4) {
+            const deCapitulo = principais.filter(i => palavras(blocos[i].titulo).size && [...palavras(blocos[i].titulo)].some(p => PALAVRAS_CAPITULO.has(p)));
+            if (deCapitulo.length) principais = deCapitulo;
+        }
+        const ehPrincipal = new Set(principais);
+        principais.forEach((i) => {
+            if (escolhidos.has(i)) return;
             escolhidos.add(i);
-            // O capítulo leva junto tudo que vem embaixo (introdução, técnicas, "Descrição:"…) até o próximo capítulo:
-            // um título de nível acima, ou um "irmão" do mesmo nível (core/fichaReferencia.js: ehIrmao).
-            // Depois que o capítulo pegou um subtítulo de verdade (nível mais fundo), o próximo título do mesmo nível já é
-            // outro capítulo. E um capítulo nunca passa de MAX_CAPITULO caracteres (não arrasta a ficha inteira).
-            const nivel = nivelDoTitulo(blocos[i]);
-            let teveFilho = false;
-            let tamanho = blocos[i].tamanho;
-            for (let j = i + 1; j < blocos.length; j++) {
-                const nj = nivelDoTitulo(blocos[j]);
-                if (nj < nivel || (nj === nivel && (teveFilho || ehIrmao(blocos[i], blocos[j])))) break;
-                if (tamanho + blocos[j].tamanho > MAX_CAPITULO) break;
-                if (nj > nivel) teveFilho = true;
-                tamanho += blocos[j].tamanho;
+            capitulos.push(i);
+            // Um campo ("Descrição:") é da técnica logo acima dele, não do capítulo.
+            let ultimaTecnica = i;
+            conteudoDo(i).forEach((j) => {
+                if (escolhidos.has(j)) return;
                 escolhidos.add(j);
-            }
+                if (ehCampo(blocos[j], niveis[j])) dono.set(j, ultimaTecnica);
+                else { dono.set(j, i); ultimaTecnica = j; }
+            });
         });
+        candidatos.forEach((i) => { if (!escolhidos.has(i) && !ehPrincipal.has(i)) tambem.push(i); });
     } else {
         // Nenhum título bate: as seções que citam mais termos no conteúdo.
         const melhorCorpo = notas.reduce((m, n) => Math.max(m, n.noCorpo), 0);
         if (melhorCorpo === 0) return { erro: `Nenhuma seção da ficha fala de "${consulta.slice(0, 60)}".`, secoes: indice };
         notas.forEach((n, i) => { if (n.noCorpo === melhorCorpo) escolhidos.add(i); });
     }
-    const ordem = [...escolhidos].sort((x, y) => x - y).map(i => blocos[i]);
+    const ordem = [...escolhidos].sort((x, y) => x - y);
+    const ehInicioDeParte = new Set(capitulos);
+    // Caminho longo: corta os de cima, nunca o título da própria técnica.
+    const MAX_CAMINHO = 200;
+    const caminhoCurto = (i) => { const c = caminhoDe(i); return c.length > MAX_CAMINHO ? `…${c.slice(c.length - MAX_CAMINHO + 1)}` : c; };
     // Páginas: seções inteiras juntas enquanto couberem; uma seção maior que a página vira vários pedaços.
+    // Com títulos, cada seção vem com o caminho dela ("▸ [Técnicas de Fogo › Bola Ardente]") e cada parte pedida abre
+    // com "══ 📂 PARTE: …": a Sexta vê onde uma técnica termina e de que parte da ficha ela é. Uma página que começa no
+    // meio de uma técnica abre com "▸ [técnica] (continuação)".
     const partes = [];
     let atual = '';
-    ordem.forEach((b) => {
-        emPedacos(b.texto, MAX_TRECHO_REFERENCIA).forEach((pedaco) => {
-            if (atual && atual.length + pedaco.length + 2 > MAX_TRECHO_REFERENCIA) { partes.push(atual); atual = ''; }
-            atual = atual ? `${atual}\n\n${pedaco}` : pedaco;
+    let ultimoCaminho = '';
+    const FOLGA = MAX_CAMINHO * 2 + 80;
+    const juntar = (pedaco, rotulado) => {
+        if (atual && atual.length + pedaco.length + 2 > MAX_TRECHO_REFERENCIA) { partes.push(atual); atual = ''; }
+        if (!atual && !rotulado && comRotulos && ultimoCaminho) pedaco = `▸ [${ultimoCaminho}] (continuação)\n${pedaco}`;
+        atual = atual ? `${atual}\n\n${pedaco}` : pedaco;
+    };
+    ordem.forEach((i) => {
+        const b = blocos[i];
+        if (!comRotulos) { emPedacos(b.texto, MAX_TRECHO_REFERENCIA).forEach(p => juntar(p, false)); return; }
+        // Sem título de verdade (texto depois de um "-----") ou um campo: fica com a marca anterior, sem marca própria.
+        if (!ehTitulo(primeiraLinha(b)) || (ehCampo(b, niveis[i]) && !ehInicioDeParte.has(i))) {
+            emPedacos(b.texto, MAX_TRECHO_REFERENCIA - FOLGA).forEach(p => juntar(p, false));
+            return;
+        }
+        const caminho = caminhoCurto(i);
+        ultimoCaminho = caminho;
+        const rotulo = `${ehInicioDeParte.has(i) ? `══ 📂 PARTE: ${caminho} ══\n` : ''}▸ [${caminho}]`;
+        emPedacos(b.texto, MAX_TRECHO_REFERENCIA - FOLGA).forEach((pedaco, k) => {
+            juntar(`${k === 0 ? rotulo : `▸ [${caminho}] (continuação)`}\n${pedaco}`, true);
         });
     });
     if (atual) partes.push(atual);
     const n = Math.min(Math.max(1, Math.floor(Number(pagina) || 1)), partes.length);
     return {
         secao: consulta.slice(0, 80),
-        encontradas: ordem.map(b => b.titulo).slice(0, 40),
+        encontradas: ordem.map(i => blocos[i].titulo).slice(0, 40),
+        ...(capitulos.length ? { partes: capitulos.map(caminhoCurto).slice(0, 20) } : {}),
+        ...(capitulos.filter(i => niveis[i] < 4 || temPalavraDeCapitulo(blocos[i])).length > 1 ? { aviso: `São ${capitulos.filter(i => niveis[i] < 4 || temPalavraDeCapitulo(blocos[i])).length} partes diferentes da ficha: não misture uma com a outra; se o pedido era só uma delas, use só aquela.` } : {}),
+        ...(tambem.length ? {
+            tambemCitam: tambem.map(caminhoCurto).slice(0, 20),
+            dicaTambem: 'Essas seções também têm o termo no título, mas ficam fora da parte pedida (são separadas): NÃO as use, a não ser que peçam; para ler, chame de novo com o título delas.',
+        } : {}),
+        ...(cortes.length ? {
+            cortado: cortes.slice(0, 5).map(([i, j]) => `"${caminhoCurto(i)}" é grande demais: veio só até antes de "${blocos[j].titulo}". O resto ficou de fora: veja os títulos no índice (secao vazia) e leia os que faltam pelo nome, ou avise que a parte continua.`).join(' '),
+        } : {}),
         pagina: n,
         paginas: partes.length,
         texto: partes[n - 1],

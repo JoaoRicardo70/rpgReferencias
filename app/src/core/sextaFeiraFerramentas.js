@@ -76,7 +76,7 @@ export const DECLARACOES_FERRAMENTAS = [
     },
     {
         name: 'ler_ficha_referencia',
-        description: 'Lê a FICHA DE REFERÊNCIA guardada de um personagem (o texto original da ficha, ex.: o Google Docs dele). Sem secao: devolve os títulos das seções. Com secao: o texto das seções que batem (ex.: "Técnicas de Fogo"). Use para trazer técnicas, habilidades ou itens da ficha para as mecânicas atuais (depois, propor_varias_*).',
+        description: 'Lê a FICHA DE REFERÊNCIA guardada de um personagem (o texto original da ficha, ex.: o Google Docs dele). Sem secao: devolve os títulos das seções. Com secao: o texto das seções que batem (ex.: "Técnicas de Fogo"), cada uma marcada com o caminho "▸ [Parte › Título]"; "partes" diz de que parte(s) veio e "tambemCitam" lista seções separadas que só têm o termo no nome (não use sem pedirem). Use para trazer técnicas, habilidades ou itens da ficha para as mecânicas atuais (depois, propor_varias_*).',
         parameters: {
             type: 'OBJECT',
             properties: {
