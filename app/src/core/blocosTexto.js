@@ -17,7 +17,22 @@ const MAX_TITULO = 70;
 
 const SO_SEPARADOR = /^[\s=\-_*~•·.#◆◇★☆✦❖─━═▪▫]{3,}$/;
 const MARKDOWN = /^#{1,6}\s+\S/;
-const DECORADO = /^(?:[=\-~*_]{2,}|[【\[«]).*\S.*(?:[=\-~*_]{2,}|[】\]»]|[=\-~*_]{2,}:|:[=\-~*_]{2,})$/;
+// "=== Poderes ===", "【Fogo】", "--- Técnicas ---:" — testado sem regex de retrocesso (uma linha cheia de "=" com uma
+// letra no fim levava segundos com o regex antigo).
+const DECORACAO = '=-~*_';
+export function ehDecorado(linha) {
+    const l = String(linha || '');
+    const n = l.length;
+    const deco = (c) => DECORACAO.includes(c || '\u0000');
+    const inicio = deco(l[0]) && deco(l[1]) ? 2 : ('【[«'.includes(l[0] || '\u0000') ? 1 : 0);
+    if (!inicio) return false;
+    // Finais aceitos (os mesmos do regex antigo): "==", "】", "==:" e ":==". Basta um deixar algo (não espaço) no meio.
+    const fins = [];
+    if (deco(l[n - 1]) && deco(l[n - 2])) { fins.push(n - 2); if (l[n - 3] === ':') fins.push(n - 3); }
+    if ('】]»'.includes(l[n - 1] || '\u0000')) fins.push(n - 1);
+    if (l[n - 1] === ':' && deco(l[n - 2]) && deco(l[n - 3])) fins.push(n - 3);
+    return fins.some(fim => fim > inicio && /\S/.test(l.slice(inicio, fim)));
+}
 const NUMERADO = /^(?:\d{1,2}|[IVXLC]{1,6})[.)\-–]\s+\S/;
 const LETRA = /\p{L}/u;
 // "- Dano", "-Dano:", "• FOGO", "→ Efeito:", "a) Golpe:" (mas "--- PODERES ---" e "**Habilidades**" continuam títulos).
@@ -35,7 +50,7 @@ export function ehTitulo(linhaBruta) {
     if (!linha || linha.length > MAX_TITULO || !LETRA.test(linha)) return false;
     // Item de lista ("- Dano:", "• FOGO", "* Custo") nunca é título.
     if (MARCADOR_LISTA.test(linha)) return false;
-    if (MARKDOWN.test(linha) || DECORADO.test(linha)) return true;
+    if (MARKDOWN.test(linha) || ehDecorado(linha)) return true;
     const terminaFrase = /[.!?;,]$/.test(linha);
     const palavras = linha.split(' ').length;
     // CAIXA ALTA com pelo menos 3 letras (ex.: "PODERES DO CLÃ").
@@ -51,7 +66,8 @@ export function ehTitulo(linhaBruta) {
 }
 
 function tituloDe(linha) {
-    const t = limpar(linha).replace(/^#{1,6}\s+/, '').replace(/^[=\-~*_【\[«]+\s*/, '').replace(/\s*[=\-~*_】\]»]+$/, '').replace(/:$/, '').trim();
+    // O título é cortado em 60 de qualquer jeito: uma linha gigante não passa inteira pelos regex.
+    const t = limpar(linha).slice(0, 200).replace(/^#{1,6}\s+/, '').replace(/^[=\-~*_【\[«]+\s*/, '').replace(/\s*[=\-~*_】\]»]+$/, '').replace(/:$/, '').trim();
     const letras = Array.from(t);
     return letras.length > 60 ? `${letras.slice(0, 59).join('')}…` : (t || 'Sem título');
 }
@@ -109,7 +125,7 @@ export function separarBlocos(textoBruto, opcoes = {}) {
     let atual = null;
     let titulos = 0;
     texto.split('\n').forEach((linha) => {
-        if (SO_SEPARADOR.test(linha.trim()) && !LETRA.test(linha)) {
+        if (!LETRA.test(linha) && SO_SEPARADOR.test(linha.trim())) {
             // Linha que só separa ("-----", "═══"): fecha a seção; a próxima começa sem título até achar um.
             if (atual) { fechar(blocos, atual); atual = null; }
             return;

@@ -246,7 +246,9 @@ function FichaReferenciaConfig() {
         setOcupado(false);
         if (nomeAtualRef.current !== nome) return;
         if (!r || !r.ok) { setStatus(`❌ ${(r && r.erro) || 'Não consegui guardar.'}`); return; }
-        setStatus(r.cortado ? `✅ Guardada, mas cortada em ${MAX_FICHA_REFERENCIA.toLocaleString('pt-BR')} caracteres.` : '✅ Ficha de referência guardada.');
+        setStatus(r.cortado
+            ? `⚠️ Guardada, mas cortada: a ficha tem ${Number(r.tamanhoOriginal || 0).toLocaleString('pt-BR')} caracteres e o limite é ${MAX_FICHA_REFERENCIA.toLocaleString('pt-BR')}. Divida em duas partes ou tire o que não for de jogo.`
+            : '✅ Ficha de referência guardada.');
         setTexto('');
         const novo = await ctx.carregarReferencia(nome);
         if (nomeAtualRef.current === nome) setRegistro(novo);

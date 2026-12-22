@@ -37,7 +37,7 @@ import {
     chaveVersaoArco, salvarVersaoArco, listarVersoesArco, guardarNaLixeira, listarLixeira, removerDaLixeira,
     enviarPendente, lerFichaReferencia, guardarFichaReferencia, apagarFichaReferencia,
 } from '../../services/sextaFeiraDados';
-import { prepararFichaReferencia } from '../../core/fichaReferencia';
+import { prepararFichaReferencia, VALIDADE_CACHE_REFERENCIA_MS } from '../../core/fichaReferencia';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
@@ -58,6 +58,14 @@ function racaParaIA(cenario, ficha, isMestre) {
     const v = racaPrincipalVisivel(cenario, ficha, isMestre ? VIEWER_MESTRE : VIEWER_DONO_JOGADOR);
     return v.oculta ? (v.texto || 'N/A') : ((ficha && ficha.bio && ficha.bio.raca) || 'N/A');
 }
+
+// 📄 Cópias baixadas das fichas de referência, compartilhadas por todos os provedores da Sexta-Feira na página.
+const cacheReferenciaModulo = new Map();
+// Versão de cada ficha: guardar/apagar sobe a versão, e um download que começou antes não grava a cópia velha.
+const versaoReferenciaModulo = new Map();
+export function limparCacheReferencia() { cacheReferenciaModulo.clear(); versaoReferenciaModulo.clear(); }
+const versaoReferencia = (chave) => versaoReferenciaModulo.get(chave) || 0;
+const subirVersaoReferencia = (chave) => versaoReferenciaModulo.set(chave, versaoReferencia(chave) + 1);
 
 // 📄 Tamanho máximo do anexo que vai para o Gemini (o resto é cortado). Um anexo maior pode ter as partes escolhidas
 // (📑 seletor de blocos, core/blocosTexto.js) antes de ir.
@@ -276,25 +284,61 @@ export function AIFormProvider({ children, local = 'aba' }) {
     }, [isMestre, mesaId, meuNome]);
     // 📄 Ficha de referência: cada um guarda a do próprio personagem; o Mestre guarda/apaga de qualquer um.
     const podeMexerNaReferencia = useCallback((nome) => !!mesaId && !!nome && (isMestre || sanitizarNome(nome) === sanitizarNome(meuNome || '')), [mesaId, isMestre, meuNome]);
+    // Cópia da ficha baixada (uma ficha grande não é baixada a cada leitura da Sexta-Feira). Vale por
+    // VALIDADE_CACHE_REFERENCIA_MS; guardar/apagar por aqui atualiza na hora.
+    // Uma cópia só para a aba Oráculo e a gaveta (os dois provedores): trocar a ficha num lado vale no outro.
+    const cacheReferenciaRef = useRef(cacheReferenciaModulo);
+    const chaveCacheReferencia = useCallback((nome) => `${mesaId}:${sanitizarNome(nome || '')}`, [mesaId]);
+    const referenciaComCache = useCallback(async (nome) => {
+        const chave = chaveCacheReferencia(nome);
+        const guardado = cacheReferenciaRef.current.get(chave);
+        if (guardado && Date.now() - guardado.em < VALIDADE_CACHE_REFERENCIA_MS) return guardado.registro;
+        const versao = versaoReferencia(chave);
+        const registro = await lerFichaReferencia(mesaId, nome);
+        // Guardaram/apagaram enquanto baixava: a cópia certa já está no cache (ou foi apagada); esta é velha.
+        if (versaoReferencia(chave) !== versao) {
+            const atual = cacheReferenciaRef.current.get(chave);
+            return atual ? atual.registro : null;
+        }
+        if (registro) cacheReferenciaRef.current.set(chave, { registro, em: Date.now() });
+        return registro;
+    }, [mesaId, chaveCacheReferencia]);
     const carregarReferencia = useCallback(async (nome) => {
         if (!podeMexerNaReferencia(nome)) return null;
-        try { return await lerFichaReferencia(mesaId, nome); } catch (e) { return null; }
-    }, [mesaId, podeMexerNaReferencia]);
+        // A tela de Config sempre busca a versão atual (e atualiza a cópia).
+        try {
+            const chave = chaveCacheReferencia(nome);
+            const versao = versaoReferencia(chave);
+            const registro = await lerFichaReferencia(mesaId, nome);
+            if (versaoReferencia(chave) === versao) {
+                if (registro) cacheReferenciaRef.current.set(chave, { registro, em: Date.now() });
+                else cacheReferenciaRef.current.delete(chave);
+            }
+            return registro;
+        } catch (e) { return null; }
+    }, [mesaId, podeMexerNaReferencia, chaveCacheReferencia]);
     const guardarReferencia = useCallback(async (nome, textoBruto) => {
         if (!podeMexerNaReferencia(nome)) return { ok: false, erro: 'Você só pode guardar a ficha do seu personagem.' };
         const { texto, cortado, tamanhoOriginal } = prepararFichaReferencia(textoBruto);
         if (!texto) return { ok: false, erro: 'O texto está vazio.' };
         try {
             await guardarFichaReferencia(mesaId, nome, { texto, autor: meuNome });
+            subirVersaoReferencia(chaveCacheReferencia(nome));
+            cacheReferenciaRef.current.set(chaveCacheReferencia(nome), { registro: { texto, autor: meuNome, em: Date.now() }, em: Date.now() });
             return { ok: true, cortado, tamanho: texto.length, tamanhoOriginal };
         } catch (e) {
             return { ok: false, erro: 'Não consegui guardar (sem conexão ou sem permissão).' };
         }
-    }, [mesaId, meuNome, podeMexerNaReferencia]);
+    }, [mesaId, meuNome, podeMexerNaReferencia, chaveCacheReferencia]);
     const removerReferencia = useCallback(async (nome) => {
         if (!podeMexerNaReferencia(nome)) return false;
-        try { await apagarFichaReferencia(mesaId, nome); return true; } catch (e) { return false; }
-    }, [mesaId, podeMexerNaReferencia]);
+        try {
+            await apagarFichaReferencia(mesaId, nome);
+            subirVersaoReferencia(chaveCacheReferencia(nome));
+            cacheReferenciaRef.current.delete(chaveCacheReferencia(nome));
+            return true;
+        } catch (e) { return false; }
+    }, [mesaId, podeMexerNaReferencia, chaveCacheReferencia]);
     const esquecerFato = useCallback(async (id) => {
         if (!isMestre || !mesaId) return false;
         await apagarFato(mesaId, id);
@@ -892,7 +936,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 carregarArvore,
                 carregarTranscricoes: (desde) => carregarTranscricoesDesde(mesaId, desde),
                 // 📄 Ficha de referência guardada (core/fichaReferencia.js): só é lida quando ela pede.
-                carregarFichaReferencia: (nome) => lerFichaReferencia(mesaId, nome),
+                carregarFichaReferencia: (nome) => referenciaComCache(nome),
                 // Gravar na memória permanente (vai no prompt de todos) pede o OK do Mestre: o modelo pode ter sido induzido por texto de jogador.
                 memorizar: async ({ texto, soMestre }) => {
                     const ok = await dialogos.confirmar({ titulo: '📌 Memorizar este fato?', mensagem: `A Sexta-Feira quer gravar na memória da mesa${soMestre ? ' (só Mestre)' : ''}:
@@ -1063,7 +1107,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache]);
 
     const avisarSemChave = useCallback(() => {
         setHistorico(prev => [...prev, { role: 'erro', texto: isMestre

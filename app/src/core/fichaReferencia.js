@@ -6,12 +6,15 @@
 // TODA mensagem e guarda só fatos curtos, a ficha de referência só é lida quando ela chama ler_ficha_referencia, e só
 // a seção pedida (core/blocosTexto.js divide o texto pelos títulos).
 // ==========================================
-import { separarBlocos } from './blocosTexto.js';
+import { separarBlocos, ehDecorado } from './blocosTexto.js';
 
 // 📌 A Memória permanente guarda fatos curtos (vão em toda mensagem): este tanto por fato.
 export const MAX_FATO_MEMORIA = 500;
-// Tamanho máximo guardado (uma ficha enorme cabe; o resto é cortado com aviso).
-export const MAX_FICHA_REFERENCIA = 200000;
+// Tamanho máximo guardado (uma ficha enorme cabe; o resto é cortado com aviso). ~1–3 MB no Firebase: a Sexta-Feira
+// guarda uma cópia baixada por VALIDADE_CACHE_REFERENCIA_MS (AIFormContext), então não baixa a cada leitura.
+export const MAX_FICHA_REFERENCIA = 1000000;
+// Por quanto tempo a cópia baixada vale antes de buscar de novo (outra pessoa pode ter trocado a ficha).
+export const VALIDADE_CACHE_REFERENCIA_MS = 10 * 60 * 1000;
 // Quanto texto volta para a Sexta numa leitura (o bastante para um lote de técnicas, sem estourar a cota).
 export const MAX_TRECHO_REFERENCIA = 12000;
 // Até onde um capítulo pedido se estende pelas seções de baixo (3 páginas): passou disso, é outra parte da ficha.
@@ -41,11 +44,13 @@ function termosDe(consulta) {
 
 // Nível de um título: "# X" = 1, "## X" = 2…; CAIXA ALTA, decorado (=== X ===) ou com emoji = 1; os outros
 // ("Bola Ardente:", "1. Golpe") = 4. Quanto maior o número, mais "dentro" do capítulo.
+// Títulos longos não passam pelos testes de decoração (regex com retrocesso caro numa linha enorme).
+const MAX_LINHA_TITULO = 120;
 function nivelDoTitulo(bloco) {
-    const linha = String(bloco.texto.split('\n')[0] || '').trim();
+    const linha = String(bloco.texto.split('\n')[0] || '').trim().slice(0, MAX_LINHA_TITULO);
     const md = linha.match(/^(#{1,6})\s+\S/);
     if (md) return md[1].length;
-    if (/^(?:[=\-~*_]{2,}|[【\[«]).*(?:[=\-~*_]{2,}|[】\]»])$/.test(linha) || /^\p{Extended_Pictographic}/u.test(linha)) return 1;
+    if (ehDecorado(linha) || /^\p{Extended_Pictographic}/u.test(linha)) return 1;
     const letras = linha.match(/\p{L}/gu) || [];
     if (letras.length >= 3 && !/\p{Ll}/u.test(linha)) return 1;
     return 4;
@@ -54,7 +59,7 @@ function nivelDoTitulo(bloco) {
 // Outro capítulo do mesmo nível que `a`? Markdown e emoji do mesmo nível sempre são; os outros, quando têm a mesma
 // forma (CAIXA ALTA, "Título:") e uma palavra em comum ("Técnicas de Fogo" × "Técnicas de Água"). Uma técnica
 // ("Bola Ardente:") ou um campo ("Descrição:") dentro do capítulo não compartilha palavra com ele.
-function primeiraLinha(bloco) { return String(bloco.texto.split('\n')[0] || '').trim(); }
+function primeiraLinha(bloco) { return String(bloco.texto.split('\n')[0] || '').trim().slice(0, MAX_LINHA_TITULO); }
 function palavras(titulo) { return new Set(semAcento(titulo).split(/[^\p{L}\p{N}]+/u).filter(p => p.length >= 4 && !VAZIAS.has(p))); }
 function ehIrmao(a, b) {
     const la = primeiraLinha(a);
@@ -113,7 +118,8 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
     const termos = termosDe(consulta);
     if (!termos.length) return { erro: 'Diga o nome da seção (ex.: "Técnicas de Fogo").', secoes: indice };
     const notas = blocos.map(b => acertos(b, termos));
-    const melhorTitulo = Math.max(...notas.map(n => n.noTitulo));
+    // reduce (não Math.max(...lista)): uma ficha com centenas de milhares de títulos estouraria a pilha.
+    const melhorTitulo = notas.reduce((m, n) => Math.max(m, n.noTitulo), 0);
     const escolhidos = new Set();
     if (melhorTitulo > 0) {
         // Os títulos com MAIS termos da consulta ("Técnicas de FOGO" ganha de "Técnicas de Água").
@@ -138,7 +144,7 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
         });
     } else {
         // Nenhum título bate: as seções que citam mais termos no conteúdo.
-        const melhorCorpo = Math.max(...notas.map(n => n.noCorpo));
+        const melhorCorpo = notas.reduce((m, n) => Math.max(m, n.noCorpo), 0);
         if (melhorCorpo === 0) return { erro: `Nenhuma seção da ficha fala de "${consulta.slice(0, 60)}".`, secoes: indice };
         notas.forEach((n, i) => { if (n.noCorpo === melhorCorpo) escolhidos.add(i); });
     }

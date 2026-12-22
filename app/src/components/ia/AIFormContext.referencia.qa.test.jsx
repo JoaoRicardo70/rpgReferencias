@@ -15,7 +15,7 @@ vi.mock('../../services/sextaFeiraDados', () => ({
     lerFichaReferencia: vi.fn(), guardarFichaReferencia: vi.fn(), apagarFichaReferencia: vi.fn(),
 }));
 
-import { AIFormProvider, useAIForm } from './AIFormContext';
+import { AIFormProvider, useAIForm, limparCacheReferencia } from './AIFormContext';
 import useStore from '../../stores/useStore';
 import * as dados from '../../services/sextaFeiraDados';
 import { chamarGemini } from '../../services/sextaFeiraIA';
@@ -24,6 +24,8 @@ import { MAX_FICHA_REFERENCIA } from '../../core/fichaReferencia';
 const montar = () => renderHook(() => useAIForm(), { wrapper: ({ children }) => <AIFormProvider>{children}</AIFormProvider> });
 
 beforeEach(() => {
+    // A cópia baixada da ficha é compartilhada na página: cada teste começa sem ela.
+    limparCacheReferencia();
     localStorage.clear();
     Object.values(dados).forEach(f => { if (typeof f?.mockReset === 'function') f.mockReset(); });
     chamarGemini.mockReset().mockResolvedValue('r');
