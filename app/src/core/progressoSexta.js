@@ -15,6 +15,7 @@ export const ROTULOS_FERRAMENTA = {
     feed_recente: '📰 Lendo o feed de combate',
     buscar_lore: '📚 Procurando nos Registros',
     buscar_arvore: '🌳 Procurando na árvore genealógica',
+    ler_ficha_referencia: '📄 Lendo a ficha de referência',
     transcricoes_recentes: '🎙️ Lendo as falas da sessão',
     poder_do_grupo: '📊 Comparando o poder do grupo',
     simular_prestigio: '🏅 Simulando o prestígio',

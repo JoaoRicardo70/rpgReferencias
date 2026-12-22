@@ -131,8 +131,13 @@ describe('AcoesMensagemIA (via AIChat)', () => {
     it('Mestre: "Memorizar" grava (cap 500) com soMestre=false e mostra confirmacao', async () => {
         useStore.setState({ isMestre: true, meuNome: 'Ana' });
         semear([{ role: 'ai', texto: 'z'.repeat(800) }]);
+        const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
         montar();
         fireEvent.click(screen.getByText(/📌 Memorizar/));
+        await waitFor(() => expect(confirmar).toHaveBeenCalled());
+        // Texto longo (800): a Sexta avisa que só os 500 primeiros cabem na memória antes de gravar (aqui, sem o
+        // provedor de diálogos, o aviso cai no confirm do navegador).
+        expect(confirmar).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(dados.memorizarFato).toHaveBeenCalledTimes(1));
         const [mesa, fato] = dados.memorizarFato.mock.calls[0];
         expect(mesa).toBe('M1');
@@ -140,6 +145,7 @@ describe('AcoesMensagemIA (via AIChat)', () => {
         expect(fato.soMestre).toBe(false);
         await waitFor(() => expect(screen.getByText('📌 Memorizado')).toBeTruthy());
         expect(screen.queryByText(/Só Mestre/)).toBeNull();
+        confirmar.mockRestore();
     });
     it('Mestre: "Só Mestre" grava com soMestre=true', async () => {
         useStore.setState({ isMestre: true });

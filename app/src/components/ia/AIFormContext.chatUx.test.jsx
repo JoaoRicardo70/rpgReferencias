@@ -206,7 +206,7 @@ describe('preferencias', () => {
         // Só as propor_* (não leem a mesa): ela nunca despeja o JSON da criação no texto.
         expect(arg.ferramentas.declaracoes.length).toBeGreaterThan(0);
         // Sem os dados da mesa: as propor_* e a abrir_na_tela (mexer na tela de quem fala não lê a mesa).
-        expect(arg.ferramentas.declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela')).toBe(true);
+        expect(arg.ferramentas.declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela' || d.name === 'ler_ficha_referencia')).toBe(true);
         expect(await arg.ferramentas.executar('consultar_ficha', { nome: 'Ana' })).toEqual({ erro: 'Os dados da mesa estão desligados nesta conversa.' });
         expect(arg.systemInstruction).toContain('Quem fala: Ana');
         expect(arg.systemInstruction).toContain('Papel: Jogador');

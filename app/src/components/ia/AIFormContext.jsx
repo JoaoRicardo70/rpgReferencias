@@ -35,8 +35,9 @@ import {
     carregarEventosFeedDesde, carregarTranscricoesDesde, memorizarFato, apagarFato,
     lerUltimoResumoEm, gravarUltimoResumoEm, carregarChat, salvarChat, LIMITE_MENSAGENS_CHAT_SALVAS,
     chaveVersaoArco, salvarVersaoArco, listarVersoesArco, guardarNaLixeira, listarLixeira, removerDaLixeira,
-    enviarPendente,
+    enviarPendente, lerFichaReferencia, guardarFichaReferencia, apagarFichaReferencia,
 } from '../../services/sextaFeiraDados';
+import { prepararFichaReferencia } from '../../core/fichaReferencia';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
@@ -273,6 +274,27 @@ export function AIFormProvider({ children, local = 'aba' }) {
         await memorizarFato(mesaId, { texto, soMestre, autor: meuNome });
         return true;
     }, [isMestre, mesaId, meuNome]);
+    // 📄 Ficha de referência: cada um guarda a do próprio personagem; o Mestre guarda/apaga de qualquer um.
+    const podeMexerNaReferencia = useCallback((nome) => !!mesaId && !!nome && (isMestre || sanitizarNome(nome) === sanitizarNome(meuNome || '')), [mesaId, isMestre, meuNome]);
+    const carregarReferencia = useCallback(async (nome) => {
+        if (!podeMexerNaReferencia(nome)) return null;
+        try { return await lerFichaReferencia(mesaId, nome); } catch (e) { return null; }
+    }, [mesaId, podeMexerNaReferencia]);
+    const guardarReferencia = useCallback(async (nome, textoBruto) => {
+        if (!podeMexerNaReferencia(nome)) return { ok: false, erro: 'Você só pode guardar a ficha do seu personagem.' };
+        const { texto, cortado, tamanhoOriginal } = prepararFichaReferencia(textoBruto);
+        if (!texto) return { ok: false, erro: 'O texto está vazio.' };
+        try {
+            await guardarFichaReferencia(mesaId, nome, { texto, autor: meuNome });
+            return { ok: true, cortado, tamanho: texto.length, tamanhoOriginal };
+        } catch (e) {
+            return { ok: false, erro: 'Não consegui guardar (sem conexão ou sem permissão).' };
+        }
+    }, [mesaId, meuNome, podeMexerNaReferencia]);
+    const removerReferencia = useCallback(async (nome) => {
+        if (!podeMexerNaReferencia(nome)) return false;
+        try { await apagarFichaReferencia(mesaId, nome); return true; } catch (e) { return false; }
+    }, [mesaId, podeMexerNaReferencia]);
     const esquecerFato = useCallback(async (id) => {
         if (!isMestre || !mesaId) return false;
         await apagarFato(mesaId, id);
@@ -869,6 +891,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 ],
                 carregarArvore,
                 carregarTranscricoes: (desde) => carregarTranscricoesDesde(mesaId, desde),
+                // 📄 Ficha de referência guardada (core/fichaReferencia.js): só é lida quando ela pede.
+                carregarFichaReferencia: (nome) => lerFichaReferencia(mesaId, nome),
                 // Gravar na memória permanente (vai no prompt de todos) pede o OK do Mestre: o modelo pode ter sido induzido por texto de jogador.
                 memorizar: async ({ texto, soMestre }) => {
                     const ok = await dialogos.confirmar({ titulo: '📌 Memorizar este fato?', mensagem: `A Sexta-Feira quer gravar na memória da mesa${soMestre ? ' (só Mestre)' : ''}:
@@ -918,6 +942,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
             // Só as propor_* (poder_do_grupo também mora em DECLARACOES_CRIACAO, mas lê as fichas do grupo).
             const declaracoesCriacao = declaracoes.filter(d => d.name.startsWith('propor_') && DECLARACOES_CRIACAO.some(c => c.name === d.name));
+            const declaracoesReferencia = declaracoes.filter(d => d.name === 'ler_ficha_referencia');
             // 🖥️ Mexer na tela de quem fala vale sempre (sem "Dados da mesa", só abas e páginas: não procura itens da ficha).
             const executarTela = (nome, args, comFicha) => executarAcaoTela(nome, args, { isMestre, minhaFicha: comFicha ? useStore.getState().minhaFicha : null }, { navegar: navegarPelaSexta });
 
@@ -948,12 +973,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                             : { erro: 'Essa fonte está desligada nesta conversa.' })),
                 } : {
                     // Sem "Dados da mesa": só as ferramentas de criação (não leem a mesa), para ela nunca despejar JSON no texto.
-                    declaracoes: [...declaracoesCriacao, ...DECLARACOES_TELA, ...declaracoesVisao],
+                    // 📄 A ficha de referência de quem fala também vale (é texto que a pessoa guardou, não os dados da mesa).
+                    declaracoes: [...declaracoesCriacao, ...declaracoesReferencia, ...DECLARACOES_TELA, ...declaracoesVisao],
                     // A resposta volta enxuta: sem avaliação de equilíbrio (lida da ficha) nem dicas de ferramentas desligadas.
                     executar: async (nome, args) => {
                         if (nome === NOME_OLHAR_TELA) return olharTela();
                         if (NOMES_TELA.includes(nome)) return executarTela(nome, args, false);
-                        if (!declaracoesCriacao.some(d => d.name === nome)) return { erro: 'Os dados da mesa estão desligados nesta conversa.' };
+                        if (!declaracoesCriacao.some(d => d.name === nome) && !declaracoesReferencia.some(d => d.name === nome)) return { erro: 'Os dados da mesa estão desligados nesta conversa.' };
                         const r = await executarFerramenta(nome, args, estadoMesa, opcoesFerramentas);
                         if (!r || r.erro) return r && r.erro ? { erro: String(r.erro).replace(/\s*Use listar_personagens\.?/g, '') } : r;
                         const { equilibrio, ...enxuto } = r;
@@ -1449,6 +1475,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
+        carregarReferencia, guardarReferencia, removerReferencia, extrairTextoPDF,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
@@ -1466,6 +1493,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
+        carregarReferencia, guardarReferencia, removerReferencia, extrairTextoPDF,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,

@@ -1,5 +1,5 @@
 // ⚙️ Sexta-Feira: configuração (chave e modelo do Gemini, voz da Microsoft, memória da mesa). Saiu de AISubComponents.jsx (que reexporta).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAIForm } from './AIFormContext';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
 import { falar, testarVozAzure } from '../../services/falaSexta';
@@ -7,6 +7,8 @@ import { normalizarRegiaoAzure } from '../../core/vozAzure';
 import { lerConfig } from '../../core/configuracoes';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import { FALLBACK } from './fallbackIA';
+import useStore from '../../stores/useStore';
+import { indiceDaReferencia, resumoDaReferencia, MAX_FICHA_REFERENCIA, MAX_FATO_MEMORIA } from '../../core/fichaReferencia';
 
 export function AIConfig() {
     const ctx = useAIForm();
@@ -24,7 +26,8 @@ export function AIConfig() {
     }, [configAtual?.chaveGemini, configAtual?.modelo]);
 
     if (!ctx) return FALLBACK;
-    if (!ctx.isMestre) return <div className="def-box sexta-config"><p>Somente o Mestre configura a Sexta-Feira.</p></div>;
+    // Jogador: só a ficha de referência do próprio personagem (a configuração da IA é do Mestre).
+    if (!ctx.isMestre) return <div className="def-box sexta-config"><p className="sexta-config-texto">Somente o Mestre configura a Sexta-Feira.</p><FichaReferenciaConfig /></div>;
 
     const salvar = async (novaChave) => {
         setStatus('Salvando...');
@@ -95,6 +98,7 @@ export function AIConfig() {
             </div>
             {status && <p className="sexta-config-status">{status}</p>}
             <VozAzureConfig />
+            <FichaReferenciaConfig />
             <MemoriaMesaConfig />
             <p className="sexta-config-aviso">⚠️ Qualquer pessoa desta mesa consegue ler a chave (o navegador dela precisa usá-la). Use uma chave só para isto. Se desconfiar de abuso, apague a chave no AI Studio, crie outra e salve aqui: vale para a mesa toda na hora.</p>
         </div>
@@ -184,6 +188,123 @@ function VozAzureConfig() {
             </div>
             {status && <p className="sexta-config-status" role="status">{status}</p>}
             <p className="sexta-config-aviso">⚠️ Use só um recurso <strong>Free F0</strong>: a chave fica legível para a mesa, e num recurso pago (S0) o uso de outra pessoa poderia gerar cobrança.</p>
+        </div>
+    );
+}
+
+// 📄 Ficha de referência (core/fichaReferencia.js): a ficha "de papel" inteira de um personagem, guardada na mesa.
+// A Sexta-Feira só lê a seção que precisar (ler_ficha_referencia), então não pesa nas outras mensagens.
+// Cada um guarda a do próprio personagem; o Mestre escolhe de quem.
+function FichaReferenciaConfig() {
+    const ctx = useAIForm();
+    const meuNome = useStore(s => s.meuNome);
+    const isMestre = useStore(s => s.isMestre);
+    const personagens = useStore(s => s.personagens);
+    const [alvo, setAlvo] = useState('');
+    const [registro, setRegistro] = useState(null);
+    const [texto, setTexto] = useState('');
+    const [status, setStatus] = useState('');
+    const [ocupado, setOcupado] = useState(false);
+    const nome = alvo || meuNome || '';
+    // O personagem escolhido AGORA: respostas que chegam depois de trocar de personagem não mexem na tela.
+    const nomeAtualRef = useRef(nome);
+    nomeAtualRef.current = nome;
+    const opcoes = isMestre ? [...new Set([meuNome, ...Object.keys(personagens || {})].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
+    const carregar = ctx && ctx.carregarReferencia;
+    // Dividir a ficha toda é caro: só quando a ficha guardada muda (não a cada tecla no campo).
+    const indiceRegistro = useMemo(() => (registro && registro.texto ? indiceDaReferencia(registro.texto) : []), [registro]);
+    const resumoRegistro = useMemo(() => resumoDaReferencia(registro), [registro]);
+
+    useEffect(() => {
+        let vivo = true;
+        setRegistro(null);
+        if (!nome || typeof carregar !== 'function') return undefined;
+        carregar(nome).then((r) => { if (vivo) setRegistro(r || null); }).catch(() => {});
+        return () => { vivo = false; };
+    }, [nome, carregar]);
+
+    const lerArquivo = useCallback(async (evento) => {
+        const arquivo = evento.target.files && evento.target.files[0];
+        evento.target.value = '';
+        if (!arquivo || !ctx) return;
+        setStatus('Lendo o arquivo…');
+        const dono = nomeAtualRef.current;
+        try {
+            const ehPdf = arquivo.type === 'application/pdf' || arquivo.name.toLowerCase().endsWith('.pdf');
+            const lido = ehPdf && typeof ctx.extrairTextoPDF === 'function' ? await ctx.extrairTextoPDF(arquivo) : await arquivo.text();
+            if (nomeAtualRef.current !== dono) return;
+            setTexto(lido || '');
+            setStatus(lido ? `📎 ${arquivo.name} carregado: confira e clique em Guardar.` : 'O arquivo não tem texto.');
+        } catch (e) {
+            if (nomeAtualRef.current === dono) setStatus('❌ Não consegui ler esse arquivo (use .txt, .md ou .pdf).');
+        }
+    }, [ctx]);
+    const guardar = useCallback(async () => {
+        if (!ctx || !texto.trim()) return;
+        setOcupado(true);
+        const r = await ctx.guardarReferencia(nome, texto);
+        setOcupado(false);
+        if (nomeAtualRef.current !== nome) return;
+        if (!r || !r.ok) { setStatus(`❌ ${(r && r.erro) || 'Não consegui guardar.'}`); return; }
+        setStatus(r.cortado ? `✅ Guardada, mas cortada em ${MAX_FICHA_REFERENCIA.toLocaleString('pt-BR')} caracteres.` : '✅ Ficha de referência guardada.');
+        setTexto('');
+        const novo = await ctx.carregarReferencia(nome);
+        if (nomeAtualRef.current === nome) setRegistro(novo);
+    }, [ctx, nome, texto]);
+    const remover = useCallback(async () => {
+        if (!ctx || !(await ctx.dialogos.confirmar({ titulo: '🗑️ Apagar ficha de referência', mensagem: `Apagar a ficha de referência de ${nome}? A Sexta-Feira deixa de consultá-la.`, textoConfirmar: 'Apagar', perigo: true }))) return;
+        setOcupado(true);
+        const ok = await ctx.removerReferencia(nome);
+        setOcupado(false);
+        if (nomeAtualRef.current !== nome) return;
+        setStatus(ok ? '🗑️ Apagada.' : '❌ Não consegui apagar.');
+        if (ok) setRegistro(null);
+    }, [ctx, nome]);
+
+    if (!ctx || typeof ctx.guardarReferencia !== 'function' || !meuNome) return null;
+    const secoes = indiceRegistro;
+    return (
+        <div className="sexta-referencia">
+            <h4 className="sexta-config-titulo">📄 Ficha de referência</h4>
+            <p className="sexta-config-texto">
+                Guarde aqui a ficha inteira (o texto do Google Docs, um .txt ou .pdf). Ao contrário da Memória permanente ({MAX_FATO_MEMORIA} caracteres por fato),
+                ela não é cortada e só é lida quando você pede algo "da sua ficha", por exemplo: "traz as técnicas de fogo da minha ficha, adaptadas".
+            </p>
+            {isMestre && opcoes.length > 1 && (
+                <label className="sexta-config-campo">
+                    <span>Personagem</span>
+                    <select value={nome} disabled={ocupado} onChange={e => { setAlvo(e.target.value); setStatus(''); setTexto(''); }}>
+                        {opcoes.map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                </label>
+            )}
+            {registro && registro.texto ? (
+                <div className="sexta-referencia-atual">
+                    <span>✅ Guardada: {resumoRegistro}</span>
+                    {secoes.length > 0 && (
+                        <details>
+                            <summary>Ver as seções</summary>
+                            <ul className="sexta-referencia-secoes">
+                                {secoes.slice(0, 60).map((s, i) => <li key={`${i}-${s.titulo}`}>{s.titulo}</li>)}
+                                {secoes.length > 60 && <li>+{secoes.length - 60} seções</li>}
+                            </ul>
+                        </details>
+                    )}
+                    <button type="button" className="sexta-chip-btn vermelho" disabled={ocupado} onClick={remover}>🗑️ Apagar</button>
+                </div>
+            ) : (
+                <p className="sexta-config-texto">Nenhuma ficha guardada para {nome}.</p>
+            )}
+            <textarea className="sexta-referencia-texto" rows={5} value={texto} onChange={e => setTexto(e.target.value)} placeholder={registro ? 'Cole uma versão nova para substituir…' : 'Cole aqui o texto da ficha…'} aria-label="Texto da ficha de referência" />
+            <div className="sexta-referencia-acoes">
+                <label className="sexta-chip-btn">
+                    📎 Abrir arquivo
+                    <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf" onChange={lerArquivo} className="sexta-referencia-arquivo" />
+                </label>
+                <button type="button" className="sexta-chip-btn verde" disabled={ocupado || !texto.trim()} onClick={guardar}>{ocupado ? '⏳ Guardando…' : registro ? '💾 Substituir' : '💾 Guardar'}</button>
+            </div>
+            {status && <p className="sexta-config-status" role="status">{status}</p>}
+            <p className="sexta-config-aviso">A ficha fica guardada na mesa, como as fichas do jogo.</p>
         </div>
     );
 }

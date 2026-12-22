@@ -101,7 +101,8 @@ function limitar(blocos) {
 }
 
 // Texto → [{ id, titulo, texto, tamanho }], na ordem do texto. Texto vazio → [].
-export function separarBlocos(textoBruto) {
+// `opcoes.semLimite`: sem juntar os blocos menores (a ficha de referência precisa de todos os títulos).
+export function separarBlocos(textoBruto, opcoes = {}) {
     const texto = String(textoBruto || '').replace(/\r\n?/g, '\n');
     if (!texto.trim()) return [];
     const blocos = [];
@@ -133,7 +134,7 @@ export function separarBlocos(textoBruto) {
         const paragrafos = porParagrafos(texto);
         if (titulos === 0 || paragrafos.length > blocos.length) lista = paragrafos;
     }
-    return limitar(lista).map((b, i) => ({ id: `b${i}`, titulo: b.titulo, texto: b.texto, tamanho: b.texto.length }));
+    return (opcoes.semLimite ? lista : limitar(lista)).map((b, i) => ({ id: `b${i}`, titulo: b.titulo, texto: b.texto, tamanho: b.texto.length }));
 }
 
 // Os blocos escolhidos, na ordem do texto, separados por uma linha em branco.

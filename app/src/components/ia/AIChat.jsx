@@ -17,6 +17,7 @@ import { verificarPedidoDeEdicao, fichaDoAlvo } from '../../core/pedidoEdicao';
 import { FALLBACK } from './fallbackIA';
 import { mostrarBarra, percentualProgresso, textoProgresso } from '../../core/progressoSexta';
 import SeletorBlocosTexto from '../shared/SeletorBlocosTexto';
+import { MAX_FATO_MEMORIA } from '../../core/fichaReferencia';
 import { MAX_CHARS_ANEXO } from './AIFormContext';
 
 function AcoesMensagemIA({ msg }) {
@@ -30,8 +31,14 @@ function AcoesMensagemIA({ msg }) {
     const capitulos = foco === 'presente' ? capitulosPresente : capitulosFuturo;
 
     const memorizar = async (soMestre) => {
+        // A memória permanente guarda fatos curtos: um texto longo seria cortado sem ninguém perceber.
+        if (msg.texto.length > MAX_FATO_MEMORIA && ctx.dialogos && !(await ctx.dialogos.confirmar({
+            titulo: '📌 Texto longo para a memória',
+            mensagem: `A memória permanente guarda só ${MAX_FATO_MEMORIA} caracteres por fato (este tem ${msg.texto.length.toLocaleString('pt-BR')}): o resto seria cortado. Para guardar uma ficha inteira, use ⚙️ Config → 📄 Ficha de referência. Memorizar só o começo mesmo assim?`,
+            textoConfirmar: 'Memorizar o começo',
+        }))) return;
         try {
-            await memorizarTexto(msg.texto.substring(0, 500), soMestre);
+            await memorizarTexto(msg.texto.substring(0, MAX_FATO_MEMORIA), soMestre);
             setMemorizado(soMestre ? '🔒 Memorizado (só Mestre)' : '📌 Memorizado');
         } catch (e) {
             setMemorizado('❌ Não foi possível memorizar');
@@ -107,6 +114,26 @@ const TIPOS_NA_FICHA = ['poder', 'magia', 'item', 'combo', 'followup'];
 // Tempo da animação de "montando na ficha" antes de gravar (sem animação, grava na hora).
 const MONTAGEM_MS = 1400;
 const semAnimacao = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 📄 Guardar o anexo inteiro (antes do corte de 15 mil) como a ficha de referência de quem fala (core/fichaReferencia.js).
+function BotaoGuardarReferencia({ texto, nome, guardar, dialogos }) {
+    const [estado, setEstado] = useState('');
+    const clicar = useCallback(async () => {
+        if (dialogos && !(await dialogos.confirmar({
+            titulo: '📄 Guardar como ficha de referência',
+            mensagem: `O arquivo inteiro vira a ficha de referência de ${nome} (substitui a que estiver guardada). A Sexta-Feira lê só a parte que precisar quando você pedir algo "da sua ficha".`,
+            textoConfirmar: 'Guardar',
+        }))) return;
+        setEstado('…');
+        const r = await guardar(nome, texto);
+        setEstado(r && r.ok ? (r.cortado ? '✅ Guardada (cortada no limite)' : '✅ Guardada') : `❌ ${(r && r.erro) || 'Falhou'}`);
+    }, [texto, nome, guardar, dialogos]);
+    return (
+        <button type="button" className="sexta-anexo-referencia" onClick={clicar} disabled={estado === '…'} title="Guardar este arquivo como a ficha de referência do seu personagem">
+            {estado || '📄 Guardar como ficha'}
+        </button>
+    );
+}
 
 // ⏳ Barra do que a Sexta-Feira está fazendo (core/progressoSexta.js): etapa, ferramenta, consultas, criações e tempo.
 // Aparece quando ela usa ferramentas ou demora alguns segundos; o relógio anda sozinho a cada segundo.
@@ -536,7 +563,7 @@ function PainelContextoSexta() {
 export function AIChat() {
     const ctx = useAIForm();
     if (!ctx) return FALLBACK;
-    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem, verTela, setVerTela, podeVerTela, anexoCompleto, escolherPartesDoAnexo, progressoSexta } = ctx;
+    const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem, verTela, setVerTela, podeVerTela, anexoCompleto, escolherPartesDoAnexo, progressoSexta, guardarReferencia } = ctx;
     // 📑 O anexo inteiro (antes do corte), quando ainda é o mesmo do chip.
     const anexoInteiro = anexoCompleto && anexoCompleto.nome === nomeArquivo ? anexoCompleto : null;
     const comTela = !!(podeVerTela && verTela);
@@ -589,6 +616,7 @@ export function AIChat() {
                     {nomeArquivo && (
                         <div className="sexta-anexo">
                             <span>📄 {nomeArquivo}{anexoInteiro && anexoInteiro.escolha ? ` · ✂️ ${anexoInteiro.escolha.escolhidos} de ${anexoInteiro.escolha.total} seções` : ''}{anexoInteiro && arquivoTexto.length > MAX_CHARS_ANEXO ? ' · ainda cortado no limite' : ''}</span>
+                            {anexoInteiro && typeof guardarReferencia === 'function' && <BotaoGuardarReferencia key={`${anexoInteiro.nome}:${anexoInteiro.texto.length}`} texto={anexoInteiro.texto} nome={meuNome} guardar={guardarReferencia} dialogos={ctx.dialogos} />}
                             <button onClick={() => { setArquivoTexto(''); setNomeArquivo(''); }} className="sexta-anexo-remover" title="Remover arquivo" aria-label="Remover arquivo">✕</button>
                         </div>
                     )}

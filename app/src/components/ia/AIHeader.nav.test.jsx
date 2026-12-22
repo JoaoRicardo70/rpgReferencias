@@ -74,10 +74,11 @@ describe('AIHeader nav - estrutura', () => {
         expect(sel[0].textContent).toContain('Chat');
         expect(screen.getAllByRole('tab').filter(t => t.classList.contains('ativo'))).toHaveLength(1);
     });
-    it('jogador nao ve Config', () => {
+    // 📄 O jogador também tem ⚙️ Config (só a ficha de referência do próprio personagem).
+    it('jogador tambem ve Config (4 abas)', () => {
         montarHeader();
-        expect(screen.queryByRole('tab', { name: /Config/ })).toBeNull();
-        expect(screen.getAllByRole('tab')).toHaveLength(3);
+        expect(screen.getByRole('tab', { name: /Config/ })).toBeTruthy();
+        expect(screen.getAllByRole('tab')).toHaveLength(4);
     });
     it('mestre ve Config (4 abas) e clicar seleciona so ela', () => {
         useStore.setState({ isMestre: true });

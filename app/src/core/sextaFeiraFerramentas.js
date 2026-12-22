@@ -30,6 +30,7 @@ import {
     TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, avaliarEquilibrio, resumirProposta, ROTULO_TIPO, CAMPO_FICHA_POR_TIPO,
     comPastaDoElemento, pastaDoElemento, FERRAMENTA_DO_LOTE, MAX_LOTE,
 } from './sextaFeiraCriacao.js';
+import { lerReferencia, MAX_FATO_MEMORIA } from './fichaReferencia.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
 const LIMITE_FEED = 30;
@@ -71,6 +72,18 @@ export const DECLARACOES_FERRAMENTAS = [
             type: 'OBJECT',
             properties: { termo: { type: 'STRING', description: 'Nome, lugar ou assunto a procurar.' } },
             required: ['termo'],
+        },
+    },
+    {
+        name: 'ler_ficha_referencia',
+        description: 'Lê a FICHA DE REFERÊNCIA guardada de um personagem (o texto original da ficha, ex.: o Google Docs dele). Sem secao: devolve os títulos das seções. Com secao: o texto das seções que batem (ex.: "Técnicas de Fogo"). Use para trazer técnicas, habilidades ou itens da ficha para as mecânicas atuais (depois, propor_varias_*).',
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                alvo: { type: 'STRING', description: 'Personagem (vazio = quem está pedindo). Jogadores só leem a própria.' },
+                secao: { type: 'STRING', description: 'Título ou palavras da seção (vazio = índice).' },
+                pagina: { type: 'INTEGER', description: 'Para seções longas: 2, 3… continua o texto.' },
+            },
         },
     },
     {
@@ -520,7 +533,7 @@ function poderDoGrupo(estado) {
 // `memorizar({ texto, soMestre })`: async, grava um fato na memória da mesa (só chamada pro Mestre).
 // `registrarProposta({ tipo, objeto, alvo, avisos, quantidade })`: guarda uma proposta de criação
 //   (vira cartão de confirmação no chat) e devolve o id dela. Nada é gravado na ficha aqui.
-export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa } = {}) {
+export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia } = {}) {
     const a = args || {};
     if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta, cartoesDaConversa);
     if (FERRAMENTA_DO_LOTE[nomeFerramenta]) return executarLote(TIPO_POR_FERRAMENTA[FERRAMENTA_DO_LOTE[nomeFerramenta]], a, estado, registrarProposta, cartoesDaConversa);
@@ -574,6 +587,16 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
                 }
                 return usados.length ? { termo, trechos: usados, totalEncontrado: trechos.length } : { termo, trechos: [], mensagem: 'Nada encontrado nos Registros.' };
             }
+            case 'ler_ficha_referencia': {
+                if (typeof carregarFichaReferencia !== 'function') return { erro: 'Ficha de referência indisponível.' };
+                const achado = resolverPersonagem(estado, a.alvo);
+                const pedido = String(a.alvo || '').trim();
+                const nome = achado ? achado.nome : (!pedido || normalizar(pedido) === normalizar(estado.meuNome) ? estado.meuNome : pedido);
+                if (!podeVerDetalhes(estado, nome)) return { erro: 'Jogadores só podem ler a própria ficha de referência.' };
+                const registro = await carregarFichaReferencia(nome);
+                if (!registro || !registro.texto) return { erro: `${nome} não tem ficha de referência guardada. Ela é guardada em ⚙️ Config → 📄 Ficha de referência, ou pelo botão 📄 de um anexo no chat.` };
+                return { alvo: nome, ...lerReferencia(registro.texto, a.secao, a.pagina) };
+            }
             case 'buscar_arvore': {
                 if (typeof carregarArvore !== 'function') return { erro: 'Árvore Genealógica indisponível.' };
                 const arvore = (await carregarArvore()) || {};
@@ -605,11 +628,15 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
             case 'memorizar_fato': {
                 if (!estado.isMestre) return { erro: 'Só o Mestre pode gravar fatos na memória da mesa.' };
                 if (typeof memorizar !== 'function') return { erro: 'Memória indisponível.' };
-                const texto = String(a.texto || '').trim().substring(0, 500);
+                const inteiro = String(a.texto || '').trim();
+                const texto = inteiro.substring(0, MAX_FATO_MEMORIA);
                 if (!texto) return { erro: 'Nada para memorizar.' };
                 const gravou = await memorizar({ texto, soMestre: !!a.soMestre });
                 if (gravou === false) return { erro: 'O Mestre não confirmou: nada foi memorizado.' };
-                return { ok: true, memorizado: texto, soMestre: !!a.soMestre };
+                return {
+                    ok: true, memorizado: texto, soMestre: !!a.soMestre,
+                    ...(inteiro.length > MAX_FATO_MEMORIA ? { aviso: `Só os primeiros ${MAX_FATO_MEMORIA} caracteres foram guardados (a memória é para fatos curtos). Diga isso; uma ficha inteira vai em ⚙️ Config → 📄 Ficha de referência.` } : {}),
+                };
             }
             case 'simular_prestigio': {
                 const cat = normalizar(a.categoria);

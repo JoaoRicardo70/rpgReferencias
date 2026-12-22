@@ -395,7 +395,7 @@ describe('PainelContextoSexta', () => {
             fireEvent.click(screen.getByRole('button', { name: botoes.mesa }));
             await act(async () => { fireEvent.click(screen.getByText(ATALHOS_JOGADOR[0].rotulo)); });
             const { declaracoes } = chamarGemini.mock.calls[0][0].ferramentas;
-            expect(declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela')).toBe(true);
+            expect(declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela' || d.name === 'ler_ficha_referencia')).toBe(true);
         });
     });
 });

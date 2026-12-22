@@ -65,12 +65,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('AIHeader - abas', () => {
-    it('mostra Chat, Codex e Gravador; Config so para o Mestre', () => {
+    // 📄 Config aparece para todos: o jogador vê lá só a ficha de referência dele.
+    it('mostra Chat, Codex, Gravador e Config (jogador e Mestre)', () => {
         montar();
         expect(screen.getByText('💬 Chat')).toBeTruthy();
         expect(screen.getByText('📚 Codex')).toBeTruthy();
         expect(screen.getByText('🎙️ Gravador')).toBeTruthy();
-        expect(screen.queryByText('⚙️ Config')).toBeNull();
+        expect(screen.getByText('⚙️ Config')).toBeTruthy();
         cleanup();
         useStore.setState({ isMestre: true });
         montar();

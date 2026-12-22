@@ -4886,3 +4886,16 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 /* 📦 "Aprovar todos" de uma resposta com vários cartões (components/ia/AIChat.jsx) */
 .sexta-aprovar-todos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 .sexta-aprovar-todos small { opacity: 0.7; font-size: 0.75em; }
+
+/* 📄 Ficha de referência da Sexta-Feira (components/ia/AIConfig.jsx e o botão do anexo em AIChat.jsx) */
+.sexta-referencia { margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.sexta-referencia-atual { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85em; }
+.sexta-referencia-atual details { flex-basis: 100%; }
+.sexta-referencia-secoes { margin: 4px 0 0; padding-left: 18px; max-height: 160px; overflow-y: auto; font-size: 0.9em; opacity: 0.85; }
+.sexta-referencia-texto { width: 100%; box-sizing: border-box; resize: vertical; background: rgba(0, 0, 0, 0.3); color: inherit; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; padding: 6px 8px; font-family: inherit; }
+.sexta-referencia-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.sexta-referencia-acoes label.sexta-chip-btn { position: relative; cursor: pointer; }
+.sexta-referencia-arquivo { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.sexta-referencia-acoes label.sexta-chip-btn:focus-within { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+.sexta-anexo-referencia { background: transparent; border: 1px solid color-mix(in srgb, var(--cor-primaria) 50%, transparent); border-radius: 6px; color: inherit; font-family: inherit; font-size: 0.85em; padding: 2px 8px; cursor: pointer; }
+.sexta-anexo-referencia:disabled { opacity: 0.6; cursor: wait; }

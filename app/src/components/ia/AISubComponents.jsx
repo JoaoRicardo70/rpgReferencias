@@ -26,7 +26,8 @@ export function AIHeader() {
                     { id: 'chat', rotulo: '💬 Chat', ativo: subAba === 'chat', ir: () => setSubAba('chat') },
                     { id: 'codex', rotulo: '📚 Codex', ativo: emCodex, ir: () => { if (!emCodex) setSubAba('lore'); } },
                     { id: 'gravador', rotulo: '🎙️ Gravador', ativo: subAba === 'gravador', ir: () => setSubAba('gravador') },
-                    ...(isMestre ? [{ id: 'config', rotulo: '⚙️ Config', ativo: subAba === 'config', ir: () => setSubAba('config') }] : []),
+                    // Jogadores também: lá fica a 📄 Ficha de referência do próprio personagem.
+                    { id: 'config', rotulo: '⚙️ Config', ativo: subAba === 'config', ir: () => setSubAba('config') },
                 ].map(item => (
                     <button key={item.id} type="button" role="tab" aria-selected={item.ativo} className={`sexta-nav-item${item.ativo ? ' ativo' : ''}`} onClick={item.ir}>{item.rotulo}</button>
                 ))}

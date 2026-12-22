@@ -46,7 +46,7 @@ export function precisaInsistir({ propostas = 0, resposta = '', temCriacao = tru
 }
 
 // Ferramentas que a nova tentativa pode usar: as de criação e as que só leem (nada de Mapa, tela, memória ou clima).
-export const LEITURA_NA_INSISTENCIA = ['consultar_ficha', 'ver_item_da_ficha', 'listar_personagens', 'poder_do_grupo', 'buscar_lore', 'buscar_arvore'];
+export const LEITURA_NA_INSISTENCIA = ['consultar_ficha', 'ver_item_da_ficha', 'listar_personagens', 'poder_do_grupo', 'buscar_lore', 'buscar_arvore', 'ler_ficha_referencia'];
 export function podeNaInsistencia(nome) {
     const n = String(nome || '');
     return n.startsWith('propor_') || LEITURA_NA_INSISTENCIA.includes(n);

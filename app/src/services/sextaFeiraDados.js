@@ -5,6 +5,7 @@
 //   memoria/{push}        fatos que o Mestre mandou lembrar ({ texto, soMestre, autor, em })
 //   chats/{nome}          conversa de cada jogador com ela ({ mensagens, atualizadoEm })
 //   sessoes/ultimoResumoEm  quando a última sessão foi resumida (ms)
+//   fichasReferencia/{nome} a ficha "de papel" inteira de um personagem ({ texto, autor, em }), lida pela Sexta sob demanda
 // O feed de combate continua onde sempre esteve (mesas/{mesaId}/feed_combate), só lido aqui.
 // ==========================================
 import { ref, get, set, push, remove, query, orderByKey, startAt, limitToLast, runTransaction } from 'firebase/database';
@@ -57,6 +58,23 @@ export function registrarTranscricao(mesaId, fala) {
         texto: String(fala.texto).substring(0, 1000),
         tipo: fala.tipo || 'narrador',
     });
+}
+
+// 📄 Ficha de referência (core/fichaReferencia.js): uma por personagem, guardada inteira.
+const caminhoReferencia = (mesaId, nome) => `${base(mesaId)}/fichasReferencia/${sanitizarNome(nome)}`;
+export async function lerFichaReferencia(mesaId, nome) {
+    if (!db || !mesaId || !nome) return null;
+    const snap = await get(ref(db, caminhoReferencia(mesaId, nome)));
+    return snap.exists() ? snap.val() : null;
+}
+export function guardarFichaReferencia(mesaId, nome, { texto, autor }) {
+    // Sem banco não finge que guardou (a tela mostraria "✅ Guardada" sem nada salvo).
+    if (!db || !mesaId || !nome || !texto) return Promise.reject(new Error('Ficha de referência indisponível.'));
+    return set(ref(db, caminhoReferencia(mesaId, nome)), { texto: String(texto), autor: String(autor || '').substring(0, 60), em: Date.now() });
+}
+export function apagarFichaReferencia(mesaId, nome) {
+    if (!db || !mesaId || !nome) return Promise.reject(new Error('Ficha de referência indisponível.'));
+    return remove(ref(db, caminhoReferencia(mesaId, nome)));
 }
 
 export function memorizarFato(mesaId, { texto, soMestre, autor }) {
