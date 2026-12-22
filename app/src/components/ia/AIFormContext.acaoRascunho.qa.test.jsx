@@ -76,7 +76,7 @@ beforeEach(() => {
     dialogos.confirmar.mockResolvedValue(true);
     window.matchMedia = undefined;
     useStore.setState({
-        meuNome: 'Mestre', minhaFicha: ficha(), isMestre: true, mesaId: 'M1', rascunhoSexta: null, acaoRascunhoSexta: null,
+        meuNome: 'Mestre', minhaFicha: ficha(), isMestre: true, mesaId: 'M1', rascunhoSexta: null, rascunhosSexta: [], acaoRascunhoSexta: null,
         sextaFeiraConfig: { chaveGemini: 'K', modelo: 'm' }, registrosCompartilhados: false, sextaFeiraPendentes: {}, sextaFeiraDecisoes: {},
         sextaFeiraMemoria: {}, personagens: {}, resumoTurnoMapa: null, cenario: null,
         loreCapitulosPresente: [{ id: 1, titulo: 'C', tierList: [], arcos: [{ id: 11, titulo: 'A', texto: 't' }] }], loreCapitulosFuturo: [],

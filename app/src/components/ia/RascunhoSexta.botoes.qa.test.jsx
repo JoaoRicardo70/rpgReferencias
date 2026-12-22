@@ -26,7 +26,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     window.matchMedia = undefined;
     auth.currentUser = null;
-    useStore.setState({ meuNome: 'Joao', isMestre: false, rascunhoSexta: null, acaoRascunhoSexta: null, personagens: {} });
+    useStore.setState({ meuNome: 'Joao', isMestre: false, rascunhoSexta: null, rascunhosSexta: [], acaoRascunhoSexta: null, personagens: {} });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -74,8 +74,11 @@ describe('botões do rascunho', () => {
         act(() => { vi.advanceTimersByTime(VALIDADE * 3); });
         expect(acao()).toMatchObject({ [flag]: true });
     });
-    it('ação de outro rascunho não desabilita os botões', () => {
+    // Um pedido por vez (lote com vários rascunhos): enquanto o de outro rascunho espera, estes botões esperam também,
+    // mas o "⏳ Aguarde" só aparece no rascunho do pedido.
+    it('ação de outro rascunho desabilita os botões sem mostrar Aguarde', () => {
         montar({ acaoRascunhoSexta: { id: 'outro', acao: 'aprovar', em: Date.now() } });
-        expect(botao(/Enviar/).disabled).toBe(false);
+        expect(botao(/Enviar/).disabled).toBe(true);
+        expect(botao(/Enviar/).textContent).not.toMatch(/Aguarde/);
     });
 });

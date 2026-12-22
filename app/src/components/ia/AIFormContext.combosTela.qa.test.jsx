@@ -37,7 +37,7 @@ beforeEach(() => {
         meuNome: 'Mestre', minhaFicha: { bio: {}, vida: { base: 1, atual: 1 }, poderes: [], inventario: [], combos: [], followUps: [], combate: {} }, isMestre: true, mesaId: 'M1',
         sextaFeiraConfig: { chaveGemini: 'K', modelo: 'm' }, registrosCompartilhados: false,
         sextaFeiraPendentes: {}, sextaFeiraDecisoes: {}, sextaFeiraMemoria: {}, personagens: {},
-        abaAtiva: 'aba-mapa', sextaGavetaAberta: false, rascunhoSexta: null, grimorioPaginaPedida: null, fichaPaginaPedida: null, destaqueSexta: null,
+        abaAtiva: 'aba-mapa', sextaGavetaAberta: false, rascunhoSexta: null, rascunhosSexta: [], grimorioPaginaPedida: null, fichaPaginaPedida: null, destaqueSexta: null,
     });
 });
 afterEach(() => cleanup());

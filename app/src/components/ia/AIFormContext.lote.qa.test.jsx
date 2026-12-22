@@ -52,7 +52,7 @@ beforeEach(() => {
     dados.enviarPendente.mockResolvedValue({});
     dialogos.confirmar.mockResolvedValue(true);
     useStore.setState({
-        meuNome: 'Mestre', minhaFicha: fichaBase(), isMestre: true, mesaId: 'M1', rascunhoSexta: null, acaoRascunhoSexta: null,
+        meuNome: 'Mestre', minhaFicha: fichaBase(), isMestre: true, mesaId: 'M1', rascunhoSexta: null, rascunhosSexta: [], acaoRascunhoSexta: null,
         sextaFeiraConfig: { chaveGemini: 'K', modelo: 'm' }, registrosCompartilhados: false,
         sextaFeiraPendentes: {}, sextaFeiraDecisoes: {}, sextaFeiraMemoria: {},
         personagens: { Ana: fichaBase() }, resumoTurnoMapa: null, cenario: null,

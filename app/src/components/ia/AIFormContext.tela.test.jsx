@@ -56,7 +56,7 @@ beforeEach(() => {
         resumoTurnoMapa: null, cenario: null,
         loreCapitulosPresente: capitulos(), loreCapitulosFuturo: [],
         loreCapituloAtivoId: 1, loreArcoAtivoIdPresente: 11, loreCapFuturoAtivoId: null, loreArcoAtivoIdFuturo: null,
-        abaAtiva: 'aba-Ficha Def', sextaGavetaAberta: false, rascunhoSexta: null, grimorioPaginaPedida: null, fichaPaginaPedida: null, destaqueSexta: null,
+        abaAtiva: 'aba-Ficha Def', sextaGavetaAberta: false, rascunhoSexta: null, rascunhosSexta: [], grimorioPaginaPedida: null, fichaPaginaPedida: null, destaqueSexta: null,
     });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });

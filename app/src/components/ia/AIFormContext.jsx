@@ -764,14 +764,21 @@ export function AIFormProvider({ children, local = 'aba' }) {
         if (carregando) return;
         // Conversa ainda carregando do navegador: espera ela chegar.
         if (aguardandoLocalRef.current) return;
-        const r = useStore.getState().rascunhoSexta;
-        if (!r || sanitizarNome(r.dono || '') !== sanitizarNome(meuNome || '')) return;
-        for (const m of historico) {
-            const p = Array.isArray(m.propostas) ? m.propostas.find(x => x && x.id === r.id) : null;
-            if (p) { if ((p.estado || 'nova') !== 'nova') useStore.getState().setRascunhoSexta?.(null); return; }
-        }
-        // O cartão sumiu da conversa (↻ Tentar de novo, mensagem refeita): o rascunho vai junto.
-        useStore.getState().setRascunhoSexta?.(null);
+        const loja = useStore.getState();
+        const abertos = Array.isArray(loja.rascunhosSexta) && loja.rascunhosSexta.length ? loja.rascunhosSexta : (loja.rascunhoSexta ? [loja.rascunhoSexta] : []);
+        const estadoDe = (id) => {
+            for (const m of historico) {
+                const p = Array.isArray(m.propostas) ? m.propostas.find(x => x && x.id === id) : null;
+                if (p) return p.estado || 'nova';
+            }
+            return null; // O cartão sumiu da conversa (↻ Tentar de novo, mensagem refeita): o rascunho vai junto.
+        };
+        abertos.forEach((r) => {
+            if (!r || sanitizarNome(r.dono || '') !== sanitizarNome(meuNome || '')) return;
+            if (estadoDe(r.id) === 'nova') return;
+            if (typeof loja.removerRascunhoSexta === 'function') loja.removerRascunhoSexta(r.id);
+            else loja.setRascunhoSexta?.(null);
+        });
     }, [historico, carregando, meuNome]);
 
     // Nomes/arcos que dá pra mencionar com @ no chat.
@@ -822,6 +829,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 const rascunho = criarRascunho(prop);
                 if (!rascunho) return;
                 rascunhosDoTurno.add(rascunho.id);
+                // ✏️ Ajuste (v2) tem id novo: o rascunho da versão anterior sai na hora, para não aparecerem os dois.
+                if (prop.substitui) useStore.getState().removerRascunhoSexta?.(prop.substitui);
                 useStore.getState().setRascunhoSexta?.({ ...rascunho, dono: meuNome });
                 const destino = destinoDoDestaque(rascunho.campo);
                 // ✏️ Edição: o item que vai mudar também pisca.
@@ -1014,8 +1023,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
             falaGradual?.terminar('');
             // A resposta falhou: o rascunho que ela começou a escrever na ficha sai junto.
-            const r = useStore.getState().rascunhoSexta;
-            if (r && rascunhosDoTurno.has(r.id)) useStore.getState().setRascunhoSexta?.(null);
+            const loja = useStore.getState();
+            [...rascunhosDoTurno].forEach((id) => {
+                if (typeof loja.removerRascunhoSexta === 'function') loja.removerRascunhoSexta(id);
+                else if (loja.rascunhoSexta && loja.rascunhoSexta.id === id) loja.setRascunhoSexta?.(null);
+            });
             console.error('[Sexta-Feira]', err);
             setHistorico(prev => [...prev, { role: 'erro', texto: err?.message || 'Erro ao contactar a IA.' }]);
             return false;

@@ -22,7 +22,7 @@ const rasc = (over = {}) => ({
 beforeEach(() => {
     vi.useFakeTimers();
     window.matchMedia = undefined;
-    useStore.setState({ meuNome: 'Joao', isMestre: false, rascunhoSexta: null, personagens: {} });
+    useStore.setState({ meuNome: 'Joao', isMestre: false, rascunhoSexta: null, rascunhosSexta: [], personagens: {} });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); delete window.matchMedia; });
 

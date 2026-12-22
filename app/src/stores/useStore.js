@@ -8,6 +8,9 @@ import { migrarHabilidadesDeRaca } from '../core/racas.js';
 import { migrarHabilidadesDosPoderes, temHabilidadesAntigas } from '../core/migrarHabilidadesDoPoder.js';
 import { lerModoNavegacao, salvarModoNavegacao, lerLarguraGaveta, CHAVE_LARGURA_GAVETA, ABA_HUB } from '../core/modoNavegacao.js';
 
+// ✍️ Rascunhos da Sexta-Feira abertos ao mesmo tempo (um lote tem até 10 cartões).
+const MAX_RASCUNHOS_SEXTA = 12;
+
 // Campos que carregarDadosFicha trata um a um (com padrão ou migração). Todo o resto fora de `fichaPadrao` é copiado como veio.
 const CAMPOS_COM_CARGA_PROPRIA = new Set(['donoDaFicha', 'ascensaoBase', 'iniciativa', 'proficienciaBase', 'proficiencias', 'proficienciaPorEnergia', 'divisores',
     'statusPoolAlocado', 'combate', 'ataqueConfig', 'avatar', 'bio', 'afinidades', 'condicoes', 'duracaoEstados', 'estetica', 'labels', 'pv', 'pm',
@@ -356,8 +359,22 @@ const useStore = create(
         setDestaqueSexta: (destaque) => set((state) => { state.destaqueSexta = destaque || null; }),
         // ✍️ Rascunho que a Sexta-Feira está escrevendo NA MINHA ficha ({ id, tipo, campo, objeto, versao, em }), antes de
         // montar: aparece no Grimório/Arsenal sendo digitado (core/rascunhoSexta.js). Nada disso é gravado na ficha.
+        // `rascunhosSexta`: TODOS os rascunhos abertos (um lote cria vários), na ordem; `rascunhoSexta` é o mais recente
+        // (o que guia a navegação). setRascunhoSexta(r) põe/atualiza um (pelo id); null limpa todos.
         rascunhoSexta: null,
-        setRascunhoSexta: (rascunho) => set((state) => { state.rascunhoSexta = rascunho || null; }),
+        rascunhosSexta: [],
+        setRascunhoSexta: (rascunho) => set((state) => {
+            if (!rascunho) { state.rascunhoSexta = null; state.rascunhosSexta = []; return; }
+            const lista = (state.rascunhosSexta || []).filter(r => r && r.id !== rascunho.id);
+            lista.push(rascunho);
+            state.rascunhosSexta = lista.slice(-MAX_RASCUNHOS_SEXTA);
+            state.rascunhoSexta = rascunho;
+        }),
+        removerRascunhoSexta: (id) => set((state) => {
+            state.rascunhosSexta = (state.rascunhosSexta || []).filter(r => r && r.id !== id);
+            // O "mais recente" não passa para o anterior: isso faria a tela pular de volta até ele (ele continua na lista).
+            if (state.rascunhoSexta && state.rascunhoSexta.id === id) state.rascunhoSexta = null;
+        }),
         // ✅ Botão do rascunho no Grimório/Arsenal ({ id, acao: 'aprovar' | 'descartar', em, rodando? }): o cartão da conversa
         // (AIFormContext, montado na gaveta ou na aba Oráculo) executa e limpa. Só um pedido por vez.
         acaoRascunhoSexta: null,
@@ -642,7 +659,7 @@ const useStore = create(
             console.log("✅ Importação de Status concluída com sucesso!");
         }),
 
-        resetFicha: () => set((state) => { state.minhaFicha = deepClone(fichaPadrao); state.fichaDono = ''; state.rascunhoSexta = null; state.destaqueSexta = null; }),
+        resetFicha: () => set((state) => { state.minhaFicha = deepClone(fichaPadrao); state.fichaDono = ''; state.rascunhoSexta = null; state.rascunhosSexta = []; state.destaqueSexta = null; }),
     }))
 );
 export default useStore;

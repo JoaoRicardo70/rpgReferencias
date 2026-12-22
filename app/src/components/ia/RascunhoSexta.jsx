@@ -18,11 +18,27 @@ const semAnimacao = () => typeof window !== 'undefined' && typeof window.matchMe
 // criação vai ficar (Poderes, Elementos ou Arsenal). Nada aqui é gravado direto: os botões ✅ Aprovar / 🗑️ Descartar
 // pedem ao cartão da conversa (store.acaoRascunhoSexta → AIFormContext), que monta, envia ao Mestre ou descarta.
 // `campo`: 'poderes' | 'ataquesElementais' | 'inventario' | 'combos' | 'followUps' — só aparece na lista do campo do rascunho.
+// 📦 Um lote (várias criações de uma vez) deixa vários rascunhos abertos: cada um aparece no topo da lista dele.
 export default function RascunhoSexta({ campo }) {
-    const rascunho = useStore(s => s.rascunhoSexta);
+    const lista = useStore(s => s.rascunhosSexta);
+    const ultimo = useStore(s => s.rascunhoSexta);
+    const rascunhos = useMemo(() => {
+        const todos = Array.isArray(lista) && lista.length ? lista : (ultimo ? [ultimo] : []);
+        return todos.filter(r => r && r.campo === campo);
+    }, [lista, ultimo, campo]);
+    if (!rascunhos.length) return null;
+    return (
+        <>
+            {/* Só o mais recente puxa a tela até ele. */}
+            {rascunhos.map(r => <UmRascunho key={r.id} rascunho={r} campo={campo} rolar={!!ultimo && r.id === ultimo.id} />)}
+        </>
+    );
+}
+
+function UmRascunho({ rascunho, campo, rolar }) {
     const meuNome = useStore(s => s.meuNome);
     const isMestre = useStore(s => s.isMestre);
-    const setRascunho = useStore(s => s.setRascunhoSexta);
+    const removerRascunho = useStore(s => s.removerRascunhoSexta);
     const acao = useStore(s => s.acaoRascunhoSexta);
     const setAcao = useStore(s => s.setAcaoRascunhoSexta);
     const { souEuMesmo } = useFichaAtiva();
@@ -54,7 +70,8 @@ export default function RascunhoSexta({ campo }) {
     const aprovar = useCallback(() => pedir('aprovar'), [pedir]);
     // Ninguém pegou o pedido a tempo (conversa fechada): esquece e libera os botões. Pedido aguardando a resposta da
     // Sexta-Feira terminar (marcado pela conversa) espera sem prazo.
-    const acaoParada = !!(acao && idRascunho && acao.id === idRascunho && !acao.rodando && !acao.aguardando);
+    // Qualquer rascunho na tela pode esquecer o pedido parado (o dono pode ter saído da tela).
+    const acaoParada = !!(acao && idRascunho && !acao.rodando && !acao.aguardando);
     const emAcao = acaoParada ? acao.em : 0;
     useEffect(() => {
         if (!acaoParada) return undefined;
@@ -71,14 +88,15 @@ export default function RascunhoSexta({ campo }) {
     // Quem pode montar direto (Mestre; o Natsu na própria ficha) ou só mandar para o Mestre aprovar.
     const direto = podeAplicarDireto({ tipo: rascunho.tipo, alvo: meuNome }, { meuNome, isMestre, nickLogin: nickDaConta() });
     const podeEnviar = !direto && TIPOS_PEDIDO_JOGADOR.includes(rascunho.tipo);
-    const ocupado = !!(acao && acao.id === rascunho.id);
+    // Um pedido por vez (store.acaoRascunhoSexta): enquanto um rascunho espera, os botões dos outros também esperam.
+    const ocupado = !!acao;
     const rotuloAprovar = direto ? (rascunho.edicao ? '✏️ Aplicar edição' : '✅ Aprovar e montar') : '📨 Enviar ao Mestre';
     return (
-        <div className={`sexta-rascunho${completo ? ' pronto' : ''}`} ref={rolarAteODestaque}>
+        <div className={`sexta-rascunho${completo ? ' pronto' : ''}`} ref={rolar ? rolarAteODestaque : undefined}>
             <div className="sexta-rascunho-topo">
                 <span className="sexta-rascunho-titulo" role="status">{rascunho.edicao ? (completo ? '✏️ Edição proposta pela Sexta-Feira' : '✏️ A Sexta-Feira está editando…') : (completo ? '📝 Rascunho da Sexta-Feira' : '✍️ A Sexta-Feira está escrevendo…')}</span>
                 {rascunho.versao > 1 && <span className="sexta-criacao-versao" title="Versão ajustada na conversa">v{rascunho.versao}</span>}
-                <button type="button" className="sexta-rascunho-fechar" onClick={() => setRascunho(null)} title="Esconder o rascunho (o cartão da conversa continua)" aria-label="Esconder o rascunho">✕</button>
+                <button type="button" className="sexta-rascunho-fechar" onClick={() => (typeof removerRascunho === 'function' ? removerRascunho(rascunho.id) : useStore.getState().setRascunhoSexta?.(null))} title="Esconder o rascunho (o cartão da conversa continua)" aria-label="Esconder o rascunho">✕</button>
             </div>
             {/* Enquanto digita, o texto muda a cada quadro: o leitor de tela só lê a lista pronta. */}
             <ul className="sexta-rascunho-linhas" aria-hidden={!completo}>
@@ -98,7 +116,7 @@ export default function RascunhoSexta({ campo }) {
                     <div className="sexta-rascunho-acoes">
                         {(direto || podeEnviar) && (
                             <button type="button" className={`sexta-chip-btn ${direto ? 'verde' : 'azul'}`} disabled={ocupado} onClick={aprovar}>
-                                {ocupado && acao.acao === 'aprovar' ? '⏳ Aguarde…' : rotuloAprovar}
+                                {ocupado && acao.id === rascunho.id && acao.acao === 'aprovar' ? '⏳ Aguarde…' : rotuloAprovar}
                             </button>
                         )}
                         <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={descartar} title="Descarta esta criação (o cartão da conversa fica marcado como descartado)">🗑️ Descartar</button>
