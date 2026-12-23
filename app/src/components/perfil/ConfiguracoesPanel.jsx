@@ -38,7 +38,7 @@ function SecaoAudio({ config }) {
         pararTeste.current?.();
         const neural = podeVozNeural();
         // Assina depois de falar(): o pararVoz() de dentro dele avisaria o fim do teste anterior.
-        const ok = falar('Chefe, sensores calibrados. Este é o volume e o ritmo da minha voz.');
+        const ok = falar('Chefe, sensores calibrados. Este é o volume e o ritmo da minha voz.', { persona: 'sexta' });
         if (!ok) { setAvisoVoz('Este navegador não tem voz disponível.'); return; }
         const parar = assinarFimDaFala((motivo) => {
             if (motivo === 'inicio') return;

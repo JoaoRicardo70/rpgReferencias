@@ -1,3 +1,4 @@
+import { personaAtiva, dadosDaPersona } from '../../core/personasIA';
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { ref, set, get } from 'firebase/database';
 import { db, auth } from '../../services/firebase-config';
@@ -103,6 +104,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
     const sextaFeiraConfig = useStore(s => s.sextaFeiraConfig);
     // A config da MESA (a chave do Mestre), para a tela de configuração; `sextaFeiraConfig` é a que vale para mim.
     const sextaFeiraConfigMesa = useStore(s => s.sextaFeiraConfigMesa);
+    // 🎭 Persona que responde (core/personasIA.js): a BB só para o Mestre; o resto fala com a Sexta-Feira.
+    const persona = useStore(s => personaAtiva({ isMestre: s.isMestre, escolhida: s.personaIAEscolhida }));
     const registrosCompartilhados = useStore(s => s.registrosCompartilhados);
     const sextaFeiraMemoria = useStore(s => s.sextaFeiraMemoria);
     const sextaFeiraPendentes = useStore(s => s.sextaFeiraPendentes);
@@ -1026,7 +1029,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 carregarFichaReferencia: (nome) => referenciaComCache(nome),
                 // Gravar na memória permanente (vai no prompt de todos) pede o OK do Mestre: o modelo pode ter sido induzido por texto de jogador.
                 memorizar: async ({ texto, soMestre }) => {
-                    const ok = await dialogos.confirmar({ titulo: '📌 Memorizar este fato?', mensagem: `A Sexta-Feira quer gravar na memória da mesa${soMestre ? ' (só Mestre)' : ''}:
+                    const ok = await dialogos.confirmar({ titulo: '📌 Memorizar este fato?', mensagem: `A ${dadosDaPersona(persona).nome} quer gravar na memória da mesa${soMestre ? ' (só Mestre)' : ''}:
 
 ${texto}`, textoConfirmar: 'Memorizar' });
                     if (!ok) return false;
@@ -1056,11 +1059,12 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 vezDe: foto ? foto.vezDe : null,
                 feed: preferencias.mesa ? loja.feedCombate : [],
                 isMestre,
+                persona,
             });
             const contextoFicha = `${preferencias.mesa
                 ? montarContextoInicial(estadoMesa)
                 : `Quem fala: ${meuNome || 'Desconhecido'}\nPapel: ${isMestre ? 'Mestre' : 'Jogador'}\n(Quem fala desligou o acesso aos dados da mesa nesta conversa.)`}\n${clima.texto}`;
-            const systemInstruction = montarInstrucaoSistema({ contextoFicha, lore, memoria, semFerramentas: !preferencias.mesa });
+            const systemInstruction = montarInstrucaoSistema({ contextoFicha, lore, memoria, semFerramentas: !preferencias.mesa, persona });
             // 👁️ Ferramenta olhar_a_tela: ela mesma pede a foto quando a pergunta depende do que aparece.
             const olharTela = async () => {
                 if (!podeVerTela) return { erro: 'Aqui a tela de quem fala é o próprio chat (aba da Sexta-Feira). Peça para te chamarem pela gaveta (botão da Sexta-Feira) em outra aba.' };
@@ -1184,7 +1188,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ...(substituidas.size ? prev.map(m => (!Array.isArray(m.propostas) || !m.propostas.some(x => substituidas.has(x.id)) ? m : {
                     ...m, propostas: m.propostas.map(x => (substituidas.has(x.id) && x.estado === 'nova' ? { ...x, estado: 'substituida' } : x)),
                 })) : prev),
-                { role: 'ai', texto: resposta, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) },
+                { role: 'ai', texto: resposta, persona, ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}) },
             ]);
             // ⚡ Protocolo total: o que quem fala pode aplicar entra sozinho (o efeito abaixo aplica quando o histórico atualizar).
             propostasParaAutoAplicar(propostasDoTurno, { meuNome, isMestre, nickLogin: nickDaConta(), protocoloTotal: preferencias.protocoloTotal })
@@ -1209,7 +1213,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona]);
 
     const avisarSemChave = useCallback(() => {
         setHistorico(prev => [...prev, { role: 'erro', texto: isMestre
@@ -1273,11 +1277,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             const resposta = await chamarGemini({
                 chave: sextaFeiraConfig.chaveGemini,
                 modelo: sextaFeiraConfig.modelo || MODELO_GEMINI_PADRAO,
-                systemInstruction: montarInstrucaoSistema({ contextoFicha: `Quem pede: ${meuNome} (Mestre)`, lore: '', memoria: montarTextoMemoria(sextaFeiraMemoria, true) }),
+                systemInstruction: montarInstrucaoSistema({ contextoFicha: `Quem pede: ${meuNome} (Mestre)`, lore: '', memoria: montarTextoMemoria(sextaFeiraMemoria, true), persona }),
                 contents: [{ role: 'user', parts: [{ text: montarPedidoResumo({ linhasSessao: sessao.texto, destinos, desdeTexto }) }] }],
             });
             const { texto, destino } = extrairDestinoSugerido(resposta, destinos);
-            setHistorico(prev => [...prev, { role: 'ai', tipo: 'resumo', texto, ...(destino ? { destinoSugerido: destino } : {}) }]);
+            setHistorico(prev => [...prev, { role: 'ai', tipo: 'resumo', texto, persona, ...(destino ? { destinoSugerido: destino } : {}) }]);
             Promise.resolve(gravarUltimoResumoEm(mesaId, Date.now())).catch(() => {});
         } catch (err) {
             console.error('[Sexta-Feira] resumo de sessão', err);
@@ -1286,7 +1290,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria]);
+    }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria, persona]);
 
     // ↻ TENTAR DE NOVO: refaz o último pedido (depois de um erro), sem repetir a mensagem na conversa.
     const tentarDeNovo = useCallback(async () => {

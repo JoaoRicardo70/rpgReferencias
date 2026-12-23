@@ -169,7 +169,7 @@ export async function executarAcaoMapa(nome, args, estado = {}, acoes = {}) {
                 const rotulo = (lista, id) => (lista.find(x => x.id === id) || {}).rotulo || id;
                 const ok = await acoes.confirmar({
                     titulo: '🌦️ Mudar o clima da cena?',
-                    mensagem: `A Sexta-Feira quer deixar "${mapa.cenaNome || mapa.cenaId}" assim: ${rotulo(HORAS, nova.hora)} · ${rotulo(CLIMAS, nova.clima)}.`,
+                    mensagem: `A IA da mesa quer deixar "${mapa.cenaNome || mapa.cenaId}" assim: ${rotulo(HORAS, nova.hora)} · ${rotulo(CLIMAS, nova.clima)}.`,
                     textoConfirmar: 'Mudar',
                 });
                 if (!ok) return { erro: 'O Mestre não confirmou: nada mudou.' };

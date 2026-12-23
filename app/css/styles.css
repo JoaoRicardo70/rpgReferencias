@@ -1718,6 +1718,9 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-chave-ajuda summary { cursor: pointer; color: #00ffcc; font-size: 0.9em; }
 .sexta-chave-ajuda[open] summary { margin-bottom: 6px; }
 .sexta-chave-regiao { max-width: 140px; }
+.sexta-persona-escolha { display: flex; gap: 6px; flex-wrap: wrap; }
+.sexta-avatar-persona-bb .sexta-avatar-nome { color: #ff66cc; }
+.sexta-avatar-persona-bb .sexta-avatar-orbe { border-color: #ff66cc; box-shadow: 0 0 14px rgba(255, 102, 204, 0.55); }
 .sexta-memoria-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sexta-memoria-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid #333; border-radius: 6px; padding: 6px 10px; color: #ccc; font-size: 0.85em; }
 

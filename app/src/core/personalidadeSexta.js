@@ -53,9 +53,16 @@ export function sorteRecente(feed, meuNome, limite = EVENTOS_DA_SORTE) {
 
 // Linhas do "clima da conversa" para o contexto do Gemini. `vidaPct`/`emCombate`/`vezDe` vêm do que quem fala já pode
 // ver (a própria ficha e a ordem de turno da cena); `feed` só conta os ataques de quem fala.
-export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, vezDe = null, feed = [], agora = new Date(), isMestre = false } = {}) {
+// `persona` (core/personasIA.js): a BB tem os próprios tons (ela só fala com o Mestre; o Natsu não é o criador dela).
+const TONS_BB = {
+    criador: 'kouhai travessa do Senpai (é o Natsu, criador da Sexta-Feira: provoque com carinho e alguma rivalidade; confiança total)',
+    mestre: 'kouhai travessa do Senpai (confiança total: entrega tudo, com provocação e charme)',
+    jogador: 'kouhai travessa do Senpai (confiança total: entrega tudo, com provocação e charme)',
+    perigo: 'modo perigo: estrategista afiada e precisa (Vida baixa), travessura no mínimo',
+};
+export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, vezDe = null, feed = [], agora = new Date(), isMestre = false, persona = 'sexta' } = {}) {
     const tom = tomDaSexta({ meuNome, vidaPct, isMestre });
-    const rotuloTom = {
+    const rotuloTom = persona === 'bb' ? TONS_BB[tom] : {
         criador: 'Protocolo Chara (é o seu criador: cúmplice, pode zoar com carinho; confiança total)',
         mestre: 'parceira do Mestre (confiança total: direta, completa, ironia leve)',
         jogador: 'deboche (é um jogador comum: provoque mais e responda só o que foi perguntado, sem entregar análise extra)',

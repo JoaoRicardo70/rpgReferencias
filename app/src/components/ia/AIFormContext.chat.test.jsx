@@ -514,7 +514,7 @@ describe('resumirSessao', () => {
         expect(arg.contents[0].parts[0].text).toContain('(combate)');
         expect(arg.contents[0].parts[0].text).toContain('1_11');
         const ultimo = result.current.historico.at(-1);
-        expect(ultimo).toEqual({ role: 'ai', tipo: 'resumo', texto: 'Cronica da sessao', destinoSugerido: '1_11' });
+        expect(ultimo).toEqual({ role: 'ai', tipo: 'resumo', texto: 'Cronica da sessao', destinoSugerido: '1_11', persona: expect.any(String) });
         expect(dados.gravarUltimoResumoEm).toHaveBeenCalledWith('M1', expect.any(Number));
         expect(result.current.carregando).toBe(false);
     });

@@ -311,7 +311,7 @@ describe('preferencias', () => {
             chamarGemini.mockResolvedValue('resp');
             const { result } = montar();
             await digitarEEnviar(result, 'oi');
-            expect(result.current.historico.at(-1)).toEqual({ role: 'ai', texto: 'resp' });
+            expect(result.current.historico.at(-1)).toEqual({ role: 'ai', texto: 'resp', persona: 'sexta' });
         });
         it('resposta so com emoji/markdown nao fala nada', async () => {
             const { speak } = instalarVoz();

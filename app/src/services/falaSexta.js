@@ -14,6 +14,7 @@
 // a do navegador, e a voz que falhou descansa um tempo. A ordem das frases nunca embaralha: tudo passa pela fila.
 // ==========================================
 import useStore from '../stores/useStore';
+import { personaAtiva, vozesDaPersona } from '../core/personasIA';
 import { configurarFalaSexta } from '../core/vozSexta';
 import { fracaoVolumeSexta, fracaoVelocidadeSexta, lerConfig } from '../core/configuracoes';
 import {
@@ -45,6 +46,15 @@ let primeiraDaFala = true;
 
 const classeAudio = () => (typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext || null) : null);
 const configDaMesa = () => { try { return useStore.getState().sextaFeiraConfig || {}; } catch (e) { return {}; } };
+// 🎭 A voz da persona da fala (core/personasIA.js): a BB tem voz própria; a Sexta-Feira usa a das Configurações.
+// Cada fala fixa a persona quando começa (falar / comecarFalaGradual): trocar no meio não muda a voz do resto.
+let personaDaFala = null;
+function personaDoMomento() {
+    try { const st = useStore.getState(); return personaAtiva({ isMestre: st.isMestre, escolhida: st.personaIAEscolhida }); } catch (e) { return 'sexta'; }
+}
+function vozesAgora(c) {
+    return vozesDaPersona(personaDaFala || personaDoMomento(), { vozAzure: c.vozAzureNome, vozNeural: c.vozNeuralNome });
+}
 const chaveGemini = () => String(configDaMesa().chaveGemini || '').trim();
 const credenciaisAzure = () => {
     const c = configDaMesa();
@@ -165,7 +175,8 @@ async function pedirAudioDe(tipo, texto, sinal, minha, vozForcada = '') {
         if (prazo) timer = setTimeout(() => prazo.abort(), PRAZO_AUDIO_MS);
         if (tipo === 'azure') {
             const { chave, regiao } = credenciaisAzure();
-            vozAzure = vozForcada || (c.vozAzureNome === vozAzureRecusada ? VOZ_AZURE_PADRAO : c.vozAzureNome);
+            const vozDaVez = vozesAgora(c).azure;
+            vozAzure = vozForcada || (vozDaVez === vozAzureRecusada ? VOZ_AZURE_PADRAO : vozDaVez);
             pedido = fetch(urlVozAzure(regiao), {
                 method: 'POST', headers: cabecalhosAzure(chave),
                 body: montarSsmlAzure({ texto, voz: vozAzure, velocidade: fracaoVelocidadeSexta(c) }),
@@ -175,7 +186,7 @@ async function pedirAudioDe(tipo, texto, sinal, minha, vozForcada = '') {
             pedido = fetch(URL_VOZ_NEURAL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveGemini() },
-                body: JSON.stringify(montarPedidoVoz({ texto, voz: c.vozNeuralNome, estilo: estiloDaVoz(fracaoVelocidadeSexta(c)) })),
+                body: JSON.stringify(montarPedidoVoz({ texto, voz: vozesAgora(c).neural, estilo: estiloDaVoz(fracaoVelocidadeSexta(c)) })),
                 signal: prazo?.signal,
             });
         }
@@ -379,8 +390,10 @@ export async function testarVozAzure({ chave, regiao, voz = VOZ_AZURE_PADRAO } =
 }
 
 // Fala um texto (markdown) do começo, calando o que estava sendo falado.
-export function falar(texto) {
+// `opcoes.persona`: de quem é a fala (ex.: reouvir uma resposta antiga da Sexta-Feira com a BB escolhida). Sem ela, a do momento.
+export function falar(texto, opcoes = {}) {
     pararVoz();
+    personaDaFala = (opcoes && opcoes.persona) || personaDoMomento();
     const frases = dividirEmFrases(markdownParaTextoFalado(texto));
     if (!temVoz() || !frases.length) { avisar('fim'); return false; }
     enfileirar(frases);
@@ -388,8 +401,9 @@ export function falar(texto) {
 }
 
 // Fala enquanto a resposta chega. `acrescentar(parcial)` a cada pedaço do streaming; `terminar(final)` no fim.
-export function comecarFalaGradual() {
+export function comecarFalaGradual(opcoes = {}) {
     pararVoz();
+    personaDaFala = (opcoes && opcoes.persona) || personaDoMomento();
     const minha = geracao;
     let consumido = 0;
     let falado = '';

@@ -1,3 +1,4 @@
+import { lerPersonaEscolhida, gravarPersonaEscolhida } from '../core/personasIA';
 import { combinarConfigSexta } from '../core/chavesSexta';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
@@ -445,6 +446,9 @@ const useStore = create(
         sextaFeiraConfig: null,
         sextaFeiraConfigMesa: null,
         sextaFeiraConfigPessoal: null,
+        // 🎭 Com qual IA o Mestre quer falar (core/personasIA.js); jogadores sempre falam com a Sexta-Feira.
+        personaIAEscolhida: lerPersonaEscolhida(),
+        setPersonaIAEscolhida: (id) => set((state) => { state.personaIAEscolhida = gravarPersonaEscolhida(id); }),
         registrosCompartilhados: false,
         // Fatos que o Mestre mandou a Sexta-Feira lembrar ({ [id]: { texto, soMestre, autor, em } }).
         sextaFeiraMemoria: {},

@@ -1,4 +1,5 @@
 // 💬 Sexta-Feira: o chat (mensagens, cartões de criação/edição, campo, microfone e contexto). Saiu de AISubComponents.jsx (que reexporta).
+import { personaAtiva, dadosDaPersona, PERSONAS, IDS_PERSONAS } from '../../core/personasIA';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { useAIForm, PERIODOS_RESUMO } from './AIFormContext';
@@ -63,7 +64,8 @@ function AcoesMensagemIA({ msg }) {
                     </select>
                     <button
                         onClick={() => {
-                            const titulo = msg.tipo === 'resumo' ? 'Resumo de Sessão da Sexta-Feira' : 'Análise da Sexta-Feira';
+                            const quem = dadosDaPersona(msg.persona).nome; // 🎭 quem escreveu (mensagens antigas: Sexta-Feira)
+                            const titulo = msg.tipo === 'resumo' ? `Resumo de Sessão da ${quem}` : `Análise da ${quem}`;
                             Promise.resolve(salvarNoRegistro(msg.texto, titulo, destino, foco)).then((ok) => {
                                 if (ok) ctx.dialogos.avisar('✅ Texto enviado para o Arco selecionado!');
                             }).catch(() => ctx.dialogos.avisar('Não foi possível enviar para os Registros.', 'erro'));
@@ -104,9 +106,9 @@ function ResumirSessaoMestre() {
 }
 
 // 🔊 Lê uma resposta em voz alta (Web Speech API do navegador). Some se o navegador não tiver voz.
-function BotaoOuvir({ texto }) {
+function BotaoOuvir({ texto, persona }) {
     if (!temVoz()) return null;
-    const ouvir = () => { falar(texto); };
+    const ouvir = () => { falar(texto, { persona: persona || 'sexta' }); };
     return <button type="button" className="sexta-chip-btn" onClick={ouvir} title="Ouvir esta resposta" aria-label="Ouvir esta resposta">🔊</button>;
 }
 
@@ -336,7 +338,9 @@ function AprovarTodos({ propostas, msgIdx }) {
 function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
     const ctx = useAIForm();
     const papel = msg.role === 'user' ? 'user' : msg.role === 'erro' ? 'erro' : 'ai';
-    const rotulo = papel === 'user' ? meuNome?.toUpperCase() : papel === 'erro' ? 'ERRO' : (msg.tipo === 'resumo' ? 'SEXTA-FEIRA · RESUMO DE SESSÃO' : 'SEXTA-FEIRA');
+    // 🎭 Quem respondeu (core/personasIA.js); mensagens antigas, sem persona, são da Sexta-Feira.
+    const nomeIA = dadosDaPersona(msg.persona).rotulo;
+    const rotulo = papel === 'user' ? meuNome?.toUpperCase() : papel === 'erro' ? 'ERRO' : (msg.tipo === 'resumo' ? `${nomeIA} · RESUMO DE SESSÃO` : nomeIA);
     return (
         <div className={`sexta-msg sexta-msg-${papel}`}>
             <div className="sexta-msg-balao">
@@ -352,7 +356,7 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
             ))}
             {papel === 'ai' && (
                 <div className="sexta-msg-rodape">
-                    <BotaoOuvir texto={msg.texto} />
+                    <BotaoOuvir texto={msg.texto} persona={msg.persona} />
                     <AcoesMensagemIA msg={msg} />
                 </div>
             )}
@@ -554,12 +558,15 @@ function PainelContextoSexta() {
     const resumoTurno = useStore(s => s.resumoTurnoMapa);
     const cenario = useStore(s => s.cenario);
     const meuNome = ctx?.meuNome;
+    const persona = useStore(s => personaAtiva({ isMestre: s.isMestre, escolhida: s.personaIAEscolhida }));
+    const setPersona = useStore(s => s.setPersonaIAEscolhida);
     const minhaVisao = useMemo(() => {
         if (!minhaFicha) return null;
         try { return resumoFichaDetalhado(meuNome, minhaFicha, { divisorPoderMesa, meuNome, cenario, isMestre: ctx?.isMestre === true }); } catch (e) { return null; }
     }, [minhaFicha, meuNome, divisorPoderMesa, cenario, ctx?.isMestre]);
     if (!ctx) return null;
     const { isMestre, carregando, iaConfigurada, preferencias, alternarPreferencia, arcoAtivoObj, capituloAtivoObj, sextaFeiraMemoria } = ctx;
+    const dadosPersona = dadosDaPersona(persona);
 
     const ordem = Array.isArray(resumoTurno?.ordem) ? resumoTurno.ordem : [];
     const emCombate = ordem.length > 0;
@@ -576,13 +583,22 @@ function PainelContextoSexta() {
 
     return (
         <aside className="sexta-painel">
-            <div className={`sexta-avatar sexta-avatar-${estado}`}>
-                <div className="sexta-avatar-orbe" aria-hidden="true">{ESTADOS_SEXTA[estado].icone}</div>
+            <div className={`sexta-avatar sexta-avatar-${estado} sexta-avatar-persona-${persona}`}>
+                <div className="sexta-avatar-orbe" aria-hidden="true">{estado === 'pronta' ? dadosPersona.icone : ESTADOS_SEXTA[estado].icone}</div>
                 <div>
-                    <div className="sexta-avatar-nome">SEXTA-FEIRA</div>
+                    <div className="sexta-avatar-nome">{dadosPersona.rotulo}</div>
                     <div className="sexta-avatar-estado">{ESTADOS_SEXTA[estado].rotulo}</div>
                 </div>
             </div>
+            {isMestre && (
+                <div className="sexta-persona-escolha" role="group" aria-label="Com qual IA falar">
+                    {IDS_PERSONAS.map(id => (
+                        <button key={id} type="button" className={`sexta-fonte${persona === id ? ' ligada' : ''}`} aria-pressed={persona === id} onClick={() => setPersona(id)} disabled={carregando}>
+                            {PERSONAS[id].icone} {PERSONAS[id].nome}
+                        </button>
+                    ))}
+                </div>
+            )}
 
             <PendentesMestre />
 
@@ -618,7 +634,9 @@ function PainelContextoSexta() {
 
 export function AIChat() {
     const ctx = useAIForm();
+    const persona = useStore(s => personaAtiva({ isMestre: s.isMestre, escolhida: s.personaIAEscolhida }));
     if (!ctx) return FALLBACK;
+    const nomePersona = dadosDaPersona(persona);
     const { chatRef, historico, meuNome, carregando, enviarMensagem, arquivoTexto, nomeArquivo, setArquivoTexto, setNomeArquivo, fileInputRef, handleArquivoSelecionado, limparChat, respostaParcial, propostasParciais, mensagem, verTela, setVerTela, podeVerTela, anexoCompleto, escolherPartesDoAnexo, progressoSexta, guardarReferencia } = ctx;
     // 📑 O anexo inteiro (antes do corte), quando ainda é o mesmo do chip.
     const anexoInteiro = anexoCompleto && anexoCompleto.nome === nomeArquivo ? anexoCompleto : null;
@@ -654,14 +672,14 @@ export function AIChat() {
                 </div>
 
                 <div ref={chatRef} className="def-box sexta-chat-mensagens" aria-live="polite">
-                    {historico.length === 0 && respostaParcial === null && <div className="sexta-chat-vazio">A Sexta-Feira está online e pronta para ajudar. Experimente um atalho abaixo ou mencione alguém com @.</div>}
+                    {historico.length === 0 && respostaParcial === null && <div className="sexta-chat-vazio">{persona === 'bb' ? 'A BB-chan assumiu o terminal, Senpai.' : 'A Sexta-Feira está online e pronta para ajudar.'} Experimente um atalho abaixo ou mencione alguém com @.</div>}
                     {historico.map((msg, i) => (
                         <MensagemChat key={i} msg={msg} meuNome={meuNome} ultima={i === historico.length - 1} msgIdx={i} />
                     ))}
                     {carregando && (
                         <div className="sexta-msg sexta-msg-ai">
                             <div className="sexta-msg-balao sexta-msg-escrevendo">
-                                <div className="sexta-msg-rotulo">SEXTA-FEIRA</div>
+                                <div className="sexta-msg-rotulo">{nomePersona.rotulo}</div>
                                 <BarraProgressoSexta progresso={progressoSexta} />
                                 {respostaParcial ? <MarkdownSexta texto={respostaParcial} /> : <div className="sexta-msg-texto sexta-pensando">Consultando os dados da mesa<span className="sexta-reticencias" /></div>}
                                 {(propostasParciais || []).length > 0 && (

@@ -74,5 +74,5 @@ export function avisoSemCartao(errosCriacao = []) {
     const erros = [...new Set((Array.isArray(errosCriacao) ? errosCriacao : []).filter(Boolean))].slice(0, 2);
     return erros.length
         ? `⚠️ O cartão não foi criado (${erros.join(' | ')}). Peça de novo ajustando o que falhou.`
-        : '⚠️ Nenhum cartão foi criado nesta resposta: a Sexta-Feira só descreveu a criação. Peça de novo, por exemplo "crie o cartão".';
+        : '⚠️ Nenhum cartão foi criado nesta resposta: a criação só foi descrita. Peça de novo, por exemplo "crie o cartão".';
 }
