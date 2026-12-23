@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ENERGIAS_GOLPE, ROTULO_ENERGIA_GOLPE, OPCOES_GOLPE_PADRAO, algumaAceitaComoPoder, getMargemMaximaComoPoder, habilidadeAceitaComoPoder } from '../../core/opcoesGolpe';
 import { getMargemCusto, limitarPercComoPoder } from '../../core/custoPoder';
+import CampoPercCusto from '../shared/CampoPercCusto';
 
 // ⚙️ Janelinha dos atalhos de ataque do Mapa (core/opcoesGolpe.js): Energia, débito e "conjurar como Poder" só para ESTE golpe.
 //   tipo 'salvo'   → ataque salvo (configuração): energia pode ser a salva ou outra; débito sim/não; como Poder se for cabível.
@@ -95,6 +96,12 @@ export function MapaOpcoesElemental({ tecnica, ficha, aoAjustar, aoFechar }) {
                 <label className="golpe-opcoes-campo">
                     <span>Custo do benefício ({margem.min}% a {margem.max}%)</span>
                     <input className="input-neon" type="number" min={margem.min} max={margem.max} step="any" value={percAtual} onChange={e => aoAjustar(tecnica.id, { percComoPoder: e.target.value })} />
+                </label>
+            )}
+            {margem.max > margem.min && !!ficha?.[tecnica.energiaCombustao || 'mana'] && !(aceitaComoPoder && tecnica.comoPoder) && (
+                <label className="golpe-opcoes-campo">
+                    <span>Energia gasta ({margem.min}% a {margem.max}%)</span>
+                    <CampoPercCusto hab={tecnica} valor={tecnica.percCusto} aoMudar={v => aoAjustar(tecnica.id, { percCusto: v ?? margem.min })} rotulo="Energia gasta (%)" />
                 </label>
             )}
             <div className="golpe-opcoes-botoes">

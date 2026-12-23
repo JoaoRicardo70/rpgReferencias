@@ -31,7 +31,7 @@ import { normalizarAoDesligar } from './aoDesligar.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EVENTOS_GATILHO, ACOES_GATILHO, PERIODOS_GATILHO, NIVEIS_ACERTO, OPS_CONTADOR_ACAO, OPS_CONTADOR_EVENTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, descreverGatilho } from './gatilhos.js';
 import { fatoresComApelidos } from './formulaDano.js';
-import { ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito, lerDadoDeDano, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from './danoDados.js';
+import { ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito, lerDadoDeDano, normalizarDadoPorCusto, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from './danoDados.js';
 import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO, ATRIBUTOS_COM_ESCOPO_DANO } from './efeitosCondicionais.js';
 import { efeitoPodeValerParaAliados } from './efeitosDeAliados.js';
 import { efeitoPodeValerParaInimigos } from './efeitosDeInimigos.js';
@@ -202,6 +202,18 @@ function escolher(valor, lista, padrao, rotulo, avisos) {
     if (achado !== undefined) return achado;
     avisos.push(`${rotulo} "${valor}" não existe no sistema; usei "${padrao || 'Padrão'}".`);
     return padrao;
+}
+
+// 🔋 Custo máximo e "+NdM a cada N% de energia acima do mínimo" (core/danoDados.js); inválido sai com aviso.
+function anexarCustoEscalavel(objeto, d, avisos, campoCusto) {
+    const campoMax = `${campoCusto}Max`;
+    const max = numero(d[campoMax], 0, 0, 100);
+    if (max > (Number(objeto[campoCusto]) || 0)) objeto[campoMax] = max;
+    if (d.dadoPorCusto === undefined || d.dadoPorCusto === null || d.dadoPorCusto === '') return;
+    const dado = normalizarDadoPorCusto(d.dadoPorCusto);
+    if (!dado) { avisos.push('Dado por energia inválido (use {"dado":"1d10","cada":1}); foi ignorado.'); return; }
+    objeto.dadoPorCusto = dado;
+    if (!objeto[campoMax]) avisos.push('O dado por energia só vale com um Custo máximo maior que o Custo.');
 }
 
 // 🎯 "+NdM por alvo atingido além do primeiro" (core/danoDados.js); inválido sai com aviso.
@@ -476,6 +488,7 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     if (objeto.dadosQtd === 0 && listaExtras.length > 0) { objeto.dadosQtd = listaExtras[0].qtd; objeto.dadosFaces = listaExtras[0].faces; listaExtras = listaExtras.slice(1); }
     if (listaExtras.length > 0) objeto.dadosExtra = listaExtras;
     anexarDadoPorAlvo(objeto, d, avisos);
+    anexarCustoEscalavel(objeto, d, avisos, 'custoPercentual');
     if (d.statusFatores !== undefined && d.statusFatores !== null) {
         const fat = normalizarStatusFatores(fatoresComApelidos(d.statusFatores));
         if (fat.descartados > 0) avisos.push(`${fat.descartados} fator(es) de atributo inválido(s) (atributo desconhecido, N <= 0 ou acima de ${LIMITES_DANO_DADOS.fatorMax}) foram descartados.`);
@@ -695,6 +708,7 @@ export function normalizarMagia(dados) {
         objeto.dadosExtraFaces = faces;
     }
     anexarDadoPorAlvo(objeto, d, avisos);
+    anexarCustoEscalavel(objeto, d, avisos, 'custoValor');
     // Técnica de dano sem dados, num elemento com teto: avisa o teto para ela preencher (o cartão mostra "0 de 50").
     const nivelDados = getNivelLimiteDados(objeto.elemento);
     if (!objeto.dadosExtraQtd && dadosLimitados.limite && (tipoMecanica === 'ataque' || tipoMecanica === 'saving')) {
@@ -1057,6 +1071,8 @@ export const DECLARACOES_CRIACAO = [
                 dadoPorAlvo: { type: 'STRING', description: 'Opcional: dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").' },
                 statusFatores: { type: 'OBJECT', description: 'N x o valor EXIBIDO do atributo, SÓ no dano ("3*dex+3*PM" = {"destreza":3,"inteligencia":3}). Chaves: forca, destreza, inteligencia, sabedoria, energiaEsp, carisma, stamina, constituicao. Termos que você não sabe mapear (ex.: "att"): NÃO invente, deixe em notasIA.' },
                 custoPercentual: { type: 'NUMBER', description: '% de energia gasta ao usar.' },
+                custoPercentualMax: { type: 'NUMBER', description: 'Opcional: custo máximo em %, quando a habilidade tem uma faixa ("10% ~ 30%" = 10 e 30).' },
+                dadoPorCusto: { type: 'OBJECT', description: 'Opcional: dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.', properties: { dado: { type: 'STRING' }, cada: { type: 'NUMBER' } }, required: ['dado'] },
                 alcance: { type: 'NUMBER' }, area: { type: 'NUMBER' },
                 tipoAcao: { type: 'STRING', enum: ['acao', 'bonus', 'reacao', 'movimento', 'livre'], description: 'Ação gasta ao usar (vazio = automático).' },
                 notasIA: { type: 'STRING', description: 'Regras que não cabem nos campos (condições, usos, gatilhos), em frases curtas.' },
@@ -1129,6 +1145,8 @@ export const DECLARACOES_CRIACAO = [
                 savingAttr: { type: 'STRING', enum: ATRIBUTOS_SAVING },
                 bonusTipo: { type: 'STRING', enum: BONUS_MAGIA }, bonusValor: { type: 'NUMBER' },
                 custoValor: { type: 'NUMBER', description: 'Custo em PORCENTAGEM (%) da energia escolhida em energiaCombustao, não em pontos. Comum: 5–30% (as mais fortes até ~50%; 100% = toda a energia). Se a ficha der o custo em pontos (ex.: "58.320 de Mana"), converta para % pela força da técnica; nunca mande o número em pontos.' },
+                custoValorMax: { type: 'NUMBER', description: 'Opcional: custo máximo em %, quando a técnica tem uma faixa.' },
+                dadoPorCusto: { type: 'OBJECT', description: 'Opcional: dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.', properties: { dado: { type: 'STRING' }, cada: { type: 'NUMBER' } }, required: ['dado'] },
                 energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
                 dadosExtraQtd: { type: 'INTEGER', description: 'Quantidade de dados de dano. qtd × faces fica até o teto do elemento.' },
                 dadosExtraFaces: { type: 'INTEGER', description: 'Faces do dado (ex.: 10 em 5d10).' },

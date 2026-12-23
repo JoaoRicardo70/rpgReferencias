@@ -7,6 +7,7 @@
 //    (ex.: 100d4 + 25d10 = dadosQtd 100 / dadosFaces 4 + dadosExtra [{ qtd: 25, faces: 10 }]).
 //  • `dadoPorAlvo` (campo da Habilidade/Técnica): { qtd, faces } somado por alvo ATINGIDO além do primeiro num ataque de Área
 //    (2d6 com 3 atingidos = +4d6 no dano do golpe, para todos).
+//  • `dadoPorCusto` (campo da Habilidade/Técnica): { qtd, faces, cada } somado a cada `cada`% de energia pagos acima do Custo mínimo.
 //  • `statusFatores` (campo da Habilidade/Técnica): { atributo: N } soma N x o valor EXIBIDO do atributo.
 //
 // ⚠️ GARANTIA DE ESCOPO: `statusFatores` vale SÓ no cálculo do DANO. Ele é lido em um único lugar (core/engine.js > calcularDano, via
@@ -99,10 +100,10 @@ export function fatoresDaFonte(fonte) {
     return normalizarStatusFatores(fonte && fonte.statusFatores).fatores;
 }
 
-// Dados extras de uma fonte, já validados. O que se grava tem no máximo `gruposExtra` tipos; no golpe ainda entram até 2 (o dado por alvo
-// atingido e o da reutilização), que não podem tomar o lugar dos da própria fonte.
+// Dados extras de uma fonte, já validados. O que se grava tem no máximo `gruposExtra` tipos; no golpe ainda entram até 3 (o dado por alvo
+// atingido, o da energia extra e o da reutilização), que não podem tomar o lugar dos da própria fonte.
 export function dadosExtraDaFonte(fonte) {
-    return normalizarDadosExtra(fonte && fonte.dadosExtra, LIMITES_DANO_DADOS.gruposExtra + 2).lista;
+    return normalizarDadosExtra(fonte && fonte.dadosExtra, LIMITES_DANO_DADOS.gruposExtra + 3).lista;
 }
 
 // 🎯 Dados que a fonte soma pelo número de alvos atingidos: null (sem o campo, ou até 1 atingido) ou { qtd, faces } já multiplicado.
@@ -112,8 +113,28 @@ export function dadosPorAlvosAtingidos(fonte, atingidos) {
     return d && alem > 0 ? { qtd: Math.min(LIMITES_DANO_DADOS.qtdMax, d.qtd * alem), faces: d.faces } : null;
 }
 
+// 🔋 { qtd, faces, cada } válido ou null. Aceita também { dado: "1d10", cada } (IA e editor); `cada` = passo em % (padrão 1).
+export function normalizarDadoPorCusto(v) {
+    if (!v || typeof v !== 'object') return null;
+    const d = lerDadoDeDano(v.dado !== undefined ? v.dado : v);
+    if (!d) return null;
+    const vazio = v.cada === undefined || v.cada === null || v.cada === '';
+    const cada = vazio ? 1 : parseFloat(String(v.cada).replace(',', '.'));
+    return Number.isFinite(cada) && cada >= 0.1 && cada <= 100 ? { ...d, cada: arred(cada) } : null;
+}
+
+// Dados que a fonte soma por `percExtra`% pagos acima do mínimo: null ou { qtd, faces }. `maximo` = dano máximo que esses dados podem ter
+// (o que sobra do limite de dados do elemento); passou dele, os dados excedentes não rolam.
+export function dadosPorCustoExtra(fonte, percExtra, maximo = Infinity) {
+    const d = normalizarDadoPorCusto(fonte && fonte.dadoPorCusto);
+    if (!d) return null;
+    const passos = Math.floor((Number(percExtra) || 0) / d.cada + 1e-9);
+    const qtd = Math.min(LIMITES_DANO_DADOS.qtdMax, d.qtd * Math.max(0, passos), Math.floor(Math.max(0, maximo) / d.faces));
+    return qtd > 0 ? { qtd, faces: d.faces } : null;
+}
+
 // Texto curto "100d4 + 25d10 + 3xDestreza" para resumos.
-export function resumirFormulaDeDano({ dadosQtd, dadosFaces, dadosExtra, statusFatores, dadoPorAlvo } = {}) {
+export function resumirFormulaDeDano({ dadosQtd, dadosFaces, dadosExtra, statusFatores, dadoPorAlvo, dadoPorCusto } = {}) {
     const partes = [];
     if (Number(dadosQtd) > 0) partes.push(`${Number(dadosQtd)}d${Number(dadosFaces) || 20}`);
     normalizarDadosExtra(dadosExtra).lista.forEach(d => partes.push(formatarDadoDeDano(d)));
@@ -121,6 +142,8 @@ export function resumirFormulaDeDano({ dadosQtd, dadosFaces, dadosExtra, statusF
     Object.keys(fatores).forEach(a => partes.push(`${fatores[a]}x${a}`));
     const porAlvo = lerDadoDeDano(dadoPorAlvo);
     if (porAlvo) partes.push(`${formatarDadoDeDano(porAlvo)} por alvo extra`);
+    const porCusto = normalizarDadoPorCusto(dadoPorCusto);
+    if (porCusto) partes.push(`${formatarDadoDeDano(porCusto)} a cada ${porCusto.cada}% extra`);
     return partes.join(' + ');
 }
 

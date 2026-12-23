@@ -27,7 +27,8 @@ export function montarAtaqueSalvo({ nome, armaStatusUsados, armaEnergiaCombustao
             statusUsados: copiarLista(c.statusUsados, ['forca']),
             energiaCombustao: c.energiaCombustao || 'mana',
             comoPoder: !!c.comoPoder,
-            percComoPoder: c.percComoPoder
+            percComoPoder: c.percComoPoder,
+            ...(c.percCusto !== undefined && { percCusto: c.percCusto })
         };
     });
     return {

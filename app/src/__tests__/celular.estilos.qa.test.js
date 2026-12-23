@@ -7,7 +7,7 @@ const ler = (rel) => fs.readFileSync(path.join(raiz, rel), 'utf8');
 const css = ler('css/styles.css');
 
 function ultimoBlocoMedia(texto) {
-    const marca = '@media (max-width: 600px)';
+    const marca = '@media (max-width: 600px) {';
     const ini = texto.lastIndexOf(marca);
     if (ini < 0) return '';
     const abre = texto.indexOf('{', ini);
@@ -25,7 +25,7 @@ const bloco = ultimoBlocoMedia(css);
 const padrao = /minmax\(\s*(?!min\()(\d+)px\s*,\s*1fr\s*\)/g;
 const achados = (texto) => [...texto.matchAll(padrao)].filter((m) => Number(m[1]) >= 280).map((m) => m[0]);
 
-describe('celular: CSS (ultimo bloco @media max-width 600px)', () => {
+describe('celular: CSS (ultimo bloco so de @media max-width 600px)', () => {
     it('o bloco existe e nao esta vazio', () => {
         expect(bloco.length).toBeGreaterThan(100);
     });

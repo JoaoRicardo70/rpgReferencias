@@ -4,6 +4,7 @@ import RascunhoSexta from '../ia/RascunhoSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
+import DadoPorCustoEditor from '../shared/DadoPorCustoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import HabilidadesDoPoder from './HabilidadesDoPoder';
 import { UsoDiretoUsar, UsoDiretoEditor } from './UsoDireto';
@@ -1213,6 +1214,7 @@ export function PoderesLista() {
                                 <TiposDanoEditor colecao="poderes" itemId={p.id} />
                                 <MarcasEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorAlvoEditor colecao="poderes" itemId={p.id} />
+                                <DadoPorCustoEditor colecao="poderes" itemId={p.id} />
                                 <GenjutsuEditor colecao="poderes" itemId={p.id} />
                                 <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />
                                 <SuporteEditor colecao="poderes" itemId={p.id} />

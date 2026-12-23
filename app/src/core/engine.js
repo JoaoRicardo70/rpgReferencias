@@ -330,6 +330,14 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
         }
     }
 
+    // 🔋 Energia paga acima do Custo mínimo (margem escolhida no golpe, core/configGolpe.js > custoDoGolpe): sempre sai da energia, mesmo no Inato.
+    configHabilidades.forEach((hab) => {
+        if (!(hab.custoExtra > 0)) return;
+        const { dreno } = calcularDreno(hab.energiaCombustao, hab.custoExtra);
+        registrarCustoPoder(hab.energiaCombustao, hab.custoExtra, true);
+        if (dreno > 0) drenosPorEnergia[hab.energiaCombustao] = (drenosPorEnergia[hab.energiaCombustao] || 0) + dreno;
+    });
+
     for (let key in drenosPorEnergia) {
         let eng = minhaFicha[key];
         let totalDreno = drenosPorEnergia[key];

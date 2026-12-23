@@ -6,6 +6,8 @@ import DisputaPoderResumo from './DisputaPoderResumo';
 import { useNomeNaTela } from '../shared/useCegueira';
 import { formulaDesatualizada } from '../../core/ataquesSalvos';
 import { getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder } from '../../core/custoPoder';
+import { custoDoGolpe } from '../../core/configGolpe';
+import CampoPercCusto from '../shared/CampoPercCusto';
 
 const PROVIDER_FALLBACK = (
     <div style={{ color: '#888', padding: 10 }}>Ataque provider nao encontrado</div>
@@ -226,6 +228,22 @@ function ComoPoderControle({ hab, cfg, ficha, updateSkillConfig }) {
     );
 }
 
+// 🔋 Quanta energia gastar no golpe, dentro da margem de Custo [mín, máx]. Gastar mais sobe o Poder do golpe e, com `dadoPorCusto`, rola mais dados.
+function EnergiaGastaControle({ hab, cfg, ficha, updateSkillConfig, tecnica = false }) {
+    const margem = getMargemCusto(hab);
+    if (margem.max <= margem.min || (cfg.comoPoder && podeConjurarComoPoder(ficha, hab)) || !ficha[cfg.energiaCombustao || 'mana']) return null;
+    const { dado } = custoDoGolpe(ficha, hab, cfg, { tecnica });
+    return (
+        <div className="como-poder-linha">
+            <label className="como-poder-perc">
+                🔋 Energia gasta ({margem.min}% a {margem.max}%):{' '}
+                <CampoPercCusto hab={hab} valor={cfg.percCusto} aoMudar={v => updateSkillConfig(hab.id, 'percCusto', v)} rotulo={`Energia gasta em ${hab.nome || 'habilidade'} (%)`} />
+                {' '}%{dado ? ` → +${dado.qtd}d${dado.faces}` : ''}
+            </label>
+        </div>
+    );
+}
+
 export function AtaqueHabilidadesAtivas() {
     const ctx = useAtaqueForm();
     if (!ctx) return PROVIDER_FALLBACK;
@@ -257,6 +275,7 @@ export function AtaqueHabilidadesAtivas() {
                                 </select>
                             </div>
                             <ComoPoderControle hab={hab} cfg={cfg} ficha={minhaFicha} updateSkillConfig={updateSkillConfig} />
+                            <EnergiaGastaControle hab={hab} cfg={cfg} ficha={minhaFicha} updateSkillConfig={updateSkillConfig} />
                         </div>
                     );
                 })}
@@ -298,6 +317,7 @@ export function AtaqueMagiasPreparadas() {
                                 </select>
                             </div>
                             <ComoPoderControle hab={mag} cfg={cfg} ficha={minhaFicha} updateSkillConfig={updateSkillConfig} />
+                            <EnergiaGastaControle tecnica hab={mag} cfg={cfg} ficha={minhaFicha} updateSkillConfig={updateSkillConfig} />
                         </div>
                     );
                 })}

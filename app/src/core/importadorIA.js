@@ -60,6 +60,7 @@ CAMPOS DE CADA ITEM
 - "danoQtd" e "danoFaces": "15d6" vira 15 e 6. Sem dano: 0 e 0.
 - "dadosExtra" (opcional): quando o dano rola MAIS DE UM tipo de dado ("100d4+25d10", "138d4+29d6+20d8+77d10"), ponha o primeiro em danoQtd/danoFaces e os outros aqui: [{"qtd":25,"faces":10}]. Sem dados extras, omita.
 - "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
+- "dadoPorCusto" (opcional): dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo ("custoPercentualMax").
 - "statusFatores" (opcional): quando o dano soma N x um atributo ("3*dex", "8*str", "3*PM"): {"destreza":3} (chaves: forca, destreza, inteligencia, sabedoria, energiaEsp, carisma, stamina, constituicao; PM/poder mágico = inteligencia, presença = carisma). Termos que você não sabe mapear (ex.: "att") NÃO entram: vão para "naoAplicado". Esse fator vale SÓ no dano.
 - "custoPercentual": custo em % das energias, se o texto disser (senão 0). "alcance" e "area": em quadrados (senão 0).
 - "tipoAcao": "acao", "bonus", "reacao", "movimento", "livre" ou "" se não estiver claro.
@@ -350,7 +351,7 @@ export function prepararItemImportado(bruto, categoriaPadrao = 'habilidade', fic
         categoria: categoriaFinal.categoria,
         dadosQtd: Math.max(0, Math.floor(num(p.danoQtd ?? p.dadosQtd))),
         dadosFaces: faces > 0 ? Math.floor(faces) : undefined,
-        custoPercentual: num(p.custoPercentual),
+        custoPercentual: num(p.custoPercentual), custoPercentualMax: num(p.custoPercentualMax), dadoPorCusto: p.dadoPorCusto,
         alcance: num(p.alcance),
         area: num(p.area),
         fadigaPorUso: num(p.fadigaPorUso),
@@ -376,7 +377,8 @@ export function prepararItemImportado(bruto, categoriaPadrao = 'habilidade', fic
     avisos.push(...gatilhosLidos.avisos);
     // Gatilhos esperam o jogador responder "automático ou opcional?" na prévia: a IA nunca decide o modo.
     if (gatilhosLidos.gatilhos.length) objeto.gatilhos = marcarGatilhosPendentes(gatilhosLidos.gatilhos);
-    objeto.custoPercentualMax = 0;
+    const custoMaximo = Math.min(100, num(p.custoPercentualMax));
+    objeto.custoPercentualMax = custoMaximo > (objeto.custoPercentual || 0) ? custoMaximo : 0;
     objeto.semComoPoder = false;
     // Efeitos sem ativação clara esperam o jogador decidir (Ao ativar x Sempre) na prévia: nada é aplicado antes disso.
     const incertos = [...separarEfeitosImportaveis(semMultiplicadores(p.efeitosIncertos), naoAplicado).map(e => ({ ...e, destino: '' })), ...multiplicadores];

@@ -7,7 +7,7 @@
 //   - Conjurar como Poder: ligar/desligar (só onde a ficha tem a capacidade e a habilidade não é vetada, core/custoPoder.js).
 // Nada disso é gravado no ataque salvo: vale só para este disparo.
 // ==========================================
-import { podeConjurarComoPoder, limitarPercComoPoder, getMargemCusto } from './custoPoder.js';
+import { limitarPercCusto, podeConjurarComoPoder, limitarPercComoPoder, getMargemCusto } from './custoPoder.js';
 
 export const ENERGIAS_GOLPE = ['mana', 'aura', 'chakra', 'corpo'];
 export const ROTULO_ENERGIA_GOLPE = { mana: 'Mana', aura: 'Aura', chakra: 'Chakra', corpo: 'Corpo' };
@@ -66,11 +66,12 @@ export function aplicarOpcoesNasHabilidades(skillCfg, habilidades, ficha, opcoes
 // ⚙️ Técnica Elemental (atalho do Mapa): grava na própria técnica a energia da combustão e o "conjurar como Poder" (+ %), os MESMOS
 // campos que a aba Ataque usa (energiaCombustao / comoPoder / percComoPoder). Muta a ficha (rascunho Immer ou cópia solta).
 // Energia inválida é ignorada; como Poder só liga onde cabe (capacidade da ficha + técnica não vetada); o % fica na margem da técnica.
-export function aplicarConfigNaTecnica(ficha, tecnica, { energiaCombustao, comoPoder, percComoPoder } = {}) {
+export function aplicarConfigNaTecnica(ficha, tecnica, { energiaCombustao, comoPoder, percComoPoder, percCusto } = {}) {
     if (!tecnica) return false;
     if (energiaCombustao !== undefined && ENERGIAS_GOLPE.includes(energiaCombustao)) tecnica.energiaCombustao = energiaCombustao;
     if (comoPoder !== undefined) tecnica.comoPoder = !!comoPoder && habilidadeAceitaComoPoder(ficha, tecnica);
     if (percComoPoder !== undefined) tecnica.percComoPoder = limitarPercComoPoder(tecnica, percComoPoder);
+    if (percCusto !== undefined) tecnica.percCusto = limitarPercCusto(tecnica, percCusto);
     return true;
 }
 

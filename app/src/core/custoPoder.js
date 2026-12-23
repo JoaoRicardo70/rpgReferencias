@@ -29,6 +29,13 @@ export function getMargemCusto(hab) {
     return { min, max };
 }
 
+// % de energia que o golpe PAGA, dentro da margem; vazio/inválido vale o mínimo (o Custo de sempre).
+export function limitarPercCusto(hab, percEscolhido) {
+    const { min, max } = getMargemCusto(hab);
+    const bruto = parseFloat(percEscolhido);
+    return Number.isFinite(bruto) ? Math.min(max, Math.max(min, bruto)) : min;
+}
+
 // Mantém o % escolhido dentro da margem; vazio/inválido vale o máximo (o benefício cheio).
 export function limitarPercComoPoder(hab, percEscolhido) {
     const { min, max } = getMargemCusto(hab);

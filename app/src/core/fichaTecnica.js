@@ -6,7 +6,7 @@
 // leitura rápida (Dano 6d8 · Custo 15% · Alcance 3Q…) e cada efeito vira uma etiqueta. Aqui só os dados; o desenho
 // fica em components/shared/FichaTecnica.jsx.
 // ==========================================
-import { resumirFormulaDeDano, lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
+import { resumirFormulaDeDano, normalizarDadoPorCusto, lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
 import { TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { ESTADOS } from './condicoes.js';
 
@@ -51,6 +51,7 @@ export function blocosDaTecnica(m, { custoTexto = '' } = {}) {
     if (!m || typeof m !== 'object') return [];
     return [
         bloco('Dados', temNumero(m.dadosExtraQtd) ? `+${Number(m.dadosExtraQtd)}d${Number(m.dadosExtraFaces) || 20}` : null),
+        bloco('Por energia', normalizarDadoPorCusto(m.dadoPorCusto) ? `+${formatarDadoDeDano(normalizarDadoPorCusto(m.dadoPorCusto))} a cada ${normalizarDadoPorCusto(m.dadoPorCusto).cada}%` : null, 'Energia paga acima do Custo mínimo'),
         bloco('Por alvo extra', lerDadoDeDano(m.dadoPorAlvo) ? `+${formatarDadoDeDano(lerDadoDeDano(m.dadoPorAlvo))}` : null, 'Em Área: soma por alvo atingido além do primeiro'),
         bloco('Custo', custoTexto || (temNumero(m.custoValor) ? `${Number(m.custoValor)}%` : 'Livre')),
         bloco('Alcance', `${temNumero(m.alcanceQuad) ? Number(m.alcanceQuad) : 1}Q`),

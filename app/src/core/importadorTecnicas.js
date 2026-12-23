@@ -4,7 +4,7 @@
 // com as listas REAIS do sistema (elementos, energias, mecânicas, estados), lê a resposta, valida cada técnica e prepara a PRÉVIA
 // que o jogador revisa antes de gravar em ficha.ataquesElementais. Nada vem direto da IA para a ficha sem passar por aqui.
 // ==========================================
-import { lerDadoDeDano } from './danoDados';
+import { lerDadoDeDano, normalizarDadoPorCusto } from './danoDados';
 import { ESTADOS } from './condicoes.js';
 import { lerRespostaDaIA, juntarNotas } from './importadorIA.js';
 import { normalizarAplicaEstados } from './estadosGolpe.js';
@@ -47,6 +47,7 @@ CAMPOS DE CADA ITEM
 - "elemento": ${conhecidos.length ? `use EXATAMENTE um destes nomes: ${conhecidos.join(', ')}` : 'o elemento da técnica'}. Se o texto não disser ou não houver equivalente, use "${elementoPadrao}".
 - "danoQtd" e "danoFaces": "15d6" vira 15 e 6. Sem dano: 0 e 0.
 - "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
+- "dadoPorCusto" (opcional): dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.
 - "custoPercentual": custo em % da energia, se o texto disser (senão 0). "custoPercentualMax": só se o texto der uma faixa (ex.: "10% a 30%" = 10 e 30), senão 0.
 - "energiaCombustao": "mana", "aura", "chakra", "corpo", "pontosVitais", "pontosMortais", "livre" (sem custo) ou "flexivel" (se não estiver claro).
 - "tipoMecanica": "ataque" (rola Acerto contra a CA), "saving" (o alvo faz teste de resistência), "infusao" (buff/infusão) ou "suporte" (cura/apoio). Na dúvida, "ataque".
@@ -115,6 +116,8 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
     let custoMax = Math.max(0, Math.min(LIMITE_CUSTO, num(p.custoPercentualMax ?? p.custoValorMax)));
     if (custoMax > 0 && custoMax < custo) { avisos.push('Custo máximo menor que o custo; ignorei o máximo.'); custoMax = 0; }
 
+    if (p.dadoPorCusto && !normalizarDadoPorCusto(p.dadoPorCusto)) avisos.push('Dado por energia inválido (use {"dado":"1d10","cada":1}); foi ignorado.');
+    if (normalizarDadoPorCusto(p.dadoPorCusto) && custoMax <= custo) avisos.push('O dado por energia só vale com um Custo máximo maior que o Custo.');
     if (p.dadoPorAlvo && !lerDadoDeDano(p.dadoPorAlvo)) avisos.push('Dado por alvo inválido (use NdM, ex.: 2d6); foi ignorado.');
 
     const objeto = {
@@ -125,6 +128,7 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
         tipoAcao: normalizarTipoAcao(p.tipoAcao),
         dadosExtraQtd: facesBrutas > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces || 20,
         ...(lerDadoDeDano(p.dadoPorAlvo) ? { dadoPorAlvo: lerDadoDeDano(p.dadoPorAlvo) } : {}),
+        ...(normalizarDadoPorCusto(p.dadoPorCusto) ? { dadoPorCusto: normalizarDadoPorCusto(p.dadoPorCusto) } : {}),
         energiaCombustao: energia, tipoMecanica: mecanica, savingAttr: saving,
         alcanceQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.alcance ?? p.alcanceQuad, 1))),
         areaQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.area ?? p.areaQuad))),

@@ -70,8 +70,8 @@ function montarGolpe(ficha, salvoId, cenarioRacas) {
         return { poderes: r.poderes, magias: r.magias, skillCfg: r.skillConfigs, faltando: r.faltando, configArma: { statusUsados: r.armaStatusUsados, energiaCombustao: r.armaEnergiaCombustao, percEnergia: r.armaPercEnergia } };
     }
     const skillCfg = {};
-    ativos.forEach(p => { skillCfg[p.id] = { statusUsados: p.statusUsados || (temFatores(p) ? [] : ['forca']), energiaCombustao: p.energiaCombustao || 'mana', comoPoder: !!p.comoPoder, percComoPoder: p.percComoPoder }; });
-    equipadas.forEach(m => { skillCfg[m.id] = { statusUsados: m.statusUsados || ['inteligencia'], energiaCombustao: m.energiaCombustao || 'mana', comoPoder: !!m.comoPoder, percComoPoder: m.percComoPoder }; });
+    ativos.forEach(p => { skillCfg[p.id] = { statusUsados: p.statusUsados || (temFatores(p) ? [] : ['forca']), energiaCombustao: p.energiaCombustao || 'mana', comoPoder: !!p.comoPoder, percComoPoder: p.percComoPoder, percCusto: p.percCusto }; });
+    equipadas.forEach(m => { skillCfg[m.id] = { statusUsados: m.statusUsados || ['inteligencia'], energiaCombustao: m.energiaCombustao || 'mana', comoPoder: !!m.comoPoder, percComoPoder: m.percComoPoder, percCusto: m.percCusto }; });
     return { poderes: ativos, magias: equipadas, skillCfg, faltando: 0, configArma: { statusUsados: cfg.armaStatusUsados || ['forca'], energiaCombustao: cfg.armaEnergiaCombustao || 'mana', percEnergia: parseFloat(cfg.armaPercEnergia) || 0 } };
 }
 
