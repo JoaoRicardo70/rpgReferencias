@@ -14,7 +14,8 @@ import { normalizarHabilidade, LIMITE_EFEITO_MESA } from './habilidadesPoder.js'
 import { normalizarTipoAcao } from './acoesTecnica.js';
 import { podeUsar, gastarUso, descreverUsos, limiteDeUsos } from './usosPoder.js';
 import { emRecarga, mensagemRecarga, iniciarRecarga } from './recargaPoder.js';
-import { cobrarCustoDeAtivacao, ENERGIAS_CUSTO } from './custoPorTurno.js';
+import { cobrarCustoDeAtivacao, normalizarCustosPorTurno, ENERGIAS_CUSTO } from './custoPorTurno.js';
+import { motivoCustosBloqueados } from './bloqueioDepois.js';
 import { avaliarRequisitos, textoFaltaRequisitos } from './requisitosHabilidade.js';
 import { poderBloqueado } from './racas.js';
 import { motivoItemAnulado } from './anulacao.js';
@@ -71,6 +72,9 @@ export function motivoNaoPodeUsarDireto(ficha, p, { cenaId = 'default', cenario 
     if (!req.ok) return textoFaltaRequisitos(p, req);
     if (emRecarga(p)) return mensagemRecarga(p);
     if (!podeUsar(ficha, p, cenaId)) return `Sem usos: voltam ao ${limiteDeUsos(p).por === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`;
+    // ⛔ Energia bloqueada depois de outra Habilidade.
+    const bloqueio = motivoCustosBloqueados(ficha, normalizarCustosPorTurno(p.custoPorTurno));
+    if (bloqueio) return bloqueio;
     const c = cobranca(copiaParaCobrar(ficha), p);
     if (!c.ok) return `Sem ${c.faltou} para o custo.`;
     return '';

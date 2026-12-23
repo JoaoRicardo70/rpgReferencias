@@ -4,6 +4,7 @@
 //   e, se pedido, as Reduções da ficha do próprio NPC). A Vida só muda se o Mestre aplicar.
 // O dano sai de simulações com core/engine.js > calcularDano, com as fichas como estão AGORA.
 // ==========================================
+import { semBloqueios } from './bloqueioDepois.js';
 import { calcularDano } from './engine';
 import { calcularFaixasCritico } from './critico';
 import { menorValorDeEfeitos, valoresDeEfeitos, montarContextoDeCombate } from './efeitosCondicionais';
@@ -80,6 +81,7 @@ function montarGolpe(ficha, salvoId, cenarioRacas) {
 // qualquer versão da ficha do NPC (a Vida entra no Poder dele).
 export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vantagens = 0, usarReducoes = true, divisorPoderMesa, cenarioRacas = null, amostras = 60 }) {
     if (!atacante || !npc) return { erro: 'Escolha o NPC e o atacante.' };
+    atacante = semBloqueios(atacante); // ⛔ o bloqueio pós-uso é passageiro: não muda a sugestão
     const golpe = montarGolpe(atacante, salvoId, cenarioRacas);
     if (golpe.erro) return { erro: golpe.erro };
     const habilidades = montarHabilidadesDoGolpe({ ficha: atacante, poderes: golpe.poderes, magias: golpe.magias, skillCfg: golpe.skillCfg });

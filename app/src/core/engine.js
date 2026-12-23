@@ -17,6 +17,7 @@ import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { resolverProficienciaPorEnergia, rotuloEnergiaProficiencia } from './proficienciaEnergia.js';
 import { escalarEfeitosPorContador } from './efeitos-resolver.js';
 import { itemAnulado } from './anulacao.js';
+import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
 import { LIMITE_DADOS_ROLAGEM, LIMITE_VANTAGENS_LIQUIDAS } from './limiteDados.js';
 
 // Status são gravados 1000x maiores que o número exibido na Ficha (core: Marcados.jsx > FATOR_EXIBICAO_STATUS).
@@ -341,6 +342,9 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     for (let key in drenosPorEnergia) {
         let eng = minhaFicha[key];
         let totalDreno = drenosPorEnergia[key];
+        // ⛔ Energia bloqueada depois de uma Habilidade (core/bloqueioDepois.js).
+        const bloqueio = totalDreno > 0 ? motivoEnergiaBloqueada(minhaFicha, key) : '';
+        if (bloqueio) return { erro: bloqueio };
         if (totalDreno > 0 && (eng?.atual ?? 0) < totalDreno) {
             return { erro: `Sem ${key.toUpperCase()} suficiente! Custo Total: ${totalDreno.toLocaleString('pt-BR')}` };
         }

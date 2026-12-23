@@ -235,7 +235,7 @@ export function ArsenalFormProvider({ children }) {
         updateFicha((ficha) => {
             const oldM = capturarMaximosAtuais(ficha);
             ficha.inventario = (ficha.inventario || []).filter(i => i.id !== id);
-            desligarOQuePerdeuRequisito(ficha);
+            desligarOQuePerdeuRequisito(ficha, { semBloqueio: true });
             rescalarVitaisProporcional(ficha, oldM);
         });
         callSave();

@@ -146,8 +146,9 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
     if (Array.isArray(ficha.buffsTemporarios) && ficha.buffsTemporarios.length > 0) ficha.buffsTemporarios = passarTurnoDosBuffs(ficha).lista;
     const cura = aplicarCuraPassivaNoTurno(ficha);
     // 🔋 Poderes ligados com custo por turno pagam a energia (ou desligam sem ela) e ⏳ as recargas em turnos perdem 1 (core/custoPorTurno.js, core/recargaPoder.js).
-    const custos = aplicarCustosPorTurno(ficha);
+    // As recargas (e os bloqueios pós-uso, core/bloqueioDepois.js) contam ANTES dos custos: quem desligar agora por falta de energia começa a contar no próximo turno.
     const recargasMudaram = passarTurnoDasRecargas(ficha);
+    const custos = aplicarCustosPorTurno(ficha);
     // 💥 Zenkai: a energia que os Poderes com custo por turno pagaram entra no gasto do turno que começa.
     if (custos.gastos && contextoAdaptacao) registrarGastoDeEnergia(ficha, { drenos: custos.gastos });
     const estados = aplicarDanoDeEstadosNoTurno(ficha, nome);
@@ -274,6 +275,8 @@ function camposDeInicioDeTurno(ficha, camposPoderes = {}, escudosMudaram = false
         if (ficha.combate.acaoSeguradaCredito !== undefined) campos['combate/acaoSeguradaCredito'] = ficha.combate.acaoSeguradaCredito;
         // ⚡ Recargas das Habilidades dentro do Poder (core/habilidadesPoder.js).
         if (ficha.combate.recargasHab !== undefined) campos['combate/recargasHab'] = ficha.combate.recargasHab;
+        // ⛔ Bloqueios pós-uso (core/bloqueioDepois.js).
+        if (ficha.combate.bloqueios !== undefined) campos['combate/bloqueios'] = ficha.combate.bloqueios;
     }
     if (ficha.buffsTemporarios !== undefined) campos.buffsTemporarios = ficha.buffsTemporarios;
     // 🛡️ Poder desligado por falta de energia leva o escudo dele junto (null apaga a chave no Firebase).

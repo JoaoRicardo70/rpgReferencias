@@ -160,7 +160,7 @@ export function RelicarioProvider({ children }) {
                 const oldM = capturarMaximosAtuais(f);
                 if (!f.inventario) f.inventario = [];
                 f.inventario = f.inventario.filter(x => x.id !== id);
-                desligarOQuePerdeuRequisito(f);
+                desligarOQuePerdeuRequisito(f, { semBloqueio: true });
                 rescalarVitaisProporcional(f, oldM);
             });
             callSave();

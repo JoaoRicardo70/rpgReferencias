@@ -11,6 +11,7 @@ import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
 import { danoExibidoParaBruto, getVitalMxDisplay, getTetoExibidoComFator, FATOR_EXIBICAO_VITAIS } from '../core/vitals';
 import { descreverBuff } from '../core/combos';
+import { motivoCustosBloqueados } from '../core/bloqueioDepois';
 import { gastarAcoes, acoesEmFalta } from '../core/acoesTecnica';
 import { registrarGastoDeEnergia } from '../core/zenkaiMedicao';
 import { paraBarra, vidaMaxEmPontos } from '../core/vidaCombate';
@@ -112,6 +113,8 @@ export function usarSuporte({ item, aliados, ctx }) {
     const plano = planejarUsoSuporte({ item, meuNome, fichas: { ...(personagens || {}), [meuNome]: minhaFicha }, aliados });
     if (plano.erro) return { erro: plano.erro };
     const { suporte: s, custo } = plano;
+    const bloqueio = motivoCustosBloqueados(minhaFicha, [custo]);
+    if (bloqueio) return { erro: bloqueio };
     if (custo.valor > 0 && (Number(minhaFicha[custo.energia] && minhaFicha[custo.energia].atual) || 0) < custo.valor) {
         return { erro: `Sem ${custo.energia.toUpperCase()} para pagar (${custo.valor.toLocaleString('pt-BR')}).` };
     }

@@ -488,7 +488,7 @@ export function ElementosFormProvider({ children }) {
                     if (ficha.ataquesElementais[ix].requisitosLiberados && novaMagia.requisitos) novaMagia.requisitosLiberados = true;
                     if (ficha.ataquesElementais[ix].nome !== novaMagia.nome) renomearNasReferencias(ficha, 'tecnica', novaMagia.id, novaMagia.nome, ficha.ataquesElementais[ix].nome);
                     ficha.ataquesElementais[ix] = novaMagia;
-                    desligarOQuePerdeuRequisito(ficha);
+                    desligarOQuePerdeuRequisito(ficha, { semBloqueio: true });
                 }
             } else {
                 novaMagia.id = Date.now();
@@ -565,7 +565,7 @@ export function ElementosFormProvider({ children }) {
 
     const deletarElem = useCallback((id) => {
         if (!window.confirm('Rasgar esta página do Grimório para sempre?')) return;
-        updateFicha((ficha) => { ficha.ataquesElementais = (ficha.ataquesElementais || []).filter(i => i.id !== id); desligarOQuePerdeuRequisito(ficha); });
+        updateFicha((ficha) => { ficha.ataquesElementais = (ficha.ataquesElementais || []).filter(i => i.id !== id); desligarOQuePerdeuRequisito(ficha, { semBloqueio: true }); });
         salvarFichaSilencioso();
     }, [updateFicha, salvarFichaSilencioso]);
 
@@ -576,7 +576,7 @@ export function ElementosFormProvider({ children }) {
             const t = (ficha.ataquesElementais || []).find(i => i && String(i.id) === String(id));
             if (!t) return;
             if (liberar) t.requisitosLiberados = true;
-            else { delete t.requisitosLiberados; desligarOQuePerdeuRequisito(ficha); }
+            else { delete t.requisitosLiberados; desligarOQuePerdeuRequisito(ficha, { semBloqueio: true }); }
         });
         salvarFichaSilencioso();
     }, [isMestreElem, updateFicha, salvarFichaSilencioso]);

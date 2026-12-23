@@ -1,4 +1,5 @@
 import { motivoItemAnulado } from '../../core/anulacao';
+import { iniciarBloqueioDepois, motivoCustosBloqueados, textoBloqueioIniciado } from '../../core/bloqueioDepois';
 import { itemDeFora } from '../../core/grimorioCartao';
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriaDoPoderFicha, idCategoriaPoder, usaMaestriaRequerida } from '../../core/categoriasPoder';
@@ -13,7 +14,7 @@ import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplic
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
-import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
+import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
 import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
 import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 import { normalizarRecarga, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
@@ -680,7 +681,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     ficha.poderes[ix].tipoAcao = tipoAcaoSalvo;
                     if (usoSalvo !== 'ligar') ficha.poderes[ix].uso = usoSalvo; else delete ficha.poderes[ix].uso;
                     // 🎯 Uso direto nunca fica ligado: se estava ligado, desliga pelo caminho de sempre (vitais e cascata).
-                    if (usoSalvo === 'direto' && ficha.poderes[ix].ativa) desligarPoderNoRascunho(ficha, ficha.poderes[ix].id);
+                    if (usoSalvo === 'direto' && ficha.poderes[ix].ativa) desligarPoderNoRascunho(ficha, ficha.poderes[ix].id, { semBloqueio: true });
                     if (limiteUsos) { ficha.poderes[ix].usosMax = limiteUsos.max; ficha.poderes[ix].usosPor = limiteUsos.por; }
                     else { delete ficha.poderes[ix].usosMax; delete ficha.poderes[ix].usosPor; }
                     if (custoTurno) ficha.poderes[ix].custoPorTurno = custoTurno; else delete ficha.poderes[ix].custoPorTurno;
@@ -709,7 +710,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     if (origemSalva) ficha.poderes[ix].nasceDe = origemSalva; else delete ficha.poderes[ix].nasceDe;
                     if (requisitosSalvos.length) ficha.poderes[ix].requisitos = requisitosSalvos; else { delete ficha.poderes[ix].requisitos; delete ficha.poderes[ix].requisitosLiberados; }
                     // Ganhou um requisito que não vale agora estando ligada: desliga (e o que dependia dela).
-                    desligarSemRequisito(ficha, desligarSemCascata);
+                    desligarSemRequisito(ficha, desligarNaEdicao);
                     ficha.poderes[ix].area = parseFloat(poderArea) || 0;
                     ficha.poderes[ix].armaVinculada = armaSafe;
                     if (abaAtual === 'forma') {
@@ -841,6 +842,9 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         }
         // ⏳ Recarga em turnos (core/recargaPoder.js): ligar de novo só depois de esperar; ligar inicia a contagem.
         if (atual && !atual.ativa && emRecarga(atual)) { alert(mensagemRecarga(atual)); return; }
+        // ⛔ Energia bloqueada depois de outra Habilidade (core/bloqueioDepois.js): o que gasta essa energia para ficar ligado não liga.
+        const bloqueioEnergia = atual && !atual.ativa ? motivoCustosBloqueados(minhaFicha, lerCustosPorTurno(atual.custoPorTurno).custos) : '';
+        if (bloqueioEnergia) { alert(`"${atual.nome}" não liga. ${bloqueioEnergia}`); return; }
         // 🔒 Habilidade de Raça bloqueada (não despertou / Domínio insuficiente): não liga. Desligar sempre pode.
         if (atual && !atual.ativa) {
             const bloq = poderBloqueado(cenarioMesaRef.current, minhaFicha, atual);
@@ -858,6 +862,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         let textoAtivacao = '';
         let faltouAtivacao = '';
         let gastosAtivacao = [];
+        let textosBloqueio = [];
         let desligadosEmCascata = [];
         updateFicha((ficha) => {
             if (!ficha.poderes) return;
@@ -873,6 +878,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             // 🔁 Confere os usos também no RASCUNHO: o check de fora usa o último render e pode estar desatualizado (clique duplo, snapshot remoto).
             if (!p.ativa && !podeUsar(ficha, p, cenaAtivaId)) return;
             if (!p.ativa && emRecarga(p)) return;
+            if (!p.ativa && motivoCustosBloqueados(ficha, lerCustosPorTurno(p.custoPorTurno).custos)) return;
             if (!p.ativa && poderBloqueado(cenarioMesaRef.current, ficha, p).bloqueado) return;
 
             // 💥 Custo na ativação (opção do Poder `cobrarAoAtivar`, core/custoPorTurno.js): cobra uma vez ao LIGAR; sem energia, não liga.
@@ -889,13 +895,19 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             // 🛡️ Escudo do Poder (escudoAoLigar): cria ao ligar, remove ao desligar (core/escudos.js).
             if (p.ativa && normalizarEscudoAoLigar(p.escudoAoLigar) && !sincronizarEscudoDoPoder(ficha, p, true)) semEspacoEscudo = p.nome;
             else if (!p.ativa) sincronizarEscudoDoPoder(ficha, p, false);
+            // ⛔ O preço de depois (core/bloqueioDepois.js). Desligar por edição/exclusão não cobra.
+            if (!p.ativa && !(opcoes && opcoes.semAoDesligar)) iniciarBloqueioDepois(ficha, p);
 
             // 3. Re-escala "atual" de cada barra pra manter a MESMA % no novo Máximo. (Nada se gasta!)
             rescalarVitaisProporcional(ficha, oldM);
             // 💥 Zenkai: a energia paga ao ativar entra no gasto (só com combate ativo, como o custo por turno).
             if (gastosAtivacao.length > 0 && Number(ficha.iniciativa) > 0) registrarGastoDeEnergia(ficha, { drenos: gastosAtivacao });
             // 🌳 Desligou: o que exigia ESTE ligado desliga junto (em cascata).
-            if (!p.ativa) desligadosEmCascata = desligarSemRequisito(ficha, desligarSemCascata);
+            if (!p.ativa) {
+                const semBloqueio = !!(opcoes && opcoes.semAoDesligar);
+                desligadosEmCascata = desligarSemRequisito(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata);
+                if (!semBloqueio) textosBloqueio = ficha.poderes.filter(x => x && !x.ativa && (x.id === p.id || desligadosEmCascata.includes(x.nome))).map(x => textoBloqueioIniciado(x, meuNome)).filter(Boolean);
+            }
             if (danoAoDesligar > 0 && !p.ativa) danoAplicado = aplicarDanoEmSiMesmo(ficha, danoAoDesligar, { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar, fatorVida: fatorDaFicha(ficha) });
             // 🔔 Gatilhos poderLigou / poderDesligou (core/gatilhos.js).
             // Desligar por edição/exclusão (semAoDesligar) não é um desligar "de verdade": não dispara gatilhos.
@@ -910,6 +922,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (semEspacoEscudo) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🛡️ Sem espaço para o escudo de ${semEspacoEscudo}` });
         if (textosGatilhosDesligar.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosGatilhosDesligar.join(' · ')}` });
         if (desligadosEmCascata.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🌳 Desligou junto (dependia de ${atual ? atual.nome : 'outra Habilidade'}): ${desligadosEmCascata.join(', ')}` });
+        if (textosBloqueio.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: textosBloqueio.join(' · ') });
         if (danoAplicado > 0 && atual) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `💥 ${atual.nome} ao desligar causou ${danoAplicado.toLocaleString('pt-BR')} de dano em ${meuNome}` });
     }, [minhaFicha, cenaAtivaId, meuNome, updateFicha, salvarFichaSilencioso]);
 
@@ -924,7 +937,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             const p = (ficha.poderes || []).find(po => po && String(po.id) === String(poderId));
             if (!p) return;
             if (liberar) p.requisitosLiberados = true;
-            else { delete p.requisitosLiberados; desligarSemRequisito(ficha, desligarSemCascata); }
+            else { delete p.requisitosLiberados; desligarSemRequisito(ficha, desligarNaEdicao); }
         });
         salvarFichaSilencioso();
     }, [isMestre, updateFicha, salvarFichaSilencioso]);
@@ -1091,7 +1104,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         const p = (minhaFicha?.poderes || []).find(po => po.id === id);
         if (p && p.ativa) togglePoder(id, { semAoDesligar: true });
 
-        updateFicha((ficha) => { ficha.poderes = (ficha.poderes || []).filter(po => po.id !== id); desligarSemRequisito(ficha, desligarSemCascata); });
+        updateFicha((ficha) => { ficha.poderes = (ficha.poderes || []).filter(po => po.id !== id); desligarSemRequisito(ficha, desligarNaEdicao); });
         salvarFichaSilencioso();
     }, [minhaFicha, togglePoder, updateFicha, salvarFichaSilencioso]);
 
@@ -1292,6 +1305,10 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (isHabilidadeElemental) {
             custoFinalPerc = overchargeAtivo ? ((parseFloat(poder.custoPercentual) || 0) * multOvercharge) : 0;
         }
+
+        // ⛔ O disparo gasta Mana, Aura e Chakra: com uma delas bloqueada (core/bloqueioDepois.js), não dispara.
+        const bloqueioDisparo = motivoCustosBloqueados(minhaFicha, ['mana', 'aura', 'chakra'].map(energia => ({ energia, valor: custoFinalPerc })));
+        if (bloqueioDisparo) { alert(bloqueioDisparo); return; }
 
         // 🎓 Maestria insuficiente gera Fadiga instantânea em Habilidades E Poderes (Poderes
         // ganharam a mesma Maestria de Habilidades — pedido do usuário, paridade entre as 3

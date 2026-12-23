@@ -16,6 +16,7 @@ import { normalizarUsos, usosRestantes, gastarUso, PERIODOS_DE_USO } from './uso
 import { normalizarRecarga } from './recargaPoder';
 import { lerCustosPorTurno, cobrarCustoDeAtivacao, ENERGIAS_CUSTO } from './custoPorTurno';
 import { normalizarGenjutsu } from './ilusoes';
+import { motivoCustosBloqueados } from './bloqueioDepois.js';
 import { poderBloqueado } from './racas';
 import { normalizarSuporte } from './suporte';
 import { normalizarAplicaEstados } from './estadosGolpe';
@@ -172,6 +173,8 @@ export function motivoNaoPodeUsar(ficha, poder, hab, { cenaId = 'default', cenar
     const recarga = recargaDaHabilidade(ficha, poder, hab);
     if (recarga > 0) return `Em recarga: falta${recarga === 1 ? '' : 'm'} ${recarga} turno${recarga === 1 ? '' : 's'}.`;
     if (usosRestantes(ficha, comoUso(poder, hab), cenaId) <= 0) return `Sem usos: voltam ao ${hab.usosPor === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`;
+    const bloqueio = motivoCustosBloqueados(ficha, lerCustosPorTurno(hab.custo).custos);
+    if (bloqueio) return bloqueio;
     const c = cobranca(copiaParaCobrar(ficha), poder, hab);
     if (!c.ok) return `Sem ${c.faltou} para o custo.`;
     return '';

@@ -131,6 +131,7 @@ function caminhosDoLigarDesligar(ficha, id) {
     const j = (ficha.poderes || []).findIndex(p => p && String(p.id) === String(id));
     const lista = ['escudos', 'combate/usosPoderes'];
     if (j >= 0) lista.push(`poderes/${j}/ativa`, `poderes/${j}/recargaRestante`);
+    if (ficha.combate && ficha.combate.bloqueios) lista.push('combate/bloqueios'); // ⛔ bloqueio pós-uso (core/bloqueioDepois.js)
     VITAIS_REGENERAVEIS.forEach(k => { if (ficha[k]) lista.push(`${k}/atual`); });
     return lista;
 }

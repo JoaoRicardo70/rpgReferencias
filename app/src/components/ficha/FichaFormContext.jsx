@@ -514,7 +514,7 @@ export function FichaFormProvider({ children }) {
             if (!f.seresSelados) return;
             const oldM = capturarMaximosAtuais(f);
             f.seresSelados = f.seresSelados.filter(x => x.id !== id);
-            desligarOQuePerdeuRequisito(f);
+            desligarOQuePerdeuRequisito(f, { semBloqueio: true });
             rescalarVitaisProporcional(f, oldM);
         });
         salvarFichaSilencioso();

@@ -94,7 +94,7 @@ export function desligarHabilidadesBloqueadas(f, cenario, { tipo = 'eu', nome = 
         if (!p || !p.ativa || !ehHabilidadeDeRaca(p)) return;
         const b = poderBloqueado(cenario, f, p);
         if (!b.bloqueado) return;
-        if (tipo === 'outro') p.ativa = false; else desligarPoderNoRascunho(f, p.id);
+        if (tipo === 'outro') p.ativa = false; else desligarPoderNoRascunho(f, p.id, { semBloqueio: true });
         caminhos.push({ poderId: p.id, campo: 'ativa' });
         feedDNA(fichaTemRacaOculta(f) ? `🔒 ${nome || 'Personagem'} teve uma habilidade racial desligada` : `🔒 ${nome || 'Personagem'}: ${p.nome || 'Habilidade de Raça'} foi desligada`);
     });
@@ -299,7 +299,7 @@ export function definirBloqueioDoPoder(entidade, poderId, bloqueio) {
         caminhos.push({ poderId, campo: 'bloqueio' });
         if (novo.ativo && poder.ativa) {
             // Ligada e agora bloqueada: desliga (na própria ficha com a rotina que mantém a % dos vitais e remove o escudo; em outro jogador só o interruptor).
-            if (alvo.tipo === 'outro') poder.ativa = false; else desligarPoderNoRascunho(f, poder.id);
+            if (alvo.tipo === 'outro') poder.ativa = false; else desligarPoderNoRascunho(f, poder.id, { semBloqueio: true });
             caminhos.push({ poderId, campo: 'ativa' });
         }
         return { ok: true, bloqueio: poder.bloqueio || null, caminhos };

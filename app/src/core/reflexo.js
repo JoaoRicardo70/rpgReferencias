@@ -11,6 +11,7 @@
 import { podeConjurarComoPoder } from './custoPoder.js';
 import { getVitalMxDisplay } from './vitals.js';
 import { itemAnulado } from './anulacao.js';
+import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
 
 export const MODOS_REFLEXO = [
     { id: 'devolver', nome: 'Devolver o Dano', dica: 'Você não sofre e o atacante recebe o Dano.' },
@@ -42,7 +43,14 @@ export function reflexosDisponiveis(ficha) {
     const lista = [];
     ((ficha && ficha.poderes) || []).forEach((p) => { const r = p && p.ativa && !itemAnulado(ficha, 'poderes', p.id) ? normalizarReflexo(p.reflexo) : null; if (r) lista.push({ origem: 'poder', id: p.id, nome: p.nome || 'Poder', reflexo: r, semComoPoder: !!p.semComoPoder }); });
     ((ficha && ficha.ataquesElementais) || []).forEach((m) => { const r = m && m.equipado && !itemAnulado(ficha, 'ataquesElementais', m.id) ? normalizarReflexo(m.reflexo) : null; if (r) lista.push({ origem: 'tecnica', id: m.id, nome: m.nome || 'Técnica', reflexo: r, semComoPoder: !!m.semComoPoder }); });
-    return lista;
+    return lista.filter(i => !reflexoSemEnergia(ficha, i));
+}
+
+// ⛔ O Reflexo gasta uma energia bloqueada pelo pós-uso (core/bloqueioDepois.js)? "Como Poder" não gasta nada.
+function reflexoSemEnergia(ficha, item) {
+    const r = item.reflexo;
+    if (!(r.custoModo === 'igual' || r.custoPercentual > 0) || !motivoEnergiaBloqueada(ficha, r.energia)) return false;
+    return !(r.comoPoder && podeConjurarComoPoder(ficha, { semComoPoder: item.semComoPoder }));
 }
 
 // Custo do Reflexo (escala exibida da energia). Três casos:

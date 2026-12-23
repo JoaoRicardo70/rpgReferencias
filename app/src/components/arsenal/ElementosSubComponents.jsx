@@ -6,7 +6,7 @@ import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 import { ABAS_CARTAO } from '../../core/grimorioCartao';
 import MarcasEditor from '../shared/MarcasEditor';
-import { itemAnulado } from '../../core/anulacao';
+import { itemAnulado, motivoItemAnulado } from '../../core/anulacao';
 import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
@@ -433,7 +433,7 @@ export function ElementosMagiaCard({ magia }) {
                     <div className="gp-selos">
                         <span className="grimorio-selo gp-selo-elemento">{elemText}{isInato ? ' · inato' : ''}</span>
                         {magia.uso === 'infusao' && <span className="uso-habilidade-selo" title="Desequipa sozinha quando o golpe termina">✨ Infusão: Ação Bônus, vale 1 golpe</span>}
-                        {itemAnulado(minhaFicha, 'ataquesElementais', magia.id) && <span className="grimorio-selo gp-selo-anulado" title="Alguém anulou esta Técnica: não é preparada nem entra no golpe até o próximo turno">🚫 Anulada até o próximo turno</span>}
+                        {itemAnulado(minhaFicha, 'ataquesElementais', magia.id) && <span className="grimorio-selo gp-selo-anulado" title={`${motivoItemAnulado(minhaFicha, 'ataquesElementais', magia)} Não é preparada nem entra no golpe.`}>🚫 Anulada por enquanto</span>}
                         {(magia.marcas || []).includes('selo') && <span className="grimorio-selo" title="Golpe com marca Selo">🔏 Selo</span>}
                     </div>
                 </div>

@@ -9,6 +9,7 @@
 import { removerEscudosDoPoder, sincronizarEscudoDoPoder, normalizarEscudoAoLigar } from './escudos.js';
 import { podeUsar, gastarUso } from './usosPoder.js';
 import { emRecarga, iniciarRecarga } from './recargaPoder.js';
+import { iniciarBloqueioDepois, motivoCustosBloqueados } from './bloqueioDepois.js';
 import { poderBloqueado } from './racas.js';
 import { avaliarRequisitos, desligarSemRequisito } from './requisitosHabilidade.js';
 import { FATOR_EXIBICAO_VITAIS, getTetoExibidoComFator, capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
@@ -138,20 +139,25 @@ export function cobrarCustoDeAtivacao(ficha, p) {
 
 // Desliga um Poder NO RASCUNHO pelo mesmo caminho do togglePoder (captura máximos -> desliga -> mantém a % dos vitais).
 // 🌳 Em cascata: o que exigia este Poder ligado (requisitos, core/requisitosHabilidade.js) desliga junto.
-export function desligarPoderNoRascunho(ficha, id) {
-    const desligou = desligarSemCascata(ficha, id);
-    if (desligou) desligarSemRequisito(ficha, desligarSemCascata);
+export function desligarPoderNoRascunho(ficha, id, { semBloqueio = false } = {}) {
+    const desligar = semBloqueio ? desligarNaEdicao : desligarSemCascata;
+    const desligou = desligar(ficha, id);
+    if (desligou) desligarSemRequisito(ficha, desligar);
     return desligou;
 }
 
+// Desligar por edição ou exclusão (o mesmo caminho, sem cobrar o bloqueio pós-uso, core/bloqueioDepois.js).
+export const desligarNaEdicao = (ficha, id) => desligarSemCascata(ficha, id, { semBloqueio: true });
+
 // 🌳 Depois de desequipar uma arma, dessincronizar um Pacto ou desequipar uma Técnica: desliga o que dependia disso.
 // Devolve os nomes desligados.
-export function desligarOQuePerdeuRequisito(ficha) {
-    return desligarSemRequisito(ficha, desligarSemCascata);
+// `semBloqueio`: a origem foi excluída ou editada, não desligada em jogo (core/bloqueioDepois.js).
+export function desligarOQuePerdeuRequisito(ficha, { semBloqueio = false } = {}) {
+    return desligarSemRequisito(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata);
 }
 
 // Só este Poder (a cascata chama esta, um por vez).
-export function desligarSemCascata(ficha, id) {
+export function desligarSemCascata(ficha, id, { semBloqueio = false } = {}) {
     const p = (ficha.poderes || []).find(po => po && (po.id === id || String(po.id) === String(id)));
     if (!p || !p.ativa) return false;
     const antes = capturarMaximosAtuais(ficha);
@@ -159,6 +165,8 @@ export function desligarSemCascata(ficha, id) {
     rescalarVitaisProporcional(ficha, antes);
     // 🛡️ O escudo que o Poder criou ao ligar (escudoAoLigar) some junto.
     removerEscudosDoPoder(ficha, p.id);
+    // ⛔ O preço de depois: turnos sem certas energias/Técnicas (core/bloqueioDepois.js).
+    if (!semBloqueio) iniciarBloqueioDepois(ficha, p);
     return true;
 }
 
@@ -172,6 +180,8 @@ export function ligarPoderNoRascunho(ficha, id, cenaId = 'default', cenario = nu
     if (p.uso === 'direto') return { ok: false, motivo: 'é de uso direto (use o botão Usar)' };
     if (!podeUsar(ficha, p, cenaId)) return { ok: false, motivo: 'sem usos restantes' };
     if (emRecarga(p)) return { ok: false, motivo: 'em recarga' };
+    const bloqueio = motivoCustosBloqueados(ficha, normalizarCustosPorTurno(p.custoPorTurno));
+    if (bloqueio) return { ok: false, motivo: bloqueio };
     if (poderBloqueado(cenario, ficha, p).bloqueado) return { ok: false, motivo: 'bloqueada (Habilidade de Raça)' };
     const req = avaliarRequisitos(ficha, p, cenario);
     if (!req.ok) return { ok: false, motivo: `falta ${req.faltando.join(' e ')}` };
