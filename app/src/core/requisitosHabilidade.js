@@ -268,6 +268,13 @@ function acharOrigem(ficha, o) {
     if (o.tipo === 'arma' || o.tipo === 'armaEspiritual') return acharArma(ficha, o.id, o.nome);
     return acharPacto(ficha, o.id, o.nome);
 }
+// 🌳 O item do Grimório (Poder ou Técnica) de onde este nasce, para ir até ele; null para arma, pacto ou origem fora da ficha.
+export function itemDaOrigem(ficha, origem) {
+    const o = normalizarOrigem(origem);
+    if (!o || (o.tipo !== 'poder' && o.tipo !== 'tecnica')) return null;
+    const item = acharOrigem(ficha, o);
+    return item ? { tipo: o.tipo, item } : null;
+}
 // Chave da origem NESTA ficha: a do item achado (pelo id ou pelo nome); sem item, uma chave que nada usa.
 const chaveOrigemNa = (ficha, o) => {
     const item = acharOrigem(ficha, o);

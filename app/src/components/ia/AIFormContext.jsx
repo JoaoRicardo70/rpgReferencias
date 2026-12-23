@@ -1398,7 +1398,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ? `👹 ${proposta.objeto?.nome || 'NPC'} criado na mesa (Visor de Entidades e Gaveta de Tokens).`
                 : proposta.edicao
                 ? `✏️ ${proposta.objeto?.nome || 'Item'} editado na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`
-                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? `montado na ficha${Array.isArray(gravado.ids) && gravado.ids.length > 1 ? ` com ${gravado.ids.length - 1} habilidade(s) de dentro` : ''}` : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
+                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? `montado na ficha${Array.isArray(gravado.ids) && gravado.ids.length > 1 ? ` com ${gravado.ids.length - 1} habilidade(s) de dentro (na categoria Habilidades; o 🌿 Derivadas do cartão leva até cada uma)` : ''}` : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
             dialogos.avisar(`Não foi possível aplicar: ${err?.message || 'erro desconhecido'}.`, 'erro');

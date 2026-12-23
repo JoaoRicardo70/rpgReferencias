@@ -279,6 +279,8 @@ describe('OrigemRequisitosCampos - tipos de arma do Mestre', () => {
 
 describe('RequisitosNoCartao', () => {
     const f = ficha();
+    // Os nomes de origem/derivadas viram botões (ir até o item): o texto do selo fica dividido em elementos.
+    const temSelo = (re) => [...document.querySelectorAll('.req-cartao-selo')].some(e => re.test(e.textContent));
     const montar = (item, extra = {}) => render(<RequisitosNoCartao item={item} tipo="poder" ficha={f} {...extra} />);
 
     it('item nulo ou sem origem/filhas/requisitos nao renderiza nada', () => {
@@ -289,10 +291,10 @@ describe('RequisitosNoCartao', () => {
     });
     it('mostra origem e derivadas', () => {
         montar(f.poderes[0]);
-        expect(screen.getByText(/Derivadas: Filha da Alfa/)).toBeTruthy();
+        expect(temSelo(/Derivadas: Filha da Alfa/)).toBe(true);
         cleanup();
         montar(f.poderes[2]);
-        expect(screen.getByText(/Nasce de: Forma Alfa/)).toBeTruthy();
+        expect(temSelo(/Nasce de: Forma Alfa/)).toBe(true);
     });
     it('Falta quando requisito nao vale', () => {
         montar({ id: 10, nome: 'X', requisitos: [{ tipo: 'ligado', ref: { tipo: 'poder', id: '2' } }, { tipo: 'desarmado' }] });
@@ -335,7 +337,7 @@ describe('RequisitosNoCartao', () => {
     it('tipo tecnica usa a chave de tecnica para derivadas', () => {
         const g = { ...ficha(), poderes: [{ id: 50, nome: 'Filha Tec', nasceDe: { tipo: 'tecnica', id: 'a' } }] };
         render(<RequisitosNoCartao item={g.ataquesElementais[0]} tipo="tecnica" ficha={g} />);
-        expect(screen.getByText(/Derivadas: Filha Tec/)).toBeTruthy();
+        expect(temSelo(/Derivadas: Filha Tec/)).toBe(true);
     });
     it('origem removida aparece como (removida)', () => {
         montar({ id: 11, nome: 'Orfa', nasceDe: { tipo: 'poder', id: 404 } });

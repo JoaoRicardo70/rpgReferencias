@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { FERRAMENTA_DO_LOTE,
     normalizarPoder, normalizarMagia, normalizarItem, normalizarTierList, normalizarProposta,
     avaliarEquilibrio, anexarNaLista, resumirProposta, DECLARACOES_CRIACAO, TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE,
-    ATRIBUTOS_EFEITO, PROPRIEDADES_EFEITO, IDS_RANKS, ELEMENTOS_CONHECIDOS, CAMPO_FICHA_POR_TIPO, removerDaLista,
+    ATRIBUTOS_EFEITO, ATRIBUTOS_EFEITO_PODER, PROPRIEDADES_EFEITO, IDS_RANKS, ELEMENTOS_CONHECIDOS, CAMPO_FICHA_POR_TIPO, removerDaLista,
 } from './sextaFeiraCriacao';
 
 describe('normalizarPoder', () => {
@@ -373,7 +373,9 @@ describe('DECLARACOES_CRIACAO / constantes', () => {
     });
     it('enums dos efeitos vem das constantes do app', () => {
         const ef = DECLARACOES_CRIACAO[0].parameters.properties.efeitos.items.properties;
-        expect(ef.atributo.enum).toEqual(ATRIBUTOS_EFEITO);
+        // propor_habilidade aceita também o ⚡ Poder Direto (só Poderes e Itens).
+        expect(ef.atributo.enum).toEqual(ATRIBUTOS_EFEITO_PODER);
+        expect(ATRIBUTOS_EFEITO_PODER).toEqual([...ATRIBUTOS_EFEITO, 'poder_direto']);
         expect(ef.propriedade.enum).toEqual(PROPRIEDADES_EFEITO);
         expect(ATRIBUTOS_EFEITO).toContain('forca');
     });

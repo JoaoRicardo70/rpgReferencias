@@ -15,7 +15,7 @@ import { comSubstitui } from './revisaoProposta.js';
 import { comEditar } from './edicaoSexta.js';
 import { IDS_AMEACAS_NPC, AMEACA_PADRAO, ATRIBUTOS_NPC, VITAIS_NPC, MAX_LISTA_NPC, MAX_NOME_NPC, FATOR_VITAIS_NPC, numerosDoNpc, resumirNpc } from './npcSexta.js';
 import { dadosLimitadosDaTecnica, getNivelLimiteDados, textoLimitesDados } from './limiteDados.js';
-import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO } from './efeitos-constants.js';
+import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO, GRUPO_PODER_DIRETO } from './efeitos-constants.js';
 import { normalizarPasta } from './pastas.js';
 import { normalizarTipoAcao } from './acoesTecnica.js';
 import { normalizarUsos } from './usosPoder.js';
@@ -47,6 +47,10 @@ import { TIPOS_DANO } from './tiposDano.js';
 import { normalizarCombo, normalizarFollowUp, resumirCombo, TIPOS_GOLPE, ACOES_GOLPE, QUANDO_FOLLOW_UP, LIMITES as LIMITES_COMBO } from './combos.js';
 // Inclui as Reações (efeito reacao_<gatilho> + propriedade do efeito): a Sexta-Feira não pode rebaixá-las a efeito numérico comum.
 export const ATRIBUTOS_EFEITO = [...ATRIBUTOS_AGRUPADOS.flatMap(g => g.options), ...GRUPO_REACOES.options, ...GRUPO_IDENTIFICACAO.options];
+// ⚡ Poder Direto (multiplica o Poder Calculado do Scouter, core/poder.js > getPoderDiretoMultiplier) só vale nos efeitos de
+// Poderes e Itens: nos buffs de Combo/Suporte ele não faria nada, por isso fica numa lista à parte.
+export const ATRIBUTO_PODER_DIRETO = GRUPO_PODER_DIRETO.options[0];
+export const ATRIBUTOS_EFEITO_PODER = [...ATRIBUTOS_EFEITO, ...GRUPO_PODER_DIRETO.options];
 export const PROPRIEDADES_EFEITO = [...PROPRIEDADE_OPTIONS, ...PROPRIEDADES_REACAO];
 // Ids das categorias de poder (lista única em core/categoriasPoder.js; aqui só os ids, usados nos enums e validações).
 export const CATEGORIAS_PODER = IDS_CATEGORIA_PODER;
@@ -198,14 +202,14 @@ function escolher(valor, lista, padrao, rotulo, avisos) {
 }
 
 // `contadores`: [{ id, nome }] da ficha de quem recebe; `escalaContador.contadorId` pode vir como id OU como NOME do contador.
-function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = []) {
+function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = [], { poderDireto = false } = {}) {
     const itens = Array.isArray(lista) ? lista : [];
     if (itens.length > 12) avisos.push(`${rotulo}: só os 12 primeiros efeitos foram mantidos (${itens.length - 12} ficaram de fora).`);
     return itens.slice(0, 12).map((e, i) => {
         const avisosEfeito = [];
         const efeito = {
             nome: texto(e?.nome, 80) || `Efeito ${i + 1}`,
-            atributo: escolher(e?.atributo, ATRIBUTOS_EFEITO, padraoAtributo, 'Atributo', avisosEfeito),
+            atributo: escolher(e?.atributo, poderDireto ? ATRIBUTOS_EFEITO_PODER : ATRIBUTOS_EFEITO, padraoAtributo, 'Atributo', avisosEfeito),
             propriedade: escolher(e?.propriedade, PROPRIEDADES_EFEITO, 'base', 'Propriedade', avisosEfeito),
             // O app guarda o valor como texto digitado.
             valor: String(numero(e?.valor, 0)),
@@ -219,6 +223,11 @@ function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = [
             }
             efeito.valor = dado;
             efeito.propriedade = 'base';
+        }
+        // ⚡ Poder Direto só existe como multiplicador (getPoderDiretoMultiplier ignora a soma fixa).
+        if (efeito.atributo === ATRIBUTO_PODER_DIRETO && !ehPropriedadeMultiplicador(efeito.propriedade)) {
+            avisos.push(`${rotulo} ${i + 1}: Poder Direto só funciona com multiplicador (mbase, mgeral, mformas, mabs ou munico), não "${efeito.propriedade}"; o efeito foi descartado.`);
+            return null;
         }
         // Condição ("quando") e escopo (a que rolagem vale) são opcionais (core/efeitosCondicionais.js). Um que o sistema não reconhece
         // DESCARTA o efeito: deixá-lo valer sempre (ou em outra rolagem) daria a vantagem/bônus onde ele nunca deveria valer.
@@ -430,8 +439,8 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
         elementosAfetados: texto(d.elementosAfetados, 200),
         categoria,
         ativa: false,
-        efeitos: normalizarEfeitos(d.efeitos, 'forca', avisos, 'Efeito ativo', contadoresFicha),
-        efeitosPassivos: normalizarEfeitos(d.efeitosPassivos, 'evasiva', avisos, 'Efeito passivo', contadoresFicha),
+        efeitos: normalizarEfeitos(d.efeitos, 'forca', avisos, 'Efeito ativo', contadoresFicha, { poderDireto: true }),
+        efeitosPassivos: normalizarEfeitos(d.efeitosPassivos, 'evasiva', avisos, 'Efeito passivo', contadoresFicha, { poderDireto: true }),
         imagemUrl: '',
         dadosQtd: inteiro(d.dadosQtd, 0, 0, 1000),
         dadosFaces: inteiro(d.dadosFaces, 20, 1, 1000),
@@ -695,8 +704,8 @@ export function normalizarItem(dados) {
         dadosFaces: arma ? inteiro(d.dadosFaces, 20, 1, 1000) : 0,
         alcance: arma ? alcance(d.alcance) : 0,
         // Qualquer tipo de item guarda efeitos: os ATIVOS só valem com o toggle ligado, os PASSIVOS sempre que equipado.
-        efeitos: normalizarEfeitos(d.efeitos, 'forca', avisos, 'Efeito ativo'),
-        efeitosPassivos: normalizarEfeitos(d.efeitosPassivos, 'evasiva', avisos, 'Efeito passivo'),
+        efeitos: normalizarEfeitos(d.efeitos, 'forca', avisos, 'Efeito ativo', [], { poderDireto: true }),
+        efeitosPassivos: normalizarEfeitos(d.efeitosPassivos, 'evasiva', avisos, 'Efeito passivo', [], { poderDireto: true }),
         equipado: false,
     };
     anexarEstadosReflexoSuporte(objeto, d, avisos, { reflexo: false });
@@ -845,7 +854,8 @@ export function avaliarEquilibrio(tipo, objeto, fichaAlvo) {
             if (novo > maior * 1.5) avisos.push(`Dano médio ${novo.toFixed(1)} vs. o maior atual ${maior.toFixed(1)}: bem mais forte que o que o personagem já tem.`);
         }
         const efeitosGrandes = [...(objeto.efeitos || []), ...(objeto.efeitosPassivos || [])]
-            .filter(e => ['mgeral', 'mabs', 'munico', 'mbase', 'mformas'].includes(e.propriedade) && Number(e.valor) >= 2);
+            // Poder Direto em mbase/mgeral/mformas/mabs soma a 1 (valor 1 = x2): o limiar dele é 1.
+            .filter(e => ['mgeral', 'mabs', 'munico', 'mbase', 'mformas'].includes(e.propriedade) && Number(e.valor) >= (e.atributo === ATRIBUTO_PODER_DIRETO && e.propriedade !== 'munico' ? 1 : 2));
         if (efeitosGrandes.length) avisos.push('Tem multiplicador de 2x ou mais: impacto grande no Poder Calculado.');
     }
     // Categoria especial ainda não liberada na Hierarquia da Alma: grava mesmo assim (o Mestre pode liberar depois), mas avisa.
@@ -914,6 +924,12 @@ const EFEITOS_SCHEMA = {
         },
         required: ['atributo', 'propriedade', 'valor'],
     },
+};
+// Os mesmos efeitos com o ⚡ Poder Direto (só Poderes e Itens; nos buffs de Combo ele não faria nada).
+const EFEITOS_SCHEMA_PODER = {
+    ...EFEITOS_SCHEMA,
+    description: `${EFEITOS_SCHEMA.description} poder_direto = multiplica o Poder do Scouter (só com propriedade multiplicadora). Em mbase/mgeral/mformas/mabs o valor SOMA a 1, então xN = N-1 ("x400 no Poder Direto pelo MP de Formas" = {"atributo":"poder_direto","propriedade":"mformas","valor":399}); em munico o valor é o próprio N.`,
+    items: { ...EFEITOS_SCHEMA.items, properties: { ...EFEITOS_SCHEMA.items.properties, atributo: { type: 'STRING', enum: ATRIBUTOS_EFEITO_PODER } } },
 };
 const ALVO_SCHEMA = { type: 'STRING', description: 'Personagem que recebe (vazio = quem está pedindo). Jogadores só podem pedir para si.' };
 
@@ -1021,7 +1037,7 @@ export const DECLARACOES_CRIACAO = [
                 aoDesligar: { type: 'OBJECT', description: 'Dano em si quando desligado à mão. Omita se não houver.', properties: { dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, texto: { type: 'STRING' } } },
                 usosPor: { type: 'STRING', enum: ['cena', 'descanso'], description: 'Quando os usos renovam: cena (ao trocar de cena ou descansar) ou descanso. Só com usosMax.' },
                 maestria: { type: 'NUMBER' }, maestriaRequerida: { type: 'NUMBER' }, fadigaPorUso: { type: 'NUMBER', description: 'Só Formas.' },
-                efeitos: EFEITOS_SCHEMA, efeitosPassivos: EFEITOS_SCHEMA,
+                efeitos: EFEITOS_SCHEMA_PODER, efeitosPassivos: EFEITOS_SCHEMA_PODER,
                 aplicaEstados: ESTADOS_SCHEMA, reflexo: REFLEXO_SCHEMA, suporte: SUPORTE_SCHEMA,
                 habilidades: HABILIDADES_INTERNAS_SCHEMA,
             },
@@ -1099,7 +1115,7 @@ export const DECLARACOES_CRIACAO = [
                 raridade: { type: 'STRING', enum: RARIDADES_ITEM },
                 bonusTipo: { type: 'STRING', enum: BONUS_ITEM }, bonusValor: { type: 'NUMBER' },
                 dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, alcance: { type: 'NUMBER' },
-                efeitos: EFEITOS_SCHEMA, efeitosPassivos: EFEITOS_SCHEMA,
+                efeitos: EFEITOS_SCHEMA_PODER, efeitosPassivos: EFEITOS_SCHEMA_PODER,
                 aplicaEstados: ESTADOS_SCHEMA, suporte: SUPORTE_SCHEMA,
             },
             required: ['nome', 'tipo'],
