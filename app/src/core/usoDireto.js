@@ -96,6 +96,7 @@ export function descreverDireto(ficha, p, cenaId = 'default') {
     if (h.dano) selos.push(`💥 ${h.dano.valor}`);
     if (h.estados && h.estados.length) selos.push('🩸 estado');
     if (h.suporte) selos.push('✨ cura/escudo/bônus');
+    if (h.suporte && h.suporte.restaura) selos.push('🔋 energia');
     if (h.empurrao) selos.push(`👊 ${h.arremesso?.puxa ? 'puxa' : 'empurra'} ${h.empurrao}`);
     const usos = descreverUsos(ficha, p, cenaId);
     if (usos) selos.push(`🔁 ${usos}`);

@@ -812,6 +812,7 @@ function PaginaSuprimentos() {
                                     <button onClick={() => removeItemById(item.id)} style={{ background: 'transparent', border: 'none', color: '#ff003c', cursor: 'pointer', fontWeight: 'bold', fontSize: '1.2em' }}>✖</button>
                                 </div>
                                 <AreaMagica valor={item.desc} onChange={v => updateItemById(item.id, 'desc', v)} placeholder="Efeito da poção ou utilidade..." styleExtra={{ minHeight: '30px', fontSize: '0.85em' }} />
+                                {item.tipo === 'consumivel' && <SuporteEditor colecao="inventario" itemId={item.id} />}
                             </div>
                         );
                     })}

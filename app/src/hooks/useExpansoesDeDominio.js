@@ -44,7 +44,7 @@ function barreiraMaisGasta(a, b) {
     return { ...b, dentro: menor(a.dentro, b.dentro), fora: menor(a.fora, b.fora) };
 }
 
-const temEfeitos = (hab) => !!(hab && (habilidadeAgride(hab) || (hab.suporte && ((hab.suporte.buffs || []).length || hab.suporte.cura || hab.suporte.escudo))));
+const temEfeitos = (hab) => !!(hab && (habilidadeAgride(hab) || (hab.suporte && ((hab.suporte.buffs || []).length || hab.suporte.cura || hab.suporte.escudo || hab.suporte.restaura))));
 
 export default function useExpansoesDeDominio() {
     const minhaFicha = useStore(s => s.minhaFicha);

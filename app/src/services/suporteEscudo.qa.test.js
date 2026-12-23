@@ -176,7 +176,7 @@ describe('planejarUsoSuporte com escudo', () => {
     });
     it('suporte so de escudo passivo e invalido (sem cura/buffs/escudo)', () => {
         const p = planejarUsoSuporte({ item: { id: 'i', nome: 'N', suporte: { modo: 'passivo', escudo: { valor: 9 } } }, meuNome: 'Mago A', fichas: { 'Mago A': ficha() } });
-        expect(p.erro).toMatch(/não tem Cura nem Buffs/);
+        expect(p.erro).toMatch(/não tem Cura, Energia, Escudo nem Buffs/);
     });
     it('imunidade total do alvo NAO impede ganhar escudo', () => {
         const f = ficha({ combate: { imunidadeTotal: { turnosRestantes: 2, origem: 'x' } } });

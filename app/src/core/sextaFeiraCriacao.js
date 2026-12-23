@@ -39,7 +39,7 @@ import { descreverDuracaoSpec } from './duracaoEstados.js';
 import { normalizarAplicaEstados, ATRIBUTOS_TESTE, ROTULO_ATRIBUTO, LIMITES_ESTADOS } from './estadosGolpe.js';
 import { ESTADOS, nomeDoEstado, iconeDoEstado, MAX_STACKS } from './condicoes.js';
 import { normalizarReflexo, MODOS_REFLEXO, ENERGIAS_REFLEXO } from './reflexo.js';
-import { normalizarSuporte, MODOS_ALVO_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE } from './suporte.js';
+import { normalizarSuporte, MODOS_ALVO_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE } from './suporte.js';
 import { IDS_CATEGORIA_PODER, CATEGORIAS_PODER as CATEGORIAS_PODER_INFO, categoriaLiberadaNaFicha } from './categoriasPoder.js';
 import { normalizarHabilidade, TIPOS_HABILIDADE, rotuloTipoHabilidade, ALVOS_HABILIDADE, LIMITE_HABILIDADES, LIMITE_ALVOS_HABILIDADE, LIMITE_DESCRICAO_HABILIDADE, LIMITE_EFEITO_MESA } from './habilidadesPoder.js';
 import { SENTIDOS, RANK_MIN as RANK_GENJUTSU_MIN, RANK_MAX as RANK_GENJUTSU_MAX, rotuloSentido } from './ilusoes.js';
@@ -320,7 +320,7 @@ function anexarEstadosReflexoSuporte(objeto, d, avisos, { reflexo = true } = {})
     if (d.suporte !== undefined && d.suporte !== null) {
         const su = normalizarSuporte(d.suporte && typeof d.suporte === 'object' ? { ...d.suporte, buffs: buffsComQuandoCanonico(d.suporte.buffs) } : d.suporte);
         const buffsBrutos = Array.isArray(d.suporte?.buffs) ? d.suporte.buffs.length : 0;
-        if (!su) avisos.push('Suporte vazio ou inválido (sem cura, escudo e buffs válidos); foi ignorado.');
+        if (!su) avisos.push('Suporte vazio ou inválido (sem cura, energia, escudo e buffs válidos); foi ignorado.');
         else {
             if (su.buffs.length < buffsBrutos) avisos.push(`${buffsBrutos - su.buffs.length} buff(s) de Suporte com atributo/propriedade inválido ou acima do limite foram descartados.`);
             objeto.suporte = su;
@@ -354,6 +354,10 @@ export function descreverExtrasProposta(objeto) {
             const cv = [c.dadosQtd ? `${c.dadosQtd}d${c.dadosFaces}` : '', c.fixo ? String(c.fixo) : '', c.percVida ? `${c.percVida}% da Vida` : ''].filter(Boolean).join('+');
             if (cv) partes.push(`Cura ${cv}`);
             if (c.energias) partes.push(`Regenera ${Object.keys(c.energias).map(k => `${c.energias[k]}% ${k}`).join(', ')} por turno`);
+        }
+        if (su.restaura) {
+            const e = su.restaura;
+            partes.push(`Recupera ${[e.dadosQtd ? `${e.dadosQtd}d${e.dadosFaces}` : '', e.fixo ? String(e.fixo) : '', e.perc ? `${e.perc}%` : ''].filter(Boolean).join('+')} de ${e.energias.join(', ')}`);
         }
         if (su.escudo) partes.push(`${su.escudo.tipo === 'vidaTemporaria' ? 'Vida temporária' : 'Escudo'} ${[su.escudo.valor ? String(su.escudo.valor) : '', su.escudo.percVida ? `${su.escudo.percVida}% da Vida máx. do alvo` : ''].filter(Boolean).join('+')}`);
         if (su.buffs.length) {
@@ -405,6 +409,7 @@ const SUPORTE_SCHEMA = {
     properties: {
         cura: { type: 'OBJECT', description: 'Cura = dados + valor fixo + % da Vida máxima do alvo. No modo passivo, energias = % do máximo de cada energia recuperado por turno (0-100).', properties: { dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, fixo: { type: 'NUMBER' }, percVida: { type: 'NUMBER' }, energias: { type: 'OBJECT', properties: { mana: { type: 'NUMBER' }, aura: { type: 'NUMBER' }, chakra: { type: 'NUMBER' }, corpo: { type: 'NUMBER' } } } } },
         escudo: { type: 'OBJECT', description: 'Escudo ou Vida temporária dado a cada destinatário (só no modo uso): valor fixo + % da Vida máxima DO ALVO. Ex.: Parede de 150 = {"valor":150,"tipo":"escudo"}; Heroísmo = {"percVida":20,"tipo":"vidaTemporaria"}.', properties: { valor: { type: 'NUMBER' }, percVida: { type: 'NUMBER', description: '% da Vida máxima do alvo (0-1000).' }, tipo: { type: 'STRING', enum: ['escudo', 'vidaTemporaria'] } } },
+        restaura: { type: 'OBJECT', description: 'Energia devolvida a cada destinatário ao usar (só no modo uso): dados + fixo (pontos) + perc (% do máximo), para CADA energia da lista. Ex.: "1d12+4 de Aura" = {"dadosQtd":1,"dadosFaces":12,"fixo":4,"energias":["aura"]}.', properties: { dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, fixo: { type: 'NUMBER' }, perc: { type: 'NUMBER' }, energias: { type: 'ARRAY', items: { type: 'STRING', enum: ENERGIAS_REGENERAVEIS_SUPORTE } } }, required: ['energias'] },
         buffs: { type: 'ARRAY', description: 'Buffs temporários no mesmo formato dos efeitos.', items: { type: 'OBJECT', properties: { atributo: { type: 'STRING', enum: ATRIBUTOS_EFEITO }, propriedade: { type: 'STRING', enum: PROPRIEDADES_EFEITO }, valor: { type: 'NUMBER' }, dado: { type: 'STRING', description: 'Só dano_dados: o dado NdM (ex.: "20d6"); use valor 0.' }, quando: { type: 'STRING', description: 'Só dano_dados: condição (em_combate, alvo_com_debuff, combos_finalizados:<N>, primeiro_ataque_do_turno, ataque_com_vantagem, sneak_attack, alvo_nao_agiu...).' } }, required: ['atributo', 'propriedade', 'valor'] } },
         modo: { type: 'STRING', enum: ['uso', 'passivo'], description: 'uso = ativo; passivo = sempre ligado enquanto o Poder/Item estiver em uso (só em quem usa).' },
         duracao: { type: 'INTEGER', description: `Turnos dos buffs (0 = sem prazo, máx. ${LIMITES_SUPORTE.duracaoMax}).` },

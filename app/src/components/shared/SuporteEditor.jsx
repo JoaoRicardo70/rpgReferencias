@@ -3,11 +3,11 @@ import useStore from '../../stores/useStore';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import EditorBuffs from '../combos/EditorBuffs';
 import { lerAlvoDeEditor, acharAlvoParaGravar } from './alvoDeEditor';
-import { normalizarSuporte, TIPOS_ESCUDO_SUPORTE, MODOS_ALVO_SUPORTE, MODOS_SUPORTE, DURACOES_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE } from '../../core/suporte';
-import { usarSuporte } from '../../services/suporte';
+import { normalizarSuporte, suporteDoItem, ehConsumivel, quantidadeDoConsumivel, TIPOS_ESCUDO_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE, MODOS_ALVO_SUPORTE, MODOS_SUPORTE, DURACOES_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE } from '../../core/suporte';
+import { usarSuporte, ROTULO_ENERGIA_SUPORTE } from '../../services/suporte';
 import { relacaoEntre, comoCombatente, ladoEstaOculto } from '../../core/lados';
 
-const SUPORTE_VAZIO = { cura: { dadosQtd: 0, dadosFaces: 8, fixo: 0, percVida: 0 }, escudo: { valor: 0, percVida: 0, tipo: 'escudo' }, buffs: [], modo: 'uso', duracaoModo: 'turnos', duracao: 3, alvos: 'aliados', maxAlvos: 3, custoPercentual: 0, energia: 'mana', acao: 'padrao' };
+const SUPORTE_VAZIO = { cura: { dadosQtd: 0, dadosFaces: 8, fixo: 0, percVida: 0 }, escudo: { valor: 0, percVida: 0, tipo: 'escudo' }, restaura: { dadosQtd: 0, dadosFaces: 8, fixo: 0, perc: 0, energias: ['mana', 'aura', 'chakra', 'corpo'] }, buffs: [], modo: 'uso', duracaoModo: 'turnos', duracao: 3, alvos: 'aliados', maxAlvos: 3, custoPercentual: 0, energia: 'mana', acao: 'padrao' };
 
 // ✨ Cura e Buffs de um Poder, Técnica ou Item (core/suporte.js): configura (cura em dados/fixo/% da Vida e buffs temporários em
 // si e/ou em aliados) e USA, escolhendo os aliados. Grava direto no item da ficha em foco.
@@ -22,8 +22,8 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
     const [escolhidos, setEscolhidos] = useState([]);
 
     const item = lerAlvoDeEditor(ficha, colecao, itemId, estado);
-    const atual = useMemo(() => normalizarSuporte(item && item.suporte), [item]);
-    const form = rascunho || (atual ? { ...SUPORTE_VAZIO, ...atual, cura: atual.cura || SUPORTE_VAZIO.cura, escudo: atual.escudo || SUPORTE_VAZIO.escudo } : SUPORTE_VAZIO);
+    const atual = useMemo(() => suporteDoItem(item), [item]);
+    const form = rascunho || (atual ? { ...SUPORTE_VAZIO, ...atual, cura: atual.cura || SUPORTE_VAZIO.cura, escudo: atual.escudo || SUPORTE_VAZIO.escudo, restaura: atual.restaura || SUPORTE_VAZIO.restaura } : SUPORTE_VAZIO);
     const cenario = useStore(s => s.cenario);
     const isMestre = useStore(s => s.isMestre);
     // Possíveis alvos: TODOS os outros (ninguém some), com os aliados primeiro (core/lados.js > relacaoEntre) e um rótulo da relação.
@@ -42,6 +42,7 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
 
     const alterar = useCallback((patch) => setRascunho({ ...form, ...patch }), [form]);
     const alterarCura = (patch) => alterar({ cura: { ...form.cura, ...patch } });
+    const alterarRestaura = (patch) => alterar({ restaura: { ...form.restaura, ...patch } });
     const alterarEscudo = (patch) => alterar({ escudo: { ...form.escudo, ...patch } });
 
     const salvar = useCallback(() => {
@@ -53,7 +54,7 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
         });
         callSave();
         setRascunho(null);
-        adicionarAviso && adicionarAviso(normalizado ? 'Cura/Buffs salvos.' : 'Nada para salvar: coloque uma Cura, um Escudo ou um Buff.', normalizado ? 'info' : 'alerta');
+        adicionarAviso && adicionarAviso(normalizado ? 'Cura/Buffs salvos.' : 'Nada para salvar: coloque uma Cura, Energia, um Escudo ou um Buff.', normalizado ? 'info' : 'alerta');
     }, [form, updateFicha, callSave, colecao, itemId, estado, adicionarAviso]);
 
     const remover = useCallback(() => {
@@ -70,6 +71,8 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
 
     if (!item) return null;
     const alternarAliado = (n) => setEscolhidos(l => (l.includes(n) ? l.filter(x => x !== n) : [...l, n]));
+    const consumivel = ehConsumivel(item);
+    const restam = consumivel ? quantidadeDoConsumivel(item) : null;
     const passivo = form.modo === 'passivo';
     const precisaAliados = atual && atual.alvos !== 'si';
 
@@ -80,12 +83,13 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
             </button>
             {aberto && (
                 <div className="descricoes-ataque-corpo">
-                    <p className="descricoes-ataque-dica">Cura vida e/ou dá buffs a você e/ou a aliados. A cura sofre os cortes de estados como Sangrando.</p>
-                    <div className="estados-golpe-linha">
+                    <p className="descricoes-ataque-dica">Cura vida, recupera energias e/ou dá buffs a você e/ou a aliados. A cura sofre os cortes de estados como Sangrando.</p>
+                    {/* Consumível só tem uso ativo: gastar 1 por vez */}
+                    {!consumivel && <div className="estados-golpe-linha">
                         <select className="input-neon" aria-label="Como funciona" value={form.modo} onChange={e => alterar({ modo: e.target.value })}>
                             {MODOS_SUPORTE.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
                         </select>
-                    </div>
+                    </div>}
                     {passivo && <p className="descricoes-ataque-dica">Passivo: os buffs ficam ligados enquanto o Poder estiver Ativo / a Técnica, o Item ou a Arma em uso, só em você, sem custo. A cura entra como Regeneração no começo do seu turno.</p>}
                     <div className="estados-golpe-linha">
                         <label className="estados-golpe-check">Cura: <input className="input-neon estados-golpe-num" type="number" min="0" max={LIMITES_SUPORTE.dadosQtd} aria-label="Quantidade de dados da cura" value={form.cura.dadosQtd} onChange={e => alterarCura({ dadosQtd: parseInt(e.target.value) || 0 })} />d
@@ -97,6 +101,16 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
                         <span className="estados-golpe-check">Regenera energias (% do máximo por turno):</span>
                         {[['mana', 'Mana'], ['aura', 'Aura'], ['chakra', 'Chakra'], ['corpo', 'Corpo']].map(([k, rotulo]) => (
                             <label key={k} className="estados-golpe-check">{rotulo} <input className="input-neon estados-golpe-num" type="number" min="0" max="100" aria-label={`Regenera ${rotulo} (% do máximo por turno)`} value={(form.cura.energias && form.cura.energias[k]) || 0} onChange={e => alterarCura({ energias: { ...(form.cura.energias || {}), [k]: Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)) } })} /></label>
+                        ))}
+                    </div>}
+                    {!passivo && <div className="estados-golpe-linha" role="group" aria-label="Energia que devolve">
+                        <label className="estados-golpe-check">Energia: <input className="input-neon estados-golpe-num" type="number" min="0" max={LIMITES_SUPORTE.dadosQtd} aria-label="Quantidade de dados da energia" value={form.restaura.dadosQtd} onChange={e => alterarRestaura({ dadosQtd: parseInt(e.target.value) || 0 })} />d
+                            <input className="input-neon estados-golpe-num" type="number" min="2" aria-label="Faces dos dados da energia" value={form.restaura.dadosFaces} onChange={e => alterarRestaura({ dadosFaces: parseInt(e.target.value) || 2 })} /></label>
+                        <label className="estados-golpe-check">+ <input className="input-neon estados-golpe-num" type="number" min="0" aria-label="Energia fixa" value={form.restaura.fixo} onChange={e => alterarRestaura({ fixo: parseFloat(e.target.value) || 0 })} /></label>
+                        <label className="estados-golpe-check">+ <input className="input-neon estados-golpe-num" type="number" min="0" max="100" aria-label="Energia em porcentagem do máximo" value={form.restaura.perc} onChange={e => alterarRestaura({ perc: parseFloat(e.target.value) || 0 })} />% do máximo em</label>
+                        {ENERGIAS_REGENERAVEIS_SUPORTE.map(k => (
+                            <label key={k} className="estados-golpe-check"><input type="checkbox" aria-label={`Recupera ${ROTULO_ENERGIA_SUPORTE[k]}`} checked={form.restaura.energias.includes(k)}
+                                onChange={e => alterarRestaura({ energias: e.target.checked ? [...form.restaura.energias, k] : form.restaura.energias.filter(x => x !== k) })} /> {ROTULO_ENERGIA_SUPORTE[k]}</label>
                         ))}
                     </div>}
                     {!passivo && <div className="estados-golpe-linha">
@@ -144,7 +158,7 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
                                     ))}
                                 </div>
                             )}
-                            <button type="button" className="btn-neon btn-green btn-small" onClick={usar}>✨ Usar {item.nome}</button>
+                            <button type="button" className="btn-neon btn-green btn-small" onClick={usar} disabled={consumivel && restam <= 0}>✨ Usar {item.nome}{consumivel ? ` (restam ${restam})` : ''}</button>
                         </div>
                     )}
                 </div>

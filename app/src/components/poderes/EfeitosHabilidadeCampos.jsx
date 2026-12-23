@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import EditorBuffs from '../combos/EditorBuffs';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
-import { DURACOES_SUPORTE, TIPOS_ESCUDO_SUPORTE, LIMITES_SUPORTE } from '../../core/suporte';
+import { DURACOES_SUPORTE, TIPOS_ESCUDO_SUPORTE, LIMITES_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE, normalizarRestauraSuporte } from '../../core/suporte';
+import { ROTULO_ENERGIA_SUPORTE } from '../../services/suporte';
 import { ALVOS_HABILIDADE, LIMITE_ALVOS_HABILIDADE } from '../../core/habilidadesPoder';
 import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 
 const CURA_VAZIA = { dadosQtd: 0, dadosFaces: 8, fixo: 0, percVida: 0 };
 const ESCUDO_VAZIO = { valor: 0, percVida: 0, tipo: 'escudo' };
+const RESTAURA_VAZIO = { dadosQtd: 0, dadosFaces: 8, fixo: 0, perc: 0, energias: ['mana', 'aura', 'chakra', 'corpo'] };
 
 // Os campos de efeitos automáticos de uma Habilidade no formato do formulário.
 export function efeitosParaFormulario(h) {
@@ -16,18 +18,19 @@ export function efeitosParaFormulario(h) {
         alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim, empurrao: h.empurrao || '', arremesso: h.arremesso || null,
         dano: { valor: '', elemento: '', tiposDano: [], verdadeiro: false, ...(h.dano || {}) },
         estados: h.estados || [],
-        suporte: { cura: { ...CURA_VAZIA, ...(s.cura || {}) }, escudo: { ...ESCUDO_VAZIO, ...(s.escudo || {}) }, buffs: s.buffs || [], duracaoModo: s.duracaoModo || 'turnos', duracao: s.duracao || 3 },
+        suporte: { cura: { ...CURA_VAZIA, ...(s.cura || {}) }, escudo: { ...ESCUDO_VAZIO, ...(s.escudo || {}) }, restaura: { ...RESTAURA_VAZIO, ...(s.restaura || {}) }, buffs: s.buffs || [], duracaoModo: s.duracaoModo || 'turnos', duracao: s.duracao || 3 },
     };
 }
 
 // ⚙️ Editor dos efeitos automáticos (dentro do formulário da Habilidade).
 export default function EfeitosHabilidadeCampos({ f, mudar }) {
     const s = f.suporte;
-    const configurado = !!(String(f.dano.valor).trim() || f.empurrao || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida);
+    const configurado = !!(String(f.dano.valor).trim() || f.empurrao || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida || normalizarRestauraSuporte(s.restaura));
     const [aberto, setAberto] = useState(configurado);
     const dano = (patch) => mudar('dano', { ...f.dano, ...patch });
     const suporte = (patch) => mudar('suporte', { ...s, ...patch });
     const cura = (patch) => suporte({ cura: { ...s.cura, ...patch } });
+    const restaura = (patch) => suporte({ restaura: { ...s.restaura, ...patch } });
     const escudo = (patch) => suporte({ escudo: { ...s.escudo, ...patch } });
     const numero = (rotulo, valor, onChange) => (
         <input className="input-neon hab-form-curto" type="number" min="0" aria-label={rotulo} value={valor} onChange={e => onChange(parseFloat(e.target.value) || 0)} />
@@ -35,7 +38,7 @@ export default function EfeitosHabilidadeCampos({ f, mudar }) {
 
     return (
         <div className="hab-form-largo hab-efeitos">
-            <button type="button" className="hab-efeitos-titulo" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>{aberto ? '▼' : '▶'} ⚙️ Efeitos automáticos (dano, empurrão, estados, cura, escudo, bônus){configurado ? ' ✔' : ''}</button>
+            <button type="button" className="hab-efeitos-titulo" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>{aberto ? '▼' : '▶'} ⚙️ Efeitos automáticos (dano, empurrão, estados, cura, energia, escudo, bônus){configurado ? ' ✔' : ''}</button>
             {aberto && (
                 <div className="hab-efeitos-corpo">
                     <div className="hab-efeitos-linha">
@@ -68,6 +71,15 @@ export default function EfeitosHabilidadeCampos({ f, mudar }) {
                         <label>❤️ Cura {numero('Quantidade de dados da cura', s.cura.dadosQtd, v => cura({ dadosQtd: v }))}d{numero('Faces dos dados da cura', s.cura.dadosFaces, v => cura({ dadosFaces: v }))}</label>
                         <label>+ {numero('Cura fixa', s.cura.fixo, v => cura({ fixo: v }))}</label>
                         <label>+ {numero('Cura em % da Vida', s.cura.percVida, v => cura({ percVida: v }))}% da Vida</label>
+                    </div>
+                    <div className="hab-efeitos-linha" role="group" aria-label="Energia que devolve">
+                        <label>🔋 Energia {numero('Quantidade de dados da energia', s.restaura.dadosQtd, v => restaura({ dadosQtd: v }))}d{numero('Faces dos dados da energia', s.restaura.dadosFaces, v => restaura({ dadosFaces: v }))}</label>
+                        <label>+ {numero('Energia fixa', s.restaura.fixo, v => restaura({ fixo: v }))}</label>
+                        <label>+ {numero('Energia em % do máximo', s.restaura.perc, v => restaura({ perc: v }))}% do máximo</label>
+                        {ENERGIAS_REGENERAVEIS_SUPORTE.map(k => (
+                            <label key={k}><input type="checkbox" checked={s.restaura.energias.includes(k)} aria-label={`Recupera ${ROTULO_ENERGIA_SUPORTE[k]}`}
+                                onChange={e => restaura({ energias: e.target.checked ? [...s.restaura.energias, k] : s.restaura.energias.filter(x => x !== k) })} /> {ROTULO_ENERGIA_SUPORTE[k]}</label>
+                        ))}
                     </div>
                     <div className="hab-efeitos-linha">
                         <label>🛡️ Escudo {numero('Escudo fixo', s.escudo.valor, v => escudo({ valor: v }))}</label>

@@ -11,7 +11,7 @@ import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, cr
 import { gravarEstadosNoAlvo } from './posGolpe';
 import { pedirEmpurrao } from './empurrao';
 import { dadosDoGolpe, arremessoAutomaticoLigado, vantagemDePoder } from '../core/arremessoAutomatico';
-import { planejarUsoSuporte } from './suporte';
+import { planejarUsoSuporte, somarEnergia, ROTULO_ENERGIA_SUPORTE } from './suporte';
 import { fatorDaFicha } from './vidaCombate';
 import { calcularDanoRapido } from '../core/danoRapido';
 import { getPontosVidaTotal } from '../core/danoProporcional';
@@ -54,6 +54,13 @@ function descreverSuporte(plano, usuario, textos, textosMestre) {
         const secretas = [];
         const secreto = escondeNumero && r.nome !== usuario;
         if (r.cura) { partes.push(secreto ? 'curado' : `curou ${r.cura.total.toLocaleString('pt-BR')}`); if (secreto) secretas.push(`cura ${r.cura.total.toLocaleString('pt-BR')}`); }
+        const energias = r.energias.filter(e => e.exibido > 0);
+        if (energias.length > 0) {
+            // A % do máximo entregaria a energia total de quem recebe: só o Mestre vê o número.
+            const oculta = s.restaura.perc > 0 && r.nome !== usuario;
+            partes.push(`recuperou ${energias.map(e => `${oculta ? '' : `${e.exibido.toLocaleString('pt-BR')} de `}${ROTULO_ENERGIA_SUPORTE[e.key]}`).join(', ')}`);
+            if (oculta) secretas.push(energias.map(e => `${ROTULO_ENERGIA_SUPORTE[e.key]} +${e.exibido.toLocaleString('pt-BR')}`).join(', '));
+        }
         if (r.escudo) {
             const tipo = r.escudo.tipo === 'vidaTemporaria' ? 'Vida temporária' : 'escudo';
             if (r.escudo.semEspaco) partes.push('sem espaço para o escudo');
@@ -206,10 +213,11 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 const local = r.nome === usuario.nome || r.nome === meuNome;
                 // Em outro personagem a Vida vai como soma (transação), para não apagar um dano ainda a caminho.
                 if (!local && r.vidaNova !== null) aplicarDanoDireto(r.nome, r.vidaNova, { base: Number(fichas[r.nome].vida.atual), max: getVidaMaxBrutaNpc(fichas[r.nome]) });
-                const campos = { ...(r.buffsNovos ? { buffsTemporarios: r.buffsNovos } : {}), ...(r.escudosNovos ? { escudos: r.escudosNovos } : {}) };
+                const campos = { ...(r.buffsNovos ? { buffsTemporarios: r.buffsNovos } : {}), ...(r.escudosNovos ? { escudos: r.escudosNovos } : {}), ...Object.fromEntries(r.energias.map(e => [`${e.key}/atual`, e.novo])) };
                 if (local) {
                     mutar(r.nome, (f) => {
                         if (r.vidaNova !== null && f.vida) f.vida.atual = r.vidaNova;
+                        r.energias.forEach(e => { if (f[e.key]) f[e.key].atual = somarEnergia(Number(f[e.key].atual) || 0, e.ganho, e.teto); });
                         if (r.buffsNovos) f.buffsTemporarios = r.buffsNovos;
                         if (r.escudosNovos) f.escudos = r.escudosNovos;
                     });

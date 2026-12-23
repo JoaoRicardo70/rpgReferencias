@@ -5,6 +5,8 @@
 //              alvos: 'si' | 'aliados' | 'ambos', maxAlvos, custoPercentual, energia, acao }
 // Escudo (opcional, só no uso ativo): `escudo: { valor, percVida, tipo: 'escudo'|'vidaTemporaria' }` dá a cada destinatário um escudo/Vida temporária de
 // `valor` + `percVida`% da Vida máxima DELE (escala exibida; teto de core/escudos.js). Segue as regras de ficha.escudos (limite de 12, absorve antes da Vida).
+// Energia (opcional, só no uso ativo): `restaura: { dadosQtd, dadosFaces, fixo, perc, energias: ['aura', ...] }` devolve a CADA energia da lista
+// dados + valor fixo (escala exibida, uma rolagem só) + `perc`% do máximo dela, no alvo. Nunca passa do máximo.
 // Cura: dados + valor fixo + % da Vida máxima do alvo (escala exibida), vezes a Eficácia de Cura dele (estados cortam a cura).
 // Buffs: efeitos no mesmo formato de sempre ({ atributo, propriedade, valor }); ficam em ficha.buffsTemporarios por `duracao`
 // turnos do próprio alvo (0 = até serem removidos) e entram em getEfeitosDeClasse, então valem em dano, acerto, CA, Ações etc.
@@ -74,6 +76,26 @@ export function calcularEscudoSuporte(suporte, vidaMaxExibida = 0) {
     return { total, tipo: s.escudo.tipo, detalhe: partes.join(' + ') };
 }
 
+// Energias que o uso ativo devolve ("1d12+4 de Aura", "300 de todas as Energias") ou null (sem valor ou sem energia escolhida).
+export function normalizarRestauraSuporte(r) {
+    if (!r || typeof r !== 'object') return null;
+    const energias = ENERGIAS_REGENERAVEIS_SUPORTE.filter(k => Array.isArray(r.energias) && r.energias.includes(k));
+    const n = {
+        dadosQtd: inteiro(r.dadosQtd, 0, LIMITES_SUPORTE.dadosQtd), dadosFaces: inteiro(r.dadosFaces, 2, LIMITES_SUPORTE.dadosFaces, 20),
+        fixo: Math.max(0, numero(r.fixo)), perc: Math.max(0, Math.min(100, numero(r.perc))), energias
+    };
+    return energias.length > 0 && (n.dadosQtd > 0 || n.fixo > 0 || n.perc > 0) ? n : null;
+}
+
+// Uma rolagem vale para todas as energias da lista: { fixo } em pontos exibidos (dados + fixo) e `perc` do máximo de cada uma.
+export function rolarRestauraSuporte(suporte, rolar = (f) => Math.floor(Math.random() * f) + 1) {
+    const s = normalizarSuporte(suporte);
+    if (!s || !s.restaura) return null;
+    let pontos = s.restaura.fixo;
+    for (let i = 0; i < s.restaura.dadosQtd; i++) pontos += rolar(s.restaura.dadosFaces);
+    return { pontos, perc: s.restaura.perc, energias: s.restaura.energias };
+}
+
 export function normalizarSuporte(s) {
     if (!s || typeof s !== 'object') return null;
     const cura = s.cura && typeof s.cura === 'object' ? {
@@ -91,13 +113,15 @@ export function normalizarSuporte(s) {
     const passivo = s.modo === 'passivo';
     // O escudo só vale no uso ativo (o suporte passivo vale só em quem está com o Poder/Item e não cria escudos).
     const escudo = passivo ? null : normalizarEscudoSuporte(s.escudo);
-    if (!temCura && buffs.length === 0 && !escudo) return null;
+    const restaura = passivo ? null : normalizarRestauraSuporte(s.restaura);
+    if (!temCura && buffs.length === 0 && !escudo && !restaura) return null;
     const duracao = inteiro(s.duracao, 0, LIMITES_SUPORTE.duracaoMax, 3);
     // Fichas/pedidos antigos só tinham `duracao` (0 = até remover).
     const duracaoModo = DURACOES_SUPORTE.some(d => d.id === s.duracaoModo) ? s.duracaoModo : (duracao > 0 ? 'turnos' : 'permanente');
     return {
         ...(temCura ? { cura } : {}),
         ...(escudo ? { escudo } : {}),
+        ...(restaura ? { restaura } : {}),
         buffs,
         modo: passivo ? 'passivo' : 'uso',
         duracaoModo: passivo ? 'permanente' : duracaoModo,
@@ -109,6 +133,19 @@ export function normalizarSuporte(s) {
         energia: ENERGIAS.includes(s.energia) ? s.energia : 'mana',
         acao: passivo ? 'nenhuma' : (ACOES_SUPORTE.some(a => a.id === s.acao) ? s.acao : 'padrao')
     };
+}
+
+// 🧪 Suprimento que se gasta: Consumível/Poção da Mochila. Sem quantidade gravada conta como 1.
+export const ehConsumivel = (item) => !!item && item.tipo === 'consumivel';
+export const quantidadeDoConsumivel = (item) => {
+    const q = item && item.quantidade;
+    return q === undefined || q === null || q === '' ? 1 : Math.max(0, Math.floor(Number(q)) || 0);
+};
+
+// Suporte normalizado de um Poder/Técnica/Item. O Consumível só tem uso ativo (gasta 1 por vez), mesmo que tenha sido um item passivo antes.
+export function suporteDoItem(item) {
+    const bruto = item && item.suporte;
+    return normalizarSuporte(bruto && ehConsumivel(item) ? { ...bruto, modo: 'uso' } : bruto);
 }
 
 // Quantos destinatários o uso permite (eu + aliados escolhidos), e se eu entro.
@@ -192,7 +229,7 @@ export function fontesDeSuporte(ficha) {
     const fontes = [];
     (ficha.poderes || []).forEach(p => { if (p && p.ativa && p.suporte) fontes.push({ nome: p.nome || 'Poder', suporte: p.suporte }); });
     (ficha.ataquesElementais || []).forEach(m => { if (m && m.equipado && m.suporte) fontes.push({ nome: m.nome || 'Técnica', suporte: m.suporte }); });
-    (ficha.inventario || []).forEach(i => { if (i && i.equipado && i.suporte) fontes.push({ nome: i.nome || 'Item', suporte: i.suporte }); });
+    (ficha.inventario || []).forEach(i => { if (i && i.equipado && i.suporte && !ehConsumivel(i)) fontes.push({ nome: i.nome || 'Item', suporte: i.suporte }); });
     const bloco = blocoEfetivoDaArma(ficha);
     if (bloco.suporte) fontes.push({ nome: (ficha.armaEspiritual && ficha.armaEspiritual.nome) || 'Arma Espiritual', suporte: bloco.suporte });
     return fontes;

@@ -203,6 +203,7 @@ export function descreverLimites(ficha, poder, hab, cenaId = 'default') {
         if (hab.dano) selos.push(`💥 ${hab.dano.valor}`);
         if (hab.estados && hab.estados.length) selos.push('🩸 estado');
         if (hab.suporte) selos.push('✨ cura/escudo/bônus');
+        if (hab.suporte && hab.suporte.restaura) selos.push('🔋 energia');
         if (hab.empurrao) selos.push(`👊 ${hab.arremesso?.puxa ? 'puxa' : 'empurra'} ${hab.empurrao}`);
     }
     if (hab.semPoderLigado) selos.push('sem precisar ativar');
