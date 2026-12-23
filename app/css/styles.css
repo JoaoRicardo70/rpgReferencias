@@ -5036,3 +5036,39 @@ body .sexta-chat-topo-acoes .sexta-chat-raciocinio select:disabled { opacity: 0.
     .sexta-atalho { min-height: 44px; }
     body .sexta-chat-topo-acoes .sexta-chat-raciocinio select { min-height: 36px; }
 }
+
+/* 📂 Abas do Google Docs na ficha de referência (AIConfig): cada seção com um botão para marcar como aba; as seções
+   embaixo de uma aba ficam recuadas, como na barra lateral do Docs. */
+.sexta-referencia-dica { margin: 6px 0 4px; font-size: 0.85em; opacity: 0.8; line-height: 1.35; }
+.sexta-referencia-secoes.com-abas { list-style: none; padding-left: 0; max-height: 280px; opacity: 1; }
+.sexta-referencia-secao { display: flex; align-items: center; gap: 6px; padding: 1px 0; opacity: 0.85; }
+.sexta-referencia-secao.dentro { padding-left: 18px; opacity: 0.7; }
+.sexta-referencia-secao.aba { opacity: 1; font-weight: 700; color: var(--cor-primaria); margin-top: 4px; }
+.sexta-referencia-secao-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sexta-referencia-marcar {
+    flex: 0 0 auto; width: 26px; height: 22px; padding: 0; border-radius: 6px; cursor: pointer; font-size: 0.85em; line-height: 1;
+    background: transparent; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); filter: grayscale(1); opacity: 0.45;
+}
+.sexta-referencia-marcar:hover { opacity: 0.85; }
+.sexta-referencia-marcar[aria-pressed="true"] {
+    filter: none; opacity: 1; border-color: var(--cor-primaria); background: color-mix(in srgb, var(--cor-primaria) 18%, transparent);
+}
+.sexta-referencia-marcar:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 1px; }
+@media (max-width: 600px), (pointer: coarse) {
+    .sexta-referencia-marcar { width: 36px; height: 32px; }
+}
+.sexta-referencia-aba-nova { display: flex; gap: 6px; margin-top: 6px; }
+.sexta-referencia-aba-nova input {
+    flex: 1 1 auto; min-width: 0; background: rgba(0, 0, 0, 0.3); color: inherit; font-family: inherit; font-size: 0.9em;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; padding: 4px 8px;
+}
+.sexta-referencia-abas-marcadas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sexta-referencia-aba-chip {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 999px; cursor: pointer;
+    font-family: inherit; font-size: 0.8em; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: color-mix(in srgb, var(--cor-primaria) 15%, transparent); border: 1px solid color-mix(in srgb, var(--cor-primaria) 50%, transparent);
+}
+.sexta-referencia-aba-chip:hover { background: color-mix(in srgb, var(--cor-primaria) 28%, transparent); }
+.sexta-referencia-aba-chip:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 1px; }
+.sexta-referencia-marcar-vazio { flex: 0 0 auto; width: 26px; }
+@media (max-width: 600px), (pointer: coarse) { .sexta-referencia-marcar-vazio { width: 36px; } }

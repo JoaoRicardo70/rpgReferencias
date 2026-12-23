@@ -8,7 +8,7 @@ import { lerConfig } from '../../core/configuracoes';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import { FALLBACK } from './fallbackIA';
 import useStore from '../../stores/useStore';
-import { indiceDaReferencia, resumoDaReferencia, MAX_FICHA_REFERENCIA, MAX_FATO_MEMORIA } from '../../core/fichaReferencia';
+import { indiceDaReferencia, resumoDaReferencia, normalizarAbas, chaveAba, abasEncontradas, MAX_TITULO_ABA, MAX_FICHA_REFERENCIA, MAX_FATO_MEMORIA } from '../../core/fichaReferencia';
 
 export function AIConfig() {
     const ctx = useAIForm();
@@ -195,6 +195,8 @@ function VozAzureConfig() {
 // 📄 Ficha de referência (core/fichaReferencia.js): a ficha "de papel" inteira de um personagem, guardada na mesa.
 // A Sexta-Feira só lê a seção que precisar (ler_ficha_referencia), então não pesa nas outras mensagens.
 // Cada um guarda a do próprio personagem; o Mestre escolhe de quem.
+// Quantas seções a lista mostra (cada uma com o botão 📂).
+const MAX_SECOES_TELA = 400;
 function FichaReferenciaConfig() {
     const ctx = useAIForm();
     const meuNome = useStore(s => s.meuNome);
@@ -212,12 +214,82 @@ function FichaReferenciaConfig() {
     const opcoes = isMestre ? [...new Set([meuNome, ...Object.keys(personagens || {})].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
     const carregar = ctx && ctx.carregarReferencia;
     // Dividir a ficha toda é caro: só quando a ficha guardada muda (não a cada tecla no campo).
-    const indiceRegistro = useMemo(() => (registro && registro.texto ? indiceDaReferencia(registro.texto) : []), [registro]);
+    const indiceRegistro = useMemo(() => (registro && registro.texto ? indiceDaReferencia(registro.texto, registro.abas) : []), [registro]);
     const resumoRegistro = useMemo(() => resumoDaReferencia(registro), [registro]);
+    // 📂 Abas do Google Docs marcadas: salvas 600 ms depois do último clique (uma escrita só para vários cliques).
+    // A lista da tela (abasMarcadas, e abasRef com a mais nova) só volta a seguir o banco quando não há nada pendente
+    // nem salvando: a resposta de um salvamento antigo não apaga um clique mais novo.
+    const abasGuardadas = useMemo(() => normalizarAbas(registro && registro.abas), [registro]);
+    const [abasMarcadas, setAbasMarcadas] = useState([]);
+    const abasRef = useRef([]);
+    const pendenteAbasRef = useRef(null);
+    // Salvamentos em andamento por personagem (trocar de personagem no meio não trava a lista do outro).
+    const salvandoAbasRef = useRef({});
+    const salvandoAbas = (quem) => (salvandoAbasRef.current[quem] || 0) > 0;
+    const timerAbasRef = useRef(null);
+    useEffect(() => {
+        if ((pendenteAbasRef.current && pendenteAbasRef.current.nome === nomeAtualRef.current) || salvandoAbas(nomeAtualRef.current)) return;
+        abasRef.current = abasGuardadas;
+        setAbasMarcadas(abasGuardadas);
+    }, [abasGuardadas]);
+    const chavesMarcadas = useMemo(() => new Set(abasMarcadas.map(chaveAba)), [abasMarcadas]);
+    // ctx por ref: salvarAbasAgora fica estável (o efeito de saída abaixo não dispara a cada render).
+    const ctxRef = useRef(ctx);
+    ctxRef.current = ctx;
+    const salvarAbasAgora = useCallback(async () => {
+        if (timerAbasRef.current) { clearTimeout(timerAbasRef.current); timerAbasRef.current = null; }
+        const pendente = pendenteAbasRef.current;
+        pendenteAbasRef.current = null;
+        const contexto = ctxRef.current;
+        if (!pendente || !contexto || typeof contexto.marcarAbasReferencia !== 'function') return;
+        const quem = pendente.nome;
+        salvandoAbasRef.current[quem] = (salvandoAbasRef.current[quem] || 0) + 1;
+        let ok = false;
+        try { ok = await contexto.marcarAbasReferencia(quem, pendente.lista); } finally { salvandoAbasRef.current[quem] -= 1; }
+        if (nomeAtualRef.current !== quem) return;
+        // Clicou de novo enquanto salvava: a tela já mostra a lista mais nova, que vai ser salva em seguida.
+        if (pendenteAbasRef.current || salvandoAbas(quem)) return;
+        if (ok) setRegistro(r => (r ? { ...r, abas: pendente.lista } : r));
+        setStatus(ok
+            ? (pendente.lista.length ? `📂 ${pendente.lista.length} aba${pendente.lista.length === 1 ? '' : 's'} marcada${pendente.lista.length === 1 ? '' : 's'}: a Sexta trata cada uma como uma parte separada.` : '📂 Nenhuma aba marcada.')
+            : '❌ Não consegui salvar as abas.');
+    }, []);
+    const mudarAbas = useCallback((lista) => {
+        abasRef.current = lista;
+        setAbasMarcadas(lista);
+        pendenteAbasRef.current = { nome: nomeAtualRef.current, lista };
+        if (timerAbasRef.current) clearTimeout(timerAbasRef.current);
+        timerAbasRef.current = setTimeout(salvarAbasAgora, 600);
+    }, [salvarAbasAgora]);
+    const alternarAba = useCallback((titulo) => {
+        const chave = chaveAba(titulo);
+        const atual = abasRef.current;
+        mudarAbas(atual.some(t => chaveAba(t) === chave) ? atual.filter(t => chaveAba(t) !== chave) : [...atual, titulo]);
+    }, [mudarAbas]);
+    // Aba que não aparece na lista (o nome dela no texto não tem cara de título): digitada como está na barra do Docs.
+    // Só entra se existir uma linha com esse nome na ficha (nome errado não fica marcado sem aparecer em lugar nenhum).
+    const [abaDigitada, setAbaDigitada] = useState('');
+    const adicionarAbaDigitada = useCallback(() => {
+        const titulo = abaDigitada.trim();
+        if (!titulo) return;
+        if (!/\p{L}/u.test(titulo)) { setStatus('⚠️ O nome da aba precisa ter letras.'); return; }
+        if (abasRef.current.some(t => chaveAba(t) === chaveAba(titulo))) { setAbaDigitada(''); return; }
+        if (!registro || !abasEncontradas(registro.texto, [titulo]).length) {
+            setStatus(`⚠️ Não achei uma linha "${titulo}" na ficha guardada: confira se está escrito igual ao texto.`);
+            return;
+        }
+        setAbaDigitada('');
+        mudarAbas([...abasRef.current, titulo]);
+    }, [abaDigitada, registro, mudarAbas]);
+    // Trocou de personagem ou fechou a tela com clique pendente: salva já (para quem era).
+    useEffect(() => () => { salvarAbasAgora(); }, [nome, salvarAbasAgora]);
 
     useEffect(() => {
         let vivo = true;
         setRegistro(null);
+        // Outro personagem: a lista de abas começa vazia até a ficha dele chegar (nunca herda as do anterior).
+        abasRef.current = [];
+        setAbasMarcadas([]);
         if (!nome || typeof carregar !== 'function') return undefined;
         carregar(nome).then((r) => { if (vivo) setRegistro(r || null); }).catch(() => {});
         return () => { vivo = false; };
@@ -255,6 +327,9 @@ function FichaReferenciaConfig() {
     }, [ctx, nome, texto]);
     const remover = useCallback(async () => {
         if (!ctx || !(await ctx.dialogos.confirmar({ titulo: '🗑️ Apagar ficha de referência', mensagem: `Apagar a ficha de referência de ${nome}? A Sexta-Feira deixa de consultá-la.`, textoConfirmar: 'Apagar', perigo: true }))) return;
+        // Um clique de aba pendente não pode recriar a ficha apagada (só com as abas).
+        if (timerAbasRef.current) { clearTimeout(timerAbasRef.current); timerAbasRef.current = null; }
+        pendenteAbasRef.current = null;
         setOcupado(true);
         const ok = await ctx.removerReferencia(nome);
         setOcupado(false);
@@ -285,11 +360,44 @@ function FichaReferenciaConfig() {
                     <span>✅ Guardada: {resumoRegistro}</span>
                     {secoes.length > 0 && (
                         <details>
-                            <summary>Ver as seções</summary>
-                            <ul className="sexta-referencia-secoes">
-                                {secoes.slice(0, 60).map((s, i) => <li key={`${i}-${s.titulo}`}>{s.titulo}</li>)}
-                                {secoes.length > 60 && <li>+{secoes.length - 60} seções</li>}
+                            <summary>Ver as seções{chavesMarcadas.size > 0 ? ` · 📂 ${chavesMarcadas.size} aba${chavesMarcadas.size === 1 ? '' : 's'}` : ''}</summary>
+                            <p className="sexta-referencia-dica">
+                                A ficha tem abas no Google Docs? Clique no 📂 das seções que são abas (as da barra lateral do Docs):
+                                a Sexta passa a tratar cada aba como uma parte separada e não mistura uma com a outra.
+                            </p>
+                            <ul className="sexta-referencia-secoes com-abas">
+                                {(() => {
+                                    let dentroDeAba = false;
+                                    return secoes.slice(0, MAX_SECOES_TELA).map((s, i) => {
+                                        const ehAba = s.aba ? chavesMarcadas.has(chaveAba(s.titulo)) : (chavesMarcadas.has(chaveAba(s.titulo)) && !abasGuardadas.some(t => chaveAba(t) === chaveAba(s.titulo)));
+                                        if (ehAba) dentroDeAba = true;
+                                        return (
+                                            <li key={`${i}-${s.titulo}`} className={`sexta-referencia-secao${ehAba ? ' aba' : ''}${!ehAba && dentroDeAba ? ' dentro' : ''}`}>
+                                                {/\p{L}/u.test(s.titulo) ? <button type="button" className="sexta-referencia-marcar" aria-pressed={ehAba}
+                                                    aria-label={ehAba ? `Desmarcar ${s.titulo} como aba` : `Marcar ${s.titulo} como aba do Docs`}
+                                                    title={ehAba ? 'É uma aba do Docs (clique para desmarcar)' : 'Marcar como aba do Docs'}
+                                                    onClick={() => alternarAba(s.titulo)}>📂</button> : <span className="sexta-referencia-marcar-vazio" aria-hidden />}
+                                                <span className="sexta-referencia-secao-titulo">{s.titulo}</span>
+                                            </li>
+                                        );
+                                    });
+                                })()}
+                                {secoes.length > MAX_SECOES_TELA && <li className="sexta-referencia-secao">+{secoes.length - MAX_SECOES_TELA} seções</li>}
                             </ul>
+                            {abasMarcadas.length > 0 && (
+                                <div className="sexta-referencia-abas-marcadas" role="group" aria-label="Abas marcadas">
+                                    {abasMarcadas.map(t => (
+                                        <button key={chaveAba(t)} type="button" className="sexta-referencia-aba-chip" onClick={() => alternarAba(t)}
+                                            title="Desmarcar esta aba" aria-label={`Desmarcar a aba ${t}`}>📂 {t} <span aria-hidden>✕</span></button>
+                                    ))}
+                                </div>
+                            )}
+                            <div className="sexta-referencia-aba-nova">
+                                <input type="text" value={abaDigitada} maxLength={MAX_TITULO_ABA} onChange={e => setAbaDigitada(e.target.value)}
+                                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); adicionarAbaDigitada(); } }}
+                                    placeholder="Aba que não está na lista? Digite o nome dela" aria-label="Nome de uma aba do Docs" />
+                                <button type="button" className="sexta-chip-btn" disabled={!abaDigitada.trim()} onClick={adicionarAbaDigitada}>📂 Adicionar aba</button>
+                            </div>
                         </details>
                     )}
                     <button type="button" className="sexta-chip-btn vermelho" disabled={ocupado} onClick={remover}>🗑️ Apagar</button>

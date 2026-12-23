@@ -6,7 +6,7 @@
 // TODA mensagem e guarda só fatos curtos, a ficha de referência só é lida quando ela chama ler_ficha_referencia, e só
 // a seção pedida (core/blocosTexto.js divide o texto pelos títulos).
 // ==========================================
-import { separarBlocos, ehDecorado, ehTitulo } from './blocosTexto.js';
+import { separarBlocos, ehDecorado, ehTitulo, tituloDaLinha } from './blocosTexto.js';
 
 // 📌 A Memória permanente guarda fatos curtos (vão em toda mensagem): este tanto por fato.
 export const MAX_FATO_MEMORIA = 500;
@@ -21,6 +21,11 @@ export const MAX_TRECHO_REFERENCIA = 12000;
 export const MAX_CAPITULO = 36000;
 // Quantos títulos de seção ela recebe quando pede o índice.
 export const MAX_SECOES_INDICE = 120;
+// 📂 Abas do Google Docs marcadas pelo jogador ("Poder: Fenix", "Elemento Astral"): cada uma é uma parte inteira da
+// ficha, acima de qualquer título de dentro. Uma aba vai até a próxima aba, até este tanto (5 páginas).
+export const MAX_ABAS = 300;
+export const MAX_TITULO_ABA = 200;
+export const MAX_CAPITULO_ABA = 60000;
 
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Palavras que não ajudam a achar a seção ("as técnicas DE fogo DA ficha").
@@ -33,9 +38,90 @@ export function prepararFichaReferencia(textoBruto) {
     return { texto: cortado ? limpo.slice(0, MAX_FICHA_REFERENCIA) : limpo, cortado, tamanhoOriginal: limpo.length };
 }
 
-// Títulos das seções (índice da ficha).
-export function indiceDaReferencia(texto) {
-    return separarBlocos(texto, { semLimite: true }).map(b => ({ titulo: b.titulo, tamanho: b.tamanho }));
+// Título → chave de comparação das abas ("Poder: Fênix " = "poder: fenix").
+// Mesma limpeza do título da lista (tituloDaLinha: sem "# ", "=== ===", "**", ":" no fim, cortado em 60), dos dois lados.
+export function chaveAba(titulo) {
+    const bruto = String(titulo || '').replace(MARCA_ABA_RE, '').trim();
+    if (!bruto) return '';
+    return semAcento(limparTituloAba(bruto)).replace(/\s+/g, ' ').trim();
+}
+// Repete a limpeza do título até parar de mudar ("**X**:" → "X**" → "X"): a lista e a linha chegam na mesma chave.
+function limparTituloAba(texto) {
+    let t = String(texto || '').trim();
+    for (let i = 0; i < 4; i++) { const limpo = tituloDaLinha(t); if (limpo === t) break; t = limpo; }
+    return t;
+}
+// Marca invisível que textoComAbas põe no título da linha escolhida como aba (só ela é a aba, não outras linhas iguais).
+const MARCA_ABA = '\u2063';
+const MARCA_ABA_RE = /\u2063/g;
+// Lista de abas como veio do banco (array ou objeto {0: …}) → títulos únicos, curtos, no máximo MAX_ABAS.
+export function normalizarAbas(lista) {
+    const valores = Array.isArray(lista) ? lista : (lista && typeof lista === 'object' ? Object.values(lista) : []);
+    const vistos = new Set();
+    const saida = [];
+    for (const v of valores) {
+        const titulo = String(v || '').trim().slice(0, MAX_TITULO_ABA);
+        const chave = chaveAba(titulo);
+        // Sem letra ("2024", "---") nunca vira título de seção: não pode ser aba.
+        if (!chave || !/\p{L}/u.test(titulo) || chave === 'sem titulo' || vistos.has(chave)) continue;
+        vistos.add(chave);
+        saida.push(titulo);
+        if (saida.length >= MAX_ABAS) break;
+    }
+    return saida;
+}
+// Uma linha com o nome exato de uma aba marcada vira título ("# Poder: Fenix"), mesmo sem cara de título no texto
+// (no Docs o nome da aba fica na barra lateral; no texto exportado ele pode vir como uma linha comum ou "# Nome").
+// Uma linha só por aba: o nome pode se repetir lá dentro ("Elementos:" dentro de "Poder: Fenix"). Vale a primeira
+// linha só com o nome (sem ":"); sem nenhuma assim, a primeira com ":".
+function textoComAbas(texto, abas) {
+    const chaves = new Set(normalizarAbas(abas).map(chaveAba));
+    const bruto = String(texto || '');
+    if (!chaves.size) return bruto;
+    const linhas = bruto.split('\n');
+    const escolhida = new Map(); // chave → { indice, comDoisPontos }
+    linhas.forEach((linha, i) => {
+        const limpa = linha.trim();
+        if (!limpa) return;
+        const comDoisPontos = /:\s*[*_=\-~]*$/.test(limpa);
+        const chave = chaveAba(limpa);
+        if (!chaves.has(chave)) return;
+        const atual = escolhida.get(chave);
+        if (!atual || (atual.comDoisPontos && !comDoisPontos)) escolhida.set(chave, { indice: i, comDoisPontos });
+    });
+    // Linha curta (o título inteiro): vira o título da aba. Linha longa (um parágrafo): ganha um título de aba em cima e
+    // continua inteira embaixo (nada do texto se perde).
+    escolhida.forEach(({ indice }) => {
+        const original = linhas[indice].trim();
+        // Linha em branco antes: numa ficha quase sem títulos (dividida por parágrafos), a aba começa um parágrafo próprio.
+        const titulo = `\n# ${MARCA_ABA}${limparTituloAba(original)}`;
+        linhas[indice] = Array.from(original).length <= 60 ? titulo : `${titulo}\n${linhas[indice]}`;
+    });
+    return linhas.join('\n');
+}
+// Divide o texto com as abas marcadas; o título da aba volta sem a marca invisível.
+function blocosComAbas(texto, abas) {
+    const blocos = separarBlocos(textoComAbas(texto, abas), { semLimite: true });
+    // O título sai da linha sem a marca (com a marca, um nome longo seria cortado um caractere antes do da lista).
+    return blocos.map(b => (b.titulo.includes(MARCA_ABA)
+        ? { ...b, aba: true, titulo: tituloDaLinha(primeiraLinha(b).replace(MARCA_ABA_RE, '')) }
+        : b));
+}
+// Quais abas marcadas aparecem como linha no texto (as outras foram digitadas errado ou não existem mais).
+export function abasEncontradas(texto, abas) {
+    const lista = normalizarAbas(abas);
+    if (!lista.length) return [];
+    const presentes = new Set();
+    String(texto || '').split('\n').forEach((linha) => {
+        const limpa = linha.trim();
+        if (limpa) presentes.add(chaveAba(limpa));
+    });
+    return lista.filter(t => presentes.has(chaveAba(t)));
+}
+
+// Títulos das seções (índice da ficha). Com abas marcadas, os nomes delas também viram seções.
+export function indiceDaReferencia(texto, abas) {
+    return blocosComAbas(texto, abas).map(b => ({ titulo: b.titulo, tamanho: b.tamanho, ...(b.aba ? { aba: true } : {}) }));
 }
 
 function termosDe(consulta) {
@@ -140,13 +226,19 @@ function emPedacos(texto, max) {
 // Lê a ficha guardada. Sem `secao`: devolve o índice (títulos). Com `secao`: as seções que mais batem com ela (o
 // capítulo inteiro, com os subtítulos de baixo), na ordem da ficha, em páginas de até MAX_TRECHO_REFERENCIA
 // caracteres. `pagina` (1, 2…) continua de onde a anterior parou.
-export function lerReferencia(texto, secao = '', pagina = 1) {
-    const blocos = separarBlocos(texto, { semLimite: true });
+export function lerReferencia(texto, secao = '', pagina = 1, opcoes = {}) {
+    const abasPedidas = opcoes && opcoes.abas;
+    const blocos = blocosComAbas(texto, abasPedidas);
     if (!blocos.length) return { erro: 'A ficha de referência está vazia.' };
     const indice = blocos.slice(0, MAX_SECOES_INDICE).map(b => b.titulo);
+    // 📂 Seções marcadas como abas do Docs (normalizarAbas): nível 0, acima de tudo.
+    const ehAba = blocos.map(b => !!b.aba);
+    const temAbas = ehAba.some(Boolean);
+    const nomesAbas = blocos.filter((_, i) => ehAba[i]).map(b => b.titulo);
     const consulta = String(secao || '').trim();
     if (!consulta) {
         return {
+            ...(nomesAbas.length ? { abas: nomesAbas.slice(0, 60), dicaAbas: 'Cada aba é uma parte separada da ficha (como as abas do Google Docs).' } : {}),
             secoes: indice, total: blocos.length,
             ...(blocos.length > indice.length ? { outras: `+${blocos.length - indice.length} seções não listadas` } : {}),
             dica: 'Chame de novo com secao = o título (ou palavras dele) da parte que você precisa.',
@@ -155,7 +247,7 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
     const termos = termosDe(consulta);
     if (!termos.length) return { erro: 'Diga o nome da seção (ex.: "Técnicas de Fogo").', secoes: indice };
     const notas = blocos.map(b => acertos(b, termos));
-    const niveis = blocos.map(nivelDoTitulo);
+    const niveis = blocos.map((b, i) => (ehAba[i] ? 0 : nivelDoTitulo(b)));
     // Capítulo de verdade: tem palavra de capítulo e não é uma técnica com campos logo embaixo ("Golpes Gêmeos:" +
     // "Descrição:" é técnica).
     // Título só com o elemento ("FOGO"): capítulo só com cara de capítulo (CAIXA ALTA, emoji, #) e se não vier dentro de
@@ -163,6 +255,7 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
     const tecnicaElemento = new Set();
     let forteComElemento = false;
     blocos.forEach((b, i) => {
+        if (ehAba[i]) { forteComElemento = false; return; }
         if (niveis[i] < 4 && !temPalavraDeCapitulo(b)) return;
         if (temPalavraForte(b)) forteComElemento = [...palavras(b.titulo)].some(p => ELEMENTOS_CAPITULO.has(p));
         // "Fogo:" sem nada embaixo (só o título) é cabeçalho de capítulo, não técnica.
@@ -175,7 +268,12 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
     const pilha = [];
     // No nível de "Título:", a técnica é do último "Técnicas de…:" aberto (até um título de nível acima).
     let capituloAberto = -1;
+    // A aba de cada seção (a última aba marcada acima dela), para avisar quando o que veio é de abas diferentes.
+    const abaDe = new Array(blocos.length).fill(-1);
+    let abaAtual = -1;
     blocos.forEach((_, i) => {
+        if (ehAba[i]) abaAtual = i;
+        abaDe[i] = abaAtual;
         while (pilha.length && niveis[pilha[pilha.length - 1]] >= niveis[i]) pilha.pop();
         if (pilha.length) pai[i] = pilha[pilha.length - 1];
         pilha.push(i);
@@ -187,7 +285,7 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
     const dono = new Map();
     const caminhoDe = (i, profundidade = 0) => {
         const acima = dono.has(i) ? dono.get(i) : pai[i];
-        if (acima < 0 || profundidade >= 3) return blocos[i].titulo;
+        if (acima < 0 || profundidade >= (temAbas ? 4 : 3)) return blocos[i].titulo;
         return `${caminhoDe(acima, profundidade + 1)} › ${blocos[i].titulo}`;
     };
     // O capítulo leva junto tudo que vem embaixo (introdução, técnicas, "Descrição:"…) até o próximo capítulo:
@@ -218,7 +316,8 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
             // Outro capítulo de verdade no mesmo nível ("Passivas:" depois de "Técnicas de Fogo:") também fecha este.
             if (nj < nivel || (nj === nivel && (teveFilho || (!tecnicaElemento.has(j) && ehIrmao(blocos[i], blocos[j]))
                 || (tecnicaElemento.has(i) && temPalavraForte(blocos[j])) || (ehCap(i) && ehCap(j) && !(temPalavraForte(blocos[i]) && !temPalavraForte(blocos[j]) && !blocos[j].texto.includes('\n')))))) break;
-            if (tamanho + blocos[j].tamanho > MAX_CAPITULO) { cortes.push([i, j]); break; }
+            if (nivel === 0 && nj === 0) break;
+            if (tamanho + blocos[j].tamanho > (nivel === 0 ? MAX_CAPITULO_ABA : MAX_CAPITULO)) { cortes.push([i, j]); break; }
             // Os campos ("Descrição:") de uma técnica em CAIXA ALTA não contam como subtítulo do capítulo.
             if (nj > nivel && !(temPalavraDeCapitulo(blocos[i]) && ehCampo(blocos[j], nj))) teveFilho = true;
             tamanho += blocos[j].tamanho;
@@ -301,12 +400,18 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
         });
     });
     if (atual) partes.push(atual);
+    // Vieram partes diferentes: de abas diferentes do Docs (o mais forte) ou capítulos diferentes.
+    const abasDasPartes = [...new Set(capitulos.map(i => abaDe[i]).filter(a => a >= 0))];
+    const partesReais = capitulos.filter(i => niveis[i] < 4 || temPalavraDeCapitulo(blocos[i])).length;
+    const avisoDePartes = abasDasPartes.length > 1
+        ? `Vem de ${abasDasPartes.length} abas diferentes da ficha (${abasDasPartes.slice(0, 6).map(a => `"${blocos[a].titulo}"`).join(', ')}): cada aba é uma parte separada; não misture, e se o pedido era de uma aba só, use só aquela.`
+        : (partesReais > 1 ? `São ${partesReais} partes diferentes da ficha: não misture uma com a outra; se o pedido era só uma delas, use só aquela.` : '');
     const n = Math.min(Math.max(1, Math.floor(Number(pagina) || 1)), partes.length);
     return {
         secao: consulta.slice(0, 80),
         encontradas: ordem.map(i => blocos[i].titulo).slice(0, 40),
         ...(capitulos.length ? { partes: capitulos.map(caminhoCurto).slice(0, 20) } : {}),
-        ...(capitulos.filter(i => niveis[i] < 4 || temPalavraDeCapitulo(blocos[i])).length > 1 ? { aviso: `São ${capitulos.filter(i => niveis[i] < 4 || temPalavraDeCapitulo(blocos[i])).length} partes diferentes da ficha: não misture uma com a outra; se o pedido era só uma delas, use só aquela.` } : {}),
+        ...(avisoDePartes ? { aviso: avisoDePartes } : {}),
         ...(tambem.length ? {
             tambemCitam: tambem.map(caminhoCurto).slice(0, 20),
             dicaTambem: 'Essas seções também têm o termo no título, mas ficam fora da parte pedida (são separadas): NÃO as use, a não ser que peçam; para ler, chame de novo com o título delas.',
@@ -316,7 +421,7 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
         } : {}),
         pagina: n,
         paginas: partes.length,
-        texto: partes[n - 1],
+        texto: String(partes[n - 1] || '').replace(MARCA_ABA_RE, ''),
         ...(n < partes.length ? { continua: `Há mais texto: chame de novo com pagina = ${n + 1}.` } : {}),
     };
 }
@@ -324,7 +429,7 @@ export function lerReferencia(texto, secao = '', pagina = 1) {
 // "12.345 caracteres · 14 seções · 21/12 às 18:10"
 export function resumoDaReferencia(registro) {
     if (!registro || !registro.texto) return '';
-    const secoes = indiceDaReferencia(registro.texto).length;
+    const secoes = indiceDaReferencia(registro.texto, registro.abas).length;
     const quando = Number(registro.em) ? new Date(Number(registro.em)).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     return [`${String(registro.texto).length.toLocaleString('pt-BR')} caracteres`, `${secoes} seç${secoes === 1 ? 'ão' : 'ões'}`, quando].filter(Boolean).join(' · ');
 }

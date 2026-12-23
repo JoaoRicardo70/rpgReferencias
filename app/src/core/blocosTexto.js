@@ -65,6 +65,8 @@ export function ehTitulo(linhaBruta) {
     return false;
 }
 
+// Exportado como tituloDaLinha: a ficha de referência compara os nomes das abas 📂 com o título como aparece na lista.
+export function tituloDaLinha(linha) { return tituloDe(linha); }
 function tituloDe(linha) {
     // O título é cortado em 60 de qualquer jeito: uma linha gigante não passa inteira pelos regex.
     const t = limpar(linha).slice(0, 200).replace(/^#{1,6}\s+/, '').replace(/^[=\-~*_【\[«]+\s*/, '').replace(/\s*[=\-~*_】\]»]+$/, '').replace(/:$/, '').trim();
@@ -96,7 +98,9 @@ function porParagrafos(texto) {
     const blocos = [];
     let atual = null;
     paragrafos.forEach((p) => {
-        if (atual && atual.texto.length + p.length + 2 <= TAMANHO_BLOCO_SEM_TITULO) { atual.texto += `\n\n${p}`; return; }
+        // Um parágrafo que é o título de uma aba 📂 da ficha de referência (marca invisível U+2063) sempre começa um bloco.
+        const ehAba = p.startsWith('# \u2063');
+        if (atual && !ehAba && atual.texto.length + p.length + 2 <= TAMANHO_BLOCO_SEM_TITULO) { atual.texto += `\n\n${p}`; return; }
         if (atual) blocos.push(atual);
         atual = { titulo: tituloDe(p.split('\n')[0]), texto: p };
     });

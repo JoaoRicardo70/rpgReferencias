@@ -8,7 +8,7 @@
 //   fichasReferencia/{nome} a ficha "de papel" inteira de um personagem ({ texto, autor, em }), lida pela Sexta sob demanda
 // O feed de combate continua onde sempre esteve (mesas/{mesaId}/feed_combate), só lido aqui.
 // ==========================================
-import { ref, get, set, push, remove, query, orderByKey, startAt, limitToLast, runTransaction } from 'firebase/database';
+import { ref, get, set, update, push, remove, query, orderByKey, startAt, limitToLast, runTransaction } from 'firebase/database';
 import { db } from './firebase-config';
 import { sanitizarNome } from '../stores/useStore';
 // Módulos leves (o carregamento inicial não puxa a Sexta inteira por aqui).
@@ -70,7 +70,14 @@ export async function lerFichaReferencia(mesaId, nome) {
 export function guardarFichaReferencia(mesaId, nome, { texto, autor }) {
     // Sem banco não finge que guardou (a tela mostraria "✅ Guardada" sem nada salvo).
     if (!db || !mesaId || !nome || !texto) return Promise.reject(new Error('Ficha de referência indisponível.'));
-    return set(ref(db, caminhoReferencia(mesaId, nome)), { texto: String(texto), autor: String(autor || '').substring(0, 60), em: Date.now() });
+    // update (não set): as abas marcadas (📂) continuam valendo quando a ficha é substituída por uma versão nova.
+    return update(ref(db, caminhoReferencia(mesaId, nome)), { texto: String(texto), autor: String(autor || '').substring(0, 60), em: Date.now() });
+}
+// 📂 Abas do Docs marcadas na ficha (títulos de seção; core/fichaReferencia.js normalizarAbas). Lista vazia apaga.
+export function marcarAbasFichaReferencia(mesaId, nome, abas) {
+    if (!db || !mesaId || !nome) return Promise.reject(new Error('Ficha de referência indisponível.'));
+    const lista = Array.isArray(abas) ? abas : [];
+    return set(ref(db, `${caminhoReferencia(mesaId, nome)}/abas`), lista.length ? lista : null);
 }
 export function apagarFichaReferencia(mesaId, nome) {
     if (!db || !mesaId || !nome) return Promise.reject(new Error('Ficha de referência indisponível.'));

@@ -36,7 +36,7 @@ describe('FichaReferenciaConfig', () => {
         await act(async () => { fireEvent.click(screen.getByText('💾 Guardar')); });
         expect(ctx.guardarReferencia).toHaveBeenCalledWith('Mestre', registro.texto);
         expect(screen.getByText(/✅ Guardada:.*3 seções/)).toBeTruthy();
-        expect([...document.querySelectorAll('.sexta-referencia-secoes li')].map(l => l.textContent)).toEqual(['Fogo', 'Água', 'Terra']);
+        expect([...document.querySelectorAll('.sexta-referencia-secoes .sexta-referencia-secao-titulo')].map(l => l.textContent)).toEqual(['Fogo', 'Água', 'Terra']);
         expect(campo().value).toBe('');
     });
     it('erro ao guardar mantém o texto', async () => {

@@ -595,7 +595,7 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
                 if (!podeVerDetalhes(estado, nome)) return { erro: 'Jogadores só podem ler a própria ficha de referência.' };
                 const registro = await carregarFichaReferencia(nome);
                 if (!registro || !registro.texto) return { erro: `${nome} não tem ficha de referência guardada. Ela é guardada em ⚙️ Config → 📄 Ficha de referência, ou pelo botão 📄 de um anexo no chat.` };
-                return { alvo: nome, ...lerReferencia(registro.texto, a.secao, a.pagina) };
+                return { alvo: nome, ...lerReferencia(registro.texto, a.secao, a.pagina, { abas: registro.abas }) };
             }
             case 'buscar_arvore': {
                 if (typeof carregarArvore !== 'function') return { erro: 'Árvore Genealógica indisponível.' };

@@ -36,9 +36,9 @@ import {
     carregarEventosFeedDesde, carregarTranscricoesDesde, memorizarFato, apagarFato,
     lerUltimoResumoEm, gravarUltimoResumoEm, carregarChat, salvarChat, LIMITE_MENSAGENS_CHAT_SALVAS,
     chaveVersaoArco, salvarVersaoArco, listarVersoesArco, guardarNaLixeira, listarLixeira, removerDaLixeira,
-    enviarPendente, lerFichaReferencia, guardarFichaReferencia, apagarFichaReferencia,
+    enviarPendente, lerFichaReferencia, guardarFichaReferencia, apagarFichaReferencia, marcarAbasFichaReferencia,
 } from '../../services/sextaFeiraDados';
-import { prepararFichaReferencia, VALIDADE_CACHE_REFERENCIA_MS } from '../../core/fichaReferencia';
+import { prepararFichaReferencia, normalizarAbas, VALIDADE_CACHE_REFERENCIA_MS } from '../../core/fichaReferencia';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
@@ -296,10 +296,11 @@ export function AIFormProvider({ children, local = 'aba' }) {
         if (guardado && Date.now() - guardado.em < VALIDADE_CACHE_REFERENCIA_MS) return guardado.registro;
         const versao = versaoReferencia(chave);
         const registro = await lerFichaReferencia(mesaId, nome);
-        // Guardaram/apagaram enquanto baixava: a cópia certa já está no cache (ou foi apagada); esta é velha.
+        // Guardaram/apagaram/marcaram abas enquanto baixava: a cópia certa já está no cache; sem cópia, devolve o que baixou
+        // desta vez (sem guardar: pode ser velha), em vez de dizer que não há ficha.
         if (versaoReferencia(chave) !== versao) {
             const atual = cacheReferenciaRef.current.get(chave);
-            return atual ? atual.registro : null;
+            return atual ? atual.registro : registro;
         }
         if (registro) cacheReferenciaRef.current.set(chave, { registro, em: Date.now() });
         return registro;
@@ -323,14 +324,36 @@ export function AIFormProvider({ children, local = 'aba' }) {
         const { texto, cortado, tamanhoOriginal } = prepararFichaReferencia(textoBruto);
         if (!texto) return { ok: false, erro: 'O texto está vazio.' };
         try {
+            const chave = chaveCacheReferencia(nome);
+            // As abas 📂 marcadas continuam no banco (o serviço usa update): a cópia guardada também fica com elas.
             await guardarFichaReferencia(mesaId, nome, { texto, autor: meuNome });
-            subirVersaoReferencia(chaveCacheReferencia(nome));
-            cacheReferenciaRef.current.set(chaveCacheReferencia(nome), { registro: { texto, autor: meuNome, em: Date.now() }, em: Date.now() });
+            // Lida depois de salvar: pega as abas marcadas enquanto salvava.
+            const anterior = cacheReferenciaRef.current.get(chave);
+            subirVersaoReferencia(chave);
+            // Sem cópia antes, não sabemos as abas guardadas no banco: a próxima leitura busca tudo de novo.
+            if (anterior && anterior.registro) {
+                const abas = anterior.registro.abas;
+                cacheReferenciaRef.current.set(chave, { registro: { texto, autor: meuNome, em: Date.now(), ...(abas ? { abas } : {}) }, em: Date.now() });
+            } else cacheReferenciaRef.current.delete(chave);
             return { ok: true, cortado, tamanho: texto.length, tamanhoOriginal };
         } catch (e) {
             return { ok: false, erro: 'Não consegui guardar (sem conexão ou sem permissão).' };
         }
     }, [mesaId, meuNome, podeMexerNaReferencia, chaveCacheReferencia]);
+    // 📂 Marcar quais seções são abas do Google Docs (cada aba vira uma parte separada para a Sexta).
+    const marcarAbasReferencia = useCallback(async (nome, abas) => {
+        if (!podeMexerNaReferencia(nome)) return false;
+        const lista = normalizarAbas(abas);
+        try {
+            await marcarAbasFichaReferencia(mesaId, nome, lista);
+            const chave = chaveCacheReferencia(nome);
+            const atual = cacheReferenciaRef.current.get(chave);
+            // Um download em andamento (com as abas antigas) não entra na cópia guardada.
+            subirVersaoReferencia(chave);
+            if (atual && atual.registro) cacheReferenciaRef.current.set(chave, { registro: { ...atual.registro, abas: lista }, em: atual.em });
+            return true;
+        } catch (e) { return false; }
+    }, [mesaId, podeMexerNaReferencia, chaveCacheReferencia]);
     const removerReferencia = useCallback(async (nome) => {
         if (!podeMexerNaReferencia(nome)) return false;
         try {
@@ -1535,7 +1558,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, extrairTextoPDF,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
@@ -1553,7 +1576,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, extrairTextoPDF,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
