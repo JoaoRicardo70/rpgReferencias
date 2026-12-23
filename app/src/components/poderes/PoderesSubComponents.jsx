@@ -62,6 +62,7 @@ import { contextoDoViewer, habilidadeRevelaRaca, poderBloqueadoVisivel, nomesRac
 import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
+import { ABAS_CARTAO, ABA_CARTAO_PADRAO, arvoreDoGrimorio, caminhoAteOItem, resumoDaFilha } from '../../core/grimorioCartao';
 import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilidade';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
@@ -860,7 +861,25 @@ export function PoderesLista() {
     const nomeDono = ctx ? ctx.meuNome : '';
     // O Grimório da Entidade do Mestre mira personagens (por nome).
     const entidadeDono = useMemo(() => ({ id: nomeDono, nome: nomeDono }), [nomeDono]);
+    // 📖 Seção aberta de cada cartão e habilidades de dentro abertas (core/grimorioCartao.js); só desta tela.
+    const [abasDosCartoes, setAbasDosCartoes] = useState({});
+    const [filhasAbertas, setFilhasAbertas] = useState({});
+    const poderesDaFicha = ctx ? ctx.minhaFicha?.poderes : null;
+    const arvoreFilhas = useMemo(() => arvoreDoGrimorio(poderesDaFicha), [poderesDaFicha]);
+    // 🛠️ Destaque num item que mora dentro de outro cartão: abre a seção Habilidades de cada mãe e o cartão dele.
+    const chaveDestaque = destaqueSexta && destaqueSexta.campo === 'poderes' ? `${destaqueSexta.id}@${destaqueSexta.em}` : '';
+    useEffect(() => {
+        if (!chaveDestaque || !destaqueSexta) return;
+        const caminho = caminhoAteOItem(poderesDaFicha, destaqueSexta.id);
+        if (!caminho.length) return;
+        setAbasDosCartoes(a => ({ ...a, ...Object.fromEntries(caminho.map(m => [String(m.id), 'habilidades'])) }));
+        const abrir = [...caminho.slice(1).map(m => String(m.id)), String(destaqueSexta.id)];
+        setFilhasAbertas(f => ({ ...f, ...Object.fromEntries(abrir.map(k => [k, true])) }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chaveDestaque]);
     if (!ctx) return FALLBACK;
+    const abrirAbaDoCartao = (id, aba) => setAbasDosCartoes(a => ({ ...a, [id]: aba }));
+    const alternarFilha = (id) => setFilhasAbertas(f => ({ ...f, [id]: !f[id] }));
     const {
         abaAtual, itensFiltrados, poderPreparandoId, setPoderPreparandoId,
         setOverchargeAtivo, togglePoder, vincularAberto, setVincularAberto,
@@ -888,7 +907,7 @@ export function PoderesLista() {
         renomearPastaForma(nomeAtual, novo, abaAtual);
     };
 
-    const renderItem = (p) => {
+    const renderItem = (p, nivel = 0) => {
             if (!p) return null;
                     const isEquipped = p.ativa;
                     // 🔒 Habilidade de Raça bloqueada não liga (desligar sempre pode): botão desabilitado com o motivo no tooltip.
@@ -914,16 +933,50 @@ export function PoderesLista() {
 
                     const overDec = (percBase * 2) / 100;
                     const energiaOver = Math.floor(curMana * overDec) + Math.floor(curAura * overDec) + Math.floor(curChakra * overDec);
-                    
+
+                    // 📖 Seções do cartão (core/grimorioCartao.js): todas ficam montadas, só a aberta aparece (CSS).
+                    const chaveCartao = String(p.id);
+                    const abaCartao = abasDosCartoes[chaveCartao] || ABA_CARTAO_PADRAO;
+                    const filhas = (arvoreFilhas.maes.get(chaveCartao) || []);
+                    const nFormas = (p.formas || []).length;
+                    const contagemAba = { habilidades: filhas.length, dominio: nFormas };
+                    const destacado = ehDestaque(destaqueSexta, 'poderes', p.id);
+                    const categoriaInfo = CATEGORIAS_PODER.find(c => c.id === idCategoriaPoder(p.categoria));
+                    const selosTopo = [
+                        descreverUsos(minhaFicha, p, cenaAtivaId) && { k: 'usos', cls: 'usos-poder-selo', t: `🔁 ${descreverUsos(minhaFicha, p, cenaAtivaId)}`, title: 'Usos restantes desta técnica' },
+                        descreverCustoPorTurno(p) && { k: 'turno', cls: 'custo-turno-selo', t: `🔋 ${descreverCustoPorTurno(p)}`, title: 'Energia cobrada no início de cada turno enquanto ligada' },
+                        descreverReutilizacao(p.reutilizacao) && { k: 'reuso', cls: 'custo-turno-selo', t: `🔁 ${descreverReutilizacao(p.reutilizacao)}`, title: 'Depois do golpe, ele é rolado de novo sem custo' },
+                        descreverRecarga(p) && { k: 'recarga', cls: `recarga-poder-selo${p.recargaRestante > 0 ? ' em-recarga' : ''}`, t: descreverRecarga(p), title: 'Recarga em turnos antes de ligar de novo' },
+                        descreverOrigem(p.origem) && { k: 'origem', cls: 'origem-poder-selo', t: descreverOrigem(p.origem), title: 'Origem do poder (informativa)' },
+                    ].filter(Boolean);
+
+                    const botaoPrincipal = p.uso === 'direto' ? <UsoDiretoUsar poder={p} /> : (
+                        <button
+                            type="button"
+                            className={`btn-neon grimorio-btn${isEquipped ? ' btn-green' : ''}`}
+                            aria-pressed={!!isEquipped}
+                            disabled={naoPodeLigar}
+                            title={naoPodeLigar ? `${bloqueioRaca.selo}: ${bloqueioRaca.motivo}` : undefined}
+                            onClick={() => togglePoder(p.id)}
+                        >
+                            {p.uso === 'ataque' ? (isEquipped ? '⚔️ NO PRÓXIMO GOLPE' : '⚔️ Usar no golpe')
+                                : p.uso === 'infusao' ? (isEquipped ? '✨ INFUNDIDA' : '✨ Infundir')
+                                    : (isEquipped ? '★ ATIVADA' : 'Desativada')}
+                        </button>
+                    );
+
                     return (
-                        <div key={p.id} className={`grimorio-poder${isEquipped ? ' ativo' : ''}${ehDestaque(destaqueSexta, 'poderes', p.id) ? ' destaque-sexta' : ''}`}
-                            ref={ehDestaque(destaqueSexta, 'poderes', p.id) ? rolarAteODestaque : undefined}>
-                            
-                            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 15 }}>
+                        <article key={p.id} className={`grimorio-poder gp-card${isEquipped ? ' ativo' : ''}${destacado ? ' destaque-sexta' : ''}${nivel > 0 ? ' gp-card--dentro' : ''}`}
+                            ref={destacado ? rolarAteODestaque : undefined} aria-label={p.nome || 'Poder'}>
+
+                            {/* ── Cabeçalho: retrato, nome e selos; o botão de ligar/usar sempre à mão ── */}
+                            <header className="gp-cab">
                                 {p.imagemUrl && <img className="grimorio-poder-img" src={p.imagemUrl} alt="" loading="lazy" />}
-                                <div style={{ flex: 1 }}>
-                                    <h3 style={{ margin: 0, fontSize: '1.4em', fontWeight: 'bold' }}>
-                                        {p.nome || 'Poder'}{' '}
+                                <div className="gp-cab-texto">
+                                    <h3 className="gp-nome">
+                                        {/* Dentro de outro cartão o nome já está na linha da habilidade: aqui ficam só os selos. */}
+                                        {nivel === 0 && <>{p.nome || 'Poder'}{' '}</>}
+                                        {nivel === 0 && categoriaInfo && <span className="grimorio-selo gp-selo-categoria">{categoriaInfo.icone} {categoriaInfo.singular}</span>}
                                         {p.vertente && (
                                             <span className="grimorio-selo">
                                                 {pVertenteLower.includes('elemental') ? `🌪️ ELEMENTAL: ${p.elemento || '?'}` : p.vertente.toUpperCase()}
@@ -940,155 +993,57 @@ export function PoderesLista() {
                                             </span>
                                         )}
                                     </h3>
-                                    
-                                    <EstagioControle poder={p} onMudar={mudarEstagioPoder} />
-
-                                    {/* 🌳 Origem, derivadas e requisitos (core/requisitosHabilidade.js) */}
-                                    <RequisitosNoCartao item={p} tipo="poder" ficha={minhaFicha} isMestre={!!isMestre} aoLiberar={liberarRequisitosPoder} />
-
-                                    {/* 🔢 Contadores deste poder: nome, valor/máx e −/+ */}
-                                    <ContadoresNoCartao poder={p} />
-
-                                    {/* 🧬 Manipulação de DNA: interruptor do Mestre (qualquer categoria) / selo discreto para o jogador */}
-                                    <DnaDoPoder poder={p} entidade={entidadeDono} isMestre={!!isMestre} />
-
-                                    {p.descricao && (
-                                        <p style={{ fontSize: '0.9em', fontStyle: 'italic', margin: '8px 0', opacity: 0.8 }}>
-                                            "{p.descricao}"
-                                        </p>
-                                    )}
-                                    
-                                    {ehHabilidadeDeRaca(p) && (
-                                        <div className="habilidade-raca-bloco">
-                                            <div className="habilidade-raca-selos">
-                                                {poderRacaIncompativel(cenarioRacas, minhaFicha, p) && (
-                                                    <span className="habilidade-raca-selo habilidade-raca-selo--incompativel" title={escondeRaca ? 'A Raça atual do personagem não tem acesso a esta habilidade. Ele não a perde; só fica sinalizada.' : `A Raça atual do personagem não tem acesso a esta habilidade (Raças com acesso: ${racasComAcessoTexto(cenarioRacas, p)}). Ele não a perde; só fica sinalizada.`}>{SELO_RACA_INCOMPATIVEL}</span>
-                                                )}
-                                                {bloqueioRaca.bloqueado && <span className="habilidade-raca-selo habilidade-raca-selo--incompativel" title={bloqueioRaca.motivo}>{bloqueioRaca.selo}</span>}
-                                                {p.racaExcecao === true && <span className="habilidade-raca-selo habilidade-raca-selo--excecao" title="O Mestre concedeu esta habilidade mesmo sem a Raça ter acesso">Exceção do Mestre</span>}
-                                                {isMestre && <span className="habilidade-raca-contagem">{contarRacasComAcesso(cenarioRacas, p)} raça(s) com acesso</span>}
-                                                {isMestre && habilidadeComRacaOcultaDoJogador(cenarioRacas, minhaFicha, p) && <span className="habilidade-raca-selo habilidade-raca-selo--oculta" title="O acesso desta habilidade passa por uma Raça que o jogador não vê (Secreta).">{AVISO_RACA_OCULTA_MESTRE}</span>}
-                                            </div>
-                                            <RacasAcessoCampo poder={p} cenario={cenarioRacas} podeEditar={!!isMestre} ocultar={revelaRaca} aoMudar={(ids) => definirRacasAcessoDoPoder(p.id, ids)} />
-                                            <DominioHabilidadeRaca poder={p} ficha={minhaFicha} cenario={cenarioRacas} entidade={entidadeDono} isMestre={!!isMestre} viewer={viewerRaca} />
+                                    {(selosTopo.length > 0 || p.uso === 'ataque' || p.uso === 'infusao') && (
+                                        <div className="gp-selos">
+                                            {(p.uso === 'ataque' || p.uso === 'infusao') && (
+                                                <span className="uso-habilidade-selo" title="Desliga sozinha quando o golpe termina">
+                                                    {p.uso === 'ataque' ? '⚔️ Ataque: vale 1 golpe' : '✨ Infusão: Ação Bônus, vale 1 golpe'}
+                                                </span>
+                                            )}
+                                            {selosTopo.map(x => <span key={x.k} className={x.cls} title={x.title}>{x.t}</span>)}
                                         </div>
                                     )}
-
-                                    {gatilhosDoCartao(p).length > 0 && (
-                                        <div className="gatilhos-poder-lista">
-                                            {gatilhosDoCartao(p).map(({ g, formaId, configId }) => (
-                                                <div key={(formaId ? formaId + ":" + (configId || "") + ":" : "") + g.id} className={"gatilho-poder-linha" + (g.mestreDesligou ? ' desligado-mestre' : '')}>
-                                                    <span>🔔 {descreverGatilho(g, { contadores: minhaFicha?.contadores, poderes: minhaFicha?.poderes, followUps: followUpsDaFicha(minhaFicha) })}{g.mestreDesligou ? ' (desligado pelo Mestre)' : ''}</span>
-                                                    {g.modo === 'opcional' && <button type="button" className={"btn-neon btn-gatilho-armado" + (g.armado !== true ? ' desarmado' : '')} aria-pressed={g.armado === true} onClick={() => alternarArmadoGatilho(p.id, g.id, formaId, configId)} title="Opcional: só dispara armado. O dono e o Mestre podem alternar.">{g.armado !== true ? '🔕 Desarmado' : '🔔 Armado'}</button>}
-                                                    {isMestre && <button type="button" className="btn-neon" onClick={() => forcarGatilhoMestre(p.id, g.id, formaId, configId)} title="Executa as ações agora, ignorando condições e limite (só o Mestre)">Forçar disparo</button>}
-                                                    {isMestre && <button type="button" className="btn-neon" onClick={() => alternarGatilhoMestre(p.id, g.id, formaId, configId)} title="Liga ou desliga este gatilho (só o Mestre)">{g.mestreDesligou ? 'Religar' : 'Desligar'}</button>}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-
-                                    {p.elementosAfetados && (
-                                        <p style={{ fontSize: '0.85em', margin: '4px 0', fontWeight: 'bold', opacity: 0.9 }}>
-                                            🌊 Consome/Afeta: {p.elementosAfetados}
-                                        </p>
-                                    )}
-
-                                    {/* 📋 Ficha técnica (core/fichaTecnica.js): Dano, Custo, Alcance… em blocos; efeitos em etiquetas; a regra em texto no fim. */}
-                                    <FichaTecnica
-                                        blocos={blocosDoPoder(p)}
-                                        efeitos={txtArr}
-                                        passivos={(p.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
-                                        estados={etiquetasDeEstados(p.aplicaEstados)}
-                                        regra={p.notasIA || ''}
-                                    />
                                 </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: '120px' }}>
-                                    
-                                    {/* 🎯 Uso direto em alvos (core/usoDireto.js): botão Usar em vez de ligar. */}
-                                    {p.uso === 'direto' ? <UsoDiretoUsar poder={p} /> : (
+                                <div className="gp-cab-acoes">
+                                    {botaoPrincipal}
                                     <button
                                         type="button"
-                                        className={`btn-neon grimorio-btn${isEquipped ? ' btn-green' : ''}`}
-                                        aria-pressed={!!isEquipped}
-                                        disabled={naoPodeLigar}
-                                        title={naoPodeLigar ? `${bloqueioRaca.selo}: ${bloqueioRaca.motivo}` : undefined}
-                                        onClick={() => togglePoder(p.id)}
-                                    >
-                                        {p.uso === 'ataque' ? (isEquipped ? '⚔️ NO PRÓXIMO GOLPE' : '⚔️ Usar no golpe')
-                                            : p.uso === 'infusao' ? (isEquipped ? '✨ INFUNDIDA' : '✨ Infundir')
-                                                : (isEquipped ? '★ ATIVADA' : 'Desativada')}
-                                    </button>
-                                    )}
-                                    {(p.uso === 'ataque' || p.uso === 'infusao') && (
-                                        <span className="uso-habilidade-selo" title="Desliga sozinha quando o golpe termina">
-                                            {p.uso === 'ataque' ? '⚔️ Ataque: vale 1 golpe' : '✨ Infusão: Ação Bônus, vale 1 golpe'}
-                                        </span>
-                                    )}
-                                    {descreverOrigem(p.origem) && <span className="origem-poder-selo" title="Origem do poder (informativa)">{descreverOrigem(p.origem)}</span>}
-                                    {descreverUsos(minhaFicha, p, cenaAtivaId) && <span className="usos-poder-selo" title="Usos restantes desta técnica">🔁 {descreverUsos(minhaFicha, p, cenaAtivaId)}</span>}
-                                    {descreverCustoPorTurno(p) && <span className="custo-turno-selo" title="Energia cobrada no início de cada turno enquanto ligada">🔋 {descreverCustoPorTurno(p)}</span>}
-                                    {descreverReutilizacao(p.reutilizacao) && <span className="custo-turno-selo" title="Depois do golpe, ele é rolado de novo sem custo">🔁 {descreverReutilizacao(p.reutilizacao)}</span>}
-                                    {descreverRecarga(p) && <span className={`recarga-poder-selo${p.recargaRestante > 0 ? ' em-recarga' : ''}`} title="Recarga em turnos antes de ligar de novo">{descreverRecarga(p)}</span>}
-
-                                    {/* BOTÃO DISPARAR/PREPARAR MODO */}
-                                    <button
-                                        type="button"
-                                        className={`btn-neon grimorio-btn${poderPreparandoId === p.id ? ' btn-blue' : ''}`}
+                                        className={`btn-neon grimorio-btn grimorio-btn--sm${poderPreparandoId === p.id ? ' btn-blue' : ''}`}
                                         aria-pressed={poderPreparandoId === p.id}
                                         onClick={() => {
-                                            if (poderPreparandoId === p.id) { setPoderPreparandoId(null); } 
+                                            if (poderPreparandoId === p.id) { setPoderPreparandoId(null); }
                                             else { setPoderPreparandoId(p.id); setOverchargeAtivo(false); }
                                         }}
                                     >
                                         ⚔️ PREPARAR AÇÃO
                                     </button>
-                                    
-                                    <div style={{ position: 'relative' }} ref={vincularAberto === p.id ? vincularRef : null}>
-                                        <button
-                                            type="button"
-                                            className={`btn-neon grimorio-btn grimorio-btn--sm${p.armaVinculada ? ' btn-gold' : ''}`}
-                                            aria-expanded={vincularAberto === p.id}
-                                            onClick={() => setVincularAberto(vincularAberto === p.id ? null : p.id)}
-                                        >
-                                            {p.armaVinculada ? `🔗 ${((minhaFicha?.inventario || []).find(i => String(i.id) === String(p.armaVinculada))?.nome) || 'Arma'}` : 'Vincular a Arma'}
-                                        </button>
-                                        {vincularAberto === p.id && (
-                                            <div className="grimorio-vincular-menu">
-                                                <button type="button" className="grimorio-vincular-item" onClick={() => vincularArmaAoPoder(p.id, '')}>
-                                                    Nenhuma (Livre)
-                                                </button>
-                                                {armasEquipadas.map(arma => (
-                                                    <button key={arma.id} type="button" className={`grimorio-vincular-item${String(p.armaVinculada) === String(arma.id) ? ' ativo' : ''}`} onClick={() => vincularArmaAoPoder(p.id, String(arma.id))}>
-                                                        ⚔️ {arma.nome}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                    
-                                    <div className="grimorio-poder-acoes-linha">
-                                        <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" onClick={() => editarPoder(p.id)}>Reescrever</button>
-                                        <button type="button" className="btn-neon btn-red grimorio-btn grimorio-btn--sm" onClick={() => deletarPoder(p.id)}>Rasgar</button>
-                                    </div>
-                                    <EnsinarBotao tipo="poder" item={p} />
-                                    {isMestre && ehHabilidadeDeRaca(p) && <PublicarNaBiblioteca poder={p} />}
                                 </div>
-                            </div>
-                            
-                            <UsoDiretoEditor poder={p} />
-                            {/* 🌀 Expansão de Domínio: tipo, área e efeitos nos inimigos */}
-                            <ExpansaoDominioEditor poder={p} />
-                            {/* 🛡️ Domínio Simples: área pequena em volta do usuário */}
-                            <DominioSimplesEditor poder={p} />
-                            <HabilidadesDoPoder poderId={p.id} />
-                            <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
-                            <TiposDanoEditor colecao="poderes" itemId={p.id} />
-                            <GenjutsuEditor colecao="poderes" itemId={p.id} />
-                            <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />
-                            <SuporteEditor colecao="poderes" itemId={p.id} />
-                            <AoAcertarEditor colecao="poderes" itemId={p.id} />
+                            </header>
 
-                            {/* CAIXA DE DISPARO */}
+                            <EstagioControle poder={p} onMudar={mudarEstagioPoder} />
+
+                            {/* 🌳 Origem, derivadas e requisitos (core/requisitosHabilidade.js) */}
+                            <RequisitosNoCartao item={p} tipo="poder" ficha={minhaFicha} isMestre={!!isMestre} aoLiberar={liberarRequisitosPoder} />
+
+                            {/* 🔢 Contadores deste poder: nome, valor/máx e −/+ */}
+                            <ContadoresNoCartao poder={p} />
+
+                            {p.descricao && (
+                                <p className="gp-descricao">"{p.descricao}"</p>
+                            )}
+
+                            {/* ── Seções do cartão ── */}
+                            <div className="gp-abas" role="group" aria-label={`Seções de ${p.nome || 'Poder'}`}>
+                                {ABAS_CARTAO.map(a => (
+                                    <button key={a.id} type="button" aria-pressed={abaCartao === a.id}
+                                        className={`gp-aba${abaCartao === a.id ? ' ativa' : ''}`}
+                                        onClick={() => abrirAbaDoCartao(chaveCartao, a.id)}>
+                                        <span aria-hidden="true">{a.icone}</span> {a.rotulo}{contagemAba[a.id] ? <span className="gp-aba-conta">{contagemAba[a.id]}</span> : null}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* CAIXA DE DISPARO (aparece em qualquer seção enquanto a ação está preparada) */}
                             {poderPreparandoId === p.id && (
                                 <div className="fade-in grimorio-disparo">
                                     <h4 style={{ margin: '0 0 10px 0', opacity: 0.9 }}>⚙️ Central de Disparo: {p.nome}</h4>
@@ -1158,17 +1113,153 @@ export function PoderesLista() {
                                 </div>
                             )}
 
-                            {/* O editor de formas também mora no Grimório e herda os tokens do tema. */}
-                            <FormasEditor
-                                comGenjutsu
-                                formas={p.formas || []}
-                                formaAtivaId={p.formaAtivaId || null}
-                                configAtivaId={p.configAtivaId || null}
-                                onSalvarForma={(forma) => salvarFormaPoder(p.id, forma)}
-                                onDeletarForma={(formaId) => deletarFormaPoder(p.id, formaId)}
-                                onAtivarForma={(formaId, configId) => ativarFormaPoder(p.id, formaId, configId)}
-                            />
-                        </div>
+                            {/* 📋 RESUMO: ficha técnica, gatilhos, Raça e DNA */}
+                            <section className={`gp-painel${abaCartao === 'resumo' ? '' : ' gp-painel--oculto'}`} aria-label="Resumo">
+                                {/* 📋 Ficha técnica (core/fichaTecnica.js): Dano, Custo, Alcance… em blocos; efeitos em etiquetas; a regra em texto no fim. */}
+                                <FichaTecnica
+                                    blocos={blocosDoPoder(p)}
+                                    efeitos={txtArr}
+                                    passivos={(p.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                                    estados={etiquetasDeEstados(p.aplicaEstados)}
+                                    regra={p.notasIA || ''}
+                                />
+
+                                {p.elementosAfetados && (
+                                    <p className="gp-linha-info">🌊 Consome/Afeta: {p.elementosAfetados}</p>
+                                )}
+
+                                {gatilhosDoCartao(p).length > 0 && (
+                                    <div className="gatilhos-poder-lista">
+                                        {gatilhosDoCartao(p).map(({ g, formaId, configId }) => (
+                                            <div key={(formaId ? formaId + ":" + (configId || "") + ":" : "") + g.id} className={"gatilho-poder-linha" + (g.mestreDesligou ? ' desligado-mestre' : '')}>
+                                                <span>🔔 {descreverGatilho(g, { contadores: minhaFicha?.contadores, poderes: minhaFicha?.poderes, followUps: followUpsDaFicha(minhaFicha) })}{g.mestreDesligou ? ' (desligado pelo Mestre)' : ''}</span>
+                                                {g.modo === 'opcional' && <button type="button" className={"btn-neon btn-gatilho-armado" + (g.armado !== true ? ' desarmado' : '')} aria-pressed={g.armado === true} onClick={() => alternarArmadoGatilho(p.id, g.id, formaId, configId)} title="Opcional: só dispara armado. O dono e o Mestre podem alternar.">{g.armado !== true ? '🔕 Desarmado' : '🔔 Armado'}</button>}
+                                                {isMestre && <button type="button" className="btn-neon" onClick={() => forcarGatilhoMestre(p.id, g.id, formaId, configId)} title="Executa as ações agora, ignorando condições e limite (só o Mestre)">Forçar disparo</button>}
+                                                {isMestre && <button type="button" className="btn-neon" onClick={() => alternarGatilhoMestre(p.id, g.id, formaId, configId)} title="Liga ou desliga este gatilho (só o Mestre)">{g.mestreDesligou ? 'Religar' : 'Desligar'}</button>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {ehHabilidadeDeRaca(p) && (
+                                    <div className="habilidade-raca-bloco">
+                                        <div className="habilidade-raca-selos">
+                                            {poderRacaIncompativel(cenarioRacas, minhaFicha, p) && (
+                                                <span className="habilidade-raca-selo habilidade-raca-selo--incompativel" title={escondeRaca ? 'A Raça atual do personagem não tem acesso a esta habilidade. Ele não a perde; só fica sinalizada.' : `A Raça atual do personagem não tem acesso a esta habilidade (Raças com acesso: ${racasComAcessoTexto(cenarioRacas, p)}). Ele não a perde; só fica sinalizada.`}>{SELO_RACA_INCOMPATIVEL}</span>
+                                            )}
+                                            {bloqueioRaca.bloqueado && <span className="habilidade-raca-selo habilidade-raca-selo--incompativel" title={bloqueioRaca.motivo}>{bloqueioRaca.selo}</span>}
+                                            {p.racaExcecao === true && <span className="habilidade-raca-selo habilidade-raca-selo--excecao" title="O Mestre concedeu esta habilidade mesmo sem a Raça ter acesso">Exceção do Mestre</span>}
+                                            {isMestre && <span className="habilidade-raca-contagem">{contarRacasComAcesso(cenarioRacas, p)} raça(s) com acesso</span>}
+                                            {isMestre && habilidadeComRacaOcultaDoJogador(cenarioRacas, minhaFicha, p) && <span className="habilidade-raca-selo habilidade-raca-selo--oculta" title="O acesso desta habilidade passa por uma Raça que o jogador não vê (Secreta).">{AVISO_RACA_OCULTA_MESTRE}</span>}
+                                        </div>
+                                        <RacasAcessoCampo poder={p} cenario={cenarioRacas} podeEditar={!!isMestre} ocultar={revelaRaca} aoMudar={(ids) => definirRacasAcessoDoPoder(p.id, ids)} />
+                                        <DominioHabilidadeRaca poder={p} ficha={minhaFicha} cenario={cenarioRacas} entidade={entidadeDono} isMestre={!!isMestre} viewer={viewerRaca} />
+                                    </div>
+                                )}
+
+                                {/* 🧬 Manipulação de DNA: interruptor do Mestre (qualquer categoria) / selo discreto para o jogador */}
+                                <DnaDoPoder poder={p} entidade={entidadeDono} isMestre={!!isMestre} />
+                            </section>
+
+                            {/* 🧩 HABILIDADES DE DENTRO: as que nascem deste item, cada uma com o próprio Usar; abrir mostra o cartão dela */}
+                            <section className={`gp-painel${abaCartao === 'habilidades' ? '' : ' gp-painel--oculto'}`} aria-label="Habilidades de dentro">
+                                {filhas.length > 0 ? (
+                                    <ul className="gp-filhas">
+                                        {filhas.map((f) => {
+                                            const chaveFilha = String(f.id);
+                                            const aberta = !!filhasAbertas[chaveFilha];
+                                            const passiva = f.uso === 'direto' && f.direto && f.direto.passiva === true;
+                                            return (
+                                                <li key={chaveFilha} className={`gp-filha${aberta ? ' aberta' : ''}${f.ativa ? ' ativo' : ''}${ehDestaque(destaqueSexta, 'poderes', f.id) ? ' destaque-sexta' : ''}`}>
+                                                    <div className="gp-filha-linha">
+                                                        <button type="button" className="gp-filha-nome" aria-expanded={aberta} onClick={() => alternarFilha(chaveFilha)} title={aberta ? 'Fechar o cartão desta habilidade' : 'Abrir o cartão desta habilidade (efeitos, editar, Rasgar…)'}>
+                                                            <span aria-hidden="true">{aberta ? '▾' : '▸'}</span> {f.nome || 'Habilidade'}
+                                                        </button>
+                                                        <span className="gp-filha-resumo">{resumoDaFilha(minhaFicha, f, cenaAtivaId)}</span>
+                                                        {!aberta && (f.uso === 'direto'
+                                                            ? (!passiva && <span className="gp-filha-usar"><UsoDiretoUsar poder={f} /></span>)
+                                                            : (() => {
+                                                                const bloqueioFilha = poderBloqueadoVisivel(cenarioRacas, minhaFicha, f, viewerRaca);
+                                                                const travada = bloqueioFilha.bloqueado && !f.ativa;
+                                                                const rotulo = f.uso === 'ataque' ? (f.ativa ? '⚔️ No próximo golpe' : '⚔️ Usar no golpe')
+                                                                    : f.uso === 'infusao' ? (f.ativa ? '✨ Infundida' : '✨ Infundir') : (f.ativa ? '★ Ligada' : 'Ligar');
+                                                                return <button type="button" className={`btn-neon grimorio-btn grimorio-btn--sm${f.ativa ? ' btn-green' : ''}`} aria-pressed={!!f.ativa} disabled={travada} title={travada ? `${bloqueioFilha.selo}: ${bloqueioFilha.motivo}` : undefined} onClick={() => togglePoder(f.id)}>{rotulo}</button>;
+                                                            })())}
+                                                    </div>
+                                                    {!aberta && f.descricao && <p className="gp-filha-desc">{f.descricao}</p>}
+                                                    {/* A árvore não tem ciclos (core/grimorioCartao.js): o cartão de dentro abre em qualquer nível. */}
+                                                    {aberta && renderItem(f, nivel + 1)}
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                ) : (
+                                    <p className="gp-vazio">Nenhuma habilidade dentro deste item ainda.</p>
+                                )}
+                                <HabilidadesDoPoder poderId={p.id} />
+                            </section>
+
+                            {/* ⚔️ COMBATE: como executa, tipos de dano, Genjutsu, estados, suporte, ao acertar e uso direto */}
+                            <section className={`gp-painel${abaCartao === 'combate' ? '' : ' gp-painel--oculto'}`} aria-label="Combate">
+                                <UsoDiretoEditor poder={p} />
+                                <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
+                                <TiposDanoEditor colecao="poderes" itemId={p.id} />
+                                <GenjutsuEditor colecao="poderes" itemId={p.id} />
+                                <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />
+                                <SuporteEditor colecao="poderes" itemId={p.id} />
+                                <AoAcertarEditor colecao="poderes" itemId={p.id} />
+                            </section>
+
+                            {/* 🌀 DOMÍNIO & FORMAS */}
+                            <section className={`gp-painel${abaCartao === 'dominio' ? '' : ' gp-painel--oculto'}`} aria-label="Domínio e Formas">
+                                {/* 🌀 Expansão de Domínio: tipo, área e efeitos nos inimigos */}
+                                <ExpansaoDominioEditor poder={p} />
+                                {/* 🛡️ Domínio Simples: área pequena em volta do usuário */}
+                                <DominioSimplesEditor poder={p} />
+                                {/* O editor de formas também mora no Grimório e herda os tokens do tema. */}
+                                <FormasEditor
+                                    comGenjutsu
+                                    formas={p.formas || []}
+                                    formaAtivaId={p.formaAtivaId || null}
+                                    configAtivaId={p.configAtivaId || null}
+                                    onSalvarForma={(forma) => salvarFormaPoder(p.id, forma)}
+                                    onDeletarForma={(formaId) => deletarFormaPoder(p.id, formaId)}
+                                    onAtivarForma={(formaId, configId) => ativarFormaPoder(p.id, formaId, configId)}
+                                />
+                            </section>
+
+                            {/* ⚙️ GERENCIAR: arma, reescrever, rasgar, ensinar e biblioteca */}
+                            <section className={`gp-painel gp-gerenciar${abaCartao === 'gerenciar' ? '' : ' gp-painel--oculto'}`} aria-label="Gerenciar">
+                                <div style={{ position: 'relative' }} ref={vincularAberto === p.id ? vincularRef : null}>
+                                    <button
+                                        type="button"
+                                        className={`btn-neon grimorio-btn grimorio-btn--sm${p.armaVinculada ? ' btn-gold' : ''}`}
+                                        aria-expanded={vincularAberto === p.id}
+                                        onClick={() => setVincularAberto(vincularAberto === p.id ? null : p.id)}
+                                    >
+                                        {p.armaVinculada ? `🔗 ${((minhaFicha?.inventario || []).find(i => String(i.id) === String(p.armaVinculada))?.nome) || 'Arma'}` : 'Vincular a Arma'}
+                                    </button>
+                                    {vincularAberto === p.id && (
+                                        <div className="grimorio-vincular-menu">
+                                            <button type="button" className="grimorio-vincular-item" onClick={() => vincularArmaAoPoder(p.id, '')}>
+                                                Nenhuma (Livre)
+                                            </button>
+                                            {armasEquipadas.map(arma => (
+                                                <button key={arma.id} type="button" className={`grimorio-vincular-item${String(p.armaVinculada) === String(arma.id) ? ' ativo' : ''}`} onClick={() => vincularArmaAoPoder(p.id, String(arma.id))}>
+                                                    ⚔️ {arma.nome}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="grimorio-poder-acoes-linha">
+                                    <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" onClick={() => editarPoder(p.id)}>Reescrever</button>
+                                    <button type="button" className="btn-neon btn-red grimorio-btn grimorio-btn--sm" onClick={() => deletarPoder(p.id)}>Rasgar</button>
+                                </div>
+                                <EnsinarBotao tipo="poder" item={p} />
+                                {isMestre && ehHabilidadeDeRaca(p) && <PublicarNaBiblioteca poder={p} />}
+                            </section>
+                        </article>
             );
     };
 
@@ -1178,9 +1269,11 @@ export function PoderesLista() {
     // tiver uma pasta atribuída — senão continuam em lista simples, sem um "📁 Sem Pasta" boiando
     // sozinho pra quem nunca usou pastas nessas duas categorias.
     // 🗂️ Pastas aninhadas (core/pastas.js): "Taijutsu/Portões" é a pasta Portões dentro de Taijutsu.
+    // 🧩 Quem nasce de outro item mora no cartão dele (seção Habilidades), não solto na lista da categoria.
+    const itensSoltos = itensFiltrados.filter(p => p && !arvoreFilhas.aninhados.has(String(p.id)));
     let arvore = null;
-    if (abaAtual === 'forma' || itensFiltrados.some(p => p && segmentosPasta(p.pasta).length > 0)) {
-        arvore = construirArvorePastas(itensFiltrados);
+    if (abaAtual === 'forma' || itensSoltos.some(p => p && segmentosPasta(p.pasta).length > 0)) {
+        arvore = construirArvorePastas(itensSoltos);
     }
 
     const renderPasta = (no, nivel) => {
@@ -1221,7 +1314,7 @@ export function PoderesLista() {
             <RascunhoSexta campo="poderes" />
             {abaAtual === 'habilidadeRaca' && <ResumoDominioRacial cenario={cenarioRacas} ficha={minhaFicha} viewer={viewerRaca} />}
             {abaAtual === 'habilidadeRaca' && <DisponiveisBiblioteca cenario={cenarioRacas} ficha={minhaFicha} entidade={entidadeDono} isMestre={!!isMestre} viewer={viewerRaca} />}
-            {itensFiltrados.length === 0 ? (
+            {itensSoltos.length === 0 ? (
                 abaAtual === 'habilidadeRaca'
                     ? <p className="grimorio-vazio habilidade-raca-vazio">Nenhuma Habilidade de Raça ainda. O Mestre concede Habilidades de Raça compatíveis com a sua Raça.</p>
                     : <p className="grimorio-vazio">Nenhum registo deste tipo na sua alma.</p>
@@ -1235,7 +1328,7 @@ export function PoderesLista() {
                     {arvore.semPasta.length > 0 && renderPasta({ nome: SEM_PASTA, caminho: SEM_PASTA, itens: arvore.semPasta, filhos: [], total: arvore.semPasta.length, semPastaVirtual: true }, 0)}
                 </>
             ) : (
-                itensFiltrados.map(p => renderItem(p))
+                itensSoltos.map(p => renderItem(p))
             )}
         </div>
     );

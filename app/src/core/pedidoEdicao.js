@@ -5,7 +5,8 @@
 // qualquer um da mesa consegue escrever: por isso nada do que ele diz sobre "antes" e "depois" é usado. O que o Mestre vê
 // e o que é gravado saem daqui, calculados da ficha de verdade e do objeto validado de novo.
 // ==========================================
-import { normalizarProposta, CAMPO_FICHA_POR_TIPO } from './sextaFeiraCriacao.js';
+import { normalizarProposta, normalizarHabilidadesInternas, CAMPO_FICHA_POR_TIPO } from './sextaFeiraCriacao.js';
+import { planejarFilhas, temMudancaNasFilhas, filhasDoPoder, MAX_FILHAS_POR_EDICAO } from './edicaoFilhas.js';
 import { acharItemParaEditar, chavesSeguras, escolherChaves } from './edicaoSexta.js';
 
 const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -39,6 +40,27 @@ export function verificarPedidoDeEdicao(pedido, ficha) {
             if (!chaves.includes(f)) chaves.push(f);
         }
     });
-    if (chaves.length === 0) return { erro: 'O pedido de edição não muda nada.' };
-    return { campo, id: item.id, nome: String(item.nome || ''), chaves, antes: escolherChaves(item, chaves), depois: escolherChaves(objeto, chaves), objeto };
+    // 🧩 Habilidades de dentro do Poder: o plano sai de novo da ficha de verdade (core/edicaoFilhas.js), com as habilidades
+    // validadas outra vez; só vale um filhaId que de fato nasce deste Poder.
+    const extrasFilhas = campo === 'poderes' ? filhasDoPedido(pedido.edicao, ficha, item) : null;
+    if (chaves.length === 0 && !extrasFilhas) return { erro: 'O pedido de edição não muda nada.' };
+    return { campo, id: item.id, nome: String(item.nome || ''), chaves, antes: escolherChaves(item, chaves), depois: escolherChaves(objeto, chaves), objeto, ...(extrasFilhas || {}) };
+}
+
+// { habilidades, removerHabilidades, filhas } recalculados, ou null se o pedido não mexe nelas (ou nada mudaria).
+function filhasDoPedido(edicao, ficha, poder) {
+    const brutas = Array.isArray(edicao.habilidades) ? edicao.habilidades.slice(0, MAX_FILHAS_POR_EDICAO) : [];
+    const remover = Array.isArray(edicao.removerHabilidades) ? edicao.removerHabilidades.slice(0, MAX_FILHAS_POR_EDICAO).map(n => String(n ?? '').slice(0, 60)) : [];
+    if (!brutas.length && !remover.length) return null;
+    const ids = new Set(filhasDoPoder(ficha, poder.id).map(f => String(f.id)));
+    const pares = [];
+    brutas.forEach((p) => {
+        if (!p || typeof p !== 'object') return;
+        const [hab] = normalizarHabilidadesInternas([p.hab], []);
+        if (!hab) return;
+        const filhaId = p.filhaId !== undefined && p.filhaId !== null && ids.has(String(p.filhaId)) ? p.filhaId : null;
+        pares.push({ filhaId, hab });
+    });
+    const filhas = planejarFilhas(ficha, poder, pares, remover, []);
+    return temMudancaNasFilhas(filhas) ? { habilidades: pares, removerHabilidades: remover, filhas } : null;
 }

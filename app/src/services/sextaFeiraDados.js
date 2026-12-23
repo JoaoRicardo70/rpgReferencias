@@ -14,6 +14,7 @@ import { sanitizarNome } from '../stores/useStore';
 // Módulos leves (o carregamento inicial não puxa a Sexta inteira por aqui).
 import { chaveFirebaseDoInstante } from '../core/chaveFirebase';
 import { anexarNaLista, removerDaLista } from '../core/listaFirebase';
+import { aplicarEdicaoNaLista } from '../core/edicaoFilhas';
 import { aplicarMudancas } from '../core/edicaoSexta';
 import { ocultarValorDoAcerto } from '../core/dadosMestre';
 
@@ -246,20 +247,18 @@ export async function removerDaFicha(mesaId, nome, campo, id) {
 // ✏️ Edita, por transação, um item da ficha de outro jogador: só as `chaves` recebem `valores` (core/edicaoSexta.js).
 // editadoEm: o app do dono troca a cópia dele deste item pela da mesa (core/utils.js mesclarComRemoto), sem precisar de F5.
 // Devolve false se o item já não estava lá.
-export async function editarNaFichaRemota(mesaId, nome, campo, id, valores, chaves) {
+// 🧩 `filhas`/`desfazer`: as habilidades de dentro do Poder que entram, mudam ou saem junto (core/edicaoFilhas.js).
+export async function editarNaFichaRemota(mesaId, nome, campo, id, valores, chaves, { filhas = null, desfazer = false } = {}) {
     if (!db || !mesaId || !sanitizarNome(nome) || !campo || id === undefined || id === null || !Array.isArray(chaves)) throw new Error('Dados insuficientes para editar.');
     const limpos = JSON.parse(JSON.stringify(valores || {}));
+    const filhasLimpas = filhas ? JSON.parse(JSON.stringify(filhas)) : null;
     const agora = Date.now();
     let achou = false;
     const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => {
-        const listaAtual = Array.isArray(atual) ? atual.filter(Boolean) : (atual && typeof atual === 'object' ? Object.values(atual).filter(Boolean) : []);
-        achou = false;
         // Sempre devolve a lista (a 1ª rodada pode vir vazia do cache); vale o `achou` da última rodada.
-        return listaAtual.map((item) => {
-            if (!item || String(item.id) !== String(id)) return item;
-            achou = true;
-            return { ...aplicarMudancas(item, limpos, chaves), editadoEm: agora };
-        });
+        const r = aplicarEdicaoNaLista(atual, { id, valores: limpos, chaves, filhas: filhasLimpas, desfazer, agora, aplicarItem: aplicarMudancas });
+        achou = r.achou;
+        return r.lista;
     });
     if (achou && !resultado?.committed) throw new Error('O banco não confirmou.');
     return achou;

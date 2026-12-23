@@ -1,6 +1,7 @@
 import { htmlParaTexto } from "./escaparHtml.js";
 import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer, escolherChaves } from './edicaoSexta.js';
 import { acharCartaoParaEditar } from './revisaoProposta.js';
+import { casarHabilidadesDaEdicao, planejarFilhas, temMudancaNasFilhas, filhasDoPoder, habilidadeDaFilha, MAX_FILHAS_POR_EDICAO } from './edicaoFilhas.js';
 import { mediasDoGrupo } from './npcSexta.js';
 // ==========================================
 // SEXTA-FEIRA — FERRAMENTAS (function calling do Gemini), lógica pura.
@@ -27,7 +28,7 @@ import {
     calcularBaseDoPrestigio, getPontosPrestigioDisponiveis,
 } from './prestigioDistribuicao.js';
 import {
-    TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, avaliarEquilibrio, resumirProposta, ROTULO_TIPO, CAMPO_FICHA_POR_TIPO,
+    TIPO_POR_FERRAMENTA, TIPOS_SO_MESTRE, normalizarProposta, normalizarHabilidadesInternas, avaliarEquilibrio, resumirProposta, ROTULO_TIPO, CAMPO_FICHA_POR_TIPO,
     comPastaDoElemento, pastaDoElemento, FERRAMENTA_DO_LOTE, MAX_LOTE,
 } from './sextaFeiraCriacao.js';
 import { lerReferencia, MAX_FATO_MEMORIA } from './fichaReferencia.js';
@@ -350,6 +351,11 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
         if (tipo === 'npc' && Object.keys(estado.personagens || {}).some(n => normalizar(n) === normalizar(objeto.nome))) {
             avisos.push(`Já existe um personagem "${objeto.nome}" na mesa: criar vai perguntar se sobrescreve a ficha dele.`);
         }
+        // ✏️ Já há um item com esse nome na ficha: o normal é editar o que existe, não criar outro igual.
+        const campoFicha = CAMPO_FICHA_POR_TIPO[tipo];
+        if (campoFicha && fichaAlvo && objeto && objeto.nome && lista(fichaAlvo[campoFicha]).some(i => i && normalizar(i.nome) === normalizar(objeto.nome))) {
+            avisos.push(`Já existe "${objeto.nome}" na ficha de ${alvo}: se a ideia era mudar o que já existe, refaça com editar = "${objeto.nome}" (este cartão criaria outro).`);
+        }
         const avisosEquilibrio = avaliarEquilibrio(tipo, objeto, fichaAlvo);
         const registro = await registrarProposta({ tipo, objeto, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: quantidade || 1, substitui: a.substitui ? String(a.substitui) : null });
         // registrarProposta devolve o id (string) ou { id, versao, mudancas } quando é um ajuste de outra proposta.
@@ -416,15 +422,57 @@ export function referenciasDaFicha(tipo, ficha) {
         });
 }
 
-async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos }) {
+// 🧩 As habilidades de dentro de um Poder da ficha que a edição cria, ajusta ou tira (core/edicaoFilhas.js).
+// { habilidades: [{ filhaId, hab }], removerHabilidades: [nomes], filhas: plano } ou null se ela não mexeu nelas.
+function prepararFilhasDaEdicao(ficha, poder, brutas, remover, avisos, anteriores = []) {
+    const previos = (Array.isArray(anteriores) ? anteriores : []).filter(p => p && p.hab && p.hab.nome);
+    if (brutas === undefined && remover === undefined && !previos.length) return null;
+    if (brutas !== undefined && brutas !== null && !Array.isArray(brutas)) avisos.push('habilidades precisa ser uma lista; foi ignorado.');
+    const filhas = filhasDoPoder(ficha, poder && poder.id);
+    const nomeDaFilha = (id) => { const f = id !== null && id !== undefined ? filhas.find(x => String(x.id) === String(id)) : null; return f ? f.nome : ''; };
+    // ✏️ Ajuste de um cartão de edição aberto: o que ele já trazia é a base (o que ela não mandar de novo fica como estava,
+    // inclusive um campo que ela tinha apagado); o que ela mandar agora vale por cima, achado pelo nome que está no cartão
+    // (ou pelo nomeAtual = o nome na ficha).
+    const candidatos = previos.map(p => ({ filhaId: p.filhaId ?? null, bruto: { ...p.hab }, enviados: Array.isArray(p.enviados) ? p.enviados : [] }));
+    (Array.isArray(brutas) ? brutas : []).filter(b => b && typeof b === 'object' && String(b.nome ?? '').trim()).slice(0, MAX_FILHAS_POR_EDICAO).forEach((b) => {
+        const { nomeAtual, ...resto } = b;
+        const procurado = normalizar(nomeAtual || b.nome);
+        const i = candidatos.findIndex(c => normalizar(c.bruto.nome) === procurado || (c.filhaId !== null && normalizar(nomeDaFilha(c.filhaId)) === procurado));
+        if (i >= 0) {
+            const c = candidatos[i];
+            candidatos[i] = { filhaId: c.filhaId, bruto: { ...c.bruto, ...resto }, enviados: [...new Set([...c.enviados, ...Object.keys(resto)])] };
+            return;
+        }
+        const [casado] = casarHabilidadesDaEdicao(ficha, poder, [b], avisos);
+        if (casado) candidatos.push(casado);
+    });
+    const pares = [];
+    const nomes = new Set();
+    const filhasUsadas = new Set();
+    candidatos.forEach(({ filhaId, bruto, enviados }) => {
+        const [hab] = normalizarHabilidadesInternas([bruto], avisos);
+        if (!hab) return;
+        const chave = normalizar(hab.nome);
+        if (nomes.has(chave)) { avisos.push(`Habilidade "${hab.nome}" repetida na edição: ficou só a primeira.`); return; }
+        if (filhaId !== null && filhaId !== undefined && filhasUsadas.has(String(filhaId))) { avisos.push(`"${hab.nome}" apontava para uma habilidade que já está sendo ajustada nesta edição: ficou só o primeiro ajuste.`); return; }
+        nomes.add(chave);
+        if (filhaId !== null && filhaId !== undefined) filhasUsadas.add(String(filhaId));
+        pares.push({ filhaId, hab, enviados });
+    });
+    const removerNomes = (Array.isArray(remover) ? remover : (remover ? [remover] : []))
+        .map(n => String(n ?? '').trim().slice(0, 60)).filter(Boolean).slice(0, MAX_FILHAS_POR_EDICAO);
+    const plano = planejarFilhas(ficha, poder, pares, removerNomes, avisos);
+    return { habilidades: pares, removerHabilidades: removerNomes, filhas: plano };
+}
+
+async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaAlvo, nomesConhecidos }, { paresAnteriores = [], avisosAjuste = [], ajuste = false } = {}) {
     const campo = CAMPO_FICHA_POR_TIPO[tipo];
     if (!campo || !fichaAlvo) return { erro: 'Só dá para editar poderes, Técnicas, itens, Combos e Follow Ups de uma ficha.' };
     const existente = acharItemParaEditar(fichaAlvo, campo, a.editar);
-    // 🧩 Habilidades de dentro do Poder só entram num Poder NOVO (ao aplicar, cada uma vira um item do Grimório ligado a ele).
-    const avisoInternas = Array.isArray(a.habilidades) && a.habilidades.length
-        ? 'As habilidades de dentro do Poder não entram por edição de um Poder que já está na ficha: prepare um Poder novo completo, com elas, e o Mestre apaga o antigo e as habilidades que já nasceram dele.'
-        : '';
-    if (a.habilidades !== undefined) { a = { ...a }; delete a.habilidades; }
+    // 🧩 Habilidades de dentro do Poder (core/edicaoFilhas.js): saem do resto da edição e viram um plano à parte.
+    const brutasFilhas = a.habilidades;
+    const removerFilhas = a.removerHabilidades;
+    if (a.habilidades !== undefined || a.removerHabilidades !== undefined) { a = { ...a }; delete a.habilidades; delete a.removerHabilidades; }
     if (!existente) return { erro: `Não achei "${a.editar}" (${ROTULO_TIPO[tipo]}) na ficha de ${alvo} nem nos cartões abertos desta conversa, ou há mais de um com esse nome. Use ver_item_da_ficha ou o nome exato (ou o id do cartão).` };
     // Habilidades antigas ainda dentro do Poder (antes da migração) não entram na comparação: cada normalização daria ids novos.
     const base = existente.habilidades !== undefined ? { ...existente, habilidades: undefined } : existente;
@@ -435,8 +483,16 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     // O mesmo item normalizado sem o que ela mandou: o que difere entre os dois é o que ela mudou (core/edicaoSexta.js).
     const semEnvio = normalizarProposta(tipo, dadosParaEditar(base, {}).dados, opcoesNorm).objeto;
     const edicao = montarEdicao(existente, objeto, enviados, semEnvio);
-    if (edicao.chaves.length === 0) return { erro: avisoInternas || `Nada mudaria em "${existente.nome}": mande só os campos que mudam, com os valores novos.` };
-    if (avisoInternas) avisos.push(avisoInternas);
+    const partesFilhas = tipo === 'poder' ? prepararFilhasDaEdicao(fichaAlvo, existente, brutasFilhas, removerFilhas, avisos, paresAnteriores) : null;
+    if (tipo !== 'poder' && (brutasFilhas !== undefined || removerFilhas !== undefined)) avisos.push('Habilidades de dentro só existem em Poderes; foram ignoradas.');
+    avisosAjuste.forEach(x => avisos.push(x));
+    if (edicao.chaves.length === 0 && !(partesFilhas && temMudancaNasFilhas(partesFilhas.filhas))) {
+        // Ajuste que tiraria a última mudança do cartão: o cartão aberto continua com a versão anterior (aplicável).
+        const erro = ajuste
+            ? `Com esse ajuste a edição de "${existente.nome}" não mudaria mais nada, mas o cartão aberto ainda traz a versão anterior: diga para descartá-lo (botão Descartar) em vez de aplicar.`
+            : `Nada mudaria em "${existente.nome}": mande só os campos que mudam, com os valores novos.`;
+        return { erro, ...(avisos.length ? { avisos } : {}) };
+    }
     // O custo que já está na ficha não muda numa edição que não mexe nele: o aviso do teto de 100% não vale aqui.
     if (!edicao.chaves.includes('custoValor')) {
         for (let i = avisos.length - 1; i >= 0; i--) if (/passa de 100%/.test(avisos[i])) avisos.splice(i, 1);
@@ -445,11 +501,14 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     const registro = await registrarProposta({
         tipo, objeto: edicao.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: 1,
         substitui: a.substitui ? String(a.substitui) : null,
-        edicao: { id: existente.id, campo, nome: existente.nome || '', chaves: edicao.chaves, antes: edicao.antes, depois: edicao.depois },
+        edicao: {
+            id: existente.id, campo, nome: existente.nome || '', chaves: edicao.chaves, antes: edicao.antes, depois: edicao.depois,
+            ...(partesFilhas && temMudancaNasFilhas(partesFilhas.filhas) ? partesFilhas : {}),
+        },
     });
     const id = typeof registro === 'object' && registro ? registro.id : registro;
     return {
-        ok: true, proposta: id, tipo: ROTULO_TIPO[tipo], alvo, edicao: existente.nome, mudancas: linhasDaEdicao(edicao),
+        ok: true, proposta: id, tipo: ROTULO_TIPO[tipo], alvo, edicao: existente.nome, mudancas: linhasDaEdicao({ ...edicao, ...(partesFilhas || {}) }),
         ajustes: avisos, equilibrio: avisosEquilibrio,
         instrucao: estado.isMestre
             ? 'Diga em poucas palavras o que vai mudar: o cartão mostra o antes → depois, com o botão para aplicar. Nada foi gravado ainda.'
@@ -473,10 +532,37 @@ async function executarAjusteDeCartao(tipo, a, estado, registrarProposta, contex
         const original = campo && fichaAlvo ? lista(fichaAlvo[campo]).find(i => i && typeof i === 'object' && String(i.id) === String(cartao.edicao.id)) : null;
         if (!original) return { erro: `O item que o cartão "${cartao.objeto?.nome || ''}" edita não está mais na ficha de ${alvo}.` };
         // dadosParaEditar ignora os argumentos de controle (alvo, editar, substitui) do que ela mandou.
+        // 🧩 As habilidades de dentro que o cartão já mexia continuam (são a base do ajuste); o que ela pedir para tirar agora
+        // sai do cartão: uma nova some; uma da ficha passa a ser tirada.
+        const novas = Array.isArray(a.habilidades) ? a.habilidades.filter(h => h && typeof h === 'object') : [];
+        const removerAgora = (Array.isArray(a.removerHabilidades) ? a.removerHabilidades : []).map(n => String(n ?? '').trim()).filter(Boolean);
+        const tirar = new Set(removerAgora.map(normalizar));
+        const filhasAtuais = filhasDoPoder(fichaAlvo, original.id);
+        const nomeNaFicha = (id) => { const f = id !== null && id !== undefined ? filhasAtuais.find(x => String(x.id) === String(id)) : null; return f ? f.nome : ''; };
+        const previos = (Array.isArray(cartao.edicao.habilidades) ? cartao.edicao.habilidades : []).filter(p => p && p.hab && p.hab.nome);
+        const paresAnteriores = previos.filter(p => !tirar.has(normalizar(p.hab.nome))
+            && !(p.filhaId !== null && p.filhaId !== undefined && (tirar.has(normalizar(nomeNaFicha(p.filhaId))) || removerAgora.includes(String(p.filhaId)))));
+        // Para tirar uma da ficha vale o nome dela no cartão (se o cartão a renomeou) ou na ficha.
+        const avisosAjuste = [];
+        const removerDaFicha = removerAgora.map((n) => {
+            const doCartao = previos.find(p => p.filhaId !== null && p.filhaId !== undefined && normalizar(p.hab.nome) === normalizar(n));
+            return doCartao ? nomeNaFicha(doCartao.filhaId) || n : n;
+        }).filter((n) => {
+            if (filhasAtuais.some(f => normalizar(f.nome) === normalizar(n) || String(f.id) === n)) return true;
+            // Uma nova que só existia no cartão já saiu acima; o resto não existe em lugar nenhum: avisa.
+            if (tipo === 'poder' && !previos.some(p => normalizar(p.hab.nome) === normalizar(n))) avisosAjuste.push(`Não achei a habilidade "${n}" dentro de "${original.nome}" nem no cartão para tirar.`);
+            return false;
+        });
+        // Uma que o cartão tirava e que ela manda de novo volta a valer.
+        const removerAntes = (Array.isArray(cartao.edicao.removerHabilidades) ? cartao.edicao.removerHabilidades : [])
+            .filter(n => !novas.some(h => normalizar(h.nome) === normalizar(n) || normalizar(h.nomeAtual) === normalizar(n)));
+        const removerTudo = [...new Set([...removerAntes, ...removerDaFicha])];
         return executarEdicao(tipo, {
             ...escolherChaves(cartao.objeto, cartao.edicao.chaves), ...a,
+            ...(novas.length || a.habilidades !== undefined ? { habilidades: novas } : {}),
+            ...(tipo === 'poder' ? { removerHabilidades: removerTudo } : {}),
             editar: String(original.id), substitui: cartao.id,
-        }, estado, registrarProposta, contexto);
+        }, estado, registrarProposta, contexto, { paresAnteriores, avisosAjuste, ajuste: true });
     }
     const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
     const base = cartao.objeto || {};
@@ -527,7 +613,12 @@ function verItemDaFicha(a, estado, cartoesDaConversa) {
         const nomes = lista(achado.ficha[campo]).map(i => i && i.nome).filter(Boolean).slice(0, 40);
         return { erro: `Não achei "${a.item}" (ou há mais de um com esse nome).`, existentes: nomes };
     }
-    return { personagem: achado.nome, item: clonar(itemParaVer(item)) };
+    // 🧩 Poder: as habilidades de dentro dele (itens próprios que nascem dele), para ela editar pelo nome.
+    const filhas = campo === 'poderes' ? filhasDoPoder(achado.ficha, item.id) : [];
+    return {
+        personagem: achado.nome, item: clonar(itemParaVer(item)),
+        ...(filhas.length ? { habilidadesDeDentro: filhas.map(f => clonar(habilidadeDaFilha(f, item.id))) } : {}),
+    };
 }
 
 // Jogadores de verdade (fichas de NPC criadas pela Árvore ficam de fora).

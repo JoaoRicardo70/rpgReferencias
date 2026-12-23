@@ -8,6 +8,7 @@
 // ==========================================
 import { diferencasProposta } from './revisaoProposta.js';
 import { CHAVES_DE_ESTADO_ITEM } from './utils.js';
+import { linhasDasFilhas } from './edicaoFilhas.js';
 
 export const EDITAR_SCHEMA = {
     type: 'STRING',
@@ -116,7 +117,8 @@ export function aplicarMudancas(atual, valores, chaves) {
 // Lista legível do que muda (para o cartão, o pedido e o rascunho).
 export function linhasDaEdicao(edicao) {
     if (!edicao) return [];
-    return diferencasProposta(edicao.antes || {}, edicao.depois || {});
+    // 🧩 E as habilidades de dentro do Poder que entram, mudam ou saem (core/edicaoFilhas.js).
+    return [...diferencasProposta(edicao.antes || {}, edicao.depois || {}), ...linhasDasFilhas(edicao.filhas)];
 }
 
 // Chaves vindas de fora (um pedido no banco): só strings conhecidas do objeto validado, sem as intocáveis.

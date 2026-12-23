@@ -976,11 +976,14 @@ const HABILIDADES_INTERNAS_SCHEMA = {
     type: 'ARRAY',
     description: `Habilidades DE DENTRO deste Poder (até ${LIMITE_HABILIDADES}), uma por item, com o NOME ORIGINAL: o que o Poder libera para usar `
         + '(ex.: Sharingan → Genjutsu, Ver Fraquezas, Cópia Perfeita). Bônus que valem enquanto o Poder está ligado NÃO entram aqui: vão em '
-        + 'efeitos/efeitosPassivos do Poder. Ao aplicar, cada habilidade vira um item do Grimório que precisa do Poder ligado.',
+        + 'efeitos/efeitosPassivos do Poder. Ao aplicar, cada habilidade vira um item do Grimório que precisa do Poder ligado. '
+        + 'EDITANDO um Poder da ficha (editar): mande só as habilidades que entram ou mudam, pelo nome (só os campos que mudam; o resto fica); '
+        + 'para tirar, removerHabilidades.',
     items: {
         type: 'OBJECT',
         properties: {
             nome: { type: 'STRING' },
+            nomeAtual: { type: 'STRING', description: 'Só ao EDITAR um Poder da ficha, para RENOMEAR: o nome que a habilidade tem agora (nome = o novo).' },
             descricao: { type: 'STRING', description: `O texto da habilidade, completo (até ${LIMITE_DESCRICAO_HABILIDADE} caracteres).` },
             tipo: { type: 'STRING', enum: TIPOS_HABILIDADE.map(t => t.id), description: 'Ação gasta ao usar; passiva = sempre vale, sem botão de usar.' },
             efeitoMesa: { type: 'STRING', description: `O que o app não calcula, em uma frase (até ${LIMITE_EFEITO_MESA} caracteres): sai no aviso de uso para o Mestre resolver. Ex.: "Mostra ao usuário a faixa de vida do alvo (Saudável a Muito mal)".` },
@@ -1040,6 +1043,7 @@ export const DECLARACOES_CRIACAO = [
                 efeitos: EFEITOS_SCHEMA_PODER, efeitosPassivos: EFEITOS_SCHEMA_PODER,
                 aplicaEstados: ESTADOS_SCHEMA, reflexo: REFLEXO_SCHEMA, suporte: SUPORTE_SCHEMA,
                 habilidades: HABILIDADES_INTERNAS_SCHEMA,
+                removerHabilidades: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Só ao EDITAR um Poder da ficha: nomes das habilidades de dentro dele que saem.' },
             },
             required: ['nome', 'categoria'],
         },
@@ -1187,7 +1191,7 @@ export const FERRAMENTA_DO_LOTE = {
 const ROTULO_LOTE = { propor_varias_habilidades: 'habilidades/poderes', propor_varias_magias: 'Técnicas Elementais (magias)', propor_varios_itens: 'itens do Arsenal' };
 function declaracaoDeLote(nomeLote, nomeBase) {
     const base = DECLARACOES_CRIACAO.find(d => d.name === nomeBase);
-    const { substitui, editar, alvo, ...todos } = base.parameters.properties;
+    const { substitui, editar, alvo, removerHabilidades, ...todos } = base.parameters.properties;
     // Só os campos principais (os esquemas grandes de efeitos, gatilhos e suporte ficam de fora para não pesar cada
     // mensagem): efeito elaborado se ajusta depois no cartão, com a ferramenta individual (editar = id do cartão).
     const camposItem = Object.fromEntries(Object.entries(todos).filter(([, v]) => JSON.stringify(v).length <= LIMITE_CAMPO_LOTE));

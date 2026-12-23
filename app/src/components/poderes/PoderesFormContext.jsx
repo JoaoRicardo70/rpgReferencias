@@ -1,3 +1,4 @@
+import { itemDeFora } from '../../core/grimorioCartao';
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriaDoPoderFicha, idCategoriaPoder, usaMaestriaRequerida } from '../../core/categoriasPoder';
 import { confirmarExcecaoRaca } from '../shared/ConfirmarExcecaoRaca';
@@ -503,7 +504,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (!souEuMesmo || !destaqueSexta || destaqueSexta.campo !== 'poderes') return;
         const chave = `${destaqueSexta.id}@${destaqueSexta.em}`;
         if (destaqueTratadoRef.current === chave) return;
-        const p = (minhaFicha?.poderes || []).find(po => po && String(po.id) === String(destaqueSexta.id));
+        // 🧩 Item que mora dentro de outro cartão (core/grimorioCartao.js): abre a categoria e a pasta do cartão de fora.
+        const p = itemDeFora(minhaFicha?.poderes, destaqueSexta.id);
         if (!p) return;
         destaqueTratadoRef.current = chave;
         const categoria = categoriaDoPoderFicha(p);

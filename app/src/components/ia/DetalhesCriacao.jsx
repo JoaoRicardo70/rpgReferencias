@@ -47,7 +47,7 @@ export default function DetalhesCriacao({ tipo, objeto, avisos }) {
             )}
             {internas.length > 0 && (
                 <div className="sexta-criacao-habilidades">
-                    <div className="sexta-criacao-habilidades-titulo">🧩 {internas.length} habilidade{internas.length === 1 ? '' : 's'} de dentro (cada uma vira um item na categoria Habilidades, que precisa do Poder ligado)</div>
+                    <div className="sexta-criacao-habilidades-titulo">🧩 {internas.length} habilidade{internas.length === 1 ? '' : 's'} de dentro (ficam dentro do cartão dele, na seção 🧩 Habilidades, e precisam dele ligado)</div>
                     <ul className="sexta-criacao-efeitos">
                         {internas.map((h, i) => (
                             <li key={`${h.nome}-${i}`} style={{ '--i': extras.length + efeitos.length + i }}>

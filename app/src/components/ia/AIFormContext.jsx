@@ -1383,7 +1383,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         try {
             // ✏️ Edição de algo que já existe (core/edicaoSexta.js): só os campos que mudam, por cima do item atual.
             const gravado = proposta.edicao
-                ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.depois, chaves: proposta.edicao.chaves })
+                ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.depois, chaves: proposta.edicao.chaves, filhas: proposta.edicao.filhas || null })
                 : await gravarCriacao(proposta);
             if (proposta.edicao && !gravado) throw new Error(`"${proposta.edicao.nome || 'o item'}" não está mais na ficha`);
             // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
@@ -1398,7 +1398,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ? `👹 ${proposta.objeto?.nome || 'NPC'} criado na mesa (Visor de Entidades e Gaveta de Tokens).`
                 : proposta.edicao
                 ? `✏️ ${proposta.objeto?.nome || 'Item'} editado na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`
-                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? `montado na ficha${Array.isArray(gravado.ids) && gravado.ids.length > 1 ? ` com ${gravado.ids.length - 1} habilidade(s) de dentro (na categoria Habilidades; o 🌿 Derivadas do cartão leva até cada uma)` : ''}` : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
+                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? `montado na ficha${Array.isArray(gravado.ids) && gravado.ids.length > 1 ? ` com ${gravado.ids.length - 1} habilidade(s) de dentro (dentro do cartão dele, na seção 🧩 Habilidades)` : ''}` : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
             dialogos.avisar(`Não foi possível aplicar: ${err?.message || 'erro desconhecido'}.`, 'erro');
@@ -1485,14 +1485,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const ok = await dialogos.confirmar({
             titulo: '↩️ Desfazer na ficha?',
             mensagem: ehEdicao
-                ? `Devolve "${proposta.edicao.nome || 'o item'}" ao que era antes da edição${proposta.alvo ? ` (ficha de ${proposta.alvo})` : ''}, nos campos que a edição mudou.`
+                ? `Devolve "${proposta.edicao.nome || 'o item'}" ao que era antes da edição${proposta.alvo ? ` (ficha de ${proposta.alvo})` : ''}, nos campos que a edição mudou${proposta.edicao.filhas ? ', e as habilidades de dentro dele voltam como estavam' : ''}.`
                 : `Tira "${proposta.objeto?.nome || 'a criação'}"${Array.isArray(proposta.gravado.ids) && proposta.gravado.ids.length > 1 ? ` e as ${proposta.gravado.ids.length - 1} habilidade(s) que nasceram dele` : ''} da ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}, inclusive o que tiver sido mexido nela depois de montada.`,
             textoConfirmar: 'Desfazer',
         });
         if (!ok) return false;
         try {
             const removido = ehEdicao
-                ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.antes, chaves: proposta.edicao.chaves })
+                ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.antes, chaves: proposta.edicao.chaves, filhas: proposta.edicao.filhas || null, desfazer: true })
                 : await removerDaFichaGravada(proposta.gravado);
             if (removido === false) {
                 atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });

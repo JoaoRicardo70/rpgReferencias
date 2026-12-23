@@ -4,6 +4,7 @@ import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import RascunhoSexta from '../ia/RascunhoSexta';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
+import { ABAS_CARTAO } from '../../core/grimorioCartao';
 import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
@@ -140,32 +141,32 @@ export function ElementosNavegacaoLivro() {
     const dadosAba = abasDinamicas[abaAtual];
 
     return (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px dashed currentColor', paddingBottom: '15px', marginBottom: '20px' }}>
-            <button onClick={() => irPara(indexAtual - 1)} disabled={indexAtual === 0} style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: '1.2em', cursor: indexAtual === 0 ? 'default' : 'pointer', opacity: indexAtual === 0 ? 0.3 : 1, fontWeight: 'bold' }}>
-                ⮜ Folhear para Trás
+        <div className="el-capitulos">
+            <button type="button" className="el-capitulo-passo" onClick={() => irPara(indexAtual - 1)} disabled={indexAtual === 0} aria-label="Capítulo anterior">
+                ⮜ <span className="el-capitulo-passo-texto">Anterior</span>
             </button>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <select 
-                    value={abaAtual} 
+
+            <div className="el-capitulo-centro">
+                <select
+                    className="el-capitulo-select"
+                    value={abaAtual}
                     onChange={(e) => { setAbaAtual(e.target.value); cancelarEdicaoElem(); }}
-                    style={{ background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dotted currentColor', fontSize: '0.9em', textTransform: 'uppercase', letterSpacing: '1px', outline: 'none', cursor: 'pointer', textAlign: 'center', opacity: 0.8 }}
                     title="Pular para um Capítulo"
+                    aria-label="Capítulo"
                 >
                     {chaves.map((k, i) => (
-                        <option key={k} value={k} style={{ background: 'var(--fundo-select)', color: 'var(--txt-pergaminho)' }}>
+                        <option key={k} value={k}>
                             Capítulo {i + 1} de {total}: {abasDinamicas[k].label}
                         </option>
                     ))}
                 </select>
-                
-                <h2 style={{ margin: '5px 0 0 0', fontSize: '1.8em', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span>{dadosAba.icon}</span> {dadosAba.label}
+                <h2 className="el-capitulo-titulo">
+                    <span aria-hidden="true">{dadosAba.icon}</span> {dadosAba.label}
                 </h2>
             </div>
 
-            <button onClick={() => irPara(indexAtual + 1)} disabled={indexAtual === total - 1} style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: '1.2em', cursor: indexAtual === total - 1 ? 'default' : 'pointer', opacity: indexAtual === total - 1 ? 0.3 : 1, fontWeight: 'bold' }}>
-                Folhear para Frente ⮞
+            <button type="button" className="el-capitulo-passo" onClick={() => irPara(indexAtual + 1)} disabled={indexAtual === total - 1} aria-label="Próximo capítulo">
+                <span className="el-capitulo-passo-texto">Próximo</span> ⮞
             </button>
         </div>
     );
@@ -186,37 +187,26 @@ export function ElementosGrimorio() {
     };
 
     return (
-        <div key={abaAtual} className="fade-in" style={{ padding: '0 15px 15px 15px', borderBottom: '2px dashed currentColor', marginBottom: '20px' }}>
+        <div key={abaAtual} className="fade-in el-afinidades">
             {categoriasVisiveis.length === 0 ? (
-                <p style={{ opacity: 0.6, fontStyle: 'italic', textAlign: 'center' }}>Páginas em branco neste capítulo...</p>
+                <p className="gp-vazio el-centro">Páginas em branco neste capítulo...</p>
             ) : (
                 categoriasVisiveis.map(categoria => (
-                    <div key={categoria.titulo} style={{ marginBottom: 25 }}>
-                        <h4 style={{ fontSize: '1em', letterSpacing: '1px', borderBottom: '1px solid currentColor', paddingBottom: 4, marginBottom: 12, marginTop: 0, opacity: 0.8, textAlign: 'center' }}>
-                            {categoria.titulo}
-                        </h4>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+                    <div key={categoria.titulo} className="el-grupo">
+                        <h4 className="el-grupo-titulo">{categoria.titulo}</h4>
+                        <div className="el-chips">
                             {categoria.itens.map(elem => {
                                 const isActive = elem === elemSelecionado;
                                 const nivelDom = getNivelDominio(minhaFicha, elem);
-                                const domTexto = nivelDom ? ` (Nv.${nivelDom})` : '';
+                                const domTexto = nivelDom ? `(Nv.${nivelDom})` : '';
                                 const corBase = cores[elem] || 'currentColor';
                                 const polaridade = getInfoPolaridade(elem);
-                                
+
                                 return (
-                                    <button key={elem} onClick={() => selecionarElemento(elem)}
-                                        style={{ 
-                                            padding: '6px 12px', fontSize: '0.9em', borderRadius: '4px',
-                                            border: isActive ? `2px solid ${corBase}` : '1px dashed currentColor',
-                                            background: isActive ? 'rgba(0,0,0,0.05)' : 'transparent',
-                                            color: isActive ? corBase : 'inherit',
-                                            opacity: isActive ? 1 : 0.7,
-                                            boxShadow: isActive ? `inset 0 0 10px ${corBase}` : 'none',
-                                            transform: isActive ? 'scale(1.05)' : 'scale(1)',
-                                            transition: 'all 0.2s ease'
-                                        }}>
+                                    // A cor de cada elemento é dado (cores[elemento]): entra como variável CSS.
+                                    <button key={elem} type="button" className={`el-chip${isActive ? ' ativo' : ''}`} aria-pressed={isActive} style={{ '--cor-elemento': corBase }} onClick={() => selecionarElemento(elem)}>
                                         {emogis[elem] || '\u2728'} {elem}
-                                        <span style={{ fontWeight: nivelDom ? 'bold' : 'normal', opacity: 0.9 }}>{domTexto}</span>
+                                        {nivelDom ? <span className="el-chip-nivel">{domTexto}</span> : null}
                                         {polaridade && <span className={`polaridade-selo polaridade-${polaridade.id}`} title={`Polaridade: ${polaridade.nome}`}>{polaridade.icone}</span>}
                                     </button>
                                 );
@@ -227,8 +217,8 @@ export function ElementosGrimorio() {
             )}
 
             {/* 🔥 BOTÃO DE CRIAÇÃO LIVRE 🔥 */}
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '25px' }}>
-                <button onClick={handleCriar} style={{ background: 'transparent', border: '1px dashed currentColor', color: 'inherit', padding: '5px 15px', borderRadius: '4px', opacity: 0.6, fontSize: '0.85em', cursor: 'pointer' }}>
+            <div className="el-centro">
+                <button type="button" className="el-forjar" onClick={handleCriar}>
                     + Forjar Novo Conhecimento Neste Capítulo
                 </button>
             </div>
@@ -357,6 +347,8 @@ export function ElementosMagiaCard({ magia }) {
     const isMestreCartao = useStore(s => s.isMestre);
     // 🛠️ Técnica que a Sexta-Feira acabou de montar: pisca e vem para o meio da tela (core/destaqueSexta.js).
     const destaqueSexta = useStore(s => s.destaqueSexta);
+    // 📖 Seção aberta do cartão (core/grimorioCartao.js): Resumo, Combate ou Gerenciar.
+    const [abaCartao, setAbaCartao] = useState('resumo');
 
     if (!ctx) return null;
     const { toggleEquiparElem, editarElem, deletarElem, profGlobal, getModificadorDoisDigitos, minhaFicha, elementosInatos, liberarRequisitosElem } = ctx;
@@ -422,85 +414,92 @@ export function ElementosMagiaCard({ magia }) {
     const bonusAcerto = modBase + profGlobal;
 
     const destacada = ehDestaque(destaqueSexta, 'ataquesElementais', magia.id);
+    const abas = ABAS_CARTAO.filter(a => ['resumo', 'combate', 'gerenciar'].includes(a.id));
+    const painel = (id) => `gp-painel${abaCartao === id ? '' : ' gp-painel--oculto'}`;
     return (
-        <div className={destacada ? 'destaque-sexta' : undefined} ref={destacada ? rolarAteODestaque : undefined} style={{ 
-            border: isEquipped ? `2px solid ${corPura}` : `1px dashed currentColor`, 
-            background: isEquipped ? 'rgba(0,0,0,0.05)' : 'transparent', 
-            opacity: isEquipped ? 1 : 0.7,
-            marginTop: 15, padding: 15, borderRadius: '6px', position: 'relative',
-            transition: 'all 0.3s ease'
-        }}>
-            
-            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 15 }}>
-                <div style={{ flex: 1 }}>
-                    <h3 style={{ margin: 0, color: corPura, fontSize: '1.4em', fontWeight: 'bold' }}>
+        // A cor do elemento é dado (cores[elemento]): entra como variável CSS, o resto vem das classes do cartão.
+        <article className={`grimorio-poder gp-card gp-card--tecnica${isEquipped ? ' ativo' : ''}${destacada ? ' destaque-sexta' : ''}`}
+            ref={destacada ? rolarAteODestaque : undefined} style={{ '--cor-elemento': corPura }} aria-label={magia.nome || 'Magia'}>
+
+            <header className="gp-cab">
+                <div className="gp-cab-texto">
+                    <h3 className="gp-nome gp-nome--elemento">
                         {emogis[elemText] || '\u2728'} {magia.nome || 'Magia'}
                     </h3>
-                    
-                    {magia.uso === 'infusao' && <span className="uso-habilidade-selo" title="Desequipa sozinha quando o golpe termina">✨ Infusão: Ação Bônus, vale 1 golpe</span>}
-                    <RequisitosNoCartao item={magia} tipo="tecnica" ficha={minhaFicha} isMestre={!!isMestreCartao} aoLiberar={liberarRequisitosElem} />
-
-                    {magia.descricao && (
-                        <p style={{ fontSize: '0.9em', fontStyle: 'italic', margin: '8px 0', opacity: 0.8 }}>
-                            "{magia.descricao}"
-                        </p>
-                    )}
-
-                    {/* 📋 Ficha técnica (core/fichaTecnica.js): Dados, Custo, Alcance, Área… em blocos; a regra especial no fim. */}
-                    <FichaTecnica
-                        blocos={blocosDaTecnica(magia, { custoTexto: txtCusto })}
-                        efeitos={(magia.efeitos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
-                        passivos={(magia.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
-                        estados={etiquetasDeEstados(magia.aplicaEstados)}
-                        regra={magia.notasIA || ''}
-                        vazio="Sem efeito numérico extra."
-                    />
-                    <div style={{ fontSize: '0.9em', marginTop: '10px', opacity: 0.9 }}>
-                        <strong>Execução:</strong> {mec.toUpperCase()} {mec === 'saving' ? `(CD ${cd} - ${magia.savingAttr?.toUpperCase()})` : mec === 'ataque' ? `(+${bonusAcerto} Acerto)` : ''}
-                        <br/>
-                        {/* Área e Zona já estão nos blocos da ficha técnica: aqui só quem a área atinge. */}
-                        {magia.areaQuad > 0 && <span><strong>Alvos:</strong> {alvoStr}<br/></span>}
-                        {magia.elementosAfetados && <span><strong>Reage com:</strong> {magia.elementosAfetados}<br/></span>}
-                    </div>
-
-                    {infoDom && (
-                        <div style={{ borderLeft: `3px solid ${infoDom.cor}`, paddingLeft: '8px', marginTop: '10px', opacity: 0.9 }}>
-                            <span style={{ color: infoDom.cor, fontWeight: 'bold', fontSize: '0.85em' }}>Mestre (Nv. {nivelDom} - {infoDom.nome})</span>
-                            <br/>
-                            <span style={{ fontSize: '0.8em', fontStyle: 'italic' }}>{infoDom.desc}</span>
-                            {nivelDom > 0 && (
-                                <div style={{ fontSize: '0.8em', marginTop: '4px', opacity: 0.85 }}>
-                                    🛡️ Resistência a {elemText}: <strong>{resistenciaPct}%</strong>
-                                    {' '}| Redução de Dano (máx., vs. Domínio 0): <strong>{reducaoDanoMaxPct}%</strong>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    <div style={{ fontSize: '0.85em', marginTop: '10px', opacity: 0.7, borderTop: '1px dotted currentColor', paddingTop: '5px' }}>
-                        {/* Dados e Custo já estão nos blocos da ficha técnica acima. */}
-                        <strong>Bônus:</strong> {propText}{bValorStr}
+                    <div className="gp-selos">
+                        <span className="grimorio-selo gp-selo-elemento">{elemText}{isInato ? ' · inato' : ''}</span>
+                        {magia.uso === 'infusao' && <span className="uso-habilidade-selo" title="Desequipa sozinha quando o golpe termina">✨ Infusão: Ação Bônus, vale 1 golpe</span>}
                     </div>
                 </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: '120px' }}>
-                    <button style={{ padding: '8px', fontWeight: 'bold', border: `2px solid ${isEquipped ? corPura : 'currentColor'}`, color: isEquipped ? corPura : 'inherit', opacity: isEquipped ? 1 : 0.6 }} onClick={() => toggleEquiparElem(magia.id)}>
+                <div className="gp-cab-acoes">
+                    <button type="button" className={`btn-neon grimorio-btn gp-btn-elemento${isEquipped ? ' ativo' : ''}`} aria-pressed={!!isEquipped} onClick={() => toggleEquiparElem(magia.id)}>
                         {isEquipped ? '★ MEMORIZADA' : 'Preparar Magia'}
                     </button>
-                    <div style={{ display: 'flex', gap: 5 }}>
-                        <button style={{ flex: 1, padding: '4px', fontSize: '0.8em' }} onClick={() => editarElem(magia.id)}>Reescrever</button>
-                        <button style={{ flex: 1, padding: '4px', fontSize: '0.8em', opacity: 0.6 }} onClick={() => deletarElem(magia.id)}>Rasgar</button>
-                    </div>
-                    <EnsinarBotao tipo="tecnica" item={magia} />
                 </div>
+            </header>
+
+            <RequisitosNoCartao item={magia} tipo="tecnica" ficha={minhaFicha} isMestre={!!isMestreCartao} aoLiberar={liberarRequisitosElem} />
+
+            {magia.descricao && <p className="gp-descricao">"{magia.descricao}"</p>}
+
+            <div className="gp-abas" role="group" aria-label={`Seções de ${magia.nome || 'Magia'}`}>
+                {abas.map(a => (
+                    <button key={a.id} type="button" aria-pressed={abaCartao === a.id} className={`gp-aba${abaCartao === a.id ? ' ativa' : ''}`} onClick={() => setAbaCartao(a.id)}>
+                        <span aria-hidden="true">{a.icone}</span> {a.rotulo}
+                    </button>
+                ))}
             </div>
-            <DescricoesAtaqueEditor colecao="ataquesElementais" itemId={magia.id} />
-            <TiposDanoEditor colecao="ataquesElementais" itemId={magia.id} />
-            <GenjutsuEditor colecao="ataquesElementais" itemId={magia.id} />
-            <EstadosGolpeEditor colecao="ataquesElementais" itemId={magia.id} comReflexo />
-            <SuporteEditor colecao="ataquesElementais" itemId={magia.id} />
-            <AoAcertarEditor colecao="ataquesElementais" itemId={magia.id} />
-        </div>
+
+            <section className={painel('resumo')} aria-label="Resumo">
+                {/* 📋 Ficha técnica (core/fichaTecnica.js): Dados, Custo, Alcance, Área… em blocos; a regra especial no fim. */}
+                <FichaTecnica
+                    blocos={blocosDaTecnica(magia, { custoTexto: txtCusto })}
+                    efeitos={(magia.efeitos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                    passivos={(magia.efeitosPassivos || []).map(e => (e ? resumirEfeitoParaCartao(e) : '')).filter(Boolean)}
+                    estados={etiquetasDeEstados(magia.aplicaEstados)}
+                    regra={magia.notasIA || ''}
+                    vazio="Sem efeito numérico extra."
+                />
+                <div className="gp-linha-info gp-execucao">
+                    <strong>Execução:</strong> {mec.toUpperCase()} {mec === 'saving' ? `(CD ${cd} - ${magia.savingAttr?.toUpperCase()})` : mec === 'ataque' ? `(+${bonusAcerto} Acerto)` : ''}
+                    {/* Área e Zona já estão nos blocos da ficha técnica: aqui só quem a área atinge. */}
+                    {magia.areaQuad > 0 && <span> · <strong>Alvos:</strong> {alvoStr}</span>}
+                    {magia.elementosAfetados && <span> · <strong>Reage com:</strong> {magia.elementosAfetados}</span>}
+                    <span> · <strong>Bônus:</strong> {propText}{bValorStr}</span>
+                </div>
+
+                {infoDom && (
+                    // A cor do nível de Domínio é dado (NIVEIS_DOMINIO): entra como variável CSS.
+                    <div className="gp-dominio" style={{ '--cor-dominio': infoDom.cor }}>
+                        <span className="gp-dominio-titulo">Mestre (Nv. {nivelDom} - {infoDom.nome})</span>
+                        <span className="gp-dominio-desc">{infoDom.desc}</span>
+                        {nivelDom > 0 && (
+                            <span className="gp-dominio-desc">
+                                🛡️ Resistência a {elemText}: <strong>{resistenciaPct}%</strong>
+                                {' '}| Redução de Dano (máx., vs. Domínio 0): <strong>{reducaoDanoMaxPct}%</strong>
+                            </span>
+                        )}
+                    </div>
+                )}
+            </section>
+
+            <section className={painel('combate')} aria-label="Combate">
+                <DescricoesAtaqueEditor colecao="ataquesElementais" itemId={magia.id} />
+                <TiposDanoEditor colecao="ataquesElementais" itemId={magia.id} />
+                <GenjutsuEditor colecao="ataquesElementais" itemId={magia.id} />
+                <EstadosGolpeEditor colecao="ataquesElementais" itemId={magia.id} comReflexo />
+                <SuporteEditor colecao="ataquesElementais" itemId={magia.id} />
+                <AoAcertarEditor colecao="ataquesElementais" itemId={magia.id} />
+            </section>
+
+            <section className={`${painel('gerenciar')} gp-gerenciar`} aria-label="Gerenciar">
+                <div className="grimorio-poder-acoes-linha">
+                    <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" onClick={() => editarElem(magia.id)}>Reescrever</button>
+                    <button type="button" className="btn-neon btn-red grimorio-btn grimorio-btn--sm" onClick={() => deletarElem(magia.id)}>Rasgar</button>
+                </div>
+                <EnsinarBotao tipo="tecnica" item={magia} />
+            </section>
+        </article>
     );
 }
 
@@ -510,22 +509,22 @@ export function ElementosMagiaLista() {
     const { elemSelecionado, magiasDoGrupo, magiasConjuradasOutros } = ctx;
 
     return (
-        <div style={{ marginTop: '20px' }}>
+        <div className="grimorio-lista el-lista">
             <RascunhoSexta campo="ataquesElementais" />
             {magiasDoGrupo.length > 0 ? (
                 <>
-                    <h3 style={{ fontSize: '1.2em', opacity: 0.8, textTransform: 'uppercase', letterSpacing: '1px', borderBottom: '2px solid currentColor', paddingBottom: '5px' }}>
-                        {emogis[elemSelecionado] || '\u2728'} Pergaminhos de {elemSelecionado}
+                    <h3 className="el-lista-titulo">
+                        {emogis[elemSelecionado] || '\u2728'} Pergaminhos de {elemSelecionado} <span className="grimorio-pasta-total">{magiasDoGrupo.length}</span>
                     </h3>
                     {magiasDoGrupo.map(p => <ElementosMagiaCard key={p.id} magia={p} />)}
                 </>
             ) : (
-                <p style={{ opacity: 0.5, fontStyle: 'italic', marginTop: 20, textAlign: 'center' }}>Nenhum escrito ou técnica mágica de {elemSelecionado} foi encontrado neste capítulo...</p>
+                <p className="grimorio-vazio">Nenhum escrito ou técnica mágica de {elemSelecionado} foi encontrado neste capítulo...</p>
             )}
 
             {magiasConjuradasOutros.length > 0 && (
                 <>
-                    <h3 style={{ fontSize: '1.2em', opacity: 0.8, marginTop: '40px', textTransform: 'uppercase', letterSpacing: '1px', borderBottom: '2px dotted currentColor', paddingBottom: '5px' }}>
+                    <h3 className="el-lista-titulo el-lista-titulo--outras">
                         Outras Magias Preparadas
                     </h3>
                     {magiasConjuradasOutros.map(p => <ElementosMagiaCard key={p.id} magia={p} />)}

@@ -3597,6 +3597,83 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 }
 
 /* ==========================================
+   📖 GRIMÓRIO — REWORK (páginas, categorias, pastas e cartões em seções). Só tokens do tema: vale em todos os temas.
+   ========================================== */
+/* Páginas (Poderes / Elementos / Estados): controle segmentado */
+.grimorio > .grimorio-abas { gap: 0; padding: 4px; border: 1px solid var(--border-primary); border-radius: 12px; background: color-mix(in srgb, var(--bg-body-2) 55%, transparent); align-self: flex-start; max-width: 100%; }
+.grimorio > .grimorio-abas > .grimorio-aba { border: none; border-radius: 9px; background: transparent; box-shadow: none; padding: 8px 18px; }
+.grimorio > .grimorio-abas > .grimorio-aba.ativa { background: rgba(var(--cor-primaria-rgb), 0.16); box-shadow: inset 0 0 0 1px rgba(var(--cor-primaria-rgb), 0.45); }
+/* Categorias do Livro dos Poderes: faixa rolável de pílulas */
+.grimorio-abas.grimorio-abas--categorias { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; gap: 6px; padding: 6px 2px 12px; }
+.grimorio-abas--categorias > .grimorio-aba { flex: 0 0 auto; padding: 6px 14px; font-size: 0.95em; white-space: nowrap; }
+
+/* Pastas: barra com seta, total e ações */
+.pasta-no { margin-top: 12px; }
+.grimorio-pasta-cab { padding: 0; border: 1px solid var(--border-primary); border-radius: 10px; background: color-mix(in srgb, var(--bg-body-2) 45%, transparent); overflow: hidden; }
+.grimorio-pasta-toggle { border: none !important; border-radius: 0 !important; padding: 10px 14px; letter-spacing: 0.3px; }
+.grimorio-pasta-toggle[aria-expanded="true"] { color: var(--cor-primaria); }
+.grimorio-pasta-total { display: inline-block; min-width: 1.6em; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: rgba(var(--cor-primaria-rgb), 0.14); text-align: center; font-size: 0.85em; opacity: 0.9; }
+.grimorio-pasta-renomear { margin-right: 8px; border-style: dashed !important; }
+.pasta-no > .grimorio-poder, .pasta-no > .pasta-no { margin-left: 10px; }
+.pasta-no--sub { border-left: 2px solid rgba(var(--cor-primaria-rgb), 0.3); }
+
+/* Cartão */
+.grimorio-poder.gp-card { margin-top: 12px; padding: 0; border: 1px solid var(--border-primary); border-left: 4px solid var(--border-primary); border-radius: 12px; background: color-mix(in srgb, var(--bg-body-2) 50%, transparent); opacity: 1; overflow: visible; }
+.grimorio-poder.gp-card.ativo { border-color: rgba(var(--cor-primaria-rgb), 0.55); border-left-color: var(--cor-primaria); background: rgba(var(--cor-primaria-rgb), 0.06); box-shadow: 0 0 14px rgba(var(--cor-primaria-rgb), 0.18); }
+.gp-card > :not(.gp-cab):not(.gp-abas):not(.gp-painel):not(.grimorio-disparo) { margin-left: 16px; margin-right: 16px; }
+.gp-cab { display: flex; align-items: flex-start; gap: 12px 14px; padding: 14px 16px 8px; flex-wrap: wrap; }
+.gp-cab .grimorio-poder-img { width: 56px; height: 56px; }
+.gp-cab-texto { flex: 1 1 260px; min-width: 0; }
+.gp-nome { margin: 0; font-size: 1.3em; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.gp-nome .grimorio-selo { margin-left: 6px; vertical-align: middle; font-size: 0.5em; }
+.gp-selo-categoria { color: inherit; opacity: 0.7; }
+.gp-selos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 0.9em; }
+.gp-cab-acoes { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 150px; }
+.gp-descricao { margin: 2px 16px 6px; font-size: 0.9em; font-style: italic; line-height: 1.45; opacity: 0.8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gp-descricao:hover { -webkit-line-clamp: unset; }
+.gp-linha-info { margin: 6px 0; font-size: 0.85em; font-weight: 600; opacity: 0.9; }
+
+/* Seções do cartão: abas sublinhadas + painel */
+.gp-abas { display: flex; gap: 2px; margin-top: 8px; padding: 0 10px; border-bottom: 1px solid var(--border-primary); overflow-x: auto; scrollbar-width: none; }
+.gp-abas::-webkit-scrollbar { display: none; }
+:where(.grimorio) .gp-aba { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; font-size: 0.9em; opacity: 0.7; white-space: nowrap; }
+:where(.grimorio) .gp-aba:hover:not(:disabled) { background: transparent; opacity: 1; }
+.gp-aba.ativa, .gp-aba[aria-pressed="true"] { opacity: 1; color: var(--cor-primaria); border-bottom-color: var(--cor-primaria); font-weight: 700; }
+.gp-aba-conta { min-width: 1.4em; padding: 0 6px; border-radius: 9px; background: rgba(var(--cor-primaria-rgb), 0.18); font-size: 0.85em; text-align: center; }
+.gp-painel { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; }
+.gp-painel--oculto { display: none; }
+.gp-gerenciar { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.gp-gerenciar > * { flex: 0 1 auto; }
+.gp-card .grimorio-disparo { margin: 10px 16px 0; width: auto; }
+.gp-vazio { margin: 0; font-size: 0.9em; font-style: italic; opacity: 0.6; }
+
+/* Habilidades de dentro */
+.gp-filhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gp-filha { padding: 8px 10px; border: 1px solid var(--border-primary); border-left: 3px solid rgba(var(--cor-primaria-rgb), 0.45); border-radius: 9px; background: color-mix(in srgb, var(--bg-body-2) 35%, transparent); }
+.gp-filha.ativo { border-left-color: var(--cor-sucesso); }
+.gp-filha.aberta { padding-bottom: 4px; }
+.gp-filha-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+:where(.grimorio) .gp-filha-nome { padding: 2px 4px; border: none; background: transparent; color: var(--cor-primaria); font-weight: 700; font-size: 1em; text-align: left; }
+:where(.grimorio) .gp-filha-nome:hover:not(:disabled) { background: transparent; text-decoration: underline; }
+.gp-filha-resumo { flex: 1 1 200px; min-width: 0; font-size: 0.85em; opacity: 0.8; }
+.gp-filha-usar { margin-left: auto; }
+.gp-filha-desc { margin: 4px 0 0 4px; font-size: 0.82em; line-height: 1.4; opacity: 0.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gp-filha .gp-card--dentro { margin-top: 8px; border-left-width: 3px; background: color-mix(in srgb, var(--bg-body-2) 30%, transparent); }
+.gp-card--dentro .gp-nome { font-size: 1.1em; }
+
+@media (max-width: 700px) {
+    .gp-cab { padding: 12px 12px 6px; }
+    .gp-cab-acoes { flex-direction: row; flex-wrap: wrap; min-width: 0; width: 100%; }
+    .gp-cab-acoes > * { flex: 1 1 140px; }
+    .gp-card > :not(.gp-cab):not(.gp-abas):not(.gp-painel):not(.grimorio-disparo) { margin-left: 12px; margin-right: 12px; }
+    .gp-painel { padding: 10px 12px 14px; }
+    .gp-descricao { margin: 2px 12px 6px; }
+    .pasta-no > .grimorio-poder, .pasta-no > .pasta-no { margin-left: 4px; }
+    .grimorio > .grimorio-abas { align-self: stretch; }
+    .grimorio > .grimorio-abas > .grimorio-aba { flex: 1 1 0; justify-content: center; padding: 8px 10px; }
+}
+
+/* ==========================================
    ⚙️ CONSTRUTOR DE PROGRESSÃO EM COMBATE (components/poderes/ConstrutorProgressao.jsx)
    ========================================== */
 .progressao-barra { margin-bottom: 8px; }
@@ -5091,3 +5168,40 @@ body .sexta-chat-topo-acoes .sexta-chat-raciocinio select:disabled { opacity: 0.
 .sexta-mecanica-autor { margin: 2px 0 0; font-size: 0.8em; opacity: 0.6; }
 .sexta-mecanica-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .sexta-copiar-oculto { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.gp-card--dentro .gp-nome:empty { display: none; }
+
+/* 🌊 Grimório › Elementos no mesmo estilo dos Poderes */
+.el-capitulos { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-primary); border-radius: 12px; background: color-mix(in srgb, var(--bg-body-2) 50%, transparent); }
+:where(.grimorio) .el-capitulo-passo { flex: 0 0 auto; padding: 8px 14px; border-radius: 9px; font-weight: 700; }
+.el-capitulo-centro { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+:where(.grimorio) .el-capitulo-select { max-width: 100%; padding: 2px 6px; border: none; border-bottom: 1px dotted currentColor; border-radius: 0; background: transparent; font-size: 0.8em; letter-spacing: 1px; text-transform: uppercase; text-align: center; opacity: 0.75; cursor: pointer; }
+.el-capitulo-select option { background: var(--fundo-select, var(--bg-body-2)); color: var(--txt-pergaminho, inherit); }
+.el-capitulo-titulo { margin: 0; font-size: 1.5em; font-style: italic; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.el-afinidades { display: flex; flex-direction: column; gap: 14px; }
+.el-grupo { display: flex; flex-direction: column; gap: 8px; }
+.el-grupo-titulo { margin: 0; font-size: 0.85em; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.75; }
+.el-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+:where(.grimorio) .el-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid var(--border-primary); border-radius: 18px; background: rgba(255, 255, 255, 0.03); opacity: 0.85; }
+:where(.grimorio) .el-chip:hover:not(:disabled) { border-color: var(--cor-elemento); opacity: 1; }
+:where(.grimorio) .el-chip.ativo { opacity: 1; color: var(--cor-elemento); border-color: var(--cor-elemento); background: color-mix(in srgb, var(--cor-elemento) 14%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--cor-elemento) 35%, transparent); font-weight: 700; }
+.el-chip-nivel { padding: 0 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); font-size: 0.8em; }
+.el-centro { display: flex; justify-content: center; text-align: center; }
+:where(.grimorio) .el-forjar { border-style: dashed; font-size: 0.85em; opacity: 0.7; }
+.el-lista-titulo { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 1.05em; letter-spacing: 1px; text-transform: uppercase; opacity: 0.85; }
+.el-lista-titulo--outras { margin-top: 28px; }
+.gp-card--tecnica { border-left-color: color-mix(in srgb, var(--cor-elemento) 55%, transparent) !important; }
+.gp-card--tecnica.ativo { border-left-color: var(--cor-elemento) !important; box-shadow: 0 0 14px color-mix(in srgb, var(--cor-elemento) 25%, transparent); }
+.gp-nome--elemento { color: var(--cor-elemento); }
+.gp-selo-elemento { margin-left: 0; font-size: 0.8em; color: var(--cor-elemento); }
+.btn-neon.gp-btn-elemento.ativo { color: var(--cor-elemento); border-color: var(--cor-elemento); box-shadow: 0 0 10px color-mix(in srgb, var(--cor-elemento) 35%, transparent); }
+.gp-execucao { font-weight: 400; }
+.gp-dominio { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; border-left: 3px solid var(--cor-dominio); }
+.gp-dominio-titulo { color: var(--cor-dominio); font-weight: 700; font-size: 0.85em; }
+.gp-dominio-desc { font-size: 0.8em; opacity: 0.85; }
+@media (max-width: 700px) {
+    .el-capitulo-passo-texto { display: none; }
+    .el-capitulo-titulo { font-size: 1.2em; }
+}
+.gp-filha-usar .uso-direto-cabeca { justify-content: flex-end; }
+.gp-filha-linha > .gp-filha-usar { flex: 0 1 auto; }
+@media (max-width: 700px) { .gp-filha-linha > .gp-filha-usar { margin-left: 0; width: 100%; } .gp-filha-usar .uso-direto-cabeca { justify-content: flex-start; } }

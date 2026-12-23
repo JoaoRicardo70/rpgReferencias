@@ -48,7 +48,7 @@ export default function RequisitosNoCartao({ item, tipo = 'poder', ficha, isMest
                         <React.Fragment key={`${f.tipo}-${f.item.id}`}>
                             {i > 0 && ', '}
                             {souEuMesmo
-                                ? <button type="button" className="req-cartao-link" onClick={() => ir(f.tipo, f.item.id)} title={`Ir até ${f.item.nome || 'ela'} (${f.tipo === 'tecnica' ? 'Elementos' : 'Habilidades'})`}>{f.item.nome || 'Sem nome'}</button>
+                                ? <button type="button" className="req-cartao-link" onClick={() => ir(f.tipo, f.item.id)} title={`Ir até ${f.item.nome || 'ela'}${f.tipo === 'tecnica' ? ' (Elementos)' : ''}`}>{f.item.nome || 'Sem nome'}</button>
                                 : (f.item.nome || 'Sem nome')}
                         </React.Fragment>
                     ))}

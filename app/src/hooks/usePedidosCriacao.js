@@ -8,6 +8,7 @@ import { anexarNaFicha, removerDaFicha, enviarPendente, registrarDecisao, reivin
 import { aplicarMudancas, acharItemParaEditar } from '../core/edicaoSexta';
 import { verificarPedidoDeEdicao, fichaDoAlvo } from '../core/pedidoEdicao';
 import { separarHabilidadesDoPoder } from '../core/migrarHabilidadesDoPoder';
+import { aplicarEdicaoNaLista } from '../core/edicaoFilhas';
 
 // 🆔 Id de item novo: Date.now(), mas nunca repetido (vários cartões aprovados no mesmo milissegundo, "Aprovar todos"
 // e Protocolo total, ganhariam o mesmo id, e o ↩️ Desfazer de um tiraria os dois).
@@ -95,19 +96,22 @@ export default function usePedidosCriacao(dialogos) {
     // ✏️ Grava a edição de um item que já está na ficha (core/edicaoSexta.js): só as `chaves` recebem `valores`, por cima
     // do item ATUAL. A própria ficha pelo store; a de outro jogador por transação. Serve também para o ↩️ Desfazer
     // (com os valores de antes). Devolve { campo, id, alvo, propria, edicao: true } ou false se o item não estava lá.
-    const editarNaFicha = useCallback(async ({ campo, id, alvo, valores, chaves }) => {
+    // 🧩 `filhas` (core/edicaoFilhas.js): as habilidades de dentro do Poder que a edição cria, ajusta ou tira; `desfazer`
+    // inverte tudo (valores = os de antes no item principal).
+    const editarNaFicha = useCallback(async ({ campo, id, alvo, valores, chaves, filhas = null, desfazer = false }) => {
         if (!Object.values(CAMPO_FICHA_POR_TIPO).includes(campo) || id === undefined || id === null) throw new Error('Não sei o que editar.');
         const propria = sanitizarNome(alvo || '') === sanitizarNome(meuNome || '');
         if (propria) {
             if (!acharItemParaEditar(useStore.getState().minhaFicha, campo, String(id))) return false;
             const agora = Date.now();
             updateFicha((f) => {
-                const listaAtual = Array.isArray(f[campo]) ? f[campo] : (f[campo] && typeof f[campo] === 'object' ? Object.values(f[campo]) : []);
-                f[campo] = listaAtual.map(item => (item && String(item.id) === String(id) ? { ...aplicarMudancas(item, valores, chaves), editadoEm: agora } : item));
+                f[campo] = aplicarEdicaoNaLista(f[campo], { id, valores, chaves, filhas, desfazer, agora, aplicarItem: aplicarMudancas }).lista;
             });
             salvarFichaSilencioso();
         } else {
-            const achou = await editarNaFichaRemota(mesaId, alvo, campo, id, valores, chaves);
+            const achou = filhas
+                ? await editarNaFichaRemota(mesaId, alvo, campo, id, valores, chaves, { filhas, desfazer })
+                : await editarNaFichaRemota(mesaId, alvo, campo, id, valores, chaves);
             if (!achou) return false;
         }
         return { campo, id, alvo, propria, edicao: true };
@@ -167,7 +171,7 @@ export default function usePedidosCriacao(dialogos) {
         }
         try {
             if (edicao) {
-                const feito = await editarNaFicha({ campo: edicao.campo, id: edicao.id, alvo, valores: edicao.depois, chaves: edicao.chaves });
+                const feito = await editarNaFicha({ campo: edicao.campo, id: edicao.id, alvo, valores: edicao.depois, chaves: edicao.chaves, filhas: edicao.filhas || null });
                 if (!feito) throw new Error('o item não está mais na ficha');
             } else await gravarNaFicha({ tipo: pedido.tipo, objeto, alvo, excecaoConfirmada });
         } catch (err) {

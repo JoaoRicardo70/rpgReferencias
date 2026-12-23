@@ -107,7 +107,7 @@ export default function HabilidadesDoPoder({ poderId }) {
             });
         });
         callSave();
-        setAviso(nomes.length ? `✔ ${nomes.join(', ')}: na lista de Habilidades, com origem em "${poder.nome}". Ajuste os efeitos no cartão dela.` : '');
+        setAviso(nomes.length ? `✔ ${nomes.join(', ')}: aqui dentro de "${poder.nome}" (seção 🧩 Habilidades). Abra o cartão dela para ajustar os efeitos.` : '');
     }, [poder, updateFicha, callSave]);
 
     if (!poder) return null;

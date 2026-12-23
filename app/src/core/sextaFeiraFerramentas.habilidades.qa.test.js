@@ -32,20 +32,22 @@ describe('propor_habilidade com habilidades', () => {
         expect(r.ok).toBe(true);
         expect(c.feitos[1].objeto.habilidades).toEqual(c.feitos[0].objeto.habilidades);
     });
-    it('editar item da ficha só com habilidades: erro explicando', async () => {
+    it('editar item da ficha só com habilidades: a edição cria as habilidades de dentro', async () => {
         const c = ctx();
         const args = { editar: 'Sharingan', habilidades: HABS };
         const r = await executarFerramenta('propor_habilidade', args, existente(), c);
-        expect(r.erro).toMatch(/não entram por edição/);
-        expect(c.registrarProposta).not.toHaveBeenCalled();
+        expect(r.ok).toBe(true);
+        expect(c.feitos[0].edicao.chaves).toEqual([]);
+        expect(c.feitos[0].edicao.filhas.criar.map(i => i.nome)).toEqual(['Genjutsu', 'Cópia Perfeita']);
+        expect(r.mudancas.join()).toMatch(/Habilidade nova: \+ Genjutsu/);
         expect(args.habilidades).toBe(HABS);
     });
-    it('editar item da ficha com outra mudança: aviso e sem habilidades', async () => {
+    it('editar item da ficha com outra mudança: o Poder muda e as habilidades vão no plano, não no item', async () => {
         const c = ctx();
         const r = await executarFerramenta('propor_habilidade', { editar: 'Sharingan', descricao: 'mudou', habilidades: HABS }, existente(), c);
         expect(r.ok).toBe(true);
-        expect(r.ajustes.join()).toMatch(/não entram por edição/);
         expect(c.feitos[0].objeto.habilidades).toBeUndefined();
-        expect(c.feitos[0].edicao.chaves).not.toContain('habilidades');
+        expect(c.feitos[0].edicao.chaves).toEqual(['descricao']);
+        expect(c.feitos[0].edicao.filhas.criar).toHaveLength(2);
     });
 });
