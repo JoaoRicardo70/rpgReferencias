@@ -41,6 +41,9 @@ import { ESTADOS, nomeDoEstado, iconeDoEstado, MAX_STACKS } from './condicoes.js
 import { normalizarReflexo, MODOS_REFLEXO, ENERGIAS_REFLEXO } from './reflexo.js';
 import { normalizarSuporte, MODOS_ALVO_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE } from './suporte.js';
 import { IDS_CATEGORIA_PODER, CATEGORIAS_PODER as CATEGORIAS_PODER_INFO, categoriaLiberadaNaFicha } from './categoriasPoder.js';
+import { normalizarHabilidade, TIPOS_HABILIDADE, rotuloTipoHabilidade, ALVOS_HABILIDADE, LIMITE_HABILIDADES, LIMITE_ALVOS_HABILIDADE, LIMITE_DESCRICAO_HABILIDADE, LIMITE_EFEITO_MESA } from './habilidadesPoder.js';
+import { SENTIDOS, RANK_MIN as RANK_GENJUTSU_MIN, RANK_MAX as RANK_GENJUTSU_MAX, rotuloSentido } from './ilusoes.js';
+import { TIPOS_DANO } from './tiposDano.js';
 import { normalizarCombo, normalizarFollowUp, resumirCombo, TIPOS_GOLPE, ACOES_GOLPE, QUANDO_FOLLOW_UP, LIMITES as LIMITES_COMBO } from './combos.js';
 // Inclui as Reações (efeito reacao_<gatilho> + propriedade do efeito): a Sexta-Feira não pode rebaixá-las a efeito numérico comum.
 export const ATRIBUTOS_EFEITO = [...ATRIBUTOS_AGRUPADOS.flatMap(g => g.options), ...GRUPO_REACOES.options, ...GRUPO_IDENTIFICACAO.options];
@@ -507,8 +510,116 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
         lidos.avisos.forEach(a => avisos.push(a));
     }
     anexarEstadosReflexoSuporte(objeto, d, avisos);
+    // 🧩 Habilidades de dentro do Poder (Sharingan, transformação, linhagem…): ao aplicar, cada uma vira um item próprio do
+    // Grimório que precisa do Poder ligado (core/migrarHabilidadesDoPoder.js), como as criadas à mão.
+    const internas = normalizarHabilidadesInternas(d.habilidades, avisos);
+    if (internas.length) objeto.habilidades = internas;
+    if (String(d.descricao ?? '').trim().length > LIMITE_DESCRICAO_PODER) avisos.push(`A descrição passou de ${LIMITE_DESCRICAO_PODER} caracteres e foi cortada: o que cada parte faz vai nas habilidades de dentro do Poder.`);
     if (!objeto.nome) avisos.push('Falta o nome.');
     return { objeto, avisos, valido: !!objeto.nome };
+}
+
+const LIMITE_DESCRICAO_PODER = 2000;
+const ID_HABILIDADE_VALIDO = /^hb_[a-z0-9]{1,40}$/;
+let contadorIdHabilidade = 0;
+const novoIdHabilidade = () => `hb_${Date.now().toString(36)}${(contadorIdHabilidade++).toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+
+// Tipo de uso da habilidade de dentro: aceita o id (bonus) ou o rótulo ("Ação Bônus"); o resto vira Ação com aviso.
+function tipoDaHabilidadeInterna(valor, nome, avisos) {
+    if (valor === undefined || valor === null || valor === '') return 'acao';
+    const achado = TIPOS_HABILIDADE.find(t => semAcento(t.id) === semAcento(valor) || semAcento(t.rotulo) === semAcento(valor));
+    if (achado) return achado.id;
+    avisos.push(`Habilidade "${nome}": tipo "${valor}" não existe; ficou Ação.`);
+    return 'acao';
+}
+
+// 🧩 Lista de habilidades de dentro do Poder, no formato de core/habilidadesPoder.js (o mesmo das criadas à mão).
+// Nada vira "meia habilidade": o que não passa na validação sai com aviso.
+export function normalizarHabilidadesInternas(lista, avisos = []) {
+    if (lista === undefined || lista === null || lista === '') return [];
+    if (!Array.isArray(lista)) { avisos.push('habilidades precisa ser uma lista; foi ignorado.'); return []; }
+    const saida = [];
+    const nomes = new Set();
+    const ids = new Set();
+    let semNome = 0;
+    lista.forEach((bruto) => {
+        if (!bruto || typeof bruto !== 'object' || !String(bruto.nome ?? '').trim()) { semNome += 1; return; }
+        const nomeBruto = String(bruto.nome).trim();
+        if (saida.length >= LIMITE_HABILIDADES) return;
+        const chaveNome = semAcento(nomeBruto);
+        if (nomes.has(chaveNome)) { avisos.push(`Habilidade "${nomeBruto}" repetida: ficou só a primeira.`); return; }
+        // O id só se mantém quando é um dos nossos (ajuste de um cartão já aberto); senão (ou repetido) nasce outro.
+        let id = ID_HABILIDADE_VALIDO.test(String(bruto.id || '')) ? String(bruto.id) : '';
+        if (!id || ids.has(id)) id = novoIdHabilidade();
+        const tipo = tipoDaHabilidadeInterna(bruto.tipo, nomeBruto, avisos);
+        const h = normalizarHabilidade({ ...bruto, id, tipo });
+        if (!h) { semNome += 1; return; }
+        const rotulo = `Habilidade "${h.nome}"`;
+        if (String(bruto.descricao ?? '').trim().length > LIMITE_DESCRICAO_HABILIDADE) avisos.push(`${rotulo}: descrição cortada em ${LIMITE_DESCRICAO_HABILIDADE} caracteres.`);
+        if (String(bruto.efeitoMesa ?? '').trim().length > LIMITE_EFEITO_MESA) avisos.push(`${rotulo}: o efeito que o Mestre resolve passou de ${LIMITE_EFEITO_MESA} caracteres e foi cortado (o resto fica na descrição).`);
+        if (bruto.dados !== undefined && bruto.dados !== null && String(bruto.dados).trim() && !h.dados) avisos.push(`${rotulo}: dado "${bruto.dados}" inválido (use 1d20 ou 2d6+3); foi ignorado.`);
+        if (bruto.custo !== undefined && bruto.custo !== null && bruto.custo !== '') {
+            const lido = lerCustosPorTurno(bruto.custo);
+            if (!h.custo) avisos.push(`${rotulo}: custo inválido (use {"modo":"percMax","valor":10,"energia":"chakra"}); ficou sem custo.`);
+            else if (lido.aviso) avisos.push(`${rotulo}: ${lido.aviso}`);
+        }
+        const usosPedidos = Math.floor(Number(bruto.usosMax));
+        if (bruto.usosMax !== undefined && bruto.usosMax !== null && bruto.usosMax !== '' && Number.isFinite(usosPedidos) && usosPedidos > 0 && h.usosMax !== usosPedidos) avisos.push(`${rotulo}: usos ${bruto.usosMax} fora do limite; ${h.usosMax ? `ficou ${h.usosMax}` : 'ficou ilimitada'}.`);
+        const recargaPedida = Math.floor(Number(bruto.recargaTurnos));
+        if (Number.isFinite(recargaPedida) && recargaPedida > 0 && h.recargaTurnos !== recargaPedida) avisos.push(`${rotulo}: recarga ${bruto.recargaTurnos} fora do limite; ${h.recargaTurnos ? `ficou ${h.recargaTurnos} turnos` : 'ficou sem recarga'}.`);
+        if (h.tipo === 'passiva') {
+            if (bruto.dano || (Array.isArray(bruto.estados) && bruto.estados.length) || bruto.suporte) avisos.push(`${rotulo} é passiva: dano, estados e suporte dela foram ignorados (passiva não tem uso; bônus fixos vão nos efeitos do Poder).`);
+        } else {
+            if (bruto.dano && !h.dano) avisos.push(`${rotulo}: dano inválido (use um número ou dados como 4d10+20; atributo somado vai no efeito para o Mestre); foi ignorado.`);
+            const estadosBrutos = Array.isArray(bruto.estados) ? bruto.estados.length : 0;
+            const estadosOk = (h.estados || []).length;
+            if (estadosBrutos > estadosOk) avisos.push(`${rotulo}: ${estadosBrutos - estadosOk} estado(s) inválido(s) ou acima do limite foram descartados.`);
+            if (bruto.suporte && !h.suporte) avisos.push(`${rotulo}: suporte vazio ou inválido; foi ignorado.`);
+        }
+        nomes.add(chaveNome);
+        ids.add(h.id);
+        saida.push(h);
+    });
+    if (semNome) avisos.push(`${semNome} habilidade(s) sem nome foram ignoradas.`);
+    const comNome = lista.filter(b => b && typeof b === 'object' && String(b.nome ?? '').trim()).length;
+    if (comNome > LIMITE_HABILIDADES && saida.length >= LIMITE_HABILIDADES) avisos.push(`Só as ${LIMITE_HABILIDADES} primeiras habilidades de dentro do Poder entram; o resto ficou de fora.`);
+    return saida;
+}
+
+// Linha curta de um estado aplicado ("😵 Paralisado x1 (teste de Sabedoria CD 15, por 1d10 turnos)").
+function linhaDoEstado(e) {
+    const teste = e.teste ? `teste de ${ROTULO_ATRIBUTO[e.teste.atributo] || e.teste.atributo} CD ${e.teste.cd}` : '';
+    const extra = [teste, e.apenasCritico ? 'só em crítico' : '', e.duracao ? `por ${descreverDuracaoSpec(e.duracao)}` : ''].filter(Boolean).join(', ');
+    return `${iconeDoEstado(e.id)} ${nomeDoEstado(e.id)} x${e.stacks}${extra ? ` (${extra})` : ''}`;
+}
+
+// 🧩 O que cada habilidade de dentro do Poder faz, para o cartão: { nome, tipo, partes[], descricao }.
+export function linhasDasHabilidadesInternas(objeto) {
+    const lista = Array.isArray(objeto && objeto.habilidades) ? objeto.habilidades : [];
+    return lista.filter(h => h && h.nome).map((h) => {
+        const partes = [];
+        if (h.dano) {
+            const tipos = (h.dano.tiposDano || []).map(t => (TIPOS_DANO.find(x => x.id === t) || {}).nome || t).join('/');
+            partes.push(`💥 Dano ${h.dano.valor}${tipos ? ` ${tipos.toLowerCase()}` : ''}${h.dano.elemento ? ` de ${h.dano.elemento}` : ''}${h.dano.verdadeiro ? ' (verdadeiro)' : ''}`);
+        }
+        (h.estados || []).forEach(e => partes.push(linhaDoEstado(e)));
+        if (h.suporte) {
+            const su = h.suporte;
+            const s = [su.cura ? 'Cura' : '', su.escudo ? (su.escudo.tipo === 'vidaTemporaria' ? 'Vida temporária' : 'Escudo') : '', su.buffs && su.buffs.length ? `Buffs: ${su.buffs.map(b => `${b.atributo} ${b.valor > 0 ? '+' : ''}${b.valor}`).join(', ')}` : ''].filter(Boolean).join(' · ');
+            if (s) partes.push(`✨ ${s}${h.suporteEmMim ? ' (em si)' : ''}`);
+        }
+        if (h.alvo === 'varios') partes.push(`🎯 até ${h.maxAlvos || LIMITE_ALVOS_HABILIDADE} alvos`);
+        if (h.genjutsu) partes.push(`🌀 Genjutsu rank ${h.genjutsu.rank}${(h.genjutsu.sentidos || []).length ? ` (${h.genjutsu.sentidos.map(rotuloSentido).join(', ')})` : ''}`);
+        if (h.dados) partes.push(`🎲 ${h.dados}`);
+        const custos = h.custo ? (Array.isArray(h.custo) ? h.custo : [h.custo]) : [];
+        if (custos.length) partes.push(`🔋 ${custos.map(c => `${c.valor}${c.modo === 'percMax' ? '%' : ''} de ${c.energia}`).join(' + ')}`);
+        if (h.usosMax) partes.push(`🔁 ${h.usosMax}x por ${h.usosPor === 'cena' ? 'cena' : 'descanso'}`);
+        if (h.recargaTurnos) partes.push(`⏳ recarga ${h.recargaTurnos} turno${h.recargaTurnos === 1 ? '' : 's'}`);
+        if (h.semPoderLigado) partes.push('sem precisar do Poder ligado');
+        if (h.secreta) partes.push('🔒 em segredo');
+        if (h.efeitoMesa) partes.push(`📜 Mestre resolve: ${h.efeitoMesa}`);
+        return { nome: h.nome, tipo: rotuloTipoHabilidade(h.tipo), partes, descricao: h.descricao || '' };
+    });
 }
 
 // Custo usado quando o mandado não faz sentido (acima de 100%: pontos em vez de porcentagem).
@@ -767,7 +878,10 @@ export function resumirProposta(tipo, objeto, { extras: comExtras = true } = {})
 
 function resumirBase(tipo, objeto) {
     if (!objeto) return '';
-    if (tipo === 'poder') return `${objeto.categoria} · ${resumirFormulaDeDano(objeto) || 'sem dano'} · custo ${objeto.custoPercentual}% · ${(objeto.efeitos || []).length + (objeto.efeitosPassivos || []).length} efeito(s)`;
+    if (tipo === 'poder') {
+        const internas = Array.isArray(objeto.habilidades) ? objeto.habilidades.length : 0;
+        return `${objeto.categoria} · ${resumirFormulaDeDano(objeto) || 'sem dano'} · custo ${objeto.custoPercentual}% · ${(objeto.efeitos || []).length + (objeto.efeitosPassivos || []).length} efeito(s)${internas ? ` · ${internas} habilidade(s) dentro` : ''}`;
+    }
     if (tipo === 'magia') return `${objeto.elemento} · ${objeto.tipoMecanica} · ${objeto.dadosExtraQtd ? `${objeto.dadosExtraQtd}d${objeto.dadosExtraFaces}` : 'sem dados extras'} · custo ${objeto.custoValor}`;
     if (tipo === 'item') return `${objeto.tipo}${objeto.armaTipo ? ` (${objeto.armaTipo})` : ''} · ${objeto.raridade}${objeto.dadosQtd ? ` · ${objeto.dadosQtd}d${objeto.dadosFaces}` : ''}`;
 
@@ -840,10 +954,44 @@ const GATILHOS_SCHEMA = {
     },
 };
 
+// 🧩 Habilidades de dentro de um Poder (core/habilidadesPoder.js): o Sharingan e as habilidades dele, uma transformação e as
+// técnicas que ela libera… Ao aplicar, cada uma vira um item do Grimório que exige o Poder ligado.
+const HABILIDADES_INTERNAS_SCHEMA = {
+    type: 'ARRAY',
+    description: `Habilidades DE DENTRO deste Poder (até ${LIMITE_HABILIDADES}), uma por item, com o NOME ORIGINAL: o que o Poder libera para usar `
+        + '(ex.: Sharingan → Genjutsu, Ver Fraquezas, Cópia Perfeita). Bônus que valem enquanto o Poder está ligado NÃO entram aqui: vão em '
+        + 'efeitos/efeitosPassivos do Poder. Ao aplicar, cada habilidade vira um item do Grimório que precisa do Poder ligado.',
+    items: {
+        type: 'OBJECT',
+        properties: {
+            nome: { type: 'STRING' },
+            descricao: { type: 'STRING', description: `O texto da habilidade, completo (até ${LIMITE_DESCRICAO_HABILIDADE} caracteres).` },
+            tipo: { type: 'STRING', enum: TIPOS_HABILIDADE.map(t => t.id), description: 'Ação gasta ao usar; passiva = sempre vale, sem botão de usar.' },
+            efeitoMesa: { type: 'STRING', description: `O que o app não calcula, em uma frase (até ${LIMITE_EFEITO_MESA} caracteres): sai no aviso de uso para o Mestre resolver. Ex.: "Mostra ao usuário a faixa de vida do alvo (Saudável a Muito mal)".` },
+            dano: { type: 'OBJECT', description: 'Dano ao usar nos alvos. valor = número ou dados ("2d10", "4d10+20"); atributo somado (+ Sab) não cabe: diga no efeitoMesa.', properties: { valor: { type: 'STRING' }, elemento: { type: 'STRING' }, tiposDano: { type: 'ARRAY', items: { type: 'STRING', enum: TIPOS_DANO.map(t => t.id) }, description: 'psiquico = Genjutsu.' }, verdadeiro: { type: 'BOOLEAN' } }, required: ['valor'] },
+            estados: ESTADOS_SCHEMA,
+            suporte: SUPORTE_SCHEMA,
+            suporteEmMim: { type: 'BOOLEAN', description: 'Só com suporte: vale em quem usa, não nos alvos.' },
+            alvo: { type: 'STRING', enum: ALVOS_HABILIDADE.map(a => a.id), description: 'Só com dano, estados ou suporte: si, um ou varios.' },
+            maxAlvos: { type: 'INTEGER', description: `Só com alvo varios (1 a ${LIMITE_ALVOS_HABILIDADE}).` },
+            genjutsu: { type: 'OBJECT', description: 'Só se a habilidade é uma ilusão (Genjutsu): cria a ilusão no app.', properties: { rank: { type: 'INTEGER', description: `${RANK_GENJUTSU_MIN} a ${RANK_GENJUTSU_MAX}.` }, sentidos: { type: 'ARRAY', items: { type: 'STRING', enum: SENTIDOS.map(x => x.id) } } } },
+            dados: { type: 'STRING', description: 'Dado rolado ao usar, sem efeito automático (ex.: "1d20").' },
+            custo: { type: 'OBJECT', description: 'Energia gasta ao usar.', properties: { modo: { type: 'STRING', enum: ['fixo', 'percMax'] }, valor: { type: 'NUMBER' }, energia: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } } },
+            usosMax: { type: 'INTEGER', description: 'Usos (1 a 99). Omita se ilimitada.' },
+            usosPor: { type: 'STRING', enum: ['cena', 'descanso'] },
+            recargaTurnos: { type: 'INTEGER', description: 'Turnos de espera entre usos (1 a 99).' },
+            semPoderLigado: { type: 'BOOLEAN', description: 'true se dá para usar com o Poder desligado.' },
+            secreta: { type: 'BOOLEAN', description: 'true para não anunciar o uso no feed (só o Mestre vê).' },
+        },
+        required: ['nome'],
+    },
+};
+
 export const DECLARACOES_CRIACAO = [
     {
         name: 'propor_habilidade',
-        description: 'Prepara uma Habilidade, Poder ou Forma no formato do Grimório. NÃO grava: vira um cartão para o Mestre aplicar (ou o jogador mandar para aprovação).',
+        description: 'Prepara uma Habilidade, Poder ou Forma no formato do Grimório. NÃO grava: vira um cartão para o Mestre aplicar (ou o jogador mandar para aprovação). '
+            + 'Poder com várias partes (um olho como o Sharingan, uma transformação, uma linhagem): UM cartão do Poder, com os bônus de quando está ligado nos efeitos e cada parte que se usa em `habilidades`.',
         parameters: {
             type: 'OBJECT',
             properties: {
@@ -875,6 +1023,7 @@ export const DECLARACOES_CRIACAO = [
                 maestria: { type: 'NUMBER' }, maestriaRequerida: { type: 'NUMBER' }, fadigaPorUso: { type: 'NUMBER', description: 'Só Formas.' },
                 efeitos: EFEITOS_SCHEMA, efeitosPassivos: EFEITOS_SCHEMA,
                 aplicaEstados: ESTADOS_SCHEMA, reflexo: REFLEXO_SCHEMA, suporte: SUPORTE_SCHEMA,
+                habilidades: HABILIDADES_INTERNAS_SCHEMA,
             },
             required: ['nome', 'categoria'],
         },

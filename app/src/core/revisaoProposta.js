@@ -24,7 +24,7 @@ const ROTULOS = {
     alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
     suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
     iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
-    custoValor: 'Custo', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
+    custoValor: 'Custo', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
 };
 const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
 const MAX_TEXTO = 60;
@@ -40,6 +40,8 @@ const curto = (v) => {
 };
 
 const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// 🧩 As habilidades de dentro do Poder ganham id novo a cada versão completa do cartão: o id não conta como mudança.
+const comparavel = (k, v) => (k === 'habilidades' && Array.isArray(v) ? v.map(h => (h && typeof h === 'object' ? { ...h, id: undefined } : h)) : v);
 
 // Rótulo de um item de lista (efeito, estado, buff…): nome, id ou atributo.
 function rotuloItem(item) {
@@ -64,7 +66,7 @@ export function diferencasProposta(antes, depois) {
     }
     chaves.forEach((k) => {
         if ((k === 'dadosQtd' || k === 'dadosFaces') && temDados) return;
-        if (igual(a[k], d[k])) return;
+        if (igual(comparavel(k, a[k]), comparavel(k, d[k]))) return;
         const rotulo = ROTULOS[k] || k;
         const va = a[k];
         const vd = d[k];

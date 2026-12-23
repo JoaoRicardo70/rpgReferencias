@@ -1,5 +1,5 @@
 import React from 'react';
-import { resumirProposta, descreverExtrasProposta } from '../../core/sextaFeiraCriacao';
+import { resumirProposta, descreverExtrasProposta, linhasDasHabilidadesInternas } from '../../core/sextaFeiraCriacao';
 import { linhasDoNpc } from '../../core/npcSexta';
 
 // 🛠️ Detalhes de uma criação: cartão da resposta da Sexta-Feira, pedidos pendentes no painel dela e
@@ -27,6 +27,7 @@ export default function DetalhesCriacao({ tipo, objeto, avisos }) {
         );
     }
     const extras = descreverExtrasProposta(objeto);
+    const internas = tipo === 'poder' ? linhasDasHabilidadesInternas(objeto) : [];
     const efeitos = [...(objeto.efeitos || []).map(e => ({ ...e, passivo: false })), ...(objeto.efeitosPassivos || []).map(e => ({ ...e, passivo: true }))];
     return (
         <div className="sexta-criacao-detalhes">
@@ -43,6 +44,20 @@ export default function DetalhesCriacao({ tipo, objeto, avisos }) {
                         <li key={i} style={{ '--i': extras.length + i }}>{e.passivo ? '🛡️' : '⚡'} {e.nome}: <code>{e.atributo}</code> · <code>{e.propriedade}</code> = <strong>{e.valor}</strong></li>
                     ))}
                 </ul>
+            )}
+            {internas.length > 0 && (
+                <div className="sexta-criacao-habilidades">
+                    <div className="sexta-criacao-habilidades-titulo">🧩 {internas.length} habilidade{internas.length === 1 ? '' : 's'} de dentro (cada uma vira um item que precisa do Poder ligado)</div>
+                    <ul className="sexta-criacao-efeitos">
+                        {internas.map((h, i) => (
+                            <li key={`${h.nome}-${i}`} style={{ '--i': extras.length + efeitos.length + i }}>
+                                <strong>{h.nome}</strong> <span className="sexta-criacao-habilidade-tipo">({h.tipo})</span>
+                                {h.partes.length > 0 && <span>: {h.partes.join(' · ')}</span>}
+                                {h.descricao && <p className="sexta-criacao-habilidade-desc" tabIndex={0}>{h.descricao}</p>}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
             {tipo === 'combo' && (
                 <ol className="sexta-criacao-efeitos">

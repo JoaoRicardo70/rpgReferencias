@@ -211,22 +211,25 @@ export function removerDaLixeira(mesaId, id) {
 //   decisoes/{push}   { solicitante, nomeCriacao, tipo, aprovado, motivo, em } (aviso pro jogador)
 export const LIMITE_DECISOES = 50;
 
-// Anexa um objeto a uma lista da ficha (poderes, ataquesElementais, inventario) com transação:
-// não sobrescreve o que o dono da ficha acabou de gravar nem perde itens entre leituras.
+// Anexa um objeto (ou uma lista deles, numa transação só) a uma lista da ficha (poderes, ataquesElementais, inventario)
+// com transação: não sobrescreve o que o dono da ficha acabou de gravar nem perde itens entre leituras.
 export async function anexarNaFicha(mesaId, nome, campo, objeto) {
-    if (!db || !mesaId || !sanitizarNome(nome) || !campo || !objeto) throw new Error('Dados insuficientes para gravar.');
+    const objetos = (Array.isArray(objeto) ? objeto : [objeto]).filter(Boolean);
+    if (!db || !mesaId || !sanitizarNome(nome) || !campo || !objetos.length) throw new Error('Dados insuficientes para gravar.');
     // concedidoEm: o app do dono da ficha mescla a cópia dele com a da mesa (core/utils.js mesclarComRemoto) e, se a lista
     // dele estiver diferente da última sincronizada, só aceita itens novos com esta marca — sem ela a criação não aparecia
     // até um F5, e o próximo salvamento dele podia apagá-la da mesa.
-    const limpo = { ...JSON.parse(JSON.stringify(objeto)), concedidoEm: Date.now() };
-    const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => anexarNaLista(atual, limpo));
+    const em = Date.now();
+    const limpos = objetos.map(o => ({ ...JSON.parse(JSON.stringify(o)), concedidoEm: em }));
+    const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => limpos.reduce((lista, o) => anexarNaLista(lista, o), atual));
     if (!resultado?.committed) throw new Error('O banco não confirmou a gravação.');
 }
 
 // ↩️ Desfaz uma criação gravada na ficha de outro jogador (por transação: não apaga o que ele mexeu depois).
 // Devolve false se o item já não estava lá (o banco é quem diz, não a cópia local).
+// `id` pode ser uma lista (um Poder e as habilidades que nasceram dele).
 export async function removerDaFicha(mesaId, nome, campo, id) {
-    if (!db || !mesaId || !sanitizarNome(nome) || !campo || id === undefined || id === null) throw new Error('Dados insuficientes para desfazer.');
+    if (!db || !mesaId || !sanitizarNome(nome) || !campo || id === undefined || id === null || (Array.isArray(id) && !id.length)) throw new Error('Dados insuficientes para desfazer.');
     let havia = false;
     const resultado = await runTransaction(ref(db, `mesas/${mesaId}/personagens/${sanitizarNome(nome)}/${campo}`), (atual) => {
         const depois = removerDaLista(atual, id);

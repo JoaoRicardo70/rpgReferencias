@@ -1398,7 +1398,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ? `👹 ${proposta.objeto?.nome || 'NPC'} criado na mesa (Visor de Entidades e Gaveta de Tokens).`
                 : proposta.edicao
                 ? `✏️ ${proposta.objeto?.nome || 'Item'} editado na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`
-                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? 'montado na ficha' : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
+                : `✅ ${proposta.objeto?.nome || 'Tier List'} ${gravado && gravado.campo ? `montado na ficha${Array.isArray(gravado.ids) && gravado.ids.length > 1 ? ` com ${gravado.ids.length - 1} habilidade(s) de dentro` : ''}` : 'aplicado'}${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`);
             return true;
         } catch (err) {
             dialogos.avisar(`Não foi possível aplicar: ${err?.message || 'erro desconhecido'}.`, 'erro');
@@ -1486,7 +1486,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             titulo: '↩️ Desfazer na ficha?',
             mensagem: ehEdicao
                 ? `Devolve "${proposta.edicao.nome || 'o item'}" ao que era antes da edição${proposta.alvo ? ` (ficha de ${proposta.alvo})` : ''}, nos campos que a edição mudou.`
-                : `Tira "${proposta.objeto?.nome || 'a criação'}" da ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}, inclusive o que tiver sido mexido nela depois de montada.`,
+                : `Tira "${proposta.objeto?.nome || 'a criação'}"${Array.isArray(proposta.gravado.ids) && proposta.gravado.ids.length > 1 ? ` e as ${proposta.gravado.ids.length - 1} habilidade(s) que nasceram dele` : ''} da ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}, inclusive o que tiver sido mexido nela depois de montada.`,
             textoConfirmar: 'Desfazer',
         });
         if (!ok) return false;

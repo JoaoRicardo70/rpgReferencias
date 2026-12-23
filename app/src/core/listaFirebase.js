@@ -11,7 +11,9 @@ export function anexarNaLista(atual, objeto) {
 }
 
 // ↩️ Desfazer uma criação montada pela Sexta-Feira: tira da lista o item com esse id (o resto fica como está).
+// `id` pode ser uma lista (um Poder e as habilidades que nasceram dele saem juntos).
 export function removerDaLista(atual, id) {
     const base = Array.isArray(atual) ? atual : (atual && typeof atual === 'object' ? Object.values(atual) : []);
-    return base.filter(item => item && String(item.id) !== String(id));
+    const ids = new Set((Array.isArray(id) ? id : [id]).map(String));
+    return base.filter(item => item && !ids.has(String(item.id)));
 }

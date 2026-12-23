@@ -88,3 +88,14 @@ export function migrarListaDePoderes(poderes) {
     migrarHabilidadesDosPoderes(copia);
     return { poderes: copia.poderes, mudou: true };
 }
+
+// 🧩 Um Poder novo que traz habilidades de dentro (o cartão da Sexta-Feira): devolve [Poder sem elas, ...um item por
+// habilidade], prontos para entrar na lista. Não mexe no objeto recebido. Sem habilidades: [o próprio Poder].
+export function separarHabilidadesDoPoder(poder) {
+    if (!poder || !temLegado(poder)) return poder ? [poder] : [];
+    const copia = JSON.parse(JSON.stringify(poder));
+    const filhos = listarHabilidades(copia).map(h => itemDaHabilidade(h, copia));
+    delete copia.habilidades;
+    const vistos = new Set([String(copia.id)]);
+    return [copia, ...filhos.filter((f) => { const k = String(f.id); if (vistos.has(k)) return false; vistos.add(k); return true; })];
+}

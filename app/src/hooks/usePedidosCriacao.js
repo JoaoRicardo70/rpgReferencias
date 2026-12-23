@@ -7,6 +7,7 @@ import { verificarAcessoHabilidadeRaca } from '../core/racasAcesso';
 import { anexarNaFicha, removerDaFicha, enviarPendente, registrarDecisao, reivindicarPendente, editarNaFichaRemota } from '../services/sextaFeiraDados';
 import { aplicarMudancas, acharItemParaEditar } from '../core/edicaoSexta';
 import { verificarPedidoDeEdicao, fichaDoAlvo } from '../core/pedidoEdicao';
+import { separarHabilidadesDoPoder } from '../core/migrarHabilidadesDoPoder';
 
 // 🆔 Id de item novo: Date.now(), mas nunca repetido (vários cartões aprovados no mesmo milissegundo, "Aprovar todos"
 // e Protocolo total, ganhariam o mesmo id, e o ↩️ Desfazer de um tiraria os dois).
@@ -60,30 +61,35 @@ export default function usePedidosCriacao(dialogos) {
             objeto = acessoRaca.objeto;
         }
         const novo = { ...objeto, id: idUnico() };
+        // 🧩 Poder com habilidades de dentro: cada uma entra como item próprio que exige o Poder ligado (core/migrarHabilidadesDoPoder.js).
+        const itens = tipo === 'poder' ? separarHabilidadesDoPoder(novo) : [novo];
         const propria = sanitizarNome(alvo || '') === sanitizarNome(meuNome || '');
         if (propria) {
-            updateFicha((f) => { f[campo] = anexarNaLista(f[campo], novo); });
+            updateFicha((f) => { itens.forEach((item) => { f[campo] = anexarNaLista(f[campo], item); }); });
             salvarFichaSilencioso();
         } else {
-            await anexarNaFicha(mesaId, alvo, campo, novo);
+            await anexarNaFicha(mesaId, alvo, campo, itens.length > 1 ? itens : novo);
         }
-        // Onde foi parar: é o que o ↩️ Desfazer da Sexta-Feira usa.
-        return { campo, id: novo.id, alvo, propria };
+        // Onde foi parar: é o que o ↩️ Desfazer da Sexta-Feira usa (ids = o Poder e as habilidades que nasceram dele).
+        return { campo, id: novo.id, ...(itens.length > 1 ? { ids: itens.map(i => i.id) } : {}), alvo, propria };
     }, [meuNome, mesaId, updateFicha, decidirAcessoRaca, dialogos]);
 
     // ↩️ Tira da ficha uma criação gravada por gravarNaFicha (pelo id; o resto da ficha fica como está).
     // Devolve false se o item já não estava lá (nada a desfazer).
-    const removerDaFichaGravada = useCallback(async ({ campo, id, alvo }) => {
+    const removerDaFichaGravada = useCallback(async ({ campo, id, ids, alvo }) => {
         // Só os campos onde a Sexta-Feira grava (o histórico do chat é local e pode ter sido mexido).
         if (!Object.values(CAMPO_FICHA_POR_TIPO).includes(campo) || id === undefined || id === null) throw new Error('Não sei o que desfazer.');
-        const tem = (lista) => (Array.isArray(lista) ? lista : (lista && typeof lista === 'object' ? Object.values(lista) : [])).some(x => x && String(x.id) === String(id));
+        // O Poder e as habilidades que nasceram dele saem juntos.
+        const todos = [id, ...(Array.isArray(ids) ? ids.filter(x => x !== undefined && x !== null && String(x) !== String(id)) : [])];
+        const chaves = new Set(todos.map(String));
+        const tem = (lista) => (Array.isArray(lista) ? lista : (lista && typeof lista === 'object' ? Object.values(lista) : [])).some(x => x && chaves.has(String(x.id)));
         if (sanitizarNome(alvo || '') === sanitizarNome(meuNome || '')) {
             if (!tem(useStore.getState().minhaFicha?.[campo])) return false;
-            updateFicha((f) => { f[campo] = removerDaLista(f[campo], id); });
+            updateFicha((f) => { f[campo] = removerDaLista(f[campo], todos); });
             salvarFichaSilencioso();
             return true;
         }
-        return removerDaFicha(mesaId, alvo, campo, id);
+        return removerDaFicha(mesaId, alvo, campo, todos.length > 1 ? todos : id);
     }, [meuNome, mesaId, updateFicha]);
 
     // ✏️ Grava a edição de um item que já está na ficha (core/edicaoSexta.js): só as `chaves` recebem `valores`, por cima

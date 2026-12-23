@@ -1930,6 +1930,11 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-criacao-detalhes { display: flex; flex-direction: column; gap: 6px; }
 .sexta-criacao-resumo { color: #cde; font-size: 0.85em; }
 .sexta-criacao-descricao { margin: 0; color: #aab; font-size: 0.85em; line-height: 1.45; white-space: pre-wrap; }
+.sexta-criacao-habilidades { display: flex; flex-direction: column; gap: 4px; }
+.sexta-criacao-habilidades-titulo { font-size: 0.8em; color: var(--neon-cyan, #0ff); opacity: 0.85; }
+.sexta-criacao-habilidade-tipo { color: #99a; font-size: 0.9em; }
+.sexta-criacao-habilidade-desc { margin: 2px 0 0; color: #aab; font-size: 0.85em; line-height: 1.4; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sexta-criacao-habilidade-desc:hover, .sexta-criacao-habilidade-desc:focus { -webkit-line-clamp: unset; }
 .sexta-criacao-nota { margin: 4px 0 0; color: #889; font-size: 0.75em; font-style: italic; }
 .sexta-criacao-efeitos, .sexta-criacao-avisos { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 0.82em; color: #ccd; }
 .sexta-criacao-efeitos code { color: #00ffcc; font-size: 0.95em; }

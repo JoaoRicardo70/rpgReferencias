@@ -420,15 +420,23 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     const campo = CAMPO_FICHA_POR_TIPO[tipo];
     if (!campo || !fichaAlvo) return { erro: 'Só dá para editar poderes, Técnicas, itens, Combos e Follow Ups de uma ficha.' };
     const existente = acharItemParaEditar(fichaAlvo, campo, a.editar);
+    // 🧩 Habilidades de dentro do Poder só entram num Poder NOVO (ao aplicar, cada uma vira um item do Grimório ligado a ele).
+    const avisoInternas = Array.isArray(a.habilidades) && a.habilidades.length
+        ? 'As habilidades de dentro do Poder não entram por edição de um Poder que já está na ficha: prepare um Poder novo completo, com elas, e o Mestre apaga o antigo e as habilidades que já nasceram dele.'
+        : '';
+    if (a.habilidades !== undefined) { a = { ...a }; delete a.habilidades; }
     if (!existente) return { erro: `Não achei "${a.editar}" (${ROTULO_TIPO[tipo]}) na ficha de ${alvo} nem nos cartões abertos desta conversa, ou há mais de um com esse nome. Use ver_item_da_ficha ou o nome exato (ou o id do cartão).` };
-    const { dados, enviados } = dadosParaEditar(existente, a);
+    // Habilidades antigas ainda dentro do Poder (antes da migração) não entram na comparação: cada normalização daria ids novos.
+    const base = existente.habilidades !== undefined ? { ...existente, habilidades: undefined } : existente;
+    const { dados, enviados } = dadosParaEditar(base, a);
     const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
     const { objeto, avisos, valido } = normalizarProposta(tipo, dados, opcoesNorm);
     if (!valido) return { erro: 'A edição deixaria o item incompleto.', avisos };
     // O mesmo item normalizado sem o que ela mandou: o que difere entre os dois é o que ela mudou (core/edicaoSexta.js).
-    const semEnvio = normalizarProposta(tipo, dadosParaEditar(existente, {}).dados, opcoesNorm).objeto;
+    const semEnvio = normalizarProposta(tipo, dadosParaEditar(base, {}).dados, opcoesNorm).objeto;
     const edicao = montarEdicao(existente, objeto, enviados, semEnvio);
-    if (edicao.chaves.length === 0) return { erro: `Nada mudaria em "${existente.nome}": mande só os campos que mudam, com os valores novos.` };
+    if (edicao.chaves.length === 0) return { erro: avisoInternas || `Nada mudaria em "${existente.nome}": mande só os campos que mudam, com os valores novos.` };
+    if (avisoInternas) avisos.push(avisoInternas);
     // O custo que já está na ficha não muda numa edição que não mexe nele: o aviso do teto de 100% não vale aqui.
     if (!edicao.chaves.includes('custoValor')) {
         for (let i = avisos.length - 1; i >= 0; i--) if (/passa de 100%/.test(avisos[i])) avisos.splice(i, 1);
