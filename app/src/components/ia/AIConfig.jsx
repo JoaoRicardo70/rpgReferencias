@@ -1,4 +1,5 @@
 // ⚙️ Sexta-Feira: configuração (chave e modelo do Gemini, voz da Microsoft, memória da mesa). Saiu de AISubComponents.jsx (que reexporta).
+import { montarFichaDaPasta, notaServe, MAX_NOTAS_PASTA } from '../../core/pastaFicha';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAIForm } from './AIFormContext';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
@@ -457,9 +458,37 @@ function FichaReferenciaConfig() {
         return () => { vivo = false; };
     }, [nome, carregar]);
 
-    const lerArquivo = useCallback(async (evento) => {
-        const arquivo = evento.target.files && evento.target.files[0];
+    // 📁 Várias notas (uma pasta do Obsidian, ou vários .md escolhidos juntos): cada nota vira uma aba (core/pastaFicha.js).
+    const lerNotas = useCallback(async (arquivos) => {
+        if (!arquivos.length || !ctx) return;
+        setStatus(`Lendo ${arquivos.length} arquivo(s)…`);
+        const dono = nomeAtualRef.current;
+        try {
+            const lidos = await Promise.all(arquivos.map(async (f) => {
+                const caminho = f.webkitRelativePath || f.name;
+                return { caminho, texto: notaServe(caminho) ? await f.text() : '' };
+            }));
+            if (nomeAtualRef.current !== dono) return;
+            const r = montarFichaDaPasta(lidos);
+            if (!r.usadas) { setStatus(`❌ Não achei notas com texto (.md ou .txt) aí.${r.naoNotas ? ' Para .pdf e .docx, abra um arquivo por vez.' : ''}`); return; }
+            setTexto(r.texto);
+            setAbasDoArquivo({ texto: r.texto, abas: r.abas });
+            setStatus(`📁 ${r.usadas} nota(s) carregada(s), cada uma vira uma aba${r.vazias ? ` · ${r.vazias} nota(s) vazia(s) pulada(s)` : ''}${r.naoNotas ? ` · ${r.naoNotas} arquivo(s) que não são nota (.md/.txt) ficaram de fora (.pdf e .docx: um por vez)` : ''}${r.cortadas ? ` · ⚠️ ${r.cortadas} nota(s) passaram do limite de ${MAX_NOTAS_PASTA} e ficaram de fora` : ''}: confira e clique em Guardar.`);
+        } catch (e) {
+            if (nomeAtualRef.current === dono) setStatus('❌ Não consegui ler essas notas.');
+        }
+    }, [ctx]);
+    const lerPasta = useCallback((evento) => {
+        const arquivos = Array.from(evento.target.files || []);
         evento.target.value = '';
+        lerNotas(arquivos);
+    }, [lerNotas]);
+
+    const lerArquivo = useCallback(async (evento) => {
+        const todos = Array.from(evento.target.files || []);
+        evento.target.value = '';
+        if (todos.length > 1) { lerNotas(todos); return; }
+        const arquivo = todos[0];
         if (!arquivo || !ctx) return;
         setStatus('Lendo o arquivo…');
         const dono = nomeAtualRef.current;
@@ -480,7 +509,7 @@ function FichaReferenciaConfig() {
         } catch (e) {
             if (nomeAtualRef.current === dono) setStatus('❌ Não consegui ler esse arquivo (use .docx, .pdf, .txt ou .md).');
         }
-    }, [ctx]);
+    }, [ctx, lerNotas]);
     const guardar = useCallback(async () => {
         if (!ctx || !texto.trim()) return;
         setOcupado(true);
@@ -586,7 +615,11 @@ function FichaReferenciaConfig() {
             <div className="sexta-referencia-acoes">
                 <label className="sexta-chip-btn">
                     📎 Abrir arquivo
-                    <input type="file" accept=".txt,.md,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={lerArquivo} className="sexta-referencia-arquivo" />
+                    <input type="file" multiple accept=".txt,.md,.markdown,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={lerArquivo} className="sexta-referencia-arquivo" />
+                </label>
+                <label className="sexta-chip-btn" title="Escolha a pasta (ex.: o cofre do Obsidian): cada nota .md vira uma aba da ficha. No celular, use 📎 Abrir arquivo e marque várias notas.">
+                    📁 Abrir pasta (Obsidian)
+                    <input type="file" webkitdirectory="" directory="" multiple onChange={lerPasta} className="sexta-referencia-arquivo" aria-label="Abrir pasta de notas" />
                 </label>
                 <button type="button" className="sexta-chip-btn verde" disabled={ocupado || !texto.trim()} onClick={guardar}>{ocupado ? '⏳ Guardando…' : registro ? '💾 Substituir' : '💾 Guardar'}</button>
             </div>
