@@ -699,8 +699,8 @@ export function AIChat() {
                         <CampoMensagem />
                         <div className="sexta-compositor-barra">
                             <div className="sexta-compositor-ferramentas">
-                                <input type="file" ref={fileInputRef} accept=".pdf,.txt,.md" onChange={handleArquivoSelecionado} className="sexta-arquivo-oculto" tabIndex={-1} aria-hidden="true" />
-                                <button type="button" className={`sexta-ferramenta sexta-envio-anexar${nomeArquivo ? ' com-anexo' : ''}`} onClick={() => fileInputRef.current?.click()} title="Anexar PDF, TXT ou MD" aria-label="Anexar PDF, TXT ou MD">📎</button>
+                                <input type="file" ref={fileInputRef} accept=".pdf,.docx,.txt,.md" onChange={handleArquivoSelecionado} className="sexta-arquivo-oculto" tabIndex={-1} aria-hidden="true" />
+                                <button type="button" className={`sexta-ferramenta sexta-envio-anexar${nomeArquivo ? ' com-anexo' : ''}`} onClick={() => fileInputRef.current?.click()} title="Anexar PDF, DOCX, TXT ou MD" aria-label="Anexar PDF, DOCX, TXT ou MD">📎</button>
                                 {podeVerTela && (
                                     <button type="button" className={`sexta-ferramenta sexta-envio-anexar sexta-envio-tela${comTela ? ' com-anexo' : ''}`} onClick={() => setVerTela(!verTela)}
                                         title="Mostrar a tela para a Sexta-Feira" aria-label="Mostrar a tela para a Sexta-Feira" aria-pressed={comTela}>👁️</button>

@@ -308,7 +308,9 @@ function FichaReferenciaConfig() {
             const ehPdf = arquivo.type === 'application/pdf' || arquivo.name.toLowerCase().endsWith('.pdf');
             let lido = '';
             let abas = [];
-            if (ehPdf && typeof ctx.lerPdfComAbas === 'function') ({ texto: lido, abas } = await ctx.lerPdfComAbas(arquivo));
+            const ehDocx = arquivo.name.toLowerCase().endsWith('.docx');
+            if (ehDocx && typeof ctx.lerDocxComAbas === 'function') ({ texto: lido, abas } = await ctx.lerDocxComAbas(arquivo));
+            else if (ehPdf && typeof ctx.lerPdfComAbas === 'function') ({ texto: lido, abas } = await ctx.lerPdfComAbas(arquivo));
             else lido = ehPdf && typeof ctx.extrairTextoPDF === 'function' ? await ctx.extrairTextoPDF(arquivo) : await arquivo.text();
             if (nomeAtualRef.current !== dono) return;
             setTexto(lido || '');
@@ -317,7 +319,7 @@ function FichaReferenciaConfig() {
                 ? `📎 ${arquivo.name} carregado${abas && abas.length ? ` · 📂 ${abas.length} abas do Docs reconhecidas (${abas.slice(0, 4).join(', ')}${abas.length > 4 ? '…' : ''})` : ''}: confira e clique em Guardar.`
                 : 'O arquivo não tem texto.');
         } catch (e) {
-            if (nomeAtualRef.current === dono) setStatus('❌ Não consegui ler esse arquivo (use .txt, .md ou .pdf).');
+            if (nomeAtualRef.current === dono) setStatus('❌ Não consegui ler esse arquivo (use .docx, .pdf, .txt ou .md).');
         }
     }, [ctx]);
     const guardar = useCallback(async () => {
@@ -360,7 +362,7 @@ function FichaReferenciaConfig() {
         <div className="sexta-referencia">
             <h4 className="sexta-config-titulo">📄 Ficha de referência</h4>
             <p className="sexta-config-texto">
-                Guarde aqui a ficha inteira (o texto do Google Docs, um .txt ou .pdf). Ao contrário da Memória permanente ({MAX_FATO_MEMORIA} caracteres por fato),
+                Guarde aqui a ficha inteira (o texto do Google Docs, um .docx, .pdf ou .txt). Do Docs, o melhor é Arquivo → Fazer download → Microsoft Word (.docx), escolhendo "Todas as abas": as abas são reconhecidas sozinhas. Ao contrário da Memória permanente ({MAX_FATO_MEMORIA} caracteres por fato),
                 ela não é cortada e só é lida quando você pede algo "da sua ficha", por exemplo: "traz as técnicas de fogo da minha ficha, adaptadas".
             </p>
             {isMestre && opcoes.length > 1 && (
@@ -425,7 +427,7 @@ function FichaReferenciaConfig() {
             <div className="sexta-referencia-acoes">
                 <label className="sexta-chip-btn">
                     📎 Abrir arquivo
-                    <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf" onChange={lerArquivo} className="sexta-referencia-arquivo" />
+                    <input type="file" accept=".txt,.md,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={lerArquivo} className="sexta-referencia-arquivo" />
                 </label>
                 <button type="button" className="sexta-chip-btn verde" disabled={ocupado || !texto.trim()} onClick={guardar}>{ocupado ? '⏳ Guardando…' : registro ? '💾 Substituir' : '💾 Guardar'}</button>
             </div>

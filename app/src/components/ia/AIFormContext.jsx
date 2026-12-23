@@ -40,6 +40,7 @@ import {
 } from '../../services/sextaFeiraDados';
 import { prepararFichaReferencia, normalizarAbas, VALIDADE_CACHE_REFERENCIA_MS } from '../../core/fichaReferencia';
 import { organizarPaginasPdf } from '../../core/pdfAbas';
+import { lerDocx } from '../../core/docxTexto';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
@@ -758,6 +759,18 @@ export function AIFormProvider({ children, local = 'aba' }) {
         const organizado = organizarPaginasPdf(paginas);
         return organizado.abas.length ? organizado : { texto: paginas.map(p => `${p}\n`).join(''), abas: [] };
     }, [extrairPaginasPDF]);
+    // 📄 Word (.docx, core/docxTexto.js): as páginas e os títulos vêm do próprio arquivo, sem o ruído do PDF. Abas pelas
+    // páginas (como no PDF) ou, sem isso, pelos parágrafos no estilo "Título" (pelo menos 2).
+    const lerDocxComAbas = useCallback(async (file) => {
+        const { paginas, titulos } = await lerDocx(await file.arrayBuffer());
+        // Nomes no estilo "Título" (pelo menos 2) valem primeiro: são marcados de propósito no Word; senão, as páginas
+        // de título (uma capa e um divisor soltos não ganham dos títulos).
+        const abasDeTitulo = normalizarAbas(titulos);
+        if (abasDeTitulo.length >= 2) return { texto: paginas.join('\n\n'), abas: abasDeTitulo };
+        const organizado = organizarPaginasPdf(paginas, { soTitulos: true });
+        if (organizado.abas.length) return organizado;
+        return { texto: paginas.join('\n\n'), abas: [] };
+    }, []);
 
     const handleArquivoSelecionado = useCallback(async (e) => {
         const file = e.target.files[0];
@@ -766,14 +779,15 @@ export function AIFormProvider({ children, local = 'aba' }) {
             let texto = '';
             let abas = [];
             if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) ({ texto, abas } = await lerPdfComAbas(file));
+            else if (file.name.toLowerCase().endsWith('.docx')) ({ texto, abas } = await lerDocxComAbas(file));
             else if (file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md')) texto = await file.text();
-            else { dialogos.avisar('Formato não suportado. Use PDF, TXT ou MD.', 'erro'); return; }
+            else { dialogos.avisar('Formato não suportado. Use PDF, DOCX, TXT ou MD.', 'erro'); return; }
             
             setAnexoCompleto({ nome: file.name, texto, ...(abas.length ? { abas } : {}) });
             setArquivoTexto(cortarAnexo(texto)); setNomeArquivo(file.name);
         } catch (err) { dialogos.avisar('Erro ao ler o arquivo.', 'erro'); } 
         finally { e.target.value = ''; }
-    }, [lerPdfComAbas, dialogos]);
+    }, [lerPdfComAbas, lerDocxComAbas, dialogos]);
 
     // 📑 Só as partes marcadas do anexo vão para a Sexta-Feira (ainda cortadas em MAX_CHARS_ANEXO).
     const escolherPartesDoAnexo = useCallback((textoEscolhido, escolha) => {
@@ -1582,7 +1596,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
@@ -1600,7 +1614,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,

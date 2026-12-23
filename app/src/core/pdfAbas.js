@@ -28,6 +28,8 @@ const numeroDaPagina = (l) => {
     const m = String(l || '').trim().match(/^(?:p[áa]g(?:ina)?\.?\s*)?(\d{1,4})(?:\s*(?:\/|de)\s*\d{1,4})?$/i);
     return m ? Number(m[1]) : null;
 };
+// "# Nome" (título do .docx, core/docxTexto.js) → "Nome".
+const semMarcaTitulo = (l) => String(l || '').replace(/^#{1,6}\s+/, '').trim();
 const cheias = (linhas) => linhas.map((l, i) => ({ l: l.trim(), i })).filter(x => x.l);
 const topoDe = (linhas) => { const c = cheias(linhas); return c.length ? c[0] : null; };
 
@@ -52,14 +54,17 @@ function removerRodapes(lista, naoVazias) {
     });
 }
 
-export function organizarPaginasPdf(paginas) {
+// opcoes.soTitulos (.docx): o texto do Word não tem cabeçalho nem rodapé repetido; só as páginas de título contam
+// (nada de tirar linhas do topo ou do fim das páginas).
+export function organizarPaginasPdf(paginas, opcoes = {}) {
+    const soTitulos = !!(opcoes && opcoes.soTitulos);
     const originais = (Array.isArray(paginas) ? paginas : []).map(p => String(p || '').replace(/\r\n?/g, '\n'));
     const nada = { texto: originais.join('\n'), abas: [] };
     if (originais.length < 2) return nada;
     const lista = originais.map(p => p.split('\n'));
     const naoVazias = lista.filter(l => cheias(l).length).length;
     if (naoVazias < 2) return nada;
-    removerRodapes(lista, naoVazias);
+    if (!soTitulos) removerRodapes(lista, naoVazias);
 
     // Páginas de título: uma linha com cara de nome, e a página seguinte com conteúdo de verdade.
     const umaLinha = lista.map((linhas) => { const c = cheias(linhas); return c.length === 1 && pareceNome(c[0].l); });
@@ -75,7 +80,7 @@ export function organizarPaginasPdf(paginas) {
     const outroEmSequencia = (k) => toposIniciais.some((t, p) => t && chave(t.l) !== k && pareceNome(t.l)
         && p + 1 < lista.length && toposIniciais[p + 1] && chave(toposIniciais[p + 1].l) === chave(t.l));
     contagemTopos.forEach((n, k) => {
-        if (totalConteudo >= 3 && n >= totalConteudo * COBERTURA_DOCUMENTO && !outroEmSequencia(k)) {
+        if (!soTitulos && totalConteudo >= 3 && n >= totalConteudo * COBERTURA_DOCUMENTO && !outroEmSequencia(k)) {
             lista.forEach((linhas, p) => { if (!conteudo[p]) return; const t = topoDe(linhas); if (t && chave(t.l) === k) linhas[t.i] = ''; });
         }
     });
@@ -89,7 +94,7 @@ export function organizarPaginasPdf(paginas) {
     });
     const nomesEmSequencia = new Set(topos.filter((t, p) => emSequencia[p]).map(t => chave(t.l)));
     const cobertura = totalConteudo ? emSequencia.filter(Boolean).length / totalConteudo : 0;
-    const modoCabecalho = nomesEmSequencia.size >= 2 && cobertura >= COBERTURA_MINIMA;
+    const modoCabecalho = !soTitulos && nomesEmSequencia.size >= 2 && cobertura >= COBERTURA_MINIMA;
     if (!modoCabecalho && paginaDeTitulo.filter(Boolean).length < 2) return nada;
 
     // No modo cabeçalho, toda página de conteúdo começa com o nome da aba (uma aba de uma página só também).
@@ -105,7 +110,8 @@ export function organizarPaginasPdf(paginas) {
                 const segundas = [];
                 for (let p = ini; p <= fim; p++) segundas.push(cheias(lista[p])[1] || null);
                 const s0 = segundas[0];
-                const repetida = s0 && segundas.every(s => s && chave(s.l) === chave(s0.l)) && pareceNome(s0.l)
+                // Um título ("## Passivas") nunca é a 2ª linha do nome da aba.
+                const repetida = s0 && !/^#/.test(s0.l) && segundas.every(s => s && chave(s.l) === chave(s0.l)) && pareceNome(s0.l)
                     && segundas.every((s, d) => cheias(lista[ini + d]).length > 2)
                     && `${nomeDaPagina[ini].texto} ${s0.l}`.length <= MAX_LINHA_ABA;
                 if (repetida) {
@@ -123,6 +129,7 @@ export function organizarPaginasPdf(paginas) {
     const saida = [];
     let abaAtual = '';
     const abrirAba = (nome) => {
+        nome = semMarcaTitulo(nome);
         abaAtual = chave(nome);
         // "# " marca o começo exato: textoComAbas prefere a linha com # (não uma linha igual num índice ou resumo).
         saida.push(`# ${nome}`);
@@ -133,8 +140,8 @@ export function organizarPaginasPdf(paginas) {
         const nome = nomeDaPagina[p];
         if (nome) {
             nome.linhas.forEach((i) => { linhas[i] = ''; });
-            if (chave(nome.texto) !== abaAtual) abrirAba(nome.texto);
-        } else if (!modoCabecalho && abaAtual && topos[p] && chave(topos[p].l) === abaAtual) {
+            if (chave(semMarcaTitulo(nome.texto)) !== abaAtual) abrirAba(nome.texto);
+        } else if (!soTitulos && !modoCabecalho && abaAtual && topos[p] && chave(semMarcaTitulo(topos[p].l)) === abaAtual) {
             // Página logo depois da página de título, com o nome de novo no topo: não repete.
             linhas[topos[p].i] = '';
         }
