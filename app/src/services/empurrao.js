@@ -7,6 +7,7 @@ import { salvarCaminhosDoCenario, enviarParaFeed } from './firebase-sync';
 import { normalizarEmpurrao, normalizarTecnica, posicaoDaFicha, LIMITE_PEDIDOS } from '../core/empurrao';
 import { ehNomeFantasma } from '../core/ilusoes';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
+import { bloqueioPorImunidade } from '../core/marcas';
 import { motivoDoArremesso, casasDoArremesso, arremessoAutomaticoLigado } from '../core/arremessoAutomatico';
 
 // Cada pedido é gravado no próprio caminho: dois jogadores empurrando ao mesmo tempo não se apagam.
@@ -18,7 +19,8 @@ export function gravarNoCenario(alteracoes) {
 // máxima que o golpe tirou), vantagem (core/arremessoAutomatico.js > vantagemDePoder), dano, anulado }.
 // Com o automático ligado entra quem o golpe arremessa; desligado, só os "Empurra" (o Mestre confirma no Mapa).
 // Só vale para quem está no Mapa da cena ativa. Devolve os nomes que entraram. Nunca lança: é um extra do golpe.
-export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {}, tecnica }) {
+// `marcas` = as do golpe (core/marcas.js): quem é imune exceto a certas marcas só é empurrado por golpe com elas.
+export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {}, tecnica, marcas = [] }) {
     try {
         const n = normalizarEmpurrao(casas);
         const tec = n ? normalizarTecnica(tecnica) : null; // Puxa, atributos, dificuldade e requisito da Técnica
@@ -29,8 +31,8 @@ export function pedirEmpurrao({ atacante, alvos, casas, fonte, dados = {}, tecni
         if (!n && !auto) return [];
         const cenaId = st.cenario?.ativa || 'default';
         const fichaDe = (nome) => (nome === st.meuNome ? st.minhaFicha : st.personagens?.[nome]);
-        // Quem está com Imunidade total não é empurrado.
-        const noMapa = [...new Set(alvos || [])].filter(a => a && a !== atacante && !ehNomeFantasma(a) && posicaoDaFicha(fichaDe(a), cenaId) && !temImunidadeTotal(fichaDe(a)));
+        // Quem está com Imunidade total (ou imune a golpes sem a marca certa) não é empurrado.
+        const noMapa = [...new Set(alvos || [])].filter(a => a && a !== atacante && !ehNomeFantasma(a) && posicaoDaFicha(fichaDe(a), cenaId) && !temImunidadeTotal(fichaDe(a)) && !bloqueioPorImunidade(fichaDe(a), marcas));
         const entram = noMapa.map((alvo) => {
             const d = dados[alvo] || {};
             if (d.anulado) return null; // o golpe não surtiu efeito

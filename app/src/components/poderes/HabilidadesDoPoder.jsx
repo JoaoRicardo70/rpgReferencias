@@ -68,7 +68,7 @@ function Formulario({ inicial, onSalvar, onCancelar }) {
                     nota={f.semPoderLigado ? 'A ilusão dura até ser quebrada ou o Mestre encerrar.' : 'A ilusão dura enquanto o Poder ficar ligado.'}
                 />
             </div>
-            {f.tipo !== 'passiva' && <EfeitosHabilidadeCampos f={f} mudar={mudar} />}
+            {f.tipo !== 'passiva' && <EfeitosHabilidadeCampos f={f} mudar={mudar} comAnulaInvoca />}
             {erro && <p className="hab-aviso hab-form-largo" role="alert">{erro}</p>}
             <div className="hab-form-largo hab-acoes">
                 <button type="button" className="btn-neon btn-green" onClick={salvar}>Salvar Habilidade</button>

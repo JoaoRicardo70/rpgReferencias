@@ -1,3 +1,4 @@
+import { IMUNIDADES_INVOCACAO } from '../../core/invocacao';
 import React, { useState } from 'react';
 import EditorBuffs from '../combos/EditorBuffs';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
@@ -18,14 +19,18 @@ export function efeitosParaFormulario(h) {
         alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim, empurrao: h.empurrao || '', arremesso: h.arremesso || null,
         dano: { valor: '', elemento: '', tiposDano: [], verdadeiro: false, ...(h.dano || {}) },
         estados: h.estados || [],
+        // 🚫 Anulação e 👥 invocação de cópias (core/anulacao.js, core/invocacao.js): null = não faz.
+        anula: h.anula || null,
+        invoca: h.invoca || null,
         suporte: { cura: { ...CURA_VAZIA, ...(s.cura || {}) }, escudo: { ...ESCUDO_VAZIO, ...(s.escudo || {}) }, restaura: { ...RESTAURA_VAZIO, ...(s.restaura || {}) }, buffs: s.buffs || [], duracaoModo: s.duracaoModo || 'turnos', duracao: s.duracao || 3 },
     };
 }
 
 // ⚙️ Editor dos efeitos automáticos (dentro do formulário da Habilidade).
-export default function EfeitosHabilidadeCampos({ f, mudar }) {
+// `comAnulaInvoca`: mostra Anular e Invocar (Habilidades de uso; a Expansão de Domínio não usa).
+export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = false }) {
     const s = f.suporte;
-    const configurado = !!(String(f.dano.valor).trim() || f.empurrao || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida || normalizarRestauraSuporte(s.restaura));
+    const configurado = !!(String(f.dano.valor).trim() || f.anula || f.invoca || f.empurrao || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida || normalizarRestauraSuporte(s.restaura));
     const [aberto, setAberto] = useState(configurado);
     const dano = (patch) => mudar('dano', { ...f.dano, ...patch });
     const suporte = (patch) => mudar('suporte', { ...s, ...patch });
@@ -67,6 +72,30 @@ export default function EfeitosHabilidadeCampos({ f, mudar }) {
                         <span className="hab-alvos-rotulo">🩸 Estados no alvo</span>
                         <ListaAplicaEstados semCritico lista={f.estados} onChange={estados => mudar('estados', estados)} />
                     </div>
+                    {comAnulaInvoca && (
+                        <div className="hab-efeitos-linha">
+                            <span className="hab-alvos-rotulo" title="No Usar, quem usa escolhe o que negar no alvo; vale até o próximo turno dele.">🚫 Anula no alvo</span>
+                            <label><input type="checkbox" checked={!!(f.anula && f.anula.habilidade)} onChange={e => mudar('anula', { ...(f.anula || {}), habilidade: e.target.checked })} /> uma habilidade</label>
+                            <label><input type="checkbox" checked={!!(f.anula && f.anula.atributo)} onChange={e => mudar('anula', { ...(f.anula || {}), atributo: e.target.checked })} /> um atributo (fica só a base)</label>
+                        </div>
+                    )}
+                    {comAnulaInvoca && (
+                        <div className="hab-efeitos-linha">
+                            <label title="Cria cópias de quem usa no Mapa, ao lado dele; o alvo escolhido é o alvo delas.">
+                                <input type="checkbox" checked={!!f.invoca} onChange={e => mudar('invoca', e.target.checked ? { quantidade: '1d4', nome: 'Sombra', imunidade: 'nenhuma' } : null)} /> 👥 Invoca cópias
+                            </label>
+                            {f.invoca && (
+                                <>
+                                    <input className="input-neon hab-form-curto" aria-label="Quantas cópias" placeholder="1d4 ou 3" value={f.invoca.quantidade} onChange={e => mudar('invoca', { ...f.invoca, quantidade: e.target.value })} />
+                                    <input className="input-neon" aria-label="Nome das cópias" placeholder="Sombra" maxLength={30} value={f.invoca.nome} onChange={e => mudar('invoca', { ...f.invoca, nome: e.target.value })} />
+                                    <label><input type="checkbox" checked={!!f.invoca.invisivel} onChange={e => mudar('invoca', { ...f.invoca, invisivel: e.target.checked })} /> invisíveis</label>
+                                    <select className="input-neon" aria-label="Imunidade das cópias" value={f.invoca.imunidade} onChange={e => mudar('invoca', { ...f.invoca, imunidade: e.target.value })}>
+                                        {IMUNIDADES_INVOCACAO.map(i => <option key={i.id} value={i.id}>{i.rotulo}</option>)}
+                                    </select>
+                                </>
+                            )}
+                        </div>
+                    )}
                     <div className="hab-efeitos-linha">
                         <label>❤️ Cura {numero('Quantidade de dados da cura', s.cura.dadosQtd, v => cura({ dadosQtd: v }))}d{numero('Faces dos dados da cura', s.cura.dadosFaces, v => cura({ dadosFaces: v }))}</label>
                         <label>+ {numero('Cura fixa', s.cura.fixo, v => cura({ fixo: v }))}</label>

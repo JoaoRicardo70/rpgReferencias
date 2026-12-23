@@ -26,6 +26,8 @@ import { calcularGanhoFadigaDinamico } from '../core/fadiga';
 import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { descreverBuff } from '../core/combos';
 import { chaveDaHabilidade, rolarDanoDaHabilidade } from '../core/habilidadesPoder';
+import { bloqueioPorImunidade, normalizarMarcas } from '../core/marcas';
+import { adicionarAnulacao, descreverAnulacao } from '../core/anulacao';
 
 const GOLPE = { nivel: 'normal' };
 
@@ -34,7 +36,7 @@ const GOLPE = { nivel: 'normal' };
 const MULTIPLICADORES = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'];
 const enfraquece = (b) => { const v = parseFloat(b.valor); return v < 0 || (MULTIPLICADORES.includes(String(b.propriedade || '').toLowerCase()) && v < 1); };
 const temPenalidade = (hab) => !!(hab.suporte && (hab.suporte.buffs || []).some(enfraquece));
-export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || hab.empurrao || temPenalidade(hab)));
+export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || hab.empurrao || hab.anula || temPenalidade(hab)));
 
 // 🛡️ Regra de PvP: por que `usuario` não pode agredir `alvo` agora ('' = pode).
 export function motivoNaoAgredir(usuario, alvo) {
@@ -74,7 +76,8 @@ function descreverSuporte(plano, usuario, textos, textosMestre) {
 
 // `usuario` = { nome, souEuMesmo, updateFicha, salvar } (a ficha ativa de quem usa).
 // Devolve { textos, textosMestre }: o que vai no aviso de uso e o que só o Mestre lê (números que revelam a régua do alvo).
-export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rng }) {
+// `anulacao` = { ref?, atributo? }: o que quem usou escolheu negar no alvo (Habilidade com `anula`, core/anulacao.js).
+export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rng, anulacao = null }) {
     const textos = [];
     const textosMestre = [];
     const estado = () => useStore.getState();
@@ -97,9 +100,11 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     const dadosArremesso = {};
 
     // 🛡️ Regra de PvP: jogador não machuca jogador fora de combate.
+    // 🔏 Marcas do golpe (core/marcas.js): as do Poder de onde a Habilidade vem (ex.: Selo).
+    const marcasGolpe = normalizarMarcas(poder && poder.marcas);
     const liberados = lista.filter((n) => {
-        const motivo = habilidadeAgride(hab) ? motivoNaoAgredir(usuario.nome, n) : '';
-        if (motivo) textos.push(`${n}: ${motivo}`);
+        const motivo = habilidadeAgride(hab) ? (motivoNaoAgredir(usuario.nome, n) || (n !== usuario.nome ? bloqueioPorImunidade(fichaDe(n), marcasGolpe, n) : '')) : '';
+        if (motivo) textos.push(motivo.startsWith(n) ? motivo : `${n}: ${motivo}`);
         return !motivo;
     });
 
@@ -175,6 +180,25 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
         });
     }
 
+    // 🚫 Anulação: nega no alvo a habilidade e/ou o atributo escolhidos até o próximo turno dele (core/anulacao.js).
+    if (hab.anula) {
+        liberados.filter(n => n !== usuario.nome).forEach((n) => {
+            const ficha = fichaDe(n);
+            if (temImunidadeTotal(ficha)) { textos.push(`${n} está com Imunidade total: nada foi anulado`); return; }
+            // A habilidade escolhida é a do alvo de onde ela veio (alvoRef); nos outros alvos só o atributo vale.
+            const ref = anulacao && anulacao.ref && (!anulacao.alvoRef || anulacao.alvoRef === n) ? anulacao.ref : null;
+            if (!ref && !(anulacao && anulacao.atributo)) return; // só a habilidade de outro alvo foi escolhida: nada a anular neste
+            const r = adicionarAnulacao(ficha && ficha.anulacoes, { fonte: usuario.nome, ref, atributo: anulacao && anulacao.atributo, permitir: hab.anula });
+            if (r.erro) { textos.push(`${n}: ${r.erro}`); return; }
+            mutar(n, (f) => { f.anulacoes = r.lista; }, () => ({ anulacoes: r.lista }));
+            // Habilidade secreta do alvo: o nome fica só com o Mestre.
+            if (ref && ref.secreta) {
+                textosMestre.push(`${n}: ${descreverAnulacao(r.nova)} até o próximo turno`);
+                textos.push(`${n}: 🚫 algo foi anulado até o próximo turno`);
+            } else textos.push(`${n}: ${descreverAnulacao(r.nova)} até o próximo turno`);
+        });
+    }
+
     // 💨 Arremesso: Habilidade que Empurra, ou cujo Dano arremessa (core/arremessoAutomatico.js).
     if (hab.empurrao || Object.keys(dadosArremesso).length > 0) {
         const vitimas = liberados.filter(n => n !== usuario.nome && !temImunidadeTotal(fichaDe(n)));
@@ -183,7 +207,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             const divisor = estado().divisorPoderMesa;
             dadosArremesso[n] = { vantagem: vantagemDePoder(getPoderDeEntidade(fichaUsuario, divisor), getPoderDeEntidade(fichaDe(n), divisor)) };
         });
-        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao || 0, fonte: hab.nome, dados: dadosArremesso, tecnica: hab.arremesso });
+        const empurrados = pedirEmpurrao({ atacante: usuario.nome, alvos: vitimas, casas: hab.empurrao || 0, fonte: hab.nome, dados: dadosArremesso, tecnica: hab.arremesso, marcas: marcasGolpe });
         // No automático não há aviso: o resultado aparece no próprio combate.
         if (empurrados.length > 0 && !arremessoAutomaticoLigado(estado().cenario)) textos.push(`👊 ${empurrados.join(', ')}: ${hab.arremesso?.puxa ? 'puxão' : 'empurrão'} de ${hab.empurrao} casa(s), o Mestre confirma no Mapa`);
     }

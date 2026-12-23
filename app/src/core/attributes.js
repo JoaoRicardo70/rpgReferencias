@@ -6,6 +6,7 @@ import { efeitosDaEntropia } from './entropia.js';
 import { efeitosDeBuffsTemporarios, efeitosDeSuportePassivo } from './suporte.js';
 import { efeitosDaArmaEspiritual } from './armaEspiritualEfeitos.js';
 import { efeitosAtivosDoItem, efeitosDaConfigAtiva } from './efeitosItem.js';
+import { atributoAnulado, itemAnulado } from './anulacao.js';
 import { ehPropriedadeMultiplicador, passaQuandoMultiplicador, montarContextoDeCombate } from './efeitosCondicionais.js';
 import { getEfeitosFixosDeClasse, removerEfeitosLegados, ehBerserker, calcularGanhoBerserker, registrarResolvedorNivelClasse, getNivelClasse } from './classesMecanicas.js';
 
@@ -130,6 +131,13 @@ export function getBuffs(ficha, statKey, ignorarPassivas = false, avoidLoop = fa
     }
 
     let sK = String(statKey).toLowerCase();
+    // 🚫 Atributo anulado (core/anulacao.js): fica só com a base, sem nenhum bônus nem multiplicador até o próximo turno do portador.
+    if (atributoAnulado(ficha, sK)) {
+        buffs.mbase = 1.0; buffs.mgeral = 1.0; buffs.mformas = 1.0; buffs.mabs = 1.0;
+        buffs._hasBuff = hasBuff;
+        buffs._anulado = true;
+        return buffs;
+    }
     let isStatFisico = ['forca', 'destreza', 'inteligencia', 'sabedoria', 'energiaesp', 'carisma', 'stamina', 'constituicao'].includes(sK);
     let isStatEnergia = ['mana', 'aura', 'chakra', 'corpo'].includes(sK);
 
@@ -185,6 +193,8 @@ export function getBuffs(ficha, statKey, ignorarPassivas = false, avoidLoop = fa
         for (let i = 0; i < ficha.poderes.length; i++) {
             let p = ficha.poderes[i];
             if (!p) continue;
+            // 🚫 Habilidade anulada por alguém: nem os efeitos ativos nem os passivos dela contam até o próximo turno do portador.
+            if (itemAnulado(ficha, 'poderes', p.id)) continue;
             let resolved = resolverEfeitosEntidade(p, ficha);
             if (p.ativa) processarEfeitos(resolved.efeitos, `Poder: ${p.nome}`);
             processarEfeitos(resolved.efeitosPassivos, `Poder(Pass): ${p.nome}`);
@@ -332,7 +342,7 @@ export function getPoderesDefesa(ficha, tipo) {
     if (ficha.poderes) {
         for (let i = 0; i < ficha.poderes.length; i++) {
             let p = ficha.poderes[i];
-            if (p && p.ativa) {
+            if (p && p.ativa && !itemAnulado(ficha, 'poderes', p.id)) {
                 let resolved = resolverEfeitosEntidade(p, ficha);
                 for (let j = 0; j < resolved.efeitos.length; j++) {
                     if (resolved.efeitos[j] && (resolved.efeitos[j].propriedade || '').toLowerCase() === tipo) {
@@ -428,6 +438,7 @@ export function getEfetivoBase(ficha, statKey, avoidLoop = false, buffsCache = n
 
 export function getMultiplicadorTotal(ficha, k, avoidLoop = false, buffsCache = null) {
     if (!ficha || !k) return 1.0;
+    if (atributoAnulado(ficha, k)) return 1.0; // 🚫 anulado: nem os multiplicadores da própria ficha valem
     let s = ficha[k] || {};
     let b = buffsCache || getBuffs(ficha, k, false, avoidLoop);
 
@@ -470,6 +481,7 @@ export function getMaximo(ficha, k, avoidLoop = false, buffsCache = null) {
 // e aparenta ter encolhido). Ver core/vitals.js > rescalarVitaisProporcional/calcVitalScale.
 export function getMultiplicadorTotalSemFormas(ficha, k, avoidLoop = false, buffsCache = null) {
     if (!ficha || !k) return 1.0;
+    if (atributoAnulado(ficha, k)) return 1.0; // 🚫 anulado: nem os multiplicadores da própria ficha valem
     let s = ficha[k] || {};
     let b = buffsCache || getBuffs(ficha, k, false, avoidLoop);
 

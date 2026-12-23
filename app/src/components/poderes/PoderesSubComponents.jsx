@@ -65,6 +65,8 @@ import { contextoDoViewer, habilidadeRevelaRaca, poderBloqueadoVisivel, nomesRac
 import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
+import MarcasEditor from '../shared/MarcasEditor';
+import { itemAnulado } from '../../core/anulacao';
 import { ABAS_CARTAO, ABA_CARTAO_PADRAO, arvoreDoGrimorio, caminhoAteOItem, resumoDaFilha } from '../../core/grimorioCartao';
 import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilidade';
 
@@ -951,6 +953,8 @@ export function PoderesLista() {
                         descreverReutilizacao(p.reutilizacao) && { k: 'reuso', cls: 'custo-turno-selo', t: `🔁 ${descreverReutilizacao(p.reutilizacao)}`, title: 'Depois do golpe, ele é rolado de novo sem custo' },
                         descreverRecarga(p) && { k: 'recarga', cls: `recarga-poder-selo${p.recargaRestante > 0 ? ' em-recarga' : ''}`, t: descreverRecarga(p), title: 'Recarga em turnos antes de ligar de novo' },
                         descreverOrigem(p.origem) && { k: 'origem', cls: 'origem-poder-selo', t: descreverOrigem(p.origem), title: 'Origem do poder (informativa)' },
+                        itemAnulado(minhaFicha, 'poderes', p.id) && { k: 'anulada', cls: 'grimorio-selo gp-selo-anulado', t: '🚫 Anulada até o próximo turno', title: 'Alguém anulou esta habilidade: não liga nem conta até o próximo turno' },
+                        (p.marcas || []).includes('selo') && { k: 'selo', cls: 'grimorio-selo', t: '🔏 Selo', title: 'Golpe com marca Selo: atinge quem só cai com selos' },
                     ].filter(Boolean);
 
                     const botaoPrincipal = p.uso === 'direto' ? <UsoDiretoUsar poder={p} /> : (
@@ -1207,6 +1211,7 @@ export function PoderesLista() {
                                 <UsoDiretoEditor poder={p} />
                                 <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
                                 <TiposDanoEditor colecao="poderes" itemId={p.id} />
+                                <MarcasEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorAlvoEditor colecao="poderes" itemId={p.id} />
                                 <GenjutsuEditor colecao="poderes" itemId={p.id} />
                                 <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />

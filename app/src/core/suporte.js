@@ -12,6 +12,7 @@
 // turnos do próprio alvo (0 = até serem removidos) e entram em getEfeitosDeClasse, então valem em dano, acerto, CA, Ações etc.
 // Este módulo NÃO importa a engine (attributes.js importa daqui).
 // ==========================================
+import { itemAnulado } from './anulacao.js';
 import { ATRIBUTOS_AGRUPADOS, getPropriedadesDoAtributo } from './efeitos-constants.js';
 import { blocoEfetivoDaArma } from './armaEspiritualEfeitos.js';
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, normalizarValorDanoDados, dadoDoEfeito } from './danoDados.js';
@@ -227,8 +228,8 @@ export function removerBuffTemporario(lista, id) {
 export function fontesDeSuporte(ficha) {
     if (!ficha) return [];
     const fontes = [];
-    (ficha.poderes || []).forEach(p => { if (p && p.ativa && p.suporte) fontes.push({ nome: p.nome || 'Poder', suporte: p.suporte }); });
-    (ficha.ataquesElementais || []).forEach(m => { if (m && m.equipado && m.suporte) fontes.push({ nome: m.nome || 'Técnica', suporte: m.suporte }); });
+    (ficha.poderes || []).forEach(p => { if (p && p.ativa && p.suporte && !itemAnulado(ficha, 'poderes', p.id)) fontes.push({ nome: p.nome || 'Poder', suporte: p.suporte }); });
+    (ficha.ataquesElementais || []).forEach(m => { if (m && m.equipado && m.suporte && !itemAnulado(ficha, 'ataquesElementais', m.id)) fontes.push({ nome: m.nome || 'Técnica', suporte: m.suporte }); });
     (ficha.inventario || []).forEach(i => { if (i && i.equipado && i.suporte && !ehConsumivel(i)) fontes.push({ nome: i.nome || 'Item', suporte: i.suporte }); });
     const bloco = blocoEfetivoDaArma(ficha);
     if (bloco.suporte) fontes.push({ nome: (ficha.armaEspiritual && ficha.armaEspiritual.nome) || 'Arma Espiritual', suporte: bloco.suporte });

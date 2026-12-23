@@ -56,6 +56,7 @@ import { normalizarDuracaoSpec, descreverDuracaoSpec } from './duracaoEstados.js
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { semEncadeioAtivo } from './ofertaFollowUp.js';
+import { itemAnulado } from './anulacao.js';
 
 export const PROFUNDIDADE_MAX_GATILHOS = 3;
 export const LIMITE_GATILHOS_POR_FONTE = 8;
@@ -476,7 +477,7 @@ export function coletarGatilhos(ficha, opcoes = {}) {
         });
     };
     (ficha.poderes || []).forEach((p) => {
-        if (!p || typeof p !== 'object') return;
+        if (!p || typeof p !== 'object' || itemAnulado(ficha, 'poderes', p.id)) return; // 🚫 anulado: os gatilhos dele não disparam
         const fonte = { tipo: 'poder', id: String(p.id), nome: String(p.nome || 'Poder') };
         const ligado = !!p.ativa || (tambemLigado !== null && tambemLigado === fonte.id);
         juntar(p.gatilhos, fonte, '', '', ligado);

@@ -1,3 +1,5 @@
+import { ocultoPara } from '../../core/invocacao';
+import { expirarAnulacoesNoTurno, itemAnulado } from '../../core/anulacao';
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { vooNaMesmaCasa } from '../../core/altitudeNoMapa';
 import useStore, { sanitizarNome } from '../../stores/useStore';
@@ -122,6 +124,8 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
     restaurarAcoes(ficha, { comEstados: true });
     // 🔔 A Imunidade total (core/gatilhosAplicar.js) perde 1 turno no começo do turno do dono, antes de qualquer dano deste turno.
     passarTurnoDaImunidadeTotal(ficha);
+    // 🚫 O que alguém anulou neste personagem (core/anulacao.js) dura até o começo do próximo turno dele.
+    const textoAnulacao = expirarAnulacoesNoTurno(ficha);
 
     if (!ficha.combate) ficha.combate = {};
     // ⚔️ Contador de ataques do turno (core/ataquesNoTurno.js): zera SEMPRE no início do turno do portador (alimenta "primeiro ataque do turno").
@@ -150,7 +154,7 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
     // 💥 Zenkai: conta o turno do portador (Fadiga, Forma ativa, Vida mínima, razão do oponente). Depois do dano dos estados (que se registra sozinho).
     aplicarZenkaiNoTurno(ficha, contextoAdaptacao);
     // 🔔 Gatilhos de turno (core/gatilhos.js): poderDesligou (Poder desligado por falta de energia) e turnoInicio do dono. Os usos 'por turno' voltam aqui.
-    const gatilhos = { textos: [], caminhos: [] };
+    const gatilhos = { textos: textoAnulacao ? [textoAnulacao] : [], caminhos: [] };
     const cenaId = cenaAtualDaMesa();
     const juntar = (r) => { r.textos.forEach(t => gatilhos.textos.push(t)); r.caminhos.forEach(c => { if (!gatilhos.caminhos.includes(c)) gatilhos.caminhos.push(c); }); };
     // turnoInicio PRIMEIRO (ele devolve os usos 'por turno'); depois os poderDesligou, para não apagarem o uso que acabaram de gastar.
@@ -704,7 +708,7 @@ export function MapaFormProvider({ children }) {
     const inspecao = useMemo(() => {
         if (!entidadeInspecionada) return null;
         const { tipo, id } = entidadeInspecionada;
-        if (!isMestre && (cenario?.tokensOcultos || []).includes(id)) return null;
+        if (ocultoPara({ nome: id, ficha: jogadores?.[id], tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome })) return null;
         if (naoDistingue && id !== meuNome) return null;
         const f = jogadores?.[id];
         if (!f) return null;
@@ -761,7 +765,8 @@ export function MapaFormProvider({ children }) {
                 if (!pos && ficha.posicao && (ficha.posicao.cenaId || 'default') === cenaRenderId) pos = ficha.posicao;
                 return { nome, pos, ficha };
             })
-            .filter(tk => tk.pos && tk.pos.x !== undefined && (isMestre || !(cenario?.tokensOcultos || []).includes(tk.nome)))
+            // 👥 Oculto: o Mestre vê tudo e o dono vê as próprias cópias invisíveis (core/invocacao.js).
+            .filter(tk => tk.pos && tk.pos.x !== undefined && !ocultoPara({ nome: tk.nome, ficha: tk.ficha, tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }))
             .map(tk => {
                 const vulto = naoDistingue && tk.nome !== meuNome;
                 // 🪧 img: a mesma imagem do token do 2D (Forma ativa, ficha de origem...), para o standee do 3D. Vulto não tem.
@@ -814,7 +819,7 @@ export function MapaFormProvider({ children }) {
             });
         };
         
-        (fichaCaster.poderes || []).forEach(p => { if (p.ativa) scan(escalarEfeitosPorEstagio(p.efeitos, p)); scan(p.efeitosPassivos); });
+        (fichaCaster.poderes || []).forEach(p => { if (!p || itemAnulado(fichaCaster, 'poderes', p.id)) return; if (p.ativa) scan(escalarEfeitosPorEstagio(p.efeitos, p)); scan(p.efeitosPassivos); });
         (fichaCaster.inventario || []).forEach(i => { if (i.equipado) { scan(efeitosAtivosDoItem(i)); scan(i.efeitosPassivos); } });
         (fichaCaster.passivas || []).forEach(p => scan(p.efeitos));
         
@@ -1199,7 +1204,7 @@ export function MapaFormProvider({ children }) {
                 const { estados: textoEstados, cura: textoCura, custos: textosCustos, gatilhos: gatilhosTurno, adaptacao: textoAdaptacao } = aplicarInicioDeTurno(rascunho, nextPlayer.nome, contextoAdaptacao);
                 // Poderes: só os campos tocados, com o índice achado pelo id na ficha mais fresca (nunca o array inteiro).
                 const frescos = useStore.getState().personagens?.[nextPlayer.nome]?.poderes || fichaAlvo.poderes;
-                salvarCamposPersonagem(nextPlayer.nome, { ...camposDeInicioDeTurno(rascunho, camposDePoderesAlterados(fotoAntes, fotoDosPoderes(rascunho), frescos), JSON.stringify(rascunho.escudos) !== JSON.stringify(fichaAlvo.escudos)), ...camposDeGatilhosAlterados(fichaAlvo, rascunho), ...camposParaGravar(rascunho, gatilhosTurno.caminhos), ...camposDeTecnicasAlteradas(fichaAlvo.ataquesElementais, rascunho.ataquesElementais, useStore.getState().personagens?.[nextPlayer.nome]?.ataquesElementais || fichaAlvo.ataquesElementais) });
+                salvarCamposPersonagem(nextPlayer.nome, { ...(fichaAlvo.anulacoes && !rascunho.anulacoes ? { anulacoes: null } : {}), ...camposDeInicioDeTurno(rascunho, camposDePoderesAlterados(fotoAntes, fotoDosPoderes(rascunho), frescos), JSON.stringify(rascunho.escudos) !== JSON.stringify(fichaAlvo.escudos)), ...camposDeGatilhosAlterados(fichaAlvo, rascunho), ...camposParaGravar(rascunho, gatilhosTurno.caminhos), ...camposDeTecnicasAlteradas(fichaAlvo.ataquesElementais, rascunho.ataquesElementais, useStore.getState().personagens?.[nextPlayer.nome]?.ataquesElementais || fichaAlvo.ataquesElementais) });
                 if (textoAdaptacao) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🧬 ${nextPlayer.nome}: ${textoAdaptacao}` });
                 if (gatilhosTurno.textos.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${nextPlayer.nome}: ${gatilhosTurno.textos.join(' · ')}` });
                 textosCustos.forEach(t => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔋 ${t}` }));
@@ -1691,8 +1696,8 @@ export function MapaFormProvider({ children }) {
         const alvoMapa = resolverAlvoCombate(alvoSelecionado, { personagens: estadoAtual.personagens, meuNome: atorAtivo ? atorAtivo.nomeFicha : meuNome, divisorPoderMesa: estadoAtual.divisorPoderMesa, fichaAtor: fichaAcerto, atorEhMestre: isMestre });
         // Área do golpe (maior entre armas, poderes e magias), calculada antes da rolagem: em área o d20 é um só, então a desvantagem imposta pelo alvo escolhido não vale.
         const armasEqArea = itensEq.filter(i => i.tipo === 'arma');
-        const poderesAtivosArea = (fichaAcerto?.poderes || []).filter(p => p.ativa);
-        const magiasEqArea = (fichaAcerto?.ataquesElementais || []).filter(m => m.equipado);
+        const poderesAtivosArea = (fichaAcerto?.poderes || []).filter(p => p.ativa && !itemAnulado(fichaAcerto, 'poderes', p.id));
+        const magiasEqArea = (fichaAcerto?.ataquesElementais || []).filter(m => m.equipado && !itemAnulado(fichaAcerto, 'ataquesElementais', m.id));
         const maxArea = Math.max(
             armasEqArea.length > 0 ? Math.max(...armasEqArea.map(a => a.areaQuad || a.area || 0)) : 0,
             poderesAtivosArea.length > 0 ? Math.max(...poderesAtivosArea.map(p => p.areaQuad || p.area || 0)) : 0,

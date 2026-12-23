@@ -1,3 +1,4 @@
+import { ocultoPara } from '../../core/invocacao';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
@@ -597,7 +598,7 @@ export function MapaIniciativaTracker() {
                 {todasEntidades.length === 0 ? <p style={{ color: '#888', fontSize: '0.8em', margin: 0 }}>Nenhuma entidade no mapa.</p> : (
                     todasEntidades.map((entidade) => {
                         const isOculto = cenario?.tokensOcultos?.includes(entidade.id);
-                        if (!isMestre && isOculto) return null;
+                        if (ocultoPara({ nome: entidade.id, ficha: entidade.ficha, tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome })) return null;
                         if (naoDistingue && entidade.nome !== meuNome) return null;
 
                         const info = getAvatarInfo(entidade.ficha);

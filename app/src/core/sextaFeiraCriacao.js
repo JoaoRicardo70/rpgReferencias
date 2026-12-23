@@ -11,6 +11,9 @@
 //   magia                  -> components/arsenal/ElementosFormContext.jsx (salvarNovoElem)
 //   item                   -> components/arsenal/ArsenalFormContext.jsx (salvarNovoItem)
 // ==========================================
+import { normalizarMarcas, IDS_MARCAS } from './marcas.js';
+import { ATRIBUTOS_ANULAVEIS } from './anulacao.js';
+import { IMUNIDADES_INVOCACAO, MAX_INVOCACOES, descreverInvocacao } from './invocacao.js';
 import { comSubstitui } from './revisaoProposta.js';
 import { comEditar } from './edicaoSexta.js';
 import { IDS_AMEACAS_NPC, AMEACA_PADRAO, ATRIBUTOS_NPC, VITAIS_NPC, MAX_LISTA_NPC, MAX_NOME_NPC, FATOR_VITAIS_NPC, numerosDoNpc, resumirNpc } from './npcSexta.js';
@@ -633,6 +636,8 @@ export function linhasDasHabilidadesInternas(objeto) {
         if (h.alvo === 'varios') partes.push(`🎯 até ${h.maxAlvos || LIMITE_ALVOS_HABILIDADE} alvos`);
         if (h.genjutsu) partes.push(`🌀 Genjutsu rank ${h.genjutsu.rank}${(h.genjutsu.sentidos || []).length ? ` (${h.genjutsu.sentidos.map(rotuloSentido).join(', ')})` : ''}`);
         if (h.dados) partes.push(`🎲 ${h.dados}`);
+        if (h.anula) partes.push(`🚫 anula ${[h.anula.habilidade ? 'uma habilidade' : '', h.anula.atributo ? 'um atributo' : ''].filter(Boolean).join(' e ')} do alvo até o próximo turno dele`);
+        if (h.invoca) partes.push(descreverInvocacao(h.invoca, h.invoca.quantidade, 'o alvo'));
         const custos = h.custo ? (Array.isArray(h.custo) ? h.custo : [h.custo]) : [];
         if (custos.length) partes.push(`🔋 ${custos.map(c => `${c.valor}${c.modo === 'percMax' ? '%' : ''} de ${c.energia}`).join(' + ')}`);
         if (h.usosMax) partes.push(`🔁 ${h.usosMax}x por ${h.usosPor === 'cena' ? 'cena' : 'descanso'}`);
@@ -840,13 +845,22 @@ export function normalizarNpc(dados, extras = {}) {
     return { objeto, avisos, valido: !!objeto.nome };
 }
 
+// 🔏 Marcas do golpe (core/marcas.js), como Selo: valem para Poderes, Técnicas e itens.
+function comMarcas(r, dados) {
+    if (!r || !r.objeto || !dados || dados.marcas === undefined) return r;
+    const marcas = normalizarMarcas(dados.marcas);
+    if (marcas.length) r.objeto.marcas = marcas;
+    else if (Array.isArray(dados.marcas) && dados.marcas.length) r.avisos.push(`Marca(s) "${dados.marcas.join(', ')}" não existe(m): só ${IDS_MARCAS.join(', ')}.`);
+    return r;
+}
+
 export function normalizarProposta(tipo, dados, extras = {}) {
     switch (tipo) {
         case 'combo': return normalizarComboProposta(dados);
         case 'followup': return normalizarFollowUpProposta(dados);
-        case 'poder': return normalizarPoder(dados, extras);
-        case 'magia': return normalizarMagia(dados);
-        case 'item': return normalizarItem(dados);
+        case 'poder': return comMarcas(normalizarPoder(dados, extras), dados);
+        case 'magia': return comMarcas(normalizarMagia(dados), dados);
+        case 'item': return comMarcas(normalizarItem(dados), dados);
         case 'tierlist': return normalizarTierList(dados, extras.nomesConhecidos);
         case 'npc': return normalizarNpc(dados, extras);
         default: return { objeto: null, avisos: [`Tipo desconhecido: ${tipo}`], valido: false };
@@ -1015,6 +1029,8 @@ const HABILIDADES_INTERNAS_SCHEMA = {
             recargaTurnos: { type: 'INTEGER', description: 'Turnos de espera entre usos (1 a 99).' },
             semPoderLigado: { type: 'BOOLEAN', description: 'true se dá para usar com o Poder desligado.' },
             secreta: { type: 'BOOLEAN', description: 'true para não anunciar o uso no feed (só o Mestre vê).' },
+            anula: { type: 'OBJECT', description: `Anula no ALVO, até o próximo turno dele: habilidade = uma habilidade/Técnica dele (não liga nem conta); atributo = um atributo (${ATRIBUTOS_ANULAVEIS.map(a => a.rotulo).join(', ')}) fica só com a base, sem bônus nem multiplicadores. Quem usa escolhe qual na hora.`, properties: { habilidade: { type: 'BOOLEAN' }, atributo: { type: 'BOOLEAN' } } },
+            invoca: { type: 'OBJECT', description: `Cria cópias de quem usa no Mapa (clones, sombras), ao lado dele; o alvo escolhido é o alvo delas. quantidade = dado ou número (até ${MAX_INVOCACOES}).`, properties: { quantidade: { type: 'STRING', description: '"1d4" ou "3".' }, nome: { type: 'STRING', description: 'Ex.: Sombra.' }, invisivel: { type: 'BOOLEAN' }, imunidade: { type: 'STRING', enum: IMUNIDADES_INVOCACAO.map(i => i.id), description: 'exceto_selo = imunes a qualquer golpe, menos os com marca Selo.' } } },
         },
         required: ['nome'],
     },
@@ -1031,6 +1047,7 @@ export const DECLARACOES_CRIACAO = [
                 alvo: ALVO_SCHEMA,
                 categoria: { type: 'STRING', enum: IDS_CATEGORIA_PODER, description: 'habilidade, forma ou poder; ocular = Poderes Oculares (olhos/dojutsu: Sharingan, Rinnegan, Byakugan); infinity = manipulação conceitual absoluta; singularidade = anomalia máxima irrepetível (impossível de copiar); habilidadeRaca = Habilidade de Raça (depende da Raça do personagem; só o Mestre concede). Só use ocular/infinity/singularidade/habilidadeRaca se o pedido deixar claro.' },
                 nome: { type: 'STRING' },
+                marcas: { type: 'ARRAY', items: { type: 'STRING', enum: IDS_MARCAS }, description: 'selo = técnica de Selo (Fuuinjutsu): o golpe dela atinge quem só cai com selos.' },
                 descricao: { type: 'STRING' },
                 vertente: { type: 'STRING', enum: VERTENTES_PODER.filter(Boolean), description: 'Vazio = Padrão. Use Elemental para ter elemento.' },
                 elemento: { type: 'STRING', description: 'Só com vertente Elemental. Ex.: Fogo, Raio, Gelo, Luz, Trevas.' },
@@ -1105,6 +1122,7 @@ export const DECLARACOES_CRIACAO = [
             properties: {
                 alvo: ALVO_SCHEMA,
                 nome: { type: 'STRING' }, descricao: { type: 'STRING' },
+                marcas: { type: 'ARRAY', items: { type: 'STRING', enum: IDS_MARCAS }, description: 'selo = técnica de Selo (Fuuinjutsu): o golpe dela atinge quem só cai com selos.' },
                 elemento: { type: 'STRING', description: 'O elemento da técnica (a aba onde ela fica). Ex.: Fogo, Raio, Vento, Agua, Terra, Neutro, Gelo, Luz, Trevas, Solar... Parte "Verdadeiros" da ficha → "Fogo Verdadeiro", "Agua Verdadeira"...' },
                 elementosAfetados: { type: 'STRING' },
                 tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA },
@@ -1130,6 +1148,7 @@ export const DECLARACOES_CRIACAO = [
             properties: {
                 alvo: ALVO_SCHEMA,
                 nome: { type: 'STRING' },
+                marcas: { type: 'ARRAY', items: { type: 'STRING', enum: IDS_MARCAS }, description: 'selo = técnica de Selo (Fuuinjutsu): o golpe dela atinge quem só cai com selos.' },
                 tipo: { type: 'STRING', enum: TIPOS_ITEM },
                 armaTipo: { type: 'STRING', enum: TIPOS_ARMA },
                 raridade: { type: 'STRING', enum: RARIDADES_ITEM },

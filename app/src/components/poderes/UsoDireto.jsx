@@ -11,19 +11,31 @@ import { ehUsoDireto, habilidadeDoItem, motivoNaoPodeUsarDireto, usarDireto, des
 import EfeitosHabilidadeCampos, { efeitosParaFormulario } from './EfeitosHabilidadeCampos';
 import useCegueira, { useNomeNaTela, mascararNomesAgora } from '../shared/useCegueira';
 import { idAlvoPersonagem } from '../../core/alvoCombate';
+import { ATRIBUTOS_ANULAVEIS, itensAnulaveis } from '../../core/anulacao';
+import { habilidadeRevelaRaca } from '../../core/racasVisibilidade';
+import { invocacoesDe, descreverInvocacao, ocultoPara } from '../../core/invocacao';
+import { invocarCopias, dispensarInvocacoes } from '../../services/invocacao';
 
 // 🎯 Botão Usar de uma Habilidade de uso direto (core/usoDireto.js): escolhe os alvos e aplica os efeitos na hora.
 // `compacto` (Mapa): só o nome, os selos e o botão.
+const ESPERA_INVOCACAO_MS = 8000;
+
+// Habilidade/Técnica que o alvo não anuncia (secreta ou Genjutsu, no item ou no uso direto).
+const itemSecreto = (item) => !!item && (habilidadeEhSecreta(item) || habilidadeEhSecreta(item.direto) || !!item.genjutsu);
+
 export function UsoDiretoUsar({ poder, compacto = false }) {
     const { ficha, updateFicha, nome, souEuMesmo } = useFichaAtiva();
     const personagens = useStore(s => s.personagens);
     const cenario = useStore(s => s.cenario);
+    const isMestre = useStore(s => s.isMestre);
     const callSave = useCallSaveAtivo();
     const gastarAcao = useGastarAcao();
     const cegueira = useCegueira();
     const nomeNaTela = useNomeNaTela();
     const [alvos, setAlvos] = useState(null); // null = não está mirando
     const [aviso, setAviso] = useState('');
+    // 🚫 O que anular no alvo (Habilidade com `anula`, core/anulacao.js): { item: 'campo:id', atributo }.
+    const [anular, setAnular] = useState({ item: '', atributo: '' });
     const trava = useRef(0);
     const cenaId = cenario?.ativa || 'default';
 
@@ -34,14 +46,15 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
     const possiveisAlvos = () => {
         const { isMestre, meuNome, alvoSelecionado } = useStore.getState();
         const visiveis = aplicarVisaoEnganada(personagens || {}, { ilusoes: cenario?.ilusoes, meuNome, cenaId, personagens, isMestre }) || {};
-        const ocultos = isMestre ? [] : (cenario?.tokensOcultos || []);
-        const outros = Object.keys(visiveis).filter(n => n && n !== nome && visiveis[n] && !ehNomeFantasma(n) && !ocultos.includes(n)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        // 👥 Oculto no Mapa: o Mestre vê todos; o dono de cópias invisíveis (core/invocacao.js) vê as dele.
+        const outros = Object.keys(visiveis).filter(n => n && n !== nome && visiveis[n] && !ehNomeFantasma(n)
+            && !ocultoPara({ nome: n, ficha: visiveis[n], tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome })).sort((a, b) => a.localeCompare(b, 'pt-BR'));
         // 🕶️ Cego sem distinguir: só eu e o vulto mirado no Mapa (quem não percebe nada não tem vulto).
         if (cegueira !== null && cegueira < 2) return [nome, ...outros.filter(n => cegueira === 1 && alvoSelecionado === idAlvoPersonagem(n))];
         return [nome, ...outros];
     };
 
-    const usar = useCallback((escolhidos = []) => {
+    const usar = useCallback(async (escolhidos = [], anulacao = null) => {
         const agora = Date.now();
         if (agora - trava.current < 500) return; // duplo clique não gasta duas vezes
         const motivo = motivoNaoPodeUsarDireto(ficha, p, { cenaId, cenario });
@@ -63,7 +76,7 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
         let textosMestre = [];
         if (temEfeitosAutomaticos(h)) {
             try {
-                const efeitos = aplicarEfeitosDaHabilidade({ hab: h, poder: p, alvos: escolhidos, usuario: { nome, souEuMesmo, updateFicha, salvar: callSave } });
+                const efeitos = aplicarEfeitosDaHabilidade({ hab: h, poder: p, alvos: escolhidos, anulacao, usuario: { nome, souEuMesmo, updateFicha, salvar: callSave } });
                 partes.push(...efeitos.textos);
                 textosMestre = efeitos.textosMestre;
             } catch (e) {
@@ -71,11 +84,29 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
                 partes.push('⚠️ Não consegui aplicar os efeitos: confira os alvos e aplique à mão.');
             }
         }
+        // 👥 Cópias no Mapa (core/invocacao.js): entram ao lado de quem usou; o alvo designado é o primeiro alvo que não é ele.
+        // Invisíveis: o Feed público não conta quantas são nem quem atacam (vai só para o Mestre e para quem usou).
+        const soParaMim = [];
+        if (h.invoca) {
+            const destino = h.invoca.invisivel ? soParaMim : partes;
+            try {
+                const alvoDesignado = escolhidos.find(n => n !== nome) || '';
+                // Sem conexão o Firebase segura as escritas: não deixa o Feed esperando por elas.
+                const semResposta = new Promise(res => setTimeout(() => res({ erro: 'A mesa não respondeu: as cópias entram quando a conexão voltar.' }), ESPERA_INVOCACAO_MS));
+                const r = await Promise.race([invocarCopias({ dono: nome, fichaDono: ficha, poder: p, invoca: h.invoca, alvo: alvoDesignado }), semResposta]);
+                if (r.erro) destino.push(`⚠️ ${r.erro}`);
+                else destino.push(`${r.rolagem ? `🎲 ${r.rolagem}: ${r.quantidade} · ` : ''}${descreverInvocacao(h.invoca, r.quantidade, alvoDesignado)}`);
+            } catch (e) {
+                console.error('Invocação falhou', e);
+                destino.push('⚠️ Não consegui pôr as cópias no Mapa.');
+            }
+            if (soParaMim.length) textosMestre = [...textosMestre, ...soParaMim];
+        }
         const secreta = habilidadeEhSecreta(h);
         // Em segredo a linha vai marcada como privada: só o Mestre a vê no feed (core/dadosMestre.js).
         const linha = [`⚡ ${nome} usou ${h.nome}`, ...partes, ...(h.genjutsu ? ['🌀 Genjutsu: aplique em Mestre > Combate > Ilusões'] : [])].join(' · ');
         enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}), ...(secreta ? { privado: true, rotuloPrivado: '🔒 Habilidade em segredo: só o Mestre vê' } : {}) });
-        setAviso([`✔ Usada${secreta ? ' (só o Mestre foi avisado)' : ''}`, ...partes].join(' · '));
+        setAviso([`✔ Usada${secreta ? ' (só o Mestre foi avisado)' : ''}`, ...partes, ...soParaMim].join(' · '));
     }, [ficha, p, h, cenaId, cenario, gastarAcao, updateFicha, callSave, nome, souEuMesmo]);
 
     if (!ehUsoDireto(p) || !h || h.tipo === 'passiva') return null;
@@ -88,7 +119,11 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
         setAviso('');
         setAlvos([]);
     };
-    const marcarAlvo = (alvo) => setAlvos((atual) => {
+    const marcarAlvo = (alvo) => {
+        setAnular(a => ({ ...a, item: '' })); // a lista de habilidades a anular é do alvo: mudou o alvo, escolhe de novo
+        mudarAlvos(alvo);
+    };
+    const mudarAlvos = (alvo) => setAlvos((atual) => {
         const lista = atual || [];
         if (lista.includes(alvo)) return lista.filter(x => x !== alvo);
         const max = maximoDeAlvos(h);
@@ -99,8 +134,49 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
         // Se o PvP barra todos os alvos, não gasta o uso.
         const motivo = habilidadeAgride(h) && escolhidos.every(a => motivoNaoAgredir(nome, a)) ? motivoNaoAgredir(nome, escolhidos[0]) : '';
         if (motivo) { setAviso(motivo); return; }
+        // 🚫 Anular: quem usou escolhe o que negar no alvo (ao menos uma coisa).
+        let anulacao = null;
+        if (h.anula) {
+            const [campo, ...resto] = String(anular.item || '').split(':');
+            const idItem = resto.join(':');
+            const alvoAnulado = escolhidos.find(n => n !== nome);
+            const item = alvoAnulado ? opcoesAnular(alvoAnulado).find(i => i.campo === campo && String(i.id) === idItem) : null;
+            // A habilidade escolhida é a do primeiro alvo (alvoRef); o atributo vale para todos.
+            const original = item ? itensDoAlvo(alvoAnulado, item) : null;
+            // Item que os jogadores não veem (só o Mestre consegue escolher): o nome dele não vai para o Feed público, nem ao acabar.
+            const secreta = !!original && (itemSecreto(original) || habilidadeRevelaRaca(cenario, fichaDoAlvo(alvoAnulado), original, { souDono: false, souMestre: false }));
+            anulacao = { ...(item ? { ref: { ...item, ...(secreta ? { secreta: true } : {}) }, alvoRef: alvoAnulado } : {}), ...(anular.atributo ? { atributo: anular.atributo } : {}) };
+            if (!anulacao.ref && !anulacao.atributo) { setAviso('Escolha a habilidade ou o atributo a anular.'); return; }
+        }
         setAlvos(null);
-        usar(escolhidos);
+        setAnular({ item: '', atributo: '' });
+        usar(escolhidos, anulacao);
+    };
+    const itensDoAlvo = (n, ref) => {
+        const f = fichaDoAlvo(n);
+        const lista = f && f[ref.campo] ? (Array.isArray(f[ref.campo]) ? f[ref.campo] : Object.values(f[ref.campo])) : [];
+        return lista.find(x => x && String(x.id) === String(ref.id)) || null;
+    };
+    const fichaDoAlvo = (n) => (n === useStore.getState().meuNome ? useStore.getState().minhaFicha : (personagens || {})[n]) || null;
+    const alvoDaAnulacao = h && h.anula && alvos ? alvos.find(n => n !== nome) : null;
+    // O jogador só escolhe entre o que pode ver do alvo (sem habilidade secreta, Genjutsu nem de Raça oculta); o Mestre vê tudo.
+    function opcoesAnular(alvo) {
+        const fichaAlvo = fichaDoAlvo(alvo);
+        return itensAnulaveis(fichaAlvo, isMestre ? null : (item) => itemSecreto(item)
+            || habilidadeRevelaRaca(cenario, fichaAlvo, item, { souDono: false, souMestre: false }));
+    }
+    // 👥 Cópias desta Habilidade que já estão no campo (o dono e o Mestre podem dispensar).
+    const minhasCopias = h && h.invoca ? invocacoesDe(personagens, nome, p.id) : [];
+    const dispensar = async () => {
+        try {
+            const nomes = await dispensarInvocacoes(nome, p.id);
+            // Invisíveis: o Feed público não conta quantas eram.
+            if (nomes.length) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: h.invoca && h.invoca.invisivel ? `👥 ${nome} dispensou as cópias de ${p.nome}.` : `👥 ${nome} dispensou ${nomes.length} cópia(s) de ${p.nome}.` });
+            setAviso(nomes.length ? `✔ ${nomes.length} cópia(s) dispensada(s)` : 'Nenhuma cópia no campo.');
+        } catch (e) {
+            console.error('Dispensar falhou', e);
+            setAviso('⚠️ Não consegui tirar as cópias do Mapa.');
+        }
     };
 
     const motivoAgora = motivoNaoPodeUsarDireto(ficha, p, { cenaId, cenario });
@@ -110,6 +186,11 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
                 {compacto && <strong>{p.nome}</strong>}
                 <button type="button" className="btn-neon btn-green grimorio-btn" aria-label={`Usar ${p.nome}`} title={motivoAgora || undefined} aria-disabled={!!motivoAgora} onClick={pedirUso}>⚡ Usar</button>
                 {compacto && descreverDireto(ficha, p, cenaId).map(s => <span key={s} className="hab-selo">{s}</span>)}
+                {minhasCopias.length > 0 && (
+                    <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" onClick={dispensar} title={minhasCopias.join(', ')}>
+                        👥 Dispensar {minhasCopias.length}
+                    </button>
+                )}
             </div>
             {alvos !== null && (
                 <div className="hab-alvos" role="group" aria-label={`Alvos de ${p.nome}`}>
@@ -117,9 +198,29 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
                     {possiveisAlvos().map(n => (
                         <button key={n} type="button" className={`registro-chip${alvos.includes(n) ? ' ativo' : ''}`} aria-pressed={alvos.includes(n)} onClick={() => marcarAlvo(n)}>{n === nome ? `${n} (eu)` : nomeNaTela(n)}</button>
                     ))}
+                    {alvoDaAnulacao && (
+                        <span className="hab-anular">
+                            {h.anula.habilidade && (
+                                <label>🚫 Habilidade
+                                    <select className="input-neon" value={anular.item} onChange={e => setAnular(a => ({ ...a, item: e.target.value }))}>
+                                        <option value="">— nenhuma —</option>
+                                        {opcoesAnular(alvoDaAnulacao).map(i => <option key={`${i.campo}:${i.id}`} value={`${i.campo}:${i.id}`}>{i.nome}{i.campo === 'ataquesElementais' ? ' (Técnica)' : ''}</option>)}
+                                    </select>
+                                </label>
+                            )}
+                            {h.anula.atributo && (
+                                <label>🚫 Atributo
+                                    <select className="input-neon" value={anular.atributo} onChange={e => setAnular(a => ({ ...a, atributo: e.target.value }))}>
+                                        <option value="">— nenhum —</option>
+                                        {ATRIBUTOS_ANULAVEIS.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
+                                    </select>
+                                </label>
+                            )}
+                        </span>
+                    )}
                     <span className="hab-acoes">
                         <button type="button" className="btn-neon btn-green" disabled={alvos.length === 0} onClick={confirmarAlvos}>Confirmar</button>
-                        <button type="button" className="btn-neon" onClick={() => setAlvos(null)}>Cancelar</button>
+                        <button type="button" className="btn-neon" onClick={() => { setAlvos(null); setAnular({ item: '', atributo: '' }); }}>Cancelar</button>
                     </span>
                 </div>
             )}
@@ -174,7 +275,7 @@ export function UsoDiretoEditor({ poder }) {
                         </>
                     )}
                     <input className="input-neon hab-form-largo" aria-label="Efeito que o Mestre resolve" placeholder="Efeito que o app não calcula: sai no aviso de uso" maxLength={LIMITE_EFEITO_MESA} value={f.efeitoMesa} onChange={e => mudar('efeitoMesa', e.target.value)} />
-                    {!f.passiva && <EfeitosHabilidadeCampos f={f} mudar={mudar} />}
+                    {!f.passiva && <EfeitosHabilidadeCampos f={f} mudar={mudar} comAnulaInvoca />}
                     <p className="grimorio-form-dica hab-form-largo">A Ação gasta, o custo (cobrado ao usar), os usos e a recarga ficam no formulário (Reescrever).</p>
                     {erro && <p className="hab-aviso hab-form-largo" role="alert">{erro}</p>}
                     <div className="hab-form-largo hab-acoes">

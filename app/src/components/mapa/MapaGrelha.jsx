@@ -1,3 +1,4 @@
+import { ocultoPara } from '../../core/invocacao';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { resumoDeMovimento, textoDeMovimento } from '../../core/movimentoInfo';
 import { useMapaForm, urlSeguraParaCss, MAP_SIZE } from './MapaFormContext';
@@ -179,7 +180,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
     const expansoesCena = cegueira === 0 ? [] : expansoesAbertas(fichasDaCena, cenaRenderId).filter(e => !e.ativa.plano);
     // 🛡️ Domínios Simples ligados (acompanham o token). Token oculto: só o Mestre vê.
     const dominiosSimplesCena = cegueira === 0 ? [] : Object.keys(fichasDaCena)
-        .filter(n => isMestre || !(cenario?.tokensOcultos || []).includes(n))
+        .filter(n => !ocultoPara({ nome: n, ficha: fichasDaCena[n], tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }))
         .map(n => ({ dono: n, area: areaDoDominioSimples(fichasDaCena[n], cenario) }))
         .filter(d => d.area && d.area.cenaId === cenaRenderId);
     const avisoEscolha = isMestre && escolhendoCasa ? (
@@ -269,7 +270,8 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
             {cells.map((cell) => {
                 const key = `${cell.x},${cell.y}`;
                 const tokensNestaCelula = tokenMap[key] || [];
-                const visivelTokens = tokensNestaCelula.filter(tk => isMestre || !(cenario?.tokensOcultos?.includes(tk.nome)));
+                // 👥 Oculto: o Mestre vê tudo e o dono vê as próprias cópias invisíveis (core/invocacao.js).
+                const visivelTokens = tokensNestaCelula.filter(tk => !ocultoPara({ nome: tk.nome, ficha: tk.ficha, tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }));
 
                 return (
                     <div key={key} className={`map-cell${movimentoPendente && movimentoPendente.x === cell.x && movimentoPendente.y === cell.y ? ' map-cell--pendente' : ''}${!cego && cenaAtual?.obstaculos?.[chaveCasa(cell.x, cell.y)]?.t === ESCOMBROS ? ' map-cell--escombros' : ''}${estruturas ? estruturas.classeDaCasa(cell.x, cell.y) : ''}${cego ? '' : animacaoDe(cell.x, cell.y)}`} data-x={cell.x} data-y={cell.y} title={estruturas?.tituloDaCasa(cell.x, cell.y)}

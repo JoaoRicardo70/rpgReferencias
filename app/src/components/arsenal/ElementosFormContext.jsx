@@ -1,3 +1,4 @@
+import { motivoItemAnulado } from '../../core/anulacao';
 import React, { createContext, useContext, useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
 import { dadosLimitadosDaTecnica } from '../../core/limiteDados';
@@ -538,6 +539,9 @@ export function ElementosFormProvider({ children }) {
             const t = ficha.ataquesElementais[itemIndex];
             // 🌳 Requisitos (core/requisitosHabilidade.js): sem eles, a Técnica não é equipada.
             if (!t.equipado) {
+                // 🚫 Técnica anulada por alguém (core/anulacao.js): não é preparada até o próximo turno.
+                const anulada = motivoItemAnulado(ficha, 'ataquesElementais', t);
+                if (anulada) { faltou = anulada; return; }
                 const req = avaliarRequisitos(ficha, t, cenarioMesa);
                 if (!req.ok) { faltou = textoFaltaRequisitos(t, req); return; }
             }

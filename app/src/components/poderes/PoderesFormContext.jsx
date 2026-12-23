@@ -1,3 +1,4 @@
+import { motivoItemAnulado } from '../../core/anulacao';
 import { itemDeFora } from '../../core/grimorioCartao';
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriaDoPoderFicha, idCategoriaPoder, usaMaestriaRequerida } from '../../core/categoriasPoder';
@@ -832,6 +833,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         const atual = (minhaFicha.poderes || []).find(po => po && po.id === id);
         // 🎯 Uso direto em alvos (core/usoDireto.js) não liga: tem o botão Usar.
         if (atual && !atual.ativa && atual.uso === 'direto') { alert(`"${atual.nome}" é de uso direto: use o botão ⚡ Usar.`); return; }
+        // 🚫 Anulada por alguém (core/anulacao.js): não liga até o próximo turno. Desligar sempre pode.
+        if (atual && !atual.ativa && motivoItemAnulado(minhaFicha, 'poderes', atual)) { alert(motivoItemAnulado(minhaFicha, 'poderes', atual)); return; }
         if (atual && !atual.ativa && !podeUsar(minhaFicha, atual, cenaAtivaId)) {
             alert(`"${atual.nome}" já usou todos os usos (${descreverUsos(minhaFicha, atual, cenaAtivaId)}). Eles voltam ao ${limiteDeUsos(atual).por === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`);
             return;

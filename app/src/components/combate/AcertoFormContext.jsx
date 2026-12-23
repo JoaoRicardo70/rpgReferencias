@@ -1,3 +1,4 @@
+import { itemAnulado } from '../../core/anulacao';
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
 import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
@@ -92,7 +93,7 @@ export function AcertoFormProvider({ children }) {
     );
 
     useEffect(() => {
-        const magiasEquipadas = (minhaFicha?.ataquesElementais || []).filter(m => m.equipado);
+        const magiasEquipadas = (minhaFicha?.ataquesElementais || []).filter(m => m.equipado && !itemAnulado(minhaFicha, 'ataquesElementais', m.id));
         if (magiasEquipadas.length > 0 && magiasEquipadas[0].alvosAfetados) {
             setAlvoFiltro(magiasEquipadas[0].alvosAfetados);
         } else {
@@ -111,10 +112,10 @@ export function AcertoFormProvider({ children }) {
 
         const maxAlcanceArmas = armasEquipadas.length > 0 ? Math.max(...armasEquipadas.map(a => a.alcance || 1)) : 1;
         const maxAreaArmas = armasEquipadas.length > 0 ? Math.max(...armasEquipadas.map(a => a.areaQuad || a.area || 0)) : 0;
-        const poderesAtivos = (minhaFicha?.poderes || []).filter(p => p.ativa);
+        const poderesAtivos = (minhaFicha?.poderes || []).filter(p => p.ativa && !itemAnulado(minhaFicha, 'poderes', p.id));
         const maxAlcancePoderes = poderesAtivos.length > 0 ? Math.max(...poderesAtivos.map(p => p.alcance || 1)) : 1;
         const maxAreaPoderes = poderesAtivos.length > 0 ? Math.max(...poderesAtivos.map(p => p.areaQuad || p.area || 0)) : 0;
-        const magiasEquipadas = (minhaFicha?.ataquesElementais || []).filter(m => m.equipado);
+        const magiasEquipadas = (minhaFicha?.ataquesElementais || []).filter(m => m.equipado && !itemAnulado(minhaFicha, 'ataquesElementais', m.id));
         const maxAlcanceMagias = magiasEquipadas.length > 0 ? Math.max(...magiasEquipadas.map(m => m.alcanceQuad || 1)) : 1;
         const maxAreaMagias = magiasEquipadas.length > 0 ? Math.max(...magiasEquipadas.map(m => m.areaQuad || 0)) : 0;
 

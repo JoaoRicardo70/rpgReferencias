@@ -16,6 +16,7 @@ import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { resolverProficienciaPorEnergia, rotuloEnergiaProficiencia } from './proficienciaEnergia.js';
 import { escalarEfeitosPorContador } from './efeitos-resolver.js';
+import { itemAnulado } from './anulacao.js';
 import { LIMITE_DADOS_ROLAGEM, LIMITE_VANTAGENS_LIQUIDAS } from './limiteDados.js';
 
 // Status são gravados 1000x maiores que o número exibido na Ficha (core: Marcados.jsx > FATOR_EXIBICAO_STATUS).
@@ -235,7 +236,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     });
 
     let nomesMagias = [];
-    let magiasEquipadas = minhaFicha.ataquesElementais ? minhaFicha.ataquesElementais.filter(e => e.equipado) : [];
+    // 🚫 Técnica anulada (core/anulacao.js) não entra no golpe até o próximo turno do portador.
+    let magiasEquipadas = minhaFicha.ataquesElementais ? minhaFicha.ataquesElementais.filter(e => e && e.equipado && !itemAnulado(minhaFicha, 'ataquesElementais', e.id)) : [];
     magiasEquipadas.forEach(atk => {
         let v = parseFloat(atk.bonusValor) || 0;
         if (atk.bonusTipo === 'dano_bruto' && v > 0) iDanoBruto += v;
@@ -764,7 +766,7 @@ export function calcularEficaciaCura(ficha) {
         });
     };
 
-    (ficha.poderes || []).forEach(p => { if(p.ativa) scanCura(escalarEfeitosPorContador(p.efeitos, ficha.contadores, ficha)); scanCura(escalarEfeitosPorContador(p.efeitosPassivos, ficha.contadores, ficha)); });
+    (ficha.poderes || []).forEach(p => { if (!p || itemAnulado(ficha, 'poderes', p.id)) return; if(p.ativa) scanCura(escalarEfeitosPorContador(p.efeitos, ficha.contadores, ficha)); scanCura(escalarEfeitosPorContador(p.efeitosPassivos, ficha.contadores, ficha)); });
     (ficha.inventario || []).forEach(i => { if(i.equipado) { scanCura(efeitosAtivosDoItem(i)); scanCura(i.efeitosPassivos); } });
     (ficha.passivas || []).forEach(p => scanCura(p.efeitos));
 

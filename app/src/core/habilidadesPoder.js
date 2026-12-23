@@ -10,6 +10,8 @@
 // O ESTADO (usos gastos e recarga) fica fora do Poder, em ficha.combate, para as cópias (ensinar/dar/modelo) saírem limpas:
 //   combate.usosPoderes[chave] (o mesmo dos Poderes: o descanso apaga) e combate.recargasHab[chave] = turnos que faltam.
 // ==========================================
+import { normalizarAnula } from './anulacao.js';
+import { normalizarInvoca } from './invocacao.js';
 import { normalizarUsos, usosRestantes, gastarUso, PERIODOS_DE_USO } from './usosPoder';
 import { normalizarRecarga } from './recargaPoder';
 import { lerCustosPorTurno, cobrarCustoDeAtivacao, ENERGIAS_CUSTO } from './custoPorTurno';
@@ -69,9 +71,10 @@ export function rolarDanoDaHabilidade(dano, rng = Math.random) {
     return rolagem ? { total: rolagem.total, texto: `${rolagem.dados} = ${rolagem.total}`, ehDado: true } : { total: Number(valor), texto: valor, ehDado: false };
 }
 
-export const temEfeitosAutomaticos = (h) => !!(h && h.tipo !== 'passiva' && (h.dano || (h.estados && h.estados.length) || h.suporte || h.empurrao));
+export const temEfeitosAutomaticos = (h) => !!(h && h.tipo !== 'passiva' && (h.dano || (h.estados && h.estados.length) || h.suporte || h.empurrao || h.anula || h.invoca));
 // Precisa perguntar quem são os alvos antes de usar?
-export const precisaDeAlvos = (h) => temEfeitosAutomaticos(h) && h.alvo !== 'si' && !!(h.dano || (h.estados && h.estados.length) || h.empurrao || (h.suporte && !h.suporteEmMim));
+// 🚫 Anular pede o alvo; 👥 invocar pede o alvo designado das cópias.
+export const precisaDeAlvos = (h) => temEfeitosAutomaticos(h) && h.alvo !== 'si' && !!(h.dano || (h.estados && h.estados.length) || h.empurrao || (h.suporte && !h.suporteEmMim) || h.anula || h.invoca);
 export const maximoDeAlvos = (h) => (h && h.alvo === 'varios' ? Math.max(1, Math.min(LIMITE_ALVOS_HABILIDADE, Math.floor(Number(h.maxAlvos)) || LIMITE_ALVOS_HABILIDADE)) : 1);
 
 // "1d4", "2D6+3", "d20" -> "1d4", "2d6+3", "1d20"; '' se não for um dado válido.
@@ -120,7 +123,12 @@ export function normalizarHabilidade(bruto) {
         if (empurrao) h.empurrao = empurrao;
         const arremesso = empurrao ? normalizarTecnica(bruto.arremesso) : null;
         if (arremesso) h.arremesso = arremesso;
-        if (dano || estados.length || suporte || empurrao) {
+        // 🚫 Anulação (core/anulacao.js) e 👥 invocação de cópias (core/invocacao.js).
+        const anula = normalizarAnula(bruto.anula);
+        if (anula) h.anula = anula;
+        const invoca = normalizarInvoca(bruto.invoca);
+        if (invoca) h.invoca = invoca;
+        if (dano || estados.length || suporte || empurrao || anula || invoca) {
             h.alvo = ALVOS_HABILIDADE.some(a => a.id === bruto.alvo) ? bruto.alvo : 'um';
             if (h.alvo === 'varios') h.maxAlvos = maximoDeAlvos({ alvo: 'varios', maxAlvos: bruto.maxAlvos || 3 }); // campo apagado = o padrão do formulário
             if (suporte && bruto.suporteEmMim === true) h.suporteEmMim = true;

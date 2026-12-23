@@ -4,7 +4,7 @@
 // Habilidades de dentro do Poder (core/habilidadesPoder.js), que foram migradas para cá (core/migrarHabilidadesDoPoder.js).
 //
 //   poder.direto = { passiva?, dados?, efeitoMesa?, secreta?, alvo, maxAlvos?, suporteEmMim?, dano?, estados?, suporte?,
-//                    empurrao?, arremesso? }
+//                    empurrao?, arremesso?, anula?, invoca? }
 // O resto vem do próprio item, com o mesmo significado de sempre:
 //   tipoAcao (a Ação gasta ao usar; vazio = Ação), custoPorTurno (cobrado AO USAR, nunca por turno),
 //   usosMax/usosPor (core/usosPoder.js), recargaTurnos/recargaRestante (core/recargaPoder.js), genjutsu,
@@ -17,11 +17,12 @@ import { emRecarga, mensagemRecarga, iniciarRecarga } from './recargaPoder.js';
 import { cobrarCustoDeAtivacao, ENERGIAS_CUSTO } from './custoPorTurno.js';
 import { avaliarRequisitos, textoFaltaRequisitos } from './requisitosHabilidade.js';
 import { poderBloqueado } from './racas.js';
+import { motivoItemAnulado } from './anulacao.js';
 
 export const ehUsoDireto = (p) => !!p && p.uso === 'direto';
 
 // Os campos de efeito que `poder.direto` guarda (o resto é do item).
-const CAMPOS_DIRETO = ['dados', 'efeitoMesa', 'secreta', 'alvo', 'maxAlvos', 'suporteEmMim', 'dano', 'estados', 'suporte', 'empurrao', 'arremesso'];
+const CAMPOS_DIRETO = ['dados', 'efeitoMesa', 'secreta', 'alvo', 'maxAlvos', 'suporteEmMim', 'dano', 'estados', 'suporte', 'empurrao', 'arremesso', 'anula', 'invoca'];
 
 // Limpa o bloco de uso direto (sem campos undefined, que o servidor recusa). Sempre devolve um objeto.
 // Usa a mesma limpeza das Habilidades antigas (normalizarHabilidade), para valer exatamente o mesmo.
@@ -63,6 +64,9 @@ export function motivoNaoPodeUsarDireto(ficha, p, { cenaId = 'default', cenario 
     if (!ehUsoDireto(p)) return `"${p.nome}" não é de uso direto.`;
     if (normalizarDireto(p.direto).passiva) return 'Habilidade passiva: vale sozinha.';
     if (poderBloqueado(cenario, ficha, p).bloqueado) return `"${p.nome}" está bloqueada.`;
+    // 🚫 Anulada por alguém (core/anulacao.js) até o próximo turno.
+    const anulada = motivoItemAnulado(ficha, 'poderes', p);
+    if (anulada) return anulada;
     const req = avaliarRequisitos(ficha, p, cenario);
     if (!req.ok) return textoFaltaRequisitos(p, req);
     if (emRecarga(p)) return mensagemRecarga(p);
@@ -90,7 +94,7 @@ export function descreverDireto(ficha, p, cenaId = 'default') {
     if (!h) return [];
     if (h.tipo === 'passiva') return ['🌙 Passiva: vale sozinha'];
     const selos = [];
-    const temAlvo = !!(h.dano || (h.estados && h.estados.length) || h.suporte || h.empurrao);
+    const temAlvo = !!(h.dano || (h.estados && h.estados.length) || h.suporte || h.empurrao || h.anula || h.invoca);
     if (temAlvo) selos.push(h.alvo === 'si' ? '🎯 Só em mim' : h.alvo === 'varios' ? `🎯 Até ${h.maxAlvos || 3} alvos` : '🎯 Um alvo');
     if (h.dados) selos.push(`🎲 ${h.dados}`);
     if (h.dano) selos.push(`💥 ${h.dano.valor}`);
@@ -98,6 +102,8 @@ export function descreverDireto(ficha, p, cenaId = 'default') {
     if (h.suporte) selos.push('✨ cura/escudo/bônus');
     if (h.suporte && h.suporte.restaura) selos.push('🔋 energia');
     if (h.empurrao) selos.push(`👊 ${h.arremesso?.puxa ? 'puxa' : 'empurra'} ${h.empurrao}`);
+    if (h.anula) selos.push(`🚫 anula ${[h.anula.habilidade ? 'habilidade' : '', h.anula.atributo ? 'atributo' : ''].filter(Boolean).join(' e ')}`);
+    if (h.invoca) selos.push(`👥 ${h.invoca.quantidade} ${h.invoca.nome}${h.invoca.imunidade === 'exceto_selo' ? ' (só Selo fere)' : (h.invoca.imunidade === 'total' ? ' (imunes)' : '')}`);
     const usos = descreverUsos(ficha, p, cenaId);
     if (usos) selos.push(`🔁 ${usos}`);
     if (!temAlvo && !h.dados && !h.efeitoMesa) selos.push('⚠️ sem efeitos: configure no cartão');

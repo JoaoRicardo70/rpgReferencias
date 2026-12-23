@@ -1,3 +1,5 @@
+import { itemAnulado } from '../../core/anulacao';
+import { marcasDasFontes } from '../../core/marcas';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ELEMENTOS_SISTEMA } from '../../core/elementos';
 import useStore from '../../stores/useStore';
@@ -199,7 +201,7 @@ export function AtaqueFormProvider({ children }) {
         };
 
         if (minhaFicha) {
-            (minhaFicha.poderes || []).forEach(p => { if (p && p.ativa) scanFuria(escalarEfeitosPorEstagio(p.efeitos, p)); scanFuria(p?.efeitosPassivos); });
+            (minhaFicha.poderes || []).forEach(p => { if (!p || itemAnulado(minhaFicha, 'poderes', p.id)) return; if (p.ativa) scanFuria(escalarEfeitosPorEstagio(p.efeitos, p)); scanFuria(p?.efeitosPassivos); });
             (minhaFicha.inventario || []).forEach(i => { if (i && i.equipado) { scanFuria(efeitosAtivosDoItem(i)); scanFuria(i.efeitosPassivos); } });
             (minhaFicha.passivas || []).forEach(p => scanFuria(p.efeitos));
             scanFuria(getEfeitosDeClasse(minhaFicha));
@@ -249,8 +251,8 @@ export function AtaqueFormProvider({ children }) {
     // 🔒 Habilidades de Raça bloqueadas (não despertou / Domínio insuficiente) não entram no golpe, mesmo que estejam ligadas.
     const cenarioRacas = useStore(s => s.cenario);
     // 🌳 O que perdeu o requisito (core/requisitosHabilidade.js) não entra no golpe, mesmo se ainda estiver marcado como ligado.
-    const poderesAtivos = useMemo(() => (minhaFicha.poderes || []).filter(p => p && p.ativa && !poderBloqueado(cenarioRacas, minhaFicha, p).bloqueado && avaliarRequisitos(minhaFicha, p, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
-    const magiasOfensivas = useMemo(() => (minhaFicha.ataquesElementais || []).filter(m => m && m.equipado && m.tipoMecanica !== 'suporte' && avaliarRequisitos(minhaFicha, m, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
+    const poderesAtivos = useMemo(() => (minhaFicha.poderes || []).filter(p => p && p.ativa && !poderBloqueado(cenarioRacas, minhaFicha, p).bloqueado && !itemAnulado(minhaFicha, 'poderes', p.id) && avaliarRequisitos(minhaFicha, p, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
+    const magiasOfensivas = useMemo(() => (minhaFicha.ataquesElementais || []).filter(m => m && m.equipado && m.tipoMecanica !== 'suporte' && !itemAnulado(minhaFicha, 'ataquesElementais', m.id) && avaliarRequisitos(minhaFicha, m, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
     const fontesComEscolhaDeTipo = useMemo(() => fontesComEscolha(poderesAtivos, magiasOfensivas), [poderesAtivos, magiasOfensivas]);
 
     useEffect(() => {
@@ -516,7 +518,8 @@ export function AtaqueFormProvider({ children }) {
             const ajusteLivre = souMestre ? (parseFloat(ajusteGolpe) || 0) : 0;
             const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, golpeEquipado(minhaFicha));
             let arremessoLivre = null; // o que este golpe conta ao arremesso (core/arremessoAutomatico.js)
-            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed });
+            const marcasLivre = marcasDasFontes(armaEquipada ? [armaEquipada] : []); // 🔏 a arma equipada dá a marca (ex.: Selo) ao golpe livre
+            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre });
             if (alvoAtaque && alvoSelecionado) {
                 const disputa = calcularDisputaPoder(meuPoderDisputa, getPoderDoAlvo(alvoAtaque));
                 // 🎲 Dano de dado proporcional à Vida do alvo (core/danoProporcional.js), depois a Disputa de Poder.
@@ -560,7 +563,7 @@ export function AtaqueFormProvider({ children }) {
 
             enviarParaFeed(feedData);
             golpearCloneMirado(feedData.dano);
-            if (arremessoLivre) { const alvoId = String(alvoSelecionado).replace(/^pj:/, ''); pedirEmpurrao({ atacante: nomeNoFeed, alvos: [alvoId], casas: 0, fonte: 'Golpe', dados: { [alvoId]: arremessoLivre } }); }
+            if (arremessoLivre) { const alvoId = String(alvoSelecionado).replace(/^pj:/, ''); pedirEmpurrao({ atacante: nomeNoFeed, alvos: [alvoId], casas: 0, fonte: 'Golpe', dados: { [alvoId]: arremessoLivre }, marcas: marcasLivre }); }
             // 🔥 Só força a troca pra aba do Log se quem rolou não estiver já no Mapa — lá o
             // resultado já aparece ao vivo na Moldura de combate (MapaHologramaAcao), então
             // arrancar o jogador pro Log no meio de um combate no Mapa (ver
@@ -573,7 +576,7 @@ export function AtaqueFormProvider({ children }) {
         } catch (e) {
             alert('Erro ao calcular a fórmula matemática. Verifique se os parênteses fecham corretamente.');
         }
-    }, [customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, meuNome, nomeNoFeed, alvoAtaque, alvoSelecionado, setAbaAtiva, abaAtiva, updateFicha, minhaFicha, elementoAtivo, divisorPoderMesa, danoVerdadeiro, souMestre, tiposDanoGolpe, ajusteGolpe]);
+    }, [customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, meuNome, nomeNoFeed, alvoAtaque, alvoSelecionado, setAbaAtiva, abaAtiva, updateFicha, minhaFicha, elementoAtivo, divisorPoderMesa, danoVerdadeiro, souMestre, tiposDanoGolpe, ajusteGolpe, armaEquipada]);
 
     // 🩸↩️ Fecha o pós-golpe (services/posGolpe.js): o Dano que o Reflexo de alguém devolveu cai em MIM (com as minhas Reduções) e os
     // textos de estados/reflexo vão para o Feed. Devolve os campos extras do Feed.
@@ -768,7 +771,8 @@ export function AtaqueFormProvider({ children }) {
         });
         // Só o que ATACA: Poderes e Técnicas em uso e a arma equipada (armadura/acessório não curam em todo golpe).
         const aoAcertarDoGolpe = coletarAoAcertar({ fontes: [...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])] });
-        const posGolpe = criarPosGolpe({ estados: estadosParaDefensor, critico: isCriticoNormal || isCriticoFatal, danoOriginal: result.dano, nomeAtacante: nomeNoFeed, custoGolpeTotal: ehReuso ? 0 : (result.custoCheioTotal || 0), aoAcertar: aoAcertarDoGolpe, nivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal') });
+        const marcasDoGolpe = marcasDasFontes([...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])]); // 🔏 core/marcas.js
+        const posGolpe = criarPosGolpe({ estados: estadosParaDefensor, critico: isCriticoNormal || isCriticoFatal, danoOriginal: result.dano, nomeAtacante: nomeNoFeed, custoGolpeTotal: ehReuso ? 0 : (result.custoCheioTotal || 0), aoAcertar: aoAcertarDoGolpe, nivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'), marcas: marcasDoGolpe });
         const meuUltimoAcerto = [...feedCombate].reverse().find(f => f.nome === nomeNoFeed && f.tipo === 'acerto');
         let extraFeed = {};
         let textoAlvos = "";
@@ -886,7 +890,7 @@ export function AtaqueFormProvider({ children }) {
                             if (prop === 'letalidade') letalidadeBuffsOrig += parseFloat(e.valor) || 0;
                         });
                     };
-                    (minhaFicha.poderes || []).forEach(p => { if (p.ativa) scanBruto(escalarEfeitosPorEstagio(p.efeitos, p)); scanBruto(p.efeitosPassivos); });
+                    (minhaFicha.poderes || []).forEach(p => { if (!p || itemAnulado(minhaFicha, 'poderes', p.id)) return; if (p.ativa) scanBruto(escalarEfeitosPorEstagio(p.efeitos, p)); scanBruto(p.efeitosPassivos); });
                     (minhaFicha.inventario || []).forEach(i => { if (i.equipado) { scanBruto(efeitosAtivosDoItem(i)); scanBruto(i.efeitosPassivos); } });
                     (minhaFicha.passivas || []).forEach(p => scanBruto(p.efeitos));
                     
@@ -944,7 +948,7 @@ export function AtaqueFormProvider({ children }) {
         golpearCloneMirado(feedData.dano);
         // 💨 Arremesso: Poder com Empurra, golpe forte ou Poder muito superior (core/arremessoAutomatico.js). Os reusos não arremessam de novo.
         const empurrao = ehReuso ? null : maiorEmpurrao(poderesDoGolpe);
-        if (!ehReuso && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao?.casas || 0, fonte: empurrao?.nome || armaEquipada?.nome || 'Golpe', dados: dadosArremesso, tecnica: empurrao?.tecnica });
+        if (!ehReuso && idsAlvos.length > 0) pedirEmpurrao({ atacante: nomeNoFeed, alvos: idsAlvos.map(id => String(id).replace(/^pj:/, '')), casas: empurrao?.casas || 0, fonte: empurrao?.nome || armaEquipada?.nome || 'Golpe', dados: dadosArremesso, tecnica: empurrao?.tecnica, marcas: marcasDoGolpe });
         setAbaAtiva('aba-log');
 
         // 🔁 Reutilização (core/reutilizacao.js): o 1º golpe acabou; o Poder do golpe pode ganhar golpes extras SEM custo (por nº de alvos atingidos ou por chance).

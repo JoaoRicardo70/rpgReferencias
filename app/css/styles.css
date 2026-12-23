@@ -5205,3 +5205,13 @@ body .sexta-chat-topo-acoes .sexta-chat-raciocinio select:disabled { opacity: 0.
 .gp-filha-usar .uso-direto-cabeca { justify-content: flex-end; }
 .gp-filha-linha > .gp-filha-usar { flex: 0 1 auto; }
 @media (max-width: 700px) { .gp-filha-linha > .gp-filha-usar { margin-left: 0; width: 100%; } .gp-filha-usar .uso-direto-cabeca { justify-content: flex-start; } }
+
+/* 🚫 Anulações na ficha (core/anulacao.js) e escolha no Usar */
+.anulacoes-ficha { border-color: rgba(255, 80, 80, 0.45); }
+.anulacoes-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.anulacao-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid rgba(255, 80, 80, 0.35); border-radius: 8px; background: rgba(255, 80, 80, 0.06); }
+.hab-anular { display: flex; flex-wrap: wrap; gap: 8px 12px; width: 100%; }
+.hab-anular label { display: flex; flex-direction: column; gap: 2px; font-size: 0.85em; }
+.gp-selo-anulado { color: #ff6b6b; border-color: rgba(255, 80, 80, 0.6); }
+.marcas-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.marcas-editor-rotulo { font-size: 0.85em; opacity: 0.85; }

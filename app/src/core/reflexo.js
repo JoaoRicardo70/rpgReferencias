@@ -10,6 +10,7 @@
 
 import { podeConjurarComoPoder } from './custoPoder.js';
 import { getVitalMxDisplay } from './vitals.js';
+import { itemAnulado } from './anulacao.js';
 
 export const MODOS_REFLEXO = [
     { id: 'devolver', nome: 'Devolver o Dano', dica: 'Você não sofre e o atacante recebe o Dano.' },
@@ -39,8 +40,8 @@ export function normalizarReflexo(r) {
 // Reflexos que a ficha pode usar agora: Poder/Habilidade Ativo ou Técnica Equipada com `reflexo` configurado.
 export function reflexosDisponiveis(ficha) {
     const lista = [];
-    ((ficha && ficha.poderes) || []).forEach((p) => { const r = p && p.ativa ? normalizarReflexo(p.reflexo) : null; if (r) lista.push({ origem: 'poder', id: p.id, nome: p.nome || 'Poder', reflexo: r, semComoPoder: !!p.semComoPoder }); });
-    ((ficha && ficha.ataquesElementais) || []).forEach((m) => { const r = m && m.equipado ? normalizarReflexo(m.reflexo) : null; if (r) lista.push({ origem: 'tecnica', id: m.id, nome: m.nome || 'Técnica', reflexo: r, semComoPoder: !!m.semComoPoder }); });
+    ((ficha && ficha.poderes) || []).forEach((p) => { const r = p && p.ativa && !itemAnulado(ficha, 'poderes', p.id) ? normalizarReflexo(p.reflexo) : null; if (r) lista.push({ origem: 'poder', id: p.id, nome: p.nome || 'Poder', reflexo: r, semComoPoder: !!p.semComoPoder }); });
+    ((ficha && ficha.ataquesElementais) || []).forEach((m) => { const r = m && m.equipado && !itemAnulado(ficha, 'ataquesElementais', m.id) ? normalizarReflexo(m.reflexo) : null; if (r) lista.push({ origem: 'tecnica', id: m.id, nome: m.nome || 'Técnica', reflexo: r, semComoPoder: !!m.semComoPoder }); });
     return lista;
 }
 

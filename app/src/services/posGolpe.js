@@ -11,6 +11,7 @@ import { reflexosDisponiveis, calcularReflexo, descreverReflexo, custoDoReflexo 
 import { entradasNoAlvo, resolverAoAcertarNoAlvo } from '../core/aoAcertar';
 import { absorverEmPersonagem } from './danoAlvo';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
+import { bloqueioPorImunidade } from '../core/marcas';
 import { zenkaiAposGasto } from '../core/zenkaiMedicao';
 
 // Soma os estados já resolvidos na lista de condições do alvo (e na duração deles, core/duracaoEstados.js) sem gravar nada.
@@ -79,7 +80,8 @@ export function resolverReflexoAutomatico({ alvo, danoNoAlvo, danoOriginal, nome
 // Um por golpe: reúne o que acontece em CADA alvo atingido (Reflexo automático, depois os estados) e soma o Dano que volta
 // para o atacante. `aplicar(idAlvo, alvo, dano)` devolve o Dano que o alvo realmente sofre (0 se o Reflexo devolveu tudo).
 // `aoAcertar` (core/aoAcertar.js): o que o ATACANTE ganha ao acertar; vale uma vez por golpe, só se algum alvo sofreu Dano (resultado()).
-export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal' } = {}) {
+// `marcas` (core/marcas.js): as do golpe (Selo…), para quem só pode ser ferido por elas (ex.: as sombras do Limbo).
+export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [] } = {}) {
     const textos = [];
     const escudosPosAbsorcao = new Map(); // alvo-personagem: lista de escudos gravada após a absorção
     let danoAtacante = 0;
@@ -98,6 +100,9 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
             if (alvo.isPersonagem && alvo.personagemNome) {
                 const fresca = (useStore.getState().personagens || {})[alvo.personagemNome] || alvo.ficha;
                 if (temImunidadeTotal(fresca)) { textos.push(`${alvo.nome} está com Imunidade total: o golpe não surtiu efeito`); return 0; }
+                // 🔏 Imune a tudo, exceto golpes com certas marcas (core/marcas.js): sem a marca, nada passa (Dano, estados, Reflexo).
+                const bloqueio = bloqueioPorImunidade(fresca, marcas, alvo.nome);
+                if (bloqueio) { textos.push(bloqueio); return 0; }
             }
             let dano = danoNoAlvo;
             let devolveu = false;

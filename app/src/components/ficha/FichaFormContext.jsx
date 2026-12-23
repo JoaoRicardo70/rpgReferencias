@@ -1,3 +1,4 @@
+import { itemAnulado } from '../../core/anulacao';
 import { racaIdAposEdicaoDeTexto, composicaoComPrincipal } from '../../core/racas';
 import { adicionarEscudo, removerEscudo, atualizarEscudo } from '../../core/escudos';
 import { imuneAoEstado } from '../../core/efeitosCondicionais';
@@ -311,7 +312,7 @@ export function FichaFormProvider({ children }) {
     };
 
     if (minhaFicha) {
-        (minhaFicha.poderes || []).forEach(p => { if (p && p.ativa) scanFuria(escalarEfeitosPorEstagio(p.efeitos, p)); scanFuria(p?.efeitosPassivos); });
+        (minhaFicha.poderes || []).forEach(p => { if (!p || itemAnulado(minhaFicha, 'poderes', p.id)) return; if (p.ativa) scanFuria(escalarEfeitosPorEstagio(p.efeitos, p)); scanFuria(p?.efeitosPassivos); });
         (minhaFicha.inventario || []).forEach(i => { if (i && i.equipado) { scanFuria(efeitosAtivosDoItem(i)); scanFuria(i.efeitosPassivos); } });
         (minhaFicha.passivas || []).forEach(p => scanFuria(p.efeitos));
         (minhaFicha.seresSelados || []).forEach(s => { 

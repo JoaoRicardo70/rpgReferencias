@@ -7,6 +7,7 @@
 // Sem contexto, só valem os efeitos sem condição (uma condição desconhecida ou que não dá para checar NÃO vale: "falha fechado").
 // Aqui também mora a coleta de efeitos de TODAS as fontes (Poderes, Passivas, Combos, Suporte, Arma Espiritual, Itens, Pactos).
 // ==========================================
+import { itemAnulado } from './anulacao.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
 import { efeitosDeCombos, estadoDeCombo } from './combos.js';
 import { efeitosAtivosDoItem, efeitosDaConfigAtiva } from './efeitosItem.js';
@@ -42,7 +43,7 @@ export function coletarEfeitos(ficha, nomePortador = '') {
     };
 
     (ficha.poderes || []).forEach(p => {
-        if (!p) return;
+        if (!p || itemAnulado(ficha, 'poderes', p.id)) return; // 🚫 anulado até o próximo turno (core/anulacao.js)
         const resolved = resolverEfeitosEntidade(p, ficha, nomePortador);
         if (p.ativa) juntar(resolved.efeitos);
         juntar(resolved.efeitosPassivos);

@@ -32,7 +32,7 @@ describe('aplicarEfeitosDaHabilidade - empurrão', () => {
         useStore.setState({ cenario: { arremessoManual: true } });
         const r = aplicar(hab({ alvo: 'varios' }), ['Golem', 'Orc']);
         expect(pedirEmpurrao).toHaveBeenCalledTimes(1);
-        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Golem', 'Orc'], casas: 4, fonte: 'Palma', dados: expect.any(Object) });
+        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Golem', 'Orc'], casas: 4, fonte: 'Palma', dados: expect.any(Object), marcas: [] });
         expect(r.textos.join(' ')).toContain('👊 Golem, Orc: empurrão de 4 casa(s)');
     });
     it('PvP: jogador fora de combate não é empurrado', () => {

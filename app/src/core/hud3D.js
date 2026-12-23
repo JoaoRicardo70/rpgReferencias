@@ -8,6 +8,7 @@ import { calcularCA } from './engine';
 import { CATEGORIAS_PODER } from './categoriasPoder';
 import { condicoesDaFicha, ESTADOS } from './condicoes';
 import { resumoDeMovimento } from './movimentoInfo';
+import { ocultoPara } from './invocacao';
 
 const numero = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -28,8 +29,9 @@ export function retratosDaIniciativa({ jogadores, cenaId, tokensOcultos = [], is
     const daVez = ordemSegura.length > 0 ? ordemSegura[((Number(turnoIndex) || 0) % ordemSegura.length + ordemSegura.length) % ordemSegura.length] : null;
     return Object.entries(jogadores || {})
         .filter(([, f]) => posicaoNaCena(f, cenaId))
-        .map(([nome, ficha]) => ({ nome, ficha, init: numero(ficha && ficha.iniciativa), oculto: ocultos.includes(nome) }))
-        .filter(e => isMestre || !e.oculto)
+        // 👥 O dono vê as próprias cópias invisíveis (core/invocacao.js > ocultoPara).
+        .map(([nome, ficha]) => ({ nome, ficha, init: numero(ficha && ficha.iniciativa), oculto: ocultos.includes(nome), escondido: ocultoPara({ nome, ficha, tokensOcultos: ocultos, isMestre, meuNome }) }))
+        .filter(e => !e.escondido)
         .filter(e => !naoDistingue || e.nome === meuNome)
         .sort((a, b) => b.init - a.init)
         .map(e => ({ ...e, rolou: e.init > 0, vez: !!daVez && e.init > 0 && daVez.nome === e.nome }));

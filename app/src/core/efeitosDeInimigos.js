@@ -13,6 +13,7 @@
 import { relacaoEntre } from './lados.js';
 import { naCena } from './aliadosEmCampo.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
+import { itemAnulado } from './anulacao.js';
 import useStore from '../stores/useStore.js';
 import { ehExpansao, fichaDentro, LIMITE_PENALIDADE_EXPANSAO, protegidoPorDominioSimples, colideComExpansaoDe } from './expansaoDominio.js';
 
@@ -40,7 +41,7 @@ export function coletarEfeitosDeInimigos({ defensor, personagens, cenario, cenaI
         if (!naCena(portador, cenaId)) return;
         if (relacaoEntre(cenario, alvo, portador) !== 'hostil') return;
         portador.poderes.forEach((p) => {
-            if (!p) return;
+            if (!p || itemAnulado(portador, 'poderes', p.id)) return; // 🚫 anulado (core/anulacao.js)
             // 🌀 Expansão de Domínio: só vale aberta e só para quem está DENTRO da área; teto próprio (LIMITE_PENALIDADE_EXPANSAO).
             const expansao = ehExpansao(p);
             if (expansao && !(p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, alvo, cenario))) return;

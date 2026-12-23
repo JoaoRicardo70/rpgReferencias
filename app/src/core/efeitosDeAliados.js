@@ -15,6 +15,7 @@
 // ==========================================
 import { listarAliadosEmCampoDaMesa, nomeDoPortador } from './aliadosEmCampo.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
+import { itemAnulado } from './anulacao.js';
 import { ehExpansao, fichaDentro } from './expansaoDominio.js';
 import useStore from '../stores/useStore.js';
 
@@ -39,7 +40,7 @@ export function efeitosDeAliados(ficha, nomePortador = '') {
     aliados.forEach(({ nome, ficha: aliado }) => {
         if (!aliado || !Array.isArray(aliado.poderes)) return;
         aliado.poderes.forEach((p) => {
-            if (!p) return;
+            if (!p || itemAnulado(aliado, 'poderes', p.id)) return; // 🚫 anulado (core/anulacao.js)
             // 🌀 Expansão de Domínio: o bônus só chega ao aliado que está DENTRO da área aberta.
             if (ehExpansao(p) && !(p.ativa && p.expansaoAtiva && fichaDentro(p.expansaoAtiva, ficha, cenarioDaMesa()))) return;
             const r = resolverEfeitosEntidade(p, aliado, nome);

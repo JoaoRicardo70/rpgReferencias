@@ -10,6 +10,7 @@ import { POLARIDADES, getInfoPolaridade } from '../../core/polaridade.js';
 import { agruparElementosPorCategoria, chaveElemento } from '../../core/elementos.js';
 import { resumoDosEstados } from '../../core/condicoes.js';
 import DuracaoEstadosEditor from '../shared/DuracaoEstadosEditor';
+import AnulacoesNaFicha from './AnulacoesNaFicha';
 import SeletorRaca from '../shared/SeletorRacaDaFicha';
 import ComposicaoRacialFicha from '../shared/ComposicaoRacialFicha';
 import { buffsTemporariosDaFicha } from '../../core/suporte.js';
@@ -329,6 +330,9 @@ export function FichaCondicoesEElementais() {
 
     return (
         <div className="estados-pagina fade-in">
+            {/* 🚫 Anulações (core/anulacao.js): o que alguém negou neste personagem até o próximo turno dele */}
+            <AnulacoesNaFicha />
+
             {/* SEÇÃO 0b: ESCUDOS E VIDA TEMPORÁRIA (core/escudos.js) */}
             <FichaEscudos />
 

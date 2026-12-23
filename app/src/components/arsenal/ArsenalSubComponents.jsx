@@ -1,3 +1,4 @@
+import MarcasEditor from '../shared/MarcasEditor';
 import React from 'react';
 import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import RascunhoSexta from '../ia/RascunhoSexta';
@@ -324,6 +325,7 @@ export function ArsenalInventarioList() {
                             <ToggleEfeitosAtivos itemId={p.id} />
                             {p.tipo === 'arma' && <DescricoesAtaqueEditor colecao="inventario" itemId={p.id} />}
                             {p.tipo === 'arma' && <TiposDanoEditor colecao="inventario" itemId={p.id} />}
+                            {(p.tipo === 'arma' || p.tipo === 'artefato') && <MarcasEditor colecao="inventario" itemId={p.id} />}
                             <EstadosGolpeEditor colecao="inventario" itemId={p.id} />
                             <SuporteEditor colecao="inventario" itemId={p.id} />
                             {p.tipo === 'arma' && (

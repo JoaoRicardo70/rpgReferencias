@@ -61,7 +61,7 @@ describe('ataque com Poder de empurrão', () => {
         montar();
         atacar();
         expect(pedirEmpurrao).toHaveBeenCalledTimes(1);
-        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Bruno'], casas: 4, fonte: 'Palma', dados: { Bruno: expect.objectContaining({ pct: expect.any(Number), anulado: false }) } });
+        expect(pedirEmpurrao).toHaveBeenCalledWith({ atacante: 'Alice', alvos: ['Bruno'], casas: 4, fonte: 'Palma', dados: { Bruno: expect.objectContaining({ pct: expect.any(Number), anulado: false }) }, marcas: [] });
     });
     it('vários Poderes: vale o maior, sem somar', () => {
         montar({ poderes: [poder(), poder({ id: 'p2', nome: 'Chute', empurrao: 7 })] });
