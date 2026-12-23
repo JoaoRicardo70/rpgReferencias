@@ -378,7 +378,8 @@ async function executarLote(tipo, a, estado, registrarProposta, cartoesDaConvers
         ...(deixados ? { faltaram: `${deixados} item(ns) passaram do limite de ${MAX_LOTE}: chame de novo com o resto.` } : {}),
         instrucao: `Diga que preparou ${criados} cartões (eles aparecem abaixo da sua resposta${estado.isMestre ? ', com Aplicar e "Aprovar todos"' : ''}). `
             + 'Cite em uma frase o que adaptou às mecânicas atuais. Se algum item falhou, diga qual e por quê. Nada foi gravado ainda.'
-            + (cartoes.some(c => (c.ajustes || []).some(x => /^Sem dados de dano/.test(x))) ? ' Antes de responder: os cartões com "Sem dados de dano" nos ajustes precisam de dados (dadosExtraQtd e dadosExtraFaces, até o teto do elemento) — corrija TODOS de uma vez, na mesma rodada, com a ferramenta individual (editar = id do cartão, o mesmo alvo do lote). Se a técnica não causa dano, mande tipoMecanica "suporte" no lugar.' : ''),
+            + (cartoes.some(c => (c.ajustes || []).some(x => /^Sem dados de dano/.test(x))) ? ' Antes de responder: os cartões com "Sem dados de dano" nos ajustes precisam de dados (dadosExtraQtd e dadosExtraFaces, até o teto do elemento) — corrija TODOS de uma vez, na mesma rodada, com a ferramenta individual (editar = id do cartão, o mesmo alvo do lote). Se a técnica não causa dano, mande tipoMecanica "suporte" no lugar.' : '')
+            + (cartoes.some(c => (c.ajustes || []).some(x => /passa de 100%/.test(x))) ? ' Os cartões com custo acima de 100% receberam o custo em pontos: corrija custoValor para uma PORCENTAGEM da energia (5–30% comum), na mesma rodada, com editar = id do cartão.' : ''),
     };
 }
 
@@ -410,6 +411,10 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     const semEnvio = normalizarProposta(tipo, dadosParaEditar(existente, {}).dados, opcoesNorm).objeto;
     const edicao = montarEdicao(existente, objeto, enviados, semEnvio);
     if (edicao.chaves.length === 0) return { erro: `Nada mudaria em "${existente.nome}": mande só os campos que mudam, com os valores novos.` };
+    // O custo que já está na ficha não muda numa edição que não mexe nele: o aviso do teto de 100% não vale aqui.
+    if (!edicao.chaves.includes('custoValor')) {
+        for (let i = avisos.length - 1; i >= 0; i--) if (/passa de 100%/.test(avisos[i])) avisos.splice(i, 1);
+    }
     const avisosEquilibrio = avaliarEquilibrio(tipo, edicao.final, fichaAlvo);
     const registro = await registrarProposta({
         tipo, objeto: edicao.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: 1,

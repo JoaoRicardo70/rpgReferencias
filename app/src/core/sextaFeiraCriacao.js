@@ -511,6 +511,8 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     return { objeto, avisos, valido: !!objeto.nome };
 }
 
+// Custo usado quando o mandado não faz sentido (acima de 100%: pontos em vez de porcentagem).
+export const CUSTO_PADRAO_TECNICA = 20;
 export function normalizarMagia(dados) {
     const d = dados || {};
     const avisos = [];
@@ -534,6 +536,12 @@ export function normalizarMagia(dados) {
         duracaoZona: inteiro(d.duracaoZona, 0, 0, 1000),
         equipado: false,
     };
+    // Custo é % da energia: acima de 100% quase sempre é o custo em pontos copiado da ficha (ex.: 58320 de Mana).
+    if (objeto.custoValor > 100) {
+        // Fica num custo comum (não 100%: aprovado sem ajuste, gastaria toda a energia).
+        avisos.push(`Custo ${objeto.custoValor}% passa de 100%: o custo é porcentagem da energia, não pontos. Ficou ${CUSTO_PADRAO_TECNICA}% até ser ajustado.`);
+        objeto.custoValor = CUSTO_PADRAO_TECNICA;
+    }
     // Acerta maiúsculas/acentos de um elemento conhecido; desconhecido só gera aviso.
     const conhecido = ELEMENTOS_CONHECIDOS.find(e => semAcento(e) === semAcento(objeto.elemento));
     if (conhecido) objeto.elemento = conhecido;
@@ -918,7 +926,8 @@ export const DECLARACOES_CRIACAO = [
                 tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA },
                 savingAttr: { type: 'STRING', enum: ATRIBUTOS_SAVING },
                 bonusTipo: { type: 'STRING', enum: BONUS_MAGIA }, bonusValor: { type: 'NUMBER' },
-                custoValor: { type: 'NUMBER' }, energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
+                custoValor: { type: 'NUMBER', description: 'Custo em PORCENTAGEM (%) da energia escolhida em energiaCombustao, não em pontos. Comum: 5–30% (as mais fortes até ~50%; 100% = toda a energia). Se a ficha der o custo em pontos (ex.: "58.320 de Mana"), converta para % pela força da técnica; nunca mande o número em pontos.' },
+                energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
                 dadosExtraQtd: { type: 'INTEGER', description: 'Quantidade de dados de dano. qtd × faces fica até o teto do elemento.' },
                 dadosExtraFaces: { type: 'INTEGER', description: 'Faces do dado (ex.: 10 em 5d10).' },
                 alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' },
@@ -969,7 +978,7 @@ export const DECLARACOES_CRIACAO = [
                 },
                 magias: {
                     type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} Técnicas Elementais.`,
-                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, custoValor: { type: 'NUMBER' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
+                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, custoValor: { type: 'NUMBER', description: '% da energia (5–30% comum), não pontos.' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
                 },
                 itens: {
                     type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} itens.`,
