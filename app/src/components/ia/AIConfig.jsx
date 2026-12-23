@@ -205,6 +205,9 @@ function FichaReferenciaConfig() {
     const [alvo, setAlvo] = useState('');
     const [registro, setRegistro] = useState(null);
     const [texto, setTexto] = useState('');
+    // 📂 Abas achadas no PDF do Docs aberto (core/pdfAbas.js): marcadas sozinhas ao guardar.
+    // Valem só para o texto exatamente como veio do arquivo (colou outra coisa por cima: não valem mais).
+    const [abasDoArquivo, setAbasDoArquivo] = useState({ texto: '', abas: [] });
     const [status, setStatus] = useState('');
     const [ocupado, setOcupado] = useState(false);
     const nome = alvo || meuNome || '';
@@ -303,10 +306,16 @@ function FichaReferenciaConfig() {
         const dono = nomeAtualRef.current;
         try {
             const ehPdf = arquivo.type === 'application/pdf' || arquivo.name.toLowerCase().endsWith('.pdf');
-            const lido = ehPdf && typeof ctx.extrairTextoPDF === 'function' ? await ctx.extrairTextoPDF(arquivo) : await arquivo.text();
+            let lido = '';
+            let abas = [];
+            if (ehPdf && typeof ctx.lerPdfComAbas === 'function') ({ texto: lido, abas } = await ctx.lerPdfComAbas(arquivo));
+            else lido = ehPdf && typeof ctx.extrairTextoPDF === 'function' ? await ctx.extrairTextoPDF(arquivo) : await arquivo.text();
             if (nomeAtualRef.current !== dono) return;
             setTexto(lido || '');
-            setStatus(lido ? `📎 ${arquivo.name} carregado: confira e clique em Guardar.` : 'O arquivo não tem texto.');
+            setAbasDoArquivo({ texto: lido || '', abas: abas || [] });
+            setStatus(lido
+                ? `📎 ${arquivo.name} carregado${abas && abas.length ? ` · 📂 ${abas.length} abas do Docs reconhecidas (${abas.slice(0, 4).join(', ')}${abas.length > 4 ? '…' : ''})` : ''}: confira e clique em Guardar.`
+                : 'O arquivo não tem texto.');
         } catch (e) {
             if (nomeAtualRef.current === dono) setStatus('❌ Não consegui ler esse arquivo (use .txt, .md ou .pdf).');
         }
@@ -314,17 +323,24 @@ function FichaReferenciaConfig() {
     const guardar = useCallback(async () => {
         if (!ctx || !texto.trim()) return;
         setOcupado(true);
-        const r = await ctx.guardarReferencia(nome, texto);
+        const abasValidas = abasDoArquivo.texto === texto ? abasDoArquivo.abas : [];
+        // Abas do arquivo substituem as marcadas: um clique de aba ainda pendente não pode sobrescrever depois.
+        if (abasValidas.length) {
+            if (timerAbasRef.current) { clearTimeout(timerAbasRef.current); timerAbasRef.current = null; }
+            pendenteAbasRef.current = null;
+        }
+        const r = await ctx.guardarReferencia(nome, texto, { abas: abasValidas });
         setOcupado(false);
         if (nomeAtualRef.current !== nome) return;
         if (!r || !r.ok) { setStatus(`❌ ${(r && r.erro) || 'Não consegui guardar.'}`); return; }
         setStatus(r.cortado
             ? `⚠️ Guardada, mas cortada: a ficha tem ${Number(r.tamanhoOriginal || 0).toLocaleString('pt-BR')} caracteres e o limite é ${MAX_FICHA_REFERENCIA.toLocaleString('pt-BR')}. Divida em duas partes ou tire o que não for de jogo.`
-            : '✅ Ficha de referência guardada.');
+            : `✅ Ficha de referência guardada.${r.abasMarcadas ? ` 📂 ${r.abasMarcadas} abas marcadas sozinhas (dá para ajustar em "Ver as seções").` : ''}${r.abasFalharam ? ' ⚠️ Não consegui marcar as abas: marque em "Ver as seções".' : ''}`);
         setTexto('');
+        setAbasDoArquivo({ texto: '', abas: [] });
         const novo = await ctx.carregarReferencia(nome);
         if (nomeAtualRef.current === nome) setRegistro(novo);
-    }, [ctx, nome, texto]);
+    }, [ctx, nome, texto, abasDoArquivo]);
     const remover = useCallback(async () => {
         if (!ctx || !(await ctx.dialogos.confirmar({ titulo: '🗑️ Apagar ficha de referência', mensagem: `Apagar a ficha de referência de ${nome}? A Sexta-Feira deixa de consultá-la.`, textoConfirmar: 'Apagar', perigo: true }))) return;
         // Um clique de aba pendente não pode recriar a ficha apagada (só com as abas).
@@ -350,7 +366,7 @@ function FichaReferenciaConfig() {
             {isMestre && opcoes.length > 1 && (
                 <label className="sexta-config-campo">
                     <span>Personagem</span>
-                    <select value={nome} disabled={ocupado} onChange={e => { setAlvo(e.target.value); setStatus(''); setTexto(''); }}>
+                    <select value={nome} disabled={ocupado} onChange={e => { setAlvo(e.target.value); setStatus(''); setTexto(''); setAbasDoArquivo({ texto: '', abas: [] }); }}>
                         {opcoes.map(n => <option key={n} value={n}>{n}</option>)}
                     </select>
                 </label>

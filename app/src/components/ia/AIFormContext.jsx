@@ -39,6 +39,7 @@ import {
     enviarPendente, lerFichaReferencia, guardarFichaReferencia, apagarFichaReferencia, marcarAbasFichaReferencia,
 } from '../../services/sextaFeiraDados';
 import { prepararFichaReferencia, normalizarAbas, VALIDADE_CACHE_REFERENCIA_MS } from '../../core/fichaReferencia';
+import { organizarPaginasPdf } from '../../core/pdfAbas';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
@@ -319,7 +320,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
             return registro;
         } catch (e) { return null; }
     }, [mesaId, podeMexerNaReferencia, chaveCacheReferencia]);
-    const guardarReferencia = useCallback(async (nome, textoBruto) => {
+    const guardarReferencia = useCallback(async (nome, textoBruto, opcoes = {}) => {
         if (!podeMexerNaReferencia(nome)) return { ok: false, erro: 'Você só pode guardar a ficha do seu personagem.' };
         const { texto, cortado, tamanhoOriginal } = prepararFichaReferencia(textoBruto);
         if (!texto) return { ok: false, erro: 'O texto está vazio.' };
@@ -335,7 +336,20 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 const abas = anterior.registro.abas;
                 cacheReferenciaRef.current.set(chave, { registro: { texto, autor: meuNome, em: Date.now(), ...(abas ? { abas } : {}) }, em: Date.now() });
             } else cacheReferenciaRef.current.delete(chave);
-            return { ok: true, cortado, tamanho: texto.length, tamanhoOriginal };
+            // 📂 Abas achadas no PDF do Docs (core/pdfAbas.js): marcadas sozinhas, no lugar das marcadas antes.
+            const abasDoArquivo = normalizarAbas(opcoes && opcoes.abas);
+            let abasMarcadas = 0;
+            let abasFalharam = false;
+            if (abasDoArquivo.length) {
+                try {
+                    await marcarAbasFichaReferencia(mesaId, nome, abasDoArquivo);
+                    subirVersaoReferencia(chave);
+                    const atual = cacheReferenciaRef.current.get(chave);
+                    if (atual && atual.registro) cacheReferenciaRef.current.set(chave, { registro: { ...atual.registro, abas: abasDoArquivo }, em: atual.em });
+                    abasMarcadas = abasDoArquivo.length;
+                } catch (e) { abasFalharam = true; /* a ficha foi guardada; as abas dá para marcar à mão */ }
+            }
+            return { ok: true, cortado, tamanho: texto.length, tamanhoOriginal, abasMarcadas, abasFalharam };
         } catch (e) {
             return { ok: false, erro: 'Não consegui guardar (sem conexão ou sem permissão).' };
         }
@@ -721,35 +735,45 @@ export function AIFormProvider({ children, local = 'aba' }) {
 
     useEffect(() => { if (subAba === 'chat' && chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; }, [historico, subAba, respostaParcial, propostasParciais, carregando]);
 
-    const extrairTextoPDF = useCallback(async (file) => {
+    // O texto de cada página do PDF, separado (o 📂 das abas do Docs precisa saber onde cada página começa).
+    const extrairPaginasPDF = useCallback(async (file) => {
         const arrayBuffer = await file.arrayBuffer();
         const pdfjsLib = await carregarPdfjs();
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let textoCompleto = '';
+        const paginas = [];
         for (let i = 1; i <= pdf.numPages; i++) {
             const page = await pdf.getPage(i);
             const content = await page.getTextContent();
             // Mantém as quebras de linha do PDF (hasEOL): os títulos das seções continuam em linhas próprias (📑 seletor de blocos).
             const pagina = content.items.map(item => `${item.str}${item.hasEOL ? '\n' : ' '}`).join('');
-            textoCompleto += pagina.replace(/[ \t]+\n/g, '\n').replace(/[ \t\n]+$/, '') + '\n';
+            paginas.push(pagina.replace(/[ \t]+\n/g, '\n').replace(/[ \t\n]+$/, ''));
         }
-        return textoCompleto;
+        return paginas;
     }, []);
+    const extrairTextoPDF = useCallback(async (file) => (await extrairPaginasPDF(file)).map(p => `${p}\n`).join(''), [extrairPaginasPDF]);
+    // PDF do Google Docs com "Todas as abas" (core/pdfAbas.js): sem o nome repetido no topo das páginas, e as abas achadas.
+    // Sem abas achadas (um PDF comum), o texto continua exatamente como antes.
+    const lerPdfComAbas = useCallback(async (file) => {
+        const paginas = await extrairPaginasPDF(file);
+        const organizado = organizarPaginasPdf(paginas);
+        return organizado.abas.length ? organizado : { texto: paginas.map(p => `${p}\n`).join(''), abas: [] };
+    }, [extrairPaginasPDF]);
 
     const handleArquivoSelecionado = useCallback(async (e) => {
         const file = e.target.files[0];
         if (!file) return;
         try {
             let texto = '';
-            if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) texto = await extrairTextoPDF(file);
+            let abas = [];
+            if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) ({ texto, abas } = await lerPdfComAbas(file));
             else if (file.type === 'text/plain' || file.name.endsWith('.txt') || file.name.endsWith('.md')) texto = await file.text();
             else { dialogos.avisar('Formato não suportado. Use PDF, TXT ou MD.', 'erro'); return; }
             
-            setAnexoCompleto({ nome: file.name, texto });
+            setAnexoCompleto({ nome: file.name, texto, ...(abas.length ? { abas } : {}) });
             setArquivoTexto(cortarAnexo(texto)); setNomeArquivo(file.name);
         } catch (err) { dialogos.avisar('Erro ao ler o arquivo.', 'erro'); } 
         finally { e.target.value = ''; }
-    }, [extrairTextoPDF, dialogos]);
+    }, [lerPdfComAbas, dialogos]);
 
     // 📑 Só as partes marcadas do anexo vão para a Sexta-Feira (ainda cortadas em MAX_CHARS_ANEXO).
     const escolherPartesDoAnexo = useCallback((textoEscolhido, escolha) => {
@@ -1558,7 +1582,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
@@ -1576,7 +1600,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,

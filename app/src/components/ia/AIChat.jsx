@@ -117,7 +117,7 @@ const MONTAGEM_MS = 1400;
 const semAnimacao = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // 📄 Guardar o anexo inteiro (antes do corte de 15 mil) como a ficha de referência de quem fala (core/fichaReferencia.js).
-function BotaoGuardarReferencia({ texto, nome, guardar, dialogos }) {
+function BotaoGuardarReferencia({ texto, abas, nome, guardar, dialogos }) {
     const [estado, setEstado] = useState('');
     const clicar = useCallback(async () => {
         if (dialogos && !(await dialogos.confirmar({
@@ -126,9 +126,10 @@ function BotaoGuardarReferencia({ texto, nome, guardar, dialogos }) {
             textoConfirmar: 'Guardar',
         }))) return;
         setEstado('…');
-        const r = await guardar(nome, texto);
-        setEstado(r && r.ok ? (r.cortado ? '✅ Guardada (cortada no limite)' : '✅ Guardada') : `❌ ${(r && r.erro) || 'Falhou'}`);
-    }, [texto, nome, guardar, dialogos]);
+        const r = await guardar(nome, texto, { abas });
+        const comAbas = r && r.abasMarcadas ? ` · 📂 ${r.abasMarcadas} abas` : (r && r.abasFalharam ? ' · ⚠️ abas não marcadas' : '');
+        setEstado(r && r.ok ? `${r.cortado ? '✅ Guardada (cortada no limite)' : '✅ Guardada'}${comAbas}` : `❌ ${(r && r.erro) || 'Falhou'}`);
+    }, [texto, abas, nome, guardar, dialogos]);
     return (
         <button type="button" className="sexta-anexo-referencia" onClick={clicar} disabled={estado === '…'} title="Guardar este arquivo como a ficha de referência do seu personagem">
             {estado || '📄 Guardar como ficha'}
@@ -679,7 +680,7 @@ export function AIChat() {
                     {nomeArquivo && (
                         <div className="sexta-anexo">
                             <span>📄 {nomeArquivo}{anexoInteiro && anexoInteiro.escolha ? ` · ✂️ ${anexoInteiro.escolha.escolhidos} de ${anexoInteiro.escolha.total} seções` : ''}{anexoInteiro && arquivoTexto.length > MAX_CHARS_ANEXO ? ' · ainda cortado no limite' : ''}</span>
-                            {anexoInteiro && typeof guardarReferencia === 'function' && <BotaoGuardarReferencia key={`${anexoInteiro.nome}:${anexoInteiro.texto.length}`} texto={anexoInteiro.texto} nome={meuNome} guardar={guardarReferencia} dialogos={ctx.dialogos} />}
+                            {anexoInteiro && typeof guardarReferencia === 'function' && <BotaoGuardarReferencia key={`${anexoInteiro.nome}:${anexoInteiro.texto.length}`} texto={anexoInteiro.texto} abas={anexoInteiro.abas} nome={meuNome} guardar={guardarReferencia} dialogos={ctx.dialogos} />}
                             <button onClick={() => { setArquivoTexto(''); setNomeArquivo(''); }} className="sexta-anexo-remover" title="Remover arquivo" aria-label="Remover arquivo">✕</button>
                         </div>
                     )}

@@ -73,21 +73,22 @@ export function normalizarAbas(lista) {
 // Uma linha com o nome exato de uma aba marcada vira título ("# Poder: Fenix"), mesmo sem cara de título no texto
 // (no Docs o nome da aba fica na barra lateral; no texto exportado ele pode vir como uma linha comum ou "# Nome").
 // Uma linha só por aba: o nome pode se repetir lá dentro ("Elementos:" dentro de "Poder: Fenix"). Vale a primeira
-// linha só com o nome (sem ":"); sem nenhuma assim, a primeira com ":".
+// "# Nome"; sem ela, a primeira linha só com o nome (sem ":"); sem nenhuma assim, a primeira com ":".
 function textoComAbas(texto, abas) {
     const chaves = new Set(normalizarAbas(abas).map(chaveAba));
     const bruto = String(texto || '');
     if (!chaves.size) return bruto;
     const linhas = bruto.split('\n');
-    const escolhida = new Map(); // chave → { indice, comDoisPontos }
+    // Preferência: "# Nome" (o leitor do PDF do Docs marca assim o começo exato da aba) > "Nome" > "Nome:".
+    const escolhida = new Map(); // chave → { indice, peso }
     linhas.forEach((linha, i) => {
         const limpa = linha.trim();
         if (!limpa) return;
-        const comDoisPontos = /:\s*[*_=\-~]*$/.test(limpa);
         const chave = chaveAba(limpa);
         if (!chaves.has(chave)) return;
+        const peso = /^#{1,6}\s/.test(limpa) ? 0 : (/:\s*[*_=\-~]*$/.test(limpa) ? 2 : 1);
         const atual = escolhida.get(chave);
-        if (!atual || (atual.comDoisPontos && !comDoisPontos)) escolhida.set(chave, { indice: i, comDoisPontos });
+        if (!atual || peso < atual.peso) escolhida.set(chave, { indice: i, peso });
     });
     // Linha curta (o título inteiro): vira o título da aba. Linha longa (um parágrafo): ganha um título de aba em cima e
     // continua inteira embaixo (nada do texto se perde).
@@ -103,9 +104,21 @@ function textoComAbas(texto, abas) {
 function blocosComAbas(texto, abas) {
     const blocos = separarBlocos(textoComAbas(texto, abas), { semLimite: true });
     // O título sai da linha sem a marca (com a marca, um nome longo seria cortado um caractere antes do da lista).
-    return blocos.map(b => (b.titulo.includes(MARCA_ABA)
+    const marcados = blocos.map(b => (b.titulo.includes(MARCA_ABA)
         ? { ...b, aba: true, titulo: tituloDaLinha(primeiraLinha(b).replace(MARCA_ABA_RE, '')) }
         : b));
+    // Aba que é só o nome, seguida do mesmo nome como título do texto (título da aba + título da página): uma seção só.
+    const saida = [];
+    marcados.forEach((b) => {
+        const anterior = saida[saida.length - 1];
+        if (anterior && anterior.aba && !b.aba && !anterior.texto.trim().includes('\n') && chaveAba(b.titulo) === chaveAba(anterior.titulo)) {
+            const texto = `${anterior.texto}\n\n${b.texto}`;
+            saida[saida.length - 1] = { ...anterior, texto, tamanho: texto.length };
+            return;
+        }
+        saida.push(b);
+    });
+    return saida;
 }
 // Quais abas marcadas aparecem como linha no texto (as outras foram digitadas errado ou não existem mais).
 export function abasEncontradas(texto, abas) {

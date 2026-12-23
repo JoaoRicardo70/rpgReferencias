@@ -34,7 +34,7 @@ describe('FichaReferenciaConfig', () => {
         ctx.carregarReferencia.mockResolvedValue(registro);
         fireEvent.change(campo(), { target: { value: registro.texto } });
         await act(async () => { fireEvent.click(screen.getByText('💾 Guardar')); });
-        expect(ctx.guardarReferencia).toHaveBeenCalledWith('Mestre', registro.texto);
+        expect(ctx.guardarReferencia).toHaveBeenCalledWith('Mestre', registro.texto, { abas: [] });
         expect(screen.getByText(/✅ Guardada:.*3 seções/)).toBeTruthy();
         expect([...document.querySelectorAll('.sexta-referencia-secoes .sexta-referencia-secao-titulo')].map(l => l.textContent)).toEqual(['Fogo', 'Água', 'Terra']);
         expect(campo().value).toBe('');
@@ -65,7 +65,7 @@ describe('FichaReferenciaConfig', () => {
         expect(ctx.carregarReferencia).toHaveBeenLastCalledWith('Bruno');
         fireEvent.change(campo(), { target: { value: 'z' } });
         await act(async () => { fireEvent.click(screen.getByText('💾 Guardar')); });
-        expect(ctx.guardarReferencia).toHaveBeenCalledWith('Bruno', 'z');
+        expect(ctx.guardarReferencia).toHaveBeenCalledWith('Bruno', 'z', { abas: [] });
     });
     it('jogador também acessa a própria ficha de referência em Config', async () => {
         ctx.isMestre = false;
