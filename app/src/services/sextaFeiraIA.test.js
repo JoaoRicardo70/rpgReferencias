@@ -39,7 +39,7 @@ describe('chamarGemini', () => {
     });
     it.each([
         [429, {}, /cota gratuita/],
-        [400, { error: { message: 'API key not valid' } }, /chave do Gemini cadastrada pelo Mestre é inválida/],
+        [400, { error: { message: 'API key not valid' } }, /chave do Gemini em uso é inválida/],
         [400, { error: { message: 'bad' } }, /recusou o pedido/],
         [403, {}, /sem permissão/],
         [404, {}, /não existe mais/],

@@ -101,6 +101,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
     const mesaId = useStore(s => s.mesaId);
     const isMestre = useStore(s => s.isMestre);
     const sextaFeiraConfig = useStore(s => s.sextaFeiraConfig);
+    // A config da MESA (a chave do Mestre), para a tela de configuração; `sextaFeiraConfig` é a que vale para mim.
+    const sextaFeiraConfigMesa = useStore(s => s.sextaFeiraConfigMesa);
     const registrosCompartilhados = useStore(s => s.registrosCompartilhados);
     const sextaFeiraMemoria = useStore(s => s.sextaFeiraMemoria);
     const sextaFeiraPendentes = useStore(s => s.sextaFeiraPendentes);
@@ -1212,7 +1214,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     const avisarSemChave = useCallback(() => {
         setHistorico(prev => [...prev, { role: 'erro', texto: isMestre
             ? 'A Sexta-Feira ainda não tem uma chave do Gemini. Abra ⚙️ Config nesta aba e cadastre a chave.'
-            : 'A Sexta-Feira ainda não foi configurada pelo Mestre desta mesa.' }]);
+            : 'A Sexta-Feira está sem chave para você. Abra ⚙️ Config nesta aba e ponha a sua chave grátis em 🔑 Sua chave (ou peça ao Mestre para emprestar a da mesa).' }]);
     }, [isMestre]);
 
     // Envia o que está digitado (com anexo), ou `textoDireto` (atalhos, 🎤) sem mexer no campo.
@@ -1591,7 +1593,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // 🔔 O aviso "o Mestre aprovou/recusou seu pedido" vive em components/combate/EfeitosDeFundo.jsx (aparece em qualquer aba).
 
     // ⚙️ Config da Sexta-Feira na mesa (só Mestre/Co-Mestre): components/ia/useConfigSextaFeira.js. Lida por hooks/useSextaFeiraMesa.js.
-    const { salvarConfigSextaFeira, salvarVozAzureSexta } = useConfigSextaFeira({ isMestre, mesaId });
+    const { salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta } = useConfigSextaFeira({ isMestre, mesaId });
 
     const handleKeyDown = useCallback((e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensagem(); } }, [enviarMensagem]);
 
@@ -1617,7 +1619,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas, definirRaciocinio,
         fileInputRef, handleArquivoSelecionado, limparChat,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
-        sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
+        sextaFeiraConfig, sextaFeiraConfigMesa, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
@@ -1635,7 +1637,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         arquivoTexto, nomeArquivo, verTela, podeVerTela, handleArquivoSelecionado, limparChat,
         anexoCompleto, escolherPartesDoAnexo, progressoSexta, aprovarTodasPropostas, definirRaciocinio,
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
-        sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
+        sextaFeiraConfig, sextaFeiraConfigMesa, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,

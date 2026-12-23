@@ -109,7 +109,7 @@ describe('chamarGemini - streaming', () => {
         expect(resp._leitor.cancel).toHaveBeenCalledTimes(1);
     });
     it.each([
-        [400, 'API key not valid', /chave do Gemini cadastrada pelo Mestre é inválida/],
+        [400, 'API key not valid', /chave do Gemini em uso é inválida/],
         [500, 'x', /instável/],
         [404, 'x', /não existe mais/],
     ])('error no stream com code %i e traduzido', async (code, message, re) => {

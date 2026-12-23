@@ -287,7 +287,7 @@ export function PoderesImportadorIA() {
                             <LerDeImagemIA montarPrompt={() => montarPromptImportacao(TEXTO_DAS_IMAGENS, abaAtual, fichaImportacao)} onResposta={(texto) => { setJsonResposta(texto); const ok = lerResposta(texto); if (!ok) { setOrigem('manual'); setFase(2); } return ok; }} />
                             <details className="importador-ia-manual" open={!configurada || undefined}>
                                 <summary>Modo manual (avançado)</summary>
-                                <div className="importador-ia-dica">Sem usar a chave da mesa: copie a instrução, leve a uma IA de sua escolha e cole aqui o JSON que ela devolver.</div>
+                                <div className="importador-ia-dica">Sem usar chave: copie a instrução, leve a uma IA de sua escolha e cole aqui o JSON que ela devolver.</div>
                                 <button type="button" onClick={gerarPrompt} style={{ width: '100%', marginTop: '10px', padding: '8px' }}>1. Copiar Feitiço de Extração (Prompt)</button>
                             </details>
                         </>

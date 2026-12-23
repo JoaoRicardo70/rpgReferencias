@@ -72,7 +72,7 @@ export default function ImportarHabilidades({ poder, existentes, onGravar, onFec
                         <button type="button" className="btn-neon" onClick={onFechar}>Fechar</button>
                     </div>
                     <details className="hab-importar-manual">
-                        <summary>Modo manual (sem a chave da mesa)</summary>
+                        <summary>Modo manual (sem usar chave)</summary>
                         <button type="button" className="btn-neon" onClick={copiarPrompt}>1. Copiar instrução</button>
                         <textarea className="input-neon hab-form-largo" aria-label="Resposta da IA" placeholder="2. Cole aqui o JSON que a IA devolver" value={resposta} onChange={e => setResposta(e.target.value)} />
                         <button type="button" className="btn-neon" disabled={!resposta.trim() || lendo} onClick={() => mostrar(resposta)}>3. Ver prévia</button>

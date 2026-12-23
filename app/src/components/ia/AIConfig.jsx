@@ -4,6 +4,7 @@ import { useAIForm } from './AIFormContext';
 import { MODELO_GEMINI_PADRAO } from '../../core/sextaFeira';
 import { falar, testarVozAzure } from '../../services/falaSexta';
 import { normalizarRegiaoAzure } from '../../core/vozAzure';
+import { gravarConfigPessoal, descreverOrigem, mesaEmpresta, donoDaChave } from '../../core/chavesSexta';
 import { lerConfig } from '../../core/configuracoes';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import { FALLBACK } from './fallbackIA';
@@ -13,7 +14,8 @@ import { indiceDaReferencia, resumoDaReferencia, normalizarAbas, chaveAba, abasE
 
 export function AIConfig() {
     const ctx = useAIForm();
-    const configAtual = ctx?.sextaFeiraConfig;
+    // A chave da MESA (do Mestre). A chave própria de cada um fica em ChavePessoalConfig.
+    const configAtual = ctx?.sextaFeiraConfigMesa;
     const [chave, setChave] = useState(configAtual?.chaveGemini || '');
     const [modelo, setModelo] = useState(configAtual?.modelo || MODELO_GEMINI_PADRAO);
     const [mostrarChave, setMostrarChave] = useState(false);
@@ -27,14 +29,14 @@ export function AIConfig() {
     }, [configAtual?.chaveGemini, configAtual?.modelo]);
 
     if (!ctx) return FALLBACK;
-    // Jogador: só a ficha de referência do próprio personagem (a configuração da IA é do Mestre).
-    if (!ctx.isMestre) return <div className="def-box sexta-config"><p className="sexta-config-texto">Somente o Mestre configura a Sexta-Feira.</p><FichaReferenciaConfig /><MecanicasPedidasConfig /></div>;
+    // Jogador: a própria chave, a ficha de referência e os pedidos (a chave da mesa é do Mestre).
+    if (!ctx.isMestre) return <div className="def-box sexta-config"><ChavePessoalConfig /><FichaReferenciaConfig /><MecanicasPedidasConfig /></div>;
 
     const salvar = async (novaChave) => {
         setStatus('Salvando...');
         try {
             await ctx.salvarConfigSextaFeira({ chaveGemini: novaChave, modelo });
-            setStatus(novaChave.trim() ? '✅ Configuração salva. A Sexta-Feira já está disponível para a mesa.' : '🗑️ Chave removida. A Sexta-Feira ficou offline.');
+            setStatus(novaChave.trim() ? '✅ Configuração salva. Você usa esta chave; os jogadores, só se você emprestar.' : '🗑️ Chave removida. Quem não tem a própria chave fica sem a Sexta-Feira.');
         } catch (e) {
             const negado = String(e?.code || e?.message || '').toLowerCase().includes('permission');
             setStatus(negado
@@ -70,7 +72,7 @@ export function AIConfig() {
             <ol className="sexta-config-passos">
                 <li>Com uma <strong>conta Google pessoal (@gmail.com)</strong>, acesse <strong>aistudio.google.com</strong> e clique em <strong>Get API key</strong> → <strong>Create API key</strong>. Contas de empresa/escola costumam bloquear chaves.</li>
                 <li>No AI Studio, confira se a chave está no plano <strong>Free (gratuito)</strong>, sem faturamento vinculado.</li>
-                <li>Cole a chave abaixo, clique em <strong>Testar chave</strong>, escolha o modelo e salve. Todos da mesa passam a usar a Sexta-Feira.</li>
+                <li>Cole a chave abaixo, clique em <strong>Testar chave</strong>, escolha o modelo e salve. Esta é a chave da <strong>mesa</strong>: você sempre usa; os jogadores só se você emprestar (abaixo). Cada um pode pôr a própria em <strong>🔑 Sua chave</strong>.</li>
             </ol>
             <label className="sexta-config-campo">
                 <span>Chave do Gemini</span>
@@ -94,15 +96,170 @@ export function AIConfig() {
             <div className="sexta-config-linha">
                 <button type="button" className="btn-neon btn-green" onClick={() => salvar(chave)} disabled={!chave.trim()}>💾 Salvar</button>
                 {configAtual?.chaveGemini && (
-                    <button type="button" className="btn-neon btn-red" onClick={async () => { if (await ctx.dialogos.confirmar({ titulo: '🗑️ Remover chave', mensagem: 'Remover a chave? A Sexta-Feira ficará offline para toda a mesa.', textoConfirmar: 'Remover', perigo: true })) { setChave(''); salvar(''); } }}>🗑️ Remover chave</button>
+                    <button type="button" className="btn-neon btn-red" onClick={async () => { if (await ctx.dialogos.confirmar({ titulo: '🗑️ Remover chave', mensagem: 'Remover a chave da mesa? Quem não tem a própria chave fica sem a Sexta-Feira.', textoConfirmar: 'Remover', perigo: true })) { setChave(''); salvar(''); } }}>🗑️ Remover chave</button>
                 )}
             </div>
             {status && <p className="sexta-config-status">{status}</p>}
+            <EmprestimoChaveConfig />
             <VozAzureConfig />
+            <ChavePessoalConfig />
             <FichaReferenciaConfig />
             <MecanicasPedidasConfig />
             <MemoriaMesaConfig />
-            <p className="sexta-config-aviso">⚠️ Qualquer pessoa desta mesa consegue ler a chave (o navegador dela precisa usá-la). Use uma chave só para isto. Se desconfiar de abuso, apague a chave no AI Studio, crie outra e salve aqui: vale para a mesa toda na hora.</p>
+            <p className="sexta-config-aviso">⚠️ A chave da mesa fica guardada na mesa: mesmo sem empréstimo, quem souber mexer no banco consegue lê-la. Use uma chave só para isto. Se desconfiar de abuso, apague a chave no AI Studio, crie outra e salve aqui.</p>
+        </div>
+    );
+}
+
+// 🔑 Chave PRÓPRIA (core/chavesSexta.js): Gemini e voz de quem está jogando, guardadas só neste navegador.
+// Vem antes da chave da mesa; assim cada um gasta a própria cota.
+function ChavePessoalConfig() {
+    const ctx = useAIForm();
+    const dono = useStore(s => donoDaChave(s.userLogado, s.meuNome));
+    const pessoal = useStore(s => s.sextaFeiraConfigPessoal);
+    const vale = useStore(s => s.sextaFeiraConfig);
+    const mesa = useStore(s => s.sextaFeiraConfigMesa);
+    const souMestre = useStore(s => s.souMestreReal);
+    const setPessoal = useStore(s => s.setSextaFeiraConfigPessoal);
+    const [chave, setChave] = useState(pessoal?.chaveGemini || '');
+    const [modelo, setModelo] = useState(pessoal?.modelo || MODELO_GEMINI_PADRAO);
+    const [chaveAzure, setChaveAzure] = useState(pessoal?.chaveAzure || '');
+    const [regiao, setRegiao] = useState(pessoal?.regiaoAzure || '');
+    const [mostrar, setMostrar] = useState(false);
+    const [modelos, setModelos] = useState([]);
+    const [status, setStatus] = useState('');
+    const [testando, setTestando] = useState('');
+
+    // Trocou de conta (ou a chave mudou em outra aba): os campos mostram a chave guardada, não o que estava digitado.
+    useEffect(() => {
+        setChave(pessoal?.chaveGemini || '');
+        setModelo(pessoal?.modelo || MODELO_GEMINI_PADRAO);
+        setChaveAzure(pessoal?.chaveAzure || '');
+        setRegiao(pessoal?.regiaoAzure || '');
+    }, [dono, pessoal?.chaveGemini, pessoal?.modelo, pessoal?.chaveAzure, pessoal?.regiaoAzure]);
+
+    const regiaoNormal = normalizarRegiaoAzure(regiao);
+    const azureIncompleto = !!chaveAzure.trim() && !regiaoNormal;
+
+    const testarChave = useCallback(async () => {
+        setTestando('gemini');
+        setStatus('Testando a chave...');
+        try {
+            const lista = await listarModelosGemini({ chave: chave.trim() });
+            setModelos(lista);
+            setStatus(lista.length ? `✅ Chave válida. ${lista.length} modelo(s): escolha um e salve.` : '⚠️ A chave respondeu, mas não listou nenhum modelo de texto.');
+        } catch (e) {
+            setModelos([]);
+            setStatus(`❌ ${e?.message || 'Não foi possível testar a chave.'}`);
+        } finally {
+            setTestando('');
+        }
+    }, [chave]);
+
+    const testarVoz = useCallback(async () => {
+        setTestando('voz');
+        setStatus('Testando a voz...');
+        try {
+            const r = await testarVozAzure({ chave: chaveAzure, regiao, voz: lerConfig().vozAzureNome });
+            setStatus(r.ok ? '✅ Funcionou! Se ouviu a voz, é só salvar.' : `❌ ${r.erro}`);
+        } finally {
+            setTestando('');
+        }
+    }, [chaveAzure, regiao]);
+
+    const guardar = useCallback((config, aviso) => {
+        if (!dono) { setStatus('❌ Entre com seu nick antes de guardar a chave.'); return; }
+        const r = gravarConfigPessoal(dono, config);
+        if (r && r.erro) { setStatus('❌ O navegador não deixou mexer na chave guardada (modo privado?).'); return; }
+        setPessoal(r);
+        setStatus(aviso);
+    }, [dono, setPessoal]);
+
+    const salvar = () => {
+        if (azureIncompleto) { setStatus('❌ Confira a região da voz (ex.: brazilsouth).'); return; }
+        guardar({ chaveGemini: chave, modelo, chaveAzure, regiaoAzure: regiaoNormal || '' }, '✅ Sua chave foi guardada neste navegador.');
+    };
+    const remover = async () => {
+        const ok = await ctx?.dialogos?.confirmar?.({ titulo: '🗑️ Remover sua chave', mensagem: 'Tirar a sua chave (Gemini e voz) deste navegador?', textoConfirmar: 'Remover', perigo: true });
+        if (!ok) return;
+        guardar({}, '🗑️ Sua chave saiu deste navegador.');
+    };
+
+    const semMesa = !souMestre && !mesaEmpresta(mesa);
+    return (
+        <div className="sexta-chave-pessoal">
+            <h3 className="sexta-config-titulo">🔑 Sua chave</h3>
+            <p className="sexta-config-texto">
+                Ponha a sua chave <strong>gratuita</strong> do Gemini (e, se quiser, a da voz) para a Sexta-Feira gastar a <strong>sua</strong> cota.
+                Ela fica só <strong>neste navegador</strong>, na sua conta (vale para todos os seus personagens): ninguém da mesa consegue ler. Em outro aparelho, cole de novo.
+            </p>
+            <p className="sexta-config-status">
+                Agora: Gemini — {descreverOrigem(vale?.origemGemini)} · Voz — {descreverOrigem(vale?.origemAzure)}
+                {semMesa && !vale?.chaveGemini ? ' (o Mestre não está emprestando a chave da mesa)' : ''}
+            </p>
+            <details className="sexta-chave-ajuda">
+                <summary>Como pegar as chaves grátis</summary>
+                <ol className="sexta-config-passos">
+                    <li><strong>Gemini:</strong> com uma conta Google pessoal, abra <strong>aistudio.google.com</strong> → <strong>Get API key</strong> → <strong>Create API key</strong>. Confira se está no plano <strong>Free</strong> (sem faturamento).</li>
+                    <li><strong>Voz (opcional):</strong> em <strong>portal.azure.com</strong>, crie <strong>Serviços de Fala</strong> no preço <strong>Free F0</strong> e copie a <strong>Chave 1</strong> e a <strong>Região</strong>.</li>
+                </ol>
+            </details>
+            <label className="sexta-config-campo">
+                <span>Sua chave do Gemini</span>
+                <div className="sexta-config-linha">
+                    <input className="input-neon" type={mostrar ? 'text' : 'password'} aria-label="Sua chave do Gemini" value={chave} onChange={e => setChave(e.target.value)} placeholder="AIza..." autoComplete="off" spellCheck={false} />
+                    <button type="button" className="btn-neon sexta-config-btn-icone" onClick={() => setMostrar(v => !v)} title={mostrar ? 'Esconder minhas chaves' : 'Mostrar minhas chaves'}>{mostrar ? '🙈' : '👁️'}</button>
+                    <button type="button" className="btn-neon btn-blue sexta-config-btn-icone" onClick={testarChave} disabled={!chave.trim() || !!testando}>{testando === 'gemini' ? '...' : '🔍 Testar minha chave'}</button>
+                </div>
+            </label>
+            <label className="sexta-config-campo">
+                <span>Modelo</span>
+                {modelos.length > 0 ? (
+                    <select className="input-neon" aria-label="Seu modelo" value={modelo} onChange={e => setModelo(e.target.value)}>
+                        {!modelos.some(m => m.id === modelo) && <option value={modelo}>{modelo} (atual)</option>}
+                        {modelos.map(m => <option key={m.id} value={m.id}>{m.nome} — {m.id}</option>)}
+                    </select>
+                ) : (
+                    <input className="input-neon" type="text" aria-label="Seu modelo" value={modelo} onChange={e => setModelo(e.target.value)} placeholder={MODELO_GEMINI_PADRAO} spellCheck={false} />
+                )}
+            </label>
+            <label className="sexta-config-campo">
+                <span>Sua chave da voz (Azure, opcional)</span>
+                <div className="sexta-config-linha">
+                    <input className="input-neon" type={mostrar ? 'text' : 'password'} aria-label="Sua chave do Azure" value={chaveAzure} onChange={e => setChaveAzure(e.target.value)} placeholder="Chave 1 do recurso de Fala" autoComplete="off" spellCheck={false} />
+                    <input className="input-neon sexta-chave-regiao" type="text" aria-label="Sua região do Azure" value={regiao} onChange={e => setRegiao(e.target.value)} placeholder="região (ex.: brazilsouth)" spellCheck={false} />
+                    <button type="button" className="btn-neon btn-blue sexta-config-btn-icone" onClick={testarVoz} disabled={!chaveAzure.trim() || !regiaoNormal || !!testando}>{testando === 'voz' ? '...' : '🔊 Testar minha voz'}</button>
+                </div>
+            </label>
+            <div className="sexta-config-linha">
+                <button type="button" className="btn-neon btn-green" onClick={salvar} disabled={!chave.trim() && !chaveAzure.trim()}>💾 Guardar minha chave</button>
+                {pessoal && <button type="button" className="btn-neon btn-red" onClick={remover}>🗑️ Remover minha chave</button>}
+            </div>
+            {status && <p className="sexta-config-status">{status}</p>}
+        </div>
+    );
+}
+
+// 🤝 O Mestre empresta (ou não) a chave da mesa para quem não pôs a própria.
+function EmprestimoChaveConfig() {
+    const ctx = useAIForm();
+    const mesa = ctx?.sextaFeiraConfigMesa;
+    const [status, setStatus] = useState('');
+    if (!ctx || !mesa || (!mesa.chaveGemini && !mesa.chaveAzure)) return null;
+    const ligado = mesaEmpresta(mesa);
+    const alternar = async (e) => {
+        const valor = e.target.checked;
+        try {
+            const ok = await ctx.salvarEmprestimoSexta?.(valor);
+            setStatus(ok ? (valor ? '🤝 Quem não tem chave própria usa a da mesa.' : '🔒 Só quem tem a própria chave usa a Sexta-Feira (você continua usando a da mesa).') : '❌ Não foi possível salvar.');
+        } catch (err) {
+            setStatus(`❌ Não foi possível salvar (${err?.message || 'erro desconhecido'}).`);
+        }
+    };
+    return (
+        <div className="sexta-config-campo">
+            <label><input type="checkbox" checked={ligado} onChange={alternar} /> 🤝 Emprestar a chave da mesa (Gemini e voz) para quem não pôs a própria</label>
+            {status && <p className="sexta-config-status">{status}</p>}
         </div>
     );
 }
@@ -111,7 +268,7 @@ export function AIConfig() {
 // app desktop. Chave + região gravadas na config da mesa; cada jogador escolhe a voz nas Configurações.
 function VozAzureConfig() {
     const ctx = useAIForm();
-    const configAtual = ctx?.sextaFeiraConfig;
+    const configAtual = ctx?.sextaFeiraConfigMesa;
     const [chave, setChave] = useState(configAtual?.chaveAzure || '');
     const [regiao, setRegiao] = useState(configAtual?.regiaoAzure || '');
     const [mostrar, setMostrar] = useState(false);
@@ -140,7 +297,7 @@ function VozAzureConfig() {
         try {
             const ok = await salvarVozAzure?.({ chaveAzure: novaChave, regiaoAzure: novaRegiao });
             if (!ok) { setStatus('❌ Não foi possível salvar (confira a região; só o Mestre conectado à mesa pode salvar).'); return; }
-            setStatus(novaChave.trim() ? '✅ Voz natural salva para a mesa toda.' : '🗑️ Voz natural removida.');
+            setStatus(novaChave.trim() ? '✅ Voz natural salva para a mesa (jogadores só se você emprestar).' : '🗑️ Voz natural removida.');
         } catch (e) {
             setStatus(`❌ Não foi possível salvar (${e?.message || 'erro desconhecido'}).`);
         }

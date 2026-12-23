@@ -89,7 +89,7 @@ describe('AIFormContext - enviarMensagem', () => {
         const h = result.current.historico;
         expect(h).toHaveLength(1);
         expect(h[0].role).toBe('erro');
-        expect(h[0].texto).toMatch(/pelo Mestre/);
+        expect(h[0].texto).toMatch(/sem chave para você/);
         expect(result.current.iaConfigurada).toBe(false);
     });
     it('sem chave configurada: mensagem especifica ao Mestre', async () => {

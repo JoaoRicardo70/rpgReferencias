@@ -24,7 +24,7 @@ export default function LerTextoComIA({ texto, onTexto, configurada, lendo, prog
                     <div className="importador-ia-barra"><div className="importador-ia-barra-preenchida" style={{ width: `${pct}%` }} /></div>
                 </div>
             )}
-            <div className="importador-ia-dica">O texto será enviado ao Gemini (Google), pela chave da mesa, para ser lido. Confira tudo na prévia antes de gravar.</div>
+            <div className="importador-ia-dica">O texto será enviado ao Gemini (Google), pela chave em uso (a sua ou a da mesa), para ser lido. Confira tudo na prévia antes de gravar.</div>
             {erro && <div className="importacao-aviso" role="alert">⚠️ {erro}</div>}
         </div>
     );

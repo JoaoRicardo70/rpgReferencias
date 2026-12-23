@@ -1714,6 +1714,10 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-msg-acoes-select { padding: 2px 5px; font-size: 0.75em; max-width: 220px; border-color: #444; color: #fff; margin: 0; }
 .sexta-memoria { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #333; padding-top: 12px; }
 .sexta-voz-azure { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #333; padding-top: 12px; }
+.sexta-chave-pessoal { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #333; padding-bottom: 12px; }
+.sexta-chave-ajuda summary { cursor: pointer; color: #00ffcc; font-size: 0.9em; }
+.sexta-chave-ajuda[open] summary { margin-bottom: 6px; }
+.sexta-chave-regiao { max-width: 140px; }
 .sexta-memoria-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sexta-memoria-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid #333; border-radius: 6px; padding: 6px 10px; color: #ccc; font-size: 0.85em; }
 

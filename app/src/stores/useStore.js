@@ -1,3 +1,4 @@
+import { combinarConfigSexta } from '../core/chavesSexta';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { migrarPassivasParaPoderes } from '../core/utils.js';
@@ -109,6 +110,10 @@ export const fichaPadrao = {
     }
 };
 
+// 🔑 Qual chave da Sexta-Feira vale agora (a própria, a da mesa ou nenhuma). Roda dentro dos setters (Immer).
+function recalcularConfigSexta(state) {
+    state.sextaFeiraConfig = combinarConfigSexta({ mesa: state.sextaFeiraConfigMesa, pessoal: state.sextaFeiraConfigPessoal, souMestre: state.souMestreReal });
+}
 export function sanitizarNome(n) { return !n ? '' : String(n).replace(/[.#$\[\]\/]/g, '_').trim(); }
 // Teto do feed de combate guardado no store (as entradas mais antigas saem; o histórico completo vive no Firebase).
 export const LIMITE_FEED_STORE = 200;
@@ -245,7 +250,7 @@ const useStore = create(
         },
         // isMestre é o papel EFETIVO da interface: o Mestre/Co-Mestre em Modo Jogador enxerga a mesa como
         // jogador. souMestreReal guarda o papel verdadeiro (vem do Firebase) pra poder voltar.
-        setIsMestre: (val) => set((state) => { state.souMestreReal = !!val; state.isMestre = !!val && !state.modoJogador; }),
+        setIsMestre: (val) => set((state) => { state.souMestreReal = !!val; state.isMestre = !!val && !state.modoJogador; recalcularConfigSexta(state); }),
         setModoJogador: (val) => set((state) => {
             state.modoJogador = !!val;
             state.isMestre = state.souMestreReal && !val;
@@ -435,7 +440,11 @@ const useStore = create(
         // 🤖 SEXTA-FEIRA NA MESA (hooks/useSextaFeiraMesa.js): config cadastrada pelo Mestre
         // (chave do Gemini + modelo) e se os Registros acima vêm do Firebase da mesa
         // (compartilhados: só Mestre/Co-Mestre editam, jogadores leem e não veem o Futuro).
+        // sextaFeiraConfig = a que VALE para quem está jogando (core/chavesSexta.js > combinarConfigSexta): a chave própria
+        // (só neste navegador) ou a da mesa (do Mestre; jogadores só se ele emprestar). Quem chama a IA lê só esta.
         sextaFeiraConfig: null,
+        sextaFeiraConfigMesa: null,
+        sextaFeiraConfigPessoal: null,
         registrosCompartilhados: false,
         // Fatos que o Mestre mandou a Sexta-Feira lembrar ({ [id]: { texto, soMestre, autor, em } }).
         sextaFeiraMemoria: {},
@@ -445,7 +454,10 @@ const useStore = create(
         setSextaFeiraPendentes: (pendentes) => set((state) => { state.sextaFeiraPendentes = pendentes || {}; }),
         sextaFeiraDecisoes: {},
         setSextaFeiraDecisoes: (decisoes) => set((state) => { state.sextaFeiraDecisoes = decisoes || {}; }),
-        setSextaFeiraConfig: (config) => set((state) => { state.sextaFeiraConfig = config || null; }),
+        // A config da MESA (Firebase). A que vale é recalculada junto.
+        setSextaFeiraConfig: (config) => set((state) => { state.sextaFeiraConfigMesa = config || null; recalcularConfigSexta(state); }),
+        // A chave própria de quem está jogando (localStorage, core/chavesSexta.js).
+        setSextaFeiraConfigPessoal: (config) => set((state) => { state.sextaFeiraConfigPessoal = config || null; recalcularConfigSexta(state); }),
         setRegistrosCompartilhados: (val) => set((state) => { state.registrosCompartilhados = !!val; }),
         // Aplica os Registros vindos do Firebase e corrige capítulo/arco ativos que não existam mais.
         aplicarRegistrosRemotos: ({ presente, futuro }) => set((state) => {

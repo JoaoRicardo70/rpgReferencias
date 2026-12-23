@@ -172,7 +172,7 @@ describe('AIFormContext - salvarConfigSextaFeira', () => {
         expect(ret).toBe(true);
         expect(mockSet).toHaveBeenCalledTimes(1);
         expect(mockSet.mock.calls[0][0]).toBe('mesas/M1/sextaFeira/config');
-        const cfg = useStore.getState().sextaFeiraConfig;
+        const cfg = useStore.getState().sextaFeiraConfigMesa;
         expect(cfg).toMatchObject({ chaveGemini: 'KEY', modelo: MODELO_GEMINI_PADRAO });
         expect(mockSet.mock.calls[0][1]).toEqual(cfg);
         expect(typeof cfg.atualizadoEm).toBe('number');
@@ -188,7 +188,7 @@ describe('AIFormContext - salvarConfigSextaFeira', () => {
         useStore.setState({ isMestre: true });
         const { result } = montar();
         await act(async () => { await result.current.salvarConfigSextaFeira({ chaveGemini: 'k', modelo: ' gemini-z ' }); });
-        expect(useStore.getState().sextaFeiraConfig.modelo).toBe('gemini-z');
+        expect(useStore.getState().sextaFeiraConfigMesa.modelo).toBe('gemini-z');
     });
     it('jogador nao grava (retorna false, sem set, store intacto)', async () => {
         const antes = useStore.getState().sextaFeiraConfig;

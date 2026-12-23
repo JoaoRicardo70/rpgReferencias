@@ -3,9 +3,11 @@ import { ref, onValue, set, query, limitToLast } from 'firebase/database';
 import { db } from '../services/firebase-config';
 import useStore, { loreCapitulosPresentePadrao, loreCapitulosFuturoPadrao } from '../stores/useStore';
 import { normalizarRegistros } from '../core/sextaFeira';
+import { lerConfigPessoal, chaveLocalPessoal, donoDaChave } from '../core/chavesSexta';
 
 // 🤖 SEXTA-FEIRA NA MESA — montado uma vez no App.
-//  - Config (mesas/{mesaId}/sextaFeira/config): chave do Gemini + modelo, cadastrados pelo Mestre.
+//  - Config (mesas/{mesaId}/sextaFeira/config): chave do Gemini + modelo, cadastrados pelo Mestre (e se ele empresta aos jogadores).
+//  - Chave própria de quem joga: só no localStorage (core/chavesSexta.js); o store junta as duas.
 //  - Registros Akáshicos (mesas/{mesaId}/sextaFeira/registros): antes viviam só no navegador de
 //    cada um. Agora são da mesa: todos recebem, só Mestre/Co-Mestre gravam (com debounce).
 //    Se a mesa ainda não tem Registros, o primeiro Mestre que abrir sobe os que tem no navegador.
@@ -38,6 +40,9 @@ export default function useSextaFeiraMesa() {
     const mesaId = useStore(s => s.mesaId);
     const isMestre = useStore(s => s.isMestre);
     const setSextaFeiraConfig = useStore(s => s.setSextaFeiraConfig);
+    const setSextaFeiraConfigPessoal = useStore(s => s.setSextaFeiraConfigPessoal);
+    const meuNome = useStore(s => s.meuNome);
+    const userLogado = useStore(s => s.userLogado);
     const setRegistrosCompartilhados = useStore(s => s.setRegistrosCompartilhados);
     const aplicarRegistrosRemotos = useStore(s => s.aplicarRegistrosRemotos);
     const [tentativaConfig, setTentativaConfig] = useState(0);
@@ -72,6 +77,18 @@ export default function useSextaFeiraMesa() {
         );
         return () => { unsub(); if (timerNovaEscuta) clearTimeout(timerNovaEscuta); };
     }, [mesaId, setSextaFeiraConfig, tentativaConfig]);
+
+    // 🔑 A chave PRÓPRIA de quem está jogando (core/chavesSexta.js): só no navegador, pela conta logada (donoDaChave).
+    // Outra aba que troque a chave avisa por `storage`, e esta acompanha.
+    const dono = donoDaChave(userLogado, meuNome);
+    useEffect(() => {
+        setSextaFeiraConfigPessoal(lerConfigPessoal(dono));
+        if (typeof window === 'undefined') return undefined;
+        const k = chaveLocalPessoal(dono);
+        const aoMudar = (e) => { if (k && e.key === k) setSextaFeiraConfigPessoal(lerConfigPessoal(dono)); };
+        window.addEventListener('storage', aoMudar);
+        return () => window.removeEventListener('storage', aoMudar);
+    }, [dono, setSextaFeiraConfigPessoal]);
 
     // Ao trocar de mesa (ou sair dela), a config e a memória da mesa anterior não valem mais.
     useEffect(() => () => { setSextaFeiraConfig(null); setSextaFeiraMemoria({}); }, [mesaId, setSextaFeiraConfig, setSextaFeiraMemoria]);

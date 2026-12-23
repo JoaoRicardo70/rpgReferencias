@@ -21,7 +21,7 @@ beforeEach(() => {
     localStorage.clear();
     [update, set, runTransaction, testarVozAzure].forEach(f => f.mockReset());
     update.mockResolvedValue(); set.mockResolvedValue(); runTransaction.mockResolvedValue();
-    useStore.setState({ isMestre: true, mesaId: 'M1', meuNome: 'Mestre', sextaFeiraConfig: null, sextaFeiraMemoria: {} });
+    useStore.setState({ isMestre: true, mesaId: 'M1', meuNome: 'Mestre', sextaFeiraConfigMesa: null, sextaFeiraMemoria: {} });
 });
 afterEach(() => cleanup());
 
@@ -38,7 +38,7 @@ describe('AIConfig (ramos raros)', () => {
     it('nao Mestre ve so o aviso', () => {
         useStore.setState({ isMestre: false });
         montar();
-        expect(screen.getByText(/Somente o Mestre configura/)).toBeTruthy();
+        expect(screen.getByText('🔑 Sua chave')).toBeTruthy();
         expect(screen.queryByText(/Voz natural/)).toBeNull();
     });
     it('mostrar/esconder chaves alterna o tipo do input', () => {
@@ -68,12 +68,12 @@ describe('AIConfig (ramos raros)', () => {
         fireEvent.change(screen.getByPlaceholderText('brazilsouth'), { target: { value: 'brazilsouth' } });
         expect(guardar.disabled).toBe(false);
         await act(async () => { fireEvent.click(guardar); });
-        await waitFor(() => expect(screen.getByText(/Voz natural salva para a mesa toda/)).toBeTruthy());
+        await waitFor(() => expect(screen.getByText(/Voz natural salva para a mesa/)).toBeTruthy());
         expect(update).toHaveBeenCalledTimes(1);
         expect(update.mock.calls[0][1]).toMatchObject({ chaveAzure: 'AZKEY', regiaoAzure: 'brazilsouth' });
     });
     it('voz Azure: teste ok e teste com erro', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'G', modelo: 'm', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'G', modelo: 'm', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
         montar();
         testarVozAzure.mockResolvedValueOnce({ ok: true });
         await act(async () => { fireEvent.click(screen.getByText('🔊 Testar voz')); });
@@ -83,15 +83,15 @@ describe('AIConfig (ramos raros)', () => {
         await waitFor(() => expect(screen.getByText(/❌ chave recusada/)).toBeTruthy());
     });
     it('voz Azure: remover confirma, faz update com nulls e mantem a chave do Gemini', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'G', modelo: 'm', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'G', modelo: 'm', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
         montar();
         fireEvent.click(screen.getByText('🗑️ Remover'));
         const confirmar = await screen.findByText('Remover', { selector: 'button.sexta-modal-btn, button.btn-red' });
         await act(async () => { fireEvent.click(confirmar); });
         await waitFor(() => expect(update).toHaveBeenCalledWith('REF', { chaveAzure: null, regiaoAzure: null }));
         await waitFor(() => expect(screen.getByText(/Voz natural removida/)).toBeTruthy());
-        expect(useStore.getState().sextaFeiraConfig).toMatchObject({ chaveGemini: 'G' });
-        expect(useStore.getState().sextaFeiraConfig.chaveAzure).toBeUndefined();
+        expect(useStore.getState().sextaFeiraConfigMesa).toMatchObject({ chaveGemini: 'G' });
+        expect(useStore.getState().sextaFeiraConfigMesa.chaveAzure).toBeUndefined();
     });
     it('Gemini: salvar com erro de permissao mostra a orientacao das regras', async () => {
         set.mockRejectedValue({ code: 'PERMISSION_DENIED' });

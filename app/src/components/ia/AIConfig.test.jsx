@@ -22,7 +22,7 @@ beforeEach(() => {
     listarModelosGemini.mockReset();
     fbSet.mockReset(); fbSet.mockResolvedValue(undefined);
     localStorage.clear();
-    useStore.setState({ isMestre: true, mesaId: 'M1', meuNome: 'Mestre', sextaFeiraConfig: null });
+    useStore.setState({ isMestre: true, mesaId: 'M1', meuNome: 'Mestre', sextaFeiraConfigMesa: null });
 });
 afterEach(() => cleanup());
 
@@ -33,7 +33,7 @@ describe('AIConfig', () => {
     it('jogador ve so o aviso', () => {
         useStore.setState({ isMestre: false });
         montar();
-        expect(screen.getByText(/Somente o Mestre/)).toBeTruthy();
+        expect(screen.getByText('🔑 Sua chave')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Testar chave/ })).toBeNull();
     });
     it('Testar chave desabilitado sem chave', () => {
@@ -57,7 +57,7 @@ describe('AIConfig', () => {
         expect(document.querySelector('select').value).toBe('gemini-2.5-flash');
     });
     it('modelo atual que esta na lista nao e duplicado', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'AIza', modelo: 'gemini-2.5-pro' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'AIza', modelo: 'gemini-2.5-pro' } });
         listarModelosGemini.mockResolvedValue([{ id: 'gemini-2.5-pro', nome: 'Pro' }]);
         montar();
         fireEvent.click(botaoTestar());
@@ -104,7 +104,7 @@ describe('AIConfig', () => {
         fireEvent.click(screen.getByRole('button', { name: /Salvar/ }));
         await waitFor(() => expect(screen.getByText(/Configuração salva/)).toBeTruthy());
         expect(fbSet).toHaveBeenCalledTimes(1);
-        expect(useStore.getState().sextaFeiraConfig.chaveGemini).toBe('KEY');
+        expect(useStore.getState().sextaFeiraConfigMesa.chaveGemini).toBe('KEY');
     });
     it('permission denied mostra a mensagem sobre as regras (por code)', async () => {
         fbSet.mockRejectedValue(Object.assign(new Error('x'), { code: 'PERMISSION_DENIED' }));
@@ -113,7 +113,7 @@ describe('AIConfig', () => {
         fireEvent.click(screen.getByRole('button', { name: /Salvar/ }));
         await waitFor(() => expect(screen.getByText(/Regras do Firebase/)).toBeTruthy());
         expect(screen.getByText(/O banco recusou a gravação/)).toBeTruthy();
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
     });
     it('permission denied detectado pela mensagem (sem code)', async () => {
         fbSet.mockRejectedValue(new Error('Permission denied'));

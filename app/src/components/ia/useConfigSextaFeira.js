@@ -1,4 +1,4 @@
-// ⚙️ Sexta-Feira: gravar a configuração da mesa (chave e modelo do Gemini; voz da Microsoft). Só Mestre/Co-Mestre.
+// ⚙️ Sexta-Feira: gravar a configuração da mesa (chave e modelo do Gemini; voz da Microsoft; empréstimo aos jogadores). Só Mestre/Co-Mestre.
 // Saiu de AIFormContext.jsx, que usa este hook e entrega as duas funções no contexto (mesmo comportamento).
 import { useCallback } from 'react';
 import { ref, set, update, runTransaction } from 'firebase/database';
@@ -13,11 +13,13 @@ export default function useConfigSextaFeira({ isMestre, mesaId }) {
         if (!isMestre || !mesaId || !db) return false;
         const chave = String(chaveGemini || '').trim();
         // A voz da Microsoft mora no mesmo nó: trocar ou remover a chave do Gemini não apaga a dela.
-        const atual = useStore.getState().sextaFeiraConfig || {};
+        // (Lê a config da MESA: `sextaFeiraConfig` é a que vale para quem está jogando, que pode ser a chave própria dele.)
+        const atual = useStore.getState().sextaFeiraConfigMesa || {};
         const vozAzure = atual.chaveAzure && atual.regiaoAzure ? { chaveAzure: atual.chaveAzure, regiaoAzure: atual.regiaoAzure } : null;
+        const emprestimo = atual.emprestarParaJogadores === true ? { emprestarParaJogadores: true } : {};
         const novaConfig = chave
-            ? { chaveGemini: chave, modelo: String(modelo || '').trim() || MODELO_GEMINI_PADRAO, ...(vozAzure || {}), atualizadoEm: Date.now() }
-            : (vozAzure ? { ...vozAzure, atualizadoEm: Date.now() } : null);
+            ? { chaveGemini: chave, modelo: String(modelo || '').trim() || MODELO_GEMINI_PADRAO, ...(vozAzure || {}), ...emprestimo, atualizadoEm: Date.now() }
+            : (vozAzure ? { ...vozAzure, ...emprestimo, atualizadoEm: Date.now() } : null);
         await set(ref(db, `mesas/${mesaId}/sextaFeira/config`), novaConfig);
         // Status "online" na hora, sem depender da escuta (ex.: escuta recusada antes de as regras mudarem).
         useStore.getState().setSextaFeiraConfig(novaConfig);
@@ -30,7 +32,7 @@ export default function useConfigSextaFeira({ isMestre, mesaId }) {
         const chave = String(chaveAzure || '').trim();
         const regiao = normalizarRegiaoAzure(regiaoAzure);
         const caminho = ref(db, `mesas/${mesaId}/sextaFeira/config`);
-        const anterior = useStore.getState().sextaFeiraConfig || {};
+        const anterior = useStore.getState().sextaFeiraConfigMesa || {};
         if (chave && !regiao) return false; // chave sem região válida: não salva (nem apaga)
         if (chave && regiao) {
             const campos = { chaveAzure: chave, regiaoAzure: regiao, atualizadoEm: Date.now() };
@@ -50,5 +52,18 @@ export default function useConfigSextaFeira({ isMestre, mesaId }) {
         return true;
     }, [isMestre, mesaId]);
 
-    return { salvarConfigSextaFeira, salvarVozAzureSexta };
+    // 🤝 Emprestar a chave da mesa (Gemini e voz) para os jogadores que não puseram a própria (core/chavesSexta.js).
+    const salvarEmprestimoSexta = useCallback(async (emprestar) => {
+        if (!isMestre || !mesaId || !db) return false;
+        const anterior = useStore.getState().sextaFeiraConfigMesa;
+        if (!anterior) return false; // sem chave da mesa não há o que emprestar
+        const campos = { emprestarParaJogadores: emprestar ? true : null };
+        await update(ref(db, `mesas/${mesaId}/sextaFeira/config`), campos);
+        const nova = { ...anterior };
+        if (emprestar) nova.emprestarParaJogadores = true; else delete nova.emprestarParaJogadores;
+        useStore.getState().setSextaFeiraConfig(nova);
+        return true;
+    }, [isMestre, mesaId]);
+
+    return { salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta };
 }

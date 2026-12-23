@@ -29,7 +29,7 @@ beforeEach(() => {
     chamadas.length = 0;
     localStorage.clear();
     useStore.setState({
-        mesaId: 'M1', isMestre: false, meuNome: 'Ana', sextaFeiraConfig: null, registrosCompartilhados: false,
+        mesaId: 'M1', isMestre: false, meuNome: 'Ana', sextaFeiraConfigMesa: null, registrosCompartilhados: false,
         loreCapitulosPresente: loreCapitulosPresentePadrao, loreCapitulosFuturo: loreCapitulosFuturoPadrao,
     });
 });
@@ -55,7 +55,7 @@ describe('useSextaFeiraMesa - reescuta apos erro (15 s)', () => {
         act(() => { vi.advanceTimersByTime(15000); });
         const segunda = doPath(pathCfg('M1'))[1];
         act(() => segunda.ok(snap({ chaveGemini: 'k', modelo: 'm' })));
-        expect(useStore.getState().sextaFeiraConfig).toEqual({ chaveGemini: 'k', modelo: 'm' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toEqual({ chaveGemini: 'k', modelo: 'm' });
         act(() => segunda.err(new Error('de novo')));
         act(() => { vi.advanceTimersByTime(15000); });
         expect(doPath(pathCfg('M1'))).toHaveLength(3);
@@ -118,19 +118,19 @@ describe('useSextaFeiraMesa - config ao trocar de mesa', () => {
     it('limpa a config da mesa anterior ao mudar mesaId e assina a nova', () => {
         renderHook(() => useSextaFeiraMesa());
         act(() => doPath(pathCfg('M1'))[0].ok(snap({ chaveGemini: 'k1' })));
-        expect(useStore.getState().sextaFeiraConfig).toEqual({ chaveGemini: 'k1' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toEqual({ chaveGemini: 'k1' });
         act(() => useStore.setState({ mesaId: 'M2' }));
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
         expect(doPath(pathCfg('M1'))[0].unsub).toHaveBeenCalled();
         expect(doPath(pathCfg('M2'))).toHaveLength(1);
         act(() => doPath(pathCfg('M2'))[0].ok(snap({ chaveGemini: 'k2' })));
-        expect(useStore.getState().sextaFeiraConfig).toEqual({ chaveGemini: 'k2' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toEqual({ chaveGemini: 'k2' });
     });
     it('sair da mesa (mesaId vazio) limpa a config', () => {
         renderHook(() => useSextaFeiraMesa());
         act(() => doPath(pathCfg('M1'))[0].ok(snap({ chaveGemini: 'k1' })));
         act(() => useStore.setState({ mesaId: '' }));
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
     });
     it('erro pendente da mesa anterior nao reescuta a mesa velha depois da troca', () => {
         renderHook(() => useSextaFeiraMesa());

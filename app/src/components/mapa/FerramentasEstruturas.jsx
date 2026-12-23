@@ -129,7 +129,7 @@ function PainelObstaculos({ ctx, ferramenta, definir, mudar }) {
     const url = urlDoFundoDaCena(ctx.cenaAtual);
 
     const detectar = async () => {
-        if (!config?.chaveGemini) { setAviso('A Sexta-Feira ainda não foi configurada: cadastre a chave do Gemini (aba Sexta-Feira, ⚙️ Config).'); return; }
+        if (!config?.chaveGemini) { setAviso('A Sexta-Feira ainda não foi configurada para você: ponha a sua chave do Gemini em aba Sexta-Feira, ⚙️ Config, 🔑 Sua chave (ou peça ao Mestre para emprestar a da mesa).'); return; }
         setAviso('');
         setLendo(true);
         try {

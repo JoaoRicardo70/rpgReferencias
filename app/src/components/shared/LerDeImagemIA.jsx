@@ -36,7 +36,7 @@ export default function LerDeImagemIA({ montarPrompt, onResposta }) {
     };
 
     const ler = async () => {
-        if (!configurada) { setErro('A Sexta-Feira ainda não foi configurada: o Mestre precisa cadastrar a chave do Gemini (aba Sexta-Feira, ⚙️ Config).'); return; }
+        if (!configurada) { setErro('A Sexta-Feira está sem chave para você: ponha a sua em aba Sexta-Feira, ⚙️ Config, 🔑 Sua chave (ou peça ao Mestre para emprestar a da mesa).'); return; }
         if (imagens.length === 0) { setErro('Escolha pelo menos uma imagem.'); return; }
         setErro('');
         setLendo(true);
@@ -67,7 +67,7 @@ export default function LerDeImagemIA({ montarPrompt, onResposta }) {
                 </ul>
             )}
             <button type="button" className="importacao-imagens-botao" onClick={ler} disabled={lendo || reduzindo || imagens.length === 0}>{lendo ? 'Lendo as imagens…' : `Ler ${imagens.length || ''} imagem(ns) com a Sexta-Feira`}</button>
-            <div className="importacao-imagens-dica">As imagens vão ao Gemini (Google) pela chave da mesa e não ficam guardadas. Máximo de {LIMITE_IMAGENS} por leitura. Confira tudo na prévia antes de gravar.</div>
+            <div className="importacao-imagens-dica">As imagens vão ao Gemini (Google) pela chave em uso (a sua ou a da mesa) e não ficam guardadas. Máximo de {LIMITE_IMAGENS} por leitura. Confira tudo na prévia antes de gravar.</div>
             {erro && <div className="importacao-aviso" role="alert">⚠️ {erro}</div>}
         </div>
     );

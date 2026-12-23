@@ -71,9 +71,9 @@ function SecaoAudio({ config }) {
                 </select>
                 <span className="config-dica">
                     {config.vozSexta === 'azure' && !temAzure
-                        ? 'A voz natural usa a chave do Azure cadastrada pelo Mestre (aba Sexta-Feira, ⚙️ Config). Sem ela, tenta o Gemini e depois a voz do navegador.'
+                        ? 'A voz natural usa uma chave do Azure: a sua (aba Sexta-Feira, ⚙️ Config, 🔑 Sua chave) ou a da mesa, se o Mestre emprestar. Sem ela, tenta o Gemini e depois a voz do navegador.'
                         : config.vozSexta === 'neural' && !temChave
-                            ? 'A voz neural usa a chave do Gemini cadastrada pelo Mestre: sem ela, fala com a voz do navegador.'
+                            ? 'A voz neural usa uma chave do Gemini (a sua ou a da mesa, se o Mestre emprestar): sem ela, fala com a voz do navegador.'
                             : config.vozSexta === 'navegador'
                                 ? 'Usa só as vozes instaladas no navegador/computador.'
                                 : 'Se a voz escolhida falhar (cota, rede), ela tenta a outra voz natural e, por último, a do navegador.'}

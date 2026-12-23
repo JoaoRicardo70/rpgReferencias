@@ -43,7 +43,7 @@ beforeEach(() => {
     mockSet.mockResolvedValue(undefined);
     localStorage.clear();
     useStore.setState({
-        mesaId: 'M1', isMestre: true, meuNome: 'Mestre', sextaFeiraConfig: null, registrosCompartilhados: false,
+        mesaId: 'M1', isMestre: true, meuNome: 'Mestre', sextaFeiraConfigMesa: null, registrosCompartilhados: false,
         loreCapitulosPresente: loreCapitulosPresentePadrao, loreCapitulosFuturo: loreCapitulosFuturoPadrao,
         loreCapituloAtivoId: 1, loreArcoAtivoIdPresente: 11, loreCapFuturoAtivoId: 100, loreArcoAtivoIdFuturo: 101,
     });
@@ -54,12 +54,12 @@ describe('useSextaFeiraMesa - config', () => {
     it('listener de config atualiza o store e limpa no unmount', () => {
         const { unmount } = renderHook(() => useSextaFeiraMesa());
         act(() => listeners[pathCfg('M1')](snap({ chaveGemini: 'k', modelo: 'm' })));
-        expect(useStore.getState().sextaFeiraConfig).toEqual({ chaveGemini: 'k', modelo: 'm' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toEqual({ chaveGemini: 'k', modelo: 'm' });
         act(() => listeners[pathCfg('M1')](snap(null)));
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
         act(() => listeners[pathCfg('M1')](snap({ chaveGemini: 'k' })));
         unmount();
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
         unsubs.forEach(u => expect(u).toHaveBeenCalled());
     });
     it('sem mesa nao registra listeners', () => {

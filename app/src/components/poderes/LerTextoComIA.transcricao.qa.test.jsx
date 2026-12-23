@@ -59,7 +59,7 @@ describe('LerTextoComIA (apresentação)', () => {
     it('sem chave: botão desabilitado e aviso visível', () => {
         render(<LerTextoComIA {...props} texto="x" configurada={false} />);
         expect(botaoLer().disabled).toBe(true);
-        expect(screen.getByText(/ainda não cadastrou a chave/)).toBeTruthy();
+        expect(screen.getByText(/sem chave do Gemini para você/)).toBeTruthy();
     });
     it('lendo: mostra Lendo…, Cancelar, progresso e trava o texto', () => {
         const onCancelar = vi.fn();
@@ -101,7 +101,7 @@ describe('PoderesImportadorIA - sem chave', () => {
         abrir();
         digitar('algum texto');
         expect(botaoLer().disabled).toBe(true);
-        expect(screen.getByText(/ainda não cadastrou a chave/)).toBeTruthy();
+        expect(screen.getByText(/sem chave do Gemini para você/)).toBeTruthy();
         expect(document.querySelector('details.importador-ia-manual').hasAttribute('open')).toBe(true);
     });
     it('config sem chaveGemini (string vazia) também conta como sem chave', () => {

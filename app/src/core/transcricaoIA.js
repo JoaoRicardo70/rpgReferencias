@@ -9,7 +9,7 @@ import { prepararItemImportado } from './importadorIA';
 // Tamanho máximo de cada parte, em caracteres (textos maiores são lidos em várias chamadas, em sequência).
 export const LIMITE_CARACTERES_PARTE = 7000;
 
-export const MENSAGEM_SEM_CHAVE = 'O Mestre ainda não cadastrou a chave do Gemini (aba Sexta-Feira > Config). Use o modo manual em Avançado.';
+export const MENSAGEM_SEM_CHAVE = 'A Sexta-Feira está sem chave do Gemini para você: ponha a sua em aba Sexta-Feira > ⚙️ Config > 🔑 Sua chave (ou peça ao Mestre para emprestar a da mesa). Ou use o modo manual em Avançado.';
 export const MENSAGEM_COTA = 'A cota gratuita do Gemini acabou por agora. Tente de novo em alguns minutos.';
 export const MENSAGEM_TIMEOUT = 'O Gemini demorou demais para responder. Tente de novo.';
 export const MENSAGEM_NAO_JSON = 'A IA respondeu, mas não devolveu um JSON válido. Tente de novo ou use o modo manual em Avançado.';

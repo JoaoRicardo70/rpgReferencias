@@ -22,7 +22,7 @@ beforeEach(() => {
     localStorage.clear();
     set.mockClear(); update.mockClear();
     runTransaction.mockReset(); runTransaction.mockImplementation(async () => ({}));
-    useStore.setState({ meuNome: 'Mestre', isMestre: true, mesaId: 'M1', sextaFeiraConfig: { chaveGemini: 'G', chaveAzure: 'K', regiaoAzure: 'eastus' } });
+    useStore.setState({ meuNome: 'Mestre', isMestre: true, mesaId: 'M1', sextaFeiraConfigMesa: { chaveGemini: 'G', chaveAzure: 'K', regiaoAzure: 'eastus' } });
 });
 afterEach(() => cleanup());
 
@@ -89,14 +89,14 @@ describe('salvarVozAzureSexta - limpeza do no na remocao', () => {
         await new Promise((r) => setTimeout(r, 20));
         process.off('unhandledRejection', solta);
         expect(solta).not.toHaveBeenCalled();
-        expect(useStore.getState().sextaFeiraConfig).toEqual({ chaveGemini: 'G' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toEqual({ chaveGemini: 'G' });
     });
 
     it('runTransaction que lanca de forma sincrona nao quebra a remocao', async () => {
         runTransaction.mockImplementation(() => { throw new Error('boom'); });
         const { result } = montar();
         expect(await remover(result)).toBe(true);
-        expect(useStore.getState().sextaFeiraConfig).toEqual({ chaveGemini: 'G' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toEqual({ chaveGemini: 'G' });
     });
 
     it('runTransaction que devolve nao-promessa (undefined) tambem funciona', async () => {
@@ -106,10 +106,10 @@ describe('salvarVozAzureSexta - limpeza do no na remocao', () => {
     });
 
     it('remocao so de azure sem gemini: config local vira null', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveAzure: 'K', regiaoAzure: 'eastus' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveAzure: 'K', regiaoAzure: 'eastus' } });
         const { result } = montar();
         expect(await remover(result)).toBe(true);
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
         expect(runTransaction).toHaveBeenCalledTimes(1);
     });
 
@@ -118,7 +118,7 @@ describe('salvarVozAzureSexta - limpeza do no na remocao', () => {
         const { result } = montar();
         await expect(remover(result)).rejects.toThrow('offline');
         expect(runTransaction).not.toHaveBeenCalled();
-        expect(useStore.getState().sextaFeiraConfig.chaveAzure).toBe('K');
+        expect(useStore.getState().sextaFeiraConfigMesa.chaveAzure).toBe('K');
     });
 
     it('salvar (nao remover) nao chama runTransaction', async () => {

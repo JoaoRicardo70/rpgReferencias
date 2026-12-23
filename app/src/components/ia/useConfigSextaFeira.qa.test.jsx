@@ -15,7 +15,7 @@ const hook = (props = { isMestre: true, mesaId: 'M1' }) => renderHook(() => useC
 beforeEach(() => {
     [set, update, runTransaction].forEach(f => f.mockReset());
     set.mockResolvedValue(); update.mockResolvedValue(); runTransaction.mockResolvedValue();
-    useStore.setState({ sextaFeiraConfig: null });
+    useStore.setState({ sextaFeiraConfigMesa: null });
 });
 
 describe('useConfigSextaFeira', () => {
@@ -27,7 +27,7 @@ describe('useConfigSextaFeira', () => {
         }
         expect(set).not.toHaveBeenCalled();
         expect(update).not.toHaveBeenCalled();
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
     });
     it('salvar chave do Gemini sem Azure: modelo padrao e sem campos Azure', async () => {
         const ok = await hook().salvarConfigSextaFeira({ chaveGemini: '  K1  ', modelo: '  ' });
@@ -36,35 +36,35 @@ describe('useConfigSextaFeira', () => {
         expect(caminho).toBe(CAMINHO);
         expect(valor).toMatchObject({ chaveGemini: 'K1', modelo: MODELO_GEMINI_PADRAO });
         expect(valor.chaveAzure).toBeUndefined();
-        expect(useStore.getState().sextaFeiraConfig.chaveGemini).toBe('K1');
+        expect(useStore.getState().sextaFeiraConfigMesa.chaveGemini).toBe('K1');
     });
     it('salvar chave do Gemini com Azure existente preserva os campos Azure', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'velha', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'velha', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
         await hook().salvarConfigSextaFeira({ chaveGemini: 'nova', modelo: 'm' });
         expect(set.mock.calls[0][1]).toMatchObject({ chaveGemini: 'nova', modelo: 'm', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' });
     });
     it('remover Gemini mantendo Azure grava so Azure; sem Azure grava null', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'g', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'g', chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' } });
         await hook().salvarConfigSextaFeira({ chaveGemini: '' });
         expect(set.mock.calls[0][1]).toMatchObject({ chaveAzure: 'AZ', regiaoAzure: 'brazilsouth' });
         expect(set.mock.calls[0][1].chaveGemini).toBeUndefined();
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'g' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'g' } });
         await hook().salvarConfigSextaFeira({ chaveGemini: '' });
         expect(set.mock.calls[1][1]).toBeNull();
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
     });
     it('salvar Azure: regiao invalida nao grava nada', async () => {
         expect(await hook().salvarVozAzureSexta({ chaveAzure: 'A', regiaoAzure: '!!' })).toBe(false);
         expect(update).not.toHaveBeenCalled();
     });
     it('salvar Azure valido faz update e mescla na store', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveGemini: 'g', modelo: 'm' } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveGemini: 'g', modelo: 'm' } });
         expect(await hook().salvarVozAzureSexta({ chaveAzure: ' A ', regiaoAzure: 'BrazilSouth' })).toBe(true);
         expect(update.mock.calls[0][1]).toMatchObject({ chaveAzure: 'A', regiaoAzure: 'brazilsouth' });
-        expect(useStore.getState().sextaFeiraConfig).toMatchObject({ chaveGemini: 'g', chaveAzure: 'A' });
+        expect(useStore.getState().sextaFeiraConfigMesa).toMatchObject({ chaveGemini: 'g', chaveAzure: 'A' });
     });
     it('remover Azure: update com nulls e depois runTransaction que apaga so o no sem chaves', async () => {
-        useStore.setState({ sextaFeiraConfig: { chaveAzure: 'A', regiaoAzure: 'brazilsouth', atualizadoEm: 1 } });
+        useStore.setState({ sextaFeiraConfigMesa: { chaveAzure: 'A', regiaoAzure: 'brazilsouth', atualizadoEm: 1 } });
         expect(await hook().salvarVozAzureSexta({ chaveAzure: '', regiaoAzure: '' })).toBe(true);
         expect(update).toHaveBeenCalledWith(CAMINHO, { chaveAzure: null, regiaoAzure: null });
         expect(runTransaction).toHaveBeenCalledTimes(1);
@@ -74,8 +74,8 @@ describe('useConfigSextaFeira', () => {
         expect(fn({ chaveGemini: 'g' })).toBeUndefined();
         expect(fn({ chaveAzure: 'a' })).toBeUndefined();
         expect(fn(null)).toBeUndefined();
-        expect(useStore.getState().sextaFeiraConfig).toMatchObject({ atualizadoEm: 1 });
-        expect(useStore.getState().sextaFeiraConfig.chaveAzure).toBeUndefined();
+        expect(useStore.getState().sextaFeiraConfigMesa).toMatchObject({ atualizadoEm: 1 });
+        expect(useStore.getState().sextaFeiraConfigMesa.chaveAzure).toBeUndefined();
     });
     it('remover Azure: falha ou excecao do runTransaction nao quebra', async () => {
         runTransaction.mockRejectedValueOnce(new Error('x'));
@@ -86,6 +86,6 @@ describe('useConfigSextaFeira', () => {
     it('remover Azure sem nada na store deixa config null', async () => {
         const h = hook();
         await act(async () => { await h.salvarVozAzureSexta({ chaveAzure: '' }); });
-        expect(useStore.getState().sextaFeiraConfig).toBeNull();
+        expect(useStore.getState().sextaFeiraConfigMesa).toBeNull();
     });
 });
