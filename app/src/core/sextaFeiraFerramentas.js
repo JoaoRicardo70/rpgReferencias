@@ -1,3 +1,5 @@
+import { ehNpc } from './tipoPersonagem.js';
+import { LIMITE_RECADO } from './recadosSexta.js';
 import { htmlParaTexto } from "./escaparHtml.js";
 import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer, escolherChaves } from './edicaoSexta.js';
 import { acharCartaoParaEditar } from './revisaoProposta.js';
@@ -133,6 +135,18 @@ export const DECLARACOES_FERRAMENTAS = [
                 soMestre: { type: 'BOOLEAN', description: 'true se for segredo que só o Mestre pode ver.' },
             },
             required: ['texto'],
+        },
+    },
+    {
+        name: 'mandar_recado',
+        description: 'Entrega um recado a OUTRA pessoa da mesa, quando quem fala pedir para avisar, chamar ou mandar recado para alguém ("avisa o João que..."). O recado aparece no chat da pessoa com você e como notificação no celular dela. Escreva o texto já no seu estilo, curto, dizendo quem pediu.',
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                para: { type: 'STRING', description: 'Nome do personagem/jogador que vai receber (use listar_personagens se não souber).' },
+                texto: { type: 'STRING', description: `O recado, até ${LIMITE_RECADO} caracteres.` },
+            },
+            required: ['para', 'texto'],
         },
     },
     {
@@ -656,7 +670,7 @@ function poderDoGrupo(estado) {
 // `memorizar({ texto, soMestre })`: async, grava um fato na memória da mesa (só chamada pro Mestre).
 // `registrarProposta({ tipo, objeto, alvo, avisos, quantidade })`: guarda uma proposta de criação
 //   (vira cartão de confirmação no chat) e devolve o id dela. Nada é gravado na ficha aqui.
-export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia, registrarMecanica } = {}) {
+export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia, registrarMecanica, mandarRecado } = {}) {
     const a = args || {};
     if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta, cartoesDaConversa);
     if (FERRAMENTA_DO_LOTE[nomeFerramenta]) return executarLote(TIPO_POR_FERRAMENTA[FERRAMENTA_DO_LOTE[nomeFerramenta]], a, estado, registrarProposta, cartoesDaConversa);
@@ -772,6 +786,21 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
                 return {
                     ok: true, memorizado: texto, soMestre: !!a.soMestre,
                     ...(inteiro.length > MAX_FATO_MEMORIA ? { aviso: `Só os primeiros ${MAX_FATO_MEMORIA} caracteres foram guardados (a memória é para fatos curtos). Diga isso; uma ficha inteira vai em ⚙️ Config → 📄 Ficha de referência.` } : {}),
+                };
+            }
+            case 'mandar_recado': {
+                if (typeof mandarRecado !== 'function') return { erro: 'Recados indisponíveis.' };
+                const corpo = String(a.texto || '').trim();
+                if (!corpo) return { erro: 'Recado sem texto.' };
+                const achado = resolverPersonagem(estado, a.para);
+                if (!achado || !String(a.para || '').trim()) return { erro: `Não encontrei "${a.para || ''}" na mesa. Use listar_personagens para ver os nomes.` };
+                if (normalizar(achado.nome) === normalizar(estado.meuNome)) return { erro: 'O recado é para outra pessoa, não para quem pediu.' };
+                if (achado.ficha && (ehNpc(achado.ficha) || achado.ficha.invocacao)) return { erro: `${achado.nome} é um NPC: recado só vai para jogadores.` };
+                const r = await mandarRecado({ para: achado.nome, texto: corpo });
+                if (!r || r.erro) return { erro: (r && r.erro) || 'Não consegui entregar o recado.' };
+                return {
+                    ok: true, para: achado.nome, ...(corpo.length > LIMITE_RECADO ? { aviso: `Só os primeiros ${LIMITE_RECADO} caracteres foram entregues.` } : {}),
+                    instrucao: 'Confirme em uma frase que o recado foi entregue (aparece no chat da pessoa e como notificação, se ela tiver ligado).',
                 };
             }
             case 'simular_prestigio': {

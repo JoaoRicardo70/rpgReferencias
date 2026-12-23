@@ -446,6 +446,9 @@ const useStore = create(
         sextaFeiraConfig: null,
         sextaFeiraConfigMesa: null,
         sextaFeiraConfigPessoal: null,
+        // 📨 Recados que a Sexta entregou para mim e ainda não entraram na conversa (core/recadosSexta.js).
+        sextaRecados: [],
+        setSextaRecados: (lista) => set((state) => { state.sextaRecados = Array.isArray(lista) ? lista : []; }),
         // 🎭 Com qual IA o Mestre quer falar (core/personasIA.js); jogadores sempre falam com a Sexta-Feira.
         personaIAEscolhida: lerPersonaEscolhida(),
         setPersonaIAEscolhida: (id) => set((state) => { state.personaIAEscolhida = gravarPersonaEscolhida(id); }),

@@ -4,6 +4,9 @@ import { db } from '../services/firebase-config';
 import useStore, { loreCapitulosPresentePadrao, loreCapitulosFuturoPadrao } from '../stores/useStore';
 import { normalizarRegistros } from '../core/sextaFeira';
 import { lerConfigPessoal, chaveLocalPessoal, donoDaChave } from '../core/chavesSexta';
+import { escutarRecados } from '../services/recadosSexta';
+import { notificar } from '../services/notificacoes';
+import { dadosDaPersona } from '../core/personasIA';
 
 // 🤖 SEXTA-FEIRA NA MESA — montado uma vez no App.
 //  - Config (mesas/{mesaId}/sextaFeira/config): chave do Gemini + modelo, cadastrados pelo Mestre (e se ele empresta aos jogadores).
@@ -41,6 +44,7 @@ export default function useSextaFeiraMesa() {
     const isMestre = useStore(s => s.isMestre);
     const setSextaFeiraConfig = useStore(s => s.setSextaFeiraConfig);
     const setSextaFeiraConfigPessoal = useStore(s => s.setSextaFeiraConfigPessoal);
+    const setSextaRecados = useStore(s => s.setSextaRecados);
     const meuNome = useStore(s => s.meuNome);
     const userLogado = useStore(s => s.userLogado);
     const setRegistrosCompartilhados = useStore(s => s.setRegistrosCompartilhados);
@@ -50,6 +54,7 @@ export default function useSextaFeiraMesa() {
     const [tentativaMemoria, setTentativaMemoria] = useState(0);
     const setSextaFeiraMemoria = useStore(s => s.setSextaFeiraMemoria);
     const [tentativaPendentes, setTentativaPendentes] = useState(0);
+    const [tentativaRecados, setTentativaRecados] = useState(0);
     const [tentativaDecisoes, setTentativaDecisoes] = useState(0);
     const setSextaFeiraPendentes = useStore(s => s.setSextaFeiraPendentes);
     const setSextaFeiraDecisoes = useStore(s => s.setSextaFeiraDecisoes);
@@ -89,6 +94,23 @@ export default function useSextaFeiraMesa() {
         window.addEventListener('storage', aoMudar);
         return () => window.removeEventListener('storage', aoMudar);
     }, [dono, setSextaFeiraConfigPessoal]);
+
+    // 📨 Recados que a Sexta entregou para mim (core/recadosSexta.js): sempre escutando, mesmo com a Sexta fechada.
+    // Recado novo vira notificação (com o app em segundo plano); a conversa o coloca no chat quando abrir.
+    useEffect(() => {
+        setSextaRecados([]);
+        if (!mesaId || !meuNome) return undefined;
+        const vistos = new Set();
+        let timerNovaEscuta = null;
+        const parar = escutarRecados(mesaId, meuNome, (lista) => {
+            setSextaRecados(lista);
+            lista.filter(r => !vistos.has(r.id)).forEach((r) => {
+                vistos.add(r.id);
+                notificar({ titulo: `📨 Recado de ${r.de}`, corpo: `${dadosDaPersona(r.persona).nome}: ${r.texto}`.slice(0, 140), tag: `recado-${r.id}`, preferencia: 'notificarRecados' });
+            });
+        }, () => { timerNovaEscuta = setTimeout(() => setTentativaRecados(t => t + 1), ESPERA_NOVA_ESCUTA_MS); });
+        return () => { parar(); if (timerNovaEscuta) clearTimeout(timerNovaEscuta); };
+    }, [mesaId, meuNome, setSextaRecados, tentativaRecados]);
 
     // Ao trocar de mesa (ou sair dela), a config e a memória da mesa anterior não valem mais.
     useEffect(() => () => { setSextaFeiraConfig(null); setSextaFeiraMemoria({}); }, [mesaId, setSextaFeiraConfig, setSextaFeiraMemoria]);

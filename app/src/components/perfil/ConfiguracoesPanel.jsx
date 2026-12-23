@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AparenciaPanel from './AparenciaPanel';
+import SecaoCelular from './SecaoCelular';
 import { ACOES_ATALHO, getTodosAtalhos, salvarAtalho, restaurarAtalhos, eventoParaAtalho, formatarAtalho } from '../../core/atalhos';
 import {
     lerConfig, salvarConfig, restaurarConfig, assinarConfig, aplicarConfigVisual, LIMITES_CONFIG,
@@ -241,6 +242,7 @@ export default function ConfiguracoesPanel({ className }) {
         <div className={['config-panel', className].filter(Boolean).join(' ')}>
             <h2 className="config-cabecalho">⚙️ Configurações</h2>
             <p className="config-nota">Tudo aqui vale só para este aparelho: cada jogador ajusta o seu sem mudar a tela dos outros.</p>
+            <SecaoCelular config={config} />
             <SecaoAudio key={`a${versao}`} config={config} />
             <SecaoAtalhos key={`k${versao}`} />
             <SecaoTela config={config} />

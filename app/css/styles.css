@@ -1719,6 +1719,10 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-chave-ajuda[open] summary { margin-bottom: 6px; }
 .sexta-chave-regiao { max-width: 140px; }
 .sexta-persona-escolha { display: flex; gap: 6px; flex-wrap: wrap; }
+.sexta-gaveta-recados { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff00ff; color: #fff; font-size: 0.7em; font-weight: bold; line-height: 18px; text-align: center; box-shadow: 0 0 8px rgba(255, 0, 255, 0.7); }
+.config-celular { display: flex; flex-direction: column; gap: 8px; }
+.config-celular-passos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: #ccc; font-size: 0.9em; }
+.config-celular-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sexta-avatar-persona-bb .sexta-avatar-nome { color: #ff66cc; }
 .sexta-avatar-persona-bb .sexta-avatar-orbe { border-color: #ff66cc; box-shadow: 0 0 14px rgba(255, 102, 204, 0.55); }
 .sexta-memoria-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

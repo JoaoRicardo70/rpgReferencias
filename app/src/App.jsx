@@ -4,6 +4,8 @@ import { db } from './services/firebase-config';
 import useStore, { sanitizarNome } from './stores/useStore';
 import useFirebase from './hooks/useFirebase';
 import useSextaFeiraMesa from './hooks/useSextaFeiraMesa';
+import useAbrirSextaPorNotificacao from './hooks/useAbrirSextaPorNotificacao';
+import { iniciarCapturaInstalacao } from './services/instalarApp';
 import useSincronizarAcoes from './hooks/useSincronizarAcoes';
 import { usePreferenciasDaConta } from './hooks/usePreferenciasDaConta';
 
@@ -213,6 +215,8 @@ export default function App() {
 
     const { loading } = useFirebase();
     useSextaFeiraMesa();
+    useAbrirSextaPorNotificacao(); // 🔔 tocar numa notificação abre a Sexta-Feira
+    useEffect(() => iniciarCapturaInstalacao(), []); // 📲 guarda o aviso "dá para instalar" (services/instalarApp.js)
     // Estilo, atalhos, volumes e layout acompanham a conta (não só este navegador).
     usePreferenciasDaConta(meuNome);
     const [pronto, setPronto] = useState(false);

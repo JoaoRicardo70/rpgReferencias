@@ -10,6 +10,8 @@ export default function BotaoSextaFeira() {
     const aberta = useStore(s => s.sextaGavetaAberta);
     const setAberta = useStore(s => s.setSextaGavetaAberta);
     const chamada = useSyncExternalStore(assinarChamada, lerChamada, lerChamada);
+    // 📨 Recados esperando (core/recadosSexta.js): entram no chat quando a gaveta abre.
+    const recados = useStore(s => s.sextaRecados.length);
     return (
         <>
             {chamada.emChamada && !aberta && (
@@ -26,11 +28,12 @@ export default function BotaoSextaFeira() {
                 className={`sexta-gaveta-botao${aberta ? ' aberta' : ''}${chamada.emChamada ? ' em-chamada' : ''}`}
                 aria-expanded={aberta}
                 aria-controls="sexta-gaveta"
-                aria-label="Sexta-Feira"
+                aria-label={recados ? `Sexta-Feira: ${recados} recado(s) novo(s)` : 'Sexta-Feira'}
                 title="Sexta-Feira: tire dúvidas sobre a sua ficha e as regras"
                 onClick={() => setAberta(!aberta)}
             >
                 ✨<span className="sexta-gaveta-botao-texto">Sexta-Feira</span>
+                {recados > 0 && <span className="sexta-gaveta-recados" aria-hidden="true">{recados}</span>}
             </button>
         </>
     );

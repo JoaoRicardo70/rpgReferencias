@@ -1,4 +1,9 @@
 import { personaAtiva, dadosDaPersona } from '../../core/personasIA';
+import { recadosNovos, recadosDepois, mensagemDoRecado } from '../../core/recadosSexta';
+import { enviarRecado, apagarRecados } from '../../services/recadosSexta';
+import { notificar } from '../../services/notificacoes';
+import { resumirParaNotificacao } from '../../core/notificacoes';
+
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { ref, set, get } from 'firebase/database';
 import { db, auth } from '../../services/firebase-config';
@@ -52,6 +57,9 @@ import { PERIODOS_RESUMO, INTERVALO_VERSAO_EDICAO_MS, inicioDoDia, PREFERENCIAS_
 export { PERIODOS_RESUMO, PREFERENCIAS_CHAT_PADRAO, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS };
 
 const AIFormContext = createContext(null);
+// O recado só sai do banco depois que a conversa salvou (a gravação espera 1,5 s).
+const ESPERA_APAGAR_RECADO_MS = 4000;
+const MAX_CONFERENCIAS_RECADO = 15; // ~1 minuto conferindo se a conversa com o recado já foi salva
 
 export function useAIForm() {
     const ctx = useContext(AIFormContext);
@@ -197,12 +205,20 @@ export function AIFormProvider({ children, local = 'aba' }) {
     const historicoRef = useRef(historico);
     historicoRef.current = historico;
     const chatCarregadoRef = useRef(null);
+    // Mesma marca de chatCarregadoRef, em estado: os recados (abaixo) só entram depois que a conversa carregou.
+    const [chatPronto, setChatPronto] = useState('');
     const ultimoChatSalvoRef = useRef(null);
+    // A conversa da mesa carregou de verdade (false = só a cópia deste navegador): só então um recado pode sair do banco.
+    const bancoOkRef = useRef(false);
+    // O último JSON que a mesa CONFIRMOU ter gravado (salvarChat terminou): é por ele que um recado sai do banco.
+    const chatConfirmadoRef = useRef(null);
     // Conversa local recém-lida que ainda não chegou à tela: até ela chegar, o histórico em
     // memória é o da mesa/personagem anterior e não pode ser gravado na chave nova.
     const aguardandoLocalRef = useRef(null);
     useEffect(() => {
         chatCarregadoRef.current = null;
+        bancoOkRef.current = false;
+        chatConfirmadoRef.current = null;
         ultimoChatSalvoRef.current = null;
         if (!meuNome) return undefined;
         let local = [];
@@ -235,13 +251,24 @@ export function AIFormProvider({ children, local = 'aba' }) {
             else if (local.every((m, i) => atual[i] === m)) final = [...(temRemoto ? remoto : local), ...atual.slice(local.length)];
             else final = atual; // limpou (ou trocou) a conversa enquanto carregava: vale o que está na tela
             ultimoChatSalvoRef.current = temRemoto ? JSON.stringify(remoto.slice(-LIMITE_MENSAGENS_CHAT_SALVAS)) : null;
+            chatConfirmadoRef.current = ultimoChatSalvoRef.current;
             chatCarregadoRef.current = `${mesaId}|${meuNome}`;
+            bancoOkRef.current = true;
+            setChatPronto(`${mesaId}|${meuNome}`);
             if (final !== atual) setHistorico(final);
             if (mexeu || passou) {
-                ultimoChatSalvoRef.current = JSON.stringify(final.slice(-LIMITE_MENSAGENS_CHAT_SALVAS));
-                Promise.resolve(salvarChat(mesaId, meuNome, final)).catch(() => { ultimoChatSalvoRef.current = null; });
+                const jsonFinal = JSON.stringify(final.slice(-LIMITE_MENSAGENS_CHAT_SALVAS));
+                ultimoChatSalvoRef.current = jsonFinal;
+                Promise.resolve(salvarChat(mesaId, meuNome, final))
+                    .then(() => { if (!cancelado) chatConfirmadoRef.current = jsonFinal; })
+                    .catch(() => { ultimoChatSalvoRef.current = null; });
             }
-        }).catch(() => { /* sem acesso ao banco: a conversa fica só neste navegador */ });
+        }).catch(() => {
+            // Sem acesso ao banco: a conversa fica só neste navegador (os recados aparecem, mas não saem do banco).
+            if (cancelado) return;
+            bancoOkRef.current = false;
+            setChatPronto(`${mesaId}|${meuNome}`);
+        });
         return () => { cancelado = true; };
     }, [mesaId, meuNome]);
     useEffect(() => {
@@ -256,10 +283,42 @@ export function AIFormProvider({ children, local = 'aba' }) {
         if (json === ultimoChatSalvoRef.current) return undefined;
         const timer = setTimeout(() => {
             ultimoChatSalvoRef.current = json;
-            Promise.resolve(salvarChat(mesaId, meuNome, historico)).catch(() => { ultimoChatSalvoRef.current = null; });
+            const chave = `${mesaId}|${meuNome}`;
+            Promise.resolve(salvarChat(mesaId, meuNome, historico))
+                .then(() => { if (chatCarregadoRef.current === chave) chatConfirmadoRef.current = json; })
+                .catch(() => { ultimoChatSalvoRef.current = null; });
         }, 1500);
         return () => clearTimeout(timer);
     }, [historico, mesaId, meuNome]);
+
+    // 📨 Recados que a Sexta entregou para mim (hooks/useSextaFeiraMesa.js os escuta): entram na conversa só quando ela
+    // está à vista (a gaveta fica montada escondida depois da 1ª abertura; até abrir, o recado espera no botão) e saem do
+    // banco só depois que a conversa com eles foi salva na mesa. O id evita repetir (core/recadosSexta.js > recadosNovos).
+    const recados = useStore(s => s.sextaRecados);
+    const gavetaAberta = useStore(s => s.sextaGavetaAberta);
+    const conversaAVista = local !== 'gaveta' || gavetaAberta;
+    useEffect(() => {
+        if (!mesaId || !meuNome || chatPronto !== `${mesaId}|${meuNome}` || !recados.length || !conversaAVista) return undefined;
+        const novos = recadosNovos(recados, historicoRef.current);
+        if (novos.length) setHistorico(prev => [...prev, ...recadosNovos(novos, prev).map(r => mensagemDoRecado(r, dadosDaPersona(r.persona).nome))]);
+        return undefined;
+    }, [recados, chatPronto, mesaId, meuNome, conversaAVista]);
+    // Sai do banco (e do selo do botão) o recado que já está na conversa salva da mesa. Efeito separado: fechar a gaveta
+    // logo depois de o recado aparecer não cancela a limpeza. Confere algumas vezes, porque o salvamento tem atraso.
+    useEffect(() => {
+        if (!mesaId || !meuNome || chatPronto !== `${mesaId}|${meuNome}` || !recados.length) return undefined;
+        let tentativas = 0;
+        let timer = null;
+        const conferir = () => {
+            tentativas += 1;
+            const salvo = chatConfirmadoRef.current;
+            const ids = bancoOkRef.current && salvo ? recados.map(r => r.id).filter(id => salvo.includes(`"recadoId":${JSON.stringify(id)}`)) : [];
+            if (ids.length) Promise.resolve(apagarRecados(mesaId, meuNome, ids)).catch(() => {});
+            if (ids.length < recados.length && tentativas < MAX_CONFERENCIAS_RECADO) timer = setTimeout(conferir, ESPERA_APAGAR_RECADO_MS);
+        };
+        timer = setTimeout(conferir, ESPERA_APAGAR_RECADO_MS);
+        return () => clearTimeout(timer);
+    }, [recados, chatPronto, mesaId, meuNome, conversaAVista]);
 
     useEffect(() => {
         // Cópia local dos Registros: sem try, uma cota cheia (ex.: árvore com imagens) derrubava o app.
@@ -1036,6 +1095,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     await memorizarFato(mesaId, { texto, soMestre, autor: meuNome });
                     return true;
                 },
+                // 📨 Recado para outra pessoa da mesa (core/recadosSexta.js): chega no chat dela e como notificação.
+                mandarRecado: async ({ para, texto }) => {
+                    try { return await enviarRecado(mesaId, { de: meuNome, para, texto, persona }); } catch (e) { return { erro: 'Não consegui entregar o recado (sem conexão?).' }; }
+                },
                 // 📝 Mecânica que falta (core/mecanicasPedidas.js): vira pedido na mesa, sem duplicar o mesmo título.
                 registrarMecanica: async (pedido) => {
                     try {
@@ -1194,6 +1257,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             propostasParaAutoAplicar(propostasDoTurno, { meuNome, isMestre, nickLogin: nickDaConta(), protocoloTotal: preferencias.protocoloTotal })
                 .forEach(id => autoAplicarRef.current.add(id));
             falaGradual?.terminar(resposta);
+            // 🔔 Com o app em segundo plano (outra aba, outro app no celular), avisa que a resposta chegou.
+            notificar({ titulo: `${dadosDaPersona(persona).icone} ${dadosDaPersona(persona).nome} respondeu`, corpo: resumirParaNotificacao(resposta), tag: 'sexta-resposta', preferencia: 'notificarSexta' });
             return true;
         } catch (err) {
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
@@ -1302,7 +1367,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const pedidoMsg = historico[idx];
         if (pedidoMsg.tipo === 'pedidoResumo') {
             // resumirSessao adiciona o próprio pedido de novo.
-            setHistorico(historico.slice(0, idx));
+            setHistorico([...historico.slice(0, idx), ...recadosDepois(historico, idx)]);
             await resumirSessao(pedidoMsg.periodo);
             return;
         }
@@ -1313,8 +1378,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 msgUsuario: String(pedidoMsg.texto).replace(`\n${MARCA_TELA}`, '').replace(/\n📄 \[Arquivo: [^\]]*\]$/, ''),
                 textoAnexo: '', nomeAnexo: '', comTela: String(pedidoMsg.texto).endsWith(MARCA_TELA),
             };
-        setHistorico(historico.slice(0, idx + 1));
-        await processarEnvio({ ...pedido, historicoBase: historico.slice(0, idx) });
+        const recadosGuardados = recadosDepois(historico, idx);
+        setHistorico([...historico.slice(0, idx), ...recadosGuardados, pedidoMsg]);
+        await processarEnvio({ ...pedido, historicoBase: [...historico.slice(0, idx), ...recadosGuardados] });
     }, [carregando, iaConfigurada, avisarSemChave, historico, resumirSessao, processarEnvio]);
 
     // 🛠️ CRIAÇÃO COM CONFIRMAÇÃO (core/sextaFeiraCriacao.js): as propostas ficam na própria resposta

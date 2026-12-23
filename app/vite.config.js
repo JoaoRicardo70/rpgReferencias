@@ -14,27 +14,25 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // /desktop/ guarda o instalador do app desktop: o service worker não pode devolver o index.html no lugar.
-      workbox: { navigateFallbackDenylist: [/^\/desktop\//] },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
+      // 🔔 sw-notificacoes.js (public/): toque na notificação abre o app com a Sexta-Feira (e o push, quando houver).
+      workbox: { navigateFallbackDenylist: [/^\/desktop\//], importScripts: ['/sw-notificacoes.js'] },
+      includeAssets: ['apple-touch-icon.png', 'sw-notificacoes.js'],
       manifest: {
+        id: '/',
         name: 'Multiverso RPG Anime System',
         short_name: 'RPG System',
         description: 'Painel do Mestre e Fichas de Personagem Interativas',
+        lang: 'pt-BR',
+        start_url: '/',
+        scope: '/',
         theme_color: '#050505',
         background_color: '#050505',
-        display: 'standalone', 
+        display: 'standalone',
         icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
-          }
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          // Com margem: o Android recorta o ícone em círculo/quadrado sem cortar o desenho.
+          { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       }
     })

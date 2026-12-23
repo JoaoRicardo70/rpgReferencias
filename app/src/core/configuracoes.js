@@ -28,7 +28,10 @@ export const PADROES_CONFIG = {
     // Efeitos nos resultados especiais (crítico, fatal, falha): intensos (tremor, faíscas, brasas), suaves ou desligados.
     dadoEfeitos: 'intensos',
     // Lançar o dado com a mão: arrastar e soltar (senão ele é lançado sozinho).
-    dadoMao: false
+    dadoMao: false,
+    // 🔔 Notificações no celular/PC (core/notificacoes.js), com o app em segundo plano: resposta da Sexta/BB e recados.
+    notificarSexta: true,
+    notificarRecados: true
 };
 
 export const OPCOES_ENUM_CONFIG = {
@@ -60,6 +63,8 @@ function normalizar(bruto, base = PADROES_CONFIG) {
     if (typeof bruto.reduzirAnimacoes === 'boolean') saida.reduzirAnimacoes = bruto.reduzirAnimacoes;
     if (typeof bruto.dadoMao === 'boolean') saida.dadoMao = bruto.dadoMao;
     if (typeof bruto.interromperFalando === 'boolean') saida.interromperFalando = bruto.interromperFalando;
+    if (typeof bruto.notificarSexta === 'boolean') saida.notificarSexta = bruto.notificarSexta;
+    if (typeof bruto.notificarRecados === 'boolean') saida.notificarRecados = bruto.notificarRecados;
     Object.keys(OPCOES_ENUM_CONFIG).forEach(k => { if (OPCOES_ENUM_CONFIG[k].includes(bruto[k])) saida[k] = bruto[k]; });
     return saida;
 }

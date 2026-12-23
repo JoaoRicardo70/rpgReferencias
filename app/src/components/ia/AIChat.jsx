@@ -642,6 +642,9 @@ export function AIChat() {
     const anexoInteiro = anexoCompleto && anexoCompleto.nome === nomeArquivo ? anexoCompleto : null;
     const comTela = !!(podeVerTela && verTela);
     const podeEnviar = !carregando && (mensagem.trim() || arquivoTexto || comTela);
+    // ↻ Um recado que chega depois de um erro não esconde o "Tentar de novo".
+    let idxUltimaSemRecado = historico.length - 1;
+    while (idxUltimaSemRecado >= 0 && historico[idxUltimaSemRecado]?.tipo === 'recado') idxUltimaSemRecado--;
 
     return (
         <div className="sexta-chat-layout">
@@ -674,7 +677,7 @@ export function AIChat() {
                 <div ref={chatRef} className="def-box sexta-chat-mensagens" aria-live="polite">
                     {historico.length === 0 && respostaParcial === null && <div className="sexta-chat-vazio">{persona === 'bb' ? 'A BB-chan assumiu o terminal, Senpai.' : 'A Sexta-Feira está online e pronta para ajudar.'} Experimente um atalho abaixo ou mencione alguém com @.</div>}
                     {historico.map((msg, i) => (
-                        <MensagemChat key={i} msg={msg} meuNome={meuNome} ultima={i === historico.length - 1} msgIdx={i} />
+                        <MensagemChat key={i} msg={msg} meuNome={meuNome} ultima={i === idxUltimaSemRecado} msgIdx={i} />
                     ))}
                     {carregando && (
                         <div className="sexta-msg sexta-msg-ai">
