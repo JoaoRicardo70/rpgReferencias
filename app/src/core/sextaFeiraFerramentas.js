@@ -377,7 +377,8 @@ async function executarLote(tipo, a, estado, registrarProposta, cartoesDaConvers
         ok: true, criados, cartoes,
         ...(deixados ? { faltaram: `${deixados} item(ns) passaram do limite de ${MAX_LOTE}: chame de novo com o resto.` } : {}),
         instrucao: `Diga que preparou ${criados} cartões (eles aparecem abaixo da sua resposta${estado.isMestre ? ', com Aplicar e "Aprovar todos"' : ''}). `
-            + 'Cite em uma frase o que adaptou às mecânicas atuais. Se algum item falhou, diga qual e por quê. Nada foi gravado ainda.',
+            + 'Cite em uma frase o que adaptou às mecânicas atuais. Se algum item falhou, diga qual e por quê. Nada foi gravado ainda.'
+            + (cartoes.some(c => (c.ajustes || []).some(x => /^Sem dados de dano/.test(x))) ? ' Antes de responder: os cartões com "Sem dados de dano" nos ajustes precisam de dados (dadosExtraQtd e dadosExtraFaces, até o teto do elemento) — corrija TODOS de uma vez, na mesma rodada, com a ferramenta individual (editar = id do cartão, o mesmo alvo do lote). Se a técnica não causa dano, mande tipoMecanica "suporte" no lugar.' : ''),
     };
 }
 

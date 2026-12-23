@@ -124,12 +124,13 @@ describe('normalizarMagia', () => {
             energiaCombustao: 'MANA', alvosAfetados: 'Inimigos',
         });
         expect(r.objeto).toMatchObject({ tipoMecanica: 'saving', savingAttr: 'constituicao', bonusTipo: 'mult_dano', bonusValor: '3', energiaCombustao: 'mana', alvosAfetados: 'inimigos' });
-        expect(r.avisos).toEqual([]);
+        // Sem dados num elemento com teto: só o lembrete do teto (core/limiteDados.js).
+        expect(r.avisos).toEqual([expect.stringMatching(/^Sem dados de dano: o teto de Elementos Básicos é 50/)]);
     });
     it('enums invalidos usam padrao e avisam', () => {
         const r = normalizarMagia({ nome: 'X', elemento: 'Fogo', tipoMecanica: 'x', savingAttr: 'y', bonusTipo: 'z', energiaCombustao: 'w', alvosAfetados: 'v' });
         expect(r.objeto).toMatchObject({ tipoMecanica: 'ataque', savingAttr: 'destreza', bonusTipo: 'nenhum', energiaCombustao: 'flexivel', alvosAfetados: 'todos' });
-        expect(r.avisos).toHaveLength(5);
+        expect(r.avisos.filter(a => !/^Sem dados de dano/.test(a))).toHaveLength(5);
     });
     it('elemento casa sem diferenciar caixa/acento com ELEMENTOS_CONHECIDOS', () => {
         expect(normalizarMagia({ nome: 'X', elemento: 'agua' }).objeto.elemento).toBe('Agua');
@@ -137,7 +138,7 @@ describe('normalizarMagia', () => {
         expect(normalizarMagia({ nome: 'X', elemento: 'vácuo' }).objeto.elemento).toBe('Vacuo');
         expect(normalizarMagia({ nome: 'X', elemento: 'gelo verdadeiro' }).objeto.elemento).toBe('Gelo Verdadeiro');
         expect(normalizarMagia({ nome: 'X', elemento: 'projeção de aura' }).objeto.elemento).toBe('Projeção de Aura');
-        expect(normalizarMagia({ nome: 'X', elemento: 'agua' }).avisos).toEqual([]);
+        expect(normalizarMagia({ nome: 'X', elemento: 'agua', dadosExtraQtd: 3, dadosExtraFaces: 10 }).avisos).toEqual([]);
     });
     it('elemento desconhecido e mantido mas avisa; vazio vira Neutro', () => {
         const r = normalizarMagia({ nome: 'X', elemento: 'Plasma' });

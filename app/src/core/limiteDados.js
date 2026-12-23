@@ -32,6 +32,12 @@ function lerElemento(nome) {
     return { chave: n, verdadeiro };
 }
 
+// Tabela curta dos limites para a Sexta-Feira ("Elementos Básicos (Fogo, Raio…) 50 · …").
+export function textoLimitesDados() {
+    const nome = (e) => e.charAt(0).toUpperCase() + e.slice(1);
+    return NIVEIS_LIMITE_DADOS.map(n => `${n.rotulo}${n.verdadeiro ? ` ("${nome(n.elementos[0])} Verdadeiro"…)` : ` (${n.elementos.filter(e => e !== 'eter').map(nome).join(', ')})`} ${n.limite}`).join(' · ');
+}
+
 // Nível (e limite padrão) de um elemento, ou null quando o elemento não tem limite.
 export function getNivelLimiteDados(nomeElemento) {
     if (!nomeElemento) return null;

@@ -36,7 +36,7 @@ const PALAVRAS_PROFUNDAS = [
     'calcule', 'calcula', 'calcular', 'cálculo', 'calculo', 'simule', 'simula', 'simular', 'simulação',
     'compare', 'compara', 'comparar', 'comparação', 'estratégia', 'estrategia', 'tática', 'tatica', 'planeje', 'planejar', 'plano',
     'analise', 'analisa', 'analisar', 'análise', 'diagnóstico', 'diagnostico', 'otimize', 'otimizar', 'melhore', 'melhorar',
-    'porquê', 'explique', 'explica', 'explicar', 'regra', 'regras', 'mecânica', 'mecanica', 'mecânicas', 'mecanicas',
+    'transcreva', 'transcrever', 'transcreve', 'transcrição', 'transcricao', 'porquê', 'explique', 'explica', 'explicar', 'regra', 'regras', 'mecânica', 'mecanica', 'mecânicas', 'mecanicas',
     'dano', 'combo', 'combos', 'técnica', 'tecnica', 'técnicas', 'tecnicas',
     'habilidade', 'habilidades', 'magia', 'magias', 'npc', 'npcs', 'lote', 'várias', 'varias', 'vários', 'varios', 'todas',
 ];

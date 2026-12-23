@@ -14,7 +14,7 @@
 import { comSubstitui } from './revisaoProposta.js';
 import { comEditar } from './edicaoSexta.js';
 import { IDS_AMEACAS_NPC, AMEACA_PADRAO, ATRIBUTOS_NPC, VITAIS_NPC, MAX_LISTA_NPC, MAX_NOME_NPC, FATOR_VITAIS_NPC, numerosDoNpc, resumirNpc } from './npcSexta.js';
-import { dadosLimitadosDaTecnica } from './limiteDados.js';
+import { dadosLimitadosDaTecnica, getNivelLimiteDados, textoLimitesDados } from './limiteDados.js';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO } from './efeitos-constants.js';
 import { normalizarPasta } from './pastas.js';
 import { normalizarTipoAcao } from './acoesTecnica.js';
@@ -541,8 +541,18 @@ export function normalizarMagia(dados) {
     // 🎲 Limite de dados do nível do elemento (core/limiteDados.js): a Sexta-Feira não propõe dados acima dele.
     const dadosLimitados = dadosLimitadosDaTecnica(objeto, objeto.dadosExtraQtd, objeto.dadosExtraFaces);
     if (dadosLimitados.limitado) {
-        avisos.push(`Dados acima do limite do elemento (${dadosLimitados.limite} de dano): reduzidos de ${objeto.dadosExtraQtd}d${objeto.dadosExtraFaces} para ${dadosLimitados.qtd}d${dadosLimitados.faces}.`);
-        objeto.dadosExtraQtd = dadosLimitados.qtd;
+        // Um dado só já maior que o teto (1d100 com teto 50): vira 1 dado do tamanho do teto, em vez de zerar.
+        const qtd = dadosLimitados.qtd > 0 ? dadosLimitados.qtd : 1;
+        const faces = dadosLimitados.qtd > 0 ? dadosLimitados.faces : Math.max(1, Math.floor(dadosLimitados.limite));
+        avisos.push(`Dados acima do limite do elemento (${dadosLimitados.limite} de dano): reduzidos de ${objeto.dadosExtraQtd}d${objeto.dadosExtraFaces} para ${qtd}d${faces}.`);
+        objeto.dadosExtraQtd = qtd;
+        objeto.dadosExtraFaces = faces;
+    }
+    // Técnica de dano sem dados, num elemento com teto: avisa o teto para ela preencher (o cartão mostra "0 de 50").
+    const nivelDados = getNivelLimiteDados(objeto.elemento);
+    if (!objeto.dadosExtraQtd && dadosLimitados.limite && (tipoMecanica === 'ataque' || tipoMecanica === 'saving')) {
+        const sugestao = Math.max(1, Math.floor(dadosLimitados.limite / 10));
+        avisos.push(`Sem dados de dano: o teto de ${nivelDados ? nivelDados.rotulo : objeto.elemento} é ${dadosLimitados.limite} (até ${sugestao}d10).`);
     }
     anexarEstadosReflexoSuporte(objeto, d, avisos);
     if (!objeto.nome) avisos.push('Falta o nome.');
@@ -897,19 +907,20 @@ export const DECLARACOES_CRIACAO = [
     },
     {
         name: 'propor_magia',
-        description: 'Prepara uma Técnica Elemental (magia). NÃO grava: vira um cartão de confirmação.',
+        description: `Prepara uma Técnica Elemental (magia): vai para a aba do elemento dela nas Técnicas Elementais. Toda técnica de elemento (Fogo, Água, Raio, Gelo, Luz…), inclusive as de uma parte da ficha como "Elementos Básicos", é Técnica Elemental, nunca habilidade/poder. NÃO grava: vira um cartão de confirmação. DADOS: o dano dos dados (dadosExtraQtd × dadosExtraFaces) tem teto pelo nível do elemento; use até esse teto conforme a força da técnica (ex.: Fogo 50 → até 5d10; Fogo Verdadeiro 150 → até 15d10). Tetos: ${textoLimitesDados()}. Outros elementos: sem teto.`,
         parameters: {
             type: 'OBJECT',
             properties: {
                 alvo: ALVO_SCHEMA,
                 nome: { type: 'STRING' }, descricao: { type: 'STRING' },
-                elemento: { type: 'STRING', description: 'Ex.: Fogo, Raio, Vento, Agua, Terra, Neutro, Gelo, Luz, Trevas, Solar...' },
+                elemento: { type: 'STRING', description: 'O elemento da técnica (a aba onde ela fica). Ex.: Fogo, Raio, Vento, Agua, Terra, Neutro, Gelo, Luz, Trevas, Solar... Parte "Verdadeiros" da ficha → "Fogo Verdadeiro", "Agua Verdadeira"...' },
                 elementosAfetados: { type: 'STRING' },
                 tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA },
                 savingAttr: { type: 'STRING', enum: ATRIBUTOS_SAVING },
                 bonusTipo: { type: 'STRING', enum: BONUS_MAGIA }, bonusValor: { type: 'NUMBER' },
                 custoValor: { type: 'NUMBER' }, energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
-                dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' },
+                dadosExtraQtd: { type: 'INTEGER', description: 'Quantidade de dados de dano. qtd × faces fica até o teto do elemento.' },
+                dadosExtraFaces: { type: 'INTEGER', description: 'Faces do dado (ex.: 10 em 5d10).' },
                 alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' },
                 alvosAfetados: { type: 'STRING', enum: ALVOS_MAGIA }, duracaoZona: { type: 'INTEGER' },
                 aplicaEstados: ESTADOS_SCHEMA, reflexo: REFLEXO_SCHEMA, suporte: SUPORTE_SCHEMA,
