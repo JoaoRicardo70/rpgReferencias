@@ -4,6 +4,7 @@
 // com as listas REAIS do sistema (elementos, energias, mecânicas, estados), lê a resposta, valida cada técnica e prepara a PRÉVIA
 // que o jogador revisa antes de gravar em ficha.ataquesElementais. Nada vem direto da IA para a ficha sem passar por aqui.
 // ==========================================
+import { lerDadoDeDano } from './danoDados';
 import { ESTADOS } from './condicoes.js';
 import { lerRespostaDaIA, juntarNotas } from './importadorIA.js';
 import { normalizarAplicaEstados } from './estadosGolpe.js';
@@ -45,6 +46,7 @@ CAMPOS DE CADA ITEM
 - "nome" e "descricao" (copie o texto original da técnica, sem resumir).
 - "elemento": ${conhecidos.length ? `use EXATAMENTE um destes nomes: ${conhecidos.join(', ')}` : 'o elemento da técnica'}. Se o texto não disser ou não houver equivalente, use "${elementoPadrao}".
 - "danoQtd" e "danoFaces": "15d6" vira 15 e 6. Sem dano: 0 e 0.
+- "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
 - "custoPercentual": custo em % da energia, se o texto disser (senão 0). "custoPercentualMax": só se o texto der uma faixa (ex.: "10% a 30%" = 10 e 30), senão 0.
 - "energiaCombustao": "mana", "aura", "chakra", "corpo", "pontosVitais", "pontosMortais", "livre" (sem custo) ou "flexivel" (se não estiver claro).
 - "tipoMecanica": "ataque" (rola Acerto contra a CA), "saving" (o alvo faz teste de resistência), "infusao" (buff/infusão) ou "suporte" (cura/apoio). Na dúvida, "ataque".
@@ -113,6 +115,8 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
     let custoMax = Math.max(0, Math.min(LIMITE_CUSTO, num(p.custoPercentualMax ?? p.custoValorMax)));
     if (custoMax > 0 && custoMax < custo) { avisos.push('Custo máximo menor que o custo; ignorei o máximo.'); custoMax = 0; }
 
+    if (p.dadoPorAlvo && !lerDadoDeDano(p.dadoPorAlvo)) avisos.push('Dado por alvo inválido (use NdM, ex.: 2d6); foi ignorado.');
+
     const objeto = {
         nome, descricao: texto(p.descricao, LIMITE_DESCRICAO), elemento,
         elementosAfetados: texto(p.elementosAfetados, 120),
@@ -120,6 +124,7 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
         custoValor: custo, custoValorMax: custoMax, semComoPoder: false,
         tipoAcao: normalizarTipoAcao(p.tipoAcao),
         dadosExtraQtd: facesBrutas > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces || 20,
+        ...(lerDadoDeDano(p.dadoPorAlvo) ? { dadoPorAlvo: lerDadoDeDano(p.dadoPorAlvo) } : {}),
         energiaCombustao: energia, tipoMecanica: mecanica, savingAttr: saving,
         alcanceQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.alcance ?? p.alcanceQuad, 1))),
         areaQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.area ?? p.areaQuad))),

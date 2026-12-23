@@ -59,6 +59,7 @@ CAMPOS DE CADA ITEM
 - "categoria": ${categoriasDoPrompt(padrao, ficha).map(id => `"${id}"`).join(', ')} (se o texto não disser, use "${padrao}"). ${categoriasDoPrompt(padrao, ficha).filter(id => EXPLICACAO_CATEGORIA[id]).map(id => EXPLICACAO_CATEGORIA[id]).join('; ')}${categoriasDoPrompt(padrao, ficha).some(id => EXPLICACAO_CATEGORIA[id]) ? '. Só use essas categorias especiais se o texto deixar claro.' : ''}
 - "danoQtd" e "danoFaces": "15d6" vira 15 e 6. Sem dano: 0 e 0.
 - "dadosExtra" (opcional): quando o dano rola MAIS DE UM tipo de dado ("100d4+25d10", "138d4+29d6+20d8+77d10"), ponha o primeiro em danoQtd/danoFaces e os outros aqui: [{"qtd":25,"faces":10}]. Sem dados extras, omita.
+- "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
 - "statusFatores" (opcional): quando o dano soma N x um atributo ("3*dex", "8*str", "3*PM"): {"destreza":3} (chaves: forca, destreza, inteligencia, sabedoria, energiaEsp, carisma, stamina, constituicao; PM/poder mágico = inteligencia, presença = carisma). Termos que você não sabe mapear (ex.: "att") NÃO entram: vão para "naoAplicado". Esse fator vale SÓ no dano.
 - "custoPercentual": custo em % das energias, se o texto disser (senão 0). "alcance" e "area": em quadrados (senão 0).
 - "tipoAcao": "acao", "bonus", "reacao", "movimento", "livre" ou "" se não estiver claro.

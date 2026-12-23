@@ -28,7 +28,7 @@ import { normalizarAoDesligar } from './aoDesligar.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EVENTOS_GATILHO, ACOES_GATILHO, PERIODOS_GATILHO, NIVEIS_ACERTO, OPS_CONTADOR_ACAO, OPS_CONTADOR_EVENTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, descreverGatilho } from './gatilhos.js';
 import { fatoresComApelidos } from './formulaDano.js';
-import { ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from './danoDados.js';
+import { ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito, lerDadoDeDano, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from './danoDados.js';
 import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO, ATRIBUTOS_COM_ESCOPO_DANO } from './efeitosCondicionais.js';
 import { efeitoPodeValerParaAliados } from './efeitosDeAliados.js';
 import { efeitoPodeValerParaInimigos } from './efeitosDeInimigos.js';
@@ -199,6 +199,13 @@ function escolher(valor, lista, padrao, rotulo, avisos) {
     if (achado !== undefined) return achado;
     avisos.push(`${rotulo} "${valor}" não existe no sistema; usei "${padrao || 'Padrão'}".`);
     return padrao;
+}
+
+// 🎯 "+NdM por alvo atingido além do primeiro" (core/danoDados.js); inválido sai com aviso.
+function anexarDadoPorAlvo(objeto, d, avisos) {
+    if (d.dadoPorAlvo === undefined || d.dadoPorAlvo === null || d.dadoPorAlvo === '') return;
+    const dado = lerDadoDeDano(d.dadoPorAlvo);
+    if (dado) objeto.dadoPorAlvo = dado; else avisos.push('Dado por alvo inválido (use NdM, ex.: 2d6); foi ignorado.');
 }
 
 // `contadores`: [{ id, nome }] da ficha de quem recebe; `escalaContador.contadorId` pode vir como id OU como NOME do contador.
@@ -460,6 +467,7 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     let listaExtras = extras.lista;
     if (objeto.dadosQtd === 0 && listaExtras.length > 0) { objeto.dadosQtd = listaExtras[0].qtd; objeto.dadosFaces = listaExtras[0].faces; listaExtras = listaExtras.slice(1); }
     if (listaExtras.length > 0) objeto.dadosExtra = listaExtras;
+    anexarDadoPorAlvo(objeto, d, avisos);
     if (d.statusFatores !== undefined && d.statusFatores !== null) {
         const fat = normalizarStatusFatores(fatoresComApelidos(d.statusFatores));
         if (fat.descartados > 0) avisos.push(`${fat.descartados} fator(es) de atributo inválido(s) (atributo desconhecido, N <= 0 ou acima de ${LIMITES_DANO_DADOS.fatorMax}) foram descartados.`);
@@ -676,6 +684,7 @@ export function normalizarMagia(dados) {
         objeto.dadosExtraQtd = qtd;
         objeto.dadosExtraFaces = faces;
     }
+    anexarDadoPorAlvo(objeto, d, avisos);
     // Técnica de dano sem dados, num elemento com teto: avisa o teto para ela preencher (o cartão mostra "0 de 50").
     const nivelDados = getNivelLimiteDados(objeto.elemento);
     if (!objeto.dadosExtraQtd && dadosLimitados.limite && (tipoMecanica === 'ataque' || tipoMecanica === 'saving')) {
@@ -1023,6 +1032,7 @@ export const DECLARACOES_CRIACAO = [
                 elementosAfetados: { type: 'STRING' },
                 dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' },
                 dadosExtra: { type: 'ARRAY', description: 'Outros tipos de dado rolados JUNTO com dadosQtd/dadosFaces (ex.: "100d4+25d10" = dadosQtd 100, dadosFaces 4, dadosExtra [{"qtd":25,"faces":10}]). Omita se houver só um tipo de dado.', items: { type: 'OBJECT', properties: { qtd: { type: 'INTEGER' }, faces: { type: 'INTEGER' } }, required: ['qtd', 'faces'] } },
+                dadoPorAlvo: { type: 'STRING', description: 'Opcional: dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").' },
                 statusFatores: { type: 'OBJECT', description: 'N x o valor EXIBIDO do atributo, SÓ no dano ("3*dex+3*PM" = {"destreza":3,"inteligencia":3}). Chaves: forca, destreza, inteligencia, sabedoria, energiaEsp, carisma, stamina, constituicao. Termos que você não sabe mapear (ex.: "att"): NÃO invente, deixe em notasIA.' },
                 custoPercentual: { type: 'NUMBER', description: '% de energia gasta ao usar.' },
                 alcance: { type: 'NUMBER' }, area: { type: 'NUMBER' },
@@ -1099,6 +1109,7 @@ export const DECLARACOES_CRIACAO = [
                 energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
                 dadosExtraQtd: { type: 'INTEGER', description: 'Quantidade de dados de dano. qtd × faces fica até o teto do elemento.' },
                 dadosExtraFaces: { type: 'INTEGER', description: 'Faces do dado (ex.: 10 em 5d10).' },
+                dadoPorAlvo: { type: 'STRING', description: 'Opcional: dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").' },
                 alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' },
                 alvosAfetados: { type: 'STRING', enum: ALVOS_MAGIA }, duracaoZona: { type: 'INTEGER' },
                 aplicaEstados: ESTADOS_SCHEMA, reflexo: REFLEXO_SCHEMA, suporte: SUPORTE_SCHEMA,
@@ -1147,7 +1158,7 @@ export const DECLARACOES_CRIACAO = [
                 },
                 magias: {
                     type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} Técnicas Elementais.`,
-                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, custoValor: { type: 'NUMBER', description: '% da energia (5–30% comum), não pontos.' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
+                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, dadoPorAlvo: { type: 'STRING' }, custoValor: { type: 'NUMBER', description: '% da energia (5–30% comum), não pontos.' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
                 },
                 itens: {
                     type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} itens.`,

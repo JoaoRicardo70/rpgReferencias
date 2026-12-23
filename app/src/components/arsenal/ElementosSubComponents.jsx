@@ -8,6 +8,7 @@ import { ABAS_CARTAO } from '../../core/grimorioCartao';
 import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
+import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import EnsinarBotao from '../shared/EnsinarBotao';
 import EnsinamentosRecebidos from '../shared/EnsinamentosRecebidos';
@@ -486,6 +487,7 @@ export function ElementosMagiaCard({ magia }) {
             <section className={painel('combate')} aria-label="Combate">
                 <DescricoesAtaqueEditor colecao="ataquesElementais" itemId={magia.id} />
                 <TiposDanoEditor colecao="ataquesElementais" itemId={magia.id} />
+                <DadoPorAlvoEditor colecao="ataquesElementais" itemId={magia.id} />
                 <GenjutsuEditor colecao="ataquesElementais" itemId={magia.id} />
                 <EstadosGolpeEditor colecao="ataquesElementais" itemId={magia.id} comReflexo />
                 <SuporteEditor colecao="ataquesElementais" itemId={magia.id} />

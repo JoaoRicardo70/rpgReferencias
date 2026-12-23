@@ -5,6 +5,8 @@
 //    aceita `quando` (core/efeitosCondicionais.js). Multiplicadores NÃO multiplicam esse dano (continuam só no Poder).
 //  • `dadosExtra` (campo da Habilidade/Técnica): [{ qtd, faces }] outros tipos de dado rolados junto com os dados principais da fonte
 //    (ex.: 100d4 + 25d10 = dadosQtd 100 / dadosFaces 4 + dadosExtra [{ qtd: 25, faces: 10 }]).
+//  • `dadoPorAlvo` (campo da Habilidade/Técnica): { qtd, faces } somado por alvo ATINGIDO além do primeiro num ataque de Área
+//    (2d6 com 3 atingidos = +4d6 no dano do golpe, para todos).
 //  • `statusFatores` (campo da Habilidade/Técnica): { atributo: N } soma N x o valor EXIBIDO do atributo.
 //
 // ⚠️ GARANTIA DE ESCOPO: `statusFatores` vale SÓ no cálculo do DANO. Ele é lido em um único lugar (core/engine.js > calcularDano, via
@@ -54,14 +56,14 @@ export function normalizarValorDanoDados(valor) {
 }
 
 // Lista de { qtd, faces } válida (inválidos saem), com o limite de tipos. Devolve { lista, descartados }.
-export function normalizarDadosExtra(bruto) {
+export function normalizarDadosExtra(bruto, limite = LIMITES_DANO_DADOS.gruposExtra) {
     const entrada = Array.isArray(bruto) ? bruto : [];
     const lista = [];
     entrada.forEach((item) => {
         const d = lerDadoDeDano(item);
         if (d) lista.push(d);
     });
-    const mantidos = lista.slice(0, LIMITES_DANO_DADOS.gruposExtra);
+    const mantidos = lista.slice(0, limite);
     return { lista: mantidos, descartados: entrada.length - mantidos.length };
 }
 
@@ -97,18 +99,28 @@ export function fatoresDaFonte(fonte) {
     return normalizarStatusFatores(fonte && fonte.statusFatores).fatores;
 }
 
-// Dados extras de uma fonte, já validados.
+// Dados extras de uma fonte, já validados. O que se grava tem no máximo `gruposExtra` tipos; no golpe ainda entram até 2 (o dado por alvo
+// atingido e o da reutilização), que não podem tomar o lugar dos da própria fonte.
 export function dadosExtraDaFonte(fonte) {
-    return normalizarDadosExtra(fonte && fonte.dadosExtra).lista;
+    return normalizarDadosExtra(fonte && fonte.dadosExtra, LIMITES_DANO_DADOS.gruposExtra + 2).lista;
+}
+
+// 🎯 Dados que a fonte soma pelo número de alvos atingidos: null (sem o campo, ou até 1 atingido) ou { qtd, faces } já multiplicado.
+export function dadosPorAlvosAtingidos(fonte, atingidos) {
+    const d = lerDadoDeDano(fonte && fonte.dadoPorAlvo);
+    const alem = Math.floor(Number(atingidos) || 0) - 1;
+    return d && alem > 0 ? { qtd: Math.min(LIMITES_DANO_DADOS.qtdMax, d.qtd * alem), faces: d.faces } : null;
 }
 
 // Texto curto "100d4 + 25d10 + 3xDestreza" para resumos.
-export function resumirFormulaDeDano({ dadosQtd, dadosFaces, dadosExtra, statusFatores } = {}) {
+export function resumirFormulaDeDano({ dadosQtd, dadosFaces, dadosExtra, statusFatores, dadoPorAlvo } = {}) {
     const partes = [];
     if (Number(dadosQtd) > 0) partes.push(`${Number(dadosQtd)}d${Number(dadosFaces) || 20}`);
     normalizarDadosExtra(dadosExtra).lista.forEach(d => partes.push(formatarDadoDeDano(d)));
     const { fatores } = normalizarStatusFatores(statusFatores);
     Object.keys(fatores).forEach(a => partes.push(`${fatores[a]}x${a}`));
+    const porAlvo = lerDadoDeDano(dadoPorAlvo);
+    if (porAlvo) partes.push(`${formatarDadoDeDano(porAlvo)} por alvo extra`);
     return partes.join(' + ');
 }
 

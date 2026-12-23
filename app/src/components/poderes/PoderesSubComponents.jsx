@@ -3,6 +3,7 @@ import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import RascunhoSexta from '../ia/RascunhoSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
+import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import HabilidadesDoPoder from './HabilidadesDoPoder';
 import { UsoDiretoUsar, UsoDiretoEditor } from './UsoDireto';
@@ -1206,6 +1207,7 @@ export function PoderesLista() {
                                 <UsoDiretoEditor poder={p} />
                                 <DescricoesAtaqueEditor colecao="poderes" itemId={p.id} />
                                 <TiposDanoEditor colecao="poderes" itemId={p.id} />
+                                <DadoPorAlvoEditor colecao="poderes" itemId={p.id} />
                                 <GenjutsuEditor colecao="poderes" itemId={p.id} />
                                 <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />
                                 <SuporteEditor colecao="poderes" itemId={p.id} />

@@ -683,7 +683,9 @@ export function AtaqueFormProvider({ children }) {
             const base = Array.isArray(p.dadosExtra) ? p.dadosExtra : [];
             return ehReuso && reuso.dadoExtra && String(p.id) === String(reuso.fonteId) ? [...base, { qtd: reuso.dadoExtra.qtd, faces: reuso.dadoExtra.faces }] : base;
         };
-        const todasHabilidades = montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDoGolpe, magias: magiasDoGolpe, skillCfg, dadosExtraDoPoder });
+        // 🎯 Alvos que o Acerto em Área atingiu: o `dadoPorAlvo` da fonte cresce com eles.
+        const atingidos = acertoDoGolpe && Array.isArray(acertoDoGolpe.alvosArea) ? acertoDoGolpe.alvosArea.filter(a => a && a.acertou).length : 0;
+        const todasHabilidades = montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDoGolpe, magias: magiasDoGolpe, skillCfg, dadosExtraDoPoder, atingidos });
         const configArma = salvoResolvido
             ? { statusUsados: salvoResolvido.armaStatusUsados, energiaCombustao: energiaDaArmaNoGolpe(salvoResolvido.armaEnergiaCombustao, opcoes), percEnergia: salvoResolvido.armaPercEnergia }
             : { statusUsados: armaStatusUsados, energiaCombustao: armaEnergiaCombustao, percEnergia: parseFloat(armaPercEnergia) || 0 };
