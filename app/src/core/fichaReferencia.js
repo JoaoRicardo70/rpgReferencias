@@ -347,8 +347,20 @@ export function lerReferencia(texto, secao = '', pagina = 1, opcoes = {}) {
     if (melhorTitulo > 0) {
         comRotulos = true;
         // Os títulos com MAIS termos da consulta ("Técnicas de FOGO" ganha de "Técnicas de Água").
-        const candidatos = [];
+        let candidatos = [];
         notas.forEach((n, i) => { if (n.noTitulo === melhorTitulo) candidatos.push(i); });
+        // Nome exato de uma aba ou capítulo ("Elementos Básicos") ganha dos que só o contêm ("Elementos Básicos
+        // Verdadeiros"). Uma técnica com o nome exato ("Fogo:") não tira o lugar do capítulo dela.
+        const pedidoExato = chaveAba(consulta);
+        const exatos = candidatos.filter(i => (ehAba[i] || niveis[i] < 4 || temPalavraForte(blocos[i])) && chaveAba(blocos[i].titulo) === pedidoExato);
+        // Só quando o exato está no nível mais alto dos empatados (um "## Fogo" solto não tira o lugar de "# TÉCNICAS DE
+        // FOGO"); os que saíram continuam em "tambemCitam", para ela saber que existem.
+        const topo = candidatos.reduce((m, i) => Math.min(m, niveis[i]), Infinity);
+        const foraDoExato = [];
+        if (exatos.some(i => niveis[i] === topo)) {
+            candidatos.forEach((i) => { if (!exatos.includes(i)) foraDoExato.push(i); });
+            candidatos = exatos;
+        }
         // Entre os empatados, só os do nível mais alto: o capítulo "TÉCNICAS DE FOGO" (ou "## Fogo") ganha de uma
         // habilidade solta de outra parte ("Fogo Interior:" em PASSIVAS). Todos no nível de "Título:": os que têm cara
         // de capítulo ("Técnicas de…", "Habilidades…"); se nenhum tiver, todos (como antes).
@@ -372,7 +384,7 @@ export function lerReferencia(texto, secao = '', pagina = 1, opcoes = {}) {
                 else { dono.set(j, i); ultimaTecnica = j; }
             });
         });
-        candidatos.forEach((i) => { if (!escolhidos.has(i) && !ehPrincipal.has(i)) tambem.push(i); });
+        [...candidatos, ...foraDoExato].forEach((i) => { if (!escolhidos.has(i) && !ehPrincipal.has(i)) tambem.push(i); });
     } else {
         // Nenhum título bate: as seções que citam mais termos no conteúdo.
         const melhorCorpo = notas.reduce((m, n) => Math.max(m, n.noCorpo), 0);
