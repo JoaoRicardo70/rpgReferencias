@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useFichaForm, ATRIBUTO_OPTIONS, CLASSES_OPTIONS, STATS, ENERGIAS } from './FichaFormContext';
 import FormasEditor from '../shared/FormasEditor';
 import { TIPOS_ACAO_TECNICA } from '../../core/acoesTecnica';
-import { ATRIBUTO_REDUCAO_DANO, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, getAlvosReducao, habilidadeEstaLigada, TIPO_HABILIDADE_ATIVA, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano.js';
-import { TIPOS_DANO, PREFIXO_TIPO_DANO, NATUREZAS_DEFESA, rotuloTipoDano, naturezaDaReducao, naturezaDoEfeito } from '../../core/tiposDano.js';
-import { listarEfeitosDeAtributo } from '../../core/percepcaoPoder.js';
+import { listarReducoesDeEfeitos, naturezaDaReducaoDeEfeito, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, getAlvosReducao, habilidadeEstaLigada, TIPO_HABILIDADE_ATIVA, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano.js';
+import { TIPOS_DANO, PREFIXO_TIPO_DANO, NATUREZAS_DEFESA, rotuloTipoDano, NATUREZA_OUTRA, naturezaDaReducao, naturezaDoEfeito } from '../../core/tiposDano.js';
+import { CATEGORIAS_ALVO, PREFIXO_CATEGORIA, rotuloAlvoDano } from '../../core/alvoDano.js';
 const rotuloNatureza = (id) => (NATUREZAS_DEFESA.find(n => n.id === id) || NATUREZAS_DEFESA[NATUREZAS_DEFESA.length - 1]).rotulo;
 import { POLARIDADES, getInfoPolaridade } from '../../core/polaridade.js';
 import { agruparElementosPorCategoria, chaveElemento } from '../../core/elementos.js';
@@ -165,6 +165,7 @@ export function FichaBioGroup() {
 // Rótulo de um alvo de redução: "Todo dano", "🌑 Yin" (polaridade) ou "🔥 Fogo" (elemento).
 function rotuloAlvoReducao(alvo, elementos) {
     if (alvo === 'todos') return 'Todo dano';
+    if (alvo.startsWith(PREFIXO_CATEGORIA)) return `Todos: ${rotuloAlvoDano(alvo)}`;
     if (alvo.startsWith(PREFIXO_TIPO_DANO)) return rotuloTipoDano(alvo.slice(PREFIXO_TIPO_DANO.length));
     if (alvo === 'tipo:projetil') return '🏹 Projéteis (à distância)';
     if (alvo === 'tipo:golpe') return '👊 Golpes (corpo a corpo)';
@@ -191,6 +192,8 @@ function CartaoHabilidadeReducao({ r }) {
                 <input className="input-neon habilidade-card-nome" type="text" placeholder="Nome da habilidade" value={r.nome || ''} onChange={e => atualizarReducaoDano(r.id, 'nome', e.target.value)} />
                 <input className="input-neon reducao-dano-pct" type="number" min="-100" max="100" step="1" value={r.percentual} onChange={e => atualizarReducaoDano(r.id, 'percentual', e.target.value)} title="Percentual de dano reduzido (negativo aumenta o dano)" />
                 <span>%</span>
+                <input className="input-neon reducao-dano-pct" type="number" min="0" step="1" placeholder="fixo" aria-label="Dano negado por golpe (valor fixo)" value={r.fixo ?? ''} onChange={e => atualizarReducaoDano(r.id, 'fixo', e.target.value)} title="Valor fixo negado de cada golpe, depois das porcentagens (ex.: 10 = nega 10 de dano)" />
+                <span>fixo</span>
                 <button className="btn-neon btn-red reducao-dano-remover" onClick={() => removerReducaoDano(r.id)} title="Remover habilidade">✖</button>
             </div>
 
@@ -225,6 +228,9 @@ function CartaoHabilidadeReducao({ r }) {
                     </optgroup>
                     <optgroup label="Tipo de Dano">
                         {TIPOS_DANO.map(t => <option key={t.id} value={`${PREFIXO_TIPO_DANO}${t.id}`}>{t.icone} {t.nome}</option>)}
+                    </optgroup>
+                    <optgroup label="Categoria inteira de elementos">
+                        {CATEGORIAS_ALVO.map(c => <option key={c.id} value={c.id}>Todos: {c.nome}</option>)}
                     </optgroup>
                     <optgroup label="Polaridade do elemento">
                         {Object.values(POLARIDADES).map(pol => <option key={pol.id} value={`pol:${pol.id}`}>{pol.icone} Elemento {pol.nome}</option>)}
@@ -297,7 +303,17 @@ export function FichaCondicoesEElementais() {
     if (!ctx) return null;
 
     const { minhaFicha, modificarCondicao, definirDuracaoEstadoFicha, removerBuffTemporario, toggleAfinidade, condicoesDinamicas, elementosDinamicos, adicionarReducaoDano, definirNaturezaEfeito } = ctx;
-    const reducoesDeEfeitos = [...new Set(listarEfeitosDeAtributo(minhaFicha, ATRIBUTO_REDUCAO_DANO).map(e => e.nome || 'Redução (efeito)'))];
+    // Uma linha por nome (a natureza escolhida é guardada pelo nome do efeito).
+    const efeitosDeReducao = listarReducoesDeEfeitos(minhaFicha);
+    const reducoesDeEfeitos = [...new Set(efeitosDeReducao.map(e => e.nome))].map((nome) => {
+        const iguais = efeitosDeReducao.filter(e => e.nome === nome);
+        const naturezas = new Set(iguais.map(e => naturezaDaReducaoDeEfeito({}, e)));
+        return {
+            nome,
+            contra: iguais.some(e => e.alvo) ? [...new Set(iguais.map(e => rotuloAlvoDano(e.alvo)))].join(', ') : '',
+            automatica: naturezas.size === 1 ? ` (${rotuloNatureza([...naturezas][0])})` : '',
+        };
+    });
     const reducoes = Array.isArray(minhaFicha.reducoesDano) ? minhaFicha.reducoesDano : [];
     const passivas = reducoes.filter(r => r && r.tipo === TIPO_HABILIDADE_PASSIVA);
     const ativas = reducoes.filter(r => r && r.tipo !== TIPO_HABILIDADE_PASSIVA);
@@ -421,11 +437,11 @@ export function FichaCondicoesEElementais() {
                 {reducoesDeEfeitos.length > 0 && (
                     <div className="habilidade-grupo">
                         <h4 className="habilidade-grupo-titulo">✨ Reduções vindas de efeitos ligados <span>(diga a natureza de cada uma)</span></h4>
-                        {reducoesDeEfeitos.map(nome => (
+                        {reducoesDeEfeitos.map(({ nome, contra, automatica }) => (
                             <label key={nome} className="reducao-natureza">
-                                {nome}
+                                {nome}{contra ? ` (contra ${contra})` : ''}
                                 <select className="input-neon" aria-label={`Natureza de ${nome}`} value={naturezaDoEfeito(minhaFicha, nome)} onChange={e => definirNaturezaEfeito && definirNaturezaEfeito(nome, e.target.value)}>
-                                    {NATUREZAS_DEFESA.map(n => <option key={n.id} value={n.id}>{n.rotulo}</option>)}
+                                    {NATUREZAS_DEFESA.map(n => <option key={n.id} value={n.id}>{n.id === NATUREZA_OUTRA && contra ? `Automática${automatica}` : n.rotulo}</option>)}
                                 </select>
                             </label>
                         ))}

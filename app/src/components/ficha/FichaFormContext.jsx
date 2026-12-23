@@ -7,7 +7,7 @@ import { sincronizarDuracoes, definirDuracaoManual } from '../../core/duracaoEst
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { ELEMENTOS_SISTEMA } from '../../core/elementos.js';
-import { alternarAlvoReducao, TIPO_HABILIDADE_ATIVA, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano.js';
+import { alternarAlvoReducao, limitarReducaoFixa, TIPO_HABILIDADE_ATIVA, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano.js';
 import { NATUREZAS_DEFESA, NATUREZA_OUTRA, chaveNaturezaEfeito } from '../../core/tiposDano.js';
 import useStore from '../../stores/useStore';
 import { getMaximo, getBuffs, getEfeitosDeClasse } from '../../core/attributes.js';
@@ -175,6 +175,7 @@ export function FichaFormProvider({ children }) {
             const r = (f.reducoesDano || []).find(x => x && x.id === id);
             if (!r) return;
             if (campo === 'percentual') r.percentual = Math.min(100, Math.max(-100, parseFloat(valor) || 0));
+            else if (campo === 'fixo') { const n = limitarReducaoFixa(valor); if (n > 0) r.fixo = n; else delete r.fixo; }
             else if (campo === 'descricao') r.descricao = String(valor || '').slice(0, 500);
             else if (campo === 'ativa') r.ativa = !!valor;
             else if (campo === 'tipo') r.tipo = valor === TIPO_HABILIDADE_PASSIVA ? TIPO_HABILIDADE_PASSIVA : TIPO_HABILIDADE_ATIVA;

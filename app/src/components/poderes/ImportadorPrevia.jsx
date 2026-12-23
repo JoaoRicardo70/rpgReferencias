@@ -9,8 +9,8 @@ import { selosDaPrevia } from '../../core/importadorHabilidades';
 const CATEGORIAS = CATEGORIAS_PODER.map(c => ({ id: c.id, rotulo: c.singular }));
 
 const textoEfeito = (e) => (e.multiplicador
-    ? `x${e.valor} em ${String(e.atributo || '').replace('_', ' ').toUpperCase()}`
-    : `${String(e.atributo || '').replace('_', ' ').toUpperCase()} ${String(e.propriedade || '').toUpperCase()} ${e.valor}`);
+    ? `x${e.valor} em ${String(e.atributo || '').replace(/_/g, ' ').toUpperCase()}`
+    : `${String(e.atributo || '').replace(/_/g, ' ').toUpperCase()} ${String(e.propriedade || '').toUpperCase()} ${e.valor}`);
 
 function ListaEfeitos({ titulo, efeitos }) {
     if (!efeitos || efeitos.length === 0) return null;

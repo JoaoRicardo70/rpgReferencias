@@ -48,7 +48,7 @@ export function somarEfeitosDeAtributo(ficha, atributo) {
     return listarEfeitosDeAtributo(ficha, atributo).reduce((t, e) => t + e.valor, 0);
 }
 
-// Mesma varredura, mas devolve CADA efeito separado ({ valor, nome }) — a Redução de Dano
+// Mesma varredura, mas devolve CADA efeito separado ({ valor, nome, escopo? }) — a Redução de Dano
 // (core/reducaoDano.js) aplica uma de cada vez, então não pode receber só a soma.
 export function listarEfeitosDeAtributo(ficha, atributo) {
     const lista = [];
@@ -59,7 +59,7 @@ export function listarEfeitosDeAtributo(ficha, atributo) {
         efeitos.forEach(e => {
             if (!e || String(e.atributo || '').toLowerCase() !== alvo) return;
             const v = parseFloat(e.valor);
-            if (Number.isFinite(v)) lista.push({ valor: v, nome: String(e.nome || e.nomeEfeito || '').trim() });
+            if (Number.isFinite(v)) lista.push({ valor: v, nome: String(e.nome || e.nomeEfeito || '').trim(), ...(e.escopo ? { escopo: String(e.escopo) } : {}) });
         });
     };
     const somarForma = (dono) => {

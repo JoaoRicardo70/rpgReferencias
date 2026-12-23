@@ -4,6 +4,7 @@
 // (aliados/inimigos), a condição ("quando") e a escala (contador/aliados). Formato base: "[ATRIBUTO] PROPRIEDADE: +valor".
 // ==========================================
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, formatarDadoDeDano, dadoDoEfeito } from './danoDados.js';
+import { textoContraDoEfeito } from './alvoDano.js';
 
 export function valorDoEfeitoParaCartao(e) {
     if (!e || typeof e !== 'object') return '+0';
@@ -22,10 +23,12 @@ export function valorDoEfeitoParaCartao(e) {
 
 export function resumirEfeitoParaCartao(e, prefixo = '') {
     if (!e || typeof e !== 'object') return '';
-    const atributo = String(e.atributo || '').replace('_', ' ').toUpperCase();
+    const atributo = String(e.atributo || '').replace(/_/g, ' ').toUpperCase();
     const extras = [];
     if (e.valeParaInimigos === true) extras.push('inimigos');
     if (e.valeParaAliados === true) extras.push('aliados');
+    const contra = textoContraDoEfeito(e).trim();
+    if (contra) extras.push(contra);
     const quando = String(e.quando ?? '').trim();
     if (quando && quando !== 'sempre') extras.push(`quando ${quando.replace(/_/g, ' ').replace(':', ' ')}`);
     if (e.escalaContador && typeof e.escalaContador === 'object') extras.push('escala com contador');

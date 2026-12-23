@@ -12,7 +12,7 @@ import MapaOpcoesGolpe, { MapaOpcoesElemental } from './MapaOpcoesGolpe';
 import { resolverAtaqueSalvo, formulaDesatualizada, descreverAtaqueSalvo } from '../../core/ataquesSalvos';
 import { getRotuloAcaoTecnica } from '../../core/acoesTecnica';
 import { habilidadeEstaLigada, TIPO_HABILIDADE_PASSIVA } from '../../core/reducaoDano';
-import { descreverAlvosReducao } from '../../core/reducaoRotulos';
+import { descreverAlvosReducao, descreverValorReducao } from '../../core/reducaoRotulos';
 import useGastarAcao from '../../hooks/useGastarAcao';
 import SegurarAcao from '../combate/SegurarAcao';
 import { tipoAcaoAoLigar } from '../../core/acaoPoder';
@@ -779,7 +779,7 @@ function MapaLivroDefesas() {
         updateFicha(f => { const x = (f.reducoesDano || []).find(i => i && i.id === r.id); if (x) x.ativa = ligando; });
         salvar();
     };
-    const detalhe = (r) => [ (Number(r.percentual) || 0) + '%', descreverAlvosReducao(r), getRotuloAcaoTecnica(r.tipoAcao) ].filter(Boolean).join(' · ');
+    const detalhe = (r) => [ descreverValorReducao(r), descreverAlvosReducao(r), getRotuloAcaoTecnica(r.tipoAcao) ].filter(Boolean).join(' · ');
 
     return (
         <div className="def-box">

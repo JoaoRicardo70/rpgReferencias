@@ -15,6 +15,8 @@ import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import { tiposArmaDaMesa } from '../../core/requisitosHabilidade';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import FormasEditor from '../shared/FormasEditor';
+import AlvoDaReducao from '../shared/AlvoDaReducao';
+import { textoContraDoEfeito } from '../../core/alvoDano';
 import { afetaPoderCalculado, normalizarAcaoEquipar, ACOES_EQUIPAR_ITEM } from '../../core/acaoPoder';
 
 const FALLBACK = <div style={{ color: 'var(--txt-mudo)', padding: 10 }}>Arsenal provider não encontrado</div>;
@@ -145,7 +147,7 @@ export function ArsenalDadosDano() {
 export function ArsenalEfeitosAtivos() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
-    const { nomeEfeito, setNomeEfeito, novoAtr, setNovoAtr, novoProp, setNovoProp, novoVal, setNovoVal, efeitosTempArsenal, addEfeitoTemp, removerEfeitoTemp } = ctx;
+    const { nomeEfeito, setNomeEfeito, novoAtr, setNovoAtr, novoProp, setNovoProp, novoVal, setNovoVal, novoEscopo, setNovoEscopo, efeitosTempArsenal, addEfeitoTemp, removerEfeitoTemp } = ctx;
 
     return (
         <>
@@ -156,7 +158,7 @@ export function ArsenalEfeitosAtivos() {
                 <select className="input-neon" value={novoAtr} onChange={e => { setNovoAtr(e.target.value); setNovoProp(ajustarPropriedade(e.target.value, novoProp)); }}>
                     {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(grupo => (
                         <optgroup key={grupo.label} label={grupo.label} style={{ background: 'var(--fundo-select)', color: 'var(--txt-ciano)' }}>
-                            {grupo.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}
+                            {grupo.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}
                         </optgroup>
                     ))}
                 </select>
@@ -166,6 +168,7 @@ export function ArsenalEfeitosAtivos() {
                 <input className="input-neon" type="text" placeholder="Valor" value={novoVal} onChange={e => setNovoVal(e.target.value)} />
                 <button className="btn-neon btn-blue" onClick={addEfeitoTemp} style={{ padding: '5px 10px' }}>+ Efeito</button>
             </div>
+            <AlvoDaReducao atributo={novoAtr} valor={novoEscopo} onChange={setNovoEscopo} />
 
             <div style={{ marginTop: 10 }}>
                 {efeitosTempArsenal.length === 0 ? (
@@ -177,7 +180,7 @@ export function ArsenalEfeitosAtivos() {
                         const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes(prop);
                         return (
                             <div key={i} style={{ color: 'var(--txt-ciano)', fontSize: '0.9em', marginBottom: 5, background: 'rgba(0,255,255,0.1)', padding: '5px 10px', borderLeft: '2px solid #0ff', display: 'flex', justifyContent: 'space-between' }}>
-                                <span><strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace('_', ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'} {e.valor || 0}</strong></span>
+                                <span><strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'} {e.valor || 0}</strong>{textoContraDoEfeito(e)}</span>
                                 <button onClick={() => removerEfeitoTemp(i)} style={{ background: 'transparent', color: 'var(--txt-vermelho)', border: 'none', cursor: 'pointer' }}>X</button>
                             </div>
                         );
@@ -191,7 +194,7 @@ export function ArsenalEfeitosAtivos() {
 export function ArsenalEfeitosPassivos() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
-    const { nomeEfeitoPassivo, setNomeEfeitoPassivo, novoAtrPassivo, setNovoAtrPassivo, novoPropPassivo, setNovoPropPassivo, novoValPassivo, setNovoValPassivo, efeitosTempPassivosArsenal, addEfeitoPassivoTemp, removerEfeitoPassivoTemp } = ctx;
+    const { nomeEfeitoPassivo, setNomeEfeitoPassivo, novoAtrPassivo, setNovoAtrPassivo, novoPropPassivo, setNovoPropPassivo, novoValPassivo, setNovoValPassivo, novoEscopoPassivo, setNovoEscopoPassivo, efeitosTempPassivosArsenal, addEfeitoPassivoTemp, removerEfeitoPassivoTemp } = ctx;
 
     return (
         <>
@@ -202,7 +205,7 @@ export function ArsenalEfeitosPassivos() {
                 <select className="input-neon" value={novoAtrPassivo} onChange={e => { setNovoAtrPassivo(e.target.value); setNovoPropPassivo(ajustarPropriedade(e.target.value, novoPropPassivo)); }}>
                     {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(grupo => (
                         <optgroup key={grupo.label} label={grupo.label} style={{ background: 'var(--fundo-select)', color: 'var(--txt-magenta)' }}>
-                            {grupo.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}
+                            {grupo.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}
                         </optgroup>
                     ))}
                 </select>
@@ -212,6 +215,7 @@ export function ArsenalEfeitosPassivos() {
                 <input className="input-neon" type="text" placeholder="Valor" value={novoValPassivo} onChange={e => setNovoValPassivo(e.target.value)} />
                 <button className="btn-neon" style={{ padding: '5px 10px', borderColor: '#f0f', color: 'var(--txt-magenta)' }} onClick={addEfeitoPassivoTemp}>+ Passivo</button>
             </div>
+            <AlvoDaReducao atributo={novoAtrPassivo} valor={novoEscopoPassivo} onChange={setNovoEscopoPassivo} />
 
             <div style={{ marginTop: 10 }}>
                 {efeitosTempPassivosArsenal.length === 0 ? (
@@ -223,7 +227,7 @@ export function ArsenalEfeitosPassivos() {
                         const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes(prop);
                         return (
                             <div key={i} style={{ color: 'var(--txt-magenta)', fontSize: '0.9em', marginBottom: 5, background: 'rgba(255,0,255,0.1)', padding: '5px 10px', borderLeft: '2px solid #f0f', display: 'flex', justifyContent: 'space-between' }}>
-                                <span>PASSIVO: <strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace('_', ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'} {e.valor || 0}</strong></span>
+                                <span>PASSIVO: <strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'} {e.valor || 0}</strong>{textoContraDoEfeito(e)}</span>
                                 <button onClick={() => removerEfeitoPassivoTemp(i)} style={{ background: 'transparent', color: 'var(--txt-vermelho)', border: 'none', cursor: 'pointer' }}>X</button>
                             </div>
                         );

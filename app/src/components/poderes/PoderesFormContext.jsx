@@ -8,7 +8,7 @@ import { verificarAcessoHabilidadeRaca } from '../../core/racasAcesso';
 import { poderBloqueadoParaDono } from '../../core/racasVisibilidade';
 import { ATRIBUTO_DANO_DADOS, normalizarValorDanoDados, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from '../../core/danoDados';
 import { interpretarFormulaDano } from '../../core/formulaDano';
-import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO } from '../../core/efeitosCondicionais';
+import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_DANO, ATRIBUTOS_COM_ESCOPO_ESTADO } from '../../core/efeitosCondicionais';
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
@@ -245,6 +245,11 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo)) {
             esc = normalizarEscopo(escopo, atributo);
             if (!esc) { alert('Escolha a qual estado o efeito se aplica (ou "Todos os estados").'); return null; }
+        }
+        // 🛡️ Redução de dano: contra qual dano vale (vazio = todo dano; sobra do escopo de outro atributo também, como o campo mostra).
+        if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) {
+            esc = normalizarEscopo(escopo, atributo) || '';
+            if (atributo === 'reducao_dano_fixa' && !(parseFloat(valor) > 0)) { alert('Redução fixa: use um valor maior que 0 (quantos pontos de dano são negados por golpe).'); return null; }
         }
         // 🔢 Escalas (core/efeitos-resolver.js): por contador e/ou por aliado em campo; fator numérico diferente de 0 (até 1.000.000); dado de dano não escala.
         const escalas = montarEscalasDoEfeito(escalaForm, atributo);

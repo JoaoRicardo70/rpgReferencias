@@ -15,17 +15,23 @@
 //      (ativa: false = desligada);
 //   2. efeitos ativos (Poderes/Itens/Passivas/Classe...) com o atributo REDUCAO_DANO — qualquer dano;
 //   3. Afinidades da Ficha contra o elemento do golpe: Resistente 50%, Imune 100%, Vulnerável −100%.
+// Redução em VALOR FIXO ("nega 10 de todo dano"): campo `fixo` da Habilidade de Redução e o efeito reducao_dano_fixa. Entra no FIM, depois de todas
+// as porcentagens (inclusive Cenário e Domínio), uma por golpe, e nunca deixa o dano abaixo de 0.
+// Os efeitos de redução podem ter `escopo` = contra qual dano valem (core/alvoDano.js; vazio = todo dano). 100% contra 'cat:...' = imune à categoria.
 // O Domínio elemental (core/dominios.js) entra por fora, como mais um passo (ver Mapa).
 // ==========================================
 import { listarEfeitosDeAtributo } from './percepcaoPoder.js';
 import { getPolaridadeElemento } from './polaridade.js';
 import { chaveElemento } from './elementos.js';
 import { normalizarTipoGolpe } from './tipoGolpe.js';
+import { PREFIXO_CATEGORIA, elementoNaCategoria, normalizarAlvoDano } from './alvoDano.js';
 import {
-    PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
+    PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, NATUREZA_OUTRA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
 } from './tiposDano.js';
 
 export const ATRIBUTO_REDUCAO_DANO = 'reducao_dano';
+export const ATRIBUTO_REDUCAO_DANO_FIXA = 'reducao_dano_fixa';
+export const MAX_REDUCAO_FIXA = 1e15;
 export const ELEMENTO_TODOS = 'todos';
 export const TEXTO_DANO_VERDADEIRO = 'Dano Verdadeiro: ignora reduções, resistências, imunidades e Domínio';
 
@@ -53,6 +59,26 @@ export function limitarPercentualReducao(v) {
     return Math.min(PERCENTUAL_MAX_REDUCAO, Math.max(PERCENTUAL_MIN_REDUCAO, n));
 }
 
+// Valor fixo negado por golpe: número positivo (o resto vira 0).
+export function limitarReducaoFixa(v) {
+    const n = parseFloat(v);
+    return Number.isFinite(n) && n > 0 ? Math.min(MAX_REDUCAO_FIXA, n) : 0;
+}
+
+// Efeitos de redução ligados (percentual e fixo), com o alvo canônico; escopo que não existe no sistema não vale (falha fechada).
+export function listarReducoesDeEfeitos(ficha) {
+    const ler = (atributo, campo, limitar) => listarEfeitosDeAtributo(ficha, atributo)
+        .map(e => ({ nome: e.nome || 'Redução (efeito)', alvo: normalizarAlvoDano(e.escopo), [campo]: limitar(e.valor) }))
+        .filter(e => e.alvo !== null && e[campo] !== 0);
+    return [...ler(ATRIBUTO_REDUCAO_DANO, 'percentual', limitarPercentualReducao), ...ler(ATRIBUTO_REDUCAO_DANO_FIXA, 'fixo', limitarReducaoFixa)];
+}
+
+// Natureza da redução de um efeito: a escolhida na ficha; senão, com alvo específico, deduzida dele (contra elementos = Energética).
+export function naturezaDaReducaoDeEfeito(ficha, efeito) {
+    const escolhida = naturezaDoEfeito(ficha, efeito.nome);
+    return escolhida !== NATUREZA_OUTRA || !efeito.alvo ? escolhida : naturezaDaReducao({}, [efeito.alvo]);
+}
+
 function normalizarElemento(elemento) {
     return String(elemento || '').trim().toLowerCase();
 }
@@ -75,7 +101,7 @@ export function alternarAlvoReducao(alvos, alvo, adicionar) {
     if (adicionar) {
         if (a === ELEMENTO_TODOS) return [ELEMENTO_TODOS];
         lista = lista.filter(x => x !== ELEMENTO_TODOS);
-        const ehElemento = (v) => !v.startsWith(PREFIXO_POLARIDADE) && !v.startsWith(PREFIXO_TIPO_GOLPE) && !v.startsWith(PREFIXO_TIPO_DANO);
+        const ehElemento = (v) => !v.startsWith(PREFIXO_POLARIDADE) && !v.startsWith(PREFIXO_TIPO_GOLPE) && !v.startsWith(PREFIXO_TIPO_DANO) && !v.startsWith(PREFIXO_CATEGORIA);
         if (!lista.some(x => x === a || (ehElemento(x) && ehElemento(a) && chaveElemento(x) === chaveElemento(a)))) lista.push(a);
         return lista.slice(0, 30);
     }
@@ -95,6 +121,7 @@ function alvoCombina(alvo, elemento, el, tipoGolpe = '', tipos = []) {
     if (alvo.startsWith(PREFIXO_TIPO_DANO)) return tipos.includes(alvo.slice(PREFIXO_TIPO_DANO.length));
     // Golpe só Mágico/Energético sem elemento não é "físico" (core/tiposDano.js).
     if (chaveElemento(alvo) === 'fisico' && ehGolpeSemFisico(tipos)) return false;
+    if (alvo.startsWith(PREFIXO_CATEGORIA)) return !(el === 'fisico' && ehGolpeSemFisico(tipos)) && elementoNaCategoria(el, alvo);
     if (alvo.startsWith(PREFIXO_TIPO_GOLPE)) return !!tipoGolpe && normalizarTipoGolpe(alvo.slice(PREFIXO_TIPO_GOLPE.length)) === tipoGolpe;
     if (alvo.startsWith(PREFIXO_POLARIDADE)) {
         return (getPolaridadeElemento(elemento) || null) === alvo.slice(PREFIXO_POLARIDADE.length);
@@ -127,28 +154,33 @@ export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = 
     const elementoComPolaridade = getPolaridadeElemento(elemento) ? elemento : (nomeElemento || elemento);
     // Só uma DEFESA (percentual positivo) é atravessada; fraqueza continua valendo.
     const empurrar = (passo, natureza) => {
-        if (passo.percentual > 0 && atravessa.has(natureza)) passos.atravessadas.push(passo.nome);
+        if ((passo.percentual > 0 || passo.fixo > 0) && atravessa.has(natureza)) {
+            // O valor fixo da mesma habilidade não repete o nome dela.
+            if (!(passo.fixo > 0 && passos.atravessadas.includes(passo.nome))) passos.atravessadas.push(passo.nome);
+        }
         else passos.push(passo);
     };
+
+    // 🌀 Golpe Psíquico sem elemento: só vale Redução de Todo dano ou de um Tipo de Dano (nunca por tipo de golpe, Físico etc.).
+    const soPorTipo = tipos.includes('psiquico') && el === 'fisico';
+    const valeContraOGolpe = (a) => alvoCombina(a, elementoComPolaridade, el, tipo, tipos) && (!soPorTipo || a === ELEMENTO_TODOS || a.startsWith(PREFIXO_TIPO_DANO));
 
     (Array.isArray(ficha.reducoesDano) ? ficha.reducoesDano : []).forEach((r) => {
         if (!habilidadeEstaLigada(r)) return;
         const alvos = getAlvosReducao(r);
-        // 🌀 Golpe Psíquico sem elemento: só vale Redução de Todo dano ou de um Tipo de Dano (nunca por tipo de golpe, Físico etc.).
-        const soPorTipo = tipos.includes('psiquico') && el === 'fisico';
-        const combinados = alvos.filter(a => alvoCombina(a, elementoComPolaridade, el, tipo, tipos) && (!soPorTipo || a === ELEMENTO_TODOS || a.startsWith(PREFIXO_TIPO_DANO)));
-        if (combinados.length === 0) return;
+        if (!alvos.some(valeContraOGolpe)) return;
         const alvo = alvos.length === 1 ? alvos[0] : 'varios';
         const p = limitarPercentualReducao(r.percentual);
-        if (p === 0) return;
-        empurrar({ nome: String(r.nome || '').trim() || (alvo === ELEMENTO_TODOS ? 'Redução de Dano' : 'Resistência'), percentual: p, origem: 'ficha' }, naturezaDaReducao(r, alvos));
+        const fixo = limitarReducaoFixa(r.fixo);
+        const nome = String(r.nome || '').trim() || (alvo === ELEMENTO_TODOS ? 'Redução de Dano' : 'Resistência');
+        if (p !== 0) empurrar({ nome, percentual: p, origem: 'ficha' }, naturezaDaReducao(r, alvos));
+        if (fixo > 0) empurrar({ nome, fixo, origem: 'ficha' }, naturezaDaReducao(r, alvos));
     });
 
-    listarEfeitosDeAtributo(ficha, ATRIBUTO_REDUCAO_DANO).forEach((e) => {
-        const p = limitarPercentualReducao(e.valor);
-        if (p === 0) return;
-        const nome = e.nome || 'Redução (efeito)';
-        empurrar({ nome, percentual: p, origem: 'efeito' }, naturezaDoEfeito(ficha, nome));
+    listarReducoesDeEfeitos(ficha).forEach((e) => {
+        if (!valeContraOGolpe(e.alvo || ELEMENTO_TODOS)) return;
+        const { nome, percentual, fixo } = e;
+        empurrar({ nome, ...(fixo ? { fixo } : { percentual }), origem: 'efeito' }, naturezaDaReducaoDeEfeito(ficha, e));
     });
 
     const af = ficha.afinidades;
@@ -199,20 +231,33 @@ export function textoAtravessadas(passos, tiposDano) {
 }
 
 // Aplica os passos em sequência. Guarda o valor fracionado entre os passos e só arredonda
-// (pra baixo) no fim, pra a ordem e o arredondamento não gerarem diferenças.
+// (pra baixo) no fim, pra a ordem e o arredondamento não gerarem diferenças. Os passos de valor `fixo` ficam sempre por último.
 export function aplicarReducoesSequenciais(dano, passos) {
     const inicial = Math.max(0, Number(dano) || 0);
     let atual = inicial;
     const detalhe = [];
-    (Array.isArray(passos) ? passos : []).forEach((p) => {
-        if (!p) return;
+    const lista = (Array.isArray(passos) ? passos : []).filter(Boolean);
+    lista.forEach((p) => {
         const pct = limitarPercentualReducao(p.percentual);
         if (pct === 0) return;
         const antes = atual;
         atual = Math.max(0, atual * (1 - pct / 100));
         detalhe.push({ nome: p.nome, percentual: pct, antes: inteiroSeguro(antes), depois: inteiroSeguro(atual) });
     });
+    lista.forEach((p) => {
+        const fixo = limitarReducaoFixa(p.fixo);
+        if (fixo === 0 || atual <= 0) return;
+        const antes = atual;
+        atual = Math.max(0, atual - fixo);
+        detalhe.push({ nome: p.nome, percentual: 0, fixo, antes: inteiroSeguro(antes), depois: inteiroSeguro(atual) });
+    });
     return { inicial, final: inteiroSeguro(atual), detalhe };
+}
+
+// "−20%", "+50%" (fraqueza) ou "−10" (valor fixo) de um passo do detalhe.
+export function rotuloValorReducao(d) {
+    if (d.fixo > 0) return `−${d.fixo.toLocaleString('pt-BR')}`;
+    return d.percentual >= 0 ? `−${d.percentual}%` : `+${Math.abs(d.percentual)}%`;
 }
 
 // Texto curto pro feed: "100 → −20% Armadura → 80 → −30% Resistência a Fogo → 56".
@@ -220,8 +265,7 @@ export function descreverReducoes(resultado) {
     if (!resultado || !resultado.detalhe || resultado.detalhe.length === 0) return '';
     const partes = [String(resultado.inicial)];
     resultado.detalhe.forEach((d) => {
-        const sinal = d.percentual >= 0 ? `−${d.percentual}%` : `+${Math.abs(d.percentual)}%`;
-        partes.push(`${sinal} ${d.nome}`, String(d.depois));
+        partes.push(`${rotuloValorReducao(d)} ${d.nome}`, String(d.depois));
     });
     return partes.join(' → ');
 }

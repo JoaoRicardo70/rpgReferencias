@@ -39,6 +39,8 @@ import { transcreverEmPartes } from '../../services/transcricaoIA';
 import LerDeImagemIA from '../shared/LerDeImagemIA';
 import { TEXTO_DAS_IMAGENS } from '../../core/imagemIA';
 import CondicaoDoEfeito from '../shared/CondicaoDoEfeito';
+import { normalizarEscopo } from '../../core/efeitosCondicionais';
+import { textoContraDoEfeito } from '../../core/alvoDano';
 import EscalaContadorEfeito from '../shared/EscalaContadorEfeito';
 import { descreverUsos } from '../../core/usosPoder';
 import { TIPOS_ESCUDO } from '../../core/escudos';
@@ -68,8 +70,8 @@ import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilida
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
 // Texto da condição e do escopo de um efeito na lista (vazio se não tiver nenhum).
-const textoCondicaoEfeito = (e) => [e.quando ? ` · quando: ${e.quando.replace(':', ' ')}` : '', e.escopo ? ` · vale em: ${e.escopo.replace(':', ' ')}` : '', e.escalaContador ? ` · escala: ${e.escalaContador.fator > 0 ? '+' : ''}${e.escalaContador.fator} por ponto do contador` : '', e.valeParaAliados ? ' · vale para aliados em campo' : '', e.valeParaInimigos ? ' · penalidade para os inimigos em campo' : '', e.escalaMovimento ? ` · escala: ${e.escalaMovimento.fator > 0 ? '+' : ''}${e.escalaMovimento.fator} por quadrado percorrido (teto ${e.escalaMovimento.max})` : '', e.escalaAliados ? ` · escala: ${e.escalaAliados.fator > 0 ? '+' : ''}${e.escalaAliados.fator} por aliado em campo${e.escalaAliados.filtro ? ` (${e.escalaAliados.filtro})` : ''}` : ''].join('');
-const textoEfeito = (e) => `${(e.atributo || '').replace('_', ' ').toUpperCase()} ${(e.propriedade || '').toUpperCase()} ${fmtNumero(e.valor)}${e.fixo ? ' (fixo)' : ''}`;
+const textoCondicaoEfeito = (e) => [e.quando ? ` · quando: ${e.quando.replace(':', ' ')}` : '', e.escopo ? (textoContraDoEfeito(e) || ` · vale em: ${e.escopo.replace(':', ' ')}`) : '', e.escalaContador ? ` · escala: ${e.escalaContador.fator > 0 ? '+' : ''}${e.escalaContador.fator} por ponto do contador` : '', e.valeParaAliados ? ' · vale para aliados em campo' : '', e.valeParaInimigos ? ' · penalidade para os inimigos em campo' : '', e.escalaMovimento ? ` · escala: ${e.escalaMovimento.fator > 0 ? '+' : ''}${e.escalaMovimento.fator} por quadrado percorrido (teto ${e.escalaMovimento.max})` : '', e.escalaAliados ? ` · escala: ${e.escalaAliados.fator > 0 ? '+' : ''}${e.escalaAliados.fator} por aliado em campo${e.escalaAliados.filtro ? ` (${e.escalaAliados.filtro})` : ''}` : ''].join('');
+const textoEfeito = (e) => `${(e.atributo || '').replace(/_/g, ' ').toUpperCase()} ${(e.propriedade || '').toUpperCase()} ${fmtNumero(e.valor)}${e.fixo ? ' (fixo)' : ''}`;
 
 // 🔎 Tabela "estágio a estágio" no editor, com a config ainda em rascunho (core/estagios.js >
 // previaEstagios) — mostra exatamente o que cada estágio dá antes de gravar.
@@ -602,10 +604,10 @@ export function PoderesFormEditor() {
                     </div>
                     <input type="text" className="grimorio-form-efeito-nome" placeholder="Nome do Efeito" value={nomeEfeito} onChange={e => setNomeEfeito(e.target.value)} />
                     <div className="grimorio-form-efeito-linha">
-                        <select value={novoAtr} onChange={e => { setNovoAtr(e.target.value); setNovoProp(ajustarPropriedade(e.target.value, novoProp)); }}>
+                        <select value={novoAtr} onChange={e => { setNovoAtr(e.target.value); setNovoProp(ajustarPropriedade(e.target.value, novoProp)); if (normalizarEscopo(novoEscopo, e.target.value) === null) setNovoEscopo(''); }}>
                             {ATRIBUTOS_PODERES.map(grupo => (
                                 <optgroup key={grupo.label} label={grupo.label}>
-                                    {grupo.options.map(a => <option key={a} value={a}>{a === 'dano_dados' ? 'DADO DE DANO' : a.replace('_', ' ').toUpperCase()}</option>)}
+                                    {grupo.options.map(a => <option key={a} value={a}>{a === 'dano_dados' ? 'DADO DE DANO' : a.replace(/_/g, ' ').toUpperCase()}</option>)}
                                 </optgroup>
                             ))}
                         </select>
@@ -623,7 +625,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item">
-                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace('_', ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}</span>
+                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoTemp(i)} title="Remover efeito">✖</button>
                                 </div>
                             );
@@ -636,10 +638,10 @@ export function PoderesFormEditor() {
                     </div>
                     <input type="text" className="grimorio-form-efeito-nome" placeholder="Nome do Efeito Passivo" value={nomeEfeitoPassivo} onChange={e => setNomeEfeitoPassivo(e.target.value)} />
                     <div className="grimorio-form-efeito-linha">
-                        <select value={novoAtrPassivo} onChange={e => { setNovoAtrPassivo(e.target.value); setNovoPropPassivo(ajustarPropriedade(e.target.value, novoPropPassivo)); }}>
+                        <select value={novoAtrPassivo} onChange={e => { setNovoAtrPassivo(e.target.value); setNovoPropPassivo(ajustarPropriedade(e.target.value, novoPropPassivo)); if (normalizarEscopo(novoEscopoPassivo, e.target.value) === null) setNovoEscopoPassivo(''); }}>
                             {ATRIBUTOS_PODERES.map(grupo => (
                                 <optgroup key={grupo.label} label={grupo.label}>
-                                    {grupo.options.map(a => <option key={a} value={a}>{a === 'dano_dados' ? 'DADO DE DANO' : a.replace('_', ' ').toUpperCase()}</option>)}
+                                    {grupo.options.map(a => <option key={a} value={a}>{a === 'dano_dados' ? 'DADO DE DANO' : a.replace(/_/g, ' ').toUpperCase()}</option>)}
                                 </optgroup>
                             ))}
                         </select>
@@ -657,7 +659,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item passivo">
-                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace('_', ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}</span>
+                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoPassivoTemp(i)} title="Remover efeito passivo">✖</button>
                                 </div>
                             );

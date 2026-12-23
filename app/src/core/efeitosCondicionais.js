@@ -21,6 +21,7 @@ import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, filtroAliadoParaTex
 import { efeitosDeInimigosDaMesa } from './efeitosDeInimigos.js';
 import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
 import { alvoAindaNaoAgiuNaMesa } from './alvoNaoAgiu.js';
+import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDano } from './alvoDano.js';
 import { getClasseAtivaId } from './classesMecanicas.js';
 
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -184,6 +185,8 @@ export const ATRIBUTOS_COM_ESCOPO = ['vantagem', 'desvantagem', 'piso_d20'];
 // Atributos cujo escopo é UM ESTADO (id de core/condicoes.js > ESTADOS) ou 'todos': imune_estado (não recebe o estado) e
 // resiste_estado (vantagem no teste de resistência contra o estado).
 export const ATRIBUTOS_COM_ESCOPO_ESTADO = ['imune_estado', 'resiste_estado'];
+// 🛡️ Nas reduções de dano o escopo (opcional) é contra qual dano elas valem (core/alvoDano.js); vazio = todo dano.
+export { ATRIBUTOS_COM_ESCOPO_DANO };
 export const ESCOPO_TODOS_OS_ESTADOS = 'todos';
 
 // O contexto de combate: { emCombate, armaTipos: [tipos normalizados], temArma, euEstados: [ids do portador], alvoEstados: [ids], alvoVidaPct, alvoDebuff,
@@ -298,6 +301,7 @@ export const OPCOES_ESCOPO = [
 
 // Devolve o escopo em forma canônica ('' = padrão) ou null se for inválido.
 export function normalizarEscopo(valor, atributo) {
+    if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return normalizarAlvoDano(valor);
     if (ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo)) {
         const id = semAcento(valor);
         return id === ESCOPO_TODOS_OS_ESTADOS || IDS_ESTADOS.has(id) ? id : null;

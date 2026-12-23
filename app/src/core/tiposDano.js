@@ -67,7 +67,8 @@ export function ehGolpeSemFisico(tipos) {
 function naturezaDoAlvo(alvo) {
     const a = String(alvo || '').trim().toLowerCase();
     if (!a || a === 'todos' || a.startsWith('tipo:')) return NATUREZA_OUTRA;
-    if (a.startsWith('pol:')) return NATUREZA_ENERGETICA;
+    if (a === 'cat:cinetico') return NATUREZA_FISICA;
+    if (a.startsWith('pol:') || a.startsWith('cat:')) return NATUREZA_ENERGETICA;
     if (a.startsWith(PREFIXO_TIPO_DANO)) return (POR_ID.get(a.slice(PREFIXO_TIPO_DANO.length)) || {}).natureza || NATUREZA_OUTRA;
     return chaveElemento(a) === 'fisico' ? NATUREZA_FISICA : NATUREZA_ENERGETICA;
 }

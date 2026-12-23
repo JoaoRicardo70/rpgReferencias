@@ -22,6 +22,7 @@ import CenaAcesso from './CenaAcesso';
 import CenarioPronto from './CenarioPronto';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { MapaPainelFichas } from './MapaAcessoFichas';
+import { rotuloValorReducao } from '../../core/reducaoDano';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Mapa provider não encontrado</div>;
 
@@ -330,7 +331,7 @@ function PreviaDanoRapido({ previa, nomeAlvo }) {
     if (previa.baseDano !== previa.valorDigitado) passos.push(<li key="dado">🎲 Proporcional à Vida do alvo: <strong>{fmtNum(previa.baseDano)}</strong></li>);
     if (previa.disputa && previa.disputa.ativa) passos.push(<li key="disp">⚖️ {previa.textoDisputa} → <strong>{fmtNum(previa.valorBruto)}</strong></li>);
     previa.reduzido.detalhe.forEach((d, i) => (
-        passos.push(<li key={`red${i}`}>🛡️ {d.nome} ({d.percentual >= 0 ? `−${d.percentual}%` : `+${Math.abs(d.percentual)}%`}): {fmtNum(d.antes)} → <strong>{fmtNum(d.depois)}</strong></li>)
+        passos.push(<li key={`red${i}`}>🛡️ {d.nome} ({rotuloValorReducao(d)}): {fmtNum(d.antes)} → <strong>{fmtNum(d.depois)}</strong></li>)
     ));
     if (previa.atravessou) passos.push(<li key="atr">🗡️ {previa.atravessou}</li>);
     return (

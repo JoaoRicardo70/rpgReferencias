@@ -1,0 +1,74 @@
+// ==========================================
+// 🎯 ALVO DE UMA REDUÇÃO — "contra qual dano ela vale" (core/reducaoDano.js), nas Habilidades de Redução e no escopo dos efeitos reducao_dano /
+// reducao_dano_fixa. Valores: 'todos' (ou vazio), id de elemento ('fogo', 'fisico'), 'cat:<categoria inteira de elementos>', 'pol:yin|yang|neutro',
+// 'dano:<tipo de dano>' e 'tipo:projetil|golpe'.
+// ==========================================
+import { CATEGORIAS_ELEMENTO, ELEMENTOS_SISTEMA, chaveElemento } from './elementos.js';
+import { POLARIDADES, normalizarNome } from './polaridade.js';
+import { TIPOS_DANO, PREFIXO_TIPO_DANO, infoTipoDano } from './tiposDano.js';
+
+export const PREFIXO_CATEGORIA = 'cat:';
+const slugDe = (s) => normalizarNome(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+// 'Elementos Avançados' -> 'cat:elementos-avancados'
+export const alvoDaCategoria = (categoria) => `${PREFIXO_CATEGORIA}${slugDe(categoria)}`;
+export const CATEGORIAS_ALVO = CATEGORIAS_ELEMENTO.map(nome => ({ id: alvoDaCategoria(nome), nome }));
+
+const elementoDoSistema = (valor) => {
+    const chave = chaveElemento(valor);
+    return chave ? ELEMENTOS_SISTEMA.find(e => e.id === chave || chaveElemento(e.nome) === chave) || null : null;
+};
+
+// O golpe do `elemento` (vazio = sem elemento = Cinético) é da categoria do alvo 'cat:...'?
+export function elementoNaCategoria(elemento, alvo) {
+    const el = elementoDoSistema(elemento || 'fisico');
+    return !!el && alvoDaCategoria(el.categoria) === alvo;
+}
+
+// Alvo em forma canônica ('' = todo dano) ou null se não existir no sistema.
+export function normalizarAlvoDano(valor) {
+    const bruto = normalizarNome(valor);
+    if (!bruto || bruto === 'todos') return '';
+    if (bruto.startsWith(PREFIXO_TIPO_DANO)) return infoTipoDano(bruto.slice(PREFIXO_TIPO_DANO.length)) ? bruto : null;
+    if (bruto.startsWith('pol:')) return POLARIDADES[bruto.slice(4)] ? bruto : null;
+    if (bruto === 'tipo:projetil' || bruto === 'tipo:golpe') return bruto;
+    const slug = slugDe(bruto.startsWith(PREFIXO_CATEGORIA) ? bruto.slice(PREFIXO_CATEGORIA.length) : bruto);
+    const el = bruto.startsWith(PREFIXO_CATEGORIA) ? null : elementoDoSistema(bruto);
+    if (el) return el.id;
+    const cat = CATEGORIAS_ALVO.find(c => c.id === `${PREFIXO_CATEGORIA}${slug}`);
+    return cat ? cat.id : null;
+}
+
+// Nome curto, sem ícone ("Todo dano", "Elementos Avançados", "Fogo"). Desconhecido volta como veio.
+export function rotuloAlvoDano(alvo) {
+    const a = String(alvo || '');
+    if (!a || a === 'todos') return 'Todo dano';
+    if (a.startsWith(PREFIXO_CATEGORIA)) return (CATEGORIAS_ALVO.find(c => c.id === a) || { nome: a }).nome;
+    if (a.startsWith(PREFIXO_TIPO_DANO)) { const t = infoTipoDano(a.slice(PREFIXO_TIPO_DANO.length)); return t ? t.nome : a; }
+    if (a === 'tipo:projetil') return 'Projéteis';
+    if (a === 'tipo:golpe') return 'Golpes';
+    if (a.startsWith('pol:')) { const pol = POLARIDADES[a.slice(4)]; return pol ? `Elemento ${pol.nome}` : a; }
+    const el = elementoDoSistema(a);
+    return el ? el.nome : a;
+}
+
+// Atributos de efeito cujo escopo (opcional) é um alvo de dano; vazio = todo dano.
+export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa'];
+
+// Para os formulários: { escopo } canônico do efeito de redução, ou {} (outro atributo, "todo dano" ou sobra de outro campo).
+export function campoEscopoDaReducao(atributo, escopo) {
+    const alvo = ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo) ? normalizarAlvoDano(escopo) : '';
+    return alvo ? { escopo: alvo } : {};
+}
+
+// " contra Elementos Avançados" ('' nos outros efeitos).
+export const textoContraDoEfeito = (e) => (e && e.escopo && ATRIBUTOS_COM_ESCOPO_DANO.includes(e.atributo) ? ` contra ${rotuloAlvoDano(e.escopo)}` : '');
+
+// Grupos para os seletores (`Todo dano` fica por conta de quem usa).
+export const GRUPOS_ALVO_DANO = [
+    { titulo: 'Categoria inteira de elementos', itens: CATEGORIAS_ALVO.map(c => ({ id: c.id, rotulo: `Todos: ${c.nome}` })) },
+    { titulo: 'Tipo de ataque', itens: [{ id: 'tipo:projetil', rotulo: '🏹 Projéteis (à distância)' }, { id: 'tipo:golpe', rotulo: '👊 Golpes (corpo a corpo)' }] },
+    { titulo: 'Tipo de Dano', itens: TIPOS_DANO.map(t => ({ id: `${PREFIXO_TIPO_DANO}${t.id}`, rotulo: `${t.icone} ${t.nome}` })) },
+    { titulo: 'Polaridade do elemento', itens: Object.values(POLARIDADES).map(p => ({ id: `pol:${p.id}`, rotulo: `${p.icone} Elemento ${p.nome}` })) },
+    ...CATEGORIAS_ELEMENTO.map(c => ({ titulo: c, itens: ELEMENTOS_SISTEMA.filter(e => e.categoria === c).map(e => ({ id: e.id, rotulo: `${e.icone} ${e.nome}` })) })),
+];

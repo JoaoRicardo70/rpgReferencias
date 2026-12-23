@@ -5,6 +5,8 @@ import { normalizarValorDanoDados } from '../../core/danoDados';
 import { normalizarGenjutsu } from '../../core/ilusoes';
 import { GenjutsuCampos } from './GenjutsuEditor';
 import { propsDeBotao } from './propsDeBotao';
+import AlvoDaReducao from './AlvoDaReducao';
+import { campoEscopoDaReducao, textoContraDoEfeito } from '../../core/alvoDano';
 
 export default function FormasEditor({ className, itemRaridade, formas, formaAtivaId, configAtivaId, onSalvarForma, onDeletarForma, onAtivarForma, comGenjutsu = false }) {
     const [mostrarFormas, setMostrarFormas] = useState(false);
@@ -121,16 +123,18 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
             if (!cfg.efeitos) cfg.efeitos = [];
             const dadoA = cfg.tAtrA === 'dano_dados' ? normalizarValorDanoDados(cfg.tValA) : null;
             if (cfg.tAtrA === 'dano_dados' && !dadoA) return alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.');
-            cfg.efeitos.push({ nome: cfg.tNomeA.trim(), atributo: cfg.tAtrA || 'forca', propriedade: dadoA ? 'base' : (cfg.tPropA || 'base'), valor: dadoA || cfg.tValA });
+            cfg.efeitos.push({ nome: cfg.tNomeA.trim(), atributo: cfg.tAtrA || 'forca', propriedade: dadoA ? 'base' : (cfg.tPropA || 'base'), valor: dadoA || cfg.tValA, ...campoEscopoDaReducao(cfg.tAtrA, cfg.tEscA) });
             cfg.tValA = '';
+            cfg.tEscA = '';
             cfg.tNomeA = '';
         } else {
             if (!cfg.tNomeP?.trim() || cfg.tValP === '') return alert('Preencha o nome e o valor do efeito passivo! (Coloque 0 no valor se for uma habilidade mecânica/inata)');
             if (!cfg.efeitosPassivos) cfg.efeitosPassivos = [];
             const dadoP = cfg.tAtrP === 'dano_dados' ? normalizarValorDanoDados(cfg.tValP) : null;
             if (cfg.tAtrP === 'dano_dados' && !dadoP) return alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.');
-            cfg.efeitosPassivos.push({ nome: cfg.tNomeP.trim(), atributo: cfg.tAtrP || 'forca', propriedade: dadoP ? 'base' : (cfg.tPropP || 'base'), valor: dadoP || cfg.tValP });
+            cfg.efeitosPassivos.push({ nome: cfg.tNomeP.trim(), atributo: cfg.tAtrP || 'forca', propriedade: dadoP ? 'base' : (cfg.tPropP || 'base'), valor: dadoP || cfg.tValP, ...campoEscopoDaReducao(cfg.tAtrP, cfg.tEscP) });
             cfg.tValP = '';
+            cfg.tEscP = '';
             cfg.tNomeP = '';
         }
         setEditando({ ...editando, configs: novas });
@@ -154,7 +158,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
         
         formaLimpa.configs = (formaLimpa.configs || []).map(c => {
             delete c.tNomeA; delete c.tAtrA; delete c.tPropA; delete c.tValA;
-            delete c.tNomeP; delete c.tAtrP; delete c.tPropP; delete c.tValP;
+            delete c.tNomeP; delete c.tAtrP; delete c.tPropP; delete c.tValP; delete c.tEscA; delete c.tEscP;
             return c;
         });
         
@@ -308,7 +312,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 60px auto', gap: 6, marginBottom: 5 }}>
                                         <input className="input-neon" type="text" placeholder="Nome (Ex: Vento)" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tNomeA || ''} onChange={e => handleConfigChange(cIdx, 'tNomeA', e.target.value)} />
                                         <select className="input-neon" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tAtrA || 'forca'} onChange={e => { handleConfigChange(cIdx, 'tAtrA', e.target.value); handleConfigChange(cIdx, 'tPropA', ajustarPropriedade(e.target.value, cfg.tPropA || 'base')); }}>
-                                            {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}</optgroup>)}
+                                            {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}</optgroup>)}
                                         </select>
                                         <select className="input-neon" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tPropA || 'base'} onChange={e => handleConfigChange(cIdx, 'tPropA', e.target.value)}>
                                             {getPropriedadesDoAtributo(cfg.tAtrA || 'forca').map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
@@ -316,11 +320,12 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                         <input className="input-neon" type="text" placeholder="Val" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tValA || ''} onChange={e => handleConfigChange(cIdx, 'tValA', e.target.value)} />
                                         <button className="btn-neon btn-blue" onClick={() => addEfeitoToConfig(cIdx, true)} style={{ padding: '4px 10px', margin: 0 }}>+</button>
                                     </div>
+                                    <AlvoDaReducao atributo={cfg.tAtrA} valor={cfg.tEscA} onChange={v => handleConfigChange(cIdx, 'tEscA', v)} />
                                     {(cfg.efeitos || []).map((e, eIdx) => {
                                         if(!e) return null;
                                         return (
                                         <div key={eIdx} style={{ color: 'var(--txt-ciano)', fontSize: '0.8em', display: 'flex', justifyContent: 'space-between', background: 'rgba(0,255,255,0.05)', padding: 4, marginBottom: 2 }}>
-                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace('_', ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}</span>
+                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}{textoContraDoEfeito(e)}</span>
                                             <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} {...propsDeBotao(() => removeEfeitoFromConfig(cIdx, eIdx, true), 'Remover efeito')}>X</span>
                                         </div>
                                     )})}
@@ -330,7 +335,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 60px auto', gap: 6, marginBottom: 5 }}>
                                         <input className="input-neon" type="text" placeholder="Nome (Ex: Aura)" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tNomeP || ''} onChange={e => handleConfigChange(cIdx, 'tNomeP', e.target.value)} />
                                         <select className="input-neon" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tAtrP || 'forca'} onChange={e => { handleConfigChange(cIdx, 'tAtrP', e.target.value); handleConfigChange(cIdx, 'tPropP', ajustarPropriedade(e.target.value, cfg.tPropP || 'base')); }}>
-                                            {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}</optgroup>)}
+                                            {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}</optgroup>)}
                                         </select>
                                         <select className="input-neon" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tPropP || 'base'} onChange={e => handleConfigChange(cIdx, 'tPropP', e.target.value)}>
                                             {getPropriedadesDoAtributo(cfg.tAtrP || 'forca').map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
@@ -338,11 +343,12 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                         <input className="input-neon" type="text" placeholder="Val" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tValP || ''} onChange={e => handleConfigChange(cIdx, 'tValP', e.target.value)} />
                                         <button className="btn-neon" onClick={() => addEfeitoToConfig(cIdx, false)} style={{ padding: '4px 10px', margin: 0, borderColor: '#f0f', color: 'var(--txt-magenta)' }}>+</button>
                                     </div>
+                                    <AlvoDaReducao atributo={cfg.tAtrP} valor={cfg.tEscP} onChange={v => handleConfigChange(cIdx, 'tEscP', v)} />
                                     {(cfg.efeitosPassivos || []).map((e, eIdx) => {
                                         if(!e) return null;
                                         return (
                                         <div key={eIdx} style={{ color: 'var(--txt-magenta)', fontSize: '0.8em', display: 'flex', justifyContent: 'space-between', background: 'rgba(255,0,255,0.05)', padding: 4, marginBottom: 2 }}>
-                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace('_', ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}</span>
+                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}{textoContraDoEfeito(e)}</span>
                                             <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} {...propsDeBotao(() => removeEfeitoFromConfig(cIdx, eIdx, false), 'Remover efeito')}>X</span>
                                         </div>
                                     )})}

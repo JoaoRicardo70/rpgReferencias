@@ -56,10 +56,12 @@ export const ATRIBUTOS_AGRUPADOS = [
         options: ['todos_status', 'todas_energias', 'geral', 'especial']
     },
     // 🛡️ Redução de Dano (core/reducaoDano.js): use a propriedade BASE; o valor é a % de redução
-    // (20 = -20% do dano). Cada redução é aplicada em sequência, uma de cada vez.
+    // (20 = -20% do dano; 100 = imune). Cada redução é aplicada em sequência, uma de cada vez.
+    //   reducao_dano_fixa — nega N pontos de cada golpe, depois das porcentagens.
+    // O escopo (opcional, core/alvoDano.js) diz contra qual dano vale: um elemento, uma categoria inteira, um Tipo de Dano...
     {
         label: '🛡️ REDUÇÃO DE DANO',
-        options: ['reducao_dano']
+        options: ['reducao_dano', 'reducao_dano_fixa']
     },
     // ⚡ Ações de Turno (core/acoes.js): use a propriedade BASE; o valor é quantas a mais. Ganhar AÇÃO
     // também dá +1 Ação Bônus e +1 Reação; Bônus e Reação não dão Ação. Teto de 5 de cada.
@@ -124,7 +126,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero']);
+const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

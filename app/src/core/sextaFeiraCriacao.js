@@ -29,7 +29,7 @@ import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EVENTOS_GATILHO, ACOES_GATILHO, PERIODOS_GATILHO, NIVEIS_ACERTO, OPS_CONTADOR_ACAO, OPS_CONTADOR_EVENTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, descreverGatilho } from './gatilhos.js';
 import { fatoresComApelidos } from './formulaDano.js';
 import { ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from './danoDados.js';
-import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO } from './efeitosCondicionais.js';
+import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO, ATRIBUTOS_COM_ESCOPO_DANO } from './efeitosCondicionais.js';
 import { efeitoPodeValerParaAliados } from './efeitosDeAliados.js';
 import { efeitoPodeValerParaInimigos } from './efeitosDeInimigos.js';
 import { efeitoAceitaEscalaMovimento, normalizarEscalaMovimento, LIMITE_MAX_ESCALA_MOVIMENTO } from './movimentoNoTurno.js';
@@ -247,7 +247,7 @@ function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = [
         }
         if (quando) efeito.quando = quando;
         if (escopo) {
-            if (ATRIBUTOS_COM_ESCOPO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_ESTADO.includes(efeito.atributo)) efeito.escopo = escopo;
+            if (ATRIBUTOS_COM_ESCOPO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_ESTADO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_DANO.includes(efeito.atributo)) efeito.escopo = escopo;
             else avisosEfeito.push(`O atributo "${efeito.atributo}" não usa escopo; ele foi ignorado.`);
         }
         // 🔢 Escala por contador (core/efeitos-resolver.js): { contadorId, fator }; fator finito, diferente de 0 e até 1.000.000. Contador inexistente = sem escala.
@@ -915,7 +915,7 @@ const EFEITOS_SCHEMA = {
             valor: { type: 'NUMBER', description: 'Número do efeito. Para o atributo dano_dados use valor 0 e preencha "dado".' },
             dado: { type: 'STRING', description: 'SÓ para atributo dano_dados (bônus de DADO no dano rolado do golpe; propriedade base): o dado no formato NdM, ex.: "20d6". Multiplicadores x N continuam só no Poder: não use dano_dados para eles.' },
             quando: { type: 'STRING', description: 'Opcional: condição para o efeito valer. sempre (padrão), em_combate, empunhando_arma, empunhando_arma:<tipo, ex.: espada>, alvo_com_estado:<id do estado, ex.: surpreso>, alvo_vida_abaixo:<%>, alvo_com_debuff (alvo com algum estado negativo), combos_finalizados:<N> (o portador finalizou ao menos N Combos), primeiro_ataque_do_turno, ataque_com_vantagem (o golpe foi rolado com vantagem), sneak_attack (Sneak Attack/Ataque Furtivo: com vantagem, ou sempre na Classe Assassino), alvo_nao_agiu (o alvo ainda não teve turno neste combate), aliados_em_campo:<N>[:afiliacao=texto|raca=texto|classe=texto] (ao menos N aliados na cena ativa).' },
-            escopo: { type: 'STRING', description: 'Opcional, para vantagem/desvantagem/piso_d20: ataque, teste, teste:<perícia ou atributo, ex.: intuicao> ou tudo.' },
+            escopo: { type: 'STRING', description: 'Opcional, para vantagem/desvantagem/piso_d20: ataque, teste, teste:<perícia ou atributo, ex.: intuicao> ou tudo. Para reducao_dano (em %, 100 = imune) e reducao_dano_fixa (pontos negados por golpe): contra qual dano vale, vazio = todo dano; um elemento (ex.: fogo), uma categoria inteira (cat:elementos-basicos, cat:elementos-avancados, cat:elementos-primordiais...), dano:<tipo, ex.: cortante>, pol:yin|yang|neutro.' },
             escalaContador: { type: 'OBJECT', description: 'Opcional: o efeito ganha fator x o valor de um contador EXISTENTE da ficha (soma: valor + fator x contador).', properties: { contadorId: { type: 'STRING' }, fator: { type: 'NUMBER' } } },
             escalaAliados: { type: 'OBJECT', description: 'Opcional: o efeito ganha fator x o número de aliados na CENA ATIVA (soma). filtro opcional "afiliacao=texto", "raca=texto" ou "classe=texto".', properties: { fator: { type: 'NUMBER' }, filtro: { type: 'STRING' } } },
             escalaMovimento: { type: 'OBJECT', description: 'Opcional: o efeito ganha fator x quadrados percorridos no turno (só em combate), COM teto obrigatório de quadrados contados (1 a 100). Em dano_dados o dado do efeito vale POR quadrado. Atributos: dano_dados, acerto, evasiva, resistencia, dano.', properties: { fator: { type: 'NUMBER' }, max: { type: 'NUMBER' } } },

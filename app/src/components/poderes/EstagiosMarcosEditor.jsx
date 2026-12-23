@@ -84,7 +84,7 @@ export default function EstagiosMarcosEditor({ estagiosEditor, setEstagiosEditor
                             <select value={ef.atributo} onChange={e => alterarEfeito(m, i, { atributo: e.target.value })}>
                                 {atributos.map(grupo => (
                                     <optgroup key={grupo.label} label={grupo.label}>
-                                        {grupo.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}
+                                        {grupo.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}
                                     </optgroup>
                                 ))}
                             </select>

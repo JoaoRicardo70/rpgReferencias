@@ -7,6 +7,7 @@
 import { prepararHabilidadeImportada, temDadoDeUso, temConteudo, selosDaPrevia, CAMPOS_HABILIDADE_PROMPT } from './importadorHabilidades';
 import { LIMITE_HABILIDADES } from './habilidadesPoder';
 import { ESTADOS } from './condicoes';
+import { CATEGORIAS_ALVO } from './alvoDano';
 import { aplicarExcecaoRaca, ehHabilidadeDeRaca, racasAcessoPadraoParaFicha, normalizarRacasAcesso } from './racas';
 import { verificarAcessoHabilidadeRaca } from './racasAcesso';
 import { CATEGORIAS_PODER as LISTA_CATEGORIAS, IDS_CATEGORIA_PODER, idCategoriaPoder, categoriaLiberadaNaFicha } from './categoriasPoder';
@@ -98,7 +99,8 @@ COMO TRADUZIR
 - "+N de CA" ou "+N na CA": crie DOIS efeitos, {"atributo":"evasiva","propriedade":"base","valor":N} e {"atributo":"resistencia","propriedade":"base","valor":N}.
 - "+N de Acerto" ou "+N na rolagem de ataque": {"atributo":"acerto","propriedade":"base","valor":N}.
 - "+N em Força/Destreza/Inteligência...": {"atributo":"forca" (ou destreza, inteligencia...),"propriedade":"base","valor":N}.
-- "reduz o dano em X%": {"atributo":"reducao_dano","propriedade":"base","valor":X}.
+- "reduz o dano em X%": {"atributo":"reducao_dano","propriedade":"base","valor":X}. "Nega/reduz N de todo dano" (valor fixo, por golpe): {"atributo":"reducao_dano_fixa","propriedade":"base","valor":N}.
+- "Imune a <elemento ou categoria>" / "resistente a <elemento>" enquanto a técnica vale: {"atributo":"reducao_dano","propriedade":"base","valor":100,"escopo":"<alvo>"} (100 = imune, 50 = resistente; -100 = vulnerável). "escopo" = o elemento ("fogo", "gelo", "fisico"), a categoria inteira (${CATEGORIAS_ALVO.map(c => `"${c.id}"`).join(', ')}) ou um tipo de dano ("dano:cortante"). Sem "escopo" = todo dano. Vale também em reducao_dano_fixa.
 - Reação que reduz o dano de um ataque que acertou você em X% (ex.: "pela metade" = 50): {"atributo":"reacao_acertou","propriedade":"reduzir_dano","valor":X}.
 - "+N ações/ações bônus/reações por turno": atributo acao_padrao, acao_bonus ou acao_reacao, propriedade "base".
 - "+N na Iniciativa": {"atributo":"iniciativa","propriedade":"base","valor":N}.

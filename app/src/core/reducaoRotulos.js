@@ -1,20 +1,16 @@
 // Rótulo curto de um alvo de Habilidade de Redução de Dano ("Todo dano", "Elemento Yin", "Fogo"), sem emojis:
 // usado nas listas do Livro de Combate do Mapa. (A ficha mostra a versão com ícones, em FichaSubComponents.jsx.)
-import { POLARIDADES } from './polaridade.js';
-import { ELEMENTOS_SISTEMA, chaveElemento } from './elementos.js';
-import { getAlvosReducao } from './reducaoDano.js';
-import { PREFIXO_TIPO_DANO, infoTipoDano } from './tiposDano.js';
+import { getAlvosReducao, limitarReducaoFixa } from './reducaoDano.js';
+import { rotuloAlvoDano } from './alvoDano.js';
 
-export function rotuloAlvoReducao(alvo) {
-    const a = String(alvo || '');
-    if (a === 'todos') return 'Todo dano';
-    if (a.startsWith(PREFIXO_TIPO_DANO)) { const t = infoTipoDano(a.slice(PREFIXO_TIPO_DANO.length)); return t ? t.nome : a; }
-    if (a.startsWith('pol:')) {
-        const pol = POLARIDADES[a.slice(4)];
-        return pol ? `Elemento ${pol.nome}` : a;
-    }
-    const el = ELEMENTOS_SISTEMA.find(e => chaveElemento(e.id) === chaveElemento(a));
-    return el ? el.nome : a;
+export const rotuloAlvoReducao = (alvo) => (alvo ? rotuloAlvoDano(alvo) : '');
+
+// "30%", "−10 por golpe" ou "30% e −10 por golpe".
+export function descreverValorReducao(r) {
+    const pct = Number(r && r.percentual) || 0;
+    const fixo = limitarReducaoFixa(r && r.fixo);
+    if (fixo === 0) return `${pct}%`;
+    return [pct !== 0 ? `${pct}%` : '', `−${fixo.toLocaleString('pt-BR')} por golpe`].filter(Boolean).join(' e ');
 }
 
 // "Fogo, Água" / "Todo dano"

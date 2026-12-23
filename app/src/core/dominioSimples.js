@@ -63,6 +63,7 @@ export function passosSobDominioSimples(passos) {
     const saida = [];
     lista.forEach((p) => {
         if (!p) return;
+        if (p.fixo > 0) return; // redução de valor fixo também é defesa
         const pct = num(p.percentual);
         if (pct <= 0) { saida.push(p); return; }
         if (pct >= 100) saida.push({ ...p, nome: `${p.nome || 'Imunidade'} → Resistência (${NOME_PASSO_DOMINIO_SIMPLES})`, percentual: RESISTENCIA_NO_LUGAR_DA_IMUNIDADE });

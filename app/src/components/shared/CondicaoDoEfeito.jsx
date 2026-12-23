@@ -1,6 +1,7 @@
 import React from 'react';
-import { opcoesQuandoPara, ehPropriedadeMultiplicador, OPCOES_ESCOPO, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO, ESCOPO_TODOS_OS_ESTADOS } from '../../core/efeitosCondicionais';
+import { opcoesQuandoPara, ehPropriedadeMultiplicador, OPCOES_ESCOPO, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO, ATRIBUTOS_COM_ESCOPO_DANO, ESCOPO_TODOS_OS_ESTADOS } from '../../core/efeitosCondicionais';
 import { ESTADOS } from '../../core/condicoes';
+import AlvoDaReducao from './AlvoDaReducao';
 import { SKILLS, SAVES } from '../combate/TestesFormContext';
 
 // Condições que não pedem complemento depois dos dois pontos.
@@ -21,6 +22,8 @@ export default function CondicaoDoEfeito({ atributo, propriedade, quando, onQuan
     const baseEscopo = e.base || '';
     const comEscopo = ATRIBUTOS_COM_ESCOPO.includes(atributo);
     const comEscopoEstado = ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo);
+    // 🛡️ Redução de dano: não tem "Quando", só contra qual dano ela vale.
+    if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return <AlvoDaReducao atributo={atributo} valor={escopo} onChange={onEscopo} />;
     // Só os atributos que leem a condição mostram o "Quando" (nos outros ela seria ignorada).
     const ehMult = ehPropriedadeMultiplicador(propriedade);
     if (!ATRIBUTOS_COM_QUANDO.includes(atributo) && !ehMult) return null;

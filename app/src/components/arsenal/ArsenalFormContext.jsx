@@ -8,6 +8,7 @@ import { normalizarValorDanoDados } from '../../core/danoDados';
 import { dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { campoEscopoDaReducao } from '../../core/alvoDano';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
 
 // Tipos de arma: lista única em core/requisitosHabilidade.js (TIPOS_ARMA), mais os criados pelo Mestre.
@@ -62,6 +63,9 @@ export function ArsenalFormProvider({ children }) {
     const [novoAtrPassivo, setNovoAtrPassivo] = useState('forca');
     const [novoPropPassivo, setNovoPropPassivo] = useState('base');
     const [novoValPassivo, setNovoValPassivo] = useState('');
+    // 🛡️ Contra qual dano uma redução vale (core/alvoDano.js); vazio = todo dano.
+    const [novoEscopo, setNovoEscopo] = useState('');
+    const [novoEscopoPassivo, setNovoEscopoPassivo] = useState('');
 
     const formRef = useRef(null);
 
@@ -69,10 +73,11 @@ export function ArsenalFormProvider({ children }) {
         if (!novoVal || !nomeEfeito.trim()) { alert('Preencha o nome e o valor do efeito!'); return; }
         const dado = novoAtr === 'dano_dados' ? normalizarValorDanoDados(novoVal) : null;
         if (novoAtr === 'dano_dados' && !dado) { alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.'); return; }
-        setEfeitosTempArsenal([...efeitosTempArsenal, { nome: nomeEfeito.trim(), atributo: novoAtr, propriedade: dado ? 'base' : novoProp, valor: dado || novoVal }]);
+        setEfeitosTempArsenal([...efeitosTempArsenal, { nome: nomeEfeito.trim(), atributo: novoAtr, propriedade: dado ? 'base' : novoProp, valor: dado || novoVal, ...campoEscopoDaReducao(novoAtr, novoEscopo) }]);
         setNovoVal('');
         setNomeEfeito('');
-    }, [novoVal, nomeEfeito, efeitosTempArsenal, novoAtr, novoProp, setEfeitosTempArsenal]);
+        setNovoEscopo('');
+    }, [novoVal, nomeEfeito, efeitosTempArsenal, novoAtr, novoProp, novoEscopo, setEfeitosTempArsenal]);
 
     const removerEfeitoTemp = useCallback((index) => {
         setEfeitosTempArsenal(efeitosTempArsenal.filter((_, i) => i !== index));
@@ -82,10 +87,11 @@ export function ArsenalFormProvider({ children }) {
         if (!novoValPassivo || !nomeEfeitoPassivo.trim()) { alert('Preencha o nome e o valor do efeito passivo!'); return; }
         const dado = novoAtrPassivo === 'dano_dados' ? normalizarValorDanoDados(novoValPassivo) : null;
         if (novoAtrPassivo === 'dano_dados' && !dado) { alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.'); return; }
-        setEfeitosTempPassivosArsenal([...efeitosTempPassivosArsenal, { nome: nomeEfeitoPassivo.trim(), atributo: novoAtrPassivo, propriedade: dado ? 'base' : novoPropPassivo, valor: dado || novoValPassivo }]);
+        setEfeitosTempPassivosArsenal([...efeitosTempPassivosArsenal, { nome: nomeEfeitoPassivo.trim(), atributo: novoAtrPassivo, propriedade: dado ? 'base' : novoPropPassivo, valor: dado || novoValPassivo, ...campoEscopoDaReducao(novoAtrPassivo, novoEscopoPassivo) }]);
         setNovoValPassivo('');
         setNomeEfeitoPassivo('');
-    }, [novoValPassivo, nomeEfeitoPassivo, efeitosTempPassivosArsenal, novoAtrPassivo, novoPropPassivo, setEfeitosTempPassivosArsenal]);
+        setNovoEscopoPassivo('');
+    }, [novoValPassivo, nomeEfeitoPassivo, efeitosTempPassivosArsenal, novoAtrPassivo, novoPropPassivo, novoEscopoPassivo, setEfeitosTempPassivosArsenal]);
 
     const removerEfeitoPassivoTemp = useCallback((index) => {
         setEfeitosTempPassivosArsenal(efeitosTempPassivosArsenal.filter((_, i) => i !== index));
@@ -303,7 +309,7 @@ export function ArsenalFormProvider({ children }) {
         nomeEfeito, setNomeEfeito,
         novoAtr, setNovoAtr,
         novoProp, setNovoProp,
-        novoVal, setNovoVal,
+        novoVal, setNovoVal, novoEscopo, setNovoEscopo, novoEscopoPassivo, setNovoEscopoPassivo,
         nomeEfeitoPassivo, setNomeEfeitoPassivo,
         novoAtrPassivo, setNovoAtrPassivo,
         novoPropPassivo, setNovoPropPassivo,
@@ -329,7 +335,7 @@ export function ArsenalFormProvider({ children }) {
     }), [
         nomeItem, tipoItem, bonusTipo, bonusValor,
         armaDadosQtd, armaDadosFaces, armaAlcance, armaTipo, raridade,
-        nomeEfeito, novoAtr, novoProp, novoVal,
+        nomeEfeito, novoAtr, novoProp, novoVal, novoEscopo, novoEscopoPassivo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo,
         itemEditandoId, efeitosTempArsenal, efeitosTempPassivosArsenal, inventario,
         addEfeitoTemp, removerEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp,
