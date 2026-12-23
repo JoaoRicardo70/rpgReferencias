@@ -28,6 +28,7 @@ import { temDefesaPendente } from '../../services/escolhaDefesa';
 import { aplicarOpcoesNasHabilidades, energiaDaArmaNoGolpe } from '../../core/opcoesGolpe';
 import { registrarAtaqueNoTurno } from '../../core/ataquesNoTurno';
 import { ultimoAcertoTs } from '../../core/deflexao';
+import { danoComEvasao, textoDaEvasao } from '../../core/evasao';
 import { fichaComReducaoDeCusto, limparReducaoCusto, limparSemEncadeio } from '../../core/ofertaFollowUp';
 import { reutilizacaoDoGolpe, calcularReusos, dadoExtraDoReuso, rotuloDoReuso, limitarReusosPorAlvos, LIMITE_DANOS_POR_GOLPE } from '../../core/reutilizacao';
 import { gravarVidaDoAlvo } from '../../services/danoAlvo';
@@ -802,7 +803,9 @@ export function AtaqueFormProvider({ children }) {
                         idsAlvos.push(idD);
                         const disputa = calcularDisputaPoder(meuPoderNoGolpe, getPoderDoAlvo(dData));
                         // Dano de Ataque (dados + Status) já está na escala da Vida: não é reescalado pela Vida do alvo.
-                        const danoEscalado = result.dano;
+                        // 🌀 Evasão do alvo (core/evasao.js): parte do dano do golpe em área some antes de tudo.
+                        const danoEscalado = danoComEvasao(result.dano, alvoHit.evasao);
+                        if (alvoHit.evasao > 0) posGolpe.adicionarTextos({ textos: [textoDaEvasao(dDataBruto.nome, alvoHit.evasao)] });
                         const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(danoEscalado, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final);
                         const hpAntesD = hpDe(idD, dData);
                         const fatorVidaD = fatorDaFicha(dData.ficha);

@@ -4,7 +4,8 @@
 // Indesviável/Imbloqueável = efeito `acerto_automatico` com 'alvo_defende_com:...': o defensor só descobre depois de escolher.
 // No Feed vão só entradas de 'sistema' com um campo extra (sem nenhum valor da rolagem):
 //   defesaPedido { id, alvos: [nome] } · defesaEscolha { id, alvo, escolha, porMestre } · defesaCancelada { id }
-//   e o Acerto final leva `defesaPedidoId`.
+//   e o Acerto final leva `defesaPedidoId`. O pedido também diz se o golpe é em `area` e se já não pode ser redirecionado (`semRedirecionar`).
+// 🔀 A escolha pode ser 'redirecionar' com `para` (core/redirecionar.js): o atacante troca o alvo e pede a defesa ao novo.
 // ==========================================
 import { resolverAcertoNoAlvo } from './disputaPoder';
 
@@ -15,6 +16,13 @@ export const DEFESAS = [
 export const ROTULO_PROIBICAO = { indesviavel: 'Indesviável', imbloqueavel: 'Imbloqueável' };
 
 export const escolhaValida = (e) => DEFESAS.some(d => d.id === e);
+export const REDIRECIONAR = 'redirecionar';
+// A escolha gravada no Feed em forma limpa, ou null se não vale.
+function lerEscolha(e) {
+    if (!e) return null;
+    if (escolhaValida(e.escolha)) return { escolha: e.escolha, porMestre: !!e.porMestre };
+    return e.escolha === REDIRECIONAR && e.para ? { escolha: REDIRECIONAR, para: String(e.para), porMestre: !!e.porMestre } : null;
+}
 const chaveNome = (n) => String(n || '').trim().toLowerCase();
 export const mesmoNome = (a, b) => chaveNome(a) === chaveNome(b);
 
@@ -27,18 +35,19 @@ export function lerPedidos(feed) {
         if (!f) return;
         if (f.defesaPedido && f.defesaPedido.id) {
             const alvos = Object.values(f.defesaPedido.alvos || {}).filter(Boolean);
-            pedidos.set(f.defesaPedido.id, { id: f.defesaPedido.id, atacante: f.nome, ts: f.ts, alvos, escolhas: {} });
+            pedidos.set(f.defesaPedido.id, { id: f.defesaPedido.id, atacante: f.nome, ts: f.ts, alvos, escolhas: {}, ...(f.defesaPedido.area ? { area: true } : {}), ...(f.defesaPedido.semRedirecionar ? { semRedirecionar: true } : {}) });
         }
         if (f.defesaCancelada && f.defesaCancelada.id) fechados.add(f.defesaCancelada.id);
         if (f.tipo === 'acerto' && f.defesaPedidoId) fechados.add(f.defesaPedidoId);
     });
     (Array.isArray(feed) ? feed : []).forEach((f) => {
         const e = f && f.defesaEscolha;
-        if (!e || !escolhaValida(e.escolha)) return;
+        const lida = lerEscolha(e);
+        if (!lida) return;
         const p = pedidos.get(e.id);
         if (!p) return;
         const alvo = p.alvos.find(a => mesmoNome(a, e.alvo));
-        if (alvo && !p.escolhas[alvo]) p.escolhas[alvo] = { escolha: e.escolha, porMestre: !!e.porMestre };
+        if (alvo && !p.escolhas[alvo]) p.escolhas[alvo] = lida;
     });
     return [...pedidos.values()].filter(p => !fechados.has(p.id));
 }
@@ -48,9 +57,10 @@ export function escolhasDoFeed(feed, id, alvos, anteriores = {}) {
     const escolhas = { ...(anteriores || {}) };
     (Array.isArray(feed) ? feed : []).forEach((f) => {
         const e = f && f.defesaEscolha;
-        if (!e || e.id !== id || !escolhaValida(e.escolha)) return;
+        const lida = lerEscolha(e);
+        if (!lida || e.id !== id) return;
         const alvo = (alvos || []).find(a => mesmoNome(a, e.alvo));
-        if (alvo && !escolhas[alvo]) escolhas[alvo] = { escolha: e.escolha, porMestre: !!e.porMestre };
+        if (alvo && !escolhas[alvo]) escolhas[alvo] = lida;
     });
     return escolhas;
 }
@@ -59,7 +69,7 @@ export const pedidoFechadoNoFeed = (feed, id) => (Array.isArray(feed) ? feed : [
 
 export const todosEscolheram = (pendente, escolhas) => !!pendente && (pendente.alvos || []).every(a => !a.escolher || !!(escolhas && escolhas[a.nome]));
 
-// Resolve o golpe guardado pelo atacante. `defesaDe(alvo, escolha)` → { defesa, poderAlvo } calculados AGORA.
+// Resolve o golpe guardado pelo atacante. `defesaDe(alvo, escolha)` → { defesa, poderAlvo, evasao? } calculados AGORA (evasao: core/evasao.js).
 // Cada alvo guardado: { nome, escolher, automatico: { evasiva, resistencia }, extras }. Quem não escolhe (o próprio atacante
 // numa área) usa `escolhaFixa`.
 // → { itens (alvosArea do Feed), revelacoes: [{ nome, escolha, proibicao }] }
@@ -71,13 +81,16 @@ export function resolverPedido(pendente, escolhas, defesaDe) {
         const outra = escolha === 'evasiva' ? 'resistencia' : 'evasiva';
         const automatico = !!(a.automatico && a.automatico[escolha]);
         const proibicao = a.escolher !== false && automatico && !(a.automatico && a.automatico[outra]) ? DEFESAS.find(d => d.id === escolha).proibido : null;
-        const { defesa, poderAlvo } = defesaDe(a, escolha);
+        const { defesa, poderAlvo, evasao = 0 } = defesaDe(a, escolha);
         if (proibicao) revelacoes.push({ nome: a.nome, escolha, proibicao });
-        return resolverAcertoNoAlvo({
+        const item = resolverAcertoNoAlvo({
             nome: a.nome, defesa, acertoTotal: pendente.acertoTotal, naturalD20: pendente.naturalD20 || null,
             acertoAutomatico: automatico, poderAtacante: pendente.poderAtacante, poderAlvo,
             extras: { ...(a.extras || {}), tipoDefesa: escolha, ...(proibicao ? { proibicao } : {}) },
         });
+        // 🌀 Evasão: esquivou mal de um golpe em área, mas escapa de parte do dano (não de um golpe que acerta sozinho).
+        if (evasao > 0 && item.acertou && !item.automatico) item.evasao = evasao;
+        return item;
     });
     return { itens, revelacoes };
 }

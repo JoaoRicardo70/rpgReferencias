@@ -17,6 +17,7 @@ import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { resolverProficienciaPorEnergia, rotuloEnergiaProficiencia } from './proficienciaEnergia.js';
 import { escalarEfeitosPorContador } from './efeitos-resolver.js';
 import { itemAnulado } from './anulacao.js';
+import { ajudasContra } from './ajudar.js';
 import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
 import { LIMITE_DADOS_ROLAGEM, LIMITE_VANTAGENS_LIQUIDAS } from './limiteDados.js';
 
@@ -547,7 +548,9 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const desvantagemDoAlvo = aplicarDesvantagemDoAlvo ? desvantagemImpostaAoAtacante(fichaDoAlvo, minhaFicha) : 0;
     const desvantagemEfeitos = somaEfeitos('desvantagem', 'ataque') + desvantagemDoAlvo;
     const pisoD20 = Math.max(0, ...valoresDeEfeitos(minhaFicha, 'piso_d20', { contexto, rolagem: rolagemAtaque, escopoPadrao: 'teste' }).map(v => Math.floor(v)));
-    const totalVantagens = (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos;
+    // 🤝 Aliados que me ajudam contra este alvo (core/ajudar.js): +1 vantagem cada. Só em golpe de alvo único.
+    const ajudas = aplicarDesvantagemDoAlvo && alvo && typeof alvo === 'object' ? ajudasContra(minhaFicha, alvo.personagemNome || alvo.nome) : [];
+    const totalVantagens = (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos + ajudas.length;
     const totalDesvantagens = (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos;
     // 🗡️ Saldo do golpe: vai no feed do Acerto e decide "ataque com vantagem"/Sneak Attack no Acerto, no Crítico e no Dano.
     const vantagemLiquida = totalVantagens - totalDesvantagens;
@@ -616,6 +619,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
                          (bonusProfArma > 0 ? ` | Maestria (${nomesProfArma.join(', ')}): +${bonusProfArma}` : '') +
                          (bonusClasse > 0 ? ` | Classe (Rider): +${bonusClasse}` : '') +
                          (vantagemClasse.vantagens > 0 ? ` | ${vantagemClasse.motivos.join(' + ')}` : '') +
+                         (ajudas.length > 0 ? ` | 🤝 Ajuda de ${ajudas.map(a => escaparHtml(a.de)).join(', ')}: +${ajudas.length} vantagem` : '') +
                          (desvantagemDoAlvo > 0 ? ` | ${alvo.nome || 'Alvo'} impõe ${desvantagemDoAlvo} dado(s) de desvantagem` : '') +
                          (acertoAutomatico ? ' | acerto automático' : '');
 

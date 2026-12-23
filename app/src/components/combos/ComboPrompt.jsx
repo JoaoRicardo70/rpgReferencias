@@ -4,6 +4,7 @@ import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { temCombos, opcoesDeCombo, estadoDeCombo, zerarEstadoDeCombo, rotuloAcaoGolpe, resumirCombo, descreverBuff, ACOES_GOLPE } from '../../core/combos';
 import { removerBuffsDoCombate } from '../../core/suporte';
+import { ajudasDaFicha, zerarAjudas } from '../../core/ajudar';
 import { aplicarEscolhaCombo, acaoFaltando, definirEstadoDeCombo, aceitarOfertaFollowUp } from './aplicarCombo';
 import { ofertasValidas, localizarFollowUp, removerOfertaFollowUp, limparSemEncadeio } from '../../core/ofertaFollowUp';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
@@ -85,6 +86,7 @@ export default function ComboPrompt() {
             const temCombos = JSON.stringify(estadoDeCombo(minhaFicha)) !== JSON.stringify(zerarEstadoDeCombo());
             // ✨ Buffs de Suporte "até o fim do combate" (core/suporte.js) saem junto.
             const temBuffsDoCombate = (minhaFicha.buffsTemporarios || []).some(b => b && b.ateFimCombate);
+            if (ajudasDaFicha(minhaFicha).length > 0) { updateFicha((f) => { zerarAjudas(f); }); salvarAtivo(); }
             if (temCombos || temBuffsDoCombate) {
                 updateFicha((f) => {
                     if (temCombos) definirEstadoDeCombo(f, zerarEstadoDeCombo());

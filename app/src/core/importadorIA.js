@@ -105,6 +105,9 @@ COMO TRADUZIR
 - "reduz o dano em X%": {"atributo":"reducao_dano","propriedade":"base","valor":X}. "Nega/reduz N de todo dano" (valor fixo, por golpe): {"atributo":"reducao_dano_fixa","propriedade":"base","valor":N}.
 - "Imune a <elemento ou categoria>" / "resistente a <elemento>" enquanto a técnica vale: {"atributo":"reducao_dano","propriedade":"base","valor":100,"escopo":"<alvo>"} (100 = imune, 50 = resistente; -100 = vulnerável). "escopo" = o elemento ("fogo", "gelo", "fisico"), a categoria inteira (${CATEGORIAS_ALVO.map(c => `"${c.id}"`).join(', ')}) ou um tipo de dano ("dano:cortante"). Sem "escopo" = todo dano. Vale também em reducao_dano_fixa.
 - Reação que reduz o dano de um ataque que acertou você em X% (ex.: "pela metade" = 50): {"atributo":"reacao_acertou","propriedade":"reduzir_dano","valor":X}.
+- "Evasão" (em ataques de ÁREA, sofre só metade se for atingido e nada se esquivar): {"atributo":"evasao","propriedade":"base","valor":50}.
+- "Desorientação" / faz o ataque atingir outra criatura ao lado (Reação): {"atributo":"reacao_sempre","propriedade":"redirecionar","valor":<alcance em quadrados de 1,5 m; padrão 1>}.
+- Usar a ação Ajudar como Ação Bônus (ex.: Mestre em Táticas): {"atributo":"ajudar_bonus","propriedade":"base","valor":<alcance em quadrados; 9 m = 6; padrão 1>}.
 - "+N ações/ações bônus/reações por turno": atributo acao_padrao, acao_bonus ou acao_reacao, propriedade "base".
 - "+N na Iniciativa": {"atributo":"iniciativa","propriedade":"base","valor":N}.
 - "imune a <condição>" / "não pode ficar <condição>": {"atributo":"imune_estado","propriedade":"base","valor":1,"escopo":"<id do estado>"} (ids: ${ESTADOS.map(e => e.id).join(', ')}; "escopo":"todos" = imune a todas as condições). Condição que não existe nessa lista vai para "naoAplicado". "Vantagem para resistir a <condição>": o mesmo, com "atributo":"resiste_estado".

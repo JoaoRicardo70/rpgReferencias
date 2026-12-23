@@ -6,6 +6,7 @@
 // O contador cai 1 no início de cada turno do dono e zera ao descansar (core/vitals.js > descansarCompleto).
 // ==========================================
 import { passarTurnoDosBloqueios, zerarBloqueios } from './bloqueioDepois.js';
+import { passarTurnoDasAjudas, zerarAjudas } from './ajudar.js';
 
 export const LIMITE_RECARGA = 99;
 
@@ -43,9 +44,9 @@ export function iniciarRecarga(poder) {
     if (total > 0) poder.recargaRestante = total;
 }
 
-// Início do turno do dono: todo Poder em recarga perde 1 turno (e os bloqueios pós-uso, core/bloqueioDepois.js). Devolve quantos mudaram.
+// Início do turno do dono: todo Poder em recarga perde 1 turno (e os bloqueios pós-uso, core/bloqueioDepois.js, e as ajudas, core/ajudar.js). Devolve quantos mudaram.
 export function passarTurnoDasRecargas(ficha) {
-    let mudou = passarTurnoDosBloqueios(ficha);
+    let mudou = passarTurnoDosBloqueios(ficha) + passarTurnoDasAjudas(ficha);
     (Array.isArray(ficha && ficha.poderes) ? ficha.poderes : []).forEach((p) => {
         if (!p || p.recargaRestante === undefined) return;
         const novo = recargaRestanteDe(p) - 1;
@@ -67,6 +68,7 @@ export function passarTurnoDasRecargas(ficha) {
 // Descanso: zera todas as recargas em andamento.
 export function zerarRecargas(ficha) {
     zerarBloqueios(ficha);
+    zerarAjudas(ficha);
     if (ficha && ficha.combate && ficha.combate.recargasHab) delete ficha.combate.recargasHab;
     (Array.isArray(ficha && ficha.poderes) ? ficha.poderes : []).forEach((p) => { if (p && p.recargaRestante !== undefined) delete p.recargaRestante; });
 }

@@ -3,6 +3,7 @@ import { ELEMENTOS_SISTEMA } from '../../core/elementos';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
 import { calcularReducao, calcularCA } from '../../core/engine';
+import { danoComEvasao, evasaoNoFeed, textoDaEvasao } from '../../core/evasao';
 import { aplicarReacoesAoDano, reacoesPendentesValidas } from '../../core/reacoes';
 import { passosDoCenario, textoAtravessadas, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes } from '../../core/reducaoDano';
 import { normalizarTiposDano, descreverTiposDano } from '../../core/tiposDano';
@@ -244,9 +245,12 @@ export function DefesaFormProvider({ children }) {
         if (completas.faltaDanoReacao && !window.confirm('Você escolheu "Atacar o ataque", mas ainda não rolou o seu Dano de reação (aba Ataque ou Livro de Combate). Receber o Dano inteiro mesmo assim?')) return;
         // Sem o Dano da reação rolado, só entram as reduções em % (a "atacar o ataque" fica de fora).
         const aplicadas = completas.faltaDanoReacao ? aplicarReacoesAoDano(danoDigitado, reacoesPendentes.filter(r => r.efeito !== 'atacar_ataque')) : completas;
-        const dano = aplicadas.final;
-
         const { disputa, nomeAtacante } = disputaDefesa;
+        // 🌀 Evasão (core/evasao.js): esquivei mal de um golpe em área, mas escapo de parte do dano. Vale uma vez por golpe do Feed.
+        const golpeDaEvasao = ultimoGolpeRecebido && ultimoGolpeRecebido.nome === nomeAtacante && !(minhaFicha.combate && minhaFicha.combate.evasaoGolpeTs === ultimoGolpeRecebido.ts) ? ultimoGolpeRecebido : null;
+        const evasao = imune ? 0 : evasaoNoFeed(feedCombate, golpeDaEvasao, meuNome);
+        const dano = danoComEvasao(aplicadas.final, evasao);
+
         const danoBase = danoDeDado
             // ❤️‍🔥 O dado proporcional vira pontos de golpe (a barra recebe a mesma fração; escudos e gatilhos veem pontos).
             ? paraPontos(escalarDanoPelaVida(dano, getVidaMaxExibidaFicha(minhaFicha), getPontosVidaTotal(useStore.getState().cenario)), fatorDaFicha(minhaFicha))
@@ -332,6 +336,7 @@ export function DefesaFormProvider({ children }) {
         const decisoesGatilhos = imune || souEuMesmo === false ? {} : perguntarGatilhosDeDano(minhaFicha, danoFinal, ctxDano);
         const escolhaDoDono = imune || souEuMesmo === false ? undefined : criarEscolhaDoDono();
         updateFicha((ficha) => {
+            if (evasao > 0) { if (!ficha.combate) ficha.combate = {}; ficha.combate.evasaoGolpeTs = golpeDaEvasao.ts; }
             if (ajusteRecebido) { if (!ficha.combate) ficha.combate = {}; ficha.combate.ajusteGolpeTs = golpeDoAutor.ts; }
             if (resolucao) {
                 juntarAplicados(resolucao.aplicados).forEach(a => aplicarEstadoComDuracao(ficha, a.id, a.stacks, nomeAtacante || '', a.duracao));
@@ -362,7 +367,7 @@ export function DefesaFormProvider({ children }) {
 
         const deQuem = nomeAtacante ? ` de ${nomeAtacante}` : '';
         const textoEstados = resolucao ? descreverResolucao(resolucao, meuNome) : '';
-        const texto = `Recebeu ${danoFinal} de dano${deQuem}! (Original: ${danoDigitado} de ${nomeElemento.toUpperCase()})${mensagemElemental}${textoReflexo ? ` ${textoReflexo}` : ''}${textoEstados ? ` 🩸 ${textoEstados}` : ''}${textoEscudo ? ` 🛡️ ${textoEscudo}` : ''}${textoGatilhos ? ` ${textoGatilhos}` : ''}`;
+        const texto = `Recebeu ${danoFinal} de dano${deQuem}! (Original: ${danoDigitado} de ${nomeElemento.toUpperCase()})${evasao > 0 ? ` 🌀 ${textoDaEvasao(meuNome, evasao)}.` : ''}${mensagemElemental}${textoReflexo ? ` ${textoReflexo}` : ''}${textoEstados ? ` 🩸 ${textoEstados}` : ''}${textoEscudo ? ` 🛡️ ${textoEscudo}` : ''}${textoGatilhos ? ` ${textoGatilhos}` : ''}`;
         if (aplicarNoAtacante) aplicarNoAtacante();
         if (imune) {
             // Só o aviso (o texto de Imunidade total vem do ponto único de dano na Vida).
@@ -389,7 +394,7 @@ export function DefesaFormProvider({ children }) {
         setDanoVerdadeiro(false); setTiposDanoInc(null);
         setReflexoEscolhido('');
         setAbaAtiva('aba-log');
-    }, [danoRecebidoInc, elementoInc, minhaFicha, meuNome, souEuMesmo, updateFicha, salvarFichaSilencioso, setAbaAtiva, elementosDinamicos, disputaDefesa, danoDeDado, danoVerdadeiro, tiposDanoInc, reflexoEscolhido, reflexosUsaveis, atacanteInc, ultimoGolpeRecebido, personagens, divisorPoderMesa]);
+    }, [danoRecebidoInc, elementoInc, minhaFicha, meuNome, souEuMesmo, updateFicha, salvarFichaSilencioso, setAbaAtiva, elementosDinamicos, disputaDefesa, danoDeDado, danoVerdadeiro, tiposDanoInc, reflexoEscolhido, reflexosUsaveis, atacanteInc, ultimoGolpeRecebido, feedCombate, personagens, divisorPoderMesa]);
 
     const value = useMemo(() => ({
         evaDados, setEvaDados, evaFaces, setEvaFaces, evaProf, setEvaProf, evaBonus, setEvaBonus,

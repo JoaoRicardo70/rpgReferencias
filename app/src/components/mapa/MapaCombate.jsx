@@ -16,6 +16,7 @@ import { habilidadeEstaLigada, TIPO_HABILIDADE_PASSIVA } from '../../core/reduca
 import { descreverAlvosReducao, descreverValorReducao } from '../../core/reducaoRotulos';
 import useGastarAcao from '../../hooks/useGastarAcao';
 import SegurarAcao from '../combate/SegurarAcao';
+import AjudarAliado from '../combate/AjudarAliado';
 import { tipoAcaoAoLigar } from '../../core/acaoPoder';
 import { podeUsar, descreverUsos, limiteDeUsos } from '../../core/usosPoder';
 import { emRecarga, mensagemRecarga } from '../../core/recargaPoder';
@@ -525,7 +526,7 @@ export function MapaEconomiaAcoes() {
             </div>
         </div>
         {/* ⏳ Segurar Ação (Hold Action): só pra mim mesmo; dos outros o Feed já avisa. */}
-        {targetEntidade.tipo === 'player' && targetEntidade.nome === meuNome && <SegurarAcao />}
+        {targetEntidade.tipo === 'player' && targetEntidade.nome === meuNome && <><SegurarAcao /><AjudarAliado /></>}
         </>
     );
 }

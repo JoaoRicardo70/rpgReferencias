@@ -42,6 +42,7 @@ import CombateFichaPanel from './CombateFichaPanel';
 import { TOTAL_PAGINAS_FICHA } from '../../core/navegacao';
 import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
+import AjudarAliado from '../combate/AjudarAliado';
 import { getAcoesExibicao, alternarAcao, restaurarAcoes, ajustarExtraManualAcao, getExtraManualAcao, TIPOS_ACAO, ACOES_MAXIMO, ROTULO_ACAO } from '../../core/acoes';
 import { restaurarUsos } from '../../core/usosPoder';
 import { zerarRecargas } from '../../core/recargaPoder';
@@ -2145,6 +2146,7 @@ export default function MarcadosPanel() {
                                     })}
                                 </div>
                                 <SegurarAcao />
+                                <AjudarAliado />
                             </div>
 
                             {/* 🔢 Resumo dos Contadores (só o link se não houver nenhum) */}

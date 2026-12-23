@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { DEFESAS, mesmoNome } from '../../core/escolhaDefesa';
-import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa } from '../../services/escolhaDefesa';
+import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa, opcaoDeRedirecionar, redirecionarDefesa } from '../../services/escolhaDefesa';
 import { useNomeNaTela } from '../shared/useCegueira';
+import useVisiveisNoMapa from '../shared/useVisiveisNoMapa';
 
 // 🛡️ Quem é atacado escolhe aqui Esquiva ou Bloqueio, SEM ver o Acerto (core/escolhaDefesa.js). O Mestre escolhe pelos NPCs e pode
 // resolver por um jogador; o atacante vê o que está esperando (e é o aparelho dele que publica o resultado).
@@ -21,7 +22,25 @@ function Opcoes({ alvo, aoEscolher }) {
     );
 }
 
+// 🔀 Quem tem a Reação de redirecionar (core/redirecionar.js) pode jogar o golpe em alguém ao lado, no lugar de se defender.
+function Redirecionar({ opcao, alvo, aoRedirecionar }) {
+    const nomeNaTela = useNomeNaTela();
+    const [para, setPara] = useState('');
+    const escolhido = opcao.candidatos.includes(para) ? para : opcao.candidatos[0];
+    return (
+        <div className="defesa-escolha-linha">
+            <span>🔀 {opcao.nome} (Reação): jogar o golpe em</span>
+            <select className="input-neon defesa-escolha-quem" value={escolhido} onChange={e => setPara(e.target.value)} aria-label={`Em quem ${alvo} joga o golpe`}>
+                {opcao.candidatos.map(n => <option key={n} value={n}>{nomeNaTela(n)}</option>)}
+            </select>
+            <button type="button" className="btn-neon btn-small" onClick={() => aoRedirecionar(escolhido)}>🔀 Redirecionar</button>
+        </div>
+    );
+}
+
 export default function DefesaEscolhaBarra() {
+    const visivel = useVisiveisNoMapa();
+    const adicionarAviso = useStore(s => s.adicionarAviso);
     const nomeNaTela = useNomeNaTela();
     const feed = useStore(s => s.feedCombate);
     const meuNome = useStore(s => s.meuNome);
@@ -48,6 +67,13 @@ export default function DefesaEscolhaBarra() {
         responderDefesa(pedido.id, alvo, escolha, { nome: porMestre ? meuNome : alvo, porMestre });
     };
 
+    const redirecionar = (pedido, alvo, para) => {
+        const chave = `${pedido.id}|${alvo}`;
+        if (respondidas[chave]) return;
+        if (!redirecionarDefesa(pedido.id, alvo, para)) { adicionarAviso?.('Não dá mais para redirecionar este golpe (nada foi gasto).', 'alerta'); return; }
+        setRespondidas(r => ({ ...r, [chave]: true }));
+    };
+
     const cartoes = pedidos.map((pedido) => {
         const souAtacanteAqui = pendentes.some(p => p.id === pedido.id);
         const faltam = pedido.alvos.filter(a => !pedido.escolhas[a] && !respondidas[`${pedido.id}|${a}`]);
@@ -59,12 +85,14 @@ export default function DefesaEscolhaBarra() {
         if (faltam.length === 0 && !isMestre && !souAtacanteAqui) return null;
         return (
             <div key={pedido.id} className="defesa-escolha-cartao">
-                {minhas.map(alvo => (
-                    <div key={alvo}>
+                {minhas.map((alvo) => {
+                    const opcao = opcaoDeRedirecionar(pedido, alvo, { visivel });
+                    return (<div key={alvo}>
                         <div className="defesa-escolha-titulo">{nomeNaTela(pedido.atacante)} atacou {mesmoNome(alvo, meuNome) ? 'você' : nomeNaTela(alvo)}. Como {mesmoNome(alvo, meuNome) ? 'você se defende' : 'se defende'}?</div>
                         <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, !mesmoNome(alvo, meuNome))} />
-                    </div>
-                ))}
+                        {opcao && <Redirecionar opcao={opcao} alvo={alvo} aoRedirecionar={(para) => redirecionar(pedido, alvo, para)} />}
+                    </div>);
+                })}
                 {acompanho && dosOutros.map(alvo => (
                     <div key={alvo}>
                         <div className="defesa-escolha-linha">

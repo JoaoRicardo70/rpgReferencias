@@ -61,6 +61,7 @@ import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from '../../core/ataque
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
 import { dispararEventoMeu, dispararEventoEmPersonagem, dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
 import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
+import { gastarAjudas } from '../../services/ajudar';
 import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo, chavesDePlanosAbertosDaMesa } from '../../core/alvoCombate';
 import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
@@ -275,6 +276,8 @@ function camposDeInicioDeTurno(ficha, camposPoderes = {}, escudosMudaram = false
         if (ficha.combate.acaoSeguradaCredito !== undefined) campos['combate/acaoSeguradaCredito'] = ficha.combate.acaoSeguradaCredito;
         // ⚡ Recargas das Habilidades dentro do Poder (core/habilidadesPoder.js).
         if (ficha.combate.recargasHab !== undefined) campos['combate/recargasHab'] = ficha.combate.recargasHab;
+        // 🤝 Ajudas recebidas (core/ajudar.js).
+        if (ficha.combate.ajudas !== undefined) campos['combate/ajudas'] = ficha.combate.ajudas;
         // ⛔ Bloqueios pós-uso (core/bloqueioDepois.js).
         if (ficha.combate.bloqueios !== undefined) campos['combate/bloqueios'] = ficha.combate.bloqueios;
     }
@@ -1713,6 +1716,7 @@ export function MapaFormProvider({ children }) {
 
         let alvosAtingidos = [];
         let poderDoAtacante = null;
+        const nomeFichaAcerto = atorAtivo ? atorAtivo.nomeFicha : meuNome;
 
         // 🛡️ Regra de PvP (jogador x jogador só em combate) e 🗺️ cena/alcance (core/alcance.js). A checagem de alcance
         // só roda quando as DUAS posições são conhecidas e alguma arma/poder/magia declara alcance; sem esses
@@ -1726,6 +1730,7 @@ export function MapaFormProvider({ children }) {
             const posAlvo = getPosicaoEntidade(alvoMapa.ficha, cenaRenderId);
             const verificacao = verificarAlvoNoAlcance({ posAtor, posAlvo, alcance: getAlcanceMaximo(fichaAcerto, { padrao: null }), escala: escalaCena });
             if (!verificacao.ok) { alert(verificacao.motivo); return; }
+            if (!(maxArea > 0)) gastarAjudas(nomeFichaAcerto, fichaAcerto, alvoMapa.personagemNome);
         }
 
         if (alvoMapa) {

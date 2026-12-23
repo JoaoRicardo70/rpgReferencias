@@ -63,6 +63,13 @@ export const ATRIBUTOS_AGRUPADOS = [
         label: '🛡️ REDUÇÃO DE DANO',
         options: ['reducao_dano', 'reducao_dano_fixa']
     },
+    // 🗡️ Táticas (propriedade BASE):
+    //   evasao — num golpe em ÁREA, quem escolheu Esquiva e foi atingido perde só o resto do dano; o valor é a % que some (50 = metade). core/evasao.js
+    //   ajudar_bonus — Ajudar um aliado custa Ação Bônus; o valor é o alcance em quadrados (6 = 9 m). core/ajudar.js
+    {
+        label: '🗡️ TÁTICAS (Evasão em %, Ajudar em quadrados)',
+        options: ['evasao', 'ajudar_bonus']
+    },
     // ⚡ Ações de Turno (core/acoes.js): use a propriedade BASE; o valor é quantas a mais. Ganhar AÇÃO
     // também dá +1 Ação Bônus e +1 Reação; Bônus e Reação não dão Ação. Teto de 5 de cada.
     {
@@ -123,10 +130,10 @@ export const GRUPO_IDENTIFICACAO = {
     label: '🔍 IDENTIFICAÇÃO (em combate)',
     options: ['identificar_tipo_ataque', 'identificar_energia']
 };
-export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque'];
+export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero']);
+const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {
