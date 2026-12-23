@@ -208,7 +208,8 @@ function somarStatusDasFontes(fontes, minhaFicha) {
 }
 
 // `alvo` (opcional): ficha atingida; é com ele que as condições de alvo dos efeitos `dano_dados` (alvo com estado/debuff/vida abaixo) são checadas.
-export function calcularDano({ minhaFicha, configArma, configHabilidades, itensEquipados, isCriticoNormal, isCriticoFatal, alvo = null }) {
+// `vantagemLiquida` (opcional): vantagens menos desvantagens do Acerto deste golpe, para as condições "ataque com vantagem" e "Sneak Attack".
+export function calcularDano({ minhaFicha, configArma, configHabilidades, itensEquipados, isCriticoNormal, isCriticoFatal, alvo = null, vantagemLiquida = 0 }) {
     let iDanoBruto = 0, iLetalidade = 0;
     let elementosAtaque = [];
     let nomesArmas = [];
@@ -379,7 +380,7 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     // (alguma fonte com dados); respeitam o "quando" e o limite total de dados (core/danoDados.js). Entram na soma ANTES do crítico, então o multiplicador
     // do crítico os multiplica como multiplica os dados da arma/habilidade. Multiplicadores de Poder não os tocam. Não têm Status (sels vazio).
     if (fontes.length > 0) {
-        dadosBonusDeDano(minhaFicha, montarContextoDeCombate(minhaFicha, alvo)).forEach((b) => {
+        dadosBonusDeDano(minhaFicha, montarContextoDeCombate(minhaFicha, alvo, '', { vantagemLiquida })).forEach((b) => {
             fontes.push(rolarFonteDeDano({ nome: b.nome || 'Bônus de dado', tipo: 'bonus', qtdDados: b.qtd, facesDados: b.faces, sels: [] }));
         });
     }
@@ -394,7 +395,7 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     }
 
     // 💥 MULT_CRITICO / MULT_CRITICO_FATAL somam ao multiplicador base (x2 / x4; Assassin x3 / x5).
-    const extraCritico = multiplicadoresCriticoExtra(minhaFicha);
+    const extraCritico = multiplicadoresCriticoExtra(minhaFicha, alvo, { vantagemLiquida });
     let multCritico = 1;
     let nomeCritico = '';
     if (isCriticoFatal) {
@@ -532,7 +533,12 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const desvantagemDoAlvo = aplicarDesvantagemDoAlvo ? desvantagemImpostaAoAtacante(fichaDoAlvo, minhaFicha) : 0;
     const desvantagemEfeitos = somaEfeitos('desvantagem', 'ataque') + desvantagemDoAlvo;
     const pisoD20 = Math.max(0, ...valoresDeEfeitos(minhaFicha, 'piso_d20', { contexto, rolagem: rolagemAtaque, escopoPadrao: 'teste' }).map(v => Math.floor(v)));
-    let { sD, rolagemTexto, mantidos } = rolarDadosComVantagem(qD, fD, (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos, (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos);
+    const totalVantagens = (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos;
+    const totalDesvantagens = (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos;
+    // 🗡️ Saldo do golpe: vai no feed do Acerto e decide "ataque com vantagem"/Sneak Attack no Acerto, no Crítico e no Dano.
+    const vantagemLiquida = totalVantagens - totalDesvantagens;
+    const contextoDoGolpe = montarContextoDeCombate(minhaFicha, alvo, '', { vantagemLiquida });
+    let { sD, rolagemTexto, mantidos } = rolarDadosComVantagem(qD, fD, totalVantagens, totalDesvantagens);
     // Piso do d20 ("7 ou menos vale 8"): só com um único d20; vale ANTES de decidir o 20/1 natural (um 1 que vira 8 não é falha crítica).
     if (pisoD20 > 0 && qD === 1 && fD === 20 && mantidos && mantidos.length === 1 && mantidos[0] < pisoD20) {
         sD += pisoD20 - mantidos[0];
@@ -579,11 +585,11 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     // ACERTO = REDUÇÃO(atributo × (1 + 3 × bônus de Acerto)) + dado + Proficiência (+ Diferença de Poder, somada em core/disputaPoder.js).
     // Bônus de Acerto reduzidos: Bônus Fixo, Forma, Efeitos (ACERTO + BASE), Arma e Classe. Fora da redução: Prof e Maestria de arma (Proficiências).
     // `bonusEfeitos`: efeitos ACERTO + BASE de Habilidades/Poderes/Formas, Passivas, Combos, Suporte, Itens e Pactos (somarBonusBase).
-    const bonusEfeitos = somarBonusBase(minhaFicha, 'acerto', contexto);
+    const bonusEfeitos = somarBonusBase(minhaFicha, 'acerto', contextoDoGolpe);
     // 🎯 ACERTO_AUTOMATICO: o golpe conta como acerto contra o alvo sem olhar a defesa (core/disputaPoder.js > resolverAcertoNoAlvo). A versão "Geral" ignora
     // o alvo e vale para os outros atingidos de um golpe em área (um 'quando' sobre o alvo escolhido não vale para eles).
-    const acertoAutomaticoGeral = temAcertoAutomatico(minhaFicha, null);
-    const acertoAutomatico = alvo ? temAcertoAutomatico(minhaFicha, alvo) : acertoAutomaticoGeral;
+    const acertoAutomaticoGeral = temAcertoAutomatico(minhaFicha, null, { vantagemLiquida });
+    const acertoAutomatico = alvo ? temAcertoAutomatico(minhaFicha, alvo, { vantagemLiquida }) : acertoAutomaticoGeral;
     const bonusReduzidos = bonus + bp + iAcerto + bonusClasse + bonusEfeitos;
     const atributoEBonus = reduzirComBonus(atributosBrutos, bonusReduzidos);
 
@@ -606,6 +612,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
         acertoDados: { qtd: qD, faces: fD },
         ...(naturalD20 ? { naturalD20 } : {}),
         ...(dadoNatural ? { dadoNatural } : {}),
+        ...(vantagemLiquida !== 0 ? { vantagemLiquida } : {}),
         ...(desvantagemDoAlvo > 0 ? { desvantagemDoAlvo } : {}),
         ...(acertoAutomatico ? { acertoAutomatico: true } : {}),
         ...(acertoAutomaticoGeral ? { acertoAutomaticoGeral: true } : {}),

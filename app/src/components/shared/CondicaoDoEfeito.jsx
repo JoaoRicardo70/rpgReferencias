@@ -4,7 +4,7 @@ import { ESTADOS } from '../../core/condicoes';
 import { SKILLS, SAVES } from '../combate/TestesFormContext';
 
 // Condições que não pedem complemento depois dos dois pontos.
-const SEM_ARGUMENTO = ['em_combate', 'empunhando_arma', 'alvo_com_debuff', 'primeiro_ataque_do_turno'];
+const SEM_ARGUMENTO = ['em_combate', 'empunhando_arma', 'alvo_com_debuff', 'primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu'];
 
 const partir = (valor) => {
     const [base, ...resto] = String(valor || '').split(':');

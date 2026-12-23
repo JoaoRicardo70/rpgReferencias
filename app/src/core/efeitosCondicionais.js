@@ -20,6 +20,8 @@ import { efeitosDeAliados } from './efeitosDeAliados.js';
 import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, filtroAliadoParaTexto, nomeDoPortador } from './aliadosEmCampo.js';
 import { efeitosDeInimigosDaMesa } from './efeitosDeInimigos.js';
 import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
+import { alvoAindaNaoAgiuNaMesa } from './alvoNaoAgiu.js';
+import { getClasseAtivaId } from './classesMecanicas.js';
 
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -89,6 +91,11 @@ export const OPCOES_QUANDO = [
     // Do portador: Combos finalizados neste combate (core/combos.js) e primeiro ataque do turno dele (core/ataquesNoTurno.js; só em combate).
     { id: 'combos_finalizados', rotulo: 'Eu finalizei ao menos… Combos', argumento: 'quantos Combos' },
     { id: 'primeiro_ataque_do_turno', rotulo: 'Primeiro ataque do meu turno' },
+    // Do golpe: a rolagem de Acerto saiu com vantagem (somadas as vantagens e tiradas as desvantagens). No Sneak Attack a Classe Assassino dispensa a vantagem.
+    { id: 'ataque_com_vantagem', rotulo: 'Ataque feito com vantagem' },
+    { id: 'sneak_attack', rotulo: 'Sneak Attack (com vantagem; Assassino: sempre)' },
+    // Do alvo: ainda não teve nenhum turno neste combate (core/alvoNaoAgiu.js).
+    { id: 'alvo_nao_agiu', rotulo: 'Alvo que ainda não agiu no combate' },
     // Aliados do portador na CENA ATIVA (core/aliadosEmCampo.js), conscientes ou não, com filtro opcional por afiliação/Raça/Classe.
     { id: 'aliados_em_campo', rotulo: 'Ao menos… aliados em campo (cena ativa)', argumento: 'quantos aliados' },
     // Alguém (de qualquer lado) com o estado, na CENA ATIVA (core/estadoEmCampo.js): ex.: a Presa de um portador.
@@ -119,7 +126,7 @@ export function normalizarQuando(valor) {
         const f = normalizarFiltroAliado(textoFiltro);
         return f ? `aliados_em_campo:${n}:${filtroAliadoParaTexto(f)}` : null;
     }
-    if (base === 'primeiro_ataque_do_turno') return 'primeiro_ataque_do_turno';
+    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu'].includes(base)) return base;
     if (base === 'combos_finalizados') {
         const n = /^\d{1,3}$/.test(arg) ? parseInt(arg, 10) : NaN;
         return Number.isInteger(n) && n >= 1 && n <= 999 ? `combos_finalizados:${n}` : null;
@@ -180,7 +187,7 @@ export const ATRIBUTOS_COM_ESCOPO_ESTADO = ['imune_estado', 'resiste_estado'];
 export const ESCOPO_TODOS_OS_ESTADOS = 'todos';
 
 // O contexto de combate: { emCombate, armaTipos: [tipos normalizados], temArma, euEstados: [ids do portador], alvoEstados: [ids], alvoVidaPct, alvoDebuff,
-// combosFinalizados, primeiroAtaqueDoTurno }. Sem contexto (ou sem alvo) as condições de alvo e as novas do portador NÃO valem (falham fechadas).
+// combosFinalizados, primeiroAtaqueDoTurno, ataqueComVantagem, sneakSempre, alvoNaoAgiu() }. Sem contexto (ou sem alvo) as condições de alvo e as novas do portador NÃO valem (falham fechadas).
 // A condição guardada é normalizada aqui também (dado gravado à mão como 'Em_Combate' vale); inválida nunca vale.
 export function passaQuando(efeito, contexto = {}) {
     const bruto = String((efeito && efeito.quando) ?? '').trim();
@@ -206,6 +213,9 @@ export function passaQuando(efeito, contexto = {}) {
         case 'estado_em_campo': return typeof ctx.temEstadoEmCampo === 'function' && ctx.temEstadoEmCampo(arg) === true;
         case 'combos_finalizados': return Number.isFinite(ctx.combosFinalizados) && ctx.combosFinalizados >= parseInt(arg, 10);
         case 'primeiro_ataque_do_turno': return ctx.primeiroAtaqueDoTurno === true;
+        case 'ataque_com_vantagem': return ctx.ataqueComVantagem === true;
+        case 'sneak_attack': return ctx.sneakSempre === true || ctx.ataqueComVantagem === true;
+        case 'alvo_nao_agiu': return typeof ctx.alvoNaoAgiu === 'function' && ctx.alvoNaoAgiu() === true;
         case 'aliados_em_campo': {
             // Sem contexto da mesa (ou sem o contador) a condição falha fechada.
             if (typeof ctx.contarAliadosEmCampo !== 'function') return false;
@@ -231,7 +241,8 @@ export function tiposDeArmasEquipadas(ficha) {
 
 // Monta o contexto a partir da ficha de quem age e do alvo (ficha de personagem; pode ser null).
 // `nomePortador`: chave do portador em `personagens` (obrigatória para as condições/escalas de aliados; sem ela contam 0).
-export function montarContextoDeCombate(ficha, alvo = null, nomePortador = '') {
+// `golpe` (opcional): { vantagemLiquida } do Acerto deste golpe; sem ele "ataque com vantagem" não vale.
+export function montarContextoDeCombate(ficha, alvo = null, nomePortador = '', golpe = null) {
     const armaTipos = tiposDeArmasEquipadas(ficha);
     const ctx = {
         emCombate: Number(ficha && ficha.iniciativa) > 0,
@@ -245,6 +256,11 @@ export function montarContextoDeCombate(ficha, alvo = null, nomePortador = '') {
         // Do portador: Combos finalizados neste combate e se este seria o 1º ataque do turno dele (só em combate: fora da iniciativa não há turno).
         combosFinalizados: ficha ? estadoDeCombo(ficha).finalizados : 0,
         primeiroAtaqueDoTurno: !!ficha && Number(ficha.iniciativa) > 0 && ataquesNoTurno(ficha) === 0,
+        // 🗡️ Sneak Attack: vale em golpe com vantagem; na Classe Assassino (inclusive vestida por Alter Ego/Pretender), em todo golpe.
+        // Fora de um golpe (defesas, testes, movimento) nenhum dos dois vale, nem para o Assassino.
+        ataqueComVantagem: !!golpe && Number(golpe.vantagemLiquida) > 0,
+        sneakSempre: !!golpe && getClasseAtivaId(ficha) === 'assassin',
+        alvoNaoAgiu: null,
         // Aliados do portador na cena ativa (preguiçoso: só lê a mesa quando alguma condição aliados_em_campo é avaliada). Filtro = { tipo, valor } ou null.
         nomePortador: nomePortador || '',
         // "Há alguém com o estado X na cena ativa?" (core/estadoEmCampo.js; preguiçoso, só devolve verdadeiro/falso).
@@ -254,6 +270,7 @@ export function montarContextoDeCombate(ficha, alvo = null, nomePortador = '') {
     if (alvo && typeof alvo === 'object') {
         const dono = alvo.isPersonagem && alvo.ficha ? alvo.ficha : alvo;
         ctx.alvoEstados = condicoesDaFicha(dono).map(c => c.id);
+        ctx.alvoNaoAgiu = () => alvoAindaNaoAgiuNaMesa(alvo.personagemNome || nomeDoPortador(dono));
         ctx.alvoDebuff = temEstadoNegativo(dono) || temBuffNegativo(dono);
         // Defesa que o alvo usa contra o golpe ('evasiva' | 'resistencia'): a maior das duas (core/alvoCombate.js e Gaveta de NPCs).
         ctx.alvoDefesa = semAcento(alvo.tipoDefesa);
@@ -403,17 +420,19 @@ export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null
 }
 
 // 🎯 `acerto_automatico` (valor > 0): o golpe de quem tem o efeito conta como acerto sem comparar com a defesa. `alvo` (opcional) checa o "quando".
-export function temAcertoAutomatico(ficha, alvo = null) {
+// `golpe` (opcional): { vantagemLiquida } da rolagem, para a condição "ataque com vantagem".
+export function temAcertoAutomatico(ficha, alvo = null, golpe = null) {
     if (!ficha || typeof ficha !== 'object') return false;
-    const contexto = montarContextoDeCombate(ficha, alvo);
+    const contexto = montarContextoDeCombate(ficha, alvo, '', golpe);
     return somaPositivos(valoresDeEfeitos(ficha, 'acerto_automatico', { contexto })) > 0;
 }
 
 // 💥 `mult_critico` / `mult_critico_fatal`: quanto SOMAR ao multiplicador do Crítico (base x2) e do Crítico Fatal (base x4).
 // Valores negativos são ignorados; o total de cada um fica entre 0 e 100.
-export function multiplicadoresCriticoExtra(ficha) {
+// `alvo` e `golpe` (opcionais) são os do golpe que está sendo rolado, para as condições do alvo e de vantagem.
+export function multiplicadoresCriticoExtra(ficha, alvo = null, golpe = null) {
     if (!ficha || typeof ficha !== 'object') return { normal: 0, fatal: 0 };
-    const contexto = montarContextoDeCombate(ficha);
+    const contexto = montarContextoDeCombate(ficha, alvo, '', golpe);
     const soma = (atributo) => Math.min(LIMITE_MULT_CRITICO_EXTRA, somaPositivos(valoresDeEfeitos(ficha, atributo, { contexto })));
     return { normal: soma('mult_critico'), fatal: soma('mult_critico_fatal') };
 }

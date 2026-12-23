@@ -17,7 +17,7 @@ import { salvarRacasDaMesa, definirRacaDoPersonagemDireto } from '../../services
 import { getEquipes, getRelacoes, equipeDe, moverParaEquipe, textoMudancaDeLado, ladoEstaOculto, alvoNoFiltro, sanitizarEquipes, sanitizarRelacoes, comoCombatente, patchLadoOculto } from '../../core/lados';
 import { normalizarDecisoes, aprovarGanhosPermanentesLigado, cenarioComAprovacao, calcularPendencias, fotografarGanhos, lerGanhosPermanentes, CAMINHO_FOTO_GANHOS } from '../../core/aprovacaoPermanente';
 import AprovacaoGanhosPermanentes from '../mestre/AprovacaoGanhosPermanentes';
-import { combateAtivo as combateAtivoNoCenario, getRodada, iniciarCombateNoCenario, encerrarCombateNoCenario, avancarRodadaSeVoltou } from '../../core/combateEstado';
+import { combateAtivo as combateAtivoNoCenario, getRodada, iniciarCombateNoCenario, encerrarCombateNoCenario, avancarRodadaSeVoltou, marcarQueAgiu } from '../../core/combateEstado';
 import { aplicarCoresDado, lerCoresDado } from '../../core/coresDado';
 import { getConfigDado } from '../../core/configuracoes';
 import { alternarPresencaNaTaverna } from '../../core/chats';
@@ -1248,7 +1248,8 @@ export function MapaFormProvider({ children }) {
 
         const storeState = useStore.getState();
         // 🔁 A rodada sobe quando o índice do turno dá a volta (do último para o primeiro).
-        const novoCenario = avancarRodadaSeVoltou(storeState.cenario || {}, cenaRenderId, cenario?.turnoAtualIndex || 0, nextIndex, ordemIniciativa.length);
+        // 🗡️ Quem começa o turno passa a contar como "já agiu" (condição alvo_nao_agiu), no mesmo write do turno.
+        const novoCenario = marcarQueAgiu(avancarRodadaSeVoltou(storeState.cenario || {}, cenaRenderId, cenario?.turnoAtualIndex || 0, nextIndex, ordemIniciativa.length), cenaRenderId, nextPlayer.nome);
         novoCenario.turnoAtualIndex = nextIndex;
         const rodadaNova = getRodada(novoCenario, cenaRenderId);
         if (rodadaNova > getRodada(storeState.cenario, cenaRenderId)) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔁 RODADA ${rodadaNova}` });
@@ -1337,7 +1338,7 @@ export function MapaFormProvider({ children }) {
         iniciandoCombateRef.current = true;
         try {
         avancandoTurnoRef.current = false;
-        const novoCenario = iniciarCombateNoCenario(storeState.cenario || {}, cenaRenderId, Date.now());
+        const novoCenario = marcarQueAgiu(iniciarCombateNoCenario(storeState.cenario || {}, cenaRenderId, Date.now()), cenaRenderId, ordemIniciativa[0].nome);
         Promise.resolve(salvarCenarioCompleto(novoCenario)).finally(() => { iniciandoCombateRef.current = false; });
         setJogadorHistory(null);
         setFeedIndexTurnoAtual(feedTotal);

@@ -1,6 +1,6 @@
 // ==========================================
 // ⚔️ ESTADO DO COMBATE POR CENA (lógica pura).
-// `cenario.combates[cenaId] = { ativo: true, rodada: n, iniciadoEm: ts }`. Ausente ou ativo !== true = SEM combate (fase de preparação:
+// `cenario.combates[cenaId] = { ativo: true, rodada: n, iniciadoEm: ts, agiram: { <nome>: true } }`. Ausente ou ativo !== true = SEM combate (fase de preparação:
 // iniciativas e ordem montadas, mas turnos, Adaptação e gatilhos de turno NÃO contam). O Mestre/Co-Mestre inicia e encerra.
 // As funções devolvem um NOVO objeto de cenário (nunca mutam o recebido).
 // ==========================================
@@ -21,6 +21,28 @@ export function getRodada(cenario, cenaId) {
     if (!c || c.ativo !== true) return 0;
     const n = Math.floor(Number(c.rodada));
     return n >= 1 ? n : 1;
+}
+
+// Mesma regra de stores/useStore.js > sanitizarNome (cópia local: este módulo é puro e não importa o store). O nome vira chave no Firebase.
+const chaveDoCombatente = (n) => (!n ? '' : String(n).replace(/[.#$\[\]\/]/g, '_').trim());
+
+// Marca que `nome` já teve um turno neste combate (usado pela condição `alvo_nao_agiu`). Sem combate ativo ou sem nome: cópia igual.
+export function marcarQueAgiu(cenario, cenaId, nome) {
+    const novo = clonar(cenario);
+    const id = cenaId || 'default';
+    const chave = chaveDoCombatente(nome);
+    if (!chave || !combateAtivo(novo, id)) return novo;
+    novo.combates[id] = { ...novo.combates[id], agiram: { ...(novo.combates[id].agiram || {}), [chave]: true } };
+    return novo;
+}
+
+// `nome` ainda não teve nenhum turno no combate ativo da cena? Sem combate, sem nome ou sem o registro (combate antigo): false.
+export function aindaNaoAgiu(cenario, cenaId, nome) {
+    const chave = chaveDoCombatente(nome);
+    if (!chave || !combateAtivo(cenario, cenaId)) return false;
+    const { agiram } = getCombateDaCena(cenario, cenaId);
+    if (!agiram || typeof agiram !== 'object') return false;
+    return agiram[chave] !== true;
 }
 
 function clonar(cenario) {

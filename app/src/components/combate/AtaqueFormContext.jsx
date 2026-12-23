@@ -295,7 +295,7 @@ export function AtaqueFormProvider({ children }) {
     // A defesa que o alvo escolheu no último Acerto vale para as condições 'alvo_defende_com' do Crítico.
     const contextoCritico = useMemo(() => {
         const acerto = [...feedCombate].reverse().find(x => x && x.nome === nomeNoFeed && x.tipo === 'acerto');
-        return montarContextoDeCombate(minhaFicha, comDefesaEscolhida(alvoAtaque, acerto), meuNome);
+        return montarContextoDeCombate(minhaFicha, comDefesaEscolhida(alvoAtaque, acerto), meuNome, acerto);
     }, [minhaFicha, alvoAtaque, meuNome, feedCombate, nomeNoFeed]);
     const faixasCritico = useMemo(() => calcularFaixasCritico(
         { normalMin: critNormalMin, normalMax: critNormalMax, fatalMin: critFatalMin, fatalMax: critFatalMax },
@@ -690,7 +690,7 @@ export function AtaqueFormProvider({ children }) {
         // Reuso: cada golpe extra é rolado como golpe normal (o crítico forçado/automático vale só para o 1º golpe).
         const isCriticoNormal = !ehReuso && (forcarCritNormal || autoCritNormal || criticoPorEfeito.normal); const isCriticoFatal = !ehReuso && (forcarCritFatal || autoCritFatal || criticoPorEfeito.fatal);
 
-        const result = calcularDano({ minhaFicha: ehReuso ? minhaFicha : fichaComReducaoDeCusto(minhaFicha), configArma, configHabilidades: todasHabilidades, itensEquipados: (minhaFicha.inventario || []).filter(i => i.equipado), isCriticoNormal, isCriticoFatal, alvo: comDefesaEscolhida(alvoAtaque, acertoDoGolpe) });
+        const result = calcularDano({ minhaFicha: ehReuso ? minhaFicha : fichaComReducaoDeCusto(minhaFicha), configArma, configHabilidades: todasHabilidades, itensEquipados: (minhaFicha.inventario || []).filter(i => i.equipado), isCriticoNormal, isCriticoFatal, alvo: comDefesaEscolhida(alvoAtaque, acertoDoGolpe), vantagemLiquida: Number(acertoDoGolpe && acertoDoGolpe.vantagemLiquida) || 0 });
 
         if (result.erro) { alert(result.erro); return false; }
         // 🔎 Mostra no cálculo por que o golpe saiu Crítico (faixa, efeito que a baixou, automático ou forçado).

@@ -1710,7 +1710,7 @@ export function MapaHologramaAcao() {
         const acCfg = fichaBase?.ataqueConfig || minhaFicha?.ataqueConfig || {};
         // As mesmas faixas do Dano: as da ficha, baixadas pelos efeitos de margem de crítico (core/critico.js).
         const fichaDoCrit = fichaBase || minhaFicha;
-        const ctxCrit = montarContextoDeCombate(fichaDoCrit);
+        const ctxCrit = montarContextoDeCombate(fichaDoCrit, null, '', acaoExibir);
         const faixas = calcularFaixasCritico(
             { normalMin: acCfg.criticoNormalMin, normalMax: acCfg.criticoNormalMax, fatalMin: acCfg.criticoFatalMin, fatalMax: acCfg.criticoFatalMax },
             menorValorDeEfeitos(fichaDoCrit, 'margem_critico', ctxCrit),

@@ -96,7 +96,7 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
     const rolar = (isCriticoNormal, isCriticoFatal) => {
         const lista = [];
         for (let i = 0; i < amostras; i++) {
-            const r = calcularDano({ minhaFicha: atacante, configArma: golpe.configArma, configHabilidades: habilidades, itensEquipados: itens, isCriticoNormal, isCriticoFatal, alvo });
+            const r = calcularDano({ minhaFicha: atacante, configArma: golpe.configArma, configHabilidades: habilidades, itensEquipados: itens, isCriticoNormal, isCriticoFatal, alvo, vantagemLiquida: Number(vantagens) || 0 });
             if (r.erro) return { erro: r.erro };
             lista.push({ dano: r.dano, custo: r.custoPoderBruto || 0 });
         }
@@ -107,7 +107,7 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
     const normal = rolar(true, false);
     const fatal = rolar(false, true);
     const cfg = atacante.ataqueConfig || {};
-    const contexto = montarContextoDeCombate(atacante, alvo);
+    const contexto = montarContextoDeCombate(atacante, alvo, '', { vantagemLiquida: Number(vantagens) || 0 });
     const faixas = calcularFaixasCritico(
         { normalMin: cfg.criticoNormalMin, normalMax: cfg.criticoNormalMax, fatalMin: cfg.criticoFatalMin, fatalMax: cfg.criticoFatalMax },
         menorValorDeEfeitos(atacante, 'margem_critico', contexto),
