@@ -37,9 +37,11 @@ import {
     lerUltimoResumoEm, gravarUltimoResumoEm, carregarChat, salvarChat, LIMITE_MENSAGENS_CHAT_SALVAS,
     chaveVersaoArco, salvarVersaoArco, listarVersoesArco, guardarNaLixeira, listarLixeira, removerDaLixeira,
     enviarPendente, lerFichaReferencia, guardarFichaReferencia, apagarFichaReferencia, marcarAbasFichaReferencia,
+    carregarMecanicasPedidas, registrarMecanicaPedida, apagarMecanicaPedida,
 } from '../../services/sextaFeiraDados';
 import { prepararFichaReferencia, normalizarAbas, VALIDADE_CACHE_REFERENCIA_MS } from '../../core/fichaReferencia';
 import { organizarPaginasPdf } from '../../core/pdfAbas';
+import { listaDePedidos, pedidoJaExiste, MAX_PEDIDOS_MECANICA } from '../../core/mecanicasPedidas';
 import { lerDocx } from '../../core/docxTexto';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
@@ -369,6 +371,16 @@ export function AIFormProvider({ children, local = 'aba' }) {
             return true;
         } catch (e) { return false; }
     }, [mesaId, podeMexerNaReferencia, chaveCacheReferencia]);
+    // 📝 Mecânicas pedidas (⚙️ Config): todos veem; o Mestre ou quem pediu apaga.
+    const carregarMecanicas = useCallback(async () => {
+        if (!mesaId) return [];
+        try { return listaDePedidos(await carregarMecanicasPedidas(mesaId)); } catch (e) { return []; }
+    }, [mesaId]);
+    const apagarMecanica = useCallback(async (pedido) => {
+        if (!mesaId || !pedido || !pedido.id) return false;
+        if (!isMestre && sanitizarNome(pedido.autor || '') !== sanitizarNome(meuNome || '')) return false;
+        try { await apagarMecanicaPedida(mesaId, pedido.id); return true; } catch (e) { return false; }
+    }, [mesaId, isMestre, meuNome]);
     const removerReferencia = useCallback(async (nome) => {
         if (!podeMexerNaReferencia(nome)) return false;
         try {
@@ -1019,6 +1031,16 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     await memorizarFato(mesaId, { texto, soMestre, autor: meuNome });
                     return true;
                 },
+                // 📝 Mecânica que falta (core/mecanicasPedidas.js): vira pedido na mesa, sem duplicar o mesmo título.
+                registrarMecanica: async (pedido) => {
+                    try {
+                        const atuais = listaDePedidos(await carregarMecanicasPedidas(mesaId));
+                        if (pedidoJaExiste(atuais, pedido)) return { ok: true, jaExistia: true };
+                        if (atuais.length >= MAX_PEDIDOS_MECANICA) return { erro: `A lista já tem ${MAX_PEDIDOS_MECANICA} pedidos: peça para limparem os resolvidos em ⚙️ Config → 📝 Mecânicas pedidas.` };
+                        await registrarMecanicaPedida(mesaId, pedido);
+                        return { ok: true };
+                    } catch (e) { return { erro: 'Não consegui gravar o pedido (sem conexão?).' }; }
+                },
             };
             const memoria = preferencias.memoria ? montarTextoMemoria(loja.sextaFeiraMemoria, isMestre) : '';
             // Sem "Dados da mesa": nem a ficha, nem as ferramentas — só quem fala e o papel.
@@ -1059,7 +1081,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
             // Só as propor_* (poder_do_grupo também mora em DECLARACOES_CRIACAO, mas lê as fichas do grupo).
             const declaracoesCriacao = declaracoes.filter(d => d.name.startsWith('propor_') && DECLARACOES_CRIACAO.some(c => c.name === d.name));
-            const declaracoesReferencia = declaracoes.filter(d => d.name === 'ler_ficha_referencia');
+            // Ficha de referência e pedido de mecânica que falta: não leem os dados da mesa, valem nos dois modos.
+            const declaracoesReferencia = declaracoes.filter(d => d.name === 'ler_ficha_referencia' || d.name === 'registrar_mecanica_faltando');
             // 🖥️ Mexer na tela de quem fala vale sempre (sem "Dados da mesa", só abas e páginas: não procura itens da ficha).
             const executarTela = (nome, args, comFicha) => executarAcaoTela(nome, args, { isMestre, minhaFicha: comFicha ? useStore.getState().minhaFicha : null }, { navegar: navegarPelaSexta });
 
@@ -1596,7 +1619,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
@@ -1614,7 +1637,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         isMestre, podeEditarRegistros, podeVerFuturo, registrosCompartilhados,
         sextaFeiraConfig, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
-        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas,
+        carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
         preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,

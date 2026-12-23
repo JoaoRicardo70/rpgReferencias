@@ -396,7 +396,7 @@ describe('PainelContextoSexta', () => {
             fireEvent.click(screen.getByRole('button', { name: botoes.mesa }));
             await act(async () => { fireEvent.click(screen.getByTitle(ATALHOS_JOGADOR[0].texto)); });
             const { declaracoes } = chamarGemini.mock.calls[0][0].ferramentas;
-            expect(declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela' || d.name === 'ler_ficha_referencia')).toBe(true);
+            expect(declaracoes.every(d => d.name.startsWith('propor_') || d.name === 'abrir_na_tela' || d.name === 'ler_ficha_referencia' || d.name === 'registrar_mecanica_faltando')).toBe(true);
         });
     });
 });

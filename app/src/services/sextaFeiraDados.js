@@ -84,6 +84,21 @@ export function apagarFichaReferencia(mesaId, nome) {
     return remove(ref(db, caminhoReferencia(mesaId, nome)));
 }
 
+// 📝 Mecânicas pedidas pela Sexta-Feira (core/mecanicasPedidas.js): o que falta no app, com prompt pronto.
+export async function carregarMecanicasPedidas(mesaId) {
+    if (!db || !mesaId) return {};
+    const snap = await get(ref(db, `${base(mesaId)}/mecanicasPedidas`));
+    return snap.exists() ? (snap.val() || {}) : {};
+}
+export function registrarMecanicaPedida(mesaId, pedido) {
+    if (!db || !mesaId || !pedido) return Promise.reject(new Error('Mecânicas pedidas indisponíveis.'));
+    return push(ref(db, `${base(mesaId)}/mecanicasPedidas`), { ...pedido, em: Date.now() });
+}
+export function apagarMecanicaPedida(mesaId, id) {
+    if (!db || !mesaId || !id) return Promise.resolve();
+    return remove(ref(db, `${base(mesaId)}/mecanicasPedidas/${sanitizarNome(id)}`));
+}
+
 export function memorizarFato(mesaId, { texto, soMestre, autor }) {
     if (!db || !mesaId || !texto) return Promise.resolve();
     return push(ref(db, `${base(mesaId)}/memoria`), {

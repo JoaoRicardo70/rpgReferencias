@@ -210,7 +210,7 @@ describe('Dados da mesa desligado', () => {
         const nomes = chamarGemini.mock.calls[0][0].ferramentas.declaracoes.map(d => d.name);
         expect(nomes.length).toBeGreaterThan(0);
         // poder_do_grupo está em DECLARACOES_CRIACAO mas LÊ a mesa: ver teste 'poder_do_grupo' abaixo.
-        nomes.filter(n => n !== 'poder_do_grupo' && n !== 'abrir_na_tela' && n !== 'ler_ficha_referencia').forEach(n => expect(n.startsWith('propor_')).toBe(true));
+        nomes.filter(n => n !== 'poder_do_grupo' && n !== 'abrir_na_tela' && n !== 'ler_ficha_referencia' && n !== 'registrar_mecanica_faltando').forEach(n => expect(n.startsWith('propor_')).toBe(true));
         expect(nomes).toContain('propor_habilidade');
         // e todas aceitam substitui
         // 📦 Os lotes (propor_varias_*) só criam cartões novos: sem substitui.

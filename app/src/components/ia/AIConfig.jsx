@@ -8,6 +8,7 @@ import { lerConfig } from '../../core/configuracoes';
 import { listarModelosGemini } from '../../services/sextaFeiraIA';
 import { FALLBACK } from './fallbackIA';
 import useStore from '../../stores/useStore';
+import { montarPromptMecanica, montarPromptTodas } from '../../core/mecanicasPedidas';
 import { indiceDaReferencia, resumoDaReferencia, normalizarAbas, chaveAba, abasEncontradas, MAX_TITULO_ABA, MAX_FICHA_REFERENCIA, MAX_FATO_MEMORIA } from '../../core/fichaReferencia';
 
 export function AIConfig() {
@@ -27,7 +28,7 @@ export function AIConfig() {
 
     if (!ctx) return FALLBACK;
     // Jogador: só a ficha de referência do próprio personagem (a configuração da IA é do Mestre).
-    if (!ctx.isMestre) return <div className="def-box sexta-config"><p className="sexta-config-texto">Somente o Mestre configura a Sexta-Feira.</p><FichaReferenciaConfig /></div>;
+    if (!ctx.isMestre) return <div className="def-box sexta-config"><p className="sexta-config-texto">Somente o Mestre configura a Sexta-Feira.</p><FichaReferenciaConfig /><MecanicasPedidasConfig /></div>;
 
     const salvar = async (novaChave) => {
         setStatus('Salvando...');
@@ -99,6 +100,7 @@ export function AIConfig() {
             {status && <p className="sexta-config-status">{status}</p>}
             <VozAzureConfig />
             <FichaReferenciaConfig />
+            <MecanicasPedidasConfig />
             <MemoriaMesaConfig />
             <p className="sexta-config-aviso">⚠️ Qualquer pessoa desta mesa consegue ler a chave (o navegador dela precisa usá-la). Use uma chave só para isto. Se desconfiar de abuso, apague a chave no AI Studio, crie outra e salve aqui: vale para a mesa toda na hora.</p>
         </div>
@@ -433,6 +435,99 @@ function FichaReferenciaConfig() {
             </div>
             {status && <p className="sexta-config-status" role="status">{status}</p>}
             <p className="sexta-config-aviso">A ficha fica guardada na mesa, como as fichas do jogo.</p>
+        </div>
+    );
+}
+
+// 📝 Mecânicas pedidas (core/mecanicasPedidas.js): o que a Sexta-Feira achou nas fichas e o app ainda não sabe fazer.
+// Cada pedido tem um prompt pronto para colar no Claude Code; "Copiar prompt de tudo" junta todos num só.
+async function copiarTexto(textoCopiar) {
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(textoCopiar); return true; }
+    } catch (e) { /* cai no modo antigo abaixo */ }
+    try {
+        const campo = document.createElement('textarea');
+        campo.value = textoCopiar;
+        campo.setAttribute('readonly', '');
+        campo.className = 'sexta-copiar-oculto';
+        document.body.appendChild(campo);
+        campo.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(campo);
+        return ok;
+    } catch (e) { return false; }
+}
+
+function MecanicasPedidasConfig() {
+    const ctx = useAIForm();
+    const meuNome = useStore(s => s.meuNome);
+    const isMestre = useStore(s => s.isMestre);
+    const [pedidos, setPedidos] = useState(null);
+    const [status, setStatus] = useState('');
+    const carregar = ctx && ctx.carregarMecanicas;
+    const recarregar = useCallback(async () => {
+        if (typeof carregar !== 'function') return;
+        setPedidos(await carregar());
+    }, [carregar]);
+    useEffect(() => {
+        let vivo = true;
+        if (typeof carregar === 'function') carregar().then((l) => { if (vivo) setPedidos(l); }).catch(() => { if (vivo) setPedidos([]); });
+        return () => { vivo = false; };
+    }, [carregar]);
+    const copiar = useCallback(async (textoCopiar, rotulo) => {
+        setStatus((await copiarTexto(textoCopiar)) ? `📋 ${rotulo} copiado: cole no Claude Code.` : '❌ Não consegui copiar (o navegador bloqueou).');
+    }, []);
+    const apagar = useCallback(async (pedido) => {
+        if (!ctx || typeof ctx.apagarMecanica !== 'function') return;
+        if (ctx.dialogos && !(await ctx.dialogos.confirmar({ titulo: '✓ Mecânica feita', mensagem: `Tirar "${pedido.titulo}" da lista de mecânicas pedidas?`, textoConfirmar: 'Tirar da lista' }))) return;
+        const ok = await ctx.apagarMecanica(pedido);
+        setStatus(ok ? `✅ "${pedido.titulo}" saiu da lista.` : '❌ Não consegui tirar da lista (sem conexão?).');
+        if (ok) recarregar();
+    }, [ctx, recarregar]);
+
+    if (!ctx || typeof carregar !== 'function') return null;
+    const lista = pedidos || [];
+    return (
+        <div className="sexta-mecanicas">
+            <h4 className="sexta-config-titulo">📝 Mecânicas pedidas ({lista.length})</h4>
+            <p className="sexta-config-texto">
+                O que a Sexta-Feira achou nas fichas e o app ainda não sabe fazer. Cada pedido tem um prompt pronto para colar no Claude Code;
+                depois de implementar, tire da lista.
+            </p>
+            {pedidos === null ? (
+                <p className="sexta-config-texto">Carregando…</p>
+            ) : lista.length === 0 ? (
+                <div className="sexta-mecanicas-acoes">
+                    <p className="sexta-config-texto">Nenhuma mecânica pedida ainda.</p>
+                    <button type="button" className="sexta-chip-btn" onClick={recarregar}>🔄 Atualizar</button>
+                </div>
+            ) : (
+                <>
+                    <div className="sexta-mecanicas-acoes">
+                        <button type="button" className="sexta-chip-btn verde" onClick={() => copiar(montarPromptTodas(lista), `Prompt de ${lista.length} mecânica${lista.length === 1 ? '' : 's'}`)}>📋 Copiar prompt de tudo</button>
+                        <button type="button" className="sexta-chip-btn" onClick={recarregar}>🔄 Atualizar</button>
+                    </div>
+                    <ul className="sexta-mecanicas-lista">
+                        {lista.map(p => (
+                            <li key={p.id} className="sexta-mecanica">
+                                <details>
+                                    <summary><strong>{p.titulo}</strong>{p.tecnica ? <span className="sexta-mecanica-origem"> · {p.tecnica}</span> : null}</summary>
+                                    <p className="sexta-mecanica-texto">{p.comoFunciona}</p>
+                                    {p.trecho && <blockquote className="sexta-mecanica-trecho">{p.trecho}</blockquote>}
+                                    {p.autor && <p className="sexta-mecanica-autor">Pedido na conversa de {p.autor}.</p>}
+                                </details>
+                                <div className="sexta-mecanica-botoes">
+                                    <button type="button" className="sexta-chip-btn" onClick={() => copiar(montarPromptMecanica(p), 'Prompt')}>📋 Copiar prompt</button>
+                                    {(isMestre || (p.autor && p.autor === meuNome)) && (
+                                        <button type="button" className="sexta-chip-btn vermelho" onClick={() => apagar(p)} title="Já foi implementada (ou não precisa)">✓ Feita</button>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+            {status && <p className="sexta-config-status" role="status">{status}</p>}
         </div>
     );
 }

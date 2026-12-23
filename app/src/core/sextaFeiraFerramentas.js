@@ -31,6 +31,7 @@ import {
     comPastaDoElemento, pastaDoElemento, FERRAMENTA_DO_LOTE, MAX_LOTE,
 } from './sextaFeiraCriacao.js';
 import { lerReferencia, MAX_FATO_MEMORIA } from './fichaReferencia.js';
+import { normalizarPedidoMecanica, TIPOS_ONDE_MECANICA } from './mecanicasPedidas.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
 const LIMITE_FEED = 30;
@@ -103,6 +104,22 @@ export const DECLARACOES_FERRAMENTAS = [
                 horas: { type: 'NUMBER', description: 'Quantas horas pra trás (padrão 6, máximo 48).' },
                 termo: { type: 'STRING', description: 'Opcional: só falas que contenham este termo (ex.: nome de um NPC).' },
             },
+        },
+    },
+    {
+        name: 'registrar_mecanica_faltando',
+        description: 'Registra uma MECÂNICA QUE FALTA no app: use quando um efeito de uma ficha/técnica não cabe em nenhum campo das ferramentas de criação (nem efeitos, estados, gatilhos, suporte, aoAcertar, reflexo, reutilizacao). Vira um pedido em ⚙️ Config → 📝 Mecânicas pedidas, com um prompt pronto para os programadores. Não use para o que já dá para fazer; um pedido por mecânica (o mesmo título não duplica).',
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                titulo: { type: 'STRING', description: 'Nome curto da mecânica (ex.: "Dano que ignora escudos", "Clone que copia a última técnica").' },
+                tecnica: { type: 'STRING', description: 'Nome da técnica/poder/item onde apareceu.' },
+                trecho: { type: 'STRING', description: 'O trecho da ficha que descreve o efeito, como está.' },
+                comoFunciona: { type: 'STRING', description: 'Como a mecânica deve funcionar no jogo, com números e quando vale.' },
+                exemplo: { type: 'STRING', description: 'Opcional: um exemplo de uso em combate.' },
+                onde: { type: 'STRING', enum: TIPOS_ONDE_MECANICA, description: 'Onde ela entra no app.' },
+            },
+            required: ['titulo', 'comoFunciona'],
         },
     },
     {
@@ -377,6 +394,7 @@ async function executarLote(tipo, a, estado, registrarProposta, cartoesDaConvers
         ok: true, criados, cartoes,
         ...(deixados ? { faltaram: `${deixados} item(ns) passaram do limite de ${MAX_LOTE}: chame de novo com o resto.` } : {}),
         instrucao: `Diga que preparou ${criados} cartões (eles aparecem abaixo da sua resposta${estado.isMestre ? ', com Aplicar e "Aprovar todos"' : ''}). `
+            + 'EFEITOS: o lote só leva os campos básicos. Antes de responder, para cada item cujo texto original tem efeito (estado, cura, escudo, buff, condição, gatilho, reflexo, reuso, custo por turno, recarga, usos, ao acertar), complete o cartão com a ferramenta individual (editar = id do cartão, o mesmo alvo do lote), todos na mesma rodada; efeito que nenhum campo cobre: registrar_mecanica_faltando (um por mecânica). Se não der tempo de completar algum, diga quais cartões ficaram só com o básico. '
             + 'Cite em uma frase o que adaptou às mecânicas atuais. Se algum item falhou, diga qual e por quê. Nada foi gravado ainda.'
             + (cartoes.some(c => (c.ajustes || []).some(x => /^Sem dados de dano/.test(x))) ? ' Antes de responder: os cartões com "Sem dados de dano" nos ajustes precisam de dados (dadosExtraQtd e dadosExtraFaces, até o teto do elemento) — corrija TODOS de uma vez, na mesma rodada, com a ferramenta individual (editar = id do cartão, o mesmo alvo do lote). Se a técnica não causa dano, mande tipoMecanica "suporte" no lugar.' : '')
             + (cartoes.some(c => (c.ajustes || []).some(x => /passa de 100%/.test(x))) ? ' Os cartões com custo acima de 100% receberam o custo em pontos: corrija custoValor para uma PORCENTAGEM da energia (5–30% comum), na mesma rodada, com editar = id do cartão.' : ''),
@@ -539,7 +557,7 @@ function poderDoGrupo(estado) {
 // `memorizar({ texto, soMestre })`: async, grava um fato na memória da mesa (só chamada pro Mestre).
 // `registrarProposta({ tipo, objeto, alvo, avisos, quantidade })`: guarda uma proposta de criação
 //   (vira cartão de confirmação no chat) e devolve o id dela. Nada é gravado na ficha aqui.
-export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia } = {}) {
+export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia, registrarMecanica } = {}) {
     const a = args || {};
     if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta, cartoesDaConversa);
     if (FERRAMENTA_DO_LOTE[nomeFerramenta]) return executarLote(TIPO_POR_FERRAMENTA[FERRAMENTA_DO_LOTE[nomeFerramenta]], a, estado, registrarProposta, cartoesDaConversa);
@@ -630,6 +648,19 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
                     .slice(-80)
                     .map(t => `${t.autor || '?'}${t.tipo === 'npc' ? ' (NPC)' : ''}: "${String(t.texto).trim().substring(0, 300)}"`);
                 return falas.length ? { horas, falas } : { horas, falas: [], mensagem: 'Nenhuma fala transcrita nesse período.' };
+            }
+            case 'registrar_mecanica_faltando': {
+                if (typeof registrarMecanica !== 'function') return { erro: 'Mecânicas pedidas indisponíveis.' };
+                const pedido = normalizarPedidoMecanica({ ...a, autor: estado.meuNome });
+                if (!pedido) return { erro: 'Mande pelo menos titulo e comoFunciona.' };
+                const r = await registrarMecanica(pedido);
+                if (!r || r.erro) return { erro: (r && r.erro) || 'Não consegui registrar o pedido.' };
+                return {
+                    ok: true, titulo: pedido.titulo, ...(r.jaExistia ? { jaExistia: true } : {}),
+                    instrucao: r.jaExistia
+                        ? 'Esse pedido já estava na lista: diga que a mecânica já foi pedida antes.'
+                        : 'Diga em uma frase que a mecânica ainda não existe no app e foi registrada em ⚙️ Config → 📝 Mecânicas pedidas, com um prompt pronto para os programadores. No cartão da técnica, deixe o efeito em notasIA (ou na descrição) até a mecânica existir.',
+                };
             }
             case 'memorizar_fato': {
                 if (!estado.isMestre) return { erro: 'Só o Mestre pode gravar fatos na memória da mesa.' };

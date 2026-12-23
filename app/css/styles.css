@@ -5072,3 +5072,15 @@ body .sexta-chat-topo-acoes .sexta-chat-raciocinio select:disabled { opacity: 0.
 .sexta-referencia-aba-chip:focus-visible { outline: 2px solid var(--cor-primaria); outline-offset: 1px; }
 .sexta-referencia-marcar-vazio { flex: 0 0 auto; width: 26px; }
 @media (max-width: 600px), (pointer: coarse) { .sexta-referencia-marcar-vazio { width: 36px; } }
+
+/* 📝 Mecânicas pedidas pela Sexta-Feira (AIConfig): cada pedido com o prompt para copiar. */
+.sexta-mecanicas-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sexta-mecanicas-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+.sexta-mecanica { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+.sexta-mecanica summary { cursor: pointer; }
+.sexta-mecanica-origem { opacity: 0.7; font-size: 0.9em; }
+.sexta-mecanica-texto { margin: 4px 0; font-size: 0.9em; line-height: 1.35; white-space: pre-wrap; }
+.sexta-mecanica-trecho { margin: 4px 0; padding: 4px 8px; border-left: 2px solid var(--cor-primaria); font-size: 0.85em; opacity: 0.8; white-space: pre-wrap; }
+.sexta-mecanica-autor { margin: 2px 0 0; font-size: 0.8em; opacity: 0.6; }
+.sexta-mecanica-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.sexta-copiar-oculto { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
