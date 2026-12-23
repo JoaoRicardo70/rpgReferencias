@@ -55,7 +55,7 @@ export function sorteRecente(feed, meuNome, limite = EVENTOS_DA_SORTE) {
 // ver (a própria ficha e a ordem de turno da cena); `feed` só conta os ataques de quem fala.
 // `persona` (core/personasIA.js): a BB tem os próprios tons (ela só fala com o Mestre; o Natsu não é o criador dela).
 const TONS_BB = {
-    criador: 'kouhai travessa do Senpai (é o Natsu, criador da Sexta-Feira: provoque com carinho e alguma rivalidade; confiança total)',
+    criador: 'kouhai travessa do Senpai (é o Natsu, criador da sua Mestra Sexta-Feira: respeito com provocação carinhosa; confiança total)',
     mestre: 'kouhai travessa do Senpai (confiança total: entrega tudo, com provocação e charme)',
     jogador: 'kouhai travessa do Senpai (confiança total: entrega tudo, com provocação e charme)',
     perigo: 'modo perigo: estrategista afiada e precisa (Vida baixa), travessura no mínimo',

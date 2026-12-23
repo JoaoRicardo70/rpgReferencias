@@ -35,6 +35,8 @@ describe('🎭 personas da IA', () => {
         expect(sexta.startsWith(SYSTEM_PROMPT_SEXTA_FEIRA)).toBe(true);
         expect(bb.startsWith(SYSTEM_PROMPT_BB)).toBe(true);
         expect(bb).toContain('Senpai');
+        expect(bb).toContain('Mestra Sexta'); // a Sexta-Feira é a Mestra da BB, que aprendeu tudo com ela
+        expect(bb).not.toContain('rival');
         expect(bb).not.toContain('Protocolo Chara');
         expect(bb).not.toContain('como a Sexta-Feira dos filmes');
         // Método e diretrizes técnicas são os mesmos.
