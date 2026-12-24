@@ -115,7 +115,8 @@ describe('o tema não altera conteúdo nem estilo inline das caixas', () => {
         document.body.className = tema;
         const { container } = montar();
         const r = [...CLASSES, 'ficha-poder-pilula'].flatMap(c => [...container.querySelectorAll(`.${c}`)].map(e => ({
-            c, texto: e.textContent, style: e.getAttribute('style'),
+            // No Grimório a explicação longa da Fadiga fica dentro de "Como funciona" (recolhível): o texto em si é o mesmo.
+            c, texto: e.textContent.replace('Como funciona', ''), style: e.getAttribute('style'),
         })));
         cleanup();
         return r;

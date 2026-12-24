@@ -44,7 +44,8 @@ import { TOTAL_PAGINAS_FICHA, PAGINAS_FICHA } from '../../core/navegacao';
 import { TEMA_GRIMORIO } from '../../core/temasApp';
 import useTemaAtivo from '../../hooks/useTemaAtivo';
 import { estiloDaBarra, cartaPersonalizada, calcularCoresCarta, normalizarCarta, TINTA_GRIMORIO } from '../../core/aparenciaGrimorio';
-import { CamadasCarta, EditorCoresCarta, EditorCoresBarras, ehMolduraCarta } from './CartaRecolorida';
+import { CamadasCarta, EditorCoresCarta, EditorCoresBarras, ehMolduraCarta, URL_CARTA_PRATA } from './CartaRecolorida';
+import AparenciaFicha from './AparenciaFicha';
 import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
 import AjudarAliado from '../combate/AjudarAliado';
@@ -1596,6 +1597,9 @@ export default function MarcadosPanel() {
         callSave();
     };
 
+    // 😮‍💨 Explicação da Fadiga (no Grimório fica dentro de "Como funciona", recolhível).
+    const textoFadiga = <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic' }}>A cada turno (ou grande gasto) o cansaço se acumula e reduz o Poder Calculado no Scouter. No Mapa, o retorno do seu turno já soma isso sozinho — mais rápido quanto mais Energia gasta e Vida perdida você tiver, escalado pelo quanto do seu Poder está liberado (Supressão do Scouter): usando pouco Poder gera pouca Fadiga, usando 100% gera o máximo. Acima de 80% de Poder, só lutar já cansa um pouco (até 3% por turno), mesmo com Vida e Energias cheias. Formas ativas também pesam, mas cada ponto de Maestria naquela Forma (editável junto dela) reduz esse peso — 100% de Maestria numa Forma zera a Fadiga que ela gera. Overcharge de Técnicas Elementais também soma um pouco na hora, descontado pelo Domínio (página 3) do elemento usado — e um Domínio bem treinado ainda reduz a Fadiga de dano recebido daquele mesmo elemento. "Turnos Cansativos" ao lado é só um contador informativo, não gera Fadiga sozinho.{fadigaExtraAtual > 0 ? ` (+${fadigaExtraAtual.toFixed(1)}% ganhos automáticos no Mapa até agora)` : ''}</span>;
+
     // 🃏 Retrato com moldura: na página 1 normalmente; no estilo Grimório vai para a coluna da carta, ao lado da página.
     const blocoRetrato = (
         <>
@@ -1723,7 +1727,7 @@ export default function MarcadosPanel() {
                     <button onClick={() => setModalEstilo(!modalEstilo)} style={{ background: '#ff94c2', color: '#000', border: '1px solid #333', borderBottom: '3px solid #222', padding: '10px 20px', fontFamily: 'inherit', fontWeight: 'bold', fontSize: '1.1em', cursor: 'pointer', borderRadius: '4px', boxShadow: '2px 4px 8px rgba(0,0,0,0.4)', transform: 'rotate(-2deg)' }}>🎨 Estilo</button>
                     {modalEstilo && (
                         <div className="fade-in ficha-modal-estilo" style={{ position: 'absolute', top: '55px', right: '0', background: '#ffe4f0', padding: '15px', border: '1px solid #ccc', boxShadow: '5px 5px 15px rgba(0,0,0,0.3)', width: '320px', zIndex: 20, borderRadius: '6px', color: '#000', maxHeight: '75vh', overflowY: 'auto' }}>
-                            {noGrimorio && <p className="ficha-modal-dica">📖 No estilo Grimório, a cor do texto, o papel, a imagem de fundo e a tinta dos radares seguem o livro. Elas voltam a valer nos outros estilos.</p>}
+                            {noGrimorio && <p className="ficha-modal-dica">📖 No estilo Grimório, a cor do texto, o papel, a imagem de fundo e a tinta dos radares seguem o livro (voltam a valer nos outros estilos). As cores da carta e das barras ficam no painel Aparência, embaixo do Sumário.</p>}
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>Cor do Texto da Ficha:</label>
                             <input type="color" value={localCorTexto} onChange={(e) => handleStyleChange('corTexto', e.target.value)} style={{ width: '100%', height: '40px', border: 'none', cursor: 'pointer', marginBottom: '15px', background: 'transparent' }} />
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>Cor do Papel (Fundo Base):</label>
@@ -1777,10 +1781,10 @@ export default function MarcadosPanel() {
                                     <span>🖼️ Foto dentro da moldura (recortar pela janela)</span>
                                 </label>
                             )}
-                            {ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal' && (
+                            {!noGrimorio && ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal' && (
                                 <EditorCoresCarta carta={localCarta} onChange={(v) => handleStyleChange('carta', v)} />
                             )}
-                            <EditorCoresBarras coresBarras={localCoresBarras} onChange={(v) => handleStyleChange('coresBarras', v)} />
+                            {!noGrimorio && <EditorCoresBarras coresBarras={localCoresBarras} onChange={(v) => handleStyleChange('coresBarras', v)} />}
                             
                             {/* 🔥 NOVA PALETA PREMIUM NAS BORDAS 🔥 */}
                             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9em', color: '#555', marginTop: '10px', fontWeight: 'bold' }}>
@@ -2091,7 +2095,7 @@ export default function MarcadosPanel() {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #ff8800', paddingBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
                                     <div>
                                         <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff8800' }}>😮‍💨 Fadiga de Combate</h2>
-                                        <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic' }}>A cada turno (ou grande gasto) o cansaço se acumula e reduz o Poder Calculado no Scouter. No Mapa, o retorno do seu turno já soma isso sozinho — mais rápido quanto mais Energia gasta e Vida perdida você tiver, escalado pelo quanto do seu Poder está liberado (Supressão do Scouter): usando pouco Poder gera pouca Fadiga, usando 100% gera o máximo. Acima de 80% de Poder, só lutar já cansa um pouco (até 3% por turno), mesmo com Vida e Energias cheias. Formas ativas também pesam, mas cada ponto de Maestria naquela Forma (editável junto dela) reduz esse peso — 100% de Maestria numa Forma zera a Fadiga que ela gera. Overcharge de Técnicas Elementais também soma um pouco na hora, descontado pelo Domínio (página 3) do elemento usado — e um Domínio bem treinado ainda reduz a Fadiga de dano recebido daquele mesmo elemento. "Turnos Cansativos" ao lado é só um contador informativo, não gera Fadiga sozinho.{fadigaExtraAtual > 0 ? ` (+${fadigaExtraAtual.toFixed(1)}% ganhos automáticos no Mapa até agora)` : ''}</span>
+                                        {noGrimorio ? <details className="grim-explicacao"><summary>Como funciona</summary>{textoFadiga}</details> : textoFadiga}
                                     </div>
                                     <button onClick={zerarFadiga} style={{ padding: '8px 15px', border: '1px solid #ff8800', color: '#ff8800', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Zerar Fadiga</button>
                                 </div>
@@ -2474,32 +2478,47 @@ export default function MarcadosPanel() {
     // 📖 Estilo Grimório: Sumário fixo à esquerda, a página no meio e, à direita, a carta, o Poder e os vitais.
     return (
         <div className="grim-ficha-layout">
-            <nav className="grim-sumario-ficha" aria-label="Sumário da ficha">
-                <span className="grim-sumario-ficha-titulo">Sumário</span>
-                {PAGINAS_FICHA.map(p => (
-                    <button key={p.pagina} type="button" className={`grim-sumario-ficha-item${paginaAtual === p.pagina ? ' ativa' : ''}`}
-                        aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => setPaginaAtual(p.pagina)}>
-                        <span className="grim-sumario-ficha-numeral">{p.numeral}</span>{p.nome}
-                    </button>
-                ))}
-            </nav>
+            <div className="grim-ficha-esquerda">
+                <nav className="grim-sumario-ficha" aria-label="Sumário da ficha">
+                    <span className="grim-sumario-ficha-titulo">Sumário</span>
+                    {PAGINAS_FICHA.map(p => (
+                        <button key={p.pagina} type="button" className={`grim-sumario-ficha-item${paginaAtual === p.pagina ? ' ativa' : ''}`}
+                            aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => setPaginaAtual(p.pagina)}>
+                            <span className="grim-sumario-ficha-numeral">{p.numeral}</span>{p.nome}
+                        </button>
+                    ))}
+                </nav>
+                <AparenciaFicha
+                    carta={localCarta}
+                    coresBarras={localCoresBarras}
+                    onCarta={(v) => handleStyleChange('carta', v)}
+                    onBarras={(v) => handleStyleChange('coresBarras', v)}
+                    ehCarta={ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal'}
+                    onUsarCarta={() => { handleStyleChange('molduraAvatar', URL_CARTA_PRATA); handleStyleChange('modoMoldura', 'normal'); handleStyleChange('fotoNaMoldura', true); }}
+                />
+            </div>
             <div className="grim-ficha-centro">{paginaFicha}</div>
             <aside className="grim-ficha-lado" aria-label="Carta e vitais">
                 <div className="grim-ficha-carta">{blocoRetrato}</div>
-                <section className="grim-caixa" aria-label="Poder máximo">
-                    <div className="grim-caixa-linha"><span className="grim-caixa-rotulo">Poder máximo</span><span className="grim-caixa-miudo">{Number(isNaN(poderGlobal) ? 0 : poderGlobal).toExponential(2).replace('+', '').toUpperCase()}</span></div>
-                    <div className="grim-caixa-poder">{formatarPoderCosmico(isNaN(poderGlobal) ? 0 : poderGlobal)}</div>
-                    <div className="grim-caixa-linha"><span>Grau vital</span><strong>V{isNaN(vitalidadeGlobal) ? 0 : vitalidadeGlobal}</strong></div>
-                    <div className="grim-caixa-linha"><span>Restrição</span><span>{supressao}%</span></div>
-                </section>
-                <section className="grim-caixa" aria-label="Vitais">
-                    <div className="grim-caixa-rotulo">Vitais</div>
-                    <VitalCompacto nome={getLabel('lblVida', 'Vida (HP)')} vitalKey="vida" ficha={minhaFicha} fator={fatoresVitaisAtual.vida} cor={barraDe('vida').cor} />
-                    <VitalCompacto nome={getLabel('lblMana', 'Mana')} vitalKey="mana" ficha={minhaFicha} fator={fatoresVitaisAtual.mana} cor={barraDe('mana').cor} />
-                    <VitalCompacto nome={getLabel('lblAura', 'Aura')} vitalKey="aura" ficha={minhaFicha} fator={fatoresVitaisAtual.aura} cor={barraDe('aura').cor} />
-                    <VitalCompacto nome={getLabel('lblChakra', 'Chakra')} vitalKey="chakra" ficha={minhaFicha} fator={fatoresVitaisAtual.chakra} cor={barraDe('chakra').cor} />
-                    <VitalCompacto nome={getLabel('lblCorpo', 'Corpo')} vitalKey="corpo" ficha={minhaFicha} fator={fatoresVitaisAtual.corpo} cor={barraDe('corpo').cor} />
-                </section>
+                {/* Na página I o Poder e os vitais já aparecem completos: o resumo só entra nas outras páginas. */}
+                {paginaAtual !== 1 && (
+                    <>
+                    <section className="grim-caixa" aria-label="Poder máximo">
+                        <div className="grim-caixa-linha"><span className="grim-caixa-rotulo">Poder máximo</span><span className="grim-caixa-miudo">{Number(isNaN(poderGlobal) ? 0 : poderGlobal).toExponential(2).replace('+', '').toUpperCase()}</span></div>
+                        <div className="grim-caixa-poder">{formatarPoderCosmico(isNaN(poderGlobal) ? 0 : poderGlobal)}</div>
+                        <div className="grim-caixa-linha"><span>Grau vital</span><strong>V{isNaN(vitalidadeGlobal) ? 0 : vitalidadeGlobal}</strong></div>
+                        <div className="grim-caixa-linha"><span>Restrição</span><span>{supressao}%</span></div>
+                    </section>
+                    <section className="grim-caixa" aria-label="Vitais">
+                        <div className="grim-caixa-rotulo">Vitais</div>
+                        <VitalCompacto nome={getLabel('lblVida', 'Vida (HP)')} vitalKey="vida" ficha={minhaFicha} fator={fatoresVitaisAtual.vida} cor={barraDe('vida').cor} />
+                        <VitalCompacto nome={getLabel('lblMana', 'Mana')} vitalKey="mana" ficha={minhaFicha} fator={fatoresVitaisAtual.mana} cor={barraDe('mana').cor} />
+                        <VitalCompacto nome={getLabel('lblAura', 'Aura')} vitalKey="aura" ficha={minhaFicha} fator={fatoresVitaisAtual.aura} cor={barraDe('aura').cor} />
+                        <VitalCompacto nome={getLabel('lblChakra', 'Chakra')} vitalKey="chakra" ficha={minhaFicha} fator={fatoresVitaisAtual.chakra} cor={barraDe('chakra').cor} />
+                        <VitalCompacto nome={getLabel('lblCorpo', 'Corpo')} vitalKey="corpo" ficha={minhaFicha} fator={fatoresVitaisAtual.corpo} cor={barraDe('corpo').cor} />
+                    </section>
+                    </>
+                )}
             </aside>
         </div>
     );

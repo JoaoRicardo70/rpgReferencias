@@ -70,7 +70,11 @@ describe('layout do Grimório', () => {
         const { container } = montar();
         const filhos = [...q(container, '.grim-ficha-layout').children];
         expect(filhos.map(e => [e.tagName, e.className])).toEqual([
-            ['NAV', 'grim-sumario-ficha'], ['DIV', 'grim-ficha-centro'], ['ASIDE', 'grim-ficha-lado']]);
+            ['DIV', 'grim-ficha-esquerda'], ['DIV', 'grim-ficha-centro'], ['ASIDE', 'grim-ficha-lado']]);
+        // Coluna da esquerda: Sumário e, embaixo, o painel Aparência começando recolhido.
+        expect(q(filhos[0], 'nav.grim-sumario-ficha')).toBeTruthy();
+        const aparencia = within(filhos[0]).getByRole('button', { name: /Aparência/ });
+        expect(aparencia.getAttribute('aria-expanded')).toBe('false');
         expect(q(filhos[1], '.ficha-diario.ficha-grimorio')).toBeTruthy();
         expect(screen.queryByText(/Próxima ⮞/)).toBeNull();
         expect(screen.queryByText(/⮜ Anterior/)).toBeNull();
@@ -160,10 +164,23 @@ describe('cores da carta na página', () => {
 
 describe('coluna da carta: Poder e vitais', () => {
     const vitais = (c) => [...c.querySelectorAll('.grim-vital [role="meter"]')];
+    // Na página I o Poder e os vitais já aparecem completos; o resumo da coluna só entra nas outras páginas.
+    const irParaPagina2 = () => fireEvent.click(botoes()[1]);
+
+    it('na página I não repete o resumo; nas outras ele aparece', () => {
+        grimorio();
+        const { container } = montar();
+        expect(screen.queryByRole('region', { name: 'Poder máximo' })).toBeNull();
+        expect(vitais(container)).toHaveLength(0);
+        irParaPagina2();
+        expect(screen.getByRole('region', { name: 'Poder máximo' })).toBeTruthy();
+        expect(vitais(container)).toHaveLength(5);
+    });
 
     it('cinco medidores coerentes, texto pt-BR e largura proporcional', () => {
         grimorio();
         const { container } = montar({ extra: { mana: { base: 100000000, atual: 50000000 } } });
+        irParaPagina2();
         expect(screen.getByRole('region', { name: 'Poder máximo' })).toBeTruthy();
         expect(vitais(container)).toHaveLength(5);
         for (const m of vitais(container)) {
@@ -181,6 +198,7 @@ describe('coluna da carta: Poder e vitais', () => {
         grimorio();
         const base = { base: 100000000 };
         const { container } = montar({ extra: { mana: { ...base, atual: 5000000 }, aura: { ...base, atual: -5 }, chakra: { ...base, atual: 1e15 } } });
+        irParaPagina2();
         const [, mana, aura, chakra] = vitais(container);
         const v = (m) => Number(m.getAttribute('aria-valuenow'));
         expect(v(mana)).toBe(Math.floor(5000000 / FATOR_EXIBICAO_VITAIS));
@@ -193,12 +211,14 @@ describe('coluna da carta: Poder e vitais', () => {
         grimorio();
         const z = { base: 0 };
         const { container } = montar({ extra: { mana: z, aura: z, chakra: z, corpo: z, vida: z } });
+        irParaPagina2();
         expect(q(container, '.grim-ficha-lado').textContent).not.toMatch(/NaN|Infinity|undefined/);
     });
     it('Vida falsa (ilusão) vale na barra compacta', () => {
         grimorio();
         useMinhaVidaFalsa.mockReturnValue(25);
         const { container } = montar();
+        irParaPagina2();
         const [vida] = vitais(container);
         const total = Number(vida.getAttribute('aria-valuemax'));
         expect(total).toBeGreaterThan(0);
@@ -208,13 +228,15 @@ describe('coluna da carta: Poder e vitais', () => {
     it('os números batem com os campos da página 1', () => {
         grimorio();
         const { container } = montar({ extra: { mana: { base: 100000000, atual: 5000000 } } });
-        const mana = vitais(container)[1];
         const pagina = [...q(container, '.ficha-diario').querySelectorAll('input')].map(i => numero(i.value));
+        irParaPagina2();
+        const mana = vitais(container)[1];
         expect(pagina).toContain(Number(mana.getAttribute('aria-valuenow')));
     });
     it('usa a cor de barra salva', () => {
         grimorio();
         const { container } = montar({ estetica: { coresBarras: { mana: '#123456' } } });
+        irParaPagina2();
         expect(vitais(container)[1].style.getPropertyValue('--vital-cor')).toBe('#123456');
         expect(vitais(container)[0].style.getPropertyValue('--vital-cor')).toBe('#ff0000');
     });
