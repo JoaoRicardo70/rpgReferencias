@@ -18,7 +18,7 @@ import { getPontosVidaTotal } from '../core/danoProporcional';
 import { getNivelDominio } from '../core/dominios';
 import { descreverDisputa, getPoderDeEntidade } from '../core/disputaPoder';
 import { montarAlvoPersonagem, motivoBloqueioAlvo } from '../core/alvoCombate';
-import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../core/estadosGolpe';
+import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados, fixarTestesResistidos } from '../core/estadosGolpe';
 import { aplicarEstadoComDuracao } from '../core/duracaoEstados';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
 import { textoNaBarra } from '../core/vidaCombate';
@@ -173,10 +173,11 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     }
 
     if (hab.estados && hab.estados.length) {
+        const estadosDoUso = fixarTestesResistidos(hab.estados, fichaUsuario); // ⚔️ teste resistido: quem usa rola uma vez para todos
         liberados.forEach((n) => {
             const ficha = fichaDe(n);
             if (n !== usuario.nome && temImunidadeTotal(ficha)) { textos.push(`${n} está com Imunidade total: nenhum estado entrou`); return; }
-            const r = resolverEstadosNoAlvo(hab.estados, ficha, { critico: false });
+            const r = resolverEstadosNoAlvo(estadosDoUso, ficha, { critico: false });
             if (r.aplicados.length > 0) {
                 if (n === usuario.nome || n === meuNome) mutar(n, (f) => { juntarAplicados(r.aplicados).forEach(a => aplicarEstadoComDuracao(f, a.id, a.stacks, usuario.nome, a.duracao)); });
                 else gravarEstadosNoAlvo(null, { isPersonagem: true, personagemNome: n, ficha: { ...ficha, ...estadosDepoisDoDano.get(n) } }, r.aplicados, usuario.nome);

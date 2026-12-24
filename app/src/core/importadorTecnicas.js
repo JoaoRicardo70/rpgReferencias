@@ -8,6 +8,7 @@ import { lerDadoDeDano, normalizarDadoPorCusto } from './danoDados';
 import { ESTADOS } from './condicoes.js';
 import { lerRespostaDaIA, juntarNotas } from './importadorIA.js';
 import { normalizarAplicaEstados } from './estadosGolpe.js';
+import { IDS_DE_TESTE } from './listaDeTestes.js';
 import { normalizarAoAcertar } from './aoAcertar.js';
 import { normalizarUsos } from './usosPoder.js';
 import { normalizarTipoAcao, TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
@@ -55,7 +56,7 @@ CAMPOS DE CADA ITEM
 - "alcance" e "area": em quadrados (alcance padrão 1, área 0). "alvosAfetados" (só para área): ${FILTROS_ALVO.join(', ')}. "duracao": turnos que a zona/efeito dura (0 se instantâneo).
 - "elementosAfetados": texto livre com o que a técnica afeta ou consome (ex.: "Fogo, Ilusões"), se o texto disser.
 - "tipoAcao": ${TIPOS_ACAO_TECNICA.filter(t => t.id).map(t => `"${t.id}"`).join(', ')} ou "" se não estiver claro.
-- "aplicaEstados": estados que a técnica causa em quem ela atinge: [{"id": "...", "stacks": 1, "duracao": 2}]. Ids válidos: ${ESTADOS.map(e => e.id).join(', ')}. "duracao": SÓ se o texto disser por quantos turnos o estado dura ("imobilizado por 1 turno" = 1; "congela por 4 turnos" = 4; "por 1d12+1 turnos" = "1d12+1"): número de 1 a 99 OU dado "NdM" / "NdM+K". Sem prazo no texto, omita (o estado fica até ser removido). Só estados dos ids válidos; qualquer outro efeito vai para as notas.
+- "aplicaEstados": estados que a técnica causa em quem ela atinge: [{"id": "...", "stacks": 1, "duracao": 2}]. Ids válidos: ${ESTADOS.map(e => e.id).join(', ')}. "duracao": SÓ se o texto disser por quantos turnos o estado dura ("imobilizado por 1 turno" = 1; "congela por 4 turnos" = 4; "por 1d12+1 turnos" = "1d12+1"): número de 1 a 99 OU dado "NdM" / "NdM+K". Sem prazo no texto, omita (o estado fica até ser removido). "teste" (só se o texto der ao alvo um teste para resistir): {"atributo":"<teste do alvo>","cd":N} ou, se for um contra o outro ("resistido por"), {"atributo":"<teste do alvo>","contra":"<teste de quem golpeia>"}; testes: ${IDS_DE_TESTE.join(', ')}. Só estados dos ids válidos; qualquer outro efeito vai para as notas.
 - "usosMax" e "usosPor": se o texto limita os usos ("1 vez por cena"), o número em "usosMax" e "cena" ou "descanso" em "usosPor". Sem limite, omita os dois.
 - "aoAcertar": o que acontece com QUEM ACERTOU quando a técnica atinge e causa dano: [{"tipo":"curarAtacante" ou "energiaAtacante","modo":"fixo" | "percAtual" | "percMax","valor":N,"energia":"mana" | "aura" | "chakra" | "corpo"}]. No alvo: {"tipo":"drenarEnergiaAlvo","energia":"mana","modo":"fixo","valor":N} e {"tipo":"debuffAlvo","atributo":"evasiva" | "resistencia" | "acerto","valor":N,"duracao":turnos do alvo (1 a 20),"empilha":true se soma a cada golpe} e {"tipo":"reduzirCuraAlvo","fator":0.01 a 1 (0.5 = metade),"duracao":turnos do alvo} e {"tipo":"estenderDebuffAlvo","valor":turnos} (prolonga os debuffs que o alvo já tem). Só inclua se o texto disser isso claramente.
 - "notasIA": regras que NÃO cabem nos campos acima (condições, gatilhos, requisitos), em frases curtas, uma por linha.

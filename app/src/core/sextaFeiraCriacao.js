@@ -40,7 +40,8 @@ import { efeitoAceitaEscalaMovimento, normalizarEscalaMovimento, LIMITE_MAX_ESCA
 import { normalizarFiltroAliado, filtroAliadoParaTexto } from './aliadosEmCampo.js';
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { descreverDuracaoSpec } from './duracaoEstados.js';
-import { normalizarAplicaEstados, ATRIBUTOS_TESTE, ROTULO_ATRIBUTO, LIMITES_ESTADOS } from './estadosGolpe.js';
+import { normalizarAplicaEstados, ROTULO_ATRIBUTO, LIMITES_ESTADOS } from './estadosGolpe.js';
+import { IDS_DE_TESTE, rotuloDoTeste } from './listaDeTestes.js';
 import { ESTADOS, nomeDoEstado, iconeDoEstado, MAX_STACKS } from './condicoes.js';
 import { normalizarReflexo, MODOS_REFLEXO, ENERGIAS_REFLEXO } from './reflexo.js';
 import { normalizarSuporte, MODOS_ALVO_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE } from './suporte.js';
@@ -352,7 +353,7 @@ export function descreverExtrasProposta(objeto) {
     const linhas = [];
     if (!objeto) return linhas;
     (objeto.aplicaEstados || []).forEach((e) => {
-        const teste = e.teste ? `teste de ${ROTULO_ATRIBUTO[e.teste.atributo] || e.teste.atributo} CD ${e.teste.cd}` : '';
+        const teste = descreverTesteDoEstado(e.teste);
         const extra = [teste, e.apenasCritico ? 'só em crítico' : '', e.duracao ? `por ${descreverDuracaoSpec(e.duracao)}` : ''].filter(Boolean).join(', ');
         linhas.push(`${iconeDoEstado(e.id)} Aplica ${nomeDoEstado(e.id)} x${e.stacks}${extra ? ` (${extra})` : ''}`);
     });
@@ -394,7 +395,7 @@ const ESTADOS_SCHEMA = {
         properties: {
             id: { type: 'STRING', enum: ESTADOS.map(e => e.id) },
             stacks: { type: 'INTEGER', description: `1 a ${MAX_STACKS}.` },
-            teste: { type: 'OBJECT', description: 'Opcional: o alvo pode resistir.', properties: { atributo: { type: 'STRING', enum: ATRIBUTOS_TESTE }, cd: { type: 'INTEGER', description: `Dificuldade (1 a ${LIMITES_ESTADOS.cdMax}).` } } },
+            teste: { type: 'OBJECT', description: 'Opcional: o alvo pode resistir, contra uma CD fixa (cd) OU contra o teste de quem golpeia (contra).', properties: { atributo: { type: 'STRING', enum: IDS_DE_TESTE, description: 'Atributo ou perícia que o ALVO rola.' }, contra: { type: 'STRING', enum: IDS_DE_TESTE, description: 'Teste resistido (um contra o outro): atributo ou perícia que QUEM GOLPEIA rola. Use no lugar de cd.' }, cd: { type: 'INTEGER', description: `Dificuldade (1 a ${LIMITES_ESTADOS.cdMax}).` } } },
             apenasCritico: { type: 'BOOLEAN' },
             duracao: { type: 'STRING', description: 'Opcional: turnos que o estado dura (1 a 99, ex.: \"2\") ou dado (ex.: \"1d12+1\"). Sem prazo, omita.' },
         },
@@ -630,9 +631,13 @@ export function normalizarHabilidadesInternas(lista, avisos = []) {
     return saida;
 }
 
+// Teste que o alvo faz para resistir: contra a CD ou contra o teste de quem golpeia.
+const nomeDoTeste = (id) => ROTULO_ATRIBUTO[id] || rotuloDoTeste(id);
+const descreverTesteDoEstado = (t) => (!t ? '' : `teste de ${nomeDoTeste(t.atributo)} ${t.contra ? `contra ${nomeDoTeste(t.contra)} de quem golpeia` : `CD ${t.cd}`}`);
+
 // Linha curta de um estado aplicado ("😵 Paralisado x1 (teste de Sabedoria CD 15, por 1d10 turnos)").
 function linhaDoEstado(e) {
-    const teste = e.teste ? `teste de ${ROTULO_ATRIBUTO[e.teste.atributo] || e.teste.atributo} CD ${e.teste.cd}` : '';
+    const teste = descreverTesteDoEstado(e.teste);
     const extra = [teste, e.apenasCritico ? 'só em crítico' : '', e.duracao ? `por ${descreverDuracaoSpec(e.duracao)}` : ''].filter(Boolean).join(', ');
     return `${iconeDoEstado(e.id)} ${nomeDoEstado(e.id)} x${e.stacks}${extra ? ` (${extra})` : ''}`;
 }

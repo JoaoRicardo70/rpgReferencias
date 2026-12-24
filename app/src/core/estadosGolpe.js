@@ -2,12 +2,16 @@
 // 🩸 ESTADOS APLICADOS POR UM GOLPE — lógica pura. Poderes/Habilidades, Técnicas elementais, Itens/Armas, o Ataque livre
 // (ficha.ataqueConfig.estadosGolpe) e o tipo da arma podem aplicar estados negativos (core/condicoes.js) a quem for atingido.
 // Cada entrada é { id, stacks, teste?: { atributo, cd }, apenasCritico?, duracao? } (duracao = turnos 1 a 99 OU dado 'NdM(+K)' sorteado ao aplicar, ver core/duracaoEstados.js; sem ela o estado é permanente): o alvo pode resistir com um teste de atributo
-// (d20 + dezena do atributo contra a CD).
+// (d20 + dezena do atributo contra a CD). `teste.atributo` também aceita uma perícia (core/listaDeTestes.js).
+// ⚔️ Teste RESISTIDO: `teste.contra` (atributo ou perícia de quem golpeia) no lugar da CD fixa. Quem golpeia rola UMA vez por golpe
+// (fixarTestesResistidos) e o total vira a CD; empate é de quem resiste.
 // ==========================================
 import { ehEstadoValido, MAX_STACKS, nomeDoEstado, iconeDoEstado } from './condicoes.js';
 import { getRawBase } from './attributes.js';
 import { modificadorDezena } from './utils.js';
 import { imuneAoEstado, resisteAoEstado } from './efeitosCondicionais.js';
+import { ehTesteValido } from './listaDeTestes.js';
+import { rolarTeste } from './testesFicha.js';
 import { normalizarDuracaoSpec, sortearDuracao, normalizarDuracao, rotuloDuracao, DURACAO_ESTADO_MAX } from './duracaoEstados.js';
 
 export const ATRIBUTOS_TESTE = ['forca', 'destreza', 'constituicao', 'stamina', 'sabedoria', 'inteligencia', 'energiaEsp', 'carisma'];
@@ -33,7 +37,8 @@ export function normalizarAplicaEstados(lista) {
         if (!e || !ehEstadoValido(e.id) || saida.length >= LIMITES_ESTADOS.porFonte) return;
         const stacks = Math.max(1, Math.min(MAX_STACKS, Math.floor(Number(e.stacks) || 1)));
         const item = { id: e.id, stacks };
-        if (e.teste && ATRIBUTOS_TESTE.includes(e.teste.atributo)) {
+        if (e.teste && ehTesteValido(e.teste.atributo) && ehTesteValido(e.teste.contra)) item.teste = { atributo: e.teste.atributo, contra: e.teste.contra };
+        else if (e.teste && ehTesteValido(e.teste.atributo)) {
             const cd = Math.floor(Number(e.teste.cd));
             if (Number.isFinite(cd) && cd > 0) item.teste = { atributo: e.teste.atributo, cd: Math.min(LIMITES_ESTADOS.cdMax, cd) };
         }
@@ -52,7 +57,8 @@ export function estadoDoTipoDeArma(armaTipo) {
 
 // Junta o que o golpe aplica: `fontes` = poderes/técnicas/itens em uso ({ nome, aplicaEstados }); `armas` = armas equipadas
 // (sem estado próprio entram pelo tipo); `extras` = lista do Ataque livre.
-export function coletarEstadosDoGolpe({ armas = [], fontes = [], extras = [] } = {}) {
+// `fichaAtacante`: rola aqui o lado de quem golpeia nos testes resistidos.
+export function coletarEstadosDoGolpe({ armas = [], fontes = [], extras = [], fichaAtacante = null } = {}) {
     const saida = [];
     fontes.forEach((f) => { if (f) normalizarAplicaEstados(f.aplicaEstados).forEach(e => saida.push({ ...e, origem: f.nome || '' })); });
     armas.forEach((a) => {
@@ -62,10 +68,31 @@ export function coletarEstadosDoGolpe({ armas = [], fontes = [], extras = [] } =
         else { const t = estadoDoTipoDeArma(a.armaTipo); if (t) saida.push({ ...t, origem: `${a.nome || 'arma'} (${a.armaTipo})` }); }
     });
     normalizarAplicaEstados(extras).forEach(e => saida.push({ ...e, origem: 'Ataque livre' }));
-    return saida;
+    return fixarTestesResistidos(saida, fichaAtacante);
 }
 
 const d20 = () => Math.floor(Math.random() * 20) + 1;
+
+// Rola o lado de quem golpeia nos testes resistidos e guarda o total em `teste.cd`. O mesmo teste vale para todos os estados e alvos do golpe.
+export function fixarTestesResistidos(estados, fichaAtacante, rolar = d20) {
+    const totais = new Map();
+    return (estados || []).map((e) => {
+        if (!e || !e.teste || !e.teste.contra) return e;
+        const { contra } = e.teste;
+        if (!totais.has(contra)) totais.set(contra, (rolarTeste(fichaAtacante, contra, { rolar }) || { total: rolar() }).total);
+        return { ...e, teste: { ...e.teste, cd: totais.get(contra) } };
+    });
+}
+
+// Total de quem resiste. Atributo contra CD fixa: d20 + dezena. Perícia ou teste resistido: o teste completo da ficha.
+function totalDeQuemResiste(ficha, teste, resiste, rolar) {
+    if (teste.contra || !ATRIBUTOS_TESTE.includes(teste.atributo)) {
+        const r = rolarTeste(ficha, teste.atributo, { rolar, vantagem: resiste ? 1 : 0 });
+        if (r) return r.total;
+    }
+    const dado = resiste ? Math.max(rolar(), rolar()) : rolar();
+    return dado + modificadorDezena(getRawBase(ficha, teste.atributo));
+}
 
 // Resolve o que realmente entra no alvo. `fichaAlvo` = ficha de personagem (null = sem teste).
 // Devolve { aplicados: [{ id, stacks, origem }], resistidos: [{ id, origem, total, cd, atributo }], pulados: n }.
@@ -77,9 +104,9 @@ export function resolverEstadosNoAlvo(estados, fichaAlvo, { critico = false, rol
         // 🛡️ Imunidade por efeito (ex.: imune_surpresa): o estado nem entra, sem teste.
         if (fichaAlvo && imuneAoEstado(fichaAlvo, e.id)) { imunes.push({ id: e.id, origem: e.origem || '' }); return; }
         if (e.teste && fichaAlvo) {
-            const dado = resisteAoEstado(fichaAlvo, e.id) ? Math.max(rolar(), rolar()) : rolar();
-            const total = dado + modificadorDezena(getRawBase(fichaAlvo, e.teste.atributo));
-            if (total >= e.teste.cd) { resistidos.push({ id: e.id, origem: e.origem || '', total, cd: e.teste.cd, atributo: e.teste.atributo }); return; }
+            const cd = Number.isFinite(e.teste.cd) ? e.teste.cd : rolar(); // resistido que chegou sem o lado de quem golpeia: d20 puro
+            const total = totalDeQuemResiste(fichaAlvo, e.teste, resisteAoEstado(fichaAlvo, e.id), rolar);
+            if (total >= cd) { resistidos.push({ id: e.id, origem: e.origem || '', total, cd, atributo: e.teste.atributo, ...(e.teste.contra ? { contra: e.teste.contra } : {}) }); return; }
         }
         // ⏳ Duração (número ou dado) sorteada AGORA, só para quem não resistiu; sem ela o estado é permanente.
         const duracao = e.duracao === undefined ? null : sortearDuracao(e.duracao, rng);
@@ -104,7 +131,7 @@ export function juntarAplicados(aplicados) {
 export function descreverResolucao(r, nomeAlvo = '') {
     if (!r) return '';
     const partes = juntarAplicados(r.aplicados).map(a => `${iconeDoEstado(a.id)} ${nomeDoEstado(a.id)} +${a.stacks}${a.duracao ? ` ${rotuloDuracao(a.duracao)}` : ''}`);
-    const resistiu = r.resistidos.map(x => `${iconeDoEstado(x.id)} ${nomeDoEstado(x.id)} (teste ${x.total} contra CD ${x.cd})`);
+    const resistiu = r.resistidos.map(x => `${iconeDoEstado(x.id)} ${nomeDoEstado(x.id)} (teste ${x.total} contra ${x.contra ? `${x.cd} de quem golpeou` : `CD ${x.cd}`})`);
     const texto = [];
     if (partes.length) texto.push(`${nomeAlvo ? `${nomeAlvo} ficou com` : 'Aplicou'}: ${partes.join(', ')}`);
     if (resistiu.length) texto.push(`resistiu a ${resistiu.join(', ')}`);

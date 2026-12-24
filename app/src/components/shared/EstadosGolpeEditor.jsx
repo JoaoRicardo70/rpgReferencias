@@ -1,9 +1,20 @@
 import React, { useState, useCallback } from 'react';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { ESTADOS, MAX_STACKS } from '../../core/condicoes';
-import { normalizarAplicaEstados, ATRIBUTOS_TESTE, ROTULO_ATRIBUTO, LIMITES_ESTADOS, estadoDoTipoDeArma } from '../../core/estadosGolpe';
+import { normalizarAplicaEstados, ROTULO_ATRIBUTO, LIMITES_ESTADOS, estadoDoTipoDeArma } from '../../core/estadosGolpe';
+import { SAVES, SKILLS, rotuloDoTeste } from '../../core/listaDeTestes';
 import { lerAlvoDeEditor, acharAlvoParaGravar } from './alvoDeEditor';
 import { MODOS_REFLEXO, MODOS_CUSTO_REFLEXO, ENERGIAS_REFLEXO, normalizarReflexo } from '../../core/reflexo';
+
+// Atributos e perícias num seletor só.
+function OpcoesDeTeste({ prefixo = '' }) {
+    return (
+        <>
+            <optgroup label="Atributos">{SAVES.map(t => <option key={t.id} value={t.id}>{prefixo}{ROTULO_ATRIBUTO[t.id] || t.label}</option>)}</optgroup>
+            <optgroup label="Perícias">{SKILLS.map(t => <option key={t.id} value={t.id}>{prefixo}{rotuloDoTeste(t.id)}</option>)}</optgroup>
+        </>
+    );
+}
 
 // 🩸 Lista de "estados que este golpe aplica" (core/estadosGolpe.js): estado, stacks, teste de resistência opcional e "só em crítico".
 export function ListaAplicaEstados({ lista, onChange, semCritico = false }) {
@@ -18,11 +29,17 @@ export function ListaAplicaEstados({ lista, onChange, semCritico = false }) {
                     </select>
                     <input className="input-neon estados-golpe-num" type="number" min="1" max={MAX_STACKS} aria-label="Stacks" title="Stacks aplicados (1 a 6)" value={e.stacks} onChange={ev => alterar(i, { stacks: Math.max(1, Math.min(MAX_STACKS, parseInt(ev.target.value) || 1)) })} />
                     <input className="input-neon estados-golpe-num" type="text" maxLength={10} aria-label="Duração (turnos ou dado, vazio = até remover)" title="Duração em turnos (1 a 99) ou dado, ex.: 1d12+1. Vazio = até remover." placeholder="⏳ turnos" defaultValue={e.duracao === undefined ? '' : String(e.duracao)} key={`dur_${i}_${e.duracao === undefined ? '' : e.duracao}`} onBlur={ev => { const v = ev.target.value.trim(); if (v !== (e.duracao === undefined ? '' : String(e.duracao))) alterar(i, { duracao: v === '' ? undefined : v }); }} />
-                    <select className="input-neon" aria-label="Teste de resistência" value={e.teste ? e.teste.atributo : ''} onChange={ev => alterar(i, { teste: ev.target.value ? { atributo: ev.target.value, cd: (e.teste && e.teste.cd) || 15 } : undefined })}>
+                    <select className="input-neon" aria-label="Teste de resistência" value={e.teste ? e.teste.atributo : ''} onChange={ev => alterar(i, { teste: !ev.target.value ? undefined : e.teste && e.teste.contra ? { atributo: ev.target.value, contra: e.teste.contra } : { atributo: ev.target.value, cd: (e.teste && e.teste.cd) || 15 } })}>
                         <option value="">Sem teste</option>
-                        {ATRIBUTOS_TESTE.map(a => <option key={a} value={a}>Teste de {ROTULO_ATRIBUTO[a]}</option>)}
+                        <OpcoesDeTeste prefixo="Teste de " />
                     </select>
-                    {e.teste && <input className="input-neon estados-golpe-num" type="number" min="1" max={LIMITES_ESTADOS.cdMax} aria-label="CD do teste" title="CD do teste do alvo" value={e.teste.cd} onChange={ev => alterar(i, { teste: { ...e.teste, cd: Math.max(1, parseInt(ev.target.value) || 1) } })} />}
+                    {e.teste && (
+                        <select className="input-neon" aria-label="Contra o quê" title="CD fixa, ou o teste de quem golpeia (um rola contra o outro; empate é de quem resiste)" value={e.teste.contra || ''} onChange={ev => alterar(i, { teste: ev.target.value ? { atributo: e.teste.atributo, contra: ev.target.value } : { atributo: e.teste.atributo, cd: 15 } })}>
+                            <option value="">contra a CD</option>
+                            <OpcoesDeTeste prefixo="contra meu teste de " />
+                        </select>
+                    )}
+                    {e.teste && !e.teste.contra && <input className="input-neon estados-golpe-num" type="number" min="1" max={LIMITES_ESTADOS.cdMax} aria-label="CD do teste" title="CD do teste do alvo" value={e.teste.cd} onChange={ev => alterar(i, { teste: { ...e.teste, cd: Math.max(1, parseInt(ev.target.value) || 1) } })} />}
                     {!semCritico && <label className="estados-golpe-check"><input type="checkbox" checked={!!e.apenasCritico} onChange={ev => alterar(i, { apenasCritico: ev.target.checked })} /> só em crítico</label>}
                     <button type="button" className="descricoes-ataque-remover" aria-label="Remover estado" onClick={() => onChange(itens.filter((_, j) => j !== i))}>✖</button>
                 </div>
@@ -99,7 +116,7 @@ export default function EstadosGolpeEditor({ colecao, itemId, estado = 'base', c
             </button>
             {aberto && (
                 <div className="descricoes-ataque-corpo">
-                    <p className="descricoes-ataque-dica">Estados negativos que este golpe aplica em quem for atingido. O alvo pode resistir com um teste de atributo contra a CD.</p>
+                    <p className="descricoes-ataque-dica">Estados negativos que este golpe aplica em quem for atingido. O alvo pode resistir com um teste de atributo ou perícia, contra uma CD ou contra o seu teste (um rola contra o outro).</p>
                     {doTipo && <p className="descricoes-ataque-dica">Sem estado próprio, uma arma do tipo "{item.armaTipo}" aplica 1 stack de {doTipo.id === 'sangrando' ? 'Sangrando' : 'Lento'} em um crítico.</p>}
                     <ListaAplicaEstados lista={estados} onChange={(l) => gravar('aplicaEstados', l)} />
                     {comReflexo && (

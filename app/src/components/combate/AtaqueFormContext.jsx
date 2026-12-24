@@ -520,7 +520,7 @@ export function AtaqueFormProvider({ children }) {
             const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, golpeEquipado(minhaFicha));
             let arremessoLivre = null; // o que este golpe conta ao arremesso (core/arremessoAutomatico.js)
             const marcasLivre = marcasDasFontes(armaEquipada ? [armaEquipada] : []); // 🔏 a arma equipada dá a marca (ex.: Selo) ao golpe livre
-            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre });
+            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe, fichaAtacante: minhaFicha }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre });
             if (alvoAtaque && alvoSelecionado) {
                 const disputa = calcularDisputaPoder(meuPoderDisputa, getPoderDoAlvo(alvoAtaque));
                 // 🎲 Dano de dado proporcional à Vida do alvo (core/danoProporcional.js), depois a Disputa de Poder.
@@ -772,7 +772,8 @@ export function AtaqueFormProvider({ children }) {
         const estadosParaDefensor = coletarEstadosDoGolpe({
             armas: armaEquipada ? [armaEquipada] : [],
             fontes: [...poderesDoGolpe, ...magiasDoGolpe, ...(minhaFicha.inventario || []).filter(i => i && i.equipado && i.tipo !== 'arma'), ...(fonteArmaEspiritual ? [fonteArmaEspiritual] : [])],
-            extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe
+            extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe,
+            fichaAtacante: minhaFicha
         });
         // Só o que ATACA: Poderes e Técnicas em uso e a arma equipada (armadura/acessório não curam em todo golpe).
         const aoAcertarDoGolpe = coletarAoAcertar({ fontes: [...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])] });

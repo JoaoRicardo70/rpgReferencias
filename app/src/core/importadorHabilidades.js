@@ -5,7 +5,7 @@
 // ==========================================
 import { normalizarHabilidade, normalizarDados, normalizarValorDano, descreverLimites, listarHabilidades, LIMITE_HABILIDADES, LIMITE_DESCRICAO_HABILIDADE, LIMITE_EFEITO_MESA } from './habilidadesPoder';
 import { ESTADOS } from './condicoes';
-import { ATRIBUTOS_TESTE } from './estadosGolpe';
+import { IDS_DE_TESTE, ehTesteValido } from './listaDeTestes';
 import { TIPOS_DANO } from './tiposDano';
 import { SENTIDOS } from './ilusoes';
 import { ATRIBUTOS_AGRUPADOS } from './efeitos-constants';
@@ -24,7 +24,7 @@ const PRECISAM_DE_ESCOPO = ['imune_estado', 'resiste_estado', 'vantagem', 'desva
 const ATRIBUTOS_DE_BUFF = ATRIBUTOS_AGRUPADOS.flatMap(g => g.options).filter(a => !PRECISAM_DE_ESCOPO.includes(a));
 
 // Os campos de uma Habilidade, para entrar nos prompts.
-export const CAMPOS_HABILIDADE_PROMPT = `"nome", "descricao" (copie o texto original desta habilidade, sem resumir), "tipoAcao" ("acao", "bonus", "reacao", "movimento", "livre" ou "passiva"), "usosMax" e "usosPor" ("cena" ou "descanso"; "por dia" = "descanso"), "recargaTurnos" (turnos de espera), "custo" (energia paga AO USAR: {"modo":"fixo" ou "percMax","valor":N,"energia":"mana" | "aura" | "chakra" | "corpo"}), "dados" (um dado que o texto manda rolar e que NÃO é dano, ex.: "1d4"), "dano" ({"valor":"4d10+20" ou "300","elemento":"","tiposDano":[ids],"verdadeiro":false}; tipos: ${TIPOS_DANO.map(t => t.id).join(', ')}), "estados" ([{"id":"...","stacks":1,"duracao":turnos,"teste":{"atributo":"...","cd":N}}]; ids: ${ESTADOS.map(e => e.id).join(', ')}; atributos de teste: ${ATRIBUTOS_TESTE.join(', ')}), "cura" ({"dadosQtd":0,"dadosFaces":8,"fixo":0,"percVida":0}), "escudo" ({"valor":0,"percVida":0,"tipo":"escudo" ou "vidaTemporaria"}), "buffs" ([{"atributo":"...","propriedade":"base","valor":N}], negativo = penalidade; em "dano_dados" o valor é "NdM"; atributos: ${ATRIBUTOS_DE_BUFF.join(', ')}; imunidades e vantagem vão em "efeitoMesa"), "duracaoBuffs" (turnos), "alvo" ("si", "um" ou "varios"), "genjutsu" (SÓ se for ilusão: {"rank":1 a 10,"sentidos":[${SENTIDOS.map(s => `"${s.id}"`).join(', ')}]}), "efeitoMesa" (em até 300 letras, o que o Mestre precisa resolver e não cabe nos campos), "semPoderLigado" (true só se o texto disser que funciona sem ativar o Poder)`;
+export const CAMPOS_HABILIDADE_PROMPT = `"nome", "descricao" (copie o texto original desta habilidade, sem resumir), "tipoAcao" ("acao", "bonus", "reacao", "movimento", "livre" ou "passiva"), "usosMax" e "usosPor" ("cena" ou "descanso"; "por dia" = "descanso"), "recargaTurnos" (turnos de espera), "custo" (energia paga AO USAR: {"modo":"fixo" ou "percMax","valor":N,"energia":"mana" | "aura" | "chakra" | "corpo"}), "dados" (um dado que o texto manda rolar e que NÃO é dano, ex.: "1d4"), "dano" ({"valor":"4d10+20" ou "300","elemento":"","tiposDano":[ids],"verdadeiro":false}; tipos: ${TIPOS_DANO.map(t => t.id).join(', ')}), "estados" ([{"id":"...","stacks":1,"duracao":turnos,"teste":{"atributo":"<teste do alvo>","cd":N}}]; se for um teste contra o outro, no lugar de cd use "contra":"<teste de quem usa>"; ids: ${ESTADOS.map(e => e.id).join(', ')}; testes: ${IDS_DE_TESTE.join(', ')}), "cura" ({"dadosQtd":0,"dadosFaces":8,"fixo":0,"percVida":0}), "escudo" ({"valor":0,"percVida":0,"tipo":"escudo" ou "vidaTemporaria"}), "buffs" ([{"atributo":"...","propriedade":"base","valor":N}], negativo = penalidade; em "dano_dados" o valor é "NdM"; atributos: ${ATRIBUTOS_DE_BUFF.join(', ')}; imunidades e vantagem vão em "efeitoMesa"), "duracaoBuffs" (turnos), "alvo" ("si", "um" ou "varios"), "genjutsu" (SÓ se for ilusão: {"rank":1 a 10,"sentidos":[${SENTIDOS.map(s => `"${s.id}"`).join(', ')}]}), "efeitoMesa" (em até 300 letras, o que o Mestre precisa resolver e não cabe nos campos), "semPoderLigado" (true só se o texto disser que funciona sem ativar o Poder)`;
 
 export function montarPromptHabilidades(nomePoder, texto) {
     return `Atue como extrator de dados de um sistema de RPG.
@@ -59,7 +59,7 @@ export const temConteudo = (v) => {
     return !['', '0'].includes(String(v).trim());
 };
 const curto = (v) => (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 160);
-const ATRIBUTO_TESTE_POR_NOME = Object.fromEntries(ATRIBUTOS_TESTE.map(a => [a.toLowerCase(), a]));
+const ATRIBUTO_TESTE_POR_NOME = Object.fromEntries(IDS_DE_TESTE.map(a => [a.toLowerCase(), a]));
 const MODO_CUSTO = { fixo: 'fixo', percmax: 'percMax', percentual: 'percMax', '%': 'percMax' };
 
 const arrumarCusto = (c) => {
@@ -70,7 +70,7 @@ function arrumarEstado(e) {
     const bruto = typeof e === 'string' ? { id: e } : e;
     if (!bruto || typeof bruto !== 'object') return null;
     const estado = { ...bruto, id: minusculo(bruto.id), stacks: bruto.stacks || 1 };
-    if (bruto.teste && typeof bruto.teste === 'object') estado.teste = { ...bruto.teste, atributo: ATRIBUTO_TESTE_POR_NOME[minusculo(bruto.teste.atributo)] || bruto.teste.atributo };
+    if (bruto.teste && typeof bruto.teste === 'object') estado.teste = { ...bruto.teste, atributo: ATRIBUTO_TESTE_POR_NOME[minusculo(bruto.teste.atributo)] || bruto.teste.atributo, ...(bruto.teste.contra ? { contra: ATRIBUTO_TESTE_POR_NOME[minusculo(bruto.teste.contra)] || bruto.teste.contra } : {}) };
     return estado;
 }
 
@@ -101,7 +101,7 @@ export function prepararHabilidadeImportada(bruto) {
     comoLista(p.estados ?? p.aplicaEstados).forEach((original) => {
         const e = arrumarEstado(original);
         if (!e || !ESTADOS.some(s => s.id === e.id)) { perdas.push(`Estado que o sistema não tem: ${curto((e && e.id) || original)}`); return; }
-        if (e.teste && !(ATRIBUTOS_TESTE.includes(e.teste.atributo) && positivo(e.teste.cd))) perdas.push(`Teste de resistência não reconhecido no estado ${e.id}: ${curto(e.teste)}`);
+        if (e.teste && !(ehTesteValido(e.teste.atributo) && (ehTesteValido(e.teste.contra) || positivo(e.teste.cd)))) perdas.push(`Teste de resistência não reconhecido no estado ${e.id}: ${curto(e.teste)}`);
         if (temConteudo(e.duracao) && normalizarDuracaoSpec(e.duracao) === null) perdas.push(`Duração do estado ${e.id} não reconhecida (ficou sem prazo): ${curto(e.duracao)}`);
         if (estados.length >= LIMITES_ESTADOS.porFonte) { perdas.push(`Estado além do limite: ${e.id}`); return; }
         estados.push(e);

@@ -7,53 +7,10 @@ import { modificadorDezena } from '../../core/utils';
 import { rolarDadosComVantagem } from '../../core/engine';
 import { modificadoresDeEstados } from '../../core/condicoes';
 import { valoresDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
+import { SAVES, SKILLS } from '../../core/listaDeTestes';
 
-export const SAVES = [
-    { id: 'forca', label: 'Forca', attr: 'forca', cor: '#ff4d4d' },
-    { id: 'destreza', label: 'Destreza', attr: 'destreza', cor: '#ffaa00' },
-    { id: 'constituicao', label: 'Constituicao', attr: 'constituicao', cor: '#ffcc00' },
-    { id: 'stamina', label: 'Stamina', attr: 'stamina', cor: '#aaff00' },
-    { id: 'sabedoria', label: 'Sabedoria', attr: 'sabedoria', cor: '#00ffcc' },
-    { id: 'inteligencia', label: 'Inteligencia', attr: 'inteligencia', cor: '#0088ff' },
-    { id: 'energiaEsp', label: 'Energia Esp.', attr: 'energiaEsp', cor: '#cc00ff' },
-    { id: 'carisma', label: 'Carisma', attr: 'carisma', cor: '#ff00ff' }
-];
-
-export const SKILLS = [
-    { id: 'acrobacia', label: 'Acrobacia', attr: 'destreza' },
-    { id: 'adestrar', label: 'Adestrar Animal', attr: 'carisma' },
-    { id: 'arcana', label: 'Arcana', attr: 'inteligencia' },
-    { id: 'armamento', label: 'Armamento', attr: 'sabedoria' },
-    { id: 'atletismo', label: 'Atletismo', attr: 'forca' },
-    { id: 'atuacao', label: 'Atuacao', attr: 'carisma' },
-    { id: 'atualidades', label: 'Atualidades', attr: 'sabedoria' },
-    { id: 'barganha', label: 'Barganha', attr: 'carisma' },
-    { id: 'criacao', label: 'Criacao', attr: 'sabedoria' },
-    { id: 'diplomacia', label: 'Diplomacia', attr: 'carisma' },
-    { id: 'furtividade', label: 'Furtividade', attr: 'destreza' },
-    { id: 'geografia', label: 'Geografia', attr: 'sabedoria' },
-    { id: 'historia', label: 'Historia', attr: 'sabedoria' },
-    { id: 'intimida', label: 'Intimidacao', attr: 'carisma' },
-    { id: 'intuicao', label: 'Intuicao', attr: 'sabedoria' },
-    { id: 'linguas', label: 'Linguas', attr: 'sabedoria' },
-    { id: 'medicina', label: 'Medicina', attr: 'sabedoria' },
-    { id: 'natureza', label: 'Natureza', attr: 'stamina' },
-    { id: 'ocultismo', label: 'Ocultismo', attr: 'energiaEsp' },
-    { id: 'percepcao', label: 'Percepcao', attr: 'sabedoria' },
-    { id: 'pilot_barcos', label: 'Pilotagem (Barcos)', attr: 'destreza' },
-    { id: 'pilot_carros', label: 'Pilotagem (Carros)', attr: 'destreza' },
-    { id: 'pilot_aereo', label: 'Pilotagem (Helic/Avioes)', attr: 'destreza' },
-    { id: 'pilot_motos', label: 'Pilotagem (Motos/Cavalos)', attr: 'destreza' },
-    { id: 'prestidigitacao', label: 'Prestidigitacao', attr: 'destreza' },
-    { id: 'procurar', label: 'Procurar', attr: 'sabedoria' },
-    { id: 'religiao', label: 'Religiao', attr: 'sabedoria' },
-    { id: 'sentir_motiv', label: 'Sentir Motivacao', attr: 'energiaEsp' },
-    { id: 'sobrevivencia', label: 'Sobrevivencia', attr: 'sabedoria' },
-    { id: 'tecnologia', label: 'Tecnologia', attr: 'sabedoria' },
-    { id: 'topografia', label: 'Topografia', attr: 'sabedoria' },
-    { id: 'trapacear', label: 'Trapacear', attr: 'carisma' },
-    { id: 'voo', label: 'Voo', attr: 'destreza' }
-];
+// A lista mora em core/listaDeTestes.js (o teste resistido dos estados também a usa).
+export { SAVES, SKILLS };
 
 const TestesFormContext = createContext(null);
 

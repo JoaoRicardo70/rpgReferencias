@@ -9,6 +9,7 @@
 import { resumirFormulaDeDano, normalizarDadoPorCusto, lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
 import { TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { ESTADOS } from './condicoes.js';
+import { rotuloDoTeste } from './listaDeTestes.js';
 
 const temNumero = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
 const ROTULO_ACAO = Object.fromEntries(TIPOS_ACAO_TECNICA.filter(t => t.id).map(t => [t.id, t.rotulo]));
@@ -28,7 +29,8 @@ export function etiquetasDeEstados(aplicaEstados) {
         const partes = [`${info ? `${info.icone} ${info.nome}` : id}${Number(e.stacks) > 1 ? ` x${Number(e.stacks)}` : ''}`];
         const duracao = String(e.duracao ?? '').trim();
         if (duracao) partes.push(/^\d+$/.test(duracao) ? `${duracao}t` : duracao);
-        if (e.teste && temNumero(e.teste.cd)) partes.push(`CD ${Number(e.teste.cd)}${e.teste.atributo ? ` ${String(e.teste.atributo).slice(0, 3).toUpperCase()}` : ''}`);
+        if (e.teste && e.teste.contra) partes.push(`${rotuloDoTeste(e.teste.contra)} contra ${rotuloDoTeste(e.teste.atributo)}`);
+        else if (e.teste && temNumero(e.teste.cd)) partes.push(`CD ${Number(e.teste.cd)}${e.teste.atributo ? ` ${String(e.teste.atributo).slice(0, 3).toUpperCase()}` : ''}`);
         if (e.apenasCritico) partes.push('só crítico');
         return partes.join(' · ');
     });
