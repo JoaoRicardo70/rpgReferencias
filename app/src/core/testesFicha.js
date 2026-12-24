@@ -6,11 +6,17 @@
 import { getRawBase } from './attributes.js';
 import { modificadorDezena } from './utils.js';
 import { modificadoresDeEstados } from './condicoes.js';
-import { testePorId, rotuloDoTeste } from './listaDeTestes.js';
+import { testePorId, rotuloDoTeste, ATRIBUTO_MEDIA_ENERGIAS } from './listaDeTestes.js';
 import { valoresDeEfeitos, montarContextoDeCombate } from './efeitosCondicionais.js';
 
 const MAX_LIQUIDO = 20; // vantagens/desvantagens líquidas numa rolagem
 const d20 = () => Math.floor(Math.random() * 20) + 1;
+
+// O valor de onde sai o modificador do teste: o atributo ou, em Poder e Vontade, a média das 4 energias.
+export function baseDoTeste(ficha, attr) {
+    if (attr !== ATRIBUTO_MEDIA_ENERGIAS) return getRawBase(ficha, attr);
+    return ['mana', 'aura', 'chakra', 'corpo'].reduce((t, e) => t + (Number(getRawBase(ficha, e)) || 0), 0) / 4;
+}
 
 // O que a ficha tem para o teste `id`: { mod, prof, vant, desv, piso }. null se o teste não existe.
 export function preparoDoTeste(ficha, id) {
@@ -20,7 +26,7 @@ export function preparoDoTeste(ficha, id) {
     const opcoes = { contexto: montarContextoDeCombate(ficha), rolagem: { tipo: 'teste', ids: [id, teste.attr] } };
     const soma = (atributo) => Math.max(0, Math.floor(valoresDeEfeitos(ficha, atributo, { ...opcoes, escopoPadrao: 'ataque' }).reduce((t, v) => t + v, 0)));
     return {
-        mod: modificadorDezena(getRawBase(ficha, teste.attr)),
+        mod: modificadorDezena(baseDoTeste(ficha, teste.attr)),
         prof: (Number(ficha.proficiencias && ficha.proficiencias[id]) || 0) * (parseInt(ficha.proficienciaBase) || 0),
         vant: soma('vantagem'),
         desv: soma('desvantagem') + estados.desvTestes + ((estados.desvPorAtributo && estados.desvPorAtributo[teste.attr]) || 0),

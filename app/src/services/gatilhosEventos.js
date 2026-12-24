@@ -8,9 +8,13 @@
 import useStore from '../stores/useStore';
 import { salvarFichaSilencioso, salvarCamposPersonagem } from './firebase-sync';
 import { coletarGatilhos } from '../core/gatilhos';
-import { dispararEventoNaFicha, camposParaGravar } from '../core/gatilhosAplicar';
+import { dispararEventoNaFicha, camposParaGravar, temImunidadeTotal } from '../core/gatilhosAplicar';
 import { cenaAtualDaMesa, aplicarDanoNaVidaDaFicha, criarEscolhaDoDono } from './danoVida';
 import { aplicarDanoEmPersonagem } from './danoAlvo';
+import { aplicarEstadoComDuracao, sortearDuracao, rotuloDuracao } from '../core/duracaoEstados';
+import { nomeDoEstado } from '../core/condicoes';
+import { imuneAoEstado } from '../core/efeitosCondicionais';
+import { somarBuffTemporario } from '../core/suporte';
 import { alvoDoGatilhoPorNome, alvoDoGatilhoPorItem, usaCondicaoDeAlvo } from './alvoDoGatilho';
 import { danoExibidoParaBruto } from '../core/vitals';
 import { combateAtivo as combateAtivoNoCenario } from '../core/combateEstado';
@@ -60,11 +64,51 @@ export function dispararEventoEmPersonagem(nome, evento, ctx = {}) {
     } catch (e) { console.error('Gatilho falhou', e); return SEM_EFEITO; }
 }
 
-// Efeitos de gatilhos em OUTRA ficha (`externos` de aplicarDanoNaVida / dispararEvento...): hoje só 'danoNoAtacante' (dano pelo ponto único de dano do atacante:
+const ROTULO_DEBUFF = { evasiva: 'Evasiva', resistencia: 'Resistência', acerto: 'Acerto', cd: 'CD' };
+
+// 🔔 estadoNoAtacante / debuffNoAtacante: muda o rascunho da ficha do atacante e devolve { texto, campos (tocados) }.
+function mexerNoAtacante(ficha, nome, e) {
+    const fonte = e.gatilhoNome || 'Gatilho';
+    if (temImunidadeTotal(ficha)) return { texto: `${nome} está com Imunidade total: ${fonte} não surtiu efeito`, campos: [] };
+    if (e.tipo === 'debuffNoAtacante') {
+        const rotulo = ROTULO_DEBUFF[e.atributo] || e.atributo;
+        const nomeBuff = `Enfraquecido (${rotulo})`;
+        ficha.buffsTemporarios = somarBuffTemporario(ficha.buffsTemporarios, { id: `gt_${Date.now()}_${Math.floor(Math.random() * 1e6)}`, nome: nomeBuff, fonte, efeitos: [{ nome: nomeBuff, atributo: e.atributo, propriedade: 'base', valor: -e.valor }], duracao: e.duracao, duracaoModo: 'turnos' });
+        return { texto: `${fonte}: ${nome} com -${e.valor} de ${rotulo} por ${e.duracao} turno(s)`, campos: ['buffsTemporarios'] };
+    }
+    if (imuneAoEstado(ficha, e.estado)) return { texto: `${fonte}: ${nome} é imune a ${nomeDoEstado(e.estado)}`, campos: [] };
+    const duracao = e.duracao === undefined ? null : sortearDuracao(e.duracao);
+    aplicarEstadoComDuracao(ficha, e.estado, e.stacks, fonte, duracao);
+    return { texto: `${fonte}: ${nome} ficou com ${e.stacks}x ${nomeDoEstado(e.estado)}${duracao ? ` (${rotuloDuracao(duracao)})` : ''}`, campos: ['condicoes', 'duracaoEstados'] };
+}
+
+function aplicarNoAtacante(e) {
+    const nome = e.atacante && e.atacante.nome;
+    if (!nome) return [];
+    const st = useStore.getState();
+    let r = null;
+    if (nome === st.meuNome) {
+        st.updateFicha((f) => { r = mexerNoAtacante(f, nome, e); });
+        salvarFichaSilencioso();
+    } else {
+        const fresca = (st.personagens || {})[nome];
+        if (!fresca) return [];
+        const clone = JSON.parse(JSON.stringify(fresca));
+        r = mexerNoAtacante(clone, nome, e);
+        if (r.campos.length > 0) salvarCamposPersonagem(nome, camposParaGravar(clone, r.campos));
+    }
+    return r ? [r.texto] : [];
+}
+
+// Efeitos de gatilhos em OUTRA ficha (`externos` de aplicarDanoNaVida / dispararEvento...): estadoNoAtacante, debuffNoAtacante e 'danoNoAtacante' (dano pelo ponto único de dano do atacante:
 // God Mode dele zera, escudo dele absorve, gatilhos dele podem disparar). Atacante sem ficha (desconhecido) é ignorado com aviso. Devolve textos do feed.
 export function aplicarExternosDeGatilhos(externos) {
     const textos = [];
     (Array.isArray(externos) ? externos : []).forEach((e) => {
+        if (e && (e.tipo === 'estadoNoAtacante' || e.tipo === 'debuffNoAtacante')) {
+            try { textos.push(...aplicarNoAtacante(e)); } catch (err) { console.error('Efeito externo de gatilho falhou', err); }
+            return;
+        }
         if (!e || e.tipo !== 'danoNoAtacante') return;
         const nome = e.atacante && e.atacante.nome;
         const dano = Math.floor(Number(e.dano) || 0);
@@ -101,7 +145,7 @@ export function dispararResultadoDoAcerto(alvos, { atacanteSouEu = true, nomeAta
     if (lista.length === 0) return textos;
     const st = useStore.getState();
     if (atacanteSouEu && lista.every(a => a && a.acertou === false)) {
-        dispararEventoMeu({ tipo: 'errou' }, { nome: st.meuNome, alvo: usaCondicaoDeAlvo(st.minhaFicha) ? alvoDoGatilhoPorItem(lista[0]) : null }).textos.forEach(t => textos.push(t));
+        dispararEventoMeu({ tipo: 'errou', falhaCritica: lista.some(a => a.natural === 1) }, { nome: st.meuNome, alvo: usaCondicaoDeAlvo(st.minhaFicha) ? alvoDoGatilhoPorItem(lista[0]) : null }).textos.forEach(t => textos.push(t));
     }
     lista.forEach((a) => {
         if (!a || a.acertou !== false) return;
@@ -109,7 +153,10 @@ export function dispararResultadoDoAcerto(alvos, { atacanteSouEu = true, nomeAta
         // Com alvoId, só 'pj:Nome' é personagem; sem alvoId, pelo nome.
         const nome = id ? (id.startsWith('pj:') ? id.slice(3) : '') : (((st.personagens || {})[a.nome] || a.nome === st.meuNome) ? a.nome : '');
         if (!nome || nome === nomeAtacante) return;
-        dispararEventoEmPersonagem(nome, { tipo: 'inimigoErrou' }, { alvo: usaCondicaoDeAlvo(nome === st.meuNome ? st.minhaFicha : (st.personagens || {})[nome]) ? alvoDoGatilhoPorNome(nomeAtacante) : null }).textos.forEach(t => textos.push(`${nome}: ${t}`));
+        const atacante = nomeAtacante === st.meuNome || (st.personagens || {})[nomeAtacante] ? { atacante: { nome: nomeAtacante } } : {};
+        const r = dispararEventoEmPersonagem(nome, { tipo: 'inimigoErrou', falhaCritica: a.natural === 1 }, { ...atacante, alvo: usaCondicaoDeAlvo(nome === st.meuNome ? st.minhaFicha : (st.personagens || {})[nome]) ? alvoDoGatilhoPorNome(nomeAtacante) : null });
+        r.textos.forEach(t => textos.push(`${nome}: ${t}`));
+        aplicarExternosDeGatilhos(r.externos).forEach(t => textos.push(t));
     });
     return textos;
 }

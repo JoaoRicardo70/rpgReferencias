@@ -138,8 +138,16 @@ describe('aoDesligar - borda', () => {
 });
 
 describe('normalizarPoder / prompt - campos novos', () => {
-    it('recarga NaN/negativa/string/zero nao grava e nao avisa; 100 vira 99 com aviso', () => {
-        ['abc', -4, 0, NaN, null, ''].forEach((v) => {
+    it('recarga texto que nao e numero nem dado: nao grava e avisa uma vez', () => {
+        ['abc', 'd4', '1d4-1'].forEach((v) => {
+            const r = normalizarPoder({ nome: 'A', recargaTurnos: v });
+            expect('recargaTurnos' in r.objeto).toBe(false);
+            expect(r.avisos).toEqual([expect.stringContaining('Recarga inválida')]);
+        });
+        expect(normalizarPoder({ nome: 'A', recargaTurnos: '1d4+1' })).toMatchObject({ objeto: { recargaTurnos: '1d4+1' }, avisos: [] });
+    });
+    it('recarga NaN/negativa/zero/vazia nao grava e nao avisa; 100 vira 99 com aviso', () => {
+        [-4, 0, NaN, null, ''].forEach((v) => {
             const r = normalizarPoder({ nome: 'A', recargaTurnos: v });
             expect('recargaTurnos' in r.objeto).toBe(false);
             expect(r.avisos).toEqual([]);

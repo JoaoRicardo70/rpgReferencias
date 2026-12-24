@@ -7,6 +7,7 @@
 // fica em components/shared/FichaTecnica.jsx.
 // ==========================================
 import { resumirFormulaDeDano, normalizarDadoPorCusto, lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
+import { normalizarSeBloqueado } from './bloqueioParcial.js';
 import { TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { ESTADOS } from './condicoes.js';
 import { rotuloDoTeste } from './listaDeTestes.js';
@@ -55,6 +56,7 @@ export function blocosDaTecnica(m, { custoTexto = '' } = {}) {
         bloco('Dados', temNumero(m.dadosExtraQtd) ? `+${Number(m.dadosExtraQtd)}d${Number(m.dadosExtraFaces) || 20}` : null),
         bloco('Por energia', normalizarDadoPorCusto(m.dadoPorCusto) ? `+${formatarDadoDeDano(normalizarDadoPorCusto(m.dadoPorCusto))} a cada ${normalizarDadoPorCusto(m.dadoPorCusto).cada}%` : null, 'Energia paga acima do Custo mínimo'),
         bloco('Por alvo extra', lerDadoDeDano(m.dadoPorAlvo) ? `+${formatarDadoDeDano(lerDadoDeDano(m.dadoPorAlvo))}` : null, 'Em Área: soma por alvo atingido além do primeiro'),
+        bloco('Se bloqueado', normalizarSeBloqueado(m.seBloqueado) ? `passa ${normalizarSeBloqueado(m.seBloqueado).dano}%` : null, 'Parte do dano que ainda atinge quem bloqueou'),
         bloco('Custo', custoTexto || (temNumero(m.custoValor) ? `${Number(m.custoValor)}%` : 'Livre')),
         bloco('Alcance', `${temNumero(m.alcanceQuad) ? Number(m.alcanceQuad) : 1}Q`),
         bloco('Área', temNumero(m.areaQuad) ? `${Number(m.areaQuad)}Q` : null),

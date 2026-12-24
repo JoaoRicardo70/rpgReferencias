@@ -17,6 +17,7 @@ import { normalizarSuporte } from '../../core/suporte';
 import { descreverBuff } from '../../core/combos';
 import { temAcessoArmaEspiritual, podeVerArmaEspiritual, filtrarCapitulos, resolverAbaVisivel } from '../../core/acessoArmaEspiritual';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { itemQuebrado } from '../../core/durabilidade';
 
 // ==========================================
 // 🎲 CONSTANTES DE RPG (ITENS E ARMAS)
@@ -171,15 +172,18 @@ export function RelicarioProvider({ children }) {
     }, [updateFicha, callSave]);
 
     const toggleEquiparById = useCallback((id) => {
+        let quebrado = false;
         updateFicha(f => {
             if (!f.inventario) f.inventario = [];
             const i = f.inventario.find(x => x.id === id);
             if (!i) return;
+            if (!i.equipado && itemQuebrado(i)) { quebrado = true; return; }
             const oldM = capturarMaximosAtuais(f);
             i.equipado = !i.equipado;
             desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
+        if (quebrado) { alert('Este item está quebrado. Conserte-o no Arsenal antes de equipar.'); return; }
         callSave();
     }, [updateFicha, callSave]);
 

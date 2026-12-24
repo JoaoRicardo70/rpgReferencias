@@ -4,6 +4,7 @@ import RascunhoSexta from '../ia/RascunhoSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
+import SeBloqueadoEditor from '../shared/SeBloqueadoEditor';
 import DadoPorCustoEditor from '../shared/DadoPorCustoEditor';
 import BloqueioDepoisEditor from '../shared/BloqueioDepoisEditor';
 import TesteAtivarEditor from '../shared/TesteAtivarEditor';
@@ -697,7 +698,7 @@ export function PoderesFormEditor() {
                         </div>
                         <div className="grimorio-form-campo grimorio-form-span2">
                             <span className="grimorio-form-rotulo">Recarga (turnos)</span>
-                            <input type="number" min="0" max="99" placeholder="0" aria-label="Recarga em turnos (0 = sem recarga)" value={recargaTurnosPoder} onChange={e => setRecargaTurnosPoder(e.target.value)} title="Turnos do dono a esperar depois de ligar antes de poder ligar de novo. Vazio ou 0 = sem recarga." className="grimorio-form-num" />
+                            <input type="text" maxLength={10} placeholder="0 ou 1d4+1" aria-label="Recarga em turnos (0 = sem recarga)" value={recargaTurnosPoder} onChange={e => setRecargaTurnosPoder(e.target.value)} title="Turnos do dono a esperar depois de ligar antes de poder ligar de novo. Aceita dado (1d4+1), sorteado a cada uso. Vazio ou 0 = sem recarga." className="grimorio-form-num" />
                         </div>
                         <div className="grimorio-form-campo grimorio-form-span-tudo">
                             <span className="grimorio-form-rotulo">{normalizarUsoHabilidade(usoPoder) === 'direto' ? 'Custo ao usar' : 'Custo por turno ligado'}</span>
@@ -1223,6 +1224,7 @@ export function PoderesLista() {
                                 <TiposDanoEditor colecao="poderes" itemId={p.id} />
                                 <MarcasEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorAlvoEditor colecao="poderes" itemId={p.id} />
+                                <SeBloqueadoEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorCustoEditor colecao="poderes" itemId={p.id} />
                                 <TesteAtivarEditor itemId={p.id} />
                                 <BloqueioDepoisEditor itemId={p.id} />

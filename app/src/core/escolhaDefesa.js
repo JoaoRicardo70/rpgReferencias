@@ -10,6 +10,7 @@
 // Esquiva ou Bloqueio depois, e essa vale. O pedido repostado leva em `contra` quem já escolheu contra-atacar.
 // ==========================================
 import { resolverAcertoNoAlvo } from './disputaPoder';
+import { normalizarSeBloqueado } from './bloqueioParcial.js';
 
 export const DEFESAS = [
     { id: 'evasiva', rotulo: '🌀 Esquiva', nome: 'Esquiva', proibido: 'indesviavel' },
@@ -96,6 +97,9 @@ export function resolverPedido(pendente, escolhas, defesaDe) {
         });
         // 🌀 Evasão: esquivou mal de um golpe em área, mas escapa de parte do dano (não de um golpe que acerta sozinho).
         if (evasao > 0 && item.acertou && !item.automatico) item.evasao = evasao;
+        // 🛡️ Golpe que passa pelo bloqueio (core/bloqueioParcial.js): quem o segurou ainda leva parte dele. Falha crítica do atacante não passa.
+        const parcial = escolha === 'resistencia' ? normalizarSeBloqueado(pendente.seBloqueado) : null;
+        if (parcial && !item.acertou && item.natural !== 1) Object.assign(item, { acertou: true, bloqueado: parcial.efeitos, evasao: 100 - parcial.dano });
         return item;
     });
     return { itens, revelacoes };

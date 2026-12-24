@@ -5,7 +5,7 @@
 // numa ficha de OUTRO jogador mandar só eles (services/danoAlvo.js). Nada fica `undefined`: o que some vira delete na ficha e null no Firebase.
 // ==========================================
 import { zerarAdaptacaoTipos, CAMINHO_ADAPTACAO_TIPOS } from './adaptacaoTipo.js';
-import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS } from './vitals.js';
+import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS, getTetoExibidoComFator } from './vitals.js';
 import { coletarGatilhos, avaliarGatilhos, PROFUNDIDADE_MAX_GATILHOS } from './gatilhos.js';
 import { atualizarContador, resetarContadoresDeCena } from './contadores.js';
 import { nomeDoEstado } from './condicoes.js';
@@ -24,6 +24,7 @@ import { gastarUso, limiteDeUsos } from './usosPoder.js';
 import { listarHabilidades, chaveDaHabilidade } from './habilidadesPoder.js';
 import { somarBuffTemporario } from './suporte.js';
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from './ataquesNoTurno.js';
+import { danosAdiados, CAMINHO_DANOS_ADIADOS } from './danoAdiado.js';
 import { zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from './movimentoNoTurno.js';
 import { chaveDoGatilhoDoPoder, chaveDoGatilhoDeForma, achaGatilhoDoPoder, normalizarGatilhos, LIMITE_TOTAL_GANHO_PERMANENTE, LIMITE_GANHO_PERC_MIN, LIMITE_GANHO_PERMANENTE } from './gatilhos.js';
 import { FATOR_PODER_MAX, FATOR_PODER_MIN, zerarGanhosCombate } from './poder.js';
@@ -90,7 +91,7 @@ export function restaurarUsosPorCena(ficha) {
 }
 
 // O que a cadeia de gatilhos herda do contexto: rng (testes), decisões/lista de perguntas do modo opcional e o atacante do golpe.
-const herdar = (ctx) => ({ rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, danoRecebido: ctx.danoRecebido });
+const herdar = (ctx) => ({ rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, danoRecebido: ctx.danoRecebido, golpeSofrido: ctx.golpeSofrido });
 
 // Registra no rascunho que estes gatilhos dispararam: gasta o uso do limite (por turno/cena/descanso) e guarda o evento (idempotência).
 export function registrarDisparos(ficha, disparados, { eventoId, cenaId = 'default' } = {}) {
@@ -139,7 +140,8 @@ function caminhosDoLigarDesligar(ficha, id) {
 
 // Executa as ações (já avaliadas) no rascunho. ctx: { vidaMaxBruta?, eventoId?, cenaId?, disparados?, jaDisparados?, profundidade?, nome?, rng?,
 //   atacante?: { nome } (personagem que causou o golpe), danoRecebido? (dano exibido do golpe), decisoes?, perguntas? }.
-// Devolve também `externos`: efeitos em OUTRA ficha que quem chamou precisa aplicar depois ({ tipo: 'danoNoAtacante', atacante, dano, gatilhoNome }).
+// Devolve também `externos`: efeitos em OUTRA ficha que quem chamou precisa aplicar depois ({ tipo: 'danoNoAtacante', atacante, dano, gatilhoNome } ou
+// a ação estadoNoAtacante/debuffNoAtacante com `atacante` e `gatilhoNome`).
 // Ações que mexem em contadores e Poderes geram eventos derivados (contadorAtingiu, poderLigou, poderDesligou) tratados em cadeia (profundidade + 1).
 export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
     const textos = []; const caminhos = new Set(); let anulado = false;
@@ -184,6 +186,23 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 ficha.vida.atual = Math.max(atual, Math.min(teto, atual + paraBarra(total, fatorVida) * FATOR_EXIBICAO_VITAIS));
                 caminhos.add('vida/atual');
                 textos.push(`${nome} curou ${fmtN(total)}`);
+                break;
+            }
+            case 'restaurarEnergia': {
+                const energias = a.energia === 'todas' ? ['mana', 'aura', 'chakra', 'corpo'] : [a.energia];
+                const partes = [];
+                energias.forEach((k) => {
+                    if (!ficha[k]) return;
+                    const teto = getTetoExibidoComFator(k, ficha);
+                    const atual = Number(ficha[k].atual) || 0;
+                    const ganho = a.modo === 'percMax' ? teto * (a.valor / 100) : (a.modo === 'percDanoRecebido' ? (Number(ctx.danoRecebido) || 0) * (a.valor / 100) : a.valor) * FATOR_EXIBICAO_VITAIS;
+                    const novo = Math.max(atual, Math.min(teto, atual + ganho));
+                    if (!(novo > atual)) return;
+                    ficha[k].atual = novo;
+                    caminhos.add(`${k}/atual`);
+                    partes.push(`${fmtN((novo - atual) / FATOR_EXIBICAO_VITAIS)} de ${k}`);
+                });
+                if (partes.length > 0) textos.push(`${nome} recuperou ${partes.join(', ')}`);
                 break;
             }
             case 'escudo': {
@@ -307,6 +326,12 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 if (!(dano > 0)) break;
                 externos.push({ tipo: 'danoNoAtacante', atacante: ctx.atacante, dano, gatilhoNome: nome });
                 textos.push(`${nome}: ${fmtN(dano)} de dano volta para ${ctx.atacante.nome}`);
+                break;
+            }
+            case 'estadoNoAtacante':
+            case 'debuffNoAtacante': {
+                if (!ctx.atacante || !ctx.atacante.nome) { textos.push(`${nome}: efeito no atacante ignorado (atacante desconhecido ou sem ficha)`); break; }
+                externos.push({ ...a, atacante: ctx.atacante, gatilhoNome: nome });
                 break;
             }
             case 'ganhoPermanente': {
@@ -462,6 +487,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
         if (zerarQuadradosNoTurno(ficha)) caminhos.add(CAMINHO_QUADRADOS_NO_TURNO);
     }
     if (evento.tipo === 'fimDeLuta') {
+        if (danosAdiados(ficha).length > 0) { ficha.combate.danosAdiados = null; caminhos.add(CAMINHO_DANOS_ADIADOS); } // ⏱️ o que ia voltar no próximo turno
         if (zerarAdaptacaoTipos(ficha)) caminhos.add(CAMINHO_ADAPTACAO_TIPOS); // 🧬 resistência por tipo de golpe: só dura a luta
         resetarContadoresDeCena(ficha).forEach(i => caminhosDoContador(ficha, i).forEach(p => caminhos.add(p)));
         // 🧬 Adaptação: por padrão ('converter') a média das % ganhas nos turnos vira Poder PERMANENTE e o fator de combate zera (core/adaptacao.js). Idempotente.
@@ -479,7 +505,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
         const coletados = coletarGatilhos(ficha, evento.tipo === 'poderDesligou' ? { tambemLigado: evento.poderId } : {}).filter(c => c.gatilho.evento.tipo === evento.tipo);
         if (coletados.length > 0) {
             const jaDisparados = Array.isArray(ctx.jaDisparados) ? ctx.jaDisparados : [];
-            const av = avaliarGatilhos(evento, { eventoId: ctx.eventoId, cenaId, profundidade, jaDisparados, decisoes: ctx.decisoes, perguntas: ctx.perguntas, nome: ctx.nome, alvo: ctx.alvo }, ficha, { coletados });
+            const av = avaliarGatilhos(evento, { eventoId: ctx.eventoId, cenaId, profundidade, jaDisparados, decisoes: ctx.decisoes, perguntas: ctx.perguntas, nome: ctx.nome, alvo: ctx.alvo, golpeSofrido: ctx.golpeSofrido }, ficha, { coletados });
             if (av.acoes.length > 0) {
                 const r = aplicarAcoesNoRascunho(ficha, av.acoes, { cenaId, eventoId: ctx.eventoId, disparados: av.disparados, jaDisparados, profundidade, nome: ctx.nome, ...herdar(ctx) });
                 (r.externos || []).forEach(e => { if (!res.externos) res.externos = []; res.externos.push(e); });

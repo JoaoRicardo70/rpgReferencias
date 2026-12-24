@@ -51,6 +51,12 @@ export const ESTADOS_NOVOS = [
         efeito: () => ({ mov: 0.5, desvAtaque: 1, vantContra: 1 })
     },
     {
+        id: 'membroinutil', nome: 'Membro inutilizado', icone: '🦴', cor: '#c9a27a', suposicao: true,
+        desc: '• Desvantagem em ataques e em testes de Força e Destreza.\n• Deslocamento a 75%.\n• 2+ stacks (mais de um membro): dupla desvantagem em ataques e deslocamento pela metade.\n(Qual membro foi atingido e o que isso impede: o Mestre decide.)',
+        inspiracao: 'Ficha do Assassino: a falha crítica do inimigo inutiliza um membro por 3 turnos.',
+        efeito: (s) => ({ desvAtaque: s >= 2 ? 2 : 1, desvAtr: { forca: 1, destreza: 1 }, mov: s >= 2 ? 0.5 : 0.75 })
+    },
+    {
         id: 'agarrado', nome: 'Agarrado', icone: '🫳', cor: '#b0805a', suposicao: true,
         desc: '• 0 de deslocamento.\n• Desvantagem em Destreza e em ataques; metade da Evasiva.\n• Sem vantagem para quem o ataca.\n• 3+ stacks: fica Imobilizado.',
         inspiracao: 'Imobilizado mais fraco: preso a alguém, não a uma corrente; só 3+ stacks (agarre firme) o tornam Imobilizado de vez.',

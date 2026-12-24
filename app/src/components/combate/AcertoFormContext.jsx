@@ -24,6 +24,7 @@ import { ehNpc } from '../../core/tipoPersonagem';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { getPoderParaDisputa, getPoderDoAlvo, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { golpeEquipado } from '../../core/classesMecanicas';
+import { assinaturaDoGolpe, desvantagemPorRepetir } from '../../core/golpeRepetido';
 import { gastarAjudas } from '../../services/ajudar';
 
 import { cores } from '../arsenal/ElementosFormContext';
@@ -173,14 +174,17 @@ export function AcertoFormProvider({ children }) {
 
         // Alvo único: as condições dos efeitos (alvo com estado, vida abaixo de...) são checadas nele; em área, sem alvo único, não valem.
         const alvoDaCondicao = (!(maxArea > 0 && centroExplosao) && alvoAcerto) ? alvoAcerto : null;
-        const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d, alvo: alvoDaCondicao });
+        // 🔂 Quem defende já conhece este golpe (core/golpeRepetido.js).
+        const assinaturaGolpe = assinaturaDoGolpe(minhaFicha);
+        const repetido = alvoDaCondicao ? desvantagemPorRepetir({ fichaAlvo: alvoDaCondicao.ficha, alvo: alvoDaCondicao.nome, atacante: meuNome, fichaAtacante: minhaFicha, assinatura: assinaturaGolpe, feed: useStore.getState?.()?.feedCombate }) : 0;
+        const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d + repetido, alvo: alvoDaCondicao });
         if (alvoDaCondicao) gastarAjudas(meuNome, minhaFicha, alvoDaCondicao.personagemNome);
 
         let alvosAtingidos = [];
         const cenaAtivaId = cenario?.ativa || 'default';
         const escala = cenario?.lista?.[cenaAtivaId]?.escala || 1.5;
         // ⚖️ A diferença de Poder soma ao Acerto por último (core/disputaPoder.js). Mesmo Poder do dano, sem o custo do golpe (ainda não conhecido aqui).
-        const poderAtacante = getPoderParaDisputa(minhaFicha, divisorPoderMesa, golpeEquipado(minhaFicha));
+        const poderAtacante = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), vantagemLiquida: result.vantagemLiquida || 0, alvo: maxArea > 0 ? null : alvoDaCondicao });
         // Alvo único usa o acerto automático dele (com o 'quando' checado no alvo); em área, só o que não depende de um alvo escolhido.
         const automaticoDoGolpe = alvoDaCondicao ? !!result.acertoAutomatico : !!result.acertoAutomaticoGeral;
         // 🌀 Expansão de Domínio aberta: quem está dentro dela é acertado automaticamente.
@@ -246,7 +250,8 @@ export function AcertoFormProvider({ children }) {
             salvarCenarioCompleto(novoCenario);
         }
 
-        const feedData = { tipo: 'acerto', ts: Date.now(), nome: meuNome, ...result, alvosArea: alvosAtingidos, areaEf: maxArea, zonaIdGerada: idDaZonaCriada };
+        const feedData = { tipo: 'acerto', ts: Date.now(), nome: meuNome, ...result, alvosArea: alvosAtingidos, areaEf: maxArea, zonaIdGerada: idDaZonaCriada, assinaturaGolpe };
+        if (repetido > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔂 ${alvoDaCondicao.nome} já conhece este golpe: ${meuNome} ataca com desvantagem.` });
         // 🛡️ Com alvo, o resultado espera cada um escolher Esquiva ou Bloqueio (services/escolhaDefesa.js).
         if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: minhaFicha, poderAtacante, atacanteSouEu: true, alvoPrincipal: maxArea > 0 && centroExplosao ? { nome: '' } : null })) { setAbaAtiva('aba-log'); return; }
         enviarParaFeed(feedData);

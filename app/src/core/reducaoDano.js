@@ -131,6 +131,12 @@ function alvoCombina(alvo, elemento, el, tipoGolpe = '', tipos = []) {
     return chaveElemento(alvo) === el;
 }
 
+// Um golpe já resolvido é deste alvo (elemento, categoria, Tipo de Dano, tipo de golpe, polaridade)? golpe = { elemento, tiposDano, tipoGolpe }.
+export function golpeEhDoAlvo(alvo, golpe) {
+    if (!golpe) return false;
+    return alvoCombina(alvo, golpe.elemento || '', chaveElemento(golpe.elemento) || 'fisico', normalizarTipoGolpe(golpe.tipoGolpe), normalizarTiposDano(golpe.tiposDano));
+}
+
 // Piso com tolerância: 1000 x 0,1 x 0,1 x 0,1 dá 0,99999… em ponto flutuante e não pode virar 0.
 function inteiroSeguro(v) {
     return Math.floor(v + Math.max(1e-9, Math.abs(v) * 1e-12));

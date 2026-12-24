@@ -6,10 +6,13 @@
 //   ou enfraquecê-lo (debuffAlvo: -N de Evasiva/Resistência/Acerto/CD por alguns turnos dele, como um buff temporário negativo do Suporte;
 //   com `empilha` acumula a cada golpe, até `maximo` se houver: ex. -5 por uso até -15); ou prolongar os debuffs que ele já tinha
 //   (estenderDebuffAlvo: +N turnos nos estados negativos e nos buffs negativos com prazo).
+//   Também: repetir N% do dano no começo do próximo turno do alvo (repetirDanoAlvo, core/danoAdiado.js) e derrubar a 0 quem sobrar com N% da Vida
+//   máxima ou menos (executarAlvo; quem decide é services/posGolpe.js, depois do dano).
 //   aoAcertar: [{ tipo, modo: 'fixo' | 'percAtual' | 'percMax', valor, energia?, atributo?, duracao?, empilha?, maximo?, roubar?, apenasCritico? }]
 // Em quem acertou vale UMA vez por golpe (mesmo em área) e só se algum alvo sofreu Dano; no alvo, em CADA alvo atingido que sofreu Dano. Valor fixo é na escala exibida (como o Dano); o armazenado é
 // bruto (core/vitals.js > FATOR_EXIBICAO_VITAIS). Cura e restauração nunca passam do máximo nem diminuem o que já está acima dele.
 // ==========================================
+import { CAMINHO_DANOS_ADIADOS, somarDanoAdiado } from './danoAdiado.js';
 import { danoExibidoParaBruto, FATOR_EXIBICAO_VITAIS, getTetoExibidoComFator } from './vitals.js';
 import { calcularEficaciaCura } from './engine.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
@@ -24,9 +27,13 @@ export const TIPOS_AO_ACERTAR = [
     { id: 'debuffAlvo', rotulo: '⬇️ Enfraquece o alvo (CA/Acerto)' },
     { id: 'reduzirCuraAlvo', rotulo: '🩹 Reduz a cura do alvo' },
     { id: 'estenderDebuffAlvo', rotulo: '⏳ Prolonga os debuffs do alvo (turnos)' },
+    { id: 'repetirDanoAlvo', rotulo: '⏱️ Repete parte do dano no próximo turno do alvo (%)' },
+    { id: 'executarAlvo', rotulo: '💀 Executa o alvo que sobrar com pouca Vida (%)' },
 ];
 // Tipos que mexem no ALVO (só personagens com ficha; entidades do Mapa não têm ficha).
-export const TIPOS_NO_ALVO = ['drenarEnergiaAlvo', 'debuffAlvo', 'reduzirCuraAlvo', 'estenderDebuffAlvo'];
+export const TIPOS_NO_ALVO = ['drenarEnergiaAlvo', 'debuffAlvo', 'reduzirCuraAlvo', 'estenderDebuffAlvo', 'repetirDanoAlvo', 'executarAlvo'];
+// Tipos em que o valor é sempre uma % (o modo não se aplica) e o máximo de cada um.
+export const PERCENTUAIS_NO_ALVO = { repetirDanoAlvo: 100, executarAlvo: 100 };
 // Cura reduzida: fator da eficácia de cura do alvo (0.5 = metade). Limites do fator.
 export const FATOR_CURA_MIN = 0.01;
 export const FATOR_CURA_MAX = 1;
@@ -85,6 +92,7 @@ export function normalizarAoAcertar(lista) {
         const valor = Math.min(modo === 'fixo' ? MAX_FIXO : MAX_PERCENTUAL, bruto);
         const item = { tipo: e.tipo, modo, valor };
         if (e.tipo === 'estenderDebuffAlvo') { item.modo = 'fixo'; item.valor = Math.max(1, Math.min(LIMITE_DURACAO_DEBUFF, Math.floor(bruto))); } // turnos
+        if (PERCENTUAIS_NO_ALVO[e.tipo]) { item.modo = 'fixo'; item.valor = Math.min(PERCENTUAIS_NO_ALVO[e.tipo], bruto); }
         if (e.tipo === 'energiaAtacante' || e.tipo === 'drenarEnergiaAlvo') item.energia = ENERGIAS_AO_ACERTAR.includes(e.energia) ? e.energia : 'mana';
         // 🕳️ roubar: quem acertou recebe o que de fato saiu do alvo (sem `roubar`, dreno e ganho são independentes, como sempre).
         if (e.tipo === 'drenarEnergiaAlvo' && e.roubar) item.roubar = true;
@@ -174,7 +182,8 @@ export const turnosParaEstender = (entradas, critico = false) => entradasNoAlvo(
 //   buffs  — a lista NOVA de buffsTemporarios do alvo (ou null se nada mudou).
 // O dreno nunca leva a energia abaixo de 0. O debuff é um buff temporário de valor NEGATIVO (core/suporte.js): vale por turnos do alvo e
 // sai sozinho; "empilha" dá um buff novo a cada golpe (até o limite de buffs da ficha), sem isso o mesmo debuff só renova o prazo.
-export function resolverAoAcertarNoAlvo(entradas, fichaAlvo, { critico = false, nomeAtacante = '', agora = Date.now() } = {}) {
+// `dano`: o que este golpe causou no alvo (para repetirDanoAlvo).
+export function resolverAoAcertarNoAlvo(entradas, fichaAlvo, { critico = false, nomeAtacante = '', agora = Date.now(), dano = 0 } = {}) {
     const resultado = { campos: {}, buffs: null, textos: [] }; // + roubado: { energia: bruto } só quando um dreno 'roubar' tirou algo
     if (!fichaAlvo) return resultado;
     let lista = Array.isArray(fichaAlvo.buffsTemporarios) ? fichaAlvo.buffsTemporarios : [];
@@ -201,6 +210,12 @@ export function resolverAoAcertarNoAlvo(entradas, fichaAlvo, { critico = false, 
             // O que de fato saiu (já limitado ao que o alvo tinha): é isso que `roubar` entrega a quem acertou.
             if (e.roubar) { resultado.roubado = resultado.roubado || {}; resultado.roubado[k] = (resultado.roubado[k] || 0) + (atual - novo); }
             resultado.textos.push(`🕳️ ${quem}-${fmt((atual - novo) / FATOR_EXIBICAO_VITAIS)} de ${k} do alvo`);
+        } else if (e.tipo === 'repetirDanoAlvo') {
+            const volta = Math.floor((Number(dano) || 0) * e.valor / 100);
+            if (!(volta > 0) || !(Number(fichaAlvo.iniciativa) > 0)) return; // fora da ordem de turno não há próximo turno
+            const jaSomados = resultado.campos[CAMINHO_DANOS_ADIADOS];
+            resultado.campos[CAMINHO_DANOS_ADIADOS] = somarDanoAdiado(jaSomados ? { combate: { danosAdiados: jaSomados } } : fichaAlvo, volta, e.origem || nomeAtacante);
+            resultado.textos.push(`⏱️ ${quem}parte do golpe volta no começo do próximo turno do alvo`);
         } else if (e.tipo === 'debuffAlvo') {
             const atributo = ATRIBUTOS_DEBUFF_AO_ACERTAR.includes(e.atributo) ? e.atributo : 'evasiva';
             const rotulo = ROTULO_ATRIBUTO_DEBUFF[atributo];
@@ -244,6 +259,11 @@ export function resolverAoAcertarNoAlvo(entradas, fichaAlvo, { critico = false, 
         }
     });
     return resultado;
+}
+
+// 💀 A maior % de Vida em que este golpe executa o alvo: { valor, origem } ou null.
+export function execucaoDoGolpe(entradas, critico = false) {
+    return entradasNoAlvo(entradas).filter(e => e.tipo === 'executarAlvo' && (critico || !e.apenasCritico)).sort((a, b) => b.valor - a.valor)[0] || null;
 }
 
 // ---------- Roubar (dreno ligado ao ganho) ----------

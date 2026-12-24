@@ -21,6 +21,9 @@
 //   Fase 3: pedirEscolha {pergunta?, opcoes: [{ texto, acoes: [...] }]} (2 a 6 opções; o DONO escolhe no próprio cliente via ctx.escolher; sem escolha NADA é aplicado;
 //            sem rolarTabela/pedirEscolha dentro das opções)
 //            e danoNoAtacante {modo: 'percDanoRecebido'|'fixo', valor} (só atua quando o atacante-personagem é conhecido no contexto; senão avisa e ignora).
+//   estadoNoAtacante {estado, stacks, duracao?} e debuffNoAtacante {atributo: evasiva|resistencia|acerto|cd, valor, duracao: turnos dele}: também só com o
+//            atacante conhecido (golpe que atingiu OU errou em mim); aplicados na ficha dele por services/gatilhosEventos.js.
+//   errou / inimigoErrou aceitam {nivel: 'falha_critica'} = só quando o d20 do golpe saiu 1.
 //   Modo: 'automatico' (sempre vale; ignora `armado`) | 'opcional' (`armado` guardado NO PRÓPRIO gatilho; dono e Mestre alternam; `perguntar: true` pede confirmação
 //            ao dono quando o dano é aplicado no cliente dele; "Não" = não dispara e NÃO gasta o limite; em outro cliente/dono offline vale só `armado`).
 //   ganhoPermanente {valor} | {deContador:{id, fator, zerar?}}: soma ao total ficha.ganhosPermanentes.poderCalculado (só cresce por gatilho; o Mestre ajusta à mão),
@@ -57,6 +60,8 @@ import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { semEncadeioAtivo } from './ofertaFollowUp.js';
 import { itemAnulado } from './anulacao.js';
+import { normalizarAlvoDano, rotuloAlvoDano } from './alvoDano.js';
+import { golpeEhDoAlvo } from './reducaoDano.js';
 
 export const PROFUNDIDADE_MAX_GATILHOS = 3;
 export const LIMITE_GATILHOS_POR_FONTE = 8;
@@ -75,6 +80,8 @@ export const LIMITE_TOTAL_GANHO_PERMANENTE = 1e9;
 // ganhoPermanente em %: por disparo, p fica entre -99,99 e 1e6 (nunca zera o Poder).
 export const LIMITE_GANHO_PERC_MIN = -99.99;
 export const LIMITE_ATE_TABELA = 100000;
+export const FALHA_CRITICA = 'falha_critica'; // errou/inimigoErrou: só com 1 natural no d20
+export const ATRIBUTOS_DEBUFF_ATACANTE = ['evasiva', 'resistencia', 'acerto', 'cd'];
 export const NIVEIS_ACERTO = ['qualquer', 'normal', 'critico', 'fatal'];
 export const OPS_CONTADOR_ACAO = ['somar', 'definir', 'zerar', 'dividir'];
 export const OPS_CONTADOR_EVENTO = ['>=', '=='];
@@ -100,6 +107,7 @@ export const ACOES_GATILHO = [
     { id: 'anularDano', rotulo: 'Anular o dano' },
     { id: 'definirVida', rotulo: 'Ficar com N de vida' },
     { id: 'curar', rotulo: 'Curar' },
+    { id: 'restaurarEnergia', rotulo: 'Recuperar energia' },
     { id: 'escudo', rotulo: 'Ganhar escudo' },
     { id: 'buff', rotulo: 'Ganhar buff' },
     { id: 'limparCondicoes', rotulo: 'Limpar condições' },
@@ -114,9 +122,12 @@ export const ACOES_GATILHO = [
     { id: 'rolarTabela', rotulo: 'Rolar tabela' },
     { id: 'pedirEscolha', rotulo: 'Pedir uma escolha' },
     { id: 'danoNoAtacante', rotulo: 'Dano no atacante' },
+    { id: 'estadoNoAtacante', rotulo: 'Aplicar um estado no atacante' },
+    { id: 'debuffNoAtacante', rotulo: 'Enfraquecer o atacante' },
     { id: 'ganhoPermanente', rotulo: 'Ganho de Poder' },
     { id: 'oferecerFollowUp', rotulo: 'Oferecer um Follow Up (FUA)' },
 ];
+const ROTULO_DEBUFF_ATACANTE = { evasiva: 'Evasiva', resistencia: 'Resistência', acerto: 'Acerto', cd: 'CD' };
 export const PERIODOS_GATILHO = [
     { id: 'turno', rotulo: 'por turno' },
     { id: 'cena', rotulo: 'por cena' },
@@ -125,6 +136,8 @@ export const PERIODOS_GATILHO = [
 export const MODOS_GATILHO = ['automatico', 'opcional'];
 export const MODOS_CURA = ['fixo', 'percMax', 'percAtual'];
 export const MODOS_DANO_EM_SI = ['fixo', 'percMax', 'percAtual'];
+export const MODOS_RESTAURAR_ENERGIA = ['fixo', 'percMax', 'percDanoRecebido'];
+export const ENERGIAS_DO_GATILHO = ['mana', 'aura', 'chakra', 'corpo', 'todas'];
 export const MODOS_DANO_NO_ATACANTE = ['percDanoRecebido', 'fixo'];
 
 const ID_EVENTO = new Set(EVENTOS_GATILHO.map(e => e.id));
@@ -171,6 +184,12 @@ export function normalizarAcaoGatilho(bruta, opcoes = {}) {
             if (valor === null || valor <= 0) return null;
             return { tipo: 'curar', modo, valor: limitar(valor, 0, modo === 'fixo' ? LIMITE_VALOR_GATILHO : (modo === 'percMax' ? 100 : 1000)) };
         }
+        case 'restaurarEnergia': {
+            const modo = MODOS_RESTAURAR_ENERGIA.includes(bruta.modo) ? bruta.modo : 'fixo';
+            const valor = numero(bruta.valor);
+            if (valor === null || valor <= 0 || !ENERGIAS_DO_GATILHO.includes(bruta.energia)) return null;
+            return { tipo: 'restaurarEnergia', energia: bruta.energia, modo, valor: limitar(valor, 0, modo === 'fixo' ? LIMITE_VALOR_GATILHO : (modo === 'percMax' ? 100 : 1000)) };
+        }
         case 'escudo': {
             const valor = numero(bruta.valor);
             if (valor === null || valor <= 0) return null;
@@ -213,13 +232,19 @@ export function normalizarAcaoGatilho(bruta, opcoes = {}) {
             if (op === 'dividir' && valor < 1) return null;
             return { tipo: 'contador', id, op, valor, ...(sorteio ? { sorteio } : {}) };
         }
+        case 'debuffNoAtacante': {
+            const valor = numero(bruta.valor); const dur = numero(bruta.duracao);
+            if (valor === null || valor <= 0) return null;
+            return { tipo: 'debuffNoAtacante', atributo: ATRIBUTOS_DEBUFF_ATACANTE.includes(bruta.atributo) ? bruta.atributo : 'evasiva', valor: limitar(valor, 0, 1000), duracao: Math.floor(limitar(dur === null ? 1 : dur, 1, 20)) };
+        }
+        case 'estadoNoAtacante':
         case 'aplicarEstado': {
             const estado = texto(bruta.estado, 40);
             if (!ehEstadoValido(estado)) return null;
             const stacks = numero(bruta.stacks);
             // ⏳ `duracao` opcional (turnos 1 a 99 ou dado 'NdM(+K)' sorteado ao aplicar); sem ela o estado é permanente.
             const duracao = normalizarDuracaoSpec(bruta.duracao);
-            return { tipo: 'aplicarEstado', estado, stacks: Math.floor(limitar(stacks === null ? 1 : stacks, 1, MAX_STACKS)), ...(duracao !== null ? { duracao } : {}) };
+            return { tipo: bruta.tipo, estado, stacks: Math.floor(limitar(stacks === null ? 1 : stacks, 1, MAX_STACKS)), ...(duracao !== null ? { duracao } : {}) };
         }
         case 'removerEstado': {
             const estado = texto(bruta.estado, 40);
@@ -322,6 +347,9 @@ export function normalizarCondicaoGatilho(bruta) {
         const n = numero(m[2]);
         return n !== null && n >= 0 && n <= LIMITE_VALOR_GATILHO ? `${m[1].toLowerCase()}:${n}` : null;
     }
+    // O golpe que me atingiu era deste elemento, categoria ou Tipo de Dano (core/alvoDano.js).
+    const g = /^golpe_recebido\s*:\s*(.+)$/i.exec(s);
+    if (g) { const alvo = normalizarAlvoDano(g[1]); return alvo ? `golpe_recebido:${alvo}` : null; }
     return normalizarQuando(s);
 }
 
@@ -357,6 +385,8 @@ function normalizarEvento(bruto) {
             if (!contadorId || valor === null || bruto.valor === '') return null;
             return { tipo: 'contadorAtingiu', contadorId, op: OPS_CONTADOR_EVENTO.includes(bruto.op) ? bruto.op : '>=', valor: Math.trunc(limitar(valor, -LIMITE_CONTADOR_GATILHO, LIMITE_CONTADOR_GATILHO)) };
         }
+        case 'errou':
+        case 'inimigoErrou': return bruto.nivel === FALHA_CRITICA ? { tipo: bruto.tipo, nivel: FALHA_CRITICA } : { tipo: bruto.tipo };
         default: return { tipo: bruto.tipo };
     }
 }
@@ -504,7 +534,8 @@ export const temGatilhos = (ficha) => coletarGatilhos(ficha).length > 0;
 // Vida em unidades EXIBIDAS (a da tela) a partir da bruta.
 export const vidaExibida = (bruta) => (Number(bruta) || 0) / FATOR_EXIBICAO_VITAIS;
 
-function condicaoPassa(condicao, ficha, vidaBruta, ctxCombate) {
+function condicaoPassa(condicao, ficha, vidaBruta, ctxCombate, golpeSofrido) {
+    if (condicao.startsWith('golpe_recebido:')) return golpeEhDoAlvo(condicao.slice('golpe_recebido:'.length), golpeSofrido);
     const m = /^(vida_maior_que|vida_menor_que):(.+)$/.exec(condicao);
     if (m) {
         const n = parseFloat(m[2]);
@@ -549,7 +580,9 @@ function eventoCasa(g, fonte, evento, contexto) {
             const cid = String(evento.contadorId ?? contexto.contadorId ?? '');
             return ev.contadorId === cid && contadorCruzou(ev, evento.valorAntes ?? contexto.valorAntes, evento.valorDepois ?? contexto.valorDepois);
         }
-        default: return true; // errou, inimigoErrou, golpeNaLuta, turnoInicio, turnoFim, inicioDeLuta, fimDeLuta
+        case 'errou':
+        case 'inimigoErrou': return ev.nivel !== FALHA_CRITICA || evento.falhaCritica === true;
+        default: return true; // golpeNaLuta, turnoInicio, turnoFim, inicioDeLuta, fimDeLuta
     }
 }
 
@@ -609,7 +642,7 @@ export function avaliarGatilhos(evento, contexto = {}, ficha = null, opcoes = {}
             if (!(depois < antes) || !dentroDaFaixa(pctDepois, g.evento.de, g.evento.ate) || dentroDaFaixa(pctAntes, g.evento.de, g.evento.ate)) return;
         }
         const vidaDaCondicao = g.fase === 'antes' ? antes : depois;
-        if (!g.condicoes.every(c => condicaoPassa(c, ficha, vidaDaCondicao, ctxCombate))) return bloquear('condição não atendida');
+        if (!g.condicoes.every(c => condicaoPassa(c, ficha, vidaDaCondicao, ctxCombate, contexto.golpeSofrido))) return bloquear('condição não atendida');
 
         if (g.modo === 'opcional' && g.perguntar === true) {
             const d = contexto.decisoes ? contexto.decisoes[chave] : undefined;
@@ -661,6 +694,7 @@ export function descreverAcaoGatilho(a, ctx = null) {
         case 'anularDano': return 'anular o dano';
         case 'definirVida': return a.valor !== undefined ? `ficar com ${fmtN(a.valor)} de vida` : `ficar com ${a.percMax}% da Vida máxima`;
         case 'curar': return a.modo === 'fixo' ? `curar ${fmtN(a.valor)}` : `curar ${a.valor}% da Vida ${a.modo === 'percMax' ? 'máxima' : 'atual'}`;
+        case 'restaurarEnergia': return `recuperar ${a.modo === 'fixo' ? fmtN(a.valor) : `${a.valor}% ${a.modo === 'percMax' ? 'do máximo' : 'do dano recebido'}`} de ${a.energia === 'todas' ? 'todas as energias' : a.energia}`;
         case 'escudo': return `ganhar ${a.tipoEscudo === 'vidaTemporaria' ? 'vida temporária' : 'escudo'} de ${fmtN(a.valor)}`;
         case 'buff': if (a.atributo === ATRIBUTO_DANO_DADOS) return `ganhar +${a.valor} de dado de dano${a.quando ? ` (${a.quando.replace(/_/g, ' ').replace(':', ' ')})` : ''}${a.modo === 'turnos' ? ` por ${a.duracao} turno(s)` : a.modo === 'combate' ? ' até o fim do combate' : ''}`;
             return `ganhar ${a.valor >= 0 ? '+' : ''}${a.valor} em ${a.atributo}${a.modo === 'turnos' ? ` por ${a.duracao} turno(s)` : a.modo === 'combate' ? ' até o fim do combate' : ''}`;
@@ -676,6 +710,8 @@ export function descreverAcaoGatilho(a, ctx = null) {
             return a.op === 'definir' ? `colocar ${nome} em ${a.sorteio ? a.sorteio : a.valor}` : `${sinal}${mag} em ${nome}`;
         }
         case 'aplicarEstado': return `aplicar ${a.stacks}x ${nomeDoEstado(a.estado)} em mim${a.duracao ? ` por ${descreverDuracaoSpec(a.duracao)}` : ''}`;
+        case 'estadoNoAtacante': return `aplicar ${a.stacks}x ${nomeDoEstado(a.estado)} no atacante${a.duracao ? ` por ${descreverDuracaoSpec(a.duracao)}` : ''}`;
+        case 'debuffNoAtacante': return `-${fmtN(a.valor)} de ${ROTULO_DEBUFF_ATACANTE[a.atributo]} no atacante por ${a.duracao} turno(s) dele`;
         case 'removerEstado': return `remover ${nomeDoEstado(a.estado)}`;
         case 'ligarPoder': return `ligar ${nomeDoPoder(a.poderId, ctx)}`;
         case 'desligarPoder': return `desligar ${nomeDoPoder(a.poderId, ctx)}`;
@@ -722,9 +758,9 @@ export function descreverEventoGatilho(ev, ctx = null) {
         case 'danoQueZeraria': return 'Quando um golpe me levaria a 0';
         case 'vidaAbaixoDe': return ev.de === ev.ate ? `Quando a Vida cair para ${ev.de}%` : `Quando a Vida cair para entre ${ev.de}% e ${ev.ate}%`;
         case 'acertou': return ev.nivel && ev.nivel !== 'qualquer' ? `Quando eu acertar um golpe ${NOME_NIVEL[ev.nivel]}` : 'Quando eu acertar um golpe';
-        case 'errou': return 'Quando eu errar um golpe';
+        case 'errou': return ev.nivel === FALHA_CRITICA ? 'Quando eu errar um golpe com falha crítica' : 'Quando eu errar um golpe';
         case 'atingido': return ev.nivel && ev.nivel !== 'qualquer' ? `Quando eu sofrer dano na Vida num golpe ${NOME_NIVEL[ev.nivel]}` : 'Quando eu sofrer dano na Vida num golpe';
-        case 'inimigoErrou': return 'Quando um golpe errar em mim';
+        case 'inimigoErrou': return ev.nivel === FALHA_CRITICA ? 'Quando um golpe errar em mim com falha crítica' : 'Quando um golpe errar em mim';
         case 'golpeNaLuta': return 'Quando qualquer um acertar um golpe na luta';
         case 'turnoInicio': return 'No início do meu turno';
         case 'turnoFim': return 'No fim do meu turno';
@@ -743,6 +779,7 @@ export function descreverGatilho(g, ctx = null) {
     const quando = descreverEventoGatilho(g.evento, ctx);
     const cond = (g.condicoes || []).map((c) => {
         const m = /^(vida_maior_que|vida_menor_que):(.+)$/.exec(c);
+        if (c.startsWith('golpe_recebido:')) return `o golpe for de ${rotuloAlvoDano(c.slice('golpe_recebido:'.length))}`;
         return m ? `Vida ${m[1] === 'vida_maior_que' ? 'maior' : 'menor'} que ${m[2]}` : c;
     });
     const lim = g.limite ? ` (${g.limite.max}x ${(PERIODOS_GATILHO.find(p => p.id === g.limite.por) || { rotulo: g.limite.por }).rotulo})` : '';

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import { TIPOS_AO_ACERTAR, FATOR_CURA_MIN, FATOR_CURA_MAX, MODOS_AO_ACERTAR, ENERGIAS_AO_ACERTAR, ATRIBUTOS_DEBUFF_AO_ACERTAR, LIMITE_DURACAO_DEBUFF, LIMITE_AO_ACERTAR, normalizarAoAcertar, lerFatorCura } from '../../core/aoAcertar';
+import { TIPOS_AO_ACERTAR, PERCENTUAIS_NO_ALVO, FATOR_CURA_MIN, FATOR_CURA_MAX, MODOS_AO_ACERTAR, ENERGIAS_AO_ACERTAR, ATRIBUTOS_DEBUFF_AO_ACERTAR, LIMITE_DURACAO_DEBUFF, LIMITE_AO_ACERTAR, normalizarAoAcertar, lerFatorCura } from '../../core/aoAcertar';
 import { lerAlvoDeEditor, acharAlvoParaGravar } from './alvoDeEditor';
 
 const ROTULO_ATRIBUTO_DEBUFF = { evasiva: 'Evasiva (CA)', resistencia: 'Resistência (CA/save)', acerto: 'Acerto', cd: 'CD das habilidades' };
@@ -32,11 +32,12 @@ export function ListaAoAcertar({ lista, onChange, onDigitar }) {
                     ) : (
                     <input className="input-neon estados-golpe-num" type="number" min="0" aria-label="Valor" title={e.tipo === 'estenderDebuffAlvo' ? 'Quantos turnos a mais ganham os estados negativos e buffs negativos com prazo que o alvo já tinha (1 a 20)' : e.tipo === 'debuffAlvo' ? 'Quantos pontos o alvo perde (ex.: 3 = -3)' : 'Valor fixo na escala exibida (como o Dano) ou a porcentagem'} value={e.valor} onChange={ev => digitar(i, 'valor', ev.target.value)} onBlur={() => onChange(itens)} />
                     )}
-                    {e.tipo !== 'debuffAlvo' && e.tipo !== 'reduzirCuraAlvo' && e.tipo !== 'estenderDebuffAlvo' && (
+                    {e.tipo !== 'debuffAlvo' && e.tipo !== 'reduzirCuraAlvo' && e.tipo !== 'estenderDebuffAlvo' && !PERCENTUAIS_NO_ALVO[e.tipo] && (
                         <select className="input-neon" aria-label="Como o valor é medido" value={e.modo} onChange={ev => alterar(i, { modo: ev.target.value })}>
                             {MODOS_AO_ACERTAR.map(m => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
                         </select>
                     )}
+                    {PERCENTUAIS_NO_ALVO[e.tipo] && <span className="estados-golpe-check">{e.tipo === 'executarAlvo' ? '% da Vida máxima ou menos' : '% do dano causado'}</span>}
                     {e.tipo === 'reduzirCuraAlvo' && (
                         <label className="estados-golpe-check">por <input className="input-neon estados-golpe-num" type="number" min="1" max={LIMITE_DURACAO_DEBUFF} aria-label="Duração em turnos do alvo" title="Turnos do alvo" value={e.duracao ?? 1} onChange={ev => digitar(i, 'duracao', ev.target.value)} onBlur={() => onChange(itens)} /> turno(s)</label>
                     )}

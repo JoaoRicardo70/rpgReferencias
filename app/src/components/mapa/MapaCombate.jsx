@@ -1869,7 +1869,7 @@ export function MapaHologramaAcao() {
                                     {acaoExibir.areaEf > 0 && <div style={{ color: '#00ccff', fontSize: '0.85em', marginBottom: 6, fontWeight: 'bold', textTransform: 'uppercase' }}>💥 Explosão atingiu {acaoExibir.alvosArea.length} alvo(s):</div>}
                                     {acaoExibir.alvosArea.map((a, i) => (
                                         <div key={i} style={{ color: a.acertou ? '#0f0' : '#f00', fontWeight: 'bold', fontSize: '0.9em', marginBottom: 2 }}>
-                                            {a.cancelado ? `🚫 Cancelado antes de atingir ${nomeNaTela(a.nome)}` : a.acertou ? `🎯 Superou ${nomeNaTela(a.nome)} (Def: ${a.defesa})!` : `❌ Falhou vs ${nomeNaTela(a.nome)} (Def: ${a.defesa})!`}{(isMestre || enxergaEfetividade(getPercepcaoPoder(minhaFicha))) && marcaPoderAcerto(a)}{marcaNaturalAcerto(a)}
+                                            {a.cancelado ? `🚫 Cancelado antes de atingir ${nomeNaTela(a.nome)}` : a.bloqueado ? `🛡️ ${nomeNaTela(a.nome)} bloqueou (Def: ${a.defesa}), mas parte do golpe passou` : a.acertou ? `🎯 Superou ${nomeNaTela(a.nome)} (Def: ${a.defesa})!` : `❌ Falhou vs ${nomeNaTela(a.nome)} (Def: ${a.defesa})!`}{(isMestre || enxergaEfetividade(getPercepcaoPoder(minhaFicha))) && marcaPoderAcerto(a)}{marcaNaturalAcerto(a)}
                                         </div>
                                     ))}
                                 </div>

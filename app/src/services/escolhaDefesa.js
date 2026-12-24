@@ -13,6 +13,7 @@ import { montarAlvoPersonagem, motivoBloqueioAlvo, idAlvoPersonagem } from '../c
 import { BASE_CA } from '../core/utils';
 import { getPoderParaDisputa } from '../core/disputaPoder';
 import { evasaoDaFicha } from '../core/evasao';
+import { seBloqueadoDaFicha } from '../core/bloqueioParcial';
 import { reacaoDeRedirecionar, redirecionarDisponivel, candidatosAoLado } from '../core/redirecionar';
 import { contraAtaqueDisponivel, escolhaDoAlvo, escolheuContra, resultadoDoContra, situacaoDoContra } from '../core/contraAtaque';
 import { getPosicaoEntidade, getAlcanceMaximo, verificarAlvoNoAlcance } from '../core/alcance';
@@ -120,7 +121,7 @@ export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtaca
     if (contraDe) feedBase.contraDe = contraDe;
     // O Acerto do Mestre sai oculto (ou não) conforme a escolha de AGORA, não a do momento da publicação.
     if (s.isMestre) feedBase.valorOculto = acertoDeveFicarOculto(feedData, { ehMestre: true, ocultarPorPadrao: lerAcertoOculto() });
-    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu };
+    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}) };
     gravarPendentes([...lerPendentes(), pendente]);
     const nomes = alvos.filter(a => a.escolher).map(a => a.nome);
     enviarParaFeed({ tipo: 'sistema', nome: feedData.nome, ts: Date.now(), texto: `${contraDe ? '⚔️' : '🛡️'} ${feedData.nome} ${contraDe ? 'contra-atacou' : 'atacou'} ${nomes.join(', ')}: aguardando a escolha de defesa (Esquiva ou Bloqueio).`, defesaPedido: pedidoParaFeed(pendente, nomes) });

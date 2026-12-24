@@ -94,7 +94,7 @@ describe('aplicarDanoRapidoNaMesa - alvo e outro personagem', () => {
         const ctx = criarCtx(fichaHeroi());
         aplicarDanoEmPersonagem.mockReturnValue({ texto: '', textos: [], escudosNovos: [{ id: 'e1' }], sobra: 100, naBarra: 100, anulado: false, vidaFinalBruta: 900 * F });
         const r = aplicarDanoRapidoNaMesa(ctx, alvo(), 100, 'Fogo', null, 0, atacante);
-        expect(aplicarDanoEmPersonagem).toHaveBeenCalledWith('Vilao', expect.any(Object), 100, 100 * F, expect.objectContaining({ elemento: 'Fogo', golpe: { nivel: 'normal' } }));
+        expect(aplicarDanoEmPersonagem).toHaveBeenCalledWith('Vilao', expect.any(Object), 100, 100 * F, expect.objectContaining({ elemento: 'Fogo', golpe: { nivel: 'normal', elemento: 'Fogo', tiposDano: [] } }));
         expect(ctx.updateFicha).not.toHaveBeenCalled();
         expect(salvarFichaSilencioso).not.toHaveBeenCalled();
         expect(r).toEqual({ vidaAntes: 1000 * F, vidaDepois: 900 * F, escudosDepois: [{ id: 'e1' }] });
