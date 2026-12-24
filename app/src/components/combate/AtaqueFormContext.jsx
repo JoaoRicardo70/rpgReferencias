@@ -57,6 +57,7 @@ import { desligarOQuePerdeuRequisito, desligarPoderNoRascunho } from '../../core
 import { consumirNoFimDoGolpe, fontesComTipoEscolhido, fontesComEscolha } from '../../core/usoHabilidade';
 // 🛡️ Domínio Simples: os golpes de quem o tem ignoram as Resistências de quem está dentro (core/dominioSimples.js).
 import { dominioSimplesAlcanca } from '../../core/dominioSimples';
+import { absorverGastoDoGolpe } from '../../services/absorverGasto';
 import { avaliarRequisitos } from '../../core/requisitosHabilidade';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
@@ -487,14 +488,17 @@ export function AtaqueFormProvider({ children }) {
                 const maxEnergia = getVitalMxDisplay(tipoAtiva, minhaFicha) || 0;
                 const custoCalculado = Math.floor((maxEnergia * percNum) / 100);
 
+                let drenadoLivre = 0;
                 updateFicha(ficha => {
                     if (ficha[tipoAtiva]) {
                         const antesZenkai = ficha[tipoAtiva].atual || 0;
                         ficha[tipoAtiva].atual = Math.max(0, antesZenkai - custoCalculado);
-                        registrarGastoDeEnergia(ficha, { drenos: [{ key: tipoAtiva, valor: antesZenkai - ficha[tipoAtiva].atual }] }); // 💥 Zenkai: o que foi realmente drenado
+                        drenadoLivre = antesZenkai - ficha[tipoAtiva].atual;
+                        registrarGastoDeEnergia(ficha, { drenos: [{ key: tipoAtiva, valor: drenadoLivre }] }); // 💥 Zenkai: o que foi realmente drenado
                     }
                 });
                 salvarFichaSilencioso();
+                absorverGastoDoGolpe([{ key: tipoAtiva, valor: drenadoLivre }], { atacante: meuNome, fichaAtacante: minhaFicha }); // 🌀 Domínio Simples de outro
                 logEnergia = `⚡ Consumiu ${percNum}% de ${tipoAtiva.toUpperCase()} (${custoCalculado.toLocaleString('pt-BR')} pts)`;
             }
 
@@ -518,7 +522,7 @@ export function AtaqueFormProvider({ children }) {
             const tiposLivres = normalizarTiposDano(tiposDanoGolpe);
             const ajusteLivre = souMestre ? (parseFloat(ajusteGolpe) || 0) : 0;
             const acertoDoLivre = [...(useStore.getState?.()?.feedCombate || [])].reverse().find(f => f && f.nome === nomeNoFeed && f.tipo === 'acerto');
-            const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), vantagemLiquida: Number((acertoDoLivre || {}).vantagemLiquida) || 0, alvo: acertoDoLivre && acertoDoLivre.areaEf > 0 ? null : alvoAtaque, ...(tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0 ? { energias: [tipoAtiva] } : {}) });
+            const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), vantagemLiquida: Number((acertoDoLivre || {}).vantagemLiquida) || 0, alvo: acertoDoLivre && acertoDoLivre.areaEf > 0 ? null : alvoAtaque, energias: tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0 ? [tipoAtiva] : [] });
             let arremessoLivre = null; // o que este golpe conta ao arremesso (core/arremessoAutomatico.js)
             const marcasLivre = marcasDasFontes(armaEquipada ? [armaEquipada] : []); // 🔏 a arma equipada dá a marca (ex.: Selo) ao golpe livre
             const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe, fichaAtacante: minhaFicha }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre, tiposDano: tiposLivres, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha) });
@@ -716,6 +720,8 @@ export function AtaqueFormProvider({ children }) {
             const frase = explicarCritico({ fatal, dado: natural, faixas: faixasCritico, faixasDaFicha: calcularFaixasCritico({ normalMin: critNormalMin, normalMax: critNormalMax, fatalMin: critFatalMin, fatalMax: critFatalMax }), fontes: fontesDoEfeito(minhaFicha, atributo, contextoCritico), forcado, automatico });
             if (frase) result.detalheConta += `<div style="margin-top:6px;color:#ffcc00;font-size:0.85em;">🔎 ${escaparHtml(frase)}</div>`;
         }
+        // As energias DESTE golpe (não as que a ficha tem ligadas): é o que as condições golpe_energia e os golpes enfraquecidos olham.
+        const energiasDestePoder = energiasDoGolpe(result.drenos, result.custosPoder);
         // ⚙️ Sem débito (opção do atalho do Mapa): nenhuma energia sai da ficha neste golpe.
         if (opcoes && opcoes.debitar === false && result.drenos) {
             result.drenos = [];
@@ -736,6 +742,7 @@ export function AtaqueFormProvider({ children }) {
                 limparReducaoCusto(ficha); // o desconto do Follow Up vale só para o próximo golpe, mesmo quando a Reação o consome
             });
             salvarFichaSilencioso();
+            absorverGastoDoGolpe(result.drenos, { atacante: meuNome, fichaAtacante: minhaFicha });
             setForcarCritNormal(false); setForcarCritFatal(false); setIgnorarTravaAcerto(false);
             setTiposDanoGolpe([]); setAjusteGolpe(''); setEscolhaTiposGolpe({});
             gastarUsosDoGolpe();
@@ -758,6 +765,7 @@ export function AtaqueFormProvider({ children }) {
         if (result.drenos && !ehReuso) {
             updateFicha((ficha) => { for (let i = 0; i < result.drenos.length; i++) { if (ficha[result.drenos[i].key]) { ficha[result.drenos[i].key].atual -= result.drenos[i].valor; } } registrarGastoDeEnergia(ficha, { drenos: result.drenos, custosPoder: result.custosPoder }); /* 💥 Zenkai */ });
             salvarFichaSilencioso();
+            absorverGastoDoGolpe(result.drenos, { atacante: meuNome, fichaAtacante: minhaFicha }); // 🌀 Domínio Simples de outro que absorve
         }
         // ⚔️ Conta o golpe no turno do portador (core/ataquesNoTurno.js): é o que faz o "primeiro ataque do turno" valer só no primeiro.
         // Só conta em combate (iniciativa > 0): fora dele não há turno.
@@ -792,7 +800,7 @@ export function AtaqueFormProvider({ children }) {
         // Classes (Caster em Conjuração, Assassin ocultado, Moon Cancer) multiplicam o Poder só neste golpe.
         // 🔋 O Custo do golpe (gasto ou "como Poder") soma no Poder só deste golpe (core/custoPoder.js).
         const energiasGolpe = energiasDoGolpe(result.drenos, result.custosPoder);
-        const meuPoderNoGolpe = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), custoBruto: ehReuso ? 0 : (result.custoPoderBruto || 0), vantagemLiquida: Number(acertoDoGolpe && acertoDoGolpe.vantagemLiquida) || 0, alvo: acertoDoGolpe && acertoDoGolpe.areaEf > 0 ? null : comDefesaEscolhida(alvoAtaque, acertoDoGolpe) });
+        const meuPoderNoGolpe = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), energias: energiasDestePoder, custoBruto: ehReuso ? 0 : (result.custoPoderBruto || 0), vantagemLiquida: Number(acertoDoGolpe && acertoDoGolpe.vantagemLiquida) || 0, alvo: acertoDoGolpe && acertoDoGolpe.areaEf > 0 ? null : comDefesaEscolhida(alvoAtaque, acertoDoGolpe) });
         if (meuUltimoAcerto && meuUltimoAcerto.alvosArea && meuUltimoAcerto.alvosArea.length > 0) {
             let atingidos = 0;
             const linhasDisputa = [];

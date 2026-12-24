@@ -11,7 +11,7 @@ import { GRUPOS_ALVO_DANO } from '../../core/alvoDano';
 const ACOES_DO_FORMULARIO = [
     { id: 'anularDano', rotulo: 'Anular o dano' },
     { id: 'definirVida', rotulo: 'Ficar com N de vida' },
-    { id: 'curar', rotulo: 'Curar % da Vida máxima' },
+    { id: 'curar', rotulo: 'Curar %' },
     { id: 'restaurarEnergia', rotulo: 'Recuperar energia' },
     { id: 'escudo', rotulo: 'Ganhar escudo' },
     { id: 'limparCondicoes', rotulo: 'Limpar condições' },
@@ -40,7 +40,7 @@ const EXPLICACAO_MODO = {
 };
 
 const FORMULARIO_VAZIO = { id: '', nome: '', evento: 'danoQueZeraria', de: '10', ate: '1', nivel: 'qualquer', poderEvento: '', armaTipoEvento: '', contadorEvento: '', opEvento: '>=', valorEvento: '', vidaMaiorQue: '', golpeRecebido: '', limite: '', acoes: [], mestreDesligou: false, modo: 'automatico', armado: true, perguntar: false };
-const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', energia: 'mana', modoEnergia: 'percMax', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
+const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', energia: 'mana', modoEnergia: 'percMax', modoCura: 'percMax', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
 const TABELA_VAZIA = { dado: '1d4', linhas: [{ ate: '1', texto: '', acoes: [] }], alvo: 0 };
 const ESCOLHA_VAZIA = { pergunta: '', opcoes: [{ texto: '', acoes: [] }, { texto: '', acoes: [] }], alvo: 0 };
 
@@ -102,7 +102,7 @@ function gatilhoDe(f) {
 function acaoDe(a) {
     switch (a.tipo) {
         case 'definirVida': return { tipo: 'definirVida', valor: a.valor };
-        case 'curar': return { tipo: 'curar', modo: 'percMax', valor: a.valor };
+        case 'curar': return { tipo: 'curar', modo: a.modoCura || 'percMax', valor: a.valor };
         case 'restaurarEnergia': return { tipo: 'restaurarEnergia', energia: a.energia, modo: a.modoEnergia, valor: a.valor };
         case 'escudo': return { tipo: 'escudo', nome: a.nome, valor: a.valor, tipoEscudo: a.tipoEscudo };
         case 'imunidadeTotal': return { tipo: 'imunidadeTotal', duracaoTurnos: a.valor || 1 };
@@ -168,6 +168,12 @@ function CamposDaAcao({ acao, setAcao, anularDanoOk, permitirTabela, nomes, onAd
                     <input type="text" maxLength={40} aria-label={`Nome do escudo${sufixo}`} placeholder="Nome do escudo" value={acao.nome} onChange={e => setAcao({ ...acao, nome: e.target.value })} />
                     <select aria-label={`Tipo do escudo${sufixo}`} value={acao.tipoEscudo} onChange={e => setAcao({ ...acao, tipoEscudo: e.target.value })}>{TIPOS_ESCUDO.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select>
                 </>
+            )}
+            {acao.tipo === 'curar' && (
+                <select aria-label={`Porcentagem de quê${sufixo}`} value={acao.modoCura || 'percMax'} onChange={e => setAcao({ ...acao, modoCura: e.target.value })}>
+                    <option value="percMax">% da Vida máxima</option>
+                    <option value="percDanoDaLuta">% do dano sofrido na luta (use no fim da cena/combate)</option>
+                </select>
             )}
             {acao.tipo === 'restaurarEnergia' && (
                 <>

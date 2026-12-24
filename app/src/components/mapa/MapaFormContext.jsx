@@ -19,6 +19,7 @@ import { salvarRacasDaMesa, definirRacaDoPersonagemDireto } from '../../services
 import { getEquipes, getRelacoes, equipeDe, moverParaEquipe, textoMudancaDeLado, ladoEstaOculto, alvoNoFiltro, sanitizarEquipes, sanitizarRelacoes, comoCombatente, patchLadoOculto } from '../../core/lados';
 import { normalizarDecisoes, aprovarGanhosPermanentesLigado, cenarioComAprovacao, calcularPendencias, fotografarGanhos, lerGanhosPermanentes, CAMINHO_FOTO_GANHOS } from '../../core/aprovacaoPermanente';
 import AprovacaoGanhosPermanentes from '../mestre/AprovacaoGanhosPermanentes';
+import { zerarDanoDaLuta } from '../../core/danoDaLuta';
 import { combateAtivo as combateAtivoNoCenario, getRodada, iniciarCombateNoCenario, encerrarCombateNoCenario, avancarRodadaSeVoltou, marcarQueAgiu } from '../../core/combateEstado';
 import { aplicarCoresDado, lerCoresDado } from '../../core/coresDado';
 import { getConfigDado } from '../../core/configuracoes';
@@ -1308,7 +1309,7 @@ export function MapaFormProvider({ children }) {
     }, [ordemIniciativa, cenario, cenaRenderId, feedTotal, dispararEfeitoDaZona, isMestre, updateFicha, iniciarTurnoDe]);
 
     const sairDoCombate = useCallback(() => {
-        updateFicha(ficha => { ficha.iniciativa = 0; });
+        updateFicha(ficha => { ficha.iniciativa = 0; zerarDanoDaLuta(ficha); });
         setIniciativaInput(0);
         salvarFichaSilencioso();
         setJogadorHistory(null);

@@ -21,7 +21,8 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 export function normalizarDominioSimples(bruto) {
     if (!bruto || typeof bruto !== 'object' || bruto.ativo === false) return null;
     const r = Math.floor(num(bruto.raio));
-    return { raio: r > 0 ? Math.min(RAIO_DOMINIO_SIMPLES_MAX, r) : RAIO_DOMINIO_SIMPLES_PADRAO };
+    // absorve: a energia gasta em golpes feitos de dentro da área vai para o dono (core/absorverGasto.js).
+    return { raio: r > 0 ? Math.min(RAIO_DOMINIO_SIMPLES_MAX, r) : RAIO_DOMINIO_SIMPLES_PADRAO, ...(bruto.absorve === true ? { absorve: true } : {}) };
 }
 
 export const ehDominioSimples = (p) => !!(p && !ehExpansao(p) && normalizarDominioSimples(p.dominioSimples));
