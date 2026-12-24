@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { montarIceServers, temTurnConfigurado } from '../core/iceServers';
+import { informarMicDaMesa } from '../services/chamadaSexta';
 import { idDeVoz } from '../core/volumesVoz';
 import { ESPERA_ATENDER_MS, avaliarSaudeDaChamada, deveDiscar, ligacoesSemDono } from '../core/saudeChamada';
 import {
@@ -37,7 +38,7 @@ function vigiarConexao(call, nomeAmigo, peerId, setVoiceStatus, setConexoes, ain
     const atualizarIceState = (estado) => setConexoes(prev => prev.map(c => (c.id === peerId ? { ...c, iceState: estado } : c)));
     const avisarFalha = () => setVoiceStatus(temTurnConfigurado(import.meta.env)
         ? `⚠️ Falha de rede na ligação com ${nomeAmigo}`
-        : `⚠️ Sem rota direta com ${nomeAmigo}: a rede de vocês precisa de um servidor TURN`);
+        : `⚠️ Não deu para ligar com ${nomeAmigo}: peçam para ele(a) tocar em "🩺 Testar minha conexão" ou trocar de rede (Wi-Fi ⇄ 4G)`);
     atualizarIceState(pc.iceConnectionState);
     const anterior = pc.oniceconnectionstatechange;
     pc.oniceconnectionstatechange = (ev) => {
@@ -96,6 +97,8 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
     const [peerObj, setPeerObj] = useState(null);
     const [tentativaPeer, setTentativaPeer] = useState(0);
     const [meuStream, setMeuStream] = useState(null);
+    // 🎙️ A Sexta-Feira escuta pela mesma trilha do microfone da chamada (services/chamadaSexta.js > informarMicDaMesa).
+    useEffect(() => { informarMicDaMesa(meuStream); return () => informarMicDaMesa(null); }, [meuStream]);
     const [streamAnalisador, setStreamAnalisador] = useState(null);
     const [conexoes, setConexoes] = useState([]);
 

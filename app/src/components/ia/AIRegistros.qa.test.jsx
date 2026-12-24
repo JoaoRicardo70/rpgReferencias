@@ -16,7 +16,7 @@ vi.mock('../../services/sextaFeiraDados', () => ({
     salvarVersaoArco: vi.fn(), listarVersoesArco: vi.fn(),
     guardarNaLixeira: vi.fn(), listarLixeira: vi.fn(), removerDaLixeira: vi.fn(),
 }));
-vi.mock('./GravadorPanel', () => ({ default: () => <div>PAINEL-GRAVADOR</div> }));
+vi.mock('./GravadorGlobal', () => ({ LugarDoGravador: () => <div>PAINEL-GRAVADOR</div> }));
 vi.mock('./AIArvoreGenealogica', () => ({ default: () => <div>PAINEL-ARVORE</div> }));
 
 import * as Sub from './AISubComponents';

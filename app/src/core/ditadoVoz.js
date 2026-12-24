@@ -22,8 +22,11 @@ export function ehAppDesktop(userAgent) {
 }
 
 // 'navegador' (SpeechRecognition), 'gemini' (grava e transcreve) ou null (sem como ouvir).
-export function modoDoDitado({ temReconhecimento, temGravacao, iaConfigurada, desktop, falhouAntes }) {
+// naChamadaDaMesa: a pessoa está na chamada de voz da mesa. O reconhecimento do navegador toma o microfone para si (no celular
+// a chamada da mesa fica muda enquanto a Sexta escuta); a gravação pelo Gemini reaproveita o microfone da chamada sem tirá-lo.
+export function modoDoDitado({ temReconhecimento, temGravacao, iaConfigurada, desktop, falhouAntes, naChamadaDaMesa = false }) {
     const podeGemini = !!(temGravacao && iaConfigurada);
+    if (naChamadaDaMesa && podeGemini) return 'gemini';
     if (temReconhecimento && !desktop && !falhouAntes) return 'navegador';
     if (podeGemini) return 'gemini';
     return temReconhecimento ? 'navegador' : null;

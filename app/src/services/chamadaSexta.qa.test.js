@@ -226,18 +226,36 @@ describe('envio e falha da IA', () => {
         await dizer('me explica');
         expect(c.enviarMensagem).toHaveBeenCalledWith('olha só me explica', { porVoz: true });
     });
-    it('enviarMensagem false derruba a chamada', async () => {
+    it('enviarMensagem false: na 1ª falha avisa e volta a ouvir; na 2ª seguida derruba a chamada', async () => {
         const c = criarConversa({ enviarMensagem: vi.fn(async () => false) }); c.registrar();
         C.ligarChamada();
         await dizer('oi');
-        expect(C.lerChamada().emChamada).toBe(false);
+        expect(C.lerChamada().emChamada).toBe(true);
         expect(C.lerChamada().enviando).toBe(false);
         await avancar(1000);
-        expect(recs).toHaveLength(1);
+        expect(recs).toHaveLength(2);
+        await dizer('de novo');
+        expect(C.lerChamada().emChamada).toBe(false);
+        await avancar(1000);
+        expect(recs).toHaveLength(2);
     });
-    it('enviarMensagem que lanca derruba; undefined nao derruba', async () => {
+    it('uma resposta boa no meio zera a conta das falhas', async () => {
+        let n = 0;
+        const c = criarConversa({ enviarMensagem: vi.fn(async () => (++n === 2 ? true : false)) }); c.registrar();
+        C.ligarChamada();
+        await dizer('um');
+        await avancar(1000);
+        await dizer('dois');
+        await avancar(1000);
+        await dizer('tres');
+        expect(C.lerChamada().emChamada).toBe(true);
+    });
+    it('enviarMensagem que lanca conta como falha (2 seguidas derrubam); undefined nao derruba', async () => {
         const c = criarConversa({ enviarMensagem: vi.fn(async () => { throw new Error('boom'); }) }); c.registrar();
         C.ligarChamada();
+        await dizer('oi');
+        expect(C.lerChamada().emChamada).toBe(true);
+        await avancar(1000);
         await dizer('oi');
         expect(C.lerChamada().emChamada).toBe(false);
         C.reiniciarChamadaParaTeste();

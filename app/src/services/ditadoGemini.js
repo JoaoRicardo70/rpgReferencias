@@ -15,11 +15,21 @@ export function podeGravarFala() {
 // Devolve { parar(), resultado } — `resultado` resolve com { amostras (16 kHz), motivo } ou rejeita com o erro do
 // microfone (err.name 'NotAllowedError', 'NotFoundError'…). `motivo`: 'silencio', 'clique', 'limite' ou 'sem-fala'
 // (parou sem ter ouvido voz: não vale mandar ao Gemini). parar() funciona até antes do microfone abrir.
-export function gravarAteCalar() {
+// `streamBase`: o microfone da chamada da mesa. Com ele, grava uma CÓPIA das trilhas (parar a cópia não corta a chamada) e não
+// abre um segundo microfone (que no celular pode emudecer a chamada).
+export function gravarAteCalar({ streamBase = null } = {}) {
     let cancelado = false;
     let pararAgora = () => { cancelado = true; };
     const resultado = (async () => {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+        const trilhasBase = streamBase && typeof streamBase.getAudioTracks === 'function' ? streamBase.getAudioTracks().filter(t => t.readyState !== 'ended') : [];
+        const stream = trilhasBase.length && typeof MediaStream !== 'undefined'
+            ? new MediaStream(trilhasBase.map((t) => {
+                // O filtro de ruído da chamada desliga a trilha original no silêncio; a cópia precisa nascer ligada.
+                const c = typeof t.clone === 'function' ? t.clone() : t;
+                if (c !== t) c.enabled = true;
+                return c;
+            }))
+            : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
         const soltarMicrofone = () => stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* já parado */ } });
         if (cancelado) { soltarMicrofone(); return { amostras: new Float32Array(0), motivo: 'sem-fala' }; }
         let ctx = null;

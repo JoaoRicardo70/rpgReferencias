@@ -5324,3 +5324,25 @@ body.tela-celular .aviso-ausente-detalhe { display: none; }
 body.tela-celular .aviso-ausente-texto { flex: 1 1 180px; text-align: left; }
 body.tela-celular .aviso-ausente-botao { min-height: 34px; padding: 0 10px; white-space: nowrap; }
 body.tela-celular.modo-ausente .app-layout.nav-celular .main-content { height: auto !important; flex: 1 1 0% !important; min-height: 0; margin-bottom: var(--altura-barra-celular); }
+
+/* 🩺 Teste de conexão da chamada (components/mapa/TesteConexaoVoz.jsx) */
+.teste-conexao-voz { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: -18px 0 22px; max-width: 520px; text-align: center; }
+.teste-conexao-voz-resultado { margin: 0; font-size: 0.85em; line-height: 1.35; }
+.teste-conexao-voz-resultado.ok { color: var(--cor-sucesso, #00ff88); }
+.teste-conexao-voz-resultado.alerta { color: #ffcc66; }
+.teste-conexao-voz-resultado.erro { color: #ff6b8a; }
+
+/* 🎬 Gravador da mesa: recuperação, transcrição e o aviso REC em qualquer aba (components/ia/GravadorGlobal.jsx) */
+.gravador-recuperar { margin: 0 20px; padding: 10px 12px; border: 1px solid #ffcc66; border-radius: 8px; background: rgba(255, 204, 102, 0.08); color: #ffe1a3; font-size: 0.85em; }
+.gravador-recuperar p { margin: 4px 0 8px; }
+.gravador-recuperar-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.gravador-recuperar-item > span { flex: 1 1 200px; }
+.gravador-transcricao { margin: 0 20px; padding: 10px 12px; border: 1px solid var(--border-primary); border-radius: 8px; background: rgba(0, 0, 0, 0.35); }
+.gravador-transcricao-opcao { display: flex; gap: 8px; align-items: flex-start; color: var(--cor-primaria); font-size: 0.85em; font-weight: bold; cursor: pointer; }
+.gravador-transcricao-nota { margin: 6px 0 0; color: #9aa4b2; font-size: 0.78em; }
+.gravador-transcricao-status { margin-top: 8px; color: #e6f2ff; font-size: 0.82em; font-family: monospace; }
+.indicador-gravacao { position: fixed; top: 10px; right: 12px; z-index: 9984; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid #ff003c; border-radius: 12px; background: rgba(20, 0, 6, 0.9); color: #ff8fa6; font-family: monospace; font-size: 0.8em; font-weight: bold; pointer-events: none; }
+.indicador-gravacao-ponto { width: 9px; height: 9px; border-radius: 50%; background: #ff003c; box-shadow: 0 0 8px #ff003c; animation: pulse 1.5s infinite; }
+.nav-barra .indicador-gravacao { top: 62px; }
+.nav-hub .indicador-gravacao { top: 48px; }
+body.tela-celular .indicador-gravacao { top: auto; bottom: calc(var(--altura-barra-celular) + 66px); right: 10px; }

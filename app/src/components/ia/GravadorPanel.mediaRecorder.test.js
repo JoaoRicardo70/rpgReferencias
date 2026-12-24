@@ -724,16 +724,17 @@ describe('GravadorPanel — casos de borda do fluxo de gravação', () => {
         expect(MockAudioContext.instances.every(c => c.state === 'closed')).toBe(true);
     });
 
-    it('unmounting mid-recording does not trigger a download (onstop is detached)', async () => {
+    it('unmounting mid-recording (saindo da mesa) encerra e SALVA a sessão, em vez de descartar', async () => {
+        // O gravador agora é um só, montado no App: ele só sai da tela quando a pessoa sai da mesa ou fecha o app.
         const { unmount } = await renderizar(null);
         await clicarIniciar();
         const rec = MockMediaRecorder.instances[0];
         rec.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) });
 
-        await act(async () => { unmount(); });
+        await act(async () => { unmount(); await new Promise(r => setTimeout(r, 0)); });
 
         expect(rec.state).toBe('inactive');
-        expect(global.URL.createObjectURL).not.toHaveBeenCalled();
+        expect(global.URL.createObjectURL).toHaveBeenCalledTimes(1);
     });
 
     it('stopping twice (button + browser "stop sharing") downloads only once and does not throw', async () => {

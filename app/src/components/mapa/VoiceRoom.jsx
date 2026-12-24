@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import TesteConexaoVoz from './TesteConexaoVoz';
 import { urlSeguraParaCss } from './MapaFormContext';
 import { ref, uploadBytes } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
@@ -348,6 +349,8 @@ export function MapaSessaoRP({ chatCtx, meuNome, minhaFicha, personagens, cenari
                         <button onClick={chatCtx.toggleDeafen} disabled={!isPresenteNaTaverna} style={{ opacity: isPresenteNaTaverna ? 1 : 0.3, width: '45px', height: '45px', borderRadius: '50%', background: chatCtx.surdo ? '#ff003c' : 'rgba(255,255,255,0.1)', color: '#fff', cursor: 'pointer', border: 'none' }}>{chatCtx.surdo ? '🔕' : '🎧'}</button>
                         <button className={`btn-neon ${isPresenteNaTaverna ? 'btn-red' : 'btn-green'}`} onClick={togglePresencaTaverna}>{isPresenteNaTaverna ? 'SAIR DA TAVERNA' : 'SENTAR NA MESA'}</button>
                     </div>
+                    {/* 🩺 Quem não consegue entrar ou não é ouvido testa aqui se a rede deixa a chamada passar */}
+                    <TesteConexaoVoz />
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '25px', width: '100%' }}>
                         {Array.isArray(cenario?.tavernaAtivos) && cenario.tavernaAtivos.map(nome => {

@@ -4,7 +4,7 @@ import { useAIForm, TODOS_RANKS } from './AIFormContext';
 import { buscarNosRegistros } from '../../core/sextaFeira';
 import { ModalSexta } from './DialogosSexta';
 import { falar } from '../../services/falaSexta';
-import GravadorPanel from './GravadorPanel';
+import { LugarDoGravador } from './GravadorGlobal';
 import AIArvoreGenealogica from './AIArvoreGenealogica';
 import { FALLBACK } from './fallbackIA';
 import { propsDeBotao } from '../shared/propsDeBotao';
@@ -269,7 +269,7 @@ export function AIAreaCentral() {
     const { subAba } = ctx;
 
     if (subAba === 'chat') return <AIChat />;
-    if (subAba === 'gravador') return <div style={{ flex: 1, overflowY: 'auto' }}><GravadorPanel /></div>;
+    if (subAba === 'gravador') return <div style={{ flex: 1, overflowY: 'auto' }}><LugarDoGravador /></div>;
     if (subAba === 'config') return <AIConfig />;
     if (ABAS_CODEX.some(a => a.id === subAba)) {
         return (

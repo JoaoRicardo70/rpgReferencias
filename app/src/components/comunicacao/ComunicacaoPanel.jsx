@@ -7,7 +7,7 @@ import { alternarPresencaNaTaverna } from '../../core/chats';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { AbaChats, AbaVoz } from './DockComunicacao';
 import Jukebox from '../jukebox/Jukebox';
-import GravadorPanel from '../ia/GravadorPanel';
+import { LugarDoGravador } from '../ia/GravadorGlobal';
 
 const SECOES = [
     { id: 'chats', icone: '💬', nome: 'Chats' },
@@ -74,7 +74,7 @@ export default function ComunicacaoPanel() {
                         <Jukebox />
                     </div>
                     <div className="comunicacao-aba-secao" style={{ display: secao === 'gravador' ? 'block' : 'none' }}>
-                        <GravadorPanel />
+                        <LugarDoGravador />
                     </div>
                 </div>
             </div>

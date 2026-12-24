@@ -219,16 +219,23 @@ describe('modo conversa - encerramento', () => {
         expect(botaoChamada().getAttribute('aria-pressed')).toBe('false');
         expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/bloqueou o microfone/));
     });
-    it('erro da IA encerra a chamada e nao reabre o microfone', async () => {
+    it('1º erro da IA avisa e volta a ouvir; o 2º seguido encerra a chamada e não reabre o microfone', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
         await dizer('oi');
         await resp.rejeitar(new Error('cota estourada'));
         await flush();
+        expect(botaoChamada().getAttribute('aria-pressed')).toBe('true');
+        await esperar(400);
+        expect(instancias).toHaveLength(2);
+        const resp2 = respostaControlada();
+        await dizer('de novo');
+        await resp2.rejeitar(new Error('cota estourada'));
+        await flush();
         expect(botaoChamada().getAttribute('aria-pressed')).toBe('false');
         await esperar(400);
-        expect(instancias).toHaveLength(1);
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(instancias).toHaveLength(2);
     });
 });
 

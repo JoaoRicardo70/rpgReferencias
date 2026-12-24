@@ -27,6 +27,7 @@ import useStore from '../stores/useStore';
 import { VoiceContext } from '../hooks/VoiceContext';
 import { ChatContext } from '../hooks/ChatContext';
 import ComunicacaoPanel from '../components/comunicacao/ComunicacaoPanel';
+import GravadorGlobal from '../components/ia/GravadorGlobal';
 import { iniciarListenerJukebox } from '../services/firebase-sync';
 
 // ---------------------------------------------------------------------------
@@ -85,6 +86,8 @@ const montarPainel = () => render(
     <VoiceContext.Provider value={fakeVoz()}>
         <ChatContext.Provider value={fakeChat()}>
             <ComunicacaoPanel />
+            {/* O gravador agora é um só, montado no App (components/ia/GravadorGlobal.jsx) */}
+            <GravadorGlobal />
         </ChatContext.Provider>
     </VoiceContext.Provider>
 );

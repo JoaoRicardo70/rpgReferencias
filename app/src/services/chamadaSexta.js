@@ -37,6 +37,15 @@ let falhasSeguidas = 0;
 let ultimaVoz = 0;
 let timerReabrir = null;
 let monitor = null;      // escuta "falou por cima" enquanto ela fala
+let micDaMesa = null;    // microfone da chamada de voz da mesa (hooks/useVoiceChat.js), quando a pessoa está nela
+let falhasDeResposta = 0; // respostas da IA que falharam seguidas (rede, cota): a 2ª derruba a chamada
+
+// 🎙️ A chamada de voz da mesa avisa aqui o microfone dela (ou null ao sair). Com ele a Sexta escuta pela MESMA trilha,
+// sem abrir outro microfone (no celular, o segundo microfone ou o reconhecimento do navegador emudecem a chamada da mesa).
+export function informarMicDaMesa(stream) {
+    micDaMesa = stream && typeof stream.getAudioTracks === 'function' && stream.getAudioTracks().length ? stream : null;
+    if (micDaMesa) pararMonitor();
+}
 
 function mudar(parcial) {
     estado = { ...estado, ...parcial };
@@ -90,6 +99,7 @@ function modoDeOuvir() {
         iaConfigurada: !!conv?.iaConfigurada,
         desktop: typeof navigator !== 'undefined' && ehAppDesktop(navigator.userAgent),
         falhouAntes: ditadoGeminiLembrado(),
+        naChamadaDaMesa: !!micDaMesa,
     });
 }
 
@@ -158,10 +168,14 @@ async function enviar(texto) {
         ok = r !== false;
     } catch (e) { ok = false; }
     mudar({ enviando: false, falando: estaFalando() });
-    // A IA falhou (cota, chave...): sem resposta não faz sentido seguir reabrindo o microfone.
-    // (enviarMensagem devolve false só quando a resposta falhou; os retornos antecipados — texto vazio,
-    // resposta em andamento, sem chave — devolvem undefined e não derrubam a chamada.)
-    if (!ok && estado.emChamada) { desligarChamada(); return; }
+    // A IA falhou (rede, cota...): na primeira, avisa e volta a ouvir (uma queda de rede no meio da mesa não derruba a
+    // chamada); na segunda seguida, encerra. (enviarMensagem devolve false só quando a resposta falhou; os retornos
+    // antecipados — texto vazio, resposta em andamento, sem chave — devolvem undefined e não contam.)
+    if (!ok && estado.emChamada) {
+        falhasDeResposta += 1;
+        if (falhasDeResposta >= 2) { falhasDeResposta = 0; desligarChamada('⚠️ A Sexta-Feira falhou duas vezes seguidas (rede ou cota da IA): chamada encerrada. Tente de novo daqui a pouco.', 'erro'); return; }
+        avisar('⚠️ A Sexta-Feira não conseguiu responder agora (rede ou cota da IA). Fala de novo que ela tenta outra vez.', 'alerta');
+    } else if (ok) falhasDeResposta = 0;
     retomarChamada();
 }
 
@@ -222,7 +236,7 @@ export function pararEEnviar() { pararDeOuvir(); }
 async function ouvirPeloGemini() {
     descartar = false;
     let g;
-    try { g = gravarAteCalar(); } catch (e) { falhou('falha'); return; }
+    try { g = gravarAteCalar({ streamBase: micDaMesa }); } catch (e) { falhou('falha'); return; }
     gravacao = g;
     mudar({ ouvindo: true, parcial: '' });
     let resultado;
@@ -359,6 +373,7 @@ export function reabrirSePronto() {
 export function ligarChamada() {
     if (estado.emChamada) return;
     falhasSeguidas = 0;
+    falhasDeResposta = 0;
     ultimaVoz = Date.now();
     mudar({ emChamada: true, reconectando: false });
     if (estado.ouvindo || estado.transcrevendo) return;
@@ -387,6 +402,9 @@ function liberarMonitor(m) {
 
 async function iniciarMonitor() {
     if (monitor || !estado.emChamada || !lerConfig().interromperFalando) return;
+    // Na chamada da mesa a voz dos outros sai pelo alto-falante e cortaria a fala dela; e um segundo microfone pode emudecer
+    // a chamada. Ali, para cortar a Sexta, toque no botão dela.
+    if (micDaMesa) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
     const Classe = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
     if (!Classe) return;

@@ -13,6 +13,7 @@ import useStore from '../stores/useStore';
 import { VoiceContext } from '../hooks/VoiceContext';
 import { ChatContext } from '../hooks/ChatContext';
 import ComunicacaoPanel from '../components/comunicacao/ComunicacaoPanel';
+import GravadorGlobal from '../components/ia/GravadorGlobal';
 import DockComunicacao from '../components/comunicacao/DockComunicacao';
 import Sidebar from '../components/layout/Sidebar';
 
@@ -24,7 +25,7 @@ const fakeChat = (over = {}) => ({
 });
 const fakeVoz = () => ({ voiceStatus: 'Conectado', mutado: false, surdo: false, toggleMute: vi.fn(), toggleDeafen: vi.fn(), conexoes: [] });
 const com = (ui, chat = fakeChat()) => render(
-    <VoiceContext.Provider value={fakeVoz()}><ChatContext.Provider value={chat}>{ui}</ChatContext.Provider></VoiceContext.Provider>
+    <VoiceContext.Provider value={fakeVoz()}><ChatContext.Provider value={chat}>{ui}<GravadorGlobal /></ChatContext.Provider></VoiceContext.Provider>
 );
 
 beforeEach(() => {
@@ -82,7 +83,7 @@ describe('ComunicacaoPanel', () => {
     });
     it('sem providers nao renderiza o dialogo', () => {
         useStore.setState({ abaAtiva: 'aba-comunicacao' });
-        const { container } = render(<ComunicacaoPanel />);
+        const { container } = render(<><ComunicacaoPanel /><GravadorGlobal /></>);
         expect(container.querySelector('[role=dialog]')).toBeNull();
     });
 });

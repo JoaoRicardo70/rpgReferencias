@@ -37,6 +37,7 @@ import SessaoInfo from './components/layout/SessaoInfo';
 import OrbeNavegacao from './components/layout/OrbeNavegacao';
 import BarraCelular from './components/layout/BarraCelular';
 import { AvisoModoAusente } from './components/layout/ModoAusente';
+import GravadorGlobal, { IndicadorGravacao } from './components/ia/GravadorGlobal';
 import useTelaDeCelular from './hooks/useTelaDeCelular';
 import { modoNavegacaoEfetivo, abaValidaNoCelular, destinosDoMais, MODO_CELULAR } from './core/telaCelular';
 import HubNavegacao, { BarraModoHub } from './components/layout/HubNavegacao';
@@ -458,6 +459,9 @@ export default function App() {
                 {noCelular && <BarraCelular sessao={sessao} />}
                 <PaletaNavegacao />
                 <AvisoModoAusente />
+                {/* 🎬 Gravador único, fora das abas: trocar de aba não para a gravação */}
+                <LimiteDeErro area="O Gravador" compacto><GravadorGlobal /></LimiteDeErro>
+                <IndicadorGravacao />
                 {gavetaAberta && <GavetaMesa />}
                 {!naAbaOraculo && <BotaoSextaFeira />}
                 {!naAbaOraculo && (sextaGavetaAberta || sextaMontada) && (
