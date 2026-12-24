@@ -5346,3 +5346,11 @@ body.tela-celular.modo-ausente .app-layout.nav-celular .main-content { height: a
 .nav-barra .indicador-gravacao { top: 62px; }
 .nav-hub .indicador-gravacao { top: 48px; }
 body.tela-celular .indicador-gravacao { top: auto; bottom: calc(var(--altura-barra-celular) + 66px); right: 10px; }
+/* 🔑 Botão do aviso "sem chave neste aparelho" no chat da Sexta (components/ia/AIChat.jsx) */
+.sexta-msg-chave { margin-top: 8px; border-color: #ffcc66; color: #ffcc66; font-weight: bold; }
+/* 🔑 Config da Sexta em tela estreita: o campo da chave ganha a linha toda; 👁️ e Testar descem para baixo dele. */
+@media (max-width: 700px) {
+    .sexta-config-linha { flex-wrap: wrap; }
+    .sexta-config-linha > .input-neon { flex: 1 1 100%; min-width: 0; }
+    .sexta-config-linha > .sexta-config-btn-icone { flex: 1 1 auto; }
+}

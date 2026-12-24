@@ -89,7 +89,7 @@ describe('AIFormContext - enviarMensagem', () => {
         const h = result.current.historico;
         expect(h).toHaveLength(1);
         expect(h[0].role).toBe('erro');
-        expect(h[0].texto).toMatch(/sem chave para você/);
+        expect(h[0].texto).toMatch(/ainda não tem a sua chave/);
         expect(result.current.iaConfigurada).toBe(false);
     });
     it('sem chave configurada: mensagem especifica ao Mestre', async () => {
@@ -97,7 +97,7 @@ describe('AIFormContext - enviarMensagem', () => {
         const { result } = montar();
         await enviar(result, 'oi');
         expect(chamarGemini).not.toHaveBeenCalled();
-        expect(result.current.historico[0].texto).toMatch(/cadastre a chave/);
+        expect(result.current.historico[0].texto).toMatch(/ainda não tem a chave do Gemini/);
     });
     it('config sem chaveGemini tambem conta como nao configurada', async () => {
         useStore.setState({ sextaFeiraConfig: { modelo: 'x' } });

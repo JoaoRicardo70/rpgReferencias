@@ -41,7 +41,7 @@ describe('LerDeImagemIA', () => {
         montar();
         await escolher('a.png');
         fireEvent.click(botaoLer());
-        expect((await screen.findByRole('alert')).textContent).toMatch(/sem chave para você/);
+        expect((await screen.findByRole('alert')).textContent).toMatch(/ainda não tem a sua chave/);
         expect(lerImagensComIA).not.toHaveBeenCalled();
     });
     it('chave vazia tambem conta como nao configurada', async () => {

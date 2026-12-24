@@ -1280,11 +1280,30 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         }
     }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona]);
 
+    // A chave fica guardada só no aparelho (navegador) onde foi colada: a do PC não vale no celular, e no iPhone o app
+    // instalado não enxerga a do Safari. O aviso diz isso e traz um botão que leva direto para onde colar (core/chavesSexta.js).
     const avisarSemChave = useCallback(() => {
-        setHistorico(prev => [...prev, { role: 'erro', texto: isMestre
-            ? 'A Sexta-Feira ainda não tem uma chave do Gemini. Abra ⚙️ Config nesta aba e cadastre a chave.'
-            : 'A Sexta-Feira está sem chave para você. Abra ⚙️ Config nesta aba e ponha a sua chave grátis em 🔑 Sua chave (ou peça ao Mestre para emprestar a da mesa).' }]);
+        setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-chave', texto: isMestre
+            ? 'Este aparelho ainda não tem a chave do Gemini. Cada aparelho guarda a sua (a do PC não vale aqui). Toque em 🔑 Pôr a chave neste aparelho.'
+            : 'Este aparelho ainda não tem a sua chave do Gemini. A chave fica guardada só no aparelho onde foi colada (a do PC não vale aqui; no iPhone, o app instalado não vê a do Safari). Toque em 🔑 Pôr a chave neste aparelho, ou peça ao Mestre para emprestar a da mesa.' }]);
     }, [isMestre]);
+
+    // 🔑 Leva até a ⚙️ Config da Sexta: nesta aba é só trocar a sub-aba; na gaveta, abre a aba Oráculo já na Config.
+    const sextaSubAbaPedida = useStore(s => s.sextaSubAbaPedida);
+    const pedirSubAbaSexta = useStore(s => s.pedirSubAbaSexta);
+    const setAbaAtivaSexta = useStore(s => s.setAbaAtiva);
+    const setGavetaSexta = useStore(s => s.setSextaGavetaAberta);
+    const abrirConfigDaChave = useCallback(() => {
+        if (local !== 'gaveta') { setSubAba('config'); return; }
+        pedirSubAbaSexta('config');
+        setGavetaSexta(false);
+        setAbaAtivaSexta('aba-oraculo');
+    }, [local, pedirSubAbaSexta, setGavetaSexta, setAbaAtivaSexta]);
+    useEffect(() => {
+        if (local === 'gaveta' || !sextaSubAbaPedida) return;
+        setSubAba(sextaSubAbaPedida);
+        pedirSubAbaSexta(null);
+    }, [local, sextaSubAbaPedida, pedirSubAbaSexta]);
 
     // Envia o que está digitado (com anexo), ou `textoDireto` (atalhos, 🎤) sem mexer no campo.
     // `opcoes.porVoz`: a pergunta veio do microfone, então a resposta também é falada.
@@ -1318,7 +1337,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     const resumirSessao = useCallback(async (periodo = 'hoje') => {
         if (!isMestre || carregando) return;
         if (!iaConfigurada) {
-            setHistorico(prev => [...prev, { role: 'erro', texto: 'A Sexta-Feira ainda não tem uma chave do Gemini. Abra ⚙️ Config nesta aba e cadastre a chave.' }]);
+            avisarSemChave();
             return;
         }
         const rotulo = PERIODOS_RESUMO[periodo] || PERIODOS_RESUMO.hoje;
@@ -1355,7 +1374,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria, persona]);
+    }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria, persona, avisarSemChave]);
 
     // ↻ TENTAR DE NOVO: refaz o último pedido (depois de um erro), sem repetir a mensagem na conversa.
     const tentarDeNovo = useCallback(async () => {
@@ -1692,7 +1711,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraConfig, sextaFeiraConfigMesa, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
-        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, pararVoz,
+        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, abrirConfigDaChave, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
         confianca, podeAplicar
@@ -1710,7 +1729,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraConfig, sextaFeiraConfigMesa, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
-        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo,
+        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, abrirConfigDaChave,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
         confianca, podeAplicar

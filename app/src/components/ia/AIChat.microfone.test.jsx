@@ -206,7 +206,7 @@ describe('BotaoMicrofone - quando so preenche o campo', () => {
         fim(r); await flush();
         expect(chamarGemini).not.toHaveBeenCalled();
         expect(campo().value).toBe('oi Sexta');
-        expect(document.body.textContent).toMatch(/sem chave para você/i);
+        expect(document.body.textContent).toMatch(/ainda não tem a sua chave/i);
     });
     it('resposta carregando: texto fica no campo e nao envia segunda pergunta', async () => {
         chamarGemini.mockReturnValue(new Promise(() => {}));

@@ -223,7 +223,9 @@ const useStore = create(
         // 🚶 Modo ausente (core/modoAusente.js): a Sexta avisa no aparelho quando a sua vez chega.
         modoAusente: lerModoAusente(),
         // 🔴 Gravação da mesa rodando (components/ia/GravadorPanel.jsx): { inicio, naFila } ou null — o aviso aparece em qualquer aba.
-        gravacaoMesa: null, larguraGaveta: lerLarguraGaveta(), fichaPaginaPedida: null, secaoMestrePedida: null, combateNaTela: false, personagens: {}, feedCombate: [], feedDescartados: 0,
+        gravacaoMesa: null,
+        // Pedido para a aba Oráculo abrir numa sub-aba (ex.: 'config' para pôr a chave), vindo da gaveta da Sexta.
+        sextaSubAbaPedida: null, larguraGaveta: lerLarguraGaveta(), fichaPaginaPedida: null, secaoMestrePedida: null, combateNaTela: false, personagens: {}, feedCombate: [], feedDescartados: 0,
         efeitosTemp: [], efeitosTempPassivos: [], efeitosTempArsenal: [], efeitosTempPassivosArsenal: [], efeitosTempForma: [], efeitosTempPassivosForma: [],
         // Rascunhos do formulário do Livro dos Poderes (core/rascunhoPoder.js): só em memória, nunca vão ao Firebase.
         rascunhosPoder: {},
@@ -302,6 +304,7 @@ const useStore = create(
         limparSecaoMestrePedida: () => set((state) => { state.secaoMestrePedida = null; }),
         // 🧭 Modo de navegação (core/modoNavegacao.js). Sair do hub estando na tela do hub leva pra Ficha (a tela do hub só existe nele).
         setNaTelaDeCelular: (sim) => set((state) => { state.naTelaDeCelular = !!sim; }),
+        pedirSubAbaSexta: (id) => set((state) => { state.sextaSubAbaPedida = id || null; }),
         setGravacaoMesa: (valor) => set((state) => { state.gravacaoMesa = valor ? { inicio: Number(valor.inicio) || Date.now(), naFila: Number(valor.naFila) || 0 } : null; }),
         setModoAusente: (ligado) => set((state) => { state.modoAusente = !!ligado; gravarModoAusente(!!ligado); }),
         setModoNavegacao: (modo) => set((state) => {

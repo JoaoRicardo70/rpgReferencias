@@ -346,7 +346,10 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
             <div className="sexta-msg-balao">
                 <div className="sexta-msg-rotulo">{rotulo}</div>
                 {papel === 'ai' ? <MarkdownSexta texto={msg.texto} /> : <div className="sexta-msg-texto">{msg.texto}</div>}
-                {papel === 'erro' && ultima && ctx && (
+                {papel === 'erro' && msg.tipo === 'sem-chave' && ctx && ctx.abrirConfigDaChave && (
+                    <button type="button" className="sexta-chip-btn sexta-msg-chave" onClick={ctx.abrirConfigDaChave}>🔑 Pôr a chave neste aparelho</button>
+                )}
+                {papel === 'erro' && msg.tipo !== 'sem-chave' && ultima && ctx && (
                     <button type="button" className="sexta-chip-btn vermelho sexta-msg-retry" onClick={ctx.tentarDeNovo} disabled={ctx.carregando}>↻ Tentar de novo</button>
                 )}
             </div>

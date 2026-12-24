@@ -36,7 +36,7 @@ export default function LerDeImagemIA({ montarPrompt, onResposta }) {
     };
 
     const ler = async () => {
-        if (!configurada) { setErro('A Sexta-Feira está sem chave para você: ponha a sua em aba Sexta-Feira, ⚙️ Config, 🔑 Sua chave (ou peça ao Mestre para emprestar a da mesa).'); return; }
+        if (!configurada) { setErro('Este aparelho ainda não tem a sua chave do Gemini (cada aparelho guarda a sua): ponha em Oráculo, ⚙️ Config, 🔑 Sua chave — no celular, ☰ Mais > Oráculo — ou peça ao Mestre para emprestar a da mesa.'); return; }
         if (imagens.length === 0) { setErro('Escolha pelo menos uma imagem.'); return; }
         setErro('');
         setLendo(true);
