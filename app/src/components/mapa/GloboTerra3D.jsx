@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { AdditiveBlending as THREE_AdditiveBlending, BackSide as THREE_BackSide, CanvasTexture as THREE_CanvasTexture, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace } from 'three';
 import useStore from '../../stores/useStore';
 import { mapaEstaNaTela } from '../../core/navegacao';
+import { modoNavegacaoEfetivo } from '../../core/telaCelular';
 import { CONTINENTES_RUNETERRA, ILHAS_RUNETERRA, ALTURA_MAPA, LARGURA_MAPA, pontosDoCaminho, costaOrganica, sorteadorComSemente } from '../../core/globoTerra';
 
 // ==========================================
@@ -175,7 +176,7 @@ function Planeta({ estado, parado }) {
 
 export default function GloboTerra3D() {
     const reduzir = typeof document !== 'undefined' && (document.body.classList.contains('reduzir-animacoes') || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
-    const naTela = useStore(s => mapaEstaNaTela(s.abaAtiva, s.modoNavegacao)); // 💤 Mapa escondido: o globo para de girar
+    const naTela = useStore(s => mapaEstaNaTela(s.abaAtiva, modoNavegacaoEfetivo(s.modoNavegacao, s.naTelaDeCelular))); // 💤 Mapa escondido: o globo para de girar
     const estado = useRef({ arrastando: false, ultimoX: 0, ultimoY: 0, ultimoT: 0, rotY: 0, rotX: 0.12, velY: 0.06, velX: 0, velAuto: 0.06 });
 
     const aoPressionar = (e) => {

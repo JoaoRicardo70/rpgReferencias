@@ -15,7 +15,7 @@ export function PerfilJogadorEditor() {
             <input type="text" className="input-neon" value={nomeInput} onChange={(e) => setNomeInput(e.target.value)} placeholder="Digite o nome..." />
             
             <label style={{ color: '#aaa', fontSize: '0.9em', marginTop: 10, display: 'block' }}>URL da Imagem Base (Avatar):</label>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div className="perfil-avatar-linha" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                 <input type="text" className="input-neon" value={minhaFicha?.avatar?.base || ''} onChange={alterarAvatarBase} placeholder="URL da imagem (Ou anexe ao lado 👉)" style={{ flex: 1, margin: 0 }} />
                 <label className="btn-neon btn-blue" style={{ cursor: 'pointer', padding: '5px 15px', margin: 0, whiteSpace: 'nowrap', opacity: uploadingImg ? 0.5 : 1 }}>
                     {uploadingImg ? 'Enviando...' : '📁 Anexar'}

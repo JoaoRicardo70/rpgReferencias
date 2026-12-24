@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import useStore from '../../stores/useStore';
 import { listarDestinos, filtrarDestinos, registrarVisita, recentesValidos, destinoDoAtalho } from '../../core/navegacao';
 import { eventoCombina, digitoDaAba } from '../../core/atalhos';
+import { modoNavegacaoEfetivo } from '../../core/telaCelular';
 
 const CHAVE_RECENTES = 'rpgNavRecentes';
 
@@ -18,7 +19,7 @@ export default function PaletaNavegacao() {
     const abaAtiva = useStore(s => s.abaAtiva);
     const setAbaAtiva = useStore(s => s.setAbaAtiva);
     const isMestre = useStore(s => s.isMestre);
-    const modoNavegacao = useStore(s => s.modoNavegacao);
+    const modoNavegacao = useStore(s => modoNavegacaoEfetivo(s.modoNavegacao, s.naTelaDeCelular));
 
     const [aberta, setAberta] = useState(false);
     const [busca, setBusca] = useState('');

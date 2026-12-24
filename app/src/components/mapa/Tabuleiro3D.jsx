@@ -13,6 +13,7 @@ import AvisosSexta3D from './AvisosSexta3D';
 import CapturadorDaCena3D from './CapturadorDaCena3D';
 import useStore from '../../stores/useStore';
 import { mapaEstaNaTela } from '../../core/navegacao';
+import { modoNavegacaoEfetivo } from '../../core/telaCelular';
 import { jaViuAjuda, marcarAjudaVista } from '../../core/ajuda3D';
 import { teclaDoPing } from '../../core/ping3D';
 import { ambienteComClima, climaDaCena } from '../../core/clima3D';
@@ -175,7 +176,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
     const [statusMundo, setStatusMundo] = useState('pronto');
     const [modoCamera, setModoCamera] = useState(CAMERA_LIVRE);
     // 💤 Mapa escondido (outra aba aberta): a cena para de desenhar e volta de onde estava quando o Mapa reaparece.
-    const naTela = useStore(s => mapaEstaNaTela(s.abaAtiva, s.modoNavegacao));
+    const naTela = useStore(s => mapaEstaNaTela(s.abaAtiva, modoNavegacaoEfetivo(s.modoNavegacao, s.naTelaDeCelular)));
     const posicoes = useRef(new Map()); // onde cada token está desenhado agora (TokenAnimado3D escreve, a câmera lê)
     const passoPrevisto = useRef(null); // ⌨️🔮 o último passo do teclado (MovimentoPorTeclado3D escreve, o token do foco desenha na hora)
     const tokenDoFoco = focoNome ? (tokens || []).find(tk => tk.nome === focoNome) : null;

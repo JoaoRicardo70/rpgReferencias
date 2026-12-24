@@ -9,6 +9,7 @@ import { migrarEsteticaGrimorio } from '../core/grimorioEstetica.js';
 import { migrarHabilidadesDeRaca } from '../core/racas.js';
 import { migrarHabilidadesDosPoderes, temHabilidadesAntigas } from '../core/migrarHabilidadesDoPoder.js';
 import { lerModoNavegacao, salvarModoNavegacao, lerLarguraGaveta, CHAVE_LARGURA_GAVETA, ABA_HUB } from '../core/modoNavegacao.js';
+import { telaEhDeCelular, ABA_INICIAL_CELULAR } from '../core/telaCelular.js';
 
 // ✍️ Rascunhos da Sexta-Feira abertos ao mesmo tempo (um lote tem até 10 cartões).
 const MAX_RASCUNHOS_SEXTA = 12;
@@ -130,6 +131,7 @@ function lerLocal(chave) {
 }
 
 const storedMesaId = lerLocal('rpg_mesaId') || '';
+const celularNaAbertura = telaEhDeCelular(typeof window !== 'undefined' ? window : null);
 
 // 🔥 REGISTROS AKÁSHICOS (Lore da Sexta-Feira): única fonte de verdade no Zustand,
 // para que o HUD do Mestre (MapaSextaFeira) e o painel do Oráculo (AIFormContext)
@@ -214,7 +216,9 @@ const useStore = create(
             state.entidadeInspecionada = null;
         }),
         minhaFicha: deepClone(fichaPadrao),
-        meuNome: '', isMestre: false, souMestreReal: false, modoJogador: lerModoJogadorLocal(storedMesaId), abaAtiva: lerModoNavegacao() === 'hub' ? ABA_HUB : (lerModoNavegacao() === 'mesa' ? 'aba-mapa' : 'aba-Ficha Def'), modoNavegacao: lerModoNavegacao(), larguraGaveta: lerLarguraGaveta(), fichaPaginaPedida: null, secaoMestrePedida: null, combateNaTela: false, personagens: {}, feedCombate: [], feedDescartados: 0,
+        meuNome: '', isMestre: false, souMestreReal: false, modoJogador: lerModoJogadorLocal(storedMesaId), abaAtiva: celularNaAbertura ? ABA_INICIAL_CELULAR : (lerModoNavegacao() === 'hub' ? ABA_HUB : (lerModoNavegacao() === 'mesa' ? 'aba-mapa' : 'aba-Ficha Def')), modoNavegacao: lerModoNavegacao(),
+        // 📱 Tela de celular agora? (hooks/useTelaDeCelular.js acompanha girar o aparelho e mudar o tamanho da janela)
+        naTelaDeCelular: celularNaAbertura, larguraGaveta: lerLarguraGaveta(), fichaPaginaPedida: null, secaoMestrePedida: null, combateNaTela: false, personagens: {}, feedCombate: [], feedDescartados: 0,
         efeitosTemp: [], efeitosTempPassivos: [], efeitosTempArsenal: [], efeitosTempPassivosArsenal: [], efeitosTempForma: [], efeitosTempPassivosForma: [],
         // Rascunhos do formulário do Livro dos Poderes (core/rascunhoPoder.js): só em memória, nunca vão ao Firebase.
         rascunhosPoder: {},
@@ -292,9 +296,12 @@ const useStore = create(
         pedirSecaoMestre: (id) => set((state) => { if (!state.isMestre || !id) return; state.secaoMestrePedida = { id: String(id) }; state.abaAtiva = 'aba-mestre'; }),
         limparSecaoMestrePedida: () => set((state) => { state.secaoMestrePedida = null; }),
         // 🧭 Modo de navegação (core/modoNavegacao.js). Sair do hub estando na tela do hub leva pra Ficha (a tela do hub só existe nele).
+        setNaTelaDeCelular: (sim) => set((state) => { state.naTelaDeCelular = !!sim; }),
         setModoNavegacao: (modo) => set((state) => {
             if (!salvarModoNavegacao(modo) || modo === state.modoNavegacao) return;
             state.modoNavegacao = modo;
+            // 📱 No celular a escolha só vale para a tela grande: quem está no Perfil continua no Perfil.
+            if (state.naTelaDeCelular) return;
             // Cada modo começa no lugar que faz sentido: o hub na tela Mesa, o modo Mesa no Mapa.
             if (modo === 'hub') state.abaAtiva = ABA_HUB;
             else if (modo === 'mesa') state.abaAtiva = 'aba-mapa';

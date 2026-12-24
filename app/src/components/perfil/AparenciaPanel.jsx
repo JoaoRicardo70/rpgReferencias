@@ -11,6 +11,7 @@ const ROTULOS_DADO = { normal: 'Comum', critico: 'Crítico', fatal: 'Crítico Fa
 // Preferências só deste aparelho: cada jogador escolhe o que prefere sem mudar a tela dos outros.
 export default function AparenciaPanel() {
     const modoNavegacao = useStore(s => s.modoNavegacao);
+    const naTelaDeCelular = useStore(s => s.naTelaDeCelular);
     const setModoNavegacao = useStore(s => s.setModoNavegacao);
     const [tema, setTema] = useState(() => lerTemaSalvo());
     const [coresDado, setCoresDado] = useState(() => lerCoresDado());
@@ -50,6 +51,7 @@ export default function AparenciaPanel() {
             <p className="aparencia-nota">Vale só para este aparelho: cada jogador escolhe a navegação e o visual que prefere. Ctrl+K abre a busca "Ir para..." em qualquer modo.</p>
 
             <div className="aparencia-subtitulo">🧭 Navegação</div>
+            {naTelaDeCelular && <p className="aparencia-nota aparencia-nota-celular">📱 No celular a navegação é sempre a barra de baixo. O modo escolhido aqui vale quando você abre o app numa tela grande.</p>}
             <div className="aparencia-nav">
                 {MODOS_NAVEGACAO.map(m => (
                     <button key={m.id} type="button" className={`aparencia-tema${modoNavegacao === m.id ? ' ativo' : ''}`} aria-pressed={modoNavegacao === m.id} onClick={() => setModoNavegacao(m.id)}>

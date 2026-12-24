@@ -5230,3 +5230,78 @@ body .sexta-chat-topo-acoes .sexta-chat-raciocinio select:disabled { opacity: 0.
 .gp-selo-anulado { color: #ff6b6b; border-color: rgba(255, 80, 80, 0.6); }
 .marcas-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .marcas-editor-rotulo { font-size: 0.85em; opacity: 0.85; }
+
+/* ==========================================
+   📱 NAVEGAÇÃO DO CELULAR (components/layout/BarraCelular.jsx, core/telaCelular.js)
+   Vale quando o App marca .nav-celular (e o body com .tela-celular): tela estreita, ou baixa com toque. No computador nada muda.
+   ========================================== */
+:root { --altura-barra-celular: calc(62px + env(safe-area-inset-bottom, 0px)); }
+.app-layout.nav-celular { height: 100vh !important; height: 100dvh !important; }
+.app-layout.nav-celular .main-content { height: calc(100dvh - var(--altura-barra-celular)) !important; overscroll-behavior: contain; }
+.app-layout.nav-celular .main-content:not(.modo-mapa) { padding: 30px 6px 88px; } /* em cima: as abinhas da Ficha ficam para fora do papel; embaixo: o fim da página sobe acima do botão do chat */
+.app-layout.nav-celular .glass-panel:not(#aba-mapa) { padding: 12px 10px; border-radius: 12px; }
+
+.barra-celular { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9990; height: var(--altura-barra-celular); padding: 0 4px env(safe-area-inset-bottom, 0px); box-sizing: border-box; display: grid; grid-template-columns: repeat(5, 1fr); align-items: stretch; background: rgba(5, 6, 14, 0.96); border-top: 1px solid var(--border-primary); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55); backdrop-filter: blur(10px); }
+.barra-celular-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 48px; margin: 0; padding: 4px 2px; border: none; border-radius: 12px; background: transparent; color: var(--txt-suave, #9aa4b2); font-family: inherit; font-size: 0.72em; font-weight: bold; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.barra-celular-btn .barra-celular-icone { font-size: 1.7em; line-height: 1; filter: grayscale(0.55); opacity: 0.85; transition: transform 0.15s; }
+.barra-celular-btn.ativa { color: var(--cor-primaria); }
+.barra-celular-btn.ativa .barra-celular-icone { filter: none; opacity: 1; transform: translateY(-1px) scale(1.08); text-shadow: 0 0 10px var(--shadow-primary); }
+.barra-celular-btn.ativa::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--cor-primaria); box-shadow: 0 0 8px var(--shadow-primary); }
+.barra-celular-btn.sexta.ativa { color: #ff7ad1; }
+.barra-celular-btn.sexta.ativa::before { background: #ff00aa; box-shadow: 0 0 8px rgba(255, 0, 170, 0.6); }
+.barra-celular-rotulo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra-celular-selo { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #ff00aa; color: #fff; font-size: 11px; line-height: 18px; text-align: center; box-shadow: 0 0 6px rgba(255, 0, 170, 0.7); }
+
+.barra-celular-fundo { position: fixed; inset: 0; z-index: 9998; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; animation: fadeIn 0.15s ease-out; }
+.barra-celular-folha { width: 100%; max-height: 82vh; max-height: 82dvh; overflow-y: auto; box-sizing: border-box; padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border-primary); background: rgba(8, 10, 20, 0.98); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.7); }
+.barra-celular-folha-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: var(--cor-primaria); font-size: 1.05em; }
+.barra-celular-fechar { min-width: 44px; min-height: 44px; border: 1px solid var(--border-primary); border-radius: 10px; background: transparent; color: var(--cor-primaria); font-size: 1.1em; cursor: pointer; }
+.barra-celular-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.barra-celular-destino { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 76px; padding: 8px 4px; border: 1px solid var(--border-primary); border-radius: 12px; background: rgba(255, 255, 255, 0.03); color: #e6f2ff; font-family: inherit; font-size: 0.8em; font-weight: bold; cursor: pointer; }
+.barra-celular-destino.ativa { border-color: var(--cor-primaria); background: var(--bg-panel-hover); box-shadow: 0 0 10px var(--shadow-primary); }
+.barra-celular-destino-icone { font-size: 1.8em; line-height: 1; }
+.barra-celular-destino-nome { text-align: center; line-height: 1.15; }
+.barra-celular-destino .barra-celular-selo { top: 6px; left: auto; right: 8px; }
+.barra-celular-sessao { display: flex; justify-content: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.barra-celular-sessao .barra-sessao { flex-wrap: wrap; justify-content: center; white-space: normal; gap: 8px; }
+.barra-celular-sessao .troca-rapida-painel { top: auto; bottom: calc(100% + 8px); }
+
+/* A Sexta-Feira mora na barra: o botão flutuante some, a gaveta ocupa a tela acima da barra e o aviso de chamada sobe. */
+body.tela-celular .sexta-gaveta-botao { display: none; }
+body.tela-celular .sexta-gaveta { width: 100vw; bottom: var(--altura-barra-celular); border-left: none; background: #0a0514; }
+body.tela-celular .sexta-chamada-flutuante { right: 10px; bottom: calc(var(--altura-barra-celular) + 68px); } /* acima do botão do chat */
+/* O chat flutuante fica logo acima da barra, menor. */
+body.tela-celular .dock-com { right: 10px; bottom: calc(var(--altura-barra-celular) + 10px); }
+body.tela-celular .dock-com-fab { width: 48px; height: 48px; font-size: 20px; }
+body.tela-celular .dock-com-painel { height: min(520px, calc(100vh - var(--altura-barra-celular) - 90px)); height: min(520px, calc(100dvh - var(--altura-barra-celular) - 90px)); }
+/* Avisos e barras que aparecem embaixo da tela (arremesso, ajuste de Poder, agarrão, avisos da Sexta, ilusão) sobem acima da barra. */
+body.tela-celular .tentativa-arremesso, body.tela-celular .ajuste-poder-barra, body.tela-celular .agarrao-barra,
+body.tela-celular .sexta-avisos, body.tela-celular .ilusao-aviso { bottom: calc(var(--altura-barra-celular) + 10px); }
+body.tela-celular .tentativa-arremesso { max-height: calc(100dvh - var(--altura-barra-celular) - 30px); }
+/* 3D em tela cheia: ele tem a própria barra de ações embaixo, então a barra do celular e o chat saem da frente. */
+body.tela-celular.tela-cheia-3d-ativa .barra-celular, body.tela-celular.tela-cheia-3d-ativa .dock-com { display: none; }
+body.tela-celular.tela-cheia-3d-ativa .sexta-gaveta { bottom: 0; }
+/* O Livro de Combate arrastável nunca fica escondido atrás da barra (a posição dele fica guardada no aparelho). */
+body.tela-celular .atalho-ataques { z-index: 9991; }
+
+/* 🗺️ Mapa no celular: a moldura (ações e iniciativa) desce para baixo do tabuleiro em vez de espremê-lo ao lado. */
+.app-layout.nav-celular .mapa-panel { flex-direction: column; align-items: stretch !important; gap: 10px !important; }
+.app-layout.nav-celular .mapa-panel > div { min-width: 0; }
+.app-layout.nav-celular .mapa-moldura-coluna { position: static; flex: 0 0 auto; width: 100%; min-width: 0; height: auto; padding: 0 6px 12px; }
+.app-layout.nav-celular .mapa-moldura-alternar.flutuante { top: auto; right: 10px; bottom: calc(var(--altura-barra-celular) + 70px); }
+/* Celular deitado (tela baixa): barra mais fina, só com os ícones. */
+@media (max-height: 500px) {
+    :root { --altura-barra-celular: calc(44px + env(safe-area-inset-bottom, 0px)); }
+    .barra-celular-btn { flex-direction: row; gap: 6px; min-height: 40px; }
+    .barra-celular-btn .barra-celular-icone { font-size: 1.35em; }
+    .barra-celular-btn.ativa .barra-celular-icone { transform: none; }
+    .barra-celular-selo { top: 2px; }
+}
+/* A Ficha cabe na largura em qualquer tela de celular, também deitado (o bloco de 600 px acima só pega o celular em pé). */
+.app-layout.nav-celular .ficha-diario { width: 100% !important; max-width: 100%; box-sizing: border-box; }
+.app-layout.nav-celular .ficha-diario-nome-linha { width: auto !important; max-width: 100%; }
+.app-layout.nav-celular .ficha-diario-nome { min-width: 0 !important; width: 100% !important; }
+/* Perfil: o botão Anexar fica do tamanho dele e o campo do link do avatar fica com o resto da linha. */
+.perfil-avatar-linha > .input-neon { min-width: 0; }
+.perfil-avatar-linha > .btn-neon { width: auto; flex: 0 0 auto; }
+.aparencia-nota-celular { opacity: 1; padding: 8px 10px; border: 1px solid var(--border-primary); border-radius: 8px; background: rgba(var(--cor-primaria-rgb), 0.08); }

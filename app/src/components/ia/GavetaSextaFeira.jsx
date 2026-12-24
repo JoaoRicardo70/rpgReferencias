@@ -19,7 +19,8 @@ export default function GavetaSextaFeira({ aberta = true }) {
     }, [aberta]);
     const fechar = () => {
         setAberta(false);
-        const botao = typeof document !== 'undefined' ? document.querySelector('.sexta-gaveta-botao') : null;
+        // 📱 No celular o botão flutuante fica escondido: o foco volta para o botão da Sexta na barra de baixo.
+        const botao = typeof document !== 'undefined' ? (document.querySelector('body.tela-celular .barra-celular-btn.sexta') || document.querySelector('.sexta-gaveta-botao')) : null;
         if (botao) botao.focus();
     };
 

@@ -35,9 +35,13 @@ import BotaoSextaFeira from './components/ia/BotaoSextaFeira';
 import PaletaNavegacao from './components/layout/PaletaNavegacao';
 import SessaoInfo from './components/layout/SessaoInfo';
 import OrbeNavegacao from './components/layout/OrbeNavegacao';
+import BarraCelular from './components/layout/BarraCelular';
+import useTelaDeCelular from './hooks/useTelaDeCelular';
+import { modoNavegacaoEfetivo, abaValidaNoCelular, destinosDoMais, MODO_CELULAR } from './core/telaCelular';
 import HubNavegacao, { BarraModoHub } from './components/layout/HubNavegacao';
 import GavetaMesa from './components/layout/GavetaMesa';
 import { ABA_HUB, cssLarguraGaveta } from './core/modoNavegacao';
+import { listarDestinos } from './core/navegacao';
 import lazyComRetry, { importarComRetry } from './components/layout/lazyComRetry';
 import EfeitosDeFundo from './components/combate/EfeitosDeFundo';
 import TentativaDeArremesso from './components/combate/TentativaDeArremesso';
@@ -199,7 +203,12 @@ export default function App() {
         if (naAbaOraculo) setSextaMontada(false);
         else if (sextaGavetaAberta) setSextaMontada(true);
     }, [naAbaOraculo, sextaGavetaAberta]);
-    const modoNavegacao = useStore(s => s.modoNavegacao);
+    const modoNavegacaoEscolhido = useStore(s => s.modoNavegacao);
+    // 📱 No celular a navegação é a barra de baixo (core/telaCelular.js); a escolha do computador fica guardada e volta sozinha.
+    useTelaDeCelular();
+    const naTelaDeCelular = useStore(s => s.naTelaDeCelular);
+    const modoNavegacao = modoNavegacaoEfetivo(modoNavegacaoEscolhido, naTelaDeCelular);
+    const noCelular = modoNavegacao === MODO_CELULAR;
     const larguraGaveta = useStore(s => s.larguraGaveta);
     
     const cenario = useStore(s => s.cenario);
@@ -212,6 +221,19 @@ export default function App() {
     
     const isMestre = useStore(s => s.isMestre);
     const setIsMestre = useStore(s => s.setIsMestre);
+    // 📱 Ao virar celular, uma aba que só existe em outro modo (a tela "Mesa" do Hub) volta para a Ficha.
+    const setAbaAtivaApp = useStore(s => s.setAbaAtiva);
+    useEffect(() => {
+        if (!noCelular) return;
+        const valida = abaValidaNoCelular(abaAtiva, destinosDoMais(listarDestinos({ isMestre })));
+        if (valida !== abaAtiva) setAbaAtivaApp(valida);
+    }, [noCelular, abaAtiva, isMestre, setAbaAtivaApp]);
+    // O que abre por cima da página (folha do "Mais", gaveta da Sexta, chat) também precisa saber que a tela é de celular.
+    useEffect(() => {
+        if (typeof document === 'undefined') return undefined;
+        document.body.classList.toggle('tela-celular', noCelular);
+        return () => document.body.classList.remove('tela-celular');
+    }, [noCelular]);
 
     const { loading } = useFirebase();
     useSextaFeiraMesa();
@@ -418,7 +440,7 @@ export default function App() {
     const isMapMode = abaAtiva === 'aba-mapa' || modoMesa;
     const gavetaAberta = modoMesa && abaAtiva !== 'aba-mapa';
     // Altura que a navegação ocupa no topo (a barra clássica; a faixa do hub dentro de um modo; nada nos outros).
-    const alturaNavegacao = modoNavegacao === 'barra' ? '54px' : (modoNavegacao === 'hub' && abaAtiva !== ABA_HUB ? '40px' : '0px');
+    const alturaNavegacao = modoNavegacao === 'barra' ? '54px' : (modoNavegacao === 'hub' && abaAtiva !== ABA_HUB ? '40px' : (noCelular ? 'var(--altura-barra-celular)' : '0px'));
     const trocarPersonagem = () => { try { localStorage.removeItem('rpgNome'); localStorage.removeItem('rpg_nome'); } catch (e) { /* sem localStorage */ } setMeuNome(''); setPronto(false); };
     // O Modo Jogador (Mestre) mora na barra clássica; nos outros modos ele vem junto da sessão (menu do orbe / tela do hub).
     const sessao = <SessaoInfo aoTrocarPersonagem={trocarPersonagem} mostrarModoJogador={modoNavegacao !== 'barra'} />;
@@ -432,6 +454,7 @@ export default function App() {
                 {modoNavegacao === 'barra' && <Sidebar onResetClick={() => setModalAberto(true)}>{sessao}</Sidebar>}
                 {modoNavegacao === 'hub' && <BarraModoHub />}
                 {(modoNavegacao === 'orbe' || modoMesa) && <OrbeNavegacao sessao={sessao} />}
+                {noCelular && <BarraCelular sessao={sessao} />}
                 <PaletaNavegacao />
                 {gavetaAberta && <GavetaMesa />}
                 {!naAbaOraculo && <BotaoSextaFeira />}
