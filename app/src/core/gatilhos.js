@@ -7,7 +7,7 @@
 //            vidaAbaixoDe {de, ate} (fase 'depois': a Vida terminou dentro da faixa [ate, de] % da Vida máxima BRUTA, vindo de fora dela).
 //   Fase 2: acertou {nivel: normal|critico|fatal|qualquer} (no cliente do atacante, depois de o golpe causar dano; em área conta UMA vez),
 //            errou (todos os alvos do teste de acerto escaparam), atingido {nivel?} (quem sofreu o golpe, no ponto único de dano; God Mode não dispara),
-//            inimigoErrou (o golpe de alguém errou ESTE alvo), turnoInicio / turnoFim (dono do turno), poderLigou / poderDesligou {poderId?} (vazio = o próprio
+//            inimigoErrou (o golpe de alguém errou ESTE alvo), golpeNaLuta (qualquer combatente causou dano com um golpe, eu incluso; core/golpesNaLuta.js), turnoInicio / turnoFim (dono do turno), poderLigou / poderDesligou {poderId?} (vazio = o próprio
 //            Poder dono do gatilho; 'qualquer' = qualquer Poder), inicioDeLuta (o Mestre iniciou o combate da cena), fimDeLuta (encerrar combate / descansar; cada cena conta como um combate) e
 //            contadorAtingiu {contadorId, op: '>='|'==', valor} (derivado: depois de uma ação de contador, só na BORDA, isto é, quando passa a valer) e
 //            armaTrocada {armaTipo?} (ao EQUIPAR uma arma pelo Arsenal; armaTipo vazio = qualquer; serve para alimentar contadores, ex.: estâncias por arma).
@@ -86,6 +86,7 @@ export const EVENTOS_GATILHO = [
     { id: 'errou', fase: 'depois', rotulo: 'Quando eu errar um golpe' },
     { id: 'atingido', fase: 'depois', rotulo: 'Quando eu sofrer dano na Vida num golpe' },
     { id: 'inimigoErrou', fase: 'depois', rotulo: 'Quando um golpe errar em mim' },
+    { id: 'golpeNaLuta', fase: 'depois', rotulo: 'Quando qualquer um acertar um golpe na luta' },
     { id: 'turnoInicio', fase: 'depois', rotulo: 'No início do meu turno' },
     { id: 'turnoFim', fase: 'depois', rotulo: 'No fim do meu turno' },
     { id: 'poderLigou', fase: 'depois', rotulo: 'Quando o Poder ligar' },
@@ -548,7 +549,7 @@ function eventoCasa(g, fonte, evento, contexto) {
             const cid = String(evento.contadorId ?? contexto.contadorId ?? '');
             return ev.contadorId === cid && contadorCruzou(ev, evento.valorAntes ?? contexto.valorAntes, evento.valorDepois ?? contexto.valorDepois);
         }
-        default: return true; // errou, inimigoErrou, turnoInicio, turnoFim, inicioDeLuta, fimDeLuta
+        default: return true; // errou, inimigoErrou, golpeNaLuta, turnoInicio, turnoFim, inicioDeLuta, fimDeLuta
     }
 }
 
@@ -724,6 +725,7 @@ export function descreverEventoGatilho(ev, ctx = null) {
         case 'errou': return 'Quando eu errar um golpe';
         case 'atingido': return ev.nivel && ev.nivel !== 'qualquer' ? `Quando eu sofrer dano na Vida num golpe ${NOME_NIVEL[ev.nivel]}` : 'Quando eu sofrer dano na Vida num golpe';
         case 'inimigoErrou': return 'Quando um golpe errar em mim';
+        case 'golpeNaLuta': return 'Quando qualquer um acertar um golpe na luta';
         case 'turnoInicio': return 'No início do meu turno';
         case 'turnoFim': return 'No fim do meu turno';
         case 'poderLigou': return ev.poderId && ev.poderId !== 'qualquer' ? `Quando ${nomeDoPoder(ev.poderId, ctx)} ligar` : (ev.poderId === 'qualquer' ? 'Quando qualquer Poder ligar' : 'Quando este Poder ligar');

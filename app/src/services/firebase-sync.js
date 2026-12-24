@@ -561,6 +561,12 @@ export function enviarParaFeed(d) {
     enviosDesdeAPoda += 1;
     if (enviosDesdeAPoda >= PODA_FEED_A_CADA) { enviosDesdeAPoda = 0; podarFeedNoFirebase(mesaId); }
 }
+// Chave que uma entrada do Feed criada AGORA teria (hora do servidor), sem gravar nada: separa o que já passou do que vem depois.
+export function chaveAgoraDoFeed() {
+    const { mesaId } = useStore.getState();
+    if (isInPlasmicCanvas() || !db || !mesaId) return '';
+    try { return push(ref(db, `mesas/${mesaId}/feed_combate`)).key || ''; } catch (e) { return ''; }
+}
 // Torna pública uma rolagem privada do Mestre (ela aparece, com a animação, no feed dos jogadores).
 export function revelarEntradaFeed(chave) {
     if (isInPlasmicCanvas() || !chave) return Promise.resolve(false);
