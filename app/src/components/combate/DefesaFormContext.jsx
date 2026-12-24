@@ -13,7 +13,8 @@ import { montarAlvoPersonagem, reduzirDanoNoAlvo } from '../../core/alvoCombate'
 import { gravarVidaDoAlvo } from '../../services/danoAlvo';
 import { reflexosDisponiveis, calcularReflexo, descreverReflexo, custoDoReflexo } from '../../core/reflexo';
 import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../../core/estadosGolpe';
-import { aplicarEstadoComDuracao } from '../../core/duracaoEstados';
+import { aplicarEstadoComDuracao, perderCargasComDano } from '../../core/duracaoEstados';
+import { danoComEstadosDoAlvo } from '../../services/posGolpe';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { danoExibidoParaBruto } from '../../core/vitals';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, novoEventoId, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
@@ -255,7 +256,9 @@ export function DefesaFormProvider({ children }) {
             // ❤️‍🔥 O dado proporcional vira pontos de golpe (a barra recebe a mesma fração; escudos e gatilhos veem pontos).
             ? paraPontos(escalarDanoPelaVida(dano, getVidaMaxExibidaFicha(minhaFicha), getPontosVidaTotal(useStore.getState().cenario)), fatorDaFicha(minhaFicha))
             : dano;
-        const danoDisputa = aplicarDisputaAoDano(danoBase, disputa);
+        // 💥 Estados meus que somam dano a todo golpe que me atinge: só quando se sabe quem golpeou (queda e afins não contam).
+        const comEstados = nomeAtacante ? danoComEstadosDoAlvo(danoBase, minhaFicha) : { dano: danoBase, texto: '' };
+        const danoDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
         // 🏹 O tipo do golpe (projétil/golpe) só vale se o atacante efetivo escolhido é o AUTOR do último golpe recebido; senão '' (a redução por tipo não vale).
         const escolhaTipo = atacanteInc === ATACANTE_AUTO ? (ultimoGolpeRecebido ? `p:${ultimoGolpeRecebido.nome}` : ATACANTE_NENHUM) : atacanteInc;
         const tipoGolpeDoAtacante = ultimoGolpeRecebido && escolhaTipo === `p:${ultimoGolpeRecebido.nome}` ? (ultimoGolpeRecebido.tipoGolpe || '') : '';
@@ -338,6 +341,8 @@ export function DefesaFormProvider({ children }) {
         updateFicha((ficha) => {
             if (evasao > 0) { if (!ficha.combate) ficha.combate = {}; ficha.combate.evasaoGolpeTs = golpeDaEvasao.ts; }
             if (ajusteRecebido) { if (!ficha.combate) ficha.combate = {}; ficha.combate.ajusteGolpeTs = golpeDoAutor.ts; }
+            // 😴 O dano tira 1 carga de Dormindo e afins ANTES de o golpe pôr os estados dele (quem ele faz dormir não acorda com ele mesmo).
+            const acordou = !imune && danoFinal > 0 ? perderCargasComDano(ficha, meuNome).textos : [];
             if (resolucao) {
                 juntarAplicados(resolucao.aplicados).forEach(a => aplicarEstadoComDuracao(ficha, a.id, a.stacks, nomeAtacante || '', a.duracao));
                 if (!ficha.combate) ficha.combate = {};
@@ -352,11 +357,11 @@ export function DefesaFormProvider({ children }) {
                 // O dano digitado é o número EXIBIDO (feed/tela); vida.atual é bruta.
                 // 🛡️ Escudos e Vida temporária absorvem antes (core/escudos.js); o que sobra vai para a Vida.
                 // 🔔 Ponto único de dano na Vida (core/danoVida.js): Imunidade total, escudo, gatilhos de morte e de faixas de Vida.
-                const r = aplicarDanoNaVidaDaFicha(ficha, danoFinal, { ...ctxDano, decisoes: decisoesGatilhos, escolher: escolhaDoDono });
+                const r = aplicarDanoNaVidaDaFicha(ficha, danoFinal, { ...ctxDano, decisoes: decisoesGatilhos, escolher: escolhaDoDono, semAcordar: true });
                 textoEscudo = r.textoEscudo;
                 textoBarra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
                 externosDano = r.externos || [];
-                textoGatilhos = textoDosGatilhos(r);
+                textoGatilhos = [acordou.join(' · '), textoDosGatilhos(r)].filter(Boolean).join(' ');
             }
         });
         salvarFichaSilencioso();
@@ -367,7 +372,7 @@ export function DefesaFormProvider({ children }) {
 
         const deQuem = nomeAtacante ? ` de ${nomeAtacante}` : '';
         const textoEstados = resolucao ? descreverResolucao(resolucao, meuNome) : '';
-        const texto = `Recebeu ${danoFinal} de dano${deQuem}! (Original: ${danoDigitado} de ${nomeElemento.toUpperCase()})${evasao > 0 ? ` 🌀 ${textoDaEvasao(meuNome, evasao)}.` : ''}${mensagemElemental}${textoReflexo ? ` ${textoReflexo}` : ''}${textoEstados ? ` 🩸 ${textoEstados}` : ''}${textoEscudo ? ` 🛡️ ${textoEscudo}` : ''}${textoGatilhos ? ` ${textoGatilhos}` : ''}`;
+        const texto = `Recebeu ${danoFinal} de dano${deQuem}! (Original: ${danoDigitado} de ${nomeElemento.toUpperCase()})${evasao > 0 ? ` 🌀 ${textoDaEvasao(meuNome, evasao)}.` : ''}${comEstados.texto ? ` 💥 ${comEstados.texto}.` : ''}${mensagemElemental}${textoReflexo ? ` ${textoReflexo}` : ''}${textoEstados ? ` 🩸 ${textoEstados}` : ''}${textoEscudo ? ` 🛡️ ${textoEscudo}` : ''}${textoGatilhos ? ` ${textoGatilhos}` : ''}`;
         if (aplicarNoAtacante) aplicarNoAtacante();
         if (imune) {
             // Só o aviso (o texto de Imunidade total vem do ponto único de dano na Vida).

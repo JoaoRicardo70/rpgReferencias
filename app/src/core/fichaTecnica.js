@@ -12,7 +12,7 @@ import { ESTADOS } from './condicoes.js';
 
 const temNumero = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
 const ROTULO_ACAO = Object.fromEntries(TIPOS_ACAO_TECNICA.filter(t => t.id).map(t => [t.id, t.rotulo]));
-const ESTADO_POR_ID = Object.fromEntries(ESTADOS.map(e => [e.id, e]));
+const estadoPorId = (id) => ESTADOS.find(e => e.id === id); // a lista ganha as condições da mesa com o app aberto
 
 // { rotulo, valor, dica? } — só os que têm valor (cartão sem bloco vazio).
 function bloco(rotulo, valor, dica) {
@@ -24,7 +24,7 @@ function bloco(rotulo, valor, dica) {
 export function etiquetasDeEstados(aplicaEstados) {
     return (Array.isArray(aplicaEstados) ? aplicaEstados : []).filter(e => e && (e.id || e.estado)).map((e) => {
         const id = e.id || e.estado;
-        const info = ESTADO_POR_ID[id];
+        const info = estadoPorId(id);
         const partes = [`${info ? `${info.icone} ${info.nome}` : id}${Number(e.stacks) > 1 ? ` x${Number(e.stacks)}` : ''}`];
         const duracao = String(e.duracao ?? '').trim();
         if (duracao) partes.push(/^\d+$/.test(duracao) ? `${duracao}t` : duracao);

@@ -287,10 +287,20 @@ export function fatorDeBuffCura(buff) {
 
 // Algum buff temporário NEGATIVO vigente (conta como debuff em `alvo_com_debuff`): cura reduzida ou um efeito base com valor < 0 (ex.: -3 de Evasiva
 // posto por "debuffAlvo" ao acertar). O bônus de dado `dano_dados` nunca conta.
-export function temBuffNegativo(ficha) {
-    return buffsTemporariosDaFicha(ficha).some(b => b.efeitos.some(e => e && (
-        e.propriedade === PROPRIEDADE_CURA_REDUZIDA || (e.propriedade === 'base' && e.atributo !== 'dano_dados' && Number(e.valor) < 0)
-    )));
+const buffNegativo = (b) => b.efeitos.some(e => e && (
+    e.propriedade === PROPRIEDADE_CURA_REDUZIDA || (e.propriedade === 'base' && e.atributo !== 'dano_dados' && Number(e.valor) < 0)
+));
+export const temBuffNegativo = (ficha) => buffsTemporariosDaFicha(ficha).some(buffNegativo);
+
+// ⏳ Estende em `turnos` os buffs NEGATIVOS com prazo. Devolve { lista, nomes } (nomes vazio = nada a gravar).
+export function estenderBuffsNegativos(lista, turnos) {
+    const nomes = [];
+    const nova = buffsTemporariosDaFicha({ buffsTemporarios: lista }).map((b) => {
+        if (!(b.restantes > 0) || !buffNegativo(b)) return b;
+        nomes.push(b.nome);
+        return { ...b, restantes: Math.min(99, b.restantes + turnos) };
+    });
+    return { lista: nova, nomes };
 }
 
 // Menor fator entre os buffs de cura reduzida vigentes (1 = sem redução). Fatores de fontes diferentes NÃO se multiplicam.

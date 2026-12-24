@@ -15,7 +15,7 @@ import { montarAlvoPersonagem, motivoBloqueioAlvo } from '../core/alvoCombate';
 import { stacksDe, estadosEfetivos } from '../core/condicoes';
 
 const copiar = (v) => JSON.parse(JSON.stringify(v || {}));
-const NAO_AGE = ['paralisado', 'inconsciente', 'atordoado'];
+const NAO_AGE = ['paralisado', 'inconsciente', 'dormindo', 'atordoado'];
 
 // Quem segura precisa estar ao lado (1 casa, contando a altura).
 function aoAlcance(a, b, escala) {

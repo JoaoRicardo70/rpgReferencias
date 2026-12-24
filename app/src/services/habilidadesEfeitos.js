@@ -6,9 +6,9 @@
 // ==========================================
 import useStore from '../stores/useStore';
 import { salvarCamposPersonagem, salvarFichaSilencioso, aplicarDanoDireto } from './firebase-sync';
-import { aplicarDanoEmPersonagem } from './danoAlvo';
+import { aplicarDanoEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, perguntarGatilhosDeDano, criarEscolhaDoDono } from './danoVida';
-import { gravarEstadosNoAlvo } from './posGolpe';
+import { gravarEstadosNoAlvo, danoComEstadosDoAlvo } from './posGolpe';
 import { pedirEmpurrao } from './empurrao';
 import { dadosDoGolpe, arremessoAutomaticoLigado, vantagemDePoder } from '../core/arremessoAutomatico';
 import { planejarUsoSuporte, somarEnergia, ROTULO_ENERGIA_SUPORTE } from './suporte';
@@ -96,6 +96,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
 
     const fichaUsuario = fichaDe(usuario.nome);
     const lista = [...new Set(alvos)].filter(n => fichaDe(n));
+    const estadosDepoisDoDano = new Map(); // alvo remoto que perdeu stacks com o dano (Dormindo): os estados desta Habilidade somam sobre isto
     const vidaDepoisDoDano = new Map(); // alvo remoto: a gravação do dano é transacional e o store só muda depois
     const dadosArremesso = {};
 
@@ -116,8 +117,10 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 const ficha = fichaDe(n);
                 const proprio = n === usuario.nome;
                 const elemento = hab.dano.elemento || null;
+                // 💥 Estados do alvo que somam dano a todo golpe que o atinge (nunca no que a pessoa causa a si).
+                const comEstados = proprio ? { dano: rolagem.total, texto: '' } : danoComEstadosDoAlvo(rolagem.total, ficha, n);
                 const calculo = calcularDanoRapido({
-                    alvo: { nome: n, ficha }, fichaDoAlvo: ficha, dano: rolagem.total, danoDeDado: rolagem.ehDado, elemento,
+                    alvo: { nome: n, ficha }, fichaDoAlvo: ficha, dano: comEstados.dano, danoDeDado: rolagem.ehDado, elemento,
                     verdadeiro: hab.dano.verdadeiro === true, tiposDano: hab.dano.tiposDano,
                     atacante: proprio ? null : { nome: usuario.nome, ficha: fichaUsuario },
                     nivelDominioAtacante: elemento && fichaUsuario ? getNivelDominio(fichaUsuario, elemento) : 0,
@@ -130,6 +133,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                     return;
                 }
                 const { valor, valorRaw, disputa } = calculo;
+                if (comEstados.texto) textos.push(`💥 ${comEstados.texto}`);
                 const vidaAntes = Number(ficha?.vida?.atual) || 0;
                 const contar = (vidaDepois) => { dadosArremesso[n] = dadosDoGolpe({ ficha, disputa, dano: valor, vidaAntes, vidaDepois }); };
                 let extra = '';
@@ -152,6 +156,8 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                         barra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
                     }
                 } else {
+                    const perdeu = temImunidadeTotal(ficha) ? null : cargasPerdidasComDano(ficha);
+                    if (perdeu) estadosDepoisDoDano.set(n, perdeu.campos);
                     const r = aplicarDanoEmPersonagem(n, ficha, valor, valorRaw, { elemento, golpe: GOLPE });
                     if (Number.isFinite(r.vidaFinalBruta)) { vidaDepoisDoDano.set(n, r.vidaFinalBruta); contar(r.vidaFinalBruta); }
                     extra = [r.texto ? `🛡️ ${r.texto}` : '', r.textos.length ? `🔔 ${r.textos.join(' · ')}` : ''].filter(Boolean).join(' ');
@@ -173,7 +179,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             const r = resolverEstadosNoAlvo(hab.estados, ficha, { critico: false });
             if (r.aplicados.length > 0) {
                 if (n === usuario.nome || n === meuNome) mutar(n, (f) => { juntarAplicados(r.aplicados).forEach(a => aplicarEstadoComDuracao(f, a.id, a.stacks, usuario.nome, a.duracao)); });
-                else gravarEstadosNoAlvo(null, { isPersonagem: true, personagemNome: n, ficha }, r.aplicados, usuario.nome);
+                else gravarEstadosNoAlvo(null, { isPersonagem: true, personagemNome: n, ficha: { ...ficha, ...estadosDepoisDoDano.get(n) } }, r.aplicados, usuario.nome);
             }
             const texto = descreverResolucao(r, n);
             if (texto) textos.push(texto);

@@ -12,6 +12,7 @@ import { aplicarAcoesNoRascunho, temImunidadeTotal, dispararEventoNaFicha } from
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { zenkaiLigado, registrarDanoZenkai } from './zenkai.js';
 import { paraBarra } from './vidaCombate.js';
+import { perderCargasComDano } from './duracaoEstados.js';
 
 export { camposParaGravar } from './gatilhosAplicar.js';
 
@@ -52,6 +53,7 @@ export const novoEventoId = () => `ev_${Date.now().toString(36)}_${Math.random()
 //   profundidade/jaDisparados: cadeia de gatilhos (danoEmSi). golpe: { nivel } = dano de um GOLPE (Ataque/Defesa): depois do dano dispara o evento `atingido`.
 //   Fase 3: ctx.decisoes { [chave]: bool } / ctx.perguntas [] (modo opcional + `perguntar`), ctx.atacante { nome } e ctx.rng. Devolve também `externos`
 //   (ex.: dano no atacante, que quem chamou aplica na ficha do atacante) e `perguntas` (quando ctx.perguntas é dado, é o próprio array preenchido).
+//   ctx.semAcordar: quem chamou já tirou as cargas dos estados que se desfazem com dano (Dormindo).
 //   `textos` = frases dos gatilhos/imunidade para o feed; `textoEscudo` = a frase da absorção (como sempre foi).
 export function aplicarDanoNaVida(ficha, danoExibido, ctx = {}) {
     const res = { vidaAntes: 0, vidaNova: 0, restante: 0, textoEscudo: '', textos: [], caminhos: [], imune: false, anulado: false };
@@ -74,6 +76,11 @@ export function aplicarDanoNaVida(ficha, danoExibido, ctx = {}) {
         const abs = absorverNoRascunho(ficha, dano, ctx.nomeEscudo || nome || 'Escudo');
         res.textoEscudo = abs.texto; restante = abs.restante;
         if (abs.absorvido > 0) caminhos.add('escudos');
+    }
+    // 😴 Dormindo e afins perdem 1 stack com qualquer dano que chegue (mesmo que o escudo o absorva), menos o que a pessoa causa a si.
+    if (dano > 0 && !ctx.semAcordar && !ctx.autoInfligido) {
+        const c = perderCargasComDano(ficha, nome);
+        if (c.mudou) { caminhos.add('condicoes'); caminhos.add('duracaoEstados'); res.textos.push(...c.textos); }
     }
     res.restante = restante;
     res.danoNaBarra = paraBarra(restante, ctx.fatorVida);

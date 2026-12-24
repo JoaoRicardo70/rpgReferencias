@@ -1,7 +1,7 @@
 // ==========================================
 // 🧪 ESTADOS NOVOS (ficha do Natsu) — dados declarativos. Cada estado tem `efeito(stacks)` que devolve SÓ blocos que o motor já
 // entende (core/condicoes.js os soma em modificadoresDeEstados): nada de código por estado nos consumidores (Acerto, Defesa,
-// Testes, Turno, Ações). Este módulo NÃO importa nada (condicoes.js importa daqui).
+// Testes, Turno, Ações). Este módulo só importa o catálogo da mesa (condicoes.js importa daqui).
 //
 // Chaves de `efeito(s)` (todas opcionais; ausente = neutro):
 //   implica: ['lento'|'imobilizado'|'incapacitado'|'vulneravel']  cadeia: o estado "puxa" outro (mesma conta do existente)
@@ -16,8 +16,11 @@
 //   perdeTurno: true = perde Ação, Ação Bônus e Reação do turno
 //   nota: frase fixa extra para a ficha (regras que o Mestre aplica à mão)
 // `dano`: { qtd, faces } por stack no começo do turno do portador (entra em DANO_POR_TURNO).
+// `danoAtingido`: { qtd, faces } por stack, somado a todo golpe que atinge o portador (core/condicoes.js > danoAoSerAtingido).
+// `perdeCargaComDano`: true = todo dano sofrido tira 1 stack (core/duracaoEstados.js > perderCargasComDano). `aoSair`: frase de quando acaba assim.
 // `suposicao`: true = regra INVENTADA para o estado (sem texto na ficha do Natsu): revisar. `inspiracao`: de onde veio a conta.
 // ==========================================
+import { definicaoDaMesa } from './estadosDaMesa.js';
 
 const maxN = (...v) => Math.max(...v);
 const TODAS = 99;
@@ -136,6 +139,12 @@ export const ESTADOS_NOVOS = [
         efeito: () => ({ implica: ['incapacitado'], perdeTurno: true, desvTestes: 1 })
     },
     {
+        id: 'dormindo', nome: 'Dormindo', icone: '😴', cor: '#6a7fd1', suposicao: true, perdeCargaComDano: true, aoSair: 'acordou',
+        desc: '• Fica Incapacitado (sem Formas, dupla vantagem para atacantes, 0 de movimento, Evasiva zerada) e perde o turno.\n• Cada dano sofrido tira 1 stack; sem stacks, acorda.\n• 3+ stacks: Sono Profundo (só acorda depois de vários danos).',
+        inspiracao: 'Inconsciente (puxado inteiro), mas o dano acorda. Os stacks são a profundidade do sono ("Dormir" e "Sono Profundo").',
+        efeito: (s) => ({ implica: ['incapacitado'], perdeTurno: true, desvTestes: 1, nota: s >= 3 ? 'Sono Profundo: cada dano tira 1 stack' : 'o dano acorda' })
+    },
+    {
         id: 'cego', nome: 'Cego', icone: '🕶️', cor: '#cccccc', suposicao: false,
         desc: '• 2 desvantagens em ataques e 1 em testes.\n• Quem o ataca tem vantagem.\n• No Mapa do app, a tela fica escura; efeitos de Percepção sem visão mostram vultos ou quem é quem.\n(Cego/Surdo antigo continua como estava: 1 desv. em testes, 2 em ataques.)',
         inspiracao: 'Cego/Surdo existente (mesmos números de acerto/testes) + vantagem para quem ataca, já que o alvo não vê o golpe.',
@@ -202,7 +211,7 @@ export const ESTADOS_NOVOS = [
 
 export const IDS_ESTADOS_NOVOS = ESTADOS_NOVOS.map(e => e.id);
 const POR_ID = new Map(ESTADOS_NOVOS.map(e => [e.id, e]));
-export const definicaoEstadoNovo = (id) => POR_ID.get(id) || null;
+export const definicaoEstadoNovo = (id) => POR_ID.get(id) || definicaoDaMesa(id);
 
 // Soma (desvantagens), multiplica (mults) ou une (implica) o efeito de CADA estado novo da lista [{ id, stacks }].
 export function somarEfeitosNovos(condicoes) {
@@ -212,7 +221,7 @@ export function somarEfeitosNovos(condicoes) {
         perde: { padrao: 0, bonus: 0, reacao: 0 }, perdeTurno: false, notas: []
     };
     (condicoes || []).forEach((c) => {
-        const def = POR_ID.get(c.id);
+        const def = definicaoEstadoNovo(c.id);
         if (!def) return;
         const ef = def.efeito(c.stacks);
         (ef.implica || []).forEach(i => acc.implica.add(i));
@@ -238,7 +247,7 @@ const pct = (m) => `${Math.round(m * 100)}%`;
 
 // Frase curta do que UM estado novo faz com `stacks` (gerada do próprio `efeito`, a mesma conta que o motor usa).
 export function descreverEfeitoNovo(id, stacks, fonte = '') {
-    const def = POR_ID.get(id);
+    const def = definicaoEstadoNovo(id);
     if (!def) return '';
     const ef = def.efeito(stacks);
     const p = [];
@@ -260,6 +269,8 @@ export function descreverEfeitoNovo(id, stacks, fonte = '') {
     if (ef.exaustao > 0) p.push(`soma ${ef.exaustao} nível(is) de Exaustão`);
     if ((ef.implica || []).length) p.push(`conta como ${ef.implica.join(' e ')}`);
     if (def.dano) p.push(`${def.dano.qtd * stacks}d${def.dano.faces} de dano no começo do turno`);
+    if (def.danoAtingido) p.push(`+${def.danoAtingido.qtd * stacks}d${def.danoAtingido.faces} de dano sempre que for atingido`);
+    if (def.daMesa && def.perdeCargaComDano) p.push('cada dano sofrido tira 1 carga');
     if (ef.nota) p.push(ef.nota);
     if (fonte && ['intimidado', 'apavorado'].includes(id)) p.push(`o medo vem de ${fonte}`);
     return `${def.icone} ${def.nome}${stacks > 1 ? ` ${stacks}x` : ''}: ${p.join(', ') || 'sem efeito automático'}.`;

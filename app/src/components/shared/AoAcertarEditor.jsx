@@ -30,9 +30,9 @@ export function ListaAoAcertar({ lista, onChange, onDigitar }) {
                     {e.tipo === 'reduzirCuraAlvo' ? (
                         <label className="estados-golpe-check">cura x <input className="input-neon estados-golpe-num" type="number" min={FATOR_CURA_MIN} max={FATOR_CURA_MAX} step="0.05" aria-label="Fator da cura do alvo" title="0.5 = a cura do alvo cai pela metade; 0.33 = 1/3" value={e.fator ?? 0.5} onChange={ev => digitar(i, 'fator', ev.target.value)} onBlur={() => onChange(itens)} /></label>
                     ) : (
-                    <input className="input-neon estados-golpe-num" type="number" min="0" aria-label="Valor" title={e.tipo === 'debuffAlvo' ? 'Quantos pontos o alvo perde (ex.: 3 = -3)' : 'Valor fixo na escala exibida (como o Dano) ou a porcentagem'} value={e.valor} onChange={ev => digitar(i, 'valor', ev.target.value)} onBlur={() => onChange(itens)} />
+                    <input className="input-neon estados-golpe-num" type="number" min="0" aria-label="Valor" title={e.tipo === 'estenderDebuffAlvo' ? 'Quantos turnos a mais ganham os estados negativos e buffs negativos com prazo que o alvo já tinha (1 a 20)' : e.tipo === 'debuffAlvo' ? 'Quantos pontos o alvo perde (ex.: 3 = -3)' : 'Valor fixo na escala exibida (como o Dano) ou a porcentagem'} value={e.valor} onChange={ev => digitar(i, 'valor', ev.target.value)} onBlur={() => onChange(itens)} />
                     )}
-                    {e.tipo !== 'debuffAlvo' && e.tipo !== 'reduzirCuraAlvo' && (
+                    {e.tipo !== 'debuffAlvo' && e.tipo !== 'reduzirCuraAlvo' && e.tipo !== 'estenderDebuffAlvo' && (
                         <select className="input-neon" aria-label="Como o valor é medido" value={e.modo} onChange={ev => alterar(i, { modo: ev.target.value })}>
                             {MODOS_AO_ACERTAR.map(m => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
                         </select>

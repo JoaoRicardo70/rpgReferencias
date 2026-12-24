@@ -3,6 +3,7 @@ import { ELEMENTOS_SISTEMA } from '../../core/elementos.js';
 import { MECANICA_CLASSE, MECANICA_CLASSE_CANDIDATO, MECANICA_CLASSE_GRAND } from '../../core/classesMecanicas.js';
 import useStore from '../../stores/useStore';
 import { ESTADOS_NOVOS } from '../../core/estadosNovos.js';
+import { normalizarMecanica } from '../../core/estadosDaMesa';
 import { salvarFichaSilencioso, enviarParaFeed } from '../../services/firebase-sync';
 
 const CLASSES_REGULARES_BASE = [
@@ -297,7 +298,13 @@ export function CompendioFormProvider({ children }) {
             if (!f.compendioOverrides[editandoItemTipo]) f.compendioOverrides[editandoItemTipo] = {};
             
             const novoId = tempItem.id || `custom_${Date.now()}`;
-            f.compendioOverrides[editandoItemTipo][novoId] = { ...tempItem, id: novoId };
+            const item = { ...tempItem, id: novoId };
+            // 🧪 Condição da mesa: só a mecânica válida é gravada (vazia = marcador, sem o campo).
+            if (editandoItemTipo === 'condicoes') {
+                const mecanica = normalizarMecanica(item.mecanica);
+                if (Object.keys(mecanica).length > 0) item.mecanica = mecanica; else delete item.mecanica;
+            }
+            f.compendioOverrides[editandoItemTipo][novoId] = item;
         });
         salvarFichaSilencioso();
         cancelarEdicaoItem();

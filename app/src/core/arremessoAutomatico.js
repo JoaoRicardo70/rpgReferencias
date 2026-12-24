@@ -114,6 +114,7 @@ function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTe
     let incapaz = false; // sem como reagir: nem descrevendo
     if (stacksDe(fichaAlvo, 'paralisado') > 0) { automatico = 'Paralisado'; incapaz = true; }
     else if (stacksDe(fichaAlvo, 'inconsciente') > 0) { automatico = 'Inconsciente'; incapaz = true; }
+    else if (stacksDe(fichaAlvo, 'dormindo') > 0) { automatico = 'Dormindo'; incapaz = true; }
     else if (t.req && !atendeRequisito(fichaAlvo, t.req)) automatico = `Sem ${descreverRequisito(t.req)} para resistir`;
     else if (vantagem >= 2) automatico = 'Poder muito superior';
     else if (agarre >= STACKS_AGARRE_FIRME) automatico = 'Agarrado com firmeza';

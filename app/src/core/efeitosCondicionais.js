@@ -14,7 +14,7 @@ import { efeitosAtivosDoItem, efeitosDaConfigAtiva } from './efeitosItem.js';
 import { efeitosDeBuffsTemporarios, efeitosDeSuportePassivo, temBuffNegativo } from './suporte.js';
 import { efeitosDaArmaEspiritual } from './armaEspiritualEfeitos.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
-import { ESTADOS, condicoesDaFicha, temEstadoNegativo } from './condicoes.js';
+import { ehEstadoValido, condicoesDaFicha, temEstadoNegativo } from './condicoes.js';
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, limitarDadosDeEfeitos } from './danoDados.js';
 import { ataquesNoTurno } from './ataquesNoTurno.js';
 import { efeitosDeAliados } from './efeitosDeAliados.js';
@@ -77,8 +77,6 @@ export function coletarEfeitos(ficha, nomePortador = '') {
 
 // ---------- ❓ Condição ("quando") ----------
 
-const IDS_ESTADOS = new Set(ESTADOS.map(e => e.id));
-
 // Opções do editor. `argumento`: a condição pede um complemento depois dos dois pontos (tipo de arma, estado, % de vida).
 export const OPCOES_QUANDO = [
     { id: 'sempre', rotulo: 'Sempre' },
@@ -113,11 +111,11 @@ export function normalizarQuando(valor) {
     const arg = resto.join(':').trim();
     if (base === 'em_combate') return 'em_combate';
     if (base === 'empunhando_arma') return arg ? `empunhando_arma:${semAcento(arg)}` : 'empunhando_arma';
-    if (base === 'alvo_com_estado') return IDS_ESTADOS.has(semAcento(arg)) ? `alvo_com_estado:${semAcento(arg)}` : null;
+    if (base === 'alvo_com_estado') return ehEstadoValido(semAcento(arg)) ? `alvo_com_estado:${semAcento(arg)}` : null;
     if (base === 'alvo_defende_com') { const d = semAcento(arg); return d === 'evasiva' || d === 'resistencia' ? `alvo_defende_com:${d}` : null; }
-    if (base === 'eu_com_estado') return IDS_ESTADOS.has(semAcento(arg)) ? `eu_com_estado:${semAcento(arg)}` : null;
+    if (base === 'eu_com_estado') return ehEstadoValido(semAcento(arg)) ? `eu_com_estado:${semAcento(arg)}` : null;
     if (base === 'alvo_com_debuff') return 'alvo_com_debuff';
-    if (base === 'estado_em_campo') return IDS_ESTADOS.has(semAcento(arg)) ? `estado_em_campo:${semAcento(arg)}` : null;
+    if (base === 'estado_em_campo') return ehEstadoValido(semAcento(arg)) ? `estado_em_campo:${semAcento(arg)}` : null;
     if (base === 'aliados_em_campo') {
         // arg = "N" ou "N:tipo=valor" (tipo: afiliacao | raca | classe). Filtro escrito mas inválido invalida a condição (nunca vira "sem filtro").
         const [nTxt, ...restoFiltro] = arg.split(':');
@@ -305,7 +303,7 @@ export function normalizarEscopo(valor, atributo) {
     if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return normalizarAlvoDano(valor);
     if (ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo)) {
         const id = semAcento(valor);
-        return id === ESCOPO_TODOS_OS_ESTADOS || IDS_ESTADOS.has(id) ? id : null;
+        return id === ESCOPO_TODOS_OS_ESTADOS || ehEstadoValido(id) ? id : null;
     }
     const bruto = String(valor ?? '').trim();
     if (!bruto) return '';

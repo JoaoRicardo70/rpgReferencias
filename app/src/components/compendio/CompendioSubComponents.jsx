@@ -2,6 +2,9 @@ import React from 'react';
 import { useCompendioForm } from './CompendioFormContext';
 import { DESCRICAO_NIVEIS_CLASSE } from '../../core/classesMecanicas';
 import { propsDeBotao } from '../shared/propsDeBotao';
+import MecanicaCondicaoCampos from './MecanicaCondicaoCampos';
+import { ehIdDaMesa } from '../../core/estadosDaMesa';
+import { descreverEfeitoNovo } from '../../core/estadosNovos';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Compendio provider nao encontrado</div>;
 
@@ -371,6 +374,8 @@ export function CompendioEditorItem({ tituloForm }) {
                     <textarea className="input-neon" value={tempItem.desc || ''} onChange={(e) => updateTempItem('desc', e.target.value)} style={{ width: '100%', padding: '10px', minHeight: '80px', resize: 'vertical' }} placeholder="Descreva aqui o que essa condição/elemento/regra faz na mesa..." />
                 </div>
 
+                {ctx.editandoItemTipo === 'condicoes' && ehIdDaMesa(tempItem.id) && <MecanicaCondicaoCampos mecanica={tempItem.mecanica} onChange={(m) => updateTempItem('mecanica', m)} />}
+
                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
                     <button className="btn-neon btn-red" onClick={cancelarEdicaoItem} style={{ margin: 0, padding: '8px 20px' }}>Cancelar</button>
                     <button className="btn-neon btn-green" onClick={salvarItem} style={{ margin: 0, padding: '8px 20px', fontWeight: 'bold' }}>💾 Salvar Alterações</button>
@@ -413,6 +418,7 @@ export function CompendioCondicoes() {
                             </div>
                         </div>
                         <div style={{ color: '#ccc', fontSize: '0.85em', lineHeight: '1.6', whiteSpace: 'pre-wrap' }}>{cond.desc}</div>
+                        {cond.mecanica && ehIdDaMesa(cond.id) && <p className="condicao-mecanica-resumo">⚙️ Com 1 carga: {descreverEfeitoNovo(cond.id, 1)}</p>}
                     </div>
                 ))}
             </div>

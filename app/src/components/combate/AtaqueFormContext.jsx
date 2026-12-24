@@ -32,7 +32,7 @@ import { danoComEvasao, textoDaEvasao } from '../../core/evasao';
 import { fichaComReducaoDeCusto, limparReducaoCusto, limparSemEncadeio } from '../../core/ofertaFollowUp';
 import { reutilizacaoDoGolpe, calcularReusos, dadoExtraDoReuso, rotuloDoReuso, limitarReusosPorAlvos, LIMITE_DANOS_POR_GOLPE } from '../../core/reutilizacao';
 import { gravarVidaDoAlvo } from '../../services/danoAlvo';
-import { criarPosGolpe } from '../../services/posGolpe';
+import { criarPosGolpe, danoComEstadosDoAlvo } from '../../services/posGolpe';
 import { coletarEstadosDoGolpe } from '../../core/estadosGolpe';
 import { fonteDeEstadosDaArma } from '../../core/armaEspiritualEfeitos';
 import { armaVirtualDaArmaEspiritual } from '../../core/armaEspiritualDano';
@@ -529,7 +529,9 @@ export function AtaqueFormProvider({ children }) {
                 fatorVidaAlvo = getFatorVida(vidaAlvo, pontosVida);
                 // ❤️‍🔥 O dado proporcional vira pontos de golpe; a barra recebe a mesma fração depois do escudo.
                 const fatorVidaCombateAlvo = fatorDaFicha(alvoAtaque.ficha);
-                const danoAposDisputa = aplicarDisputaAoDano(paraPontos(escalarDanoPelaVida(danoReduzido, vidaAlvo, pontosVida), fatorVidaCombateAlvo), disputa);
+                const comEstados = danoComEstadosDoAlvo(paraPontos(escalarDanoPelaVida(danoReduzido, vidaAlvo, pontosVida), fatorVidaCombateAlvo), alvoAtaque.ficha, alvoAtaque.nome); // 💥 estados do alvo que somam dano ao ser atingido
+                if (comEstados.texto) posGolpeLivre.adicionarTextos({ textos: [comEstados.texto] });
+                const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
                 // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
                 const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
                 const danoNoAlvo = posGolpeLivre.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
@@ -629,6 +631,7 @@ export function AtaqueFormProvider({ children }) {
         const ehReuso = !!reuso;
         const rastroHp = (reuso && reuso.hp) || {};
         const rastroEsc = (reuso && reuso.esc) || {}; // escudos pós-absorção por alvo-personagem, carregados entre os reusos (sem reler o store)
+        const rastroEst = (reuso && reuso.est) || {}; // idem para os estados e a duração deles
         const dadosArremesso = {}; // por alvo: o que o golpe conta ao arremesso
         const idsAlvos = []; // alvos tocados por este golpe (o laço de reusos para quando todos já caíram ou saíram do store)
         // Nos reusos os alvos vêm do store de AGORA (nas chamadas normais, os da tela, como sempre). As constantes abaixo sombreiam as da tela de propósito.
@@ -640,10 +643,11 @@ export function AtaqueFormProvider({ children }) {
         const alvoAtaqueBruto = alvoAtaque;
         // Alvo-personagem nos reusos: parte da Vida/escudos que ESTE laço já gravou (alvo.fichaFixa = não relê o store).
         const comRastro = (id, d) => {
-            if (!ehReuso || !d || !d.isPersonagem || !d.ficha || (rastroEsc[id] === undefined && rastroHp[id] === undefined)) return d;
+            if (!ehReuso || !d || !d.isPersonagem || !d.ficha || (rastroEsc[id] === undefined && rastroHp[id] === undefined && !rastroEst[id])) return d;
             const ficha = { ...d.ficha };
             if (rastroHp[id] !== undefined) ficha.vida = { ...(d.ficha.vida || {}), atual: Math.min(Number(d.ficha.vida && d.ficha.vida.atual) || 0, rastroHp[id]) };
             if (rastroEsc[id] !== undefined) { if (rastroEsc[id].length > 0) ficha.escudos = rastroEsc[id]; else delete ficha.escudos; }
+            if (rastroEst[id]) { ficha.condicoes = rastroEst[id].condicoes; ficha.duracaoEstados = rastroEst[id].duracaoEstados; }
             return { ...d, ficha, fichaFixa: true };
         };
         const hpDe = (id, d) => { const atual = Number(d && d.hpAtual) || 0; return rastroHp[id] !== undefined ? Math.min(atual, rastroHp[id]) : atual; };
@@ -806,7 +810,10 @@ export function AtaqueFormProvider({ children }) {
                         // 🌀 Evasão do alvo (core/evasao.js): parte do dano do golpe em área some antes de tudo.
                         const danoEscalado = danoComEvasao(result.dano, alvoHit.evasao);
                         if (alvoHit.evasao > 0) posGolpe.adicionarTextos({ textos: [textoDaEvasao(dDataBruto.nome, alvoHit.evasao)] });
-                        const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(danoEscalado, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final);
+                        // 💥 Estados do alvo que somam dano a todo golpe que o atinge (core/condicoes.js > danoAoSerAtingido).
+                        const comEstados = danoComEstadosDoAlvo(danoEscalado, dData.ficha, dDataBruto.nome);
+                        if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
+                        const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final);
                         const hpAntesD = hpDe(idD, dData);
                         const fatorVidaD = fatorDaFicha(dData.ficha);
                         const naBarraD = paraBarra(danoNoAlvo, fatorVidaD);
@@ -816,6 +823,7 @@ export function AtaqueFormProvider({ children }) {
                         const alvoGravado = posGolpe.alvoParaGravar(idD, dData);
                         dadosArremesso[String(idD).replace(/^pj:/, '')] = dadosDoGolpe({ ficha: dData.ficha, disputa, dano: danoNoAlvo, vidaAntes: hpAntesD, vidaDepois: rastroHp[idD] });
                         if (Array.isArray(alvoGravado.escudosNovos)) rastroEsc[idD] = alvoGravado.escudosNovos;
+                        if (alvoGravado.estadosNovos) rastroEst[idD] = alvoGravado.estadosNovos;
                         alvosAplicados.push(dData.personagemNome);
                         if (disputa.ativa || danoNoAlvo !== Math.floor(result.dano)) {
                             linhasDisputa.push(`${dData.nome}: ${danoNoAlvo.toLocaleString('pt-BR')}`);
@@ -836,7 +844,9 @@ export function AtaqueFormProvider({ children }) {
             // O Dano do Ataque (soma dos dados + Status) já é um número na escala da Vida: segue direto para a Disputa de Poder,
             // Reduções/Resistências/Fraquezas e então desconta da Vida do alvo. (Só a fórmula livre de dados puros é proporcional à Vida.)
             const fatorVidaAlvo = 1;
-            const danoAposDisputa = aplicarDisputaAoDano(result.dano, disputa);
+            const comEstados = danoComEstadosDoAlvo(result.dano, alvoAtaque.ficha, alvoAtaque.nome); // 💥 estados do alvo que somam dano ao ser atingido
+            if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
+            const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
             // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
             const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
             const danoNoAlvo = posGolpe.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
@@ -854,6 +864,7 @@ export function AtaqueFormProvider({ children }) {
             dadosArremesso[String(alvoSelecionado).replace(/^pj:/, '')] = dadosDoGolpe({ ficha: alvoAtaque.ficha, disputa, dano: danoNoAlvo, vidaAntes: hpAnterior, vidaDepois: hpFinal });
             const alvoGravadoU = posGolpe.alvoParaGravar(alvoSelecionado, alvoAtaque);
             if (Array.isArray(alvoGravadoU.escudosNovos)) rastroEsc[alvoSelecionado] = alvoGravadoU.escudosNovos;
+            if (alvoGravadoU.estadosNovos) rastroEst[alvoSelecionado] = alvoGravadoU.estadosNovos;
             extraFeed = {
                 alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (naBarra > hpAnteriorExibido ? Math.floor(naBarra - hpAnteriorExibido) : 0),
                 ...(naBarra !== danoNoAlvo ? { danoNaBarra: Math.floor(naBarra) } : {}),
@@ -975,7 +986,7 @@ export function AtaqueFormProvider({ children }) {
                     for (let i = 1; i <= plano.total; i++) {
                         // Para quando todos os alvos tocados já caíram (Vida 0) ou saíram do store: nada de feed, 'acertou' ou Reflexo contra alvo morto.
                         if (idsAlvos.length > 0 && idsAlvos.every(id => !existe(id) || rastroHp[id] === 0)) { enviarParaFeed({ tipo: 'sistema', nome: nomeNoFeed, texto: `🔁 ${nomeFonte}: os reusos pararam (alvos já derrotados).`, ts: Date.now() }); break; }
-                        const ok = executarRef.current ? executarRef.current(salvo, { indice: i, total: plano.total, reut: dono.reut, fonteId: dono.fonte.id, dadoExtra, hp: rastroHp, esc: rastroEsc }) : false;
+                        const ok = executarRef.current ? executarRef.current(salvo, { indice: i, total: plano.total, reut: dono.reut, fonteId: dono.fonte.id, dadoExtra, hp: rastroHp, esc: rastroEsc, est: rastroEst }) : false;
                         if (!ok) break;
                     }
                 }

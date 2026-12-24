@@ -6,7 +6,7 @@ import { getVitalMax, getVitalMaxEstavel, calcularBarrasVida, FATOR_EXIBICAO_VIT
 import { calcularFatorMultiplicadorForca, calcularPoderAtual } from './poder';
 import { calcularCA } from './engine';
 import { CATEGORIAS_PODER } from './categoriasPoder';
-import { condicoesDaFicha, ESTADOS } from './condicoes';
+import { condicoesDaFicha, nomeDoEstado } from './condicoes';
 import { resumoDeMovimento } from './movimentoInfo';
 import { ocultoPara } from './invocacao';
 
@@ -108,8 +108,6 @@ export function dentroDaZona(pos, zona, escala = 1.5) {
     return Math.max(dX, dY, dZ) <= numero(zona.raio);
 }
 
-const ESTADO_POR_ID = Object.fromEntries(ESTADOS.map(e => [e.id, e]));
-
 // Etiquetas do cartão: Voando (altitude), Oculto (só para quem pode saber), Na zona e os estados ativos.
 export function etiquetasDoPersonagem({ ficha, nome, pos, tokensOcultos = [], zonas = [], cenaId, escala = 1.5, verOculto = false } = {}) {
     const lista = [];
@@ -122,8 +120,7 @@ export function etiquetasDoPersonagem({ ficha, nome, pos, tokensOcultos = [], zo
             .forEach((zo, i) => lista.push({ id: 'zona' + (zo.id ?? i), tipo: 'zona', texto: `Na zona: ${zo.nome || 'Zona'}` }));
     }
     condicoesDaFicha(ficha).forEach(c => {
-        const est = ESTADO_POR_ID[c.id];
-        lista.push({ id: 'estado-' + c.id, tipo: 'estado', texto: `${est ? est.nome : c.id}${c.stacks > 1 ? ' ×' + c.stacks : ''}` });
+        lista.push({ id: 'estado-' + c.id, tipo: 'estado', texto: `${nomeDoEstado(c.id)}${c.stacks > 1 ? ' ×' + c.stacks : ''}` });
     });
     return lista;
 }

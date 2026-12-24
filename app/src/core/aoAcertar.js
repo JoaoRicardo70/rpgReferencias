@@ -4,7 +4,8 @@
 //   em quem acertou — curar a Vida (curarAtacante) ou restaurar uma energia (energiaAtacante), em valor fixo, % do atual ou % do máximo;
 //   no alvo (só personagens com ficha) — drenar a energia dele (drenarEnergiaAlvo; com `roubar`, quem acertou ganha exatamente o que saiu do alvo)
 //   ou enfraquecê-lo (debuffAlvo: -N de Evasiva/Resistência/Acerto/CD por alguns turnos dele, como um buff temporário negativo do Suporte;
-//   com `empilha` acumula a cada golpe, até `maximo` se houver: ex. -5 por uso até -15).
+//   com `empilha` acumula a cada golpe, até `maximo` se houver: ex. -5 por uso até -15); ou prolongar os debuffs que ele já tinha
+//   (estenderDebuffAlvo: +N turnos nos estados negativos e nos buffs negativos com prazo).
 //   aoAcertar: [{ tipo, modo: 'fixo' | 'percAtual' | 'percMax', valor, energia?, atributo?, duracao?, empilha?, maximo?, roubar?, apenasCritico? }]
 // Em quem acertou vale UMA vez por golpe (mesmo em área) e só se algum alvo sofreu Dano; no alvo, em CADA alvo atingido que sofreu Dano. Valor fixo é na escala exibida (como o Dano); o armazenado é
 // bruto (core/vitals.js > FATOR_EXIBICAO_VITAIS). Cura e restauração nunca passam do máximo nem diminuem o que já está acima dele.
@@ -12,7 +13,7 @@
 import { danoExibidoParaBruto, FATOR_EXIBICAO_VITAIS, getTetoExibidoComFator } from './vitals.js';
 import { calcularEficaciaCura } from './engine.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
-import { efeitosDeBuffsTemporarios, somarBuffTemporario, NOME_BUFF_CURA_REDUZIDA, PROPRIEDADE_CURA_REDUZIDA, fatorDeBuffCura, menorFatorCuraReduzida } from './suporte.js';
+import { efeitosDeBuffsTemporarios, somarBuffTemporario, NOME_BUFF_CURA_REDUZIDA, PROPRIEDADE_CURA_REDUZIDA, fatorDeBuffCura, menorFatorCuraReduzida, estenderBuffsNegativos } from './suporte.js';
 
 export const LIMITE_AO_ACERTAR = 6;
 
@@ -22,9 +23,10 @@ export const TIPOS_AO_ACERTAR = [
     { id: 'drenarEnergiaAlvo', rotulo: '🕳️ Drena energia do alvo' },
     { id: 'debuffAlvo', rotulo: '⬇️ Enfraquece o alvo (CA/Acerto)' },
     { id: 'reduzirCuraAlvo', rotulo: '🩹 Reduz a cura do alvo' },
+    { id: 'estenderDebuffAlvo', rotulo: '⏳ Prolonga os debuffs do alvo (turnos)' },
 ];
 // Tipos que mexem no ALVO (só personagens com ficha; entidades do Mapa não têm ficha).
-export const TIPOS_NO_ALVO = ['drenarEnergiaAlvo', 'debuffAlvo', 'reduzirCuraAlvo'];
+export const TIPOS_NO_ALVO = ['drenarEnergiaAlvo', 'debuffAlvo', 'reduzirCuraAlvo', 'estenderDebuffAlvo'];
 // Cura reduzida: fator da eficácia de cura do alvo (0.5 = metade). Limites do fator.
 export const FATOR_CURA_MIN = 0.01;
 export const FATOR_CURA_MAX = 1;
@@ -82,6 +84,7 @@ export function normalizarAoAcertar(lista) {
         if (!Number.isFinite(bruto) || bruto <= 0) return;
         const valor = Math.min(modo === 'fixo' ? MAX_FIXO : MAX_PERCENTUAL, bruto);
         const item = { tipo: e.tipo, modo, valor };
+        if (e.tipo === 'estenderDebuffAlvo') { item.modo = 'fixo'; item.valor = Math.max(1, Math.min(LIMITE_DURACAO_DEBUFF, Math.floor(bruto))); } // turnos
         if (e.tipo === 'energiaAtacante' || e.tipo === 'drenarEnergiaAlvo') item.energia = ENERGIAS_AO_ACERTAR.includes(e.energia) ? e.energia : 'mana';
         // 🕳️ roubar: quem acertou recebe o que de fato saiu do alvo (sem `roubar`, dreno e ganho são independentes, como sempre).
         if (e.tipo === 'drenarEnergiaAlvo' && e.roubar) item.roubar = true;
@@ -162,6 +165,10 @@ export function aplicarAoAcertarNoRascunho(ficha, entradas, { critico = false, f
 // Entre as entradas, as que mexem no alvo (vale também para decidir se há algo a dizer sobre entidades sem ficha).
 export const entradasNoAlvo = (entradas) => (Array.isArray(entradas) ? entradas : []).filter(e => e && TIPOS_NO_ALVO.includes(e.tipo));
 
+// Turnos a somar nos debuffs que o alvo JÁ tinha (0 = nada). Os estados são prolongados em services/posGolpe.js, antes de o golpe pôr os dele.
+export const turnosParaEstender = (entradas, critico = false) => entradasNoAlvo(entradas)
+    .filter(e => e.tipo === 'estenderDebuffAlvo' && (critico || !e.apenasCritico)).reduce((t, e) => t + e.valor, 0);
+
 // Calcula o que gravar na ficha do alvo-personagem (sem alterar nada): { campos, buffs, textos }.
 //   campos — mudanças por caminho para salvarCamposPersonagem, ex.: { 'mana/atual': 1234 };
 //   buffs  — a lista NOVA de buffsTemporarios do alvo (ou null se nada mudou).
@@ -172,6 +179,12 @@ export function resolverAoAcertarNoAlvo(entradas, fichaAlvo, { critico = false, 
     if (!fichaAlvo) return resultado;
     let lista = Array.isArray(fichaAlvo.buffsTemporarios) ? fichaAlvo.buffsTemporarios : [];
     let n = 0;
+    // ⏳ Antes de tudo: só os buffs negativos que já estavam lá.
+    const estender = turnosParaEstender(entradas, critico);
+    if (estender > 0) {
+        const r = estenderBuffsNegativos(lista, estender);
+        if (r.nomes.length > 0) { lista = r.lista; resultado.buffs = lista; resultado.textos.push(`⏳ ${r.nomes.join(', ')}: +${estender} turno(s)`); }
+    }
     entradasNoAlvo(entradas).forEach((e) => {
         if (e.apenasCritico && !critico) return;
         const quem = e.origem ? `${e.origem}: ` : '';

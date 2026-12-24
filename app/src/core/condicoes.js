@@ -8,11 +8,13 @@
 //   Sangrando: a cada SANGRANDO_POR_EXAUSTAO stacks soma 1 nível de Exaustão
 //   Queimado: com QUEIMADO_VULNERAVEL stacks fica Vulnerável · Criogenia: Lento e, com CRIOGENIA_IMOBILIZA stacks, Imobilizado
 //   Petrificado: 1 Lento → 2 Vulnerável → 3 Imobilizado → 4+ Petrificado (Incapacitado)
-//   Estados novos (45 estados no total; core/estadosNovos.js: paralisado, atordoado, em choque, caído, agarrado, impedido, fraco, debilitado, adoecido, enjoado,
-//   sufocado, eletrizado, intimidado, apavorado, banido, dilacerante, dolorido, inconsciente, cego, surdo, mudo e os 7 estados-flag presa, flanqueado, fintado, escondido, invisivel, escalando, correndo): declarados lá, somados aqui
+//   Estados novos (46 estados no total; core/estadosNovos.js: paralisado, atordoado, em choque, caído, agarrado, impedido, fraco, debilitado, adoecido, enjoado,
+//   sufocado, eletrizado, intimidado, apavorado, banido, dilacerante, dolorido, inconsciente, dormindo, cego, surdo, mudo e os 7 estados-flag presa, flanqueado, fintado, escondido, invisivel, escalando, correndo): declarados lá, somados aqui
 //   em estadosEfetivos/modificadoresDeEstados, sem código por estado nos consumidores. `cegosurdo` segue como sempre foi.
+//   As condições criadas pelo Mestre no Compêndio (core/estadosDaMesa.js) entram no fim de ESTADOS por registrarEstadosDaMesa.
 // ==========================================
 
+import { trocarCatalogoDaMesa, ehIdDaMesa, idDaMesaValido } from './estadosDaMesa.js';
 import { ESTADOS_NOVOS, somarEfeitosNovos, descreverEfeitoNovo, definicaoEstadoNovo } from './estadosNovos.js';
 
 export const MAX_STACKS = 6;
@@ -49,9 +51,15 @@ export const ESTADOS = [
     ...ESTADOS_NOVOS.map(e => ({ id: e.id, nome: e.nome, icone: e.icone }))
 ];
 const IDS = new Set(ESTADOS.map(e => e.id));
-export const ehEstadoValido = (id) => typeof id === 'string' && IDS.has(id);
-export const nomeDoEstado = (id) => (ESTADOS.find(e => e.id === id) || { nome: String(id) }).nome;
+export const ehEstadoValido = (id) => typeof id === 'string' && (IDS.has(id) || idDaMesaValido(id));
+export const nomeDoEstado = (id) => (ESTADOS.find(e => e.id === id) || { nome: ehIdDaMesa(id) ? 'Condição da mesa' : String(id) }).nome;
 export const iconeDoEstado = (id) => (ESTADOS.find(e => e.id === id) || { icone: '❔' }).icone;
+
+// 🧪 Troca as condições da mesa no fim de ESTADOS (a mesma lista que os seletores leem). `condicoes` = overrides do Compêndio já mesclados.
+export function registrarEstadosDaMesa(condicoes) {
+    const daMesa = trocarCatalogoDaMesa(condicoes).map(e => ({ id: e.id, nome: e.nome, icone: e.icone }));
+    ESTADOS.splice(IDS.size, ESTADOS.length, ...daMesa);
+}
 
 // 🔻 "Debuff" do alvo (condição `alvo_com_debuff`, core/efeitosCondicionais.js) = QUALQUER estado em `condicoes` que seja prejudicial ao portador
 // OU um buff temporário negativo (core/suporte.js > temBuffNegativo). Só os estados-flag de situação/posição do próprio personagem NÃO contam:
@@ -221,7 +229,20 @@ const rolarSoma = (qtd, faces, rolar) => {
 export function danoDeEstadosNoTurno(ficha, rolar = (faces) => Math.floor(Math.random() * faces) + 1) {
     const partes = [];
     condicoesDaFicha(ficha).forEach((c) => {
-        const d = DANO_POR_TURNO[c.id];
+        const def = DANO_POR_TURNO[c.id] ? null : definicaoEstadoNovo(c.id); // condição da mesa: o dado vem do catálogo
+        const d = DANO_POR_TURNO[c.id] || (def && def.dano);
+        if (!d) return;
+        const qtd = d.qtd * c.stacks;
+        partes.push({ id: c.id, stacks: c.stacks, dado: `${qtd}d${d.faces}`, dano: rolarSoma(qtd, d.faces, rolar) });
+    });
+    return { total: partes.reduce((s, p) => s + p.dano, 0), partes };
+}
+
+// 💥 Dano extra que os estados do ALVO somam a um golpe que o atingiu (def.danoAtingido, por stack). Mesma forma de danoDeEstadosNoTurno.
+export function danoAoSerAtingido(ficha, rolar = (faces) => Math.floor(Math.random() * faces) + 1) {
+    const partes = [];
+    condicoesDaFicha(ficha).forEach((c) => {
+        const d = (definicaoEstadoNovo(c.id) || {}).danoAtingido;
         if (!d) return;
         const qtd = d.qtd * c.stacks;
         partes.push({ id: c.id, stacks: c.stacks, dado: `${qtd}d${d.faces}`, dano: rolarSoma(qtd, d.faces, rolar) });

@@ -2,7 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import LimiteDeErro from './components/layout/LimiteDeErro'
+import { ligarEstadosDaMesa } from './services/estadosDaMesa'
 import '../css/styles.css'
+
+// 🧪 Antes do React: as condições criadas no Compêndio entram no catálogo antes de qualquer tela redesenhar.
+ligarEstadosDaMesa()
 
 // 👇 INJEÇÃO DO PWA (A Ignição do Motor) 👇
 import { registerSW } from 'virtual:pwa-register'

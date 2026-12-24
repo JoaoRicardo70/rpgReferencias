@@ -7,7 +7,8 @@
 // que resta e o novo; reaplicar SEM duração (permanente) torna o estado permanente; estado permanente que recebe um prazo continua permanente.
 // Os estados de condicoes.js não conhecem a duração: aqui só se mexe em `condicoes` através de condicoes.js.
 // ==========================================
-import { ehEstadoValido, condicoesDaFicha, aplicarEstadoNaFicha, tirarEstado, nomeDoEstado, iconeDoEstado, MAX_STACKS } from './condicoes.js';
+import { ehEstadoValido, condicoesDaFicha, aplicarEstadoNaFicha, tirarEstado, nomeDoEstado, iconeDoEstado, MAX_STACKS, ESTADOS_NAO_NEGATIVOS } from './condicoes.js';
+import { definicaoEstadoNovo } from './estadosNovos.js';
 
 export const DURACAO_ESTADO_MAX = 99;
 export const LIMITES_DURACAO_DADO = { qtdMax: 20, facesMax: 100, bonusMax: 99 };
@@ -141,6 +142,34 @@ export function removerEstadoComDuracao(ficha, id) {
     if (lista.length === 0) delete ficha.condicoes; else ficha.condicoes = lista;
     sincronizarDuracoes(ficha);
     return true;
+}
+
+// 😴 O portador sofreu dano: os estados que se desfazem com ele (Dormindo, ou uma condição da mesa) perdem 1 stack. Muta a ficha.
+// Devolve as frases dos que acabaram; `mudou` diz se há algo a gravar.
+export function perderCargasComDano(ficha, nome = '') {
+    const afetados = condicoesDaFicha(ficha).filter(c => (definicaoEstadoNovo(c.id) || {}).perdeCargaComDano);
+    if (afetados.length === 0) return { mudou: false, textos: [] };
+    const textos = [];
+    afetados.forEach((c) => {
+        const lista = tirarEstado(ficha.condicoes, c.id, 1);
+        if (lista.length === 0) delete ficha.condicoes; else ficha.condicoes = lista;
+        if (c.stacks > 1) return;
+        const { aoSair } = definicaoEstadoNovo(c.id);
+        textos.push(`${iconeDoEstado(c.id)} ${aoSair ? `${nome || 'O alvo'} ${aoSair}` : `${nomeDoEstado(c.id)} terminou`}`);
+    });
+    sincronizarDuracoes(ficha);
+    return { mudou: true, textos };
+}
+
+// ⏳ Estende em `turnos` o prazo dos estados NEGATIVOS que têm prazo (os permanentes ficam como estão). Muta a ficha; devolve os ids.
+export function estenderEstadosNegativos(ficha, turnos) {
+    const n = normalizarDuracao(turnos);
+    const mapa = duracoesDaFicha(ficha);
+    const ids = n === null ? [] : Object.keys(mapa).filter(id => mapa[id] < DURACAO_ESTADO_MAX && !ESTADOS_NAO_NEGATIVOS.includes(id));
+    if (ids.length === 0) return [];
+    ids.forEach((id) => { mapa[id] = Math.min(DURACAO_ESTADO_MAX, mapa[id] + n); });
+    gravarMapa(ficha, mapa);
+    return ids;
 }
 
 // Fim do turno do dono: cada estado com prazo perde 1 turno; os que chegam a 0 saem por completo.

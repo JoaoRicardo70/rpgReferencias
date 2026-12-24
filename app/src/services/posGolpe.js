@@ -5,11 +5,13 @@
 // ==========================================
 import useStore from '../stores/useStore';
 import { salvarCamposPersonagem } from './firebase-sync';
-import { aplicarEstadoComDuracao } from '../core/duracaoEstados';
+import { aplicarEstadoComDuracao, estenderEstadosNegativos } from '../core/duracaoEstados';
+import { nomeDoEstado, iconeDoEstado, danoAoSerAtingido, descreverDanoDeEstados } from '../core/condicoes';
+import { definicaoEstadoNovo } from '../core/estadosNovos';
 import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../core/estadosGolpe';
 import { reflexosDisponiveis, calcularReflexo, descreverReflexo, custoDoReflexo } from '../core/reflexo';
-import { entradasNoAlvo, resolverAoAcertarNoAlvo } from '../core/aoAcertar';
-import { absorverEmPersonagem } from './danoAlvo';
+import { entradasNoAlvo, resolverAoAcertarNoAlvo, turnosParaEstender } from '../core/aoAcertar';
+import { absorverEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
 import { bloqueioPorImunidade } from '../core/marcas';
 import { zenkaiAposGasto } from '../core/zenkaiMedicao';
@@ -46,7 +48,7 @@ export function aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico = false, 
     if (!alvo || !Array.isArray(estados) || estados.length === 0) return { texto: '', alvo };
     const r = resolverEstadosNoAlvo(estados, alvo.isPersonagem ? alvo.ficha : null, { critico });
     const alvoFinal = gravarEstadosNoAlvo(idAlvo, alvo, r.aplicados, fonte);
-    return { texto: descreverResolucao(r, alvo.nome), alvo: alvoFinal };
+    return { texto: descreverResolucao(r, alvo.nome), alvo: alvoFinal, aplicados: r.aplicados };
 }
 
 // Reflexo AUTOMÁTICO do alvo-personagem: o primeiro com `automatico` que ele consiga pagar. Cobra o custo dele e devolve
@@ -77,6 +79,29 @@ export function resolverReflexoAutomatico({ alvo, danoNoAlvo, danoOriginal, nome
     return neutro;
 }
 
+// 💥 O golpe de `dano` com o que os estados do alvo somam a quem o atinge (condição da mesa com `danoAtingido`). Sem dano ou com o alvo imune, nada muda.
+export function danoComEstadosDoAlvo(dano, ficha, nomeAlvo = '') {
+    if (!(dano > 0) || !ficha || temImunidadeTotal(ficha)) return { dano, texto: '' };
+    const r = danoAoSerAtingido(ficha);
+    return r.total > 0 ? { dano: dano + r.total, texto: `${nomeAlvo ? `${nomeAlvo}: ` : ''}+${r.total.toLocaleString('pt-BR')} de dano (${descreverDanoDeEstados(r)})` } : { dano, texto: '' };
+}
+
+// O que muda nos estados que o alvo JÁ tinha, antes de o golpe pôr os dele: o dano tira 1 stack de Dormindo e afins e o "Ao acertar"
+// pode prolongar os negativos. Grava só esses campos e devolve o alvo com eles.
+function mexerNosEstadosAnteriores(alvo, turnos, textos) {
+    if (!alvo.isPersonagem || !alvo.ficha) return alvo;
+    const perdeu = cargasPerdidasComDano(alvo.ficha, alvo.nome);
+    const ficha = perdeu ? { ...alvo.ficha, condicoes: perdeu.campos.condicoes || undefined, duracaoEstados: perdeu.campos.duracaoEstados || undefined } : { ...alvo.ficha };
+    const ids = turnos > 0 ? estenderEstadosNegativos(ficha, turnos) : [];
+    if (!perdeu && ids.length === 0) return alvo;
+    if (perdeu) textos.push(...perdeu.textos);
+    if (ids.length > 0) textos.push(`${alvo.nome}: ⏳ ${ids.map(id => `${iconeDoEstado(id)} ${nomeDoEstado(id)}`).join(', ')} +${turnos} turno(s)`);
+    salvarCamposPersonagem(alvo.personagemNome, { ...(perdeu ? perdeu.campos : {}), ...(ids.length > 0 ? { duracaoEstados: ficha.duracaoEstados } : {}) });
+    return { ...alvo, ficha };
+}
+
+const saiComDano = (id) => !!(definicaoEstadoNovo(id) || {}).perdeCargaComDano;
+
 // Um por golpe: reúne o que acontece em CADA alvo atingido (Reflexo automático, depois os estados) e soma o Dano que volta
 // para o atacante. `aplicar(idAlvo, alvo, dano)` devolve o Dano que o alvo realmente sofre (0 se o Reflexo devolveu tudo).
 // `aoAcertar` (core/aoAcertar.js): o que o ATACANTE ganha ao acertar; vale uma vez por golpe, só se algum alvo sofreu Dano (resultado()).
@@ -84,6 +109,8 @@ export function resolverReflexoAutomatico({ alvo, danoNoAlvo, danoOriginal, nome
 export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [] } = {}) {
     const textos = [];
     const escudosPosAbsorcao = new Map(); // alvo-personagem: lista de escudos gravada após a absorção
+    const estadosPosGolpe = new Map(); // alvo-personagem: { condicoes, duracaoEstados } gravados por este golpe (os reusos partem deles)
+    const jaAcordou = new Set(); // alvos cujos estados que se desfazem com dano (Dormindo) já foram tratados aqui
     let danoAtacante = 0;
     let danoAtacanteAntesDaCena = 0; // parte devolvida que ainda não passou pelos modificadores da Cena
     let atingiuComDano = false;
@@ -93,7 +120,8 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
     let avisouSemFicha = false;
     const roubado = {}; // energia -> bruto tirado dos alvos pelo dreno com `roubar` (vai para quem acertou)
     return {
-        aplicar(idAlvo, alvo, danoNoAlvo) {
+        aplicar(idAlvo, alvoDoGolpe, danoNoAlvo) {
+            let alvo = alvoDoGolpe;
             if (!alvo) return danoNoAlvo;
             // 🛡️ God Mode (Imunidade total do alvo-personagem): ignora TUDO — nada de Reflexo, estados do golpe, 'Ao acertar' no alvo, escudo
             // gasto nem efeitos no atacante que dependem de ter causado Dano (atingiuComDano continua falso). Sem Imunidade nada muda.
@@ -110,9 +138,16 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                 const r = resolverReflexoAutomatico({ alvo, danoNoAlvo: dano, danoOriginal, nomeAtacante, custoGolpeTotal });
                 if (r.texto) { dano = r.danoNoAlvo; danoAtacante += r.danoNoAtacante; if (r.antesDaCena) danoAtacanteAntesDaCena += r.danoNoAtacante; textos.push(r.texto); devolveu = true; }
             }
+            if (dano > 0 && alvo.isPersonagem) {
+                // Quem este golpe faz dormir não acorda com ele mesmo: o que se desfaz com dano é tratado aqui, e não na gravação da Vida.
+                if ([...((alvo.ficha || {}).condicoes || []), ...estados].some(c => c && saiComDano(c.id))) jaAcordou.add(idAlvo);
+                alvo = mexerNosEstadosAnteriores(alvo, turnosParaEstender(noAlvo, critico), textos);
+                if (alvo !== alvoDoGolpe) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, []));
+            }
             if (estados.length > 0 && (devolveu ? dano > 0 : true)) {
                 const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico, fonte: nomeAtacante });
                 if (r.texto) textos.push(r.texto);
+                if (alvo.isPersonagem && r.aplicados && r.aplicados.length > 0) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, r.aplicados, nomeAtacante));
             }
             if (dano > 0 && noAlvo.length > 0) {
                 if (alvo.isPersonagem && alvo.ficha) {
@@ -128,7 +163,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                     textos.push('ℹ️ O alvo não tem ficha: dreno de energia, debuff e cura reduzida (Ao acertar) não se aplicam a ele.');
                 }
             }
-            if (dano > 0) { atingiuComDano = true; if (!primeiroAlvoAtingido) primeiroAlvoAtingido = alvo; }
+            if (dano > 0) { atingiuComDano = true; if (!primeiroAlvoAtingido) primeiroAlvoAtingido = alvoDoGolpe; }
             // 🛡️ Por último: escudos/Vida temporária do alvo-personagem absorvem o Dano final (efeitos 'Ao acertar' valem mesmo que o escudo absorva tudo).
             if (dano > 0 && alvo.isPersonagem && alvo.personagemNome) {
                 const a = absorverEmPersonagem(alvo.personagemNome, alvo.ficha, dano, alvo.nome, alvo.fichaFixa === true);
@@ -138,7 +173,14 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
             return dano;
         },
         // Use no lugar do alvo ao gravar o Dano (gravarVidaDoAlvo): leva junto os escudos pós-absorção do alvo-personagem (para os gatilhos dele partirem da lista certa).
-        alvoParaGravar(idAlvo, alvo) { return escudosPosAbsorcao.has(idAlvo) ? { ...alvo, escudosNovos: escudosPosAbsorcao.get(idAlvo) } : alvo; },
+        alvoParaGravar(idAlvo, alvo) {
+            const extra = {
+                ...(escudosPosAbsorcao.has(idAlvo) ? { escudosNovos: escudosPosAbsorcao.get(idAlvo) } : {}),
+                ...(estadosPosGolpe.has(idAlvo) ? { estadosNovos: estadosPosGolpe.get(idAlvo) } : {}),
+                ...(jaAcordou.has(idAlvo) ? { semAcordar: true } : {}),
+            };
+            return Object.keys(extra).length > 0 ? { ...alvo, ...extra } : alvo;
+        },
         // Nível do golpe (normal|critico|fatal) para o evento `atingido` do alvo-personagem: passe a gravarVidaDoAlvo({ golpe }).
         golpe() { return { nivel }; },
         // 🔔 Frases dos gatilhos do alvo (Negar morte etc.), vindas de gravarVidaDoAlvo, entram no resumo do golpe.

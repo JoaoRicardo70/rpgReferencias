@@ -16,6 +16,16 @@ import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { paraBarra } from '../core/vidaCombate';
 import { fatorDaFicha } from './vidaCombate';
 import { avisarIlusoesDoDano } from './ilusoes';
+import { perderCargasComDano } from '../core/duracaoEstados';
+
+// 😴 Dormindo e afins (core/duracaoEstados.js) perdem 1 stack com o dano: { textos, campos } a gravar (null apaga), ou null se nada muda.
+export function cargasPerdidasComDano(ficha, nome = '') {
+    const { condicoes, duracaoEstados } = ficha || {};
+    const tmp = { condicoes, ...(duracaoEstados ? { duracaoEstados } : {}) };
+    const r = perderCargasComDano(tmp, nome);
+    if (!r.mudou) return null;
+    return { textos: r.textos, campos: { condicoes: tmp.condicoes || null, ...(duracaoEstados ? { duracaoEstados: tmp.duracaoEstados || null } : {}) } };
+}
 
 // 🛡️ Escudos e Vida Temporária (core/escudos.js) de OUTRO personagem: tira do escudo dele o que der do Dano FINAL (escala exibida) e grava só
 // o campo `escudos` (null apaga). Usa a ficha mais recente do store. Devolve { restante, absorvido, texto }; sem escudos, nada é gravado.
@@ -32,8 +42,9 @@ export function absorverEmPersonagem(nome, ficha, danoExibido, nomeNoFeed = '', 
 }
 
 // `ficha` = ficha ATUAL do alvo; `vidaFinalBruta` = Vida já reduzida, na escala bruta gravada (já com a Vida de Combate aplicada por quem chamou,
-// que informa em `pontos` o dano do golpe depois do escudo, para os gatilhos verem o número em pontos e não o da barra).
-export function gravarDanoEmPersonagem(nome, ficha, vidaFinalBruta, { elemento = null, nivelOverride = null, nomeNoFeed = '', escudosNovos, eventoId, golpe, autoInfligido = false, fichaFixa = false, pontos } = {}) {
+// que informa em `pontos` o dano do golpe depois do escudo, para os gatilhos verem o número em pontos e não o da barra). `golpeou`: houve dano, mesmo que o escudo
+// tenha absorvido tudo; `semAcordar`: quem chamou já cuidou dos estados que se desfazem com dano.
+export function gravarDanoEmPersonagem(nome, ficha, vidaFinalBruta, { elemento = null, nivelOverride = null, nomeNoFeed = '', escudosNovos, eventoId, golpe, autoInfligido = false, fichaFixa = false, pontos, semAcordar = false, golpeou = false } = {}) {
     // 🔔 Alvo com Imunidade total ou gatilhos: quem grava o dano executa os gatilhos dele, sobre a ficha mais fresca, e grava só os campos tocados.
     const fresca = fichaFixa ? ficha : ((useStore.getState().personagens || {})[nome] || ficha);
     const danoBruto = (Number(fresca && fresca.vida && fresca.vida.atual) || 0) - Math.max(0, vidaFinalBruta);
@@ -42,7 +53,7 @@ export function gravarDanoEmPersonagem(nome, ficha, vidaFinalBruta, { elemento =
         // A absorção já foi gravada à parte: o clone parte da lista de escudos PÓS-absorção, para o escudo de um gatilho somar a ela (e não desfazê-la).
         if (Array.isArray(escudosNovos)) { if (escudosNovos.length > 0) clone.escudos = JSON.parse(JSON.stringify(escudosNovos)); else delete clone.escudos; }
         // O escudo já foi consumido antes (absorverEmPersonagem): aqui só o dano que sobrou, em escala exibida.
-        const r = aplicarDanoNaVidaDaFicha(clone, danoBruto / FATOR_EXIBICAO_VITAIS, { nome: nomeNoFeed || nome, jaAbsorvido: true, fatorVida: 1, danoRecebido: pontos ?? danoBruto / FATOR_EXIBICAO_VITAIS, ...(eventoId ? { eventoId } : {}), ...(golpe ? { golpe } : {}), ...(autoInfligido ? { autoInfligido: true } : {}) });
+        const r = aplicarDanoNaVidaDaFicha(clone, danoBruto / FATOR_EXIBICAO_VITAIS, { nome: nomeNoFeed || nome, jaAbsorvido: true, fatorVida: 1, danoRecebido: pontos ?? danoBruto / FATOR_EXIBICAO_VITAIS, ...(eventoId ? { eventoId } : {}), ...(golpe ? { golpe } : {}), ...(autoInfligido ? { autoInfligido: true } : {}), ...(semAcordar ? { semAcordar: true } : {}) });
         // 💥 Zenkai: só os campos alterados da telemetria (não o nó inteiro).
         const campos = camposParaGravar(clone, r.caminhos.filter(c => c !== 'vida/atual' && c !== 'combate/zenkai'));
         if (r.caminhos.includes('combate/zenkai')) Object.assign(campos, camposZenkaiAlterados(fresca.combate && fresca.combate.zenkai, clone.combate && clone.combate.zenkai));
@@ -50,13 +61,15 @@ export function gravarDanoEmPersonagem(nome, ficha, vidaFinalBruta, { elemento =
         gravarEfeitosDoDano(nome, clone, clone.vida.atual, { elemento, nivelOverride, vidaBase: Number(fresca.vida.atual) || 0, fadigaBase: Math.max(0, Number(fresca.combate && fresca.combate.fadigaExtra) || 0) });
         return { textos: r.textos, vidaFinalBruta: clone.vida.atual, anulado: r.anulado };
     }
+    const acordou = !semAcordar && !autoInfligido && (danoBruto > 0 || golpeou) && !temImunidadeTotal(fresca) ? cargasPerdidasComDano(fresca, nomeNoFeed || nome) : null;
+    if (acordou) salvarCamposPersonagem(nome, acordou.campos);
     // 💥 Zenkai do alvo (sem gatilhos o dano não passa por aplicarDanoNaVida): grava só `combate/zenkai`, calculado numa cópia da ficha mais fresca.
     if (danoBruto > 0 && !autoInfligido) {
         const z = zenkaiAposRegistrar(fresca, (c) => { if (!c.vida) return false; c.vida.atual = Math.max(0, vidaFinalBruta); return registrarDanoZenkai(c, danoBruto, getVidaMaxBrutaNpc(c)); });
         if (z) salvarCamposPersonagem(nome, z); // campos aninhados combate/zenkai/<campo>
     }
     gravarEfeitosDoDano(nome, ficha, vidaFinalBruta, { elemento, nivelOverride, vidaBase: Number(ficha && ficha.vida && ficha.vida.atual) || 0, fadigaBase: Math.max(0, Number(ficha && ficha.combate && ficha.combate.fadigaExtra) || 0) });
-    return { textos: [], vidaFinalBruta: Math.max(0, vidaFinalBruta) };
+    return { textos: acordou ? acordou.textos : [], vidaFinalBruta: Math.max(0, vidaFinalBruta) };
 }
 
 // Grava a Vida, a Fadiga dinâmica e o elemento recebido (o miolo de sempre; `ficha` = ficha atual do alvo).
@@ -93,7 +106,7 @@ export function aplicarDanoEmPersonagem(nome, ficha, danoExibido, valorRaw, { el
     const sobra = abs.absorvido > 0 ? abs.restante : (abs.imune ? 0 : Math.max(0, Number(danoExibido) || 0));
     const naBarra = paraBarra(sobra, fatorVida);
     const rawFinal = fatorVida === 1 ? semFator : danoExibidoParaBruto(naBarra);
-    const g = gravarDanoEmPersonagem(nome, ficha, Math.max(0, ((ficha && ficha.vida && ficha.vida.atual) || 0) - rawFinal), { elemento, nivelOverride, nomeNoFeed: nome, escudosNovos: abs.escudosNovos, golpe, autoInfligido, ...(naBarra !== sobra && { pontos: sobra }) });
+    const g = gravarDanoEmPersonagem(nome, ficha, Math.max(0, ((ficha && ficha.vida && ficha.vida.atual) || 0) - rawFinal), { elemento, nivelOverride, nomeNoFeed: nome, escudosNovos: abs.escudosNovos, golpe, autoInfligido, ...(abs.absorvido > 0 ? { golpeou: true } : {}), ...(naBarra !== sobra && { pontos: sobra }) });
     return { texto: abs.texto, textos: g.textos, escudosNovos: abs.escudosNovos, sobra, naBarra, anulado: g.anulado === true, vidaFinalBruta: g.vidaFinalBruta };
 }
 
@@ -101,7 +114,7 @@ export function aplicarDanoEmPersonagem(nome, ficha, danoExibido, valorRaw, { el
 export function gravarVidaDoAlvo(idAlvo, alvo, novoHpBruto, { elemento = null, golpe, pontos } = {}) {
     if (!alvo) return { textos: [] };
     if (alvo.isPersonagem) {
-        return gravarDanoEmPersonagem(alvo.personagemNome, alvo.ficha, novoHpBruto, { elemento, nomeNoFeed: alvo.nome, escudosNovos: alvo.escudosNovos, golpe, fichaFixa: alvo.fichaFixa === true, pontos });
+        return gravarDanoEmPersonagem(alvo.personagemNome, alvo.ficha, novoHpBruto, { elemento, nomeNoFeed: alvo.nome, escudosNovos: alvo.escudosNovos, golpe, fichaFixa: alvo.fichaFixa === true, pontos, ...(alvo.semAcordar ? { semAcordar: true } : {}) });
     }
     return { textos: [], vidaFinalBruta: Math.max(0, novoHpBruto) };
 }

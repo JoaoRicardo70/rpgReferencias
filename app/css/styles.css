@@ -3180,6 +3180,9 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .estados-golpe-num { max-width: 70px; }
 .estados-golpe-check { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85em; }
 .estados-golpe-reflexo { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.condicao-mecanica { display: flex; flex-direction: column; gap: 8px; border: 1px dashed #555; border-radius: 5px; padding: 10px; }
+.condicao-mecanica legend { color: #00ffcc; font-size: 0.85em; padding: 0 6px; }
+.condicao-mecanica-resumo { margin: 10px 0 0; color: #ffcc66; font-size: 0.82em; }
 .estados-efeitos { margin: 8px 0 0; padding-left: 18px; font-size: 0.85em; display: flex; flex-direction: column; gap: 3px; }
 .reflexo-escolha { display: flex; align-items: center; gap: 8px; font-size: 0.9em; margin: 6px 0; }
 .reflexo-escolha .input-neon { margin: 0; width: auto; }
