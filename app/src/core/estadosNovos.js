@@ -63,6 +63,12 @@ export const ESTADOS_NOVOS = [
         efeito: () => ({ nota: 'o Sneak Attack vale contra ele sem precisar de vantagem' })
     },
     {
+        id: 'suspenso', nome: 'Suspenso no ar', icone: '🌪️', cor: '#9fd8ff', suposicao: true,
+        desc: '• 0 de deslocamento: está erguido no ar, sem apoio.\n• Fica Vulnerável.\n• O estado não sobe o token no Mapa; use a altura se quiser mostrar.',
+        inspiracao: 'Tornado que ergue quem falha no teste de Constituição.',
+        efeito: () => ({ semMov: true, implica: ['vulneravel'] })
+    },
+    {
         id: 'agarrado', nome: 'Agarrado', icone: '🫳', cor: '#b0805a', suposicao: true,
         desc: '• 0 de deslocamento.\n• Desvantagem em Destreza e em ataques; metade da Evasiva.\n• Sem vantagem para quem o ataca.\n• 3+ stacks: fica Imobilizado.',
         inspiracao: 'Imobilizado mais fraco: preso a alguém, não a uma corrente; só 3+ stacks (agarre firme) o tornam Imobilizado de vez.',

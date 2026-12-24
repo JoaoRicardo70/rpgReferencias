@@ -116,10 +116,11 @@ export const ATRIBUTOS_AGRUPADOS = [
         options: ['detectar_ilusao', 'detectar_ilusao_dano']
     },
     // 🕶️ Percepção sem visão (core/percepcaoCega.js): propriedade BASE; o que o personagem ainda percebe no Mapa quando está Cego.
+    //   sentir_presenca — alcance em casas: sente quem está Escondido ou Invisível (core/sentirPresenca.js)
     //   perceber_sem_visao — 1 = vultos (onde há alguém) · 2 = distingue quem é quem
     {
-        label: '🕶️ PERCEPÇÃO SEM VISÃO (quando Cego)',
-        options: ['perceber_sem_visao']
+        label: '🕶️ PERCEPÇÃO SEM VISÃO',
+        options: ['perceber_sem_visao', 'sentir_presenca']
     }
 ];
 
@@ -157,7 +158,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar', 'contra_cancelar', 'contra_cancelar_livre'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
+const SO_BASE = new Set(['sentir_presenca', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

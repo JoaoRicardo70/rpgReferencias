@@ -27,6 +27,7 @@ import { UsoDiretoLista } from '../poderes/UsoDireto';
 import useMigrarHabilidadesDoPoder from '../../hooks/useMigrarHabilidadesDoPoder';
 import { usePoderesForm } from '../poderes/PoderesFormContext';
 import EstagioControle from '../poderes/EstagioControle';
+import BotaoDetonar from '../poderes/BotaoDetonar';
 import { temEstagios } from '../../core/estagios';
 import { useArsenalForm } from '../arsenal/ArsenalFormContext';
 import { useElementosForm, emogis as ELEMENTOS_EMOJIS, cores as ELEMENTOS_CORES } from '../arsenal/ElementosFormContext';
@@ -1204,8 +1205,9 @@ export function MapaTecnicasRapidas() {
         <div key={p.id} className="mapa-tecnica-estagio">
             {renderBotao(p)}
             <EstagioControle poder={p} onMudar={mudarEstagioPoder} compacto />
+            <BotaoDetonar poder={p} />
         </div>
-    ) : renderBotao(p));
+    ) : (p.auraNoChao ? <div key={p.id} className="mapa-tecnica-estagio">{renderBotao(p)}<BotaoDetonar poder={p} /></div> : renderBotao(p)));
 
     const renderBotao = (p) => (
         <button

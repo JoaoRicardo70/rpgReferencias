@@ -204,7 +204,11 @@ const useStore = create(
         }),
 
         mesaId: storedMesaId,
+        // Falta chegar o cenário DESTA mesa (o do store ainda é o padrão ou o da mesa anterior): quem fecha áreas pela cena ou pela rodada espera.
+        esperandoCenario: !!storedMesaId,
+        setEsperandoCenario: (v) => set(state => { state.esperandoCenario = !!v; }),
         setMesaId: (id) => set(state => {
+            if (id !== state.mesaId) state.esperandoCenario = !!id;
             state.mesaId = id;
             try {
                 if (id) localStorage.setItem('rpg_mesaId', id);

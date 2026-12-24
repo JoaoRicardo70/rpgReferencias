@@ -6,7 +6,7 @@ const ficha = (...condicoes) => ({ condicoes });
 
 describe('estadosDoStandee - QA', () => {
     it('todos os estados (inclusive os novos) têm ícone e nome próprios', () => {
-        expect(ESTADOS.length).toBe(48);
+        expect(ESTADOS.length).toBe(49);
         ESTADOS.forEach(e => {
             const r = estadosDoStandee(ficha({ id: e.id, stacks: 1 }), 5);
             expect(r.itens).toEqual([{ id: e.id, icone: e.icone, nome: e.nome, stacks: 1 }]);
@@ -16,13 +16,13 @@ describe('estadosDoStandee - QA', () => {
             expect(r.itens[0].nome).not.toBe(e.id);
         });
     });
-    it('todos os 48 juntos: limite respeitado e resto = 48 - limite', () => {
+    it('todos os 49 juntos: limite respeitado e resto = 49 - limite', () => {
         const todos = ESTADOS.map(e => ({ id: e.id, stacks: 1 }));
         const r = estadosDoStandee(ficha(...todos));
         expect(r.itens).toHaveLength(MAX_NO_STANDEE);
-        expect(r.resto).toBe(48 - MAX_NO_STANDEE);
+        expect(r.resto).toBe(49 - MAX_NO_STANDEE);
         const total = estadosDoStandee(ficha(...todos), 100);
-        expect(total.itens).toHaveLength(48);
+        expect(total.itens).toHaveLength(49);
         expect(total.resto).toBe(0);
     });
     it('entradas inválidas na lista são ignoradas sem quebrar', () => {

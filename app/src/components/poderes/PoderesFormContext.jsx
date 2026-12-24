@@ -23,6 +23,7 @@ import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
 import { fatorDaFicha } from '../../services/vidaCombate';
 import React, { createContext, useContext, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import useStore from '../../stores/useStore';
+import { anotarAlvoDaArea } from '../../core/auraTurno';
 import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
 import { getMaximo } from '../../core/attributes';
@@ -904,6 +905,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             // 2. Mudamos o status da forma (o que engatilha o novo Máximo de Status)
             p.ativa = !p.ativa;
             if (p.ativa) { gastarUso(ficha, p, cenaAtivaId); iniciarRecarga(p); }
+            anotarAlvoDaArea(p, lerStoreRascunho()?.alvoSelecionado); // 📍 área fixa "no alvo"
             // 🛡️ Escudo do Poder (escudoAoLigar): cria ao ligar, remove ao desligar (core/escudos.js).
             if (p.ativa && normalizarEscudoAoLigar(p.escudoAoLigar) && !sincronizarEscudoDoPoder(ficha, p, true)) semEspacoEscudo = p.nome;
             else if (!p.ativa) sincronizarEscudoDoPoder(ficha, p, false);

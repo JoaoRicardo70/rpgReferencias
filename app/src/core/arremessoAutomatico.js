@@ -13,6 +13,7 @@ import { assassinOcultando } from './classesMecanicas.js';
 import { agarrePor, DIFICULDADE_AGARRADO, STACKS_AGARRE_FIRME } from './agarrao.js';
 import { ROTULO_ATRIBUTO } from './estadosGolpe.js';
 import { stacksDe } from './condicoes.js';
+import { sentePresenca } from './sentirPresenca.js';
 import { ALTURA_MAXIMA } from './obstaculos.js';
 import { EMPURRAO_MAXIMO, normalizarEmpurrao, normalizarTecnica, descreverRequisito, DIFICULDADE_DE_TECNICA } from './empurrao.js';
 
@@ -100,6 +101,8 @@ const rotulo = (a) => ROTULO_ATRIBUTO[a] || a;
 export function motivoDeNaoPerceber(fichaAtacante, fichaAlvo) {
     const tem = (ficha, id) => stacksDe(ficha, id) > 0;
     if (tem(fichaAlvo, 'surpreso')) return 'Surpreso';
+    // 📡 Quem sente a presença do atacante (Sentido Cego, En) não depende de enxergar.
+    if (sentePresenca(fichaAlvo, fichaAtacante)) return '';
     if (tem(fichaAlvo, 'cego') || tem(fichaAlvo, 'cegosurdo')) return 'Cego';
     if (tem(fichaAtacante, 'invisivel')) return 'Atacante invisível';
     if (tem(fichaAtacante, 'escondido') || (fichaAtacante && assassinOcultando(fichaAtacante))) return 'Atacante escondido';

@@ -6,6 +6,8 @@ import useArremessoAutomatico from '../mapa/useArremessoAutomatico';
 import useExpansoesDeDominio from '../../hooks/useExpansoesDeDominio';
 import useAdaptacaoPorTipo from '../../hooks/useAdaptacaoPorTipo';
 import useGolpesNaLuta from '../../hooks/useGolpesNaLuta';
+import useAurasNoChao from '../../hooks/useAurasNoChao';
+import useSentirPresenca from '../../hooks/useSentirPresenca';
 
 // ⚙️ Efeitos que precisam rodar o tempo todo, em qualquer aba (as abas fora da tela são desmontadas pra navegação ficar leve):
 //  - Fúria Berserker: o pico de Vida perdida (ficha.combate.furiaMax) acompanha a Vida mesmo com a aba Ataque fechada;
@@ -20,6 +22,8 @@ export default function EfeitosDeFundo() {
     useArremessoAutomatico(); // só age no app do Mestre
     useGolpesNaLuta(); // ⚔️ gatilho "quando qualquer um acertar um golpe na luta"
     useAdaptacaoPorTipo(); // 🧬 resistência que cresce com golpes do mesmo tipo
+    useAurasNoChao(); // 📍 áreas fixas no chão: abre, conta as rodadas e desfaz
+    useSentirPresenca(); // 📡 avisa quem sente presenças escondidas
     useExpansoesDeDominio(); // 🌀 abre, aplica e desfaz as Expansões de Domínio (próprias; NPCs no app do Mestre)
 
     useEffect(() => {

@@ -13,7 +13,8 @@ import AjustePoderBarra from './AjustePoderBarra';
 import { OPCAO_AJUSTAR_PODER, ID_OPCAO_AJUSTAR_PODER, TEXTO_DESCRICAO_AJUSTAR_PODER, iniciarAjustePoder, ajusteEmAndamento } from '../../core/ajustePoderReacao';
 import { getPoderParaDisputa } from '../../core/disputaPoder';
 import { mascararNomesAgora } from '../shared/useCegueira';
-import { dominioSimplesAtivo, dominioSimplesAlcanca } from '../../core/dominioSimples';
+import { dominioSimplesAtivo, dominioSimplesAlcanca, movimentosNoDominio } from '../../core/dominioSimples';
+import { getRodada } from '../../core/combateEstado';
 
 // ↩️ Aviso de Reação: quando um ataque (Acerto no feed) tem VOCÊ como alvo — ou um aliado, se você tem técnica de ajuda —
 // pergunta se quer usar suas Reações (core/reacoes.js). Reagir gasta 1 Reação por opção escolhida, avisa no feed e guarda
@@ -43,6 +44,10 @@ export default function ReacaoPrompt() {
     const montadoEm = useRef(Date.now());
     const [pedido, setPedido] = useState(null);
     const [marcadas, setMarcadas] = useState([]);
+
+    // Dois avisos no mesmo instante: o segundo efeito vê aqui que o primeiro já abriu um (o estado só muda no próximo desenho).
+    const pedidoAberto = useRef(false);
+    useEffect(() => { pedidoAberto.current = !!pedido; });
 
     // Procura Acertos novos contra mim (ou contra um aliado) e monta o pedido.
     useEffect(() => {
@@ -81,10 +86,44 @@ export default function ReacaoPrompt() {
                 continue;
             }
             setMarcadas([]);
+            pedidoAberto.current = true;
             setPedido({ golpe: { chave: chaveDoGolpe(f), ts: f.ts, dados: dadosParaRerolar(f) }, atacante: f.nome, acertou: contexto.acertou, alvoNome: alvoAtingido.nome, alvoEhAliado: contexto.alvoEhAliado, opcoes, restantes: reacoesRestantes });
             break;
         }
     }, [feed, meuNome, nomeFeed, ehAtor, minhaFicha, personagens, cenario, adicionarAviso, pedido]);
+
+    // 👣 Domínio Simples: um inimigo entrou nele ou se moveu lá dentro → posso contra-atacar com a Reação. Pergunta uma vez por inimigo
+    // em cada turno (o token anda casa a casa) e, sem Reação sobrando, não incomoda.
+    const lugares = useRef(new Map());
+    const donoDosLugares = useRef('');
+    const filaDoDominio = useRef([]); // quem se moveu enquanto outro aviso estava aberto
+    const jaPerguntou = useRef({ turno: '', nomes: new Set() });
+    useEffect(() => {
+        if (!meuNome || !nomeFeed || !minhaFicha) return;
+        const eu = sanitizarNome(nomeFeed);
+        if (donoDosLugares.current !== eu) { donoDosLugares.current = eu; lugares.current.clear(); filaDoDominio.current = []; }
+        const ds = dominioSimplesAtivo(minhaFicha);
+        if (!ds) { lugares.current.clear(); filaDoDominio.current = []; return; }
+        const novos = movimentosNoDominio(minhaFicha, eu, lugares.current, personagens, cenario, ehAtor ? [] : cenario && cenario.tokensOcultos);
+        filaDoDominio.current = [...filaDoDominio.current.filter(m => !novos.some(n => n.nome === m.nome)), ...novos];
+        if (filaDoDominio.current.length === 0 || pedido || pedidoAberto.current) return;
+        // Quem já saiu da área enquanto esperava não conta mais.
+        const movidos = filaDoDominio.current.filter(m => dominioSimplesAlcanca(minhaFicha, (personagens || {})[m.nome], cenario));
+        filaDoDominio.current = [];
+        const restantes = getAcoesExibicao(minhaFicha).reacao.atual;
+        if (restantes <= 0) return;
+        const turno = `${(cenario && cenario.ativa) || 'default'}|${getRodada(cenario, cenario && cenario.ativa)}|${(cenario && cenario.turnoAtualIndex) || 0}`;
+        if (jaPerguntou.current.turno !== turno) jaPerguntou.current = { turno, nomes: new Set() };
+        const [quem, ...depois] = movidos.filter(m => !jaPerguntou.current.nomes.has(m.nome));
+        if (!quem) return;
+        filaDoDominio.current = depois;
+        const opcoes = opcoesDeReacao(minhaFicha, { acertou: false, dominioSimples: ds.poder.nome || 'ativo' }).filter(o => o.origem === 'dominioSimples');
+        if (opcoes.length === 0) return;
+        jaPerguntou.current.nomes.add(quem.nome);
+        setMarcadas([opcoes[0].id]);
+        pedidoAberto.current = true;
+        setPedido({ golpe: null, atacante: quem.nome, movimento: quem.como, acertou: false, alvoNome: nomeFeed, alvoEhAliado: false, opcoes, restantes });
+    }, [personagens, cenario, minhaFicha, meuNome, nomeFeed, ehAtor, pedido]);
 
     // 🔁 Deflexão que acertou (core/deflexao.js): quando o atacante rola o Dano do golpe, devolve esse dano a ele (só o cliente do defensor grava).
     useEffect(() => {
@@ -193,7 +232,7 @@ export default function ReacaoPrompt() {
         }
         if (escolhidas.length === 0) { setPedido(null); setMarcadas([]); return; }
         const descricao = escolhidas.map(o => `${o.nome} (${getRotuloEfeito(o.efeito)}${o.efeito === 'reduzir_dano' ? ` ${o.valor}%` : o.efeito === 'aumentar_ca' ? ` +${o.valor}` : ''})`).join(', ');
-        enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `↩️ ${nomeFeed} usou ${escolhidas.length > 1 ? `${escolhidas.length} Reações` : 'Reação'} contra o ataque de ${pedido.atacante}${pedido.alvoEhAliado ? ` em ${pedido.alvoNome}` : ''}: ${descricao}`, ts: Date.now() });
+        enviarParaFeed({ tipo: 'sistema', nome: nomeFeed, texto: `↩️ ${nomeFeed} usou ${escolhidas.length > 1 ? `${escolhidas.length} Reações` : 'Reação'} contra ${pedido.movimento ? 'o movimento' : 'o ataque'} de ${pedido.atacante}${pedido.alvoEhAliado ? ` em ${pedido.alvoNome}` : ''}: ${descricao}`, ts: Date.now() });
 
         const restam = Math.max(0, pedido.restantes - escolhidas.length);
         avisar(`Gastou ${escolhidas.length} ${escolhidas.length > 1 ? 'Reações' : 'Reação'} (restam ${restam}).`, 'info');
@@ -208,6 +247,7 @@ export default function ReacaoPrompt() {
 
     const rotuloGatilho = useMemo(() => {
         if (!pedido) return '';
+        if (pedido.movimento) return `${pedido.atacante} ${pedido.movimento === 'entrou' ? 'entrou no' : 'se moveu dentro do'} ${ehAtor ? `Domínio Simples de ${nomeFeed}` : 'seu Domínio Simples'}.`;
         if (pedido.alvoEhAliado) return `${pedido.atacante} atacou ${pedido.alvoNome}.`;
         return `${pedido.atacante} atacou ${ehAtor ? nomeFeed : 'você'} e ${pedido.acertou ? 'ACERTOU' : 'ERROU'}.`;
     }, [pedido, ehAtor, nomeFeed]);
