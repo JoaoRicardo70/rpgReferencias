@@ -217,7 +217,7 @@ export default function FeedCombate({ className }) {
                             </div>
                         )}
                         <div className="log-details" dangerouslySetInnerHTML={html(
-                            `&#x1F3B2; Rolagem de Dados: ${d.rolagem || ''}${d.rolagemMagica || ''}${d.detalheEnergia || ''}${d.detalheConta || ''}`
+                            `&#x1F3B2; Rolagem de Dados: ${d.rolagem || ''}${d.rolagemMagica || ''}${d.detalheEnergia || ''}${(isMestre || d.nome === meuNome) && d.detalheEnergiaOculta ? `${d.detalheEnergiaOculta} 🫥` : ''}${d.detalheConta || ''}`
                         )} />
 
                         {/* ⚖️ Dano em área: o recalculo por alvo é do Mestre; o jogador só vê a efetividade, se perceber */}

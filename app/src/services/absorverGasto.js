@@ -6,6 +6,7 @@ import { absorcoesDoGolpe } from '../core/absorverGasto';
 import { FATOR_EXIBICAO_VITAIS } from '../core/vitals';
 import { habilidadeEhSecreta } from '../core/habilidadesPoder';
 import { ocultoPara } from '../core/invocacao';
+import { separarEnergias } from '../core/energiaEscondida';
 import { ROTULO_ENERGIA_SUPORTE } from './suporte';
 
 export function absorverGastoDoGolpe(drenos, { atacante, fichaAtacante } = {}) {
@@ -21,9 +22,10 @@ export function absorverGastoDoGolpe(drenos, { atacante, fichaAtacante } = {}) {
             const texto = Object.keys(ganhos).filter(k => ganhos[k] >= FATOR_EXIBICAO_VITAIS).map(k => `${Math.floor(ganhos[k] / FATOR_EXIBICAO_VITAIS).toLocaleString('pt-BR')} de ${ROTULO_ENERGIA_SUPORTE[k] || k}`).join(' e ');
             if (!texto) return;
             const frase = `🌀 ${dono} absorveu ${texto} do golpe de ${atacante} (${poder.nome || 'Domínio Simples'})`;
-            // Dono ou atacante oculto no Mapa, ou Habilidade secreta: só o Mestre lê.
+            // Dono ou atacante oculto no Mapa, Habilidade secreta ou energia escondida: só o Mestre lê.
             const oculto = (nome) => ocultoPara({ nome, ficha: fichas[nome], tokensOcultos: st.cenario && st.cenario.tokensOcultos });
-            const segredo = habilidadeEhSecreta(poder) || oculto(dono) || oculto(atacante);
+            const energiaEscondida = separarEnergias(fichaAtacante, Object.keys(ganhos)).escondidas.length > 0;
+            const segredo = habilidadeEhSecreta(poder) || oculto(dono) || oculto(atacante) || energiaEscondida;
             enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: segredo ? '🌀 A energia do golpe foi absorvida por alguém.' : frase, ...(segredo ? { textoMestre: frase } : {}) });
         });
     } catch (e) { console.error('Absorver o gasto falhou', e); }

@@ -10,8 +10,8 @@ const NAO_ESCALAM = ['vantagem', 'desvantagem', 'piso_d20', 'margem_critico', 'm
 
 describe('ATRIBUTOS_COM_QUANDO / ATRIBUTOS_COM_ESCOPO', () => {
     it('listas exatas', () => {
-        expect([...ATRIBUTOS_COM_QUANDO].sort()).toEqual(['acerto', 'evasiva', 'resistencia', 'iniciativa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', 'dano_dados', 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', ...NAO_ESCALAM].sort());
-        expect(ATRIBUTOS_COM_ESCOPO).toEqual(['vantagem', 'desvantagem', 'piso_d20']);
+        expect([...ATRIBUTOS_COM_QUANDO].sort()).toEqual(['acerto', 'evasiva', 'resistencia', 'iniciativa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', 'dano_dados', 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', ...NAO_ESCALAM].sort());
+        expect(ATRIBUTOS_COM_ESCOPO).toEqual(['vantagem', 'desvantagem', 'piso_d20', 'expertise']);
     });
     it('todo atributo com escopo tambem aceita quando', () => {
         ATRIBUTOS_COM_ESCOPO.forEach(a => expect(ATRIBUTOS_COM_QUANDO).toContain(a));

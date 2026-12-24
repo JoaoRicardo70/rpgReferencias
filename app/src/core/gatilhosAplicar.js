@@ -7,7 +7,7 @@
 import { zerarAdaptacaoTipos, CAMINHO_ADAPTACAO_TIPOS } from './adaptacaoTipo.js';
 import { danoDaLuta, zerarDanoDaLuta, CAMINHO_DANO_DA_LUTA, MODO_CURA_DANO_DA_LUTA } from './danoDaLuta.js';
 import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS, getTetoExibidoComFator } from './vitals.js';
-import { coletarGatilhos, avaliarGatilhos, PROFUNDIDADE_MAX_GATILHOS } from './gatilhos.js';
+import { coletarGatilhos, avaliarGatilhos, PROFUNDIDADE_MAX_GATILHOS, ROTULO_ACAO_PERDIDA } from './gatilhos.js';
 import { atualizarContador, resetarContadoresDeCena } from './contadores.js';
 import { nomeDoEstado } from './condicoes.js';
 import { aplicarEstadoComDuracao, removerEstadoComDuracao, limparDuracoes, sortearDuracao, rotuloDuracao } from './duracaoEstados.js';
@@ -24,6 +24,7 @@ import { adicionarEscudo, removerEscudo } from './escudos.js';
 import { gastarUso, limiteDeUsos } from './usosPoder.js';
 import { listarHabilidades, chaveDaHabilidade } from './habilidadesPoder.js';
 import { somarBuffTemporario } from './suporte.js';
+import { sincronizarAcoes, TIPOS_ACAO } from './acoes.js';
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from './ataquesNoTurno.js';
 import { danosAdiados, CAMINHO_DANOS_ADIADOS } from './danoAdiado.js';
 import { zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from './movimentoNoTurno.js';
@@ -208,6 +209,19 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                     partes.push(`${fmtN((novo - atual) / FATOR_EXIBICAO_VITAIS)} de ${k}`);
                 });
                 if (partes.length > 0) textos.push(`${nome} recuperou ${partes.join(', ')}`);
+                break;
+            }
+            case 'perderAcoes': {
+                sincronizarAcoes(ficha);
+                const tipos = a.acao === 'todas' ? TIPOS_ACAO : [a.acao];
+                let perdeu = 0;
+                tipos.forEach((t) => {
+                    const antes = ficha.acoes[t].atual;
+                    ficha.acoes[t].atual = Math.max(0, antes - a.valor);
+                    if (antes > ficha.acoes[t].atual) caminhos.add(`acoes/${t}/atual`); // nunca o nó inteiro: o começo do turno grava os campos de dentro
+                    perdeu = Math.max(perdeu, antes - ficha.acoes[t].atual);
+                });
+                if (perdeu > 0) { textos.push(`${nome} perdeu ${a.acao === 'todas' ? 'até ' : ''}${perdeu} ${ROTULO_ACAO_PERDIDA[a.acao]}`); }
                 break;
             }
             case 'escudo': {
@@ -586,7 +600,7 @@ export function camposParaGravar(ficha, caminhos) {
 
 // Campos de gatilhos/condições que mudaram entre duas versões da ficha (para gravar só eles no Firebase de OUTRO jogador).
 // Formato { caminho: valor | null }. Usado no início do turno (estados que tiram Vida, Imunidade total que passa).
-const CAMINHOS_GATILHOS = ['ganhosPermanentes/poderCalculado', 'ganhosPermanentes/fatorPoder', ...CAMINHOS_RASTRO, ...CAMINHOS_ADAPTACAO, 'combate/ganhosAntesDoCombate', ...CAMINHOS_ZENKAI, 'ganhosCombate/poderCalculado', 'ganhosCombate/fatorPoder', 'condicoes', 'duracaoEstados', 'combate/imunidadeTotal', 'combate/gatilhos', 'combate/usosPoderes', CAMINHO_DANO_DA_LUTA, CAMINHO_OFERTAS, CAMINHO_SEM_ENCADEIO, CAMINHO_REDUCAO_CUSTO];
+const CAMINHOS_GATILHOS = ['ganhosPermanentes/poderCalculado', 'ganhosPermanentes/fatorPoder', ...CAMINHOS_RASTRO, ...CAMINHOS_ADAPTACAO, 'combate/ganhosAntesDoCombate', ...CAMINHOS_ZENKAI, 'ganhosCombate/poderCalculado', 'ganhosCombate/fatorPoder', 'condicoes', 'duracaoEstados', 'combate/imunidadeTotal', 'combate/gatilhos', 'combate/usosPoderes', ...TIPOS_ACAO.map(t => `acoes/${t}/atual`), CAMINHO_DANO_DA_LUTA, CAMINHO_OFERTAS, CAMINHO_SEM_ENCADEIO, CAMINHO_REDUCAO_CUSTO];
 export function camposDeGatilhosAlterados(antes, depois) {
     const lido = (f, caminho) => caminho.split('/').reduce((v, p) => (v === undefined || v === null ? undefined : v[p]), f);
     const mudados = CAMINHOS_GATILHOS.filter(c => JSON.stringify(lido(antes, c)) !== JSON.stringify(lido(depois, c)));

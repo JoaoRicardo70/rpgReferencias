@@ -13,6 +13,7 @@ import { montarAlvoPersonagem, motivoBloqueioAlvo, idAlvoPersonagem } from '../c
 import { BASE_CA } from '../core/utils';
 import { getPoderParaDisputa } from '../core/disputaPoder';
 import { evasaoDaFicha } from '../core/evasao';
+import { tentarDesviar } from '../core/desviarProjetil';
 import { seBloqueadoDaFicha } from '../core/bloqueioParcial';
 import { reacaoDeRedirecionar, redirecionarDisponivel, candidatosAoLado } from '../core/redirecionar';
 import { contraAtaqueDisponivel, escolhaDoAlvo, escolheuContra, resultadoDoContra, situacaoDoContra } from '../core/contraAtaque';
@@ -286,11 +287,13 @@ function publicar(id) {
     const { itens, revelacoes } = resolverPedido(pendente, pendente.escolhas, (a, escolha) => {
         const ficha = fichaDe(a.nome);
         const evasao = golpeEmArea(pendente) && escolha === 'evasiva' ? evasaoDaFicha(ficha) : 0;
-        return { defesa: caDe(ficha, escolha), poderAlvo: getPoderParaDisputa(ficha, s.divisorPoderMesa), evasao };
+        const desviar = mesmoNome(a.nome, pendente.feedBase.nome) ? null : () => tentarDesviar(ficha, fichaDe(pendente.feedBase.nome));
+        return { defesa: caDe(ficha, escolha), poderAlvo: getPoderParaDisputa(ficha, s.divisorPoderMesa), evasao, desviar };
     });
     const automatico = itens.length === 1 && !!itens[0].automatico;
     enviarParaFeed({ ...pendente.feedBase, ts: Date.now(), alvosArea: itens, defesaPedidoId: pendente.id, ...(automatico ? { acertoAutomatico: true } : {}) });
     revelacoes.forEach(r => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: textoDaRevelacao(pendente.feedBase.nome, r) }));
+    itens.filter(i => i.desviou).forEach(i => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🏹 ${i.nome} desviou do projétil de ${pendente.feedBase.nome}.` }));
     const textos = dispararResultadoDoAcerto(itens, { atacanteSouEu: pendente.atacanteSouEu, nomeAtacante: pendente.feedBase.nome });
     if (textos && textos.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🔔 ${textos.join(' · ')}` });
 }

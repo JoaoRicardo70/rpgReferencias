@@ -1,7 +1,7 @@
 // ==========================================
 // 👣 QUADRADOS PERCORRIDOS NO TURNO — contador mínimo, puro (sem imports). Fonte da escala `escalaMovimento` dos efeitos
 // (core/efeitos-resolver.js): "+NdM de dano por quadrado percorrido", "+N de acerto por quadrado" etc., SEMPRE com um teto.
-//   ficha.combate.quadradosNoTurno = quadrados que o PRÓPRIO token do portador andou no Mapa desde o início do turno dele.
+//   ficha.combate.quadradosNoTurno = quadrados que o token do portador andou no Mapa desde o início do turno dele.
 // • Soma quando o portador move o próprio token (components/mapa/MapaFormContext.jsx > handleCellClick), SÓ em combate (iniciativa > 0) e na mesma cena.
 // • Movimento grande (teleporte) conta no máximo LIMITE_QUADRADOS_POR_MOVIMENTO de uma vez; o contador inteiro fica em LIMITE_QUADRADOS_NO_TURNO.
 // • Volta a ZERO no início do turno do portador, no inicioDeLuta e no fimDeLuta (como core/ataquesNoTurno.js).

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { getIdentificacoes, montarTextoIdentificacao } from '../../core/identificacao';
+import { veEnergiaEscondida } from '../../core/energiaEscondida';
 import { mascararNomesAgora } from '../shared/useCegueira';
 
 // 🔍 Quando um ataque NOVO (Dano no feed) tem VOCÊ como alvo e você tem uma técnica com o efeito "identificar tipo do ataque"
@@ -33,7 +34,7 @@ export default function IdentificacaoAtaque() {
             const alvos = Array.isArray(f.alvosAplicados) ? f.alvosAplicados : [];
             if (!sou(f.alvoNome, eu) && !alvos.some(a => sou(a, eu))) continue;
 
-            const texto = montarTextoIdentificacao(f.nome, f.tipoAtaque, f.energiasUsadas, getIdentificacoes(minhaFicha));
+            const texto = montarTextoIdentificacao(f.nome, f.tipoAtaque, f.energiasUsadas, getIdentificacoes(minhaFicha), Array.isArray(f.energiasEscondidas) && veEnergiaEscondida(minhaFicha) ? f.energiasEscondidas : []);
             if (texto) adicionarAviso(mascararNomesAgora(texto), 'info');
         }
     }, [feed, meuNome, minhaFicha, adicionarAviso]);

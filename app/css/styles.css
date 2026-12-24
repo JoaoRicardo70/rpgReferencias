@@ -3490,6 +3490,10 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .prof-energia-campo label { display: block; color: var(--cor-destaque); font-size: 0.85em; font-weight: bold; }
 .prof-energia-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 6px; }
 
+/* 🎲 Opções da próxima rolagem na aba Testes */
+.testes-opcao span { display: block; color: #aaa; font-size: 0.85em; }
+.testes-opcao select { width: 100%; margin: 0; }
+
 /* 🔔 Gatilhos de um Poder (components/poderes/GatilhosEditor.jsx, core/gatilhos.js) */
 .gatilhos-editor-celula { grid-column: 1 / -1; }
 .gatilhos-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--border-primary); border-radius: 8px; }

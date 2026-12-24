@@ -103,11 +103,16 @@ export const EVENTOS_GATILHO = [
     { id: 'contadorAtingiu', fase: 'depois', rotulo: 'Quando um contador chegar a N (por gatilho)' },
     { id: 'armaTrocada', fase: 'depois', rotulo: 'Quando eu equipar uma arma' },
 ];
+// perderAcoes: qual Ação sai do turno ('todas' = a mesma quantidade de cada uma).
+export const ACOES_QUE_PERDE = ['padrao', 'bonus', 'reacao', 'todas'];
+export const ROTULO_ACAO_PERDIDA = { padrao: 'Ação(ões)', bonus: 'Ação(ões) Bônus', reacao: 'Reação(ões)', todas: 'de cada tipo de Ação' };
+
 export const ACOES_GATILHO = [
     { id: 'anularDano', rotulo: 'Anular o dano' },
     { id: 'definirVida', rotulo: 'Ficar com N de vida' },
     { id: 'curar', rotulo: 'Curar' },
     { id: 'restaurarEnergia', rotulo: 'Recuperar energia' },
+    { id: 'perderAcoes', rotulo: 'Perder Ações do turno' },
     { id: 'escudo', rotulo: 'Ganhar escudo' },
     { id: 'buff', rotulo: 'Ganhar buff' },
     { id: 'limparCondicoes', rotulo: 'Limpar condições' },
@@ -189,6 +194,11 @@ export function normalizarAcaoGatilho(bruta, opcoes = {}) {
             const valor = numero(bruta.valor);
             if (valor === null || valor <= 0 || !ENERGIAS_DO_GATILHO.includes(bruta.energia)) return null;
             return { tipo: 'restaurarEnergia', energia: bruta.energia, modo, valor: limitar(valor, 0, modo === 'fixo' ? LIMITE_VALOR_GATILHO : (modo === 'percMax' ? 100 : 1000)) };
+        }
+        case 'perderAcoes': {
+            const n = Math.floor(numero(bruta.valor) ?? 1);
+            if (!(n > 0)) return null;
+            return { tipo: 'perderAcoes', acao: ACOES_QUE_PERDE.includes(bruta.acao) ? bruta.acao : 'padrao', valor: Math.min(5, n) };
         }
         case 'escudo': {
             const valor = numero(bruta.valor);
@@ -694,6 +704,7 @@ export function descreverAcaoGatilho(a, ctx = null) {
         case 'anularDano': return 'anular o dano';
         case 'definirVida': return a.valor !== undefined ? `ficar com ${fmtN(a.valor)} de vida` : `ficar com ${a.percMax}% da Vida máxima`;
         case 'curar': return a.modo === 'fixo' ? `curar ${fmtN(a.valor)}` : `curar ${a.valor}% ${a.modo === 'percDanoDaLuta' ? 'do dano sofrido na luta' : `da Vida ${a.modo === 'percMax' ? 'máxima' : 'atual'}`}`;
+        case 'perderAcoes': return `perder ${a.valor} ${ROTULO_ACAO_PERDIDA[a.acao]}`;
         case 'restaurarEnergia': return `recuperar ${a.modo === 'fixo' ? fmtN(a.valor) : `${a.valor}% ${a.modo === 'percMax' ? 'do máximo' : 'do dano recebido'}`} de ${a.energia === 'todas' ? 'todas as energias' : a.energia}`;
         case 'escudo': return `ganhar ${a.tipoEscudo === 'vidaTemporaria' ? 'vida temporária' : 'escudo'} de ${fmtN(a.valor)}`;
         case 'buff': if (a.atributo === ATRIBUTO_DANO_DADOS) return `ganhar +${a.valor} de dado de dano${a.quando ? ` (${a.quando.replace(/_/g, ' ').replace(':', ' ')})` : ''}${a.modo === 'turnos' ? ` por ${a.duracao} turno(s)` : a.modo === 'combate' ? ' até o fim do combate' : ''}`;

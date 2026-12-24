@@ -88,7 +88,7 @@ export function resolverPedido(pendente, escolhas, defesaDe) {
         const outra = escolha === 'evasiva' ? 'resistencia' : 'evasiva';
         const automatico = !!(a.automatico && a.automatico[escolha]);
         const proibicao = a.escolher !== false && automatico && !(a.automatico && a.automatico[outra]) ? DEFESAS.find(d => d.id === escolha).proibido : null;
-        const { defesa, poderAlvo, evasao = 0 } = defesaDe(a, escolha);
+        const { defesa, poderAlvo, evasao = 0, desviar = null } = defesaDe(a, escolha);
         if (proibicao) revelacoes.push({ nome: a.nome, escolha, proibicao });
         const item = resolverAcertoNoAlvo({
             nome: a.nome, defesa, acertoTotal: pendente.acertoTotal, naturalD20: pendente.naturalD20 || null,
@@ -100,6 +100,11 @@ export function resolverPedido(pendente, escolhas, defesaDe) {
         // 🛡️ Golpe que passa pelo bloqueio (core/bloqueioParcial.js): quem o segurou ainda leva parte dele. Falha crítica do atacante não passa.
         const parcial = escolha === 'resistencia' ? normalizarSeBloqueado(pendente.seBloqueado) : null;
         if (parcial && !item.acertou && item.natural !== 1) Object.assign(item, { acertou: true, bloqueado: parcial.efeitos, evasao: 100 - parcial.dano });
+        // 🏹 Atingido (no todo ou em parte) por um projétil que ele sabe desviar (core/desviarProjetil.js): o teste decide.
+        if (desviar && item.acertou && !item.automatico && desviar() === true) {
+            Object.assign(item, { acertou: false, desviou: true });
+            delete item.bloqueado; delete item.evasao;
+        }
         return item;
     });
     return { itens, revelacoes };
