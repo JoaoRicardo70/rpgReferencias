@@ -1011,7 +1011,12 @@ export function MapaFormProvider({ children }) {
         }
         // 🎭 Atuando como um NPC: o clique move a ficha DELE (só os campos de posição), não a do Mestre.
         if (atorAtivo) {
-            salvarCamposPersonagem(atorAtivo.nomeFicha, camposPosicaoNaCena(cenaRenderId, { x, y, z }));
+            // 👣 Os quadrados do turno dele também contam (core/movimentoNoTurno.js), como os de um jogador.
+            const fichaNpc = useStore.getState().personagens?.[atorAtivo.nomeFicha];
+            const deNpc = getPosicaoEntidade(fichaNpc, cenaRenderId);
+            const contagem = { iniciativa: fichaNpc?.iniciativa, combate: { quadradosNoTurno: fichaNpc?.combate?.quadradosNoTurno } };
+            const andou = deNpc && cenaRenderId === ((cenario && cenario.ativa) || 'default') ? registrarMovimento(contagem, deNpc, { x, y, z, cenaId: cenaRenderId }, cenario?.lista?.[cenaRenderId]?.escala || 1.5) : 0;
+            salvarCamposPersonagem(atorAtivo.nomeFicha, { ...camposPosicaoNaCena(cenaRenderId, { x, y, z }), ...(andou > 0 ? { [CAMINHO_QUADRADOS_NO_TURNO]: contagem.combate.quadradosNoTurno } : {}) });
             return;
         }
         const oldPos = minhaFicha?.posicoes ? minhaFicha.posicoes[cenaRenderId] : (minhaFicha?.posicao?.cenaId === cenaRenderId ? minhaFicha.posicao : null);

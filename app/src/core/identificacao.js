@@ -67,13 +67,18 @@ export function getIdentificacoes(ficha) {
     return r;
 }
 
-// Texto que o defensor vê, ou null se nada pôde ser identificado.
-export function montarTextoIdentificacao(atacante, tipoAtaque, energias, identificacoes) {
+// Texto que o defensor vê, ou null se nada pôde ser identificado. `escondidas`: energias que quem atacou escondeu e o defensor enxerga
+// (core/energiaEscondida.js); vê-las já identifica a energia, sem precisar de outro efeito.
+export function montarTextoIdentificacao(atacante, tipoBruto, energiasVisiveis, identificacoesBrutas, escondidas = []) {
+    const temEscondida = Array.isArray(escondidas) && escondidas.length > 0;
+    const identificacoes = temEscondida ? { ...identificacoesBrutas, energia: true } : identificacoesBrutas;
+    const energias = temEscondida ? [...(Array.isArray(energiasVisiveis) ? energiasVisiveis : []), ...escondidas] : energiasVisiveis;
+    const tipoAtaque = temEscondida && tipoBruto === 'Físico' ? 'Energético' : tipoBruto;
     if (!identificacoes || (!identificacoes.tipo && !identificacoes.energia)) return null;
     const partes = [];
     if (identificacoes.tipo && tipoAtaque) partes.push(`ataque ${tipoAtaque}`);
     if (identificacoes.energia) {
-        const lista = Array.isArray(energias) ? energias.map(rotuloEnergia) : [];
+        const lista = Array.isArray(energias) ? energias.map(e => (temEscondida && escondidas.includes(e) ? `${rotuloEnergia(e)} (escondida)` : rotuloEnergia(e))) : [];
         partes.push(lista.length > 0 ? `Energia: ${lista.join(' + ')}` : 'sem Energia');
     }
     if (partes.length === 0) return null;

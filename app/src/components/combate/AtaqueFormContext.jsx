@@ -38,6 +38,7 @@ import { fonteDeEstadosDaArma } from '../../core/armaEspiritualEfeitos';
 import { armaVirtualDaArmaEspiritual } from '../../core/armaEspiritualDano';
 import { getNivelDominio } from '../../core/dominios';
 import { classificarAtaque, energiasDoGolpe } from '../../core/identificacao';
+import { separarEnergias, detalheDaEnergia } from '../../core/energiaEscondida';
 import { montarNarrativa } from '../../core/descricaoAtaque';
 import { calcularFaixasCritico, classificarCritico, maiorDadoDaRolagem, explicarCritico } from '../../core/critico';
 import { escaparHtml } from '../../core/escaparHtml';
@@ -512,7 +513,7 @@ export function AtaqueFormProvider({ children }) {
             
             detalheConta += `<strong>Dano Bruto Calculado:</strong> ${resultadoFinal.toLocaleString('pt-BR')}<br/>`;
             detalheConta += `<strong>Cálculo:</strong> ${stringCalculo} = <strong style="color:#ff003c; font-size:1.2em;">${resultadoFinal.toLocaleString('pt-BR')}</strong>`;
-            if (logEnergia) {
+            if (logEnergia && separarEnergias(minhaFicha, [tipoAtiva]).escondidas.length === 0) {
                 detalheConta += `<br/><br/><span style="color:#00ffcc; font-weight:bold;">${logEnergia} debitado diretamente da ficha!</span>`;
             }
             detalheConta += `</div>`;
@@ -558,12 +559,12 @@ export function AtaqueFormProvider({ children }) {
             }
 
             extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpeLivre, tiposLivres), ...(tiposLivres.length > 0 ? { tiposDano: tiposLivres } : {}), ...(ajusteLivre ? { ajusteGolpe: ajusteLivre } : {}) };
-            const energiasManual = (tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0) ? [tipoAtiva] : [];
+            const { visiveis: energiasManual, escondidas: escondidasManual } = separarEnergias(minhaFicha, (tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0) ? [tipoAtiva] : []);
             const feedData = {
                 tipo: 'dano', ts: Date.now(), nome: nomeNoFeed, ...(ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) ? { golpeAcertoTs: ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) } : {}), dano: Math.floor(danoReduzido), letalidade: letalidadeCalculada, poderAtacante: meuPoderDisputa, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha),
-                tipoAtaque: classificarAtaque({ elemento: elementoAtivo, energias: energiasManual }).rotulo, energiasUsadas: energiasManual,
+                tipoAtaque: classificarAtaque({ elemento: elementoAtivo, energias: energiasManual }).rotulo, energiasUsadas: energiasManual, ...(escondidasManual.length > 0 ? { energiasEscondidas: escondidasManual } : {}),
                 rolagem: `${rollsLog.length > 0 ? rollsLog.length + ' rolagem(ns)' : 'Cálculo Direto'}`, rolagemMagica: "",
-                atributosUsados: 'Manual', detalheEnergia: logEnergia ? `(${logEnergia})` : '',
+                atributosUsados: 'Manual', ...detalheDaEnergia(escondidasManual, logEnergia ? `(${logEnergia})` : ''),
                 armaStr: ' (Fórmula Livre)', detalheConta: detalheConta,
                 elemento: elementoAtivo,
                 ...extraFeed
@@ -799,7 +800,8 @@ export function AtaqueFormProvider({ children }) {
         // Receber Dano), lendo o poderAtacante gravado no feed abaixo.
         // Classes (Caster em Conjuração, Assassin ocultado, Moon Cancer) multiplicam o Poder só neste golpe.
         // 🔋 O Custo do golpe (gasto ou "como Poder") soma no Poder só deste golpe (core/custoPoder.js).
-        const energiasGolpe = energiasDoGolpe(result.drenos, result.custosPoder);
+        // 🫥 As que a ficha esconde vão à parte: só quem enxerga energia escondida as identifica (core/energiaEscondida.js).
+        const { visiveis: energiasGolpe, escondidas: energiasEscondidas } = separarEnergias(minhaFicha, energiasDoGolpe(result.drenos, result.custosPoder));
         const meuPoderNoGolpe = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), energias: energiasDestePoder, custoBruto: ehReuso ? 0 : (result.custoPoderBruto || 0), vantagemLiquida: Number(acertoDoGolpe && acertoDoGolpe.vantagemLiquida) || 0, alvo: acertoDoGolpe && acertoDoGolpe.areaEf > 0 ? null : comDefesaEscolhida(alvoAtaque, acertoDoGolpe) });
         if (meuUltimoAcerto && meuUltimoAcerto.alvosArea && meuUltimoAcerto.alvosArea.length > 0) {
             let atingidos = 0;
@@ -959,9 +961,9 @@ export function AtaqueFormProvider({ children }) {
         });
         const feedData = {
             tipo: 'dano', ts: Date.now(), nome: nomeNoFeed, ...(ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) ? { golpeAcertoTs: ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) } : {}), dano: result.dano, letalidade: result.letalidade, poderAtacante: meuPoderNoGolpe, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha),
-            tipoAtaque: classificarAtaque({ elemento: elementoAtivo, energias: energiasGolpe }).rotulo, energiasUsadas: energiasGolpe,
+            tipoAtaque: classificarAtaque({ elemento: elementoAtivo, energias: energiasGolpe }).rotulo, energiasUsadas: energiasGolpe, ...(energiasEscondidas.length > 0 ? { energiasEscondidas } : {}),
             rolagem: result.rolagem, rolagemMagica: result.rolagemMagica,
-            atributosUsados: result.atributosUsados, detalheEnergia: ehReuso ? 'Reuso: sem custo de energia.' : result.detalheEnergia,
+            atributosUsados: result.atributosUsados, ...detalheDaEnergia(energiasEscondidas, ehReuso ? 'Reuso: sem custo de energia.' : result.detalheEnergia),
             armaStr: result.armaStr, detalheConta: (ehReuso ? `<div class="reuso-rotulo">${rotuloDoReuso(reuso.reut, reuso.indice, reuso.total)}</div>` : '') + result.detalheConta + textoAlvos,
             ...(ehReuso ? { reuso: { indice: reuso.indice, total: reuso.total } } : {}),
             elemento: elementoAtivo, 

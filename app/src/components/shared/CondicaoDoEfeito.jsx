@@ -6,7 +6,7 @@ import AlvoDaReducao from './AlvoDaReducao';
 import { SKILLS, SAVES } from '../combate/TestesFormContext';
 
 // Condições que não pedem complemento depois dos dois pontos.
-const SEM_ARGUMENTO = ['em_combate', 'empunhando_arma', 'alvo_com_debuff', 'primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'golpe_corpo_a_corpo', 'golpe_a_distancia'];
+const SEM_ARGUMENTO = ['em_combate', 'empunhando_arma', 'alvo_com_debuff', 'primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'nao_me_movi', 'golpe_corpo_a_corpo', 'golpe_a_distancia'];
 
 const partir = (valor) => {
     const [base, ...resto] = String(valor || '').split(':');
@@ -110,7 +110,7 @@ export default function CondicaoDoEfeito({ atributo, propriedade, quando, onQuan
                 <label className="condicao-efeito-campo">
                     <span>Vale em</span>
                     <select value={e.temArg ? 'teste:' : baseEscopo} aria-label="Escopo do efeito" onChange={ev => trocarEscopo(ev.target.value)}>
-                        {OPCOES_ESCOPO.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                        {OPCOES_ESCOPO.filter(o => atributo !== 'expertise' || o.id === '' || o.id.startsWith('teste')).map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                     </select>
                 </label>
             )}

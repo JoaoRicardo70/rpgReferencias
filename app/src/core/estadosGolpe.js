@@ -12,6 +12,7 @@ import { modificadorDezena } from './utils.js';
 import { imuneAoEstado, resisteAoEstado } from './efeitosCondicionais.js';
 import { ehTesteValido } from './listaDeTestes.js';
 import { rolarTeste } from './testesFicha.js';
+import { desvantagemParaDetectar } from './deteccao.js';
 import { normalizarDuracaoSpec, sortearDuracao, normalizarDuracao, rotuloDuracao, DURACAO_ESTADO_MAX } from './duracaoEstados.js';
 
 export const ATRIBUTOS_TESTE = ['forca', 'destreza', 'constituicao', 'stamina', 'sabedoria', 'inteligencia', 'energiaEsp', 'carisma'];
@@ -80,14 +81,16 @@ export function fixarTestesResistidos(estados, fichaAtacante, rolar = d20) {
         if (!e || !e.teste || !e.teste.contra) return e;
         const { contra } = e.teste;
         if (!totais.has(contra)) totais.set(contra, (rolarTeste(fichaAtacante, contra, { rolar }) || { total: rolar() }).total);
-        return { ...e, teste: { ...e.teste, cd: totais.get(contra) } };
+        // 🥷 Quem golpeia é difícil de detectar: quem resiste com Percepção rola em desvantagem.
+        const desvDetectar = desvantagemParaDetectar(fichaAtacante, e.teste.atributo);
+        return { ...e, teste: { ...e.teste, cd: totais.get(contra), ...(desvDetectar > 0 ? { desvDetectar } : {}) } };
     });
 }
 
 // Total de quem resiste. Atributo contra CD fixa: d20 + dezena. Perícia ou teste resistido: o teste completo da ficha.
 function totalDeQuemResiste(ficha, teste, resiste, rolar) {
     if (teste.contra || !ATRIBUTOS_TESTE.includes(teste.atributo)) {
-        const r = rolarTeste(ficha, teste.atributo, { rolar, vantagem: resiste ? 1 : 0 });
+        const r = rolarTeste(ficha, teste.atributo, { rolar, vantagem: (resiste ? 1 : 0) - (Number(teste.desvDetectar) || 0) });
         if (r) return r.total;
     }
     const dado = resiste ? Math.max(rolar(), rolar()) : rolar();

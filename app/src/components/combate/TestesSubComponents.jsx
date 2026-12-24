@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTestesForm, SAVES, SKILLS } from './TestesFormContext';
+import { TIPOS_ACAO, ROTULO_ACAO } from '../../core/acoes';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { ENERGIAS_PROFICIENCIA, rotuloEnergiaProficiencia, atualizarProficienciaPorEnergia } from '../../core/proficienciaEnergia';
 
@@ -7,7 +8,7 @@ export function TestesModificadoresGlobais() {
     const ctx = useTestesForm();
     if (!ctx) return <div className="def-box" style={{ opacity: 0.5 }}>Modificadores Globais (sem contexto)</div>;
 
-    const { minhaFicha, dadosConfig, setDadosConfig, facesConfig, setFacesConfig, bonusConfig, setBonusConfig, updateFicha, rolarD20Puro } = ctx;
+    const { minhaFicha, dadosConfig, setDadosConfig, facesConfig, setFacesConfig, bonusConfig, setBonusConfig, usarModDe, setUsarModDe, acaoGasta, setAcaoGasta, updateFicha, rolarD20Puro } = ctx;
 
     const definirProfEnergia = (energia, digitado) => {
         updateFicha(f => {
@@ -71,6 +72,21 @@ export function TestesModificadoresGlobais() {
                     <label style={{ color: '#aaa', fontSize: '0.85em' }}>Bonus Fixo Extra (+)</label>
                     <input className="input-neon" type="number" value={bonusConfig} onChange={e => setBonusConfig(e.target.value)} />
                 </div>
+                <label className="testes-opcao">
+                    <span>Usar o modificador de</span>
+                    <select className="input-neon" value={usarModDe || ''} onChange={e => setUsarModDe(e.target.value)}>
+                        <option value="">o próprio teste</option>
+                        <optgroup label="Perícias">{SKILLS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>
+                        <optgroup label="Atributos">{SAVES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>
+                    </select>
+                </label>
+                <label className="testes-opcao">
+                    <span>O teste gasta</span>
+                    <select className="input-neon" value={acaoGasta || ''} onChange={e => setAcaoGasta(e.target.value)}>
+                        <option value="">nada</option>
+                        {TIPOS_ACAO.map(t => <option key={t} value={t}>{ROTULO_ACAO[t]}</option>)}
+                    </select>
+                </label>
             </div>
         </div>
     );

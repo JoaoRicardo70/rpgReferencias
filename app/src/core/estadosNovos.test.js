@@ -18,16 +18,16 @@ const c = (id, stacks = 1, fonte) => ({ id, stacks, ...(fonte ? { fonte } : {}) 
 const f = (...cs) => ({ condicoes: cs });
 const m = (id, stacks = 1) => modificadoresDeEstados(f(c(id, stacks)));
 
-const NOVOS = ['paralisado', 'atordoado', 'emchoque', 'caido', 'membroinutil', 'agarrado', 'impedido', 'fraco', 'debilitado', 'adoecido', 'enjoado',
+const NOVOS = ['paralisado', 'atordoado', 'emchoque', 'caido', 'membroinutil', 'decifrado', 'agarrado', 'impedido', 'fraco', 'debilitado', 'adoecido', 'enjoado',
     'sufocado', 'eletrizado', 'intimidado', 'apavorado', 'banido', 'dilacerante', 'dolorido', 'inconsciente', 'dormindo', 'cego', 'surdo', 'mudo',
     'presa', 'flanqueado', 'fintado', 'escondido', 'invisivel', 'escalando', 'correndo'];
 
 describe('estados novos - cadastro', () => {
-    it('os 30 estados novos existem em ESTADOS, sem repetir id, com nome e icone', () => {
+    it('os 31 estados novos existem em ESTADOS, sem repetir id, com nome e icone', () => {
         expect(IDS_ESTADOS_NOVOS).toEqual(NOVOS);
         const ids = ESTADOS.map(e => e.id);
         expect(new Set(ids).size).toBe(ids.length);
-        expect(ESTADOS).toHaveLength(17 + 30);
+        expect(ESTADOS).toHaveLength(17 + 31);
         NOVOS.forEach((id) => {
             expect(ehEstadoValido(id)).toBe(true);
             expect(nomeDoEstado(id)).not.toBe(id);
@@ -52,7 +52,7 @@ describe('estados novos - cadastro', () => {
     it('todo estado novo mexe em alguma conta (nao e so enfeite)', () => {
         const neutro = modificadoresDeEstados({});
         // Estados-flag (so marcadores, sem efeito numerico; so Flanqueado da vantagem a quem ataca) ficam de fora.
-        const FLAGS = ['presa', 'fintado', 'escondido', 'invisivel', 'escalando', 'correndo', 'mudo']; // mudo age na call (core/vozSentidos.js), nao nas contas
+        const FLAGS = ['presa', 'fintado', 'escondido', 'invisivel', 'escalando', 'correndo', 'mudo', 'decifrado']; // decifrado age no Sneak Attack (core/efeitosCondicionais.js); mudo age na call (core/vozSentidos.js), nao nas contas
         NOVOS.filter(id => !FLAGS.includes(id)).forEach((id) => {
             const mod = m(id, 6);
             const diferente = ['evasivaMult', 'resistenciaMult', 'movimentoMult', 'curaMult', 'custoDefesaMult', 'desvTestes', 'desvAtaque', 'vantagemContraEle'].some(k => mod[k] !== neutro[k])

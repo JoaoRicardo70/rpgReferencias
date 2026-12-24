@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { ENERGIAS_DO_GATILHO, FALHA_CRITICA, ATRIBUTOS_DEBUFF_ATACANTE, normalizarGatilhos, normalizarAcaoGatilho, descreverGatilho, descreverAcaoGatilho, EVENTOS_GATILHO, NIVEIS_ACERTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, MIN_OPCOES_ESCOLHA } from '../../core/gatilhos';
+import { ACOES_QUE_PERDE, ROTULO_ACAO_PERDIDA, ENERGIAS_DO_GATILHO, FALHA_CRITICA, ATRIBUTOS_DEBUFF_ATACANTE, normalizarGatilhos, normalizarAcaoGatilho, descreverGatilho, descreverAcaoGatilho, EVENTOS_GATILHO, NIVEIS_ACERTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, MIN_OPCOES_ESCOLHA } from '../../core/gatilhos';
 import { ESTADOS } from '../../core/condicoes';
 import { TIPOS_ESCUDO } from '../../core/escudos';
 import { GRUPOS_ALVO_DANO } from '../../core/alvoDano';
@@ -13,6 +13,7 @@ const ACOES_DO_FORMULARIO = [
     { id: 'definirVida', rotulo: 'Ficar com N de vida' },
     { id: 'curar', rotulo: 'Curar %' },
     { id: 'restaurarEnergia', rotulo: 'Recuperar energia' },
+    { id: 'perderAcoes', rotulo: 'Perder Ações do turno' },
     { id: 'escudo', rotulo: 'Ganhar escudo' },
     { id: 'limparCondicoes', rotulo: 'Limpar condições' },
     { id: 'imunidadeTotal', rotulo: 'Imunidade total por N turnos' },
@@ -40,7 +41,7 @@ const EXPLICACAO_MODO = {
 };
 
 const FORMULARIO_VAZIO = { id: '', nome: '', evento: 'danoQueZeraria', de: '10', ate: '1', nivel: 'qualquer', poderEvento: '', armaTipoEvento: '', contadorEvento: '', opEvento: '>=', valorEvento: '', vidaMaiorQue: '', golpeRecebido: '', limite: '', acoes: [], mestreDesligou: false, modo: 'automatico', armado: true, perguntar: false };
-const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', energia: 'mana', modoEnergia: 'percMax', modoCura: 'percMax', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
+const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', energia: 'mana', modoEnergia: 'percMax', modoCura: 'percMax', acaoPerdida: 'padrao', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
 const TABELA_VAZIA = { dado: '1d4', linhas: [{ ate: '1', texto: '', acoes: [] }], alvo: 0 };
 const ESCOLHA_VAZIA = { pergunta: '', opcoes: [{ texto: '', acoes: [] }, { texto: '', acoes: [] }], alvo: 0 };
 
@@ -104,6 +105,7 @@ function acaoDe(a) {
         case 'definirVida': return { tipo: 'definirVida', valor: a.valor };
         case 'curar': return { tipo: 'curar', modo: a.modoCura || 'percMax', valor: a.valor };
         case 'restaurarEnergia': return { tipo: 'restaurarEnergia', energia: a.energia, modo: a.modoEnergia, valor: a.valor };
+        case 'perderAcoes': return { tipo: 'perderAcoes', acao: a.acaoPerdida || 'padrao', valor: a.valor || 1 };
         case 'escudo': return { tipo: 'escudo', nome: a.nome, valor: a.valor, tipoEscudo: a.tipoEscudo };
         case 'imunidadeTotal': return { tipo: 'imunidadeTotal', duracaoTurnos: a.valor || 1 };
         case 'mensagem': return { tipo: 'mensagem', texto: a.texto };
@@ -160,7 +162,7 @@ function CamposDaAcao({ acao, setAcao, anularDanoOk, permitirTabela, nomes, onAd
                     <div className="gatilho-dica">Ex.: 50 acertos de +2%: somar = +100% no bônus; multiplicar = Poder x2,69 (cada ganho multiplica o Poder atual).</div>
                 </>
             )}
-            {['definirVida', 'curar', 'restaurarEnergia', 'escudo', 'imunidadeTotal', 'danoEmSi', 'danoNoAtacante', 'aplicarEstado', 'estadoNoAtacante', 'debuffNoAtacante'].includes(acao.tipo) && (
+            {['definirVida', 'curar', 'perderAcoes', 'restaurarEnergia', 'escudo', 'imunidadeTotal', 'danoEmSi', 'danoNoAtacante', 'aplicarEstado', 'estadoNoAtacante', 'debuffNoAtacante'].includes(acao.tipo) && (
                 <input type="number" min="0" aria-label={`Valor da ação${sufixo}`} placeholder={acao.tipo === 'curar' ? '% da Vida' : acao.tipo === 'imunidadeTotal' ? 'turnos' : acao.tipo === 'aplicarEstado' || acao.tipo === 'estadoNoAtacante' ? 'stacks' : acao.tipo === 'debuffNoAtacante' ? 'pontos que ele perde' : acao.tipo === 'danoNoAtacante' && acao.modoAtacante === 'percDanoRecebido' ? '% do dano recebido (antes do escudo)' : 'valor'} value={acao.valor} onChange={e => setAcao({ ...acao, valor: e.target.value })} />
             )}
             {acao.tipo === 'escudo' && (
@@ -186,6 +188,11 @@ function CamposDaAcao({ acao, setAcao, anularDanoOk, permitirTabela, nomes, onAd
                         {ENERGIAS_DO_GATILHO.map(k => <option key={k} value={k}>{k === 'todas' ? 'todas as energias' : k}</option>)}
                     </select>
                 </>
+            )}
+            {acao.tipo === 'perderAcoes' && (
+                <select aria-label={`Qual Ação se perde${sufixo}`} value={acao.acaoPerdida || 'padrao'} onChange={e => setAcao({ ...acao, acaoPerdida: e.target.value })}>
+                    {ACOES_QUE_PERDE.map(t => <option key={t} value={t}>{ROTULO_ACAO_PERDIDA[t]}</option>)}
+                </select>
             )}
             {acao.tipo === 'danoEmSi' && (
                 <select aria-label={`Tipo do dano em si${sufixo}`} value={acao.modoDano} onChange={e => setAcao({ ...acao, modoDano: e.target.value })}>

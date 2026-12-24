@@ -2,12 +2,15 @@ import React, { createContext, useContext, useState, useCallback, useMemo } from
 import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import { baseDoTeste } from '../../core/testesFicha';
+import { baseDoTeste, nivelDeProficiencia } from '../../core/testesFicha';
+import { desvantagemParaDetectar } from '../../core/deteccao';
+import { alternarAcao, getAcoesExibicao, getCreditoAcaoSegurada, resolverTipoAGastar, ROTULO_ACAO } from '../../core/acoes';
+import { resolverAlvoCombate } from '../../core/alvoCombate';
 import { modificadorDezena } from '../../core/utils';
 import { rolarDadosComVantagem } from '../../core/engine';
 import { modificadoresDeEstados } from '../../core/condicoes';
 import { valoresDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
-import { SAVES, SKILLS, rotuloDoAtributoDeTeste } from '../../core/listaDeTestes';
+import { SAVES, SKILLS, rotuloDoAtributoDeTeste, testePorId, IDS_DE_TESTE } from '../../core/listaDeTestes';
 
 // A lista mora em core/listaDeTestes.js (o teste resistido dos estados também a usa).
 export { SAVES, SKILLS };
@@ -30,6 +33,9 @@ export function TestesFormProvider({ children }) {
     const [facesConfig, setFacesConfig] = useState(20);
     const [bonusConfig, setBonusConfig] = useState(0);
     const [filtro, setFiltro] = useState('');
+    // Opções da próxima rolagem: usar o modificador de outro teste ('' = o próprio) e a Ação que o teste gasta ('' = nenhuma).
+    const [usarModDe, setUsarModDe] = useState('');
+    const [acaoGasta, setAcaoGasta] = useState('');
 
     const profGlobal = parseInt(minhaFicha.proficienciaBase) || 0;
 
@@ -84,18 +90,26 @@ export function TestesFormProvider({ children }) {
         salvarFichaSilencioso();
     }, [updateFicha, salvarFichaSilencioso]);
 
-    const getProfLevel = useCallback((id) => {
-        return minhaFicha.proficiencias?.[id] || 0;
-    }, [minhaFicha.proficiencias]);
+    // Marcada aqui ou dada por um efeito de Expertise: vale a maior.
+    const niveis = useMemo(() => {
+        const contexto = montarContextoDeCombate(minhaFicha);
+        return Object.fromEntries(IDS_DE_TESTE.map(id => [id, nivelDeProficiencia(minhaFicha, id, contexto)]));
+    }, [minhaFicha]);
+    const getProfLevel = useCallback((id) => niveis[id] || 0, [niveis]);
 
     const executarRolagem = useCallback((skillId, nomeTeste, tipoAttr, isSavingThrow = false) => {
         const qD = parseInt(dadosConfig) || 1;
         const fD = parseInt(facesConfig) || 20;
         const bonusFixo = parseInt(bonusConfig) || 0;
 
-        const modBase = getModificadorDoisDigitos(tipoAttr);
+        // Medicina com o modificador de Percepção: troca atributo e proficiência; as vantagens seguem sendo as do teste pedido.
+        const emprestado = usarModDe && usarModDe !== skillId ? testePorId(usarModDe) : null;
+        const attrDoMod = emprestado ? emprestado.attr : tipoAttr;
+        const acaoReal = acaoGasta ? resolverTipoAGastar(minhaFicha, acaoGasta) : '';
+        if (acaoReal && getAcoesExibicao(minhaFicha)[acaoReal].atual + (acaoReal === 'padrao' ? getCreditoAcaoSegurada(minhaFicha) : 0) <= 0) { useStore.getState?.()?.adicionarAviso?.(`Sem ${ROTULO_ACAO[acaoGasta]} neste turno para fazer o teste.`, 'info'); return; }
+        const modBase = getModificadorDoisDigitos(attrDoMod);
 
-        const profNivel = getProfLevel(skillId);
+        const profNivel = getProfLevel(emprestado ? emprestado.id : skillId);
         const valorProficiencia = profNivel * profGlobal;
 
         // 🩸 Estados negativos (Exausto, Imobilizado, Vulnerável, Lento, Cego/Surdo...) dão desvantagem em testes (core/condicoes.js).
@@ -109,7 +123,11 @@ export function TestesFormProvider({ children }) {
         const vantEfeito = somaEfeitos('vantagem', 'ataque');
         const desvEfeito = somaEfeitos('desvantagem', 'ataque');
         const pisoD20 = Math.max(0, ...valoresDeEfeitos(minhaFicha, 'piso_d20', { contexto: contextoTeste, rolagem: rolagemTeste, escopoPadrao: 'teste' }).map(v => Math.floor(v)));
-        const desvTotal = desvEstado + desvEfeito;
+        // 🥷 O alvo escolhido é difícil de detectar (core/deteccao.js).
+        const mesa = useStore.getState?.() || {};
+        const alvo = mesa.alvoSelecionado ? resolverAlvoCombate(mesa.alvoSelecionado, { personagens: mesa.personagens, meuNome: mesa.meuNome, divisorPoderMesa: mesa.divisorPoderMesa }) : null;
+        const desvAlvo = alvo && alvo.nome !== meuNome ? desvantagemParaDetectar(alvo.ficha, skillId) : 0;
+        const desvTotal = desvEstado + desvEfeito + desvAlvo;
         const usaVantDesv = vantEfeito > 0 || desvTotal > 0;
         let rolagem = rolarDado(qD, fD);
         let textoDesv = '';
@@ -120,6 +138,7 @@ export function TestesFormProvider({ children }) {
             dadoMantido = r.mantidos && r.mantidos.length === 1 ? r.mantidos[0] : null;
             if (desvEstado > 0) textoDesv += ` <br/> 🩸 ${desvEstado} desvantagem(ns) por estado negativo`;
             if (vantEfeito > 0) textoDesv += ` <br/> 🎲 ${vantEfeito} vantagem(ns) por efeito`;
+            if (desvAlvo > 0) textoDesv += ` <br/> 🥷 ${desvAlvo} desvantagem(ns): alvo difícil de detectar`;
             if (desvEfeito > 0) textoDesv += ` <br/> 🎲 ${desvEfeito} desvantagem(ns) por efeito`;
         }
         // Piso do d20 ("7 ou menos vale 8"): só com um único d20.
@@ -140,7 +159,12 @@ export function TestesFormProvider({ children }) {
 
         let detalheProf = profNivel === 2 ? `Expertise (+${valorProficiencia})` : profNivel === 1 ? `Proficiente (+${valorProficiencia})` : `S/ Prof (+0)`;
 
-        const detalheCalc = `Dados: ${stringDados} <br/> Mod. ${rotuloDoAtributoDeTeste(tipoAttr).toUpperCase()} (${modBase}) + ${detalheProf} + Bonus (${bonusFixo})${textoDesv}`;
+        const detalheCalc = `Dados: ${stringDados} <br/> Mod. ${rotuloDoAtributoDeTeste(attrDoMod).toUpperCase()} (${modBase}) + ${detalheProf} + Bonus (${bonusFixo})${emprestado ? ` <br/> 🔁 Com o modificador de ${emprestado.label}` : ''}${acaoReal ? ` <br/> ⏱️ Gastou ${ROTULO_ACAO[acaoReal]}` : ''}${textoDesv}`;
+
+        if (acaoReal) { updateFicha(f => { alternarAcao(f, acaoReal, true); }); salvarFichaSilencioso(); }
+        // As duas opções valem só para esta rolagem.
+        setUsarModDe('');
+        setAcaoGasta('');
 
         enviarParaFeed({
             tipo: tipoFeed,
@@ -152,7 +176,7 @@ export function TestesFormProvider({ children }) {
         });
 
         setAbaAtiva('aba-log');
-    }, [dadosConfig, facesConfig, bonusConfig, minhaFicha, meuNome, profGlobal, getModificadorDoisDigitos, getProfLevel, rolarDado, setAbaAtiva]);
+    }, [dadosConfig, facesConfig, bonusConfig, minhaFicha, meuNome, profGlobal, getModificadorDoisDigitos, getProfLevel, rolarDado, setAbaAtiva, usarModDe, acaoGasta, updateFicha, salvarFichaSilencioso]);
 
     const skillsFiltradas = useMemo(() => {
         return SKILLS.filter(s => s.label.toLowerCase().includes(filtro.toLowerCase()));
@@ -169,6 +193,10 @@ export function TestesFormProvider({ children }) {
         setBonusConfig,
         filtro,
         setFiltro,
+        usarModDe,
+        setUsarModDe,
+        acaoGasta,
+        setAcaoGasta,
         getModificadorDoisDigitos,
         toggleProf,
         getProfLevel,
@@ -183,6 +211,8 @@ export function TestesFormProvider({ children }) {
         facesConfig,
         bonusConfig,
         filtro,
+        usarModDe,
+        acaoGasta,
         getModificadorDoisDigitos,
         toggleProf,
         getProfLevel,

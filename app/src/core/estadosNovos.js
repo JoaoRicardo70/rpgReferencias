@@ -57,6 +57,12 @@ export const ESTADOS_NOVOS = [
         efeito: (s) => ({ desvAtaque: s >= 2 ? 2 : 1, desvAtr: { forca: 1, destreza: 1 }, mov: s >= 2 ? 0.5 : 0.75 })
     },
     {
+        id: 'decifrado', nome: 'Decifrado', icone: '🧠', cor: '#8fb7ff', suposicao: false,
+        desc: '• O Sneak Attack vale contra ele mesmo sem vantagem no ataque (mas não com desvantagem).\n• Sem outro efeito.',
+        inspiracao: 'Lutador Perspicaz: Sentir Motivação contra a Presença do alvo.',
+        efeito: () => ({ nota: 'o Sneak Attack vale contra ele sem precisar de vantagem' })
+    },
+    {
         id: 'agarrado', nome: 'Agarrado', icone: '🫳', cor: '#b0805a', suposicao: true,
         desc: '• 0 de deslocamento.\n• Desvantagem em Destreza e em ataques; metade da Evasiva.\n• Sem vantagem para quem o ataca.\n• 3+ stacks: fica Imobilizado.',
         inspiracao: 'Imobilizado mais fraco: preso a alguém, não a uma corrente; só 3+ stacks (agarre firme) o tornam Imobilizado de vez.',
