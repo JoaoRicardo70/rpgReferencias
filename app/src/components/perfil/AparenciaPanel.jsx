@@ -4,10 +4,11 @@ import { MODOS_NAVEGACAO } from '../../core/modoNavegacao';
 import { TEMAS_APP, lerTemaSalvo, aplicarTemaNoBody, salvarTema } from '../../core/temasApp';
 import { NIVEIS_ROLAGEM } from '../../core/rolagemDado';
 import { NIVEIS_COLORIVEIS, coresPadraoDoDado, lerCoresDado, salvarCoresDado, clarearCor } from '../../core/coresDado';
+import GrimorioPersonalizar from './GrimorioPersonalizar';
 
 const ROTULOS_DADO = { normal: 'Comum', critico: 'Crítico', fatal: 'Crítico Fatal', falha: 'Falha Crítica' };
 
-// 🎨 Aparência: estilo visual do app (Medieval, Moderno, Futurista, Mescla e os clássicos) e as cores do dado.
+// 🎨 Aparência: estilo visual do app (Medieval, Moderno, Futurista, Mescla, Grimório e os clássicos) e as cores do dado.
 // Preferências só deste aparelho: cada jogador escolhe o que prefere sem mudar a tela dos outros.
 export default function AparenciaPanel() {
     const modoNavegacao = useStore(s => s.modoNavegacao);
@@ -63,6 +64,7 @@ export default function AparenciaPanel() {
             </div>
 
             {grupo('estilo', 'Estilo visual')}
+            <GrimorioPersonalizar tema={tema} />
             {grupo('classico', 'Temas clássicos')}
 
             <div className="aparencia-subtitulo">🎲 Cores do dado</div>

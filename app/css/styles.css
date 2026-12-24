@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:wght@400;600&family=Inter:wght@400;600&family=Orbitron:wght@500;700&family=Rajdhani:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;600&family=Orbitron:wght@500;700&family=Rajdhani:wght@400;600;700&display=swap');
 
 /* ==========================================
    0. CORREÇÃO GLOBAL (A CHAVE DO SUCESSO)
@@ -2717,6 +2717,112 @@ body.theme-mescla .input-neon, body.theme-mescla select, body.theme-mescla texta
 body.theme-mescla .input-neon:focus { border-color: var(--cor-destaque); box-shadow: 0 0 10px rgba(79, 214, 234, 0.45); }
 body.theme-mescla .nav-item { border-radius: 4px; }
 body.theme-mescla ::-webkit-scrollbar-thumb { background: linear-gradient(var(--cor-primaria), #8a6f34); border-radius: 3px; }
+
+/* ---------- 📖 GRIMÓRIO: livro de capa escura, página tipo documento, moldura de metal ----------
+   As cores da energia e da página vêm do jogador (core/aparenciaGrimorio.js põe as --grim-* no <body>);
+   os valores abaixo são o padrão (Ouro sobre Pergaminho escuro) caso ainda não tenham sido aplicadas. */
+body.theme-grimorio {
+    --grim-energia: #E3B866; --grim-energia-texto: #E3B866; --grim-energia-fundo: #E3B866; --grim-sobre-energia: #1c140a;
+    --grim-pagina: #1E1914; --grim-fundo: #110e0b; --grim-tinta: #ede4d6; --grim-tinta-suave: #b3a48c; --grim-tinta-fundo: #ede4d6; --grim-linha: #3a3026;
+    --grim-metal: #a3a8b0;
+    --cor-primaria: var(--grim-energia-texto); --cor-primaria-rgb: 227, 184, 102;
+    --cor-secundaria: #c9574f; --cor-secundaria-rgb: 201, 87, 79;
+    --cor-destaque: var(--grim-energia-texto); --cor-destaque-rgb: 227, 184, 102;
+    --cor-sucesso: #7bb36a; --cor-info: #7ea2d6;
+    --bg-body-1: var(--grim-pagina); --bg-body-2: var(--grim-fundo);
+    --bg-panel: var(--grim-pagina); --bg-panel-hover: rgba(var(--cor-primaria-rgb), 0.1);
+    --border-primary: var(--grim-linha); --grid-color: transparent;
+    --shadow-primary: rgba(0, 0, 0, 0.5); --bg-sidebar: var(--grim-fundo);
+    --font-family: 'EB Garamond', Georgia, serif; --font-titulo: 'Cormorant Garamond', 'EB Garamond', serif;
+    color: var(--grim-tinta-fundo);
+    background-color: var(--grim-fundo) !important; background-image: radial-gradient(circle at 50% 0%, var(--grim-pagina) 0%, var(--grim-fundo) 70%) !important;
+}
+body.theme-grimorio h1, body.theme-grimorio h2, body.theme-grimorio h3, body.theme-grimorio .title, body.theme-grimorio .paleta-grupo { font-family: var(--font-titulo); font-weight: 700; letter-spacing: 0.5px; text-transform: none; text-shadow: none; }
+body.theme-grimorio .title { color: var(--grim-energia-texto); }
+body.theme-grimorio .glass-panel, body.theme-grimorio .def-box, body.theme-grimorio .paleta-caixa {
+    border-radius: 3px 8px 8px 3px; border: 1px solid var(--grim-linha); background: var(--grim-pagina); color: var(--grim-tinta); backdrop-filter: none;
+    box-shadow: inset 18px 0 22px -20px rgba(0, 0, 0, 0.6), 3px 3px 0 -1px var(--grim-pagina), 3px 3px 0 0 rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.5);
+}
+body.theme-grimorio .btn-neon { border-radius: 6px; border: 1px solid var(--grim-energia-texto); background: transparent; color: var(--grim-energia-texto); font-family: 'Inter', system-ui, sans-serif; font-weight: 600; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: none; }
+body.theme-grimorio .btn-neon:hover { background: var(--grim-energia); color: var(--grim-sobre-energia); border-color: var(--grim-energia); box-shadow: none; }
+body.theme-grimorio .input-neon, body.theme-grimorio select, body.theme-grimorio textarea { border-radius: 2px; background: transparent; border: 0; border-bottom: 1px solid var(--grim-tinta-suave); color: inherit; font-family: var(--font-family); font-size: 1.02em; }
+body.theme-grimorio .input-neon:focus { border-bottom-color: var(--grim-energia-texto); box-shadow: 0 1px 0 var(--grim-energia-texto); }
+body.theme-grimorio option { background: var(--grim-pagina); color: var(--grim-tinta); }
+body.theme-grimorio .nav-item { border-radius: 6px; font-family: var(--font-family); color: var(--grim-tinta-fundo); }
+body.theme-grimorio .nav-item.ativa { box-shadow: inset 0 -2px 0 var(--grim-energia-fundo); }
+body.theme-grimorio ::-webkit-scrollbar-thumb { background: var(--grim-linha); border-radius: 4px; }
+
+/* A ficha vira uma página de livro com moldura de metal e marcador de fita na cor da energia
+   (o papel e a letra continuam os escolhidos no Estilo da ficha). */
+body.theme-grimorio .ficha-diario.ficha-grimorio { border: 4px solid var(--grim-metal); outline: 1px solid var(--grim-energia-fundo); outline-offset: -11px; }
+body.theme-grimorio .ficha-diario.ficha-grimorio::before { content: ''; position: absolute; top: -8px; right: 74px; width: 22px; height: 110px; background: var(--grim-energia); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); z-index: 3; pointer-events: none; }
+.grim-sumario-ficha { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 18px; padding: 0 110px 12px 0; border-bottom: 1px solid currentColor; font-family: 'EB Garamond', Georgia, serif; }
+.grim-sumario-ficha-titulo { margin-right: 8px; font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 1.35em; font-weight: 700; }
+.grim-sumario-ficha-item { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 1.02em; opacity: 0.78; cursor: pointer; }
+.grim-sumario-ficha-item:hover { opacity: 1; border-color: currentColor; }
+.grim-sumario-ficha-item.ativa { opacity: 1; font-weight: 600; box-shadow: inset 0 -3px 0 var(--grim-energia, currentColor); }
+.grim-sumario-ficha-numeral { font-size: 0.85em; opacity: 0.7; }
+@media (max-width: 700px) { .grim-sumario-ficha { padding-right: 34px; } body.theme-grimorio .ficha-diario.ficha-grimorio::before { right: 8px; height: 70px; } }
+.grim-numero-pagina { position: absolute; bottom: 22px; left: 0; width: 100%; text-align: center; font-family: 'EB Garamond', Georgia, serif; font-style: italic; opacity: 0.7; pointer-events: none; }
+
+/* Capítulos da Classificação e do Relicário como abas (no lugar de folhear) */
+.grim-capitulos { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid currentColor; }
+.grim-capitulos-abas { display: flex; flex-wrap: wrap; gap: 6px; }
+.grim-capitulo-aba { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; font: inherit; opacity: 0.7; cursor: pointer; }
+.grim-capitulo-aba:hover { opacity: 1; }
+.grim-capitulo-aba.ativa { opacity: 1; font-weight: 600; box-shadow: inset 0 -3px 0 var(--grim-energia, currentColor); }
+.grim-capitulo-cabeca { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 14px; }
+.grim-capitulo-numero { font-size: 0.8em; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.75; }
+.grim-capitulo-titulo { margin: 2px 0 0; font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 2em; font-weight: 700; }
+
+/* Cores do Grimório (Perfil > Aparência), recolhidas por padrão */
+.grim-personalizar { margin: 10px 0 4px; border: 1px solid var(--border-primary); border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.grim-personalizar-cabeca { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.grim-personalizar-titulo { flex: 1; font-weight: 600; }
+.grim-personalizar-amostras { display: flex; gap: 5px; }
+.grim-amostra-redonda, .grim-amostra-quadrada { width: 14px; height: 14px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.grim-amostra-redonda { border-radius: 50%; }
+.grim-amostra-quadrada { border-radius: 3px; }
+.grim-personalizar-seta { transition: transform 0.15s; }
+.grim-personalizar-seta.aberta { transform: rotate(180deg); }
+.grim-personalizar-corpo { padding: 0 14px 14px; }
+.grim-rotulo { margin: 10px 0 6px; font-size: 0.78em; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.8; }
+.grim-paleta { display: flex; flex-wrap: wrap; gap: 8px; }
+.grim-cor-redonda, .grim-cor-quadrada { position: relative; width: 32px; height: 32px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.2); cursor: pointer; }
+.grim-cor-redonda { border-radius: 50%; }
+.grim-cor-quadrada { border-radius: 6px; }
+.grim-cor-redonda[aria-pressed="true"], .grim-cor-quadrada[aria-pressed="true"] { box-shadow: 0 0 0 2px #0f0c0a, 0 0 0 4px #f3eadb; }
+.grim-cor-livre { display: flex; align-items: center; justify-content: center; overflow: hidden; border-style: dashed; background: transparent; color: inherit; font-size: 1.1em; }
+.grim-cor-livre input, .carta-editor-livre input, .carta-opcao-livre input, .barras-editor-amostra input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.grim-cor-livre:focus-within, .carta-editor-livre:focus-within, .carta-opcao-livre:focus-within, .barras-editor-amostra:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.grim-nota { margin: 12px 0 0; font-size: 0.82em; line-height: 1.45; opacity: 0.75; }
+
+/* 🃏 Moldura "Carta (prata)" repintada: cada camada é recortada pelo próprio formato e pintada em luz dura sobre o relevo */
+.carta-camada { position: absolute; inset: 0; isolation: isolate; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.carta-camada-painel { -webkit-mask-image: url('/molduras-camadas/carta-prata/painel.webp'); mask-image: url('/molduras-camadas/carta-prata/painel.webp'); }
+.carta-camada-metal { -webkit-mask-image: url('/molduras-camadas/carta-prata/metal.webp'); mask-image: url('/molduras-camadas/carta-prata/metal.webp'); }
+.carta-camada-estrelas { -webkit-mask-image: url('/molduras-camadas/carta-prata/estrelas.webp'); mask-image: url('/molduras-camadas/carta-prata/estrelas.webp'); }
+.carta-camada-cor { position: absolute; inset: 0; }
+.carta-camada-relevo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; mix-blend-mode: hard-light; }
+.carta-camada-brilho { position: absolute; inset: 0; mix-blend-mode: multiply; }
+.carta-camada-letras { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+
+/* Editores de cor da carta e das barras (Estilo da ficha, caixa clara) */
+.carta-editor { margin: 6px 0 14px; padding-top: 10px; border-top: 1px dashed #bbb; color: #333; }
+.carta-editor-titulo { margin-bottom: 4px; font-size: 0.9em; font-weight: bold; }
+.carta-editor-rotulo { margin: 8px 0 4px; font-size: 0.78em; font-weight: bold; color: #555; }
+.carta-editor-linha { display: flex; flex-wrap: wrap; gap: 4px; }
+.carta-opcao { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 6px; background: rgba(255, 255, 255, 0.55); color: #333; font: inherit; font-size: 0.8em; cursor: pointer; overflow: hidden; }
+.carta-opcao.ativa { border-color: #222; background: #fff; font-weight: bold; box-shadow: inset 0 -2px 0 #222; }
+.carta-opcao-amostra { width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); flex-shrink: 0; }
+.carta-editor-paleta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.carta-editor-cor { position: relative; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 50%; cursor: pointer; }
+.carta-editor-cor[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #222; }
+.carta-editor-livre { display: flex; align-items: center; justify-content: center; overflow: hidden; border-style: dashed; background: transparent; color: #444; font-weight: bold; }
+.barras-editor { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.barras-editor-item { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.75em; color: #444; cursor: pointer; }
+.barras-editor-amostra { position: relative; width: 100%; max-width: 44px; height: 26px; border-radius: 5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35); overflow: hidden; }
+.carta-editor-restaurar { margin-top: 8px; min-height: 30px; padding: 0 10px; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 6px; background: transparent; color: #333; font: inherit; font-size: 0.8em; cursor: pointer; }
 
 /* Perfil > Aparência */
 .aparencia-titulo { margin: 0 0 4px 0; }

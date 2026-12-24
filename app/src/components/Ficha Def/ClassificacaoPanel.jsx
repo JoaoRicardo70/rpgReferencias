@@ -6,6 +6,9 @@ import AdaptacaoPorTipo from './AdaptacaoPorTipo';
 import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '../../core/zenkai';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
+import AbasCapitulos from './AbasCapitulos';
+import useTemaAtivo from '../../hooks/useTemaAtivo';
+import { TEMA_GRIMORIO } from '../../core/temasApp';
 
 // ==========================================
 // 🌌 CONSTANTES DE ELEMENTOS
@@ -108,6 +111,8 @@ const AreaMagica = ({ valor, onChange, placeholder, styleExtra = {}, disabled = 
 // 📚 O NAVEGADOR DE CAPÍTULOS
 function ClassificacaoNavegacao() {
     const { abaAtual, setAbaAtual } = useClassificacao();
+    const tema = useTemaAtivo();
+    if (tema === TEMA_GRIMORIO) return <AbasCapitulos capitulos={CAPITULOS} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo="Capítulos da Classificação" />;
     const indexAtual = CAPITULOS.findIndex(c => c.id === abaAtual);
     const total = CAPITULOS.length;
     const dadosAba = CAPITULOS[indexAtual];

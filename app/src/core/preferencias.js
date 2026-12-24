@@ -6,7 +6,7 @@
 
 // Chaves exatas e prefixos (volume individual de cada jogador). Nada específico de uma mesa ou de uma posição de tela.
 export const CHAVES_PREFERENCIAS = [
-    'rpg_tema', 'rpg_atalhos', 'rpg_config', 'rpg_volume_musica', 'rpg_navegacao', 'rpg_mesa_gaveta',
+    'rpg_tema', 'rpg_grimorio', 'rpg_atalhos', 'rpg_config', 'rpg_volume_musica', 'rpg_navegacao', 'rpg_mesa_gaveta',
     'rpg_sensibilidade_voz_v2', 'rpg_dado_cores', 'rpg_fonte', 'rpg_brilho', 'rpg_desempenho', 'rpg_volume', 'rpg_sfx',
     'rpg_clipe_buffer_auto', 'rpg_clipe_duracao',
     'rpg_sala_party_feed', 'rpg_sala_party_midia', 'rpg_sala_party_lados', 'rpg_sala_party_junto',

@@ -6,6 +6,17 @@
 export const MAX_RECENTES_NAVEGACAO = 5;
 // Total de páginas da Ficha Definitiva (a 8ª é o Combate: Testes, Acerto, Ataque e Defesa).
 export const TOTAL_PAGINAS_FICHA = 8;
+// Nome de cada página, na ordem: alimenta o Sumário da ficha no estilo Grimório (um clique para qualquer página).
+export const PAGINAS_FICHA = [
+    { pagina: 1, numeral: 'I', nome: 'Identidade e Vitais' },
+    { pagina: 2, numeral: 'II', nome: 'Análise de Poder' },
+    { pagina: 3, numeral: 'III', nome: 'Domínios' },
+    { pagina: 4, numeral: 'IV', nome: 'Classificação' },
+    { pagina: 5, numeral: 'V', nome: 'Relicário' },
+    { pagina: 6, numeral: 'VI', nome: 'Pactos' },
+    { pagina: 7, numeral: 'VII', nome: 'Ajustes' },
+    { pagina: 8, numeral: 'VIII', nome: 'Combate' }
+];
 
 export const ABA_CONFIG = { id: 'aba-config', icone: '⚙️', nome: 'Configurações', curto: 'Config' };
 

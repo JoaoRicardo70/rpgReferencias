@@ -40,7 +40,11 @@ import PactosPanel from './PactosPanel';
 import RegeneracaoResumo from './RegeneracaoResumo';
 import ContadoresResumo from './ContadoresResumo';
 import CombateFichaPanel from './CombateFichaPanel';
-import { TOTAL_PAGINAS_FICHA } from '../../core/navegacao';
+import { TOTAL_PAGINAS_FICHA, PAGINAS_FICHA } from '../../core/navegacao';
+import { TEMA_GRIMORIO } from '../../core/temasApp';
+import useTemaAtivo from '../../hooks/useTemaAtivo';
+import { estiloDaBarra, cartaPersonalizada } from '../../core/aparenciaGrimorio';
+import { CamadasCarta, EditorCoresCarta, EditorCoresBarras, ehMolduraCarta } from './CartaRecolorida';
 import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
 import AjudarAliado from '../combate/AjudarAliado';
@@ -933,6 +937,11 @@ export default function MarcadosPanel() {
     const [localMolduraOpColor, setLocalMolduraOpColor] = useState(1);
     const [localMolduraOpMultiply, setLocalMolduraOpMultiply] = useState(0.85);
     const [localMolduraOpOverlay, setLocalMolduraOpOverlay] = useState(0.6);
+    // 📖 Cores da moldura "Carta (prata)" e das barras vitais (salvas na ficha: a mesa toda vê).
+    const [localCarta, setLocalCarta] = useState(null);
+    const [localCoresBarras, setLocalCoresBarras] = useState(null);
+    const temaAtivo = useTemaAtivo();
+    const noGrimorio = temaAtivo === TEMA_GRIMORIO;
 
 
     // 🔥 NOVA PALETA OFICIAL RPG/ANIME 🔥
@@ -965,6 +974,8 @@ export default function MarcadosPanel() {
             setLocalMolduraOpColor(minhaFicha.estetica?.molduraOpColor ?? 1);
             setLocalMolduraOpMultiply(minhaFicha.estetica?.molduraOpMultiply ?? 0.85);
             setLocalMolduraOpOverlay(minhaFicha.estetica?.molduraOpOverlay ?? 0.6);
+            setLocalCarta(minhaFicha.estetica?.carta || null);
+            setLocalCoresBarras(minhaFicha.estetica?.coresBarras || null);
         }
     }, [minhaFicha?.estetica]);
 
@@ -1135,6 +1146,9 @@ export default function MarcadosPanel() {
     const ajustarAcaoExtra = (tipo, delta) => { updateFicha(f => ajustarExtraManualAcao(f, tipo, delta)); callSave(); };
 
     const mudarPagina = (nova) => { setAnimDirection(nova > paginaAtual ? 'next' : 'prev'); setPaginaAtual(nova); };
+    // 🃏 Moldura "Carta (prata)" com cores próprias: as camadas novas substituem a tinta antiga da moldura.
+    const cartaRecolorida = ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal' && cartaPersonalizada(localCarta);
+    const barraDe = (id) => estiloDaBarra(localCoresBarras, id);
 
     // 🕶️ Ocultação de Poder (core/percepcaoPoder.js): só aparece pra quem pode ocultar (Assassino ou efeito OCULTACAO_PODER).
     const tetoOcultacaoPoder = getTetoOcultacaoPoder(minhaFicha);
@@ -1238,6 +1252,8 @@ export default function MarcadosPanel() {
         else if (key === 'molduraOpColor') setLocalMolduraOpColor(val);
         else if (key === 'molduraOpMultiply') setLocalMolduraOpMultiply(val);
         else if (key === 'molduraOpOverlay') setLocalMolduraOpOverlay(val);
+        else if (key === 'carta') setLocalCarta(val);
+        else if (key === 'coresBarras') setLocalCoresBarras(val);
 
         // Debounce de 800 ms com as mudanças PENDENTES acumuladas por chave: trocar duas coisas em sequência grava as duas (um timer único perdia a 1ª).
         const rec = estiloRef.current;
@@ -1525,7 +1541,7 @@ export default function MarcadosPanel() {
     };
 
     return (
-        <div className="ficha-diario" style={{
+        <div className={`ficha-diario${noGrimorio ? ' ficha-grimorio' : ''}`} style={{
             width: '95%', maxWidth: '1200px', margin: '0 auto', minHeight: '100%', height: 'auto',
             backgroundColor: localCorFundo, color: localCorTexto, fontFamily: fonteDiario,
             padding: '40px 40px 80px 40px', borderRadius: '12px', position: 'relative', transition: 'background 0.3s ease, color 0.3s ease',
@@ -1622,10 +1638,14 @@ export default function MarcadosPanel() {
                                     <span>🖼️ Foto dentro da moldura (recortar pela janela)</span>
                                 </label>
                             )}
+                            {ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal' && (
+                                <EditorCoresCarta carta={localCarta} onChange={(v) => handleStyleChange('carta', v)} />
+                            )}
+                            <EditorCoresBarras coresBarras={localCoresBarras} onChange={(v) => handleStyleChange('coresBarras', v)} />
                             
                             {/* 🔥 NOVA PALETA PREMIUM NAS BORDAS 🔥 */}
                             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9em', color: '#555', marginTop: '10px', fontWeight: 'bold' }}>
-                                <span>Tingir Moldura & Ícone:</span>
+                                <span>{cartaRecolorida ? 'Tingir Ícone:' : 'Tingir Moldura & Ícone:'}</span>
                                 <input type="color" value={localCorMoldura} onChange={(e) => handleStyleChange('corMoldura', e.target.value)} style={{ width: '40px', height: '25px', border: 'none', cursor: 'pointer', background: 'transparent' }} title="Tinge o dourado/metálico da moldura!" />
                             </label>
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '15px', marginTop: '5px' }}>
@@ -1634,7 +1654,8 @@ export default function MarcadosPanel() {
                                 ))}
                             </div>
 
-                            {/* 🔥 NOVOS REGULADORES DE PINTURA E BRILHO DA MOLDURA 🔥 */}
+                            {/* 🔥 NOVOS REGULADORES DE PINTURA E BRILHO DA MOLDURA 🔥 (a carta repintada usa as próprias cores, acima) */}
+                            {!cartaRecolorida && (
                             <div style={{ background: 'rgba(0,0,0,0.05)', border: '1px solid rgba(0,0,0,0.1)', padding: '10px', borderRadius: '6px', marginBottom: '15px' }}>
                                 <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85em', color: '#555', fontWeight: 'bold' }}>
                                     <span>🎨 Intensidade da Cor:</span>
@@ -1652,6 +1673,7 @@ export default function MarcadosPanel() {
                                     <span style={{ width: '35px', textAlign: 'right' }}>{Math.round(localMolduraOpOverlay * 100)}%</span>
                                 </label>
                             </div>
+                            )}
                             
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>🔷 Ícone da Classe Manual (Opcional):</label>
                             <div style={{ display: 'flex', gap: '5px', marginBottom: '10px' }}>
@@ -1698,7 +1720,20 @@ export default function MarcadosPanel() {
                 </div>
             </div>
 
-            <div key={paginaAtual} className={`swoop-container ${animDirection === 'next' ? 'page-swoop-next' : 'page-swoop-prev'}`} style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: '40px', paddingBottom: '30px' }}>
+            {/* 📖 Estilo Grimório: Sumário com todas as páginas (um clique) no lugar de folhear Anterior/Próxima. */}
+            {noGrimorio && (
+                <nav className="grim-sumario-ficha" aria-label="Sumário da ficha">
+                    <span className="grim-sumario-ficha-titulo">Sumário</span>
+                    {PAGINAS_FICHA.map(p => (
+                        <button key={p.pagina} type="button" className={`grim-sumario-ficha-item${paginaAtual === p.pagina ? ' ativa' : ''}`}
+                            aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => setPaginaAtual(p.pagina)}>
+                            <span className="grim-sumario-ficha-numeral">{p.numeral}</span>{p.nome}
+                        </button>
+                    ))}
+                </nav>
+            )}
+
+            <div key={paginaAtual} className={noGrimorio ? 'swoop-container' : `swoop-container ${animDirection === 'next' ? 'page-swoop-next' : 'page-swoop-prev'}`} style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: '40px', paddingBottom: '30px' }}>
                 
                 {paginaAtual === 1 && (
                     <>
@@ -2009,8 +2044,9 @@ export default function MarcadosPanel() {
                                         {localMolduraAvatar && (
                                             <div style={{ position: 'absolute', top: '-3.5%', left: '-3%', width: '106%', height: '107%', zIndex: 2, pointerEvents: 'none', mixBlendMode: localModoMoldura, isolation: 'isolate' }}>
                                                 <img src={localMolduraAvatar} alt="Moldura" style={{ width: '100%', height: '100%', objectFit: 'fill', position: 'absolute', top: 0, left: 0, filter: 'contrast(1.2) saturate(1.2)' }} />
+                                                {cartaRecolorida && <CamadasCarta carta={localCarta} />}
                                                 
-                                                {localCorMoldura !== '#ffffff' && (
+                                                {localCorMoldura !== '#ffffff' && !cartaRecolorida && (
                                                     <>
                                                         {localModoMoldura === 'normal' ? (
                                                             <>
@@ -2083,13 +2119,13 @@ export default function MarcadosPanel() {
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                                <LinhaVital labelKey="lblVida" fallbackLabel="Vida (HP)" vitalKey="vida" corBarra="#ff0000" ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.vida} />
+                                <LinhaVital labelKey="lblVida" fallbackLabel="Vida (HP)" vitalKey="vida" corBarra={barraDe('vida').cor} corTextoBarra={barraDe('vida').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.vida} />
                                 {/* 💖 Regeneração + cura passiva por turno, logo abaixo da Barra de Vida */}
                                 <RegeneracaoResumo />
-                                <LinhaVital labelKey="lblMana" fallbackLabel="Mana" vitalKey="mana" corBarra="#0000ff" ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.mana} subItens={[ { labelKey: 'lblInt', fallbackLabel: 'Inteligência', key: 'inteligencia' }, { labelKey: 'lblSab', fallbackLabel: 'Sabedoria', key: 'sabedoria' } ]} />
-                                <LinhaVital labelKey="lblAura" fallbackLabel="Aura" vitalKey="aura" corBarra="#aa00ff" ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.aura} subItens={[ { labelKey: 'lblEsp', fallbackLabel: 'Energia Espiritual', key: 'energiaEsp' }, { labelKey: 'lblCar', fallbackLabel: 'Carisma', key: 'carisma' } ]} />
-                                <LinhaVital labelKey="lblChakra" fallbackLabel="Chakra" vitalKey="chakra" corBarra="#00cc00" ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.chakra} subItens={[ { labelKey: 'lblSta', fallbackLabel: 'Stamina', key: 'stamina' }, { labelKey: 'lblCon', fallbackLabel: 'Constituição', key: 'constituicao' } ]} />
-                                <LinhaVital labelKey="lblCorpo" fallbackLabel="Corpo" vitalKey="corpo" corBarra="#000000" corTextoBarra="#fff" ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.corpo} subItens={[ { labelKey: 'lblDes', fallbackLabel: 'Destreza', key: 'destreza' }, { labelKey: 'lblFor', fallbackLabel: 'Força', key: 'forca' } ]} />
+                                <LinhaVital labelKey="lblMana" fallbackLabel="Mana" vitalKey="mana" corBarra={barraDe('mana').cor} corTextoBarra={barraDe('mana').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.mana} subItens={[ { labelKey: 'lblInt', fallbackLabel: 'Inteligência', key: 'inteligencia' }, { labelKey: 'lblSab', fallbackLabel: 'Sabedoria', key: 'sabedoria' } ]} />
+                                <LinhaVital labelKey="lblAura" fallbackLabel="Aura" vitalKey="aura" corBarra={barraDe('aura').cor} corTextoBarra={barraDe('aura').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.aura} subItens={[ { labelKey: 'lblEsp', fallbackLabel: 'Energia Espiritual', key: 'energiaEsp' }, { labelKey: 'lblCar', fallbackLabel: 'Carisma', key: 'carisma' } ]} />
+                                <LinhaVital labelKey="lblChakra" fallbackLabel="Chakra" vitalKey="chakra" corBarra={barraDe('chakra').cor} corTextoBarra={barraDe('chakra').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.chakra} subItens={[ { labelKey: 'lblSta', fallbackLabel: 'Stamina', key: 'stamina' }, { labelKey: 'lblCon', fallbackLabel: 'Constituição', key: 'constituicao' } ]} />
+                                <LinhaVital labelKey="lblCorpo" fallbackLabel="Corpo" vitalKey="corpo" corBarra={barraDe('corpo').cor} corTextoBarra={barraDe('corpo').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.corpo} subItens={[ { labelKey: 'lblDes', fallbackLabel: 'Destreza', key: 'destreza' }, { labelKey: 'lblFor', fallbackLabel: 'Força', key: 'forca' } ]} />
                                 <div style={{ marginBottom: '15px' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', fontSize: '1.2em' }}>
@@ -2354,11 +2390,15 @@ export default function MarcadosPanel() {
 
             </div>
 
-            <div style={{ position: 'absolute', bottom: '20px', left: '0', width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px', fontFamily: 'inherit' }}>
-                <button onClick={() => mudarPagina(Math.max(1, paginaAtual - 1))} disabled={paginaAtual === 1} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === 1 ? 'default' : 'pointer', opacity: paginaAtual === 1 ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>⮜ Anterior</button>
-                <span style={{ fontSize: '1.1em', fontWeight: 'bold', borderBottom: '2px solid currentColor', padding: '0 10px' }}>Página {paginaAtual} de {TOTAL_PAGINAS_FICHA}</span>
-                <button onClick={() => mudarPagina(Math.min(TOTAL_PAGINAS_FICHA, paginaAtual + 1))} disabled={paginaAtual === TOTAL_PAGINAS_FICHA} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === TOTAL_PAGINAS_FICHA ? 'default' : 'pointer', opacity: paginaAtual === TOTAL_PAGINAS_FICHA ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>Próxima ⮞</button>
-            </div>
+            {noGrimorio ? (
+                <div className="grim-numero-pagina" aria-hidden="true">— {PAGINAS_FICHA[paginaAtual - 1]?.numeral} —</div>
+            ) : (
+                <div style={{ position: 'absolute', bottom: '20px', left: '0', width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px', fontFamily: 'inherit' }}>
+                    <button onClick={() => mudarPagina(Math.max(1, paginaAtual - 1))} disabled={paginaAtual === 1} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === 1 ? 'default' : 'pointer', opacity: paginaAtual === 1 ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>⮜ Anterior</button>
+                    <span style={{ fontSize: '1.1em', fontWeight: 'bold', borderBottom: '2px solid currentColor', padding: '0 10px' }}>Página {paginaAtual} de {TOTAL_PAGINAS_FICHA}</span>
+                    <button onClick={() => mudarPagina(Math.min(TOTAL_PAGINAS_FICHA, paginaAtual + 1))} disabled={paginaAtual === TOTAL_PAGINAS_FICHA} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === TOTAL_PAGINAS_FICHA ? 'default' : 'pointer', opacity: paginaAtual === TOTAL_PAGINAS_FICHA ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>Próxima ⮞</button>
+                </div>
+            )}
         </div>
     );
 }

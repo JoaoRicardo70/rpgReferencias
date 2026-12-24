@@ -15,13 +15,13 @@ afterEach(() => { cleanup(); document.body.className = ''; });
 const cores = () => JSON.parse(localStorage.getItem('rpg_dado_cores'));
 
 describe('AparenciaPanel - temas', () => {
-    it('renderiza 8 temas em 2 grupos', () => {
+    it('renderiza 9 temas em 2 grupos', () => {
         const { container } = render(<AparenciaPanel />);
         // Os botoes de navegacao tambem usam .aparencia-tema; os de tema ficam so dentro de .aparencia-temas.
-        expect(container.querySelectorAll('.aparencia-temas .aparencia-tema')).toHaveLength(8);
+        expect(container.querySelectorAll('.aparencia-temas .aparencia-tema')).toHaveLength(9);
         expect(container.querySelectorAll('.aparencia-temas')).toHaveLength(2);
         const [g1, g2] = container.querySelectorAll('.aparencia-temas');
-        expect(g1.querySelectorAll('.aparencia-tema')).toHaveLength(4);
+        expect(g1.querySelectorAll('.aparencia-tema')).toHaveLength(5);
         expect(g2.querySelectorAll('.aparencia-tema')).toHaveLength(4);
         expect(screen.getByText('Estilo visual')).toBeTruthy();
         expect(screen.getByText('Temas clássicos')).toBeTruthy();

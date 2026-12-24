@@ -8,9 +8,9 @@ const fakeStorage = (inicial = {}) => {
 const storageQuebrado = () => ({ getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('cheio'); } });
 
 describe('TEMAS_APP', () => {
-    it('tem 8 temas com ids unicos e campos completos', () => {
-        expect(TEMAS_APP).toHaveLength(8);
-        expect(new Set(TEMAS_APP.map(t => t.id)).size).toBe(8);
+    it('tem 9 temas com ids unicos e campos completos', () => {
+        expect(TEMAS_APP).toHaveLength(9);
+        expect(new Set(TEMAS_APP.map(t => t.id)).size).toBe(9);
         TEMAS_APP.forEach(t => {
             expect(t.id).toMatch(/^theme-/);
             expect(t.nome).toBeTruthy();
@@ -18,9 +18,9 @@ describe('TEMAS_APP', () => {
             expect(t.descricao).toBeTruthy();
         });
     });
-    it('grupo estilo = medieval/moderno/futurista/mescla', () => {
+    it('grupo estilo = medieval/moderno/futurista/mescla/grimorio', () => {
         expect(TEMAS_APP.filter(t => t.grupo === 'estilo').map(t => t.id).sort())
-            .toEqual(['theme-futurista', 'theme-medieval', 'theme-mescla', 'theme-moderno']);
+            .toEqual(['theme-futurista', 'theme-grimorio', 'theme-medieval', 'theme-mescla', 'theme-moderno']);
     });
     it('grupo classico = cyber/blood/glass/arcane', () => {
         expect(TEMAS_APP.filter(t => t.grupo === 'classico').map(t => t.id).sort())

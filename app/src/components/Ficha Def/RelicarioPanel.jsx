@@ -3,6 +3,9 @@ import useStore from '../../stores/useStore';
 import { lerImagemComoBase64 } from '../../services/firebase-storage';
 import { capturarMaximosAtuais, rescalarVitaisProporcional } from '../../core/vitals';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
+import AbasCapitulos from './AbasCapitulos';
+import useTemaAtivo from '../../hooks/useTemaAtivo';
+import { TEMA_GRIMORIO } from '../../core/temasApp';
 import ArsenalPanel from '../arsenal/ArsenalPanel';
 import EditorBuffs from '../combos/EditorBuffs';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
@@ -283,6 +286,8 @@ const ImageUploader = ({ valorAtual, onUploadComplete, placeholder, disabled = f
 
 function RelicarioNavegacao() {
     const { abaAtual, setAbaAtual, capitulos } = useRelicario();
+    const tema = useTemaAtivo();
+    if (tema === TEMA_GRIMORIO) return <AbasCapitulos capitulos={capitulos} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo="Capítulos do Relicário" />;
     const indexAtual = Math.max(0, capitulos.findIndex(c => c.id === abaAtual));
     const total = capitulos.length;
     const dadosAba = capitulos[indexAtual];
