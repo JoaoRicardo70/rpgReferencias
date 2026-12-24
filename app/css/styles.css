@@ -2752,18 +2752,66 @@ body.theme-grimorio .nav-item { border-radius: 6px; font-family: var(--font-fami
 body.theme-grimorio .nav-item.ativa { box-shadow: inset 0 -2px 0 var(--grim-energia-fundo); }
 body.theme-grimorio ::-webkit-scrollbar-thumb { background: var(--grim-linha); border-radius: 4px; }
 
-/* A ficha vira uma página de livro com moldura de metal e marcador de fita na cor da energia
-   (o papel e a letra continuam os escolhidos no Estilo da ficha). */
-body.theme-grimorio .ficha-diario.ficha-grimorio { border: 4px solid var(--grim-metal); outline: 1px solid var(--grim-energia-fundo); outline-offset: -11px; }
-body.theme-grimorio .ficha-diario.ficha-grimorio::before { content: ''; position: absolute; top: -8px; right: 74px; width: 22px; height: 110px; background: var(--grim-energia); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); z-index: 3; pointer-events: none; }
-.grim-sumario-ficha { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 18px; padding: 0 110px 12px 0; border-bottom: 1px solid currentColor; font-family: 'EB Garamond', Georgia, serif; }
-.grim-sumario-ficha-titulo { margin-right: 8px; font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 1.35em; font-weight: 700; }
-.grim-sumario-ficha-item { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 1.02em; opacity: 0.78; cursor: pointer; }
-.grim-sumario-ficha-item:hover { opacity: 1; border-color: currentColor; }
-.grim-sumario-ficha-item.ativa { opacity: 1; font-weight: 600; box-shadow: inset 0 -3px 0 var(--grim-energia, currentColor); }
-.grim-sumario-ficha-numeral { font-size: 0.85em; opacity: 0.7; }
-@media (max-width: 700px) { .grim-sumario-ficha { padding-right: 34px; } body.theme-grimorio .ficha-diario.ficha-grimorio::before { right: 8px; height: 70px; } }
-.grim-numero-pagina { position: absolute; bottom: 22px; left: 0; width: 100%; text-align: center; font-family: 'EB Garamond', Georgia, serif; font-style: italic; opacity: 0.7; pointer-events: none; }
+/* 📖 Ficha no estilo Grimório: Sumário | página do livro | carta, Poder e vitais */
+.grim-ficha-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr) 368px; gap: 22px; align-items: start; width: 100%; max-width: 1560px; margin: 0 auto; padding: 0 12px 30px; box-sizing: border-box; }
+.grim-ficha-centro { min-width: 0; padding-top: 30px; }
+.grim-sumario-ficha { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding-top: 30px; font-family: 'EB Garamond', Georgia, serif; color: var(--grim-tinta-fundo, #ede4d6); }
+.grim-sumario-ficha-titulo { padding: 0 8px 8px; font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 1.45em; font-weight: 700; }
+.grim-sumario-ficha-item { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 1.02em; text-align: left; opacity: 0.72; cursor: pointer; }
+.grim-sumario-ficha-item:hover { opacity: 1; background: rgba(255, 255, 255, 0.05); }
+.grim-sumario-ficha-item.ativa { opacity: 1; font-weight: 600; color: var(--grim-energia-fundo, inherit); box-shadow: inset 3px 0 0 var(--grim-energia-fundo, currentColor); }
+.grim-sumario-ficha-numeral { width: 30px; flex-shrink: 0; font-size: 0.85em; opacity: 0.7; }
+.grim-ficha-lado { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 16px; padding: 30px 14px 0; max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; }
+.grim-ficha-carta { display: flex; flex-direction: column; align-items: center; }
+.grim-ficha-carta > div:first-child { margin-top: 0 !important; }
+.grim-ficha-carta > button { margin-top: 40px !important; }
+.grim-caixa { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 10px; background: var(--grim-pagina); color: var(--grim-tinta); border: 1px solid var(--carta-metal, var(--grim-linha)); box-shadow: inset 0 0 0 3px var(--grim-pagina), inset 0 0 0 4px var(--carta-painel, var(--grim-linha)); font-family: 'Inter', system-ui, sans-serif; font-size: 13px; }
+.grim-caixa-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.grim-caixa-rotulo { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--grim-tinta-suave); }
+.grim-caixa-miudo { font-size: 11px; color: var(--grim-tinta-suave); }
+.grim-caixa-poder { font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 3.4em; line-height: 1; font-weight: 700; color: var(--grim-energia-texto); text-shadow: 0 0 24px rgba(var(--cor-primaria-rgb), 0.35); overflow-wrap: anywhere; }
+.grim-caixa-linha strong { font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 1.4em; }
+.grim-vital { display: flex; flex-direction: column; gap: 3px; }
+.grim-vital-nome { font-size: 12px; color: var(--grim-tinta); }
+.grim-vital-barra { position: relative; height: 18px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vital-cor) 70%, #ffffff 30%); }
+.grim-vital-cheio { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--vital-cor) 72%, #ffffff 28%), var(--vital-cor) 55%, color-mix(in srgb, var(--vital-cor) 70%, #000000 30%)); }
+.grim-vital-valor { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.ficha-modal-dica { margin: 0 0 12px; padding: 8px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.06); font-size: 0.8em; line-height: 1.4; color: #333; }
+
+/* A página do livro: cor e letra do Grimório, moldura de metal com filete na cor da moldura da carta, folhas empilhadas,
+   fita marcadora na cor da energia, estrelas no topo e losango embaixo (as cores vêm de --carta-* na própria página). */
+body.theme-grimorio .ficha-diario.ficha-grimorio {
+    width: 100% !important; max-width: none !important; background-color: var(--grim-pagina) !important; color: var(--grim-tinta) !important;
+    font-family: 'EB Garamond', Georgia, serif !important; padding: 56px 56px 80px 62px !important;
+    border: 4px solid var(--carta-metal, var(--grim-metal)); border-radius: 4px 10px 10px 4px !important;
+    outline: 1px solid var(--carta-painel, var(--grim-energia)); outline-offset: -12px;
+    box-shadow: inset 26px 0 26px -24px rgba(0, 0, 0, 0.55), 5px 5px 0 -1px var(--grim-pagina), 5px 5px 0 0 rgba(0, 0, 0, 0.45), 10px 10px 0 -1px var(--grim-pagina), 10px 10px 0 0 rgba(0, 0, 0, 0.35), 0 24px 48px rgba(0, 0, 0, 0.55) !important;
+}
+body.theme-grimorio .ficha-diario.ficha-grimorio > .ficha-fundo-img { display: none; }
+body.theme-grimorio .ficha-grimorio .swoop-container, body.theme-grimorio .ficha-grimorio .ficha-diario-coluna { min-width: 0; max-width: 100%; }
+body.theme-grimorio .ficha-grimorio .ficha-diario-nome-linha { width: auto !important; max-width: 100%; }
+body.theme-grimorio .ficha-grimorio .ficha-diario-nome { min-width: 0 !important; width: 100% !important; }
+body.theme-grimorio .ficha-diario.ficha-grimorio::before { content: ''; position: absolute; top: -8px; left: 22px; width: 22px; height: 110px; background: var(--grim-energia); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); z-index: 3; pointer-events: none; }
+body.theme-grimorio .ficha-diario.ficha-grimorio .ficha-modal-estilo { color: #222; font-family: 'Inter', system-ui, sans-serif; }
+.grim-livro-estrelas { position: absolute; top: -4px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 2px 26px 5px; letter-spacing: 5px; font-size: 13px; line-height: 1.3; color: var(--carta-estrela, #fff); background: color-mix(in srgb, var(--carta-painel, #2b4a8f) 55%, #000000 45%); border-top: 2px solid var(--carta-metal, #a3a8b0); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); pointer-events: none; }
+.grim-livro-losango { position: absolute; bottom: -8px; left: 50%; width: 30px; height: 30px; margin-left: -15px; transform: rotate(45deg); z-index: 2; background: color-mix(in srgb, var(--carta-painel, #2b4a8f) 55%, #000000 45%); border: 3px solid var(--carta-metal, #a3a8b0); box-sizing: border-box; pointer-events: none; }
+.grim-cabecalho-livro { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 16px; margin-bottom: 26px; padding-bottom: 8px; border-bottom: 1px solid var(--grim-linha); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--grim-tinta-suave); }
+.grim-numero-pagina { position: absolute; bottom: 26px; left: 0; width: 100%; text-align: center; font-family: 'EB Garamond', Georgia, serif; font-style: italic; opacity: 0.7; pointer-events: none; }
+
+/* Telas menores: Sumário vira faixa no topo e a coluna da carta desce para depois da página. */
+@media (max-width: 1180px) {
+    .grim-ficha-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .grim-sumario-ficha { position: static; flex-direction: row; flex-wrap: wrap; padding-top: 8px; }
+    .grim-sumario-ficha-titulo { padding-bottom: 0; }
+    .grim-sumario-ficha-item.ativa { box-shadow: inset 0 -3px 0 var(--grim-energia-fundo, currentColor); }
+    .grim-ficha-centro { padding-top: 10px; }
+    .grim-ficha-lado { position: static; max-height: none; overflow: visible; padding: 0 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+}
+@media (max-width: 700px) {
+    body.theme-grimorio .ficha-diario.ficha-grimorio { padding: 44px 18px 70px 22px !important; }
+    body.theme-grimorio .ficha-diario.ficha-grimorio::before, .grim-livro-estrelas { display: none; }
+    .grim-cabecalho-livro { flex-direction: column; gap: 2px; }
+}
 
 /* Capítulos da Classificação e do Relicário como abas (no lugar de folhear) */
 .grim-capitulos { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid currentColor; }

@@ -26,6 +26,7 @@ export const PAGINAS_GRIMORIO = [
 // é sempre escura: uma cor livre clara demais é escurecida até a letra clara continuar bem legível. O papel da ficha
 // continua com a cor que cada um escolhe no Estilo dela.
 const TINTA = '#ede4d6';
+export const TINTA_GRIMORIO = TINTA;
 
 export const METAIS_CARTA = [
     { id: 'prata', nome: 'Prata', tons: ['#0B0C10', '#4F545C', '#A3A8B0', '#DFE2E7', '#FFFFFF'] },

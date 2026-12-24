@@ -43,7 +43,7 @@ import CombateFichaPanel from './CombateFichaPanel';
 import { TOTAL_PAGINAS_FICHA, PAGINAS_FICHA } from '../../core/navegacao';
 import { TEMA_GRIMORIO } from '../../core/temasApp';
 import useTemaAtivo from '../../hooks/useTemaAtivo';
-import { estiloDaBarra, cartaPersonalizada } from '../../core/aparenciaGrimorio';
+import { estiloDaBarra, cartaPersonalizada, calcularCoresCarta, normalizarCarta, TINTA_GRIMORIO } from '../../core/aparenciaGrimorio';
 import { CamadasCarta, EditorCoresCarta, EditorCoresBarras, ehMolduraCarta } from './CartaRecolorida';
 import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
@@ -560,6 +560,49 @@ const RadarDesenhado = ({ ficha, isAtual, corTinta = "#000000", fator = 1 }) => 
                 })}
             </g>
         </svg>
+    );
+};
+
+// 📖 Estilo Grimório: o "papel" da ficha vira página de livro — bordas limpas no lugar do traço de rascunho, botões com a
+// cor da energia, títulos em Cormorant. Vai dentro do <style> da ficha, depois das regras do papel, só com o Grimório ativo.
+const CSS_PAPEL_GRIMORIO = `
+    .ficha-grimorio .ficha-papel .def-box, .ficha-grimorio .ficha-papel [style*="background: rgba"] { border: 1px solid var(--grim-linha) !important; border-radius: 6px !important; }
+    .ficha-grimorio .ficha-papel h2, .ficha-grimorio .ficha-papel h3, .ficha-grimorio .ficha-papel h4 { font-family: 'Cormorant Garamond', 'EB Garamond', serif !important; font-weight: 700 !important; }
+    .ficha-grimorio .ficha-papel button { border: 1px solid var(--grim-energia-texto) !important; border-radius: 6px !important; color: var(--grim-energia-texto) !important; font-family: 'Inter', system-ui, sans-serif !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+    .ficha-grimorio .ficha-papel button:hover { background: var(--grim-energia) !important; color: var(--grim-sobre-energia) !important; transform: none !important; }
+    .ficha-grimorio .ficha-papel input, .ficha-grimorio .ficha-papel textarea, .ficha-grimorio .ficha-papel select { background: transparent !important; border-bottom: 1px solid var(--grim-tinta-suave) !important; }
+    .ficha-grimorio .ficha-papel input:focus, .ficha-grimorio .ficha-papel textarea:focus { border-bottom: 1px solid var(--grim-energia-texto) !important; }
+    .ficha-grimorio .ficha-papel option { background: var(--grim-pagina); color: var(--grim-tinta); }
+    .ficha-grimorio .combate-ficha-folhear { display: none !important; }
+    .ficha-grimorio :is([style^="color: rgb(0, 0, 0)"], [style*="; color: rgb(0, 0, 0)"], [style^="color: black"], [style*="; color: black"], [style^="color: rgb(17, 17, 17)"], [style*="; color: rgb(17, 17, 17)"], [style^="color: rgb(34, 34, 34)"], [style*="; color: rgb(34, 34, 34)"], [style^="color: rgb(51, 51, 51)"], [style*="; color: rgb(51, 51, 51)"], [style^="color: rgb(68, 68, 68)"], [style*="; color: rgb(68, 68, 68)"], [style^="color: rgb(85, 85, 85)"], [style*="; color: rgb(85, 85, 85)"], [style^="color: rgb(102, 102, 102)"], [style*="; color: rgb(102, 102, 102)"]):not(.ficha-modal-estilo, .ficha-modal-estilo *, .ficha-botoes-topo, .ficha-botoes-topo *) { color: var(--grim-tinta) !important; }
+    .ficha-grimorio :is([style*="border: 3px double rgb(0, 0, 0)"], [style*="border: 2px solid rgb(0, 0, 0)"], [style*="border: 1px solid rgb(0, 0, 0)"]):not(.ficha-modal-estilo, .ficha-modal-estilo *, .ficha-botoes-topo, .ficha-botoes-topo *) { border-color: var(--grim-linha) !important; }
+`;
+
+// 📖 Estilo Grimório: barra compacta de um vital na coluna da carta (só leitura; a edição fica na página 1).
+// Mesma conta da LinhaVital (calcularBarrasVida + Vida falsa), para os números baterem.
+const VitalCompacto = ({ nome, vitalKey, ficha, fator = 1, cor }) => {
+    const fatorSeguro = parseFloat(fator) || 1;
+    const rawMaximo = (parseFloat(safeGetMaximo(ficha, vitalKey)) || 0) * fatorSeguro;
+    const rawMaximoEstavel = (parseFloat(safeGetMaximoSemFormas(ficha, vitalKey)) || 0) * fatorSeguro;
+    const minhaVidaFalsa = useMinhaVidaFalsa();
+    const real = calcularBarrasVida(rawMaximo, vitalKey, ficha?.[vitalKey]?.atual, rawMaximoEstavel);
+    const mostrado = vitalKey === 'vida' && minhaVidaFalsa !== null
+        ? calcularBarrasVida(rawMaximo, vitalKey, (real.totalMax * minhaVidaFalsa) / 100, rawMaximoEstavel)
+        : real;
+    const total = Math.max(0, mostrado.totalMax || 0);
+    const atual = Math.max(0, Math.min(total, mostrado.atual || 0));
+    const pct = total > 0 ? (atual / total) * 100 : 0;
+    const exibir = (v) => Math.floor(v / FATOR_EXIBICAO_VITAIS);
+    const texto = `${exibir(atual).toLocaleString('pt-BR')} / ${exibir(total).toLocaleString('pt-BR')}`;
+    return (
+        <div className="grim-vital">
+            <div className="grim-vital-nome">{nome}</div>
+            <div className="grim-vital-barra" style={{ '--vital-cor': cor }} role="meter" aria-label={nome}
+                aria-valuemin={0} aria-valuemax={exibir(total)} aria-valuenow={exibir(atual)} aria-valuetext={texto}>
+                <div className="grim-vital-cheio" style={{ width: `${pct}%` }} />
+                <span className="grim-vital-valor">{texto}</span>
+            </div>
+        </div>
     );
 };
 
@@ -1149,6 +1192,15 @@ export default function MarcadosPanel() {
     // 🃏 Moldura "Carta (prata)" com cores próprias: as camadas novas substituem a tinta antiga da moldura.
     const cartaRecolorida = ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal' && cartaPersonalizada(localCarta);
     const barraDe = (id) => estiloDaBarra(localCoresBarras, id);
+    // 📖 Moldura da página do livro nas cores da carta (metal, painel e estrelas); sem cor de moldura escolhida, o painel
+    // segue a energia do Grimório.
+    const coresDaCarta = calcularCoresCarta(localCarta);
+    const varsLivro = {
+        '--carta-metal': coresDaCarta.metalMeio,
+        '--carta-metal-claro': coresDaCarta.metalClaro,
+        '--carta-painel': normalizarCarta(localCarta).moldura === 'propria' ? coresDaCarta.corPainel : 'var(--grim-energia)',
+        '--carta-estrela': coresDaCarta.corEstrela
+    };
 
     // 🕶️ Ocultação de Poder (core/percepcaoPoder.js): só aparece pra quem pode ocultar (Assassino ou efeito OCULTACAO_PODER).
     const tetoOcultacaoPoder = getTetoOcultacaoPoder(minhaFicha);
@@ -1472,6 +1524,10 @@ export default function MarcadosPanel() {
     const getLabel = (key, fallback) => minhaFicha.labels?.[key] !== undefined ? minhaFicha.labels[key] : fallback;
     const setLabel = (key, val) => salvar(`labels.${key}`, val);
     const fonteDiario = minhaFicha.estetica?.diarioFonte || '"Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive';
+    // 📖 No Grimório o papel da ficha é a página do livro: tinta, fundo e letra do tema (o Estilo da ficha vale nos outros estilos).
+    const tintaPapel = noGrimorio ? 'var(--grim-tinta)' : (localCorTinta || '#000');
+    const fundoPapel = noGrimorio ? 'var(--grim-pagina)' : (localCorFundo || '#fff');
+    const fontePapel = noGrimorio ? "'EB Garamond', Georgia" : fonteDiario;
 
     const getSupremas = () => {
         const pVida = getBasePFor(minhaFicha, 'vida'); const pChakra = getBasePFor(minhaFicha, 'chakra'); const pCorpo = getBasePFor(minhaFicha, 'corpo');
@@ -1540,16 +1596,97 @@ export default function MarcadosPanel() {
         callSave();
     };
 
-    return (
+    // 🃏 Retrato com moldura: na página 1 normalmente; no estilo Grimório vai para a coluna da carta, ao lado da página.
+    const blocoRetrato = (
+        <>
+                            {/* 🔥 AVATAR COM DUPLA CAMADA DE TINTA (MÁSCARAS OU SCREEN COM SUPORTE TOTAL AOS SLIDERS) 🔥 */}
+                            <div style={{ 
+                                marginTop: '20px', position: 'relative', width: '320px', height: '480px', display: 'flex', flexDirection: 'column', 
+                                borderRadius: '8px', 
+                                border: minhaFicha.avatar?.base ? 'none' : '2px dashed currentColor',
+                                boxShadow: minhaFicha.avatar?.base ? '8px 8px 0px rgba(0,0,0,0.4)' : 'none',
+                                isolation: 'isolate'
+                            }}>
+                                {uploadingImg ? (
+                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.7)', color: '#fff', fontWeight: 'bold', zIndex: 20 }}>✍️ Forjando...</div>
+                                ) : minhaFicha.avatar?.base ? (
+                                    <>
+                                        <img src={minhaFicha.avatar.base} alt="Avatar" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', zIndex: 1, borderRadius: '8px', ...recorteDaFotoPelaMoldura(localMolduraAvatar, localModoMoldura, localFotoNaMoldura && molduraTemJanelaDaFoto !== false) }} />
+                                        
+                                        {localMolduraAvatar && (
+                                            <div style={{ position: 'absolute', top: '-3.5%', left: '-3%', width: '106%', height: '107%', zIndex: 2, pointerEvents: 'none', mixBlendMode: localModoMoldura, isolation: 'isolate' }}>
+                                                <img src={localMolduraAvatar} alt="Moldura" style={{ width: '100%', height: '100%', objectFit: 'fill', position: 'absolute', top: 0, left: 0, filter: 'contrast(1.2) saturate(1.2)' }} />
+                                                {cartaRecolorida && <CamadasCarta carta={localCarta} />}
+                                                
+                                                {localCorMoldura !== '#ffffff' && !cartaRecolorida && (
+                                                    <>
+                                                        {localModoMoldura === 'normal' ? (
+                                                            <>
+                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'multiply', opacity: localMolduraOpMultiply, WebkitMaskImage: `url('${localMolduraAvatar}')`, WebkitMaskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskImage: `url('${localMolduraAvatar}')`, maskSize: '100% 100%', maskRepeat: 'no-repeat' }} />
+                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'color', opacity: localMolduraOpColor, WebkitMaskImage: `url('${localMolduraAvatar}')`, WebkitMaskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskImage: `url('${localMolduraAvatar}')`, maskSize: '100% 100%', maskRepeat: 'no-repeat' }} />
+                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'overlay', opacity: localMolduraOpOverlay, WebkitMaskImage: `url('${localMolduraAvatar}')`, WebkitMaskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskImage: `url('${localMolduraAvatar}')`, maskSize: '100% 100%', maskRepeat: 'no-repeat' }} />
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'multiply', opacity: localMolduraOpMultiply }} />
+                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'color', opacity: localMolduraOpColor }} />
+                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'overlay', opacity: localMolduraOpOverlay }} />
+                                                            </>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* 🔥 SÍMBOLO DA CLASSE ALINHADO (DEFAULT -45PX) E COM SLIDER DE CONTROLO 🔥 */}
+                                        {(classeInfo || localIconeClasse) && (
+                                            <div style={{ position: 'absolute', bottom: `${localIconeOffsetY}px`, left: '50%', transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', width: `${localIconeTamanho}px`, height: `${localIconeTamanho}px` }}>
+                                                {iconeFinal ? (
+                                                    <div style={{ position: 'relative', width: '100%', height: '100%', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.8))', isolation: 'isolate' }}>
+                                                        <img src={iconeFinal} alt="Classe" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
+                                                        
+                                                        {localCorMoldura !== '#ffffff' && (
+                                                            <>
+                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorMoldura, mixBlendMode: 'multiply', opacity: localMolduraOpMultiply, WebkitMaskImage: `url("${iconeFinal}")`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskImage: `url("${iconeFinal}")`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />
+                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorMoldura, mixBlendMode: 'color', opacity: localMolduraOpColor, WebkitMaskImage: `url("${iconeFinal}")`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskImage: `url("${iconeFinal}")`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />
+                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorMoldura, mixBlendMode: 'overlay', opacity: localMolduraOpOverlay, WebkitMaskImage: `url("${iconeFinal}")`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskImage: `url("${iconeFinal}")`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <div style={{ width: `${Math.round(localIconeTamanho * 0.71)}px`, height: `${Math.round(localIconeTamanho * 0.71)}px`, background: glowColor, transform: 'rotate(45deg)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.8)' }}>
+                                                        <span style={{ transform: 'rotate(-45deg)', fontSize: '1.5em', textShadow: '0 2px 4px rgba(0,0,0,0.5)', color: '#fff' }}>{classeInfo?.icone || '👤'}</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                        
+                                        <label style={{ cursor: 'pointer', position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 10 }}>
+                                            <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
+                                        </label>
+                                    </>
+                                ) : (
+                                    <label style={{ cursor: 'pointer', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'currentColor', opacity: 0.7, background: 'rgba(255,255,255,0.1)' }}>
+                                        Colar Fotografia Aqui 📸
+                                        <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
+                                    </label>
+                                )}
+                            </div>
+                            {minhaFicha.avatar?.base && <button onClick={() => {if(window.confirm('Apagar?')) { updateFicha(f => {f.avatar.base = ""}); callSave(); } }} style={{ background: 'transparent', border: '1px dashed #ff003c', color: '#ff003c', marginTop: '10px', padding: '5px 15px', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold', fontFamily: 'inherit', width: 'fit-content' }}>🗑️ Remover Foto</button>}
+        </>
+    );
+
+    const paginaFicha = (
         <div className={`ficha-diario${noGrimorio ? ' ficha-grimorio' : ''}`} style={{
             width: '95%', maxWidth: '1200px', margin: '0 auto', minHeight: '100%', height: 'auto',
             backgroundColor: localCorFundo, color: localCorTexto, fontFamily: fonteDiario,
             padding: '40px 40px 80px 40px', borderRadius: '12px', position: 'relative', transition: 'background 0.3s ease, color 0.3s ease',
             boxShadow: 'inset 0 0 40px rgba(0,0,0,0.1), 0 10px 30px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column',
-            overflow: 'visible'
+            overflow: 'visible',
+            ...(noGrimorio ? varsLivro : {})
         }}>
             {localBgImg && (
-                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0, pointerEvents: 'none', borderRadius: '12px', overflow: 'hidden', mixBlendMode: localModoFundo, isolation: 'isolate' }}>
+                <div className="ficha-fundo-img" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0, pointerEvents: 'none', borderRadius: '12px', overflow: 'hidden', mixBlendMode: localModoFundo, isolation: 'isolate' }}>
                     <img src={localBgImg} alt="Fundo" style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'absolute', top: 0, left: 0, filter: localModoFundo !== 'normal' ? 'contrast(1.2) saturate(1.2)' : 'none' }} />
                     <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorFundoTint, mixBlendMode: 'color', opacity: 0.85 }} />
                     <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorFundoTint, mixBlendMode: 'multiply', opacity: 0.5 }} />
@@ -1563,8 +1700,8 @@ export default function MarcadosPanel() {
                 .page-swoop-next { animation: pageSwoopNext 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
                 .page-swoop-prev { animation: pageSwoopPrev 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
 
-                .ficha-papel { --tinta: ${localCorTinta || '#000'}; --fundo: ${localCorFundo || '#fff'}; color: var(--tinta) !important; }
-                .ficha-papel * { font-family: ${fonteDiario}, 'Courier New', serif !important; text-shadow: none !important; box-shadow: none !important; }
+                .ficha-papel { --tinta: ${tintaPapel}; --fundo: ${fundoPapel}; color: var(--tinta) !important; }
+                .ficha-papel * { font-family: ${fontePapel}, 'Courier New', serif !important; text-shadow: none !important; box-shadow: none !important; }
                 .ficha-papel .def-box, .ficha-papel [style*="background: rgba"] { background: transparent !important; border: 2px solid var(--tinta) !important; border-radius: 2px 255px 3px 25px / 255px 5px 225px 3px !important; position: relative; }
                 .ficha-papel .def-box::before, .ficha-papel [style*="background: rgba"]::before { content: ''; position: absolute; top:0; left:0; right:0; bottom:0; background: var(--tinta); opacity: 0.03; pointer-events: none; border-radius: inherit; }
                 .ficha-papel h2, .ficha-papel h3, .ficha-papel h4 { color: var(--tinta) !important; display: inline-block; }
@@ -1573,9 +1710,10 @@ export default function MarcadosPanel() {
                 .ficha-papel input, .ficha-papel textarea, .ficha-papel select { background: rgba(0,0,0,0.03) !important; border: none !important; border-bottom: 2px dotted var(--tinta) !important; color: var(--tinta) !important; border-radius: 0 !important; outline: none !important; }
                 .ficha-papel input:focus, .ficha-papel textarea:focus { background: rgba(0,0,0,0.06) !important; border-bottom: 2px solid var(--tinta) !important; }
                 .ficha-papel input::placeholder, .ficha-papel textarea::placeholder { color: var(--tinta) !important; opacity: 0.5 !important; font-style: italic !important; }
+                ${noGrimorio ? CSS_PAPEL_GRIMORIO : ''}
             `}</style>
 
-            <div style={{ position: 'absolute', top: '-25px', right: '30px', zIndex: 20, display: 'flex', gap: '15px' }}>
+            <div className="ficha-botoes-topo" style={{ position: 'absolute', top: '-25px', right: '30px', zIndex: 20, display: 'flex', gap: '15px' }}>
                 <div style={{ position: 'relative' }}>
                     <button onClick={handleSalvarTudo} disabled={estadoSalvar === 'salvando'} style={{ background: estadoSalvar === 'erro' ? '#e57373' : estadoSalvar === 'salvo' ? '#a5d6a7' : estadoSalvar === 'salvando' ? '#ffd54f' : '#4caf50', color: '#fff', border: '1px solid #333', borderBottom: '3px solid #222', padding: '10px 20px', fontFamily: 'inherit', fontWeight: 'bold', fontSize: '1.1em', cursor: estadoSalvar === 'salvando' ? 'default' : 'pointer', borderRadius: '4px', boxShadow: '2px 4px 8px rgba(0,0,0,0.4)', transform: 'rotate(1deg)' }}>
                         {estadoSalvar === 'salvando' ? '⏳ Guardando...' : estadoSalvar === 'salvo' ? '✅ Guardado!' : estadoSalvar === 'erro' ? '⚠️ Erro ao Guardar!' : '💾 Guardar Ficha'}
@@ -1584,7 +1722,8 @@ export default function MarcadosPanel() {
                 <div style={{ position: 'relative' }}>
                     <button onClick={() => setModalEstilo(!modalEstilo)} style={{ background: '#ff94c2', color: '#000', border: '1px solid #333', borderBottom: '3px solid #222', padding: '10px 20px', fontFamily: 'inherit', fontWeight: 'bold', fontSize: '1.1em', cursor: 'pointer', borderRadius: '4px', boxShadow: '2px 4px 8px rgba(0,0,0,0.4)', transform: 'rotate(-2deg)' }}>🎨 Estilo</button>
                     {modalEstilo && (
-                        <div className="fade-in" style={{ position: 'absolute', top: '55px', right: '0', background: '#ffe4f0', padding: '15px', border: '1px solid #ccc', boxShadow: '5px 5px 15px rgba(0,0,0,0.3)', width: '320px', zIndex: 20, borderRadius: '6px', color: '#000', maxHeight: '75vh', overflowY: 'auto' }}>
+                        <div className="fade-in ficha-modal-estilo" style={{ position: 'absolute', top: '55px', right: '0', background: '#ffe4f0', padding: '15px', border: '1px solid #ccc', boxShadow: '5px 5px 15px rgba(0,0,0,0.3)', width: '320px', zIndex: 20, borderRadius: '6px', color: '#000', maxHeight: '75vh', overflowY: 'auto' }}>
+                            {noGrimorio && <p className="ficha-modal-dica">📖 No estilo Grimório, a cor do texto, o papel, a imagem de fundo e a tinta dos radares seguem o livro. Elas voltam a valer nos outros estilos.</p>}
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>Cor do Texto da Ficha:</label>
                             <input type="color" value={localCorTexto} onChange={(e) => handleStyleChange('corTexto', e.target.value)} style={{ width: '100%', height: '40px', border: 'none', cursor: 'pointer', marginBottom: '15px', background: 'transparent' }} />
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>Cor do Papel (Fundo Base):</label>
@@ -1720,17 +1859,16 @@ export default function MarcadosPanel() {
                 </div>
             </div>
 
-            {/* 📖 Estilo Grimório: Sumário com todas as páginas (um clique) no lugar de folhear Anterior/Próxima. */}
+            {/* 📖 Estilo Grimório: cabeçalho corrido do livro e os adornos da moldura (estrelas e losango nas cores da carta). */}
             {noGrimorio && (
-                <nav className="grim-sumario-ficha" aria-label="Sumário da ficha">
-                    <span className="grim-sumario-ficha-titulo">Sumário</span>
-                    {PAGINAS_FICHA.map(p => (
-                        <button key={p.pagina} type="button" className={`grim-sumario-ficha-item${paginaAtual === p.pagina ? ' ativa' : ''}`}
-                            aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => setPaginaAtual(p.pagina)}>
-                            <span className="grim-sumario-ficha-numeral">{p.numeral}</span>{p.nome}
-                        </button>
-                    ))}
-                </nav>
+                <>
+                    <div className="grim-livro-estrelas" aria-hidden="true">{'★★★★★'}</div>
+                    <div className="grim-livro-losango" aria-hidden="true" />
+                    <div className="grim-cabecalho-livro">
+                        <span>Grimório de {minhaFicha.bio?.apelido || nomeFichaAtiva}</span>
+                        <span>{PAGINAS_FICHA[paginaAtual - 1]?.numeral} · {PAGINAS_FICHA[paginaAtual - 1]?.nome}</span>
+                    </div>
+                </>
             )}
 
             <div key={paginaAtual} className={noGrimorio ? 'swoop-container' : `swoop-container ${animDirection === 'next' ? 'page-swoop-next' : 'page-swoop-prev'}`} style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: '40px', paddingBottom: '30px' }}>
@@ -2026,82 +2164,11 @@ export default function MarcadosPanel() {
 
                             {/* 🛡️ Foto + painel da Classe lado a lado (ClasseMecanicaPainel) */}
                             <div className="avatar-com-classe">
+                            {!noGrimorio && (
                             <div className="avatar-coluna">
-                            {/* 🔥 AVATAR COM DUPLA CAMADA DE TINTA (MÁSCARAS OU SCREEN COM SUPORTE TOTAL AOS SLIDERS) 🔥 */}
-                            <div style={{ 
-                                marginTop: '20px', position: 'relative', width: '320px', height: '480px', display: 'flex', flexDirection: 'column', 
-                                borderRadius: '8px', 
-                                border: minhaFicha.avatar?.base ? 'none' : '2px dashed currentColor',
-                                boxShadow: minhaFicha.avatar?.base ? '8px 8px 0px rgba(0,0,0,0.4)' : 'none',
-                                isolation: 'isolate'
-                            }}>
-                                {uploadingImg ? (
-                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.7)', color: '#fff', fontWeight: 'bold', zIndex: 20 }}>✍️ Forjando...</div>
-                                ) : minhaFicha.avatar?.base ? (
-                                    <>
-                                        <img src={minhaFicha.avatar.base} alt="Avatar" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', zIndex: 1, borderRadius: '8px', ...recorteDaFotoPelaMoldura(localMolduraAvatar, localModoMoldura, localFotoNaMoldura && molduraTemJanelaDaFoto !== false) }} />
-                                        
-                                        {localMolduraAvatar && (
-                                            <div style={{ position: 'absolute', top: '-3.5%', left: '-3%', width: '106%', height: '107%', zIndex: 2, pointerEvents: 'none', mixBlendMode: localModoMoldura, isolation: 'isolate' }}>
-                                                <img src={localMolduraAvatar} alt="Moldura" style={{ width: '100%', height: '100%', objectFit: 'fill', position: 'absolute', top: 0, left: 0, filter: 'contrast(1.2) saturate(1.2)' }} />
-                                                {cartaRecolorida && <CamadasCarta carta={localCarta} />}
-                                                
-                                                {localCorMoldura !== '#ffffff' && !cartaRecolorida && (
-                                                    <>
-                                                        {localModoMoldura === 'normal' ? (
-                                                            <>
-                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'multiply', opacity: localMolduraOpMultiply, WebkitMaskImage: `url('${localMolduraAvatar}')`, WebkitMaskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskImage: `url('${localMolduraAvatar}')`, maskSize: '100% 100%', maskRepeat: 'no-repeat' }} />
-                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'color', opacity: localMolduraOpColor, WebkitMaskImage: `url('${localMolduraAvatar}')`, WebkitMaskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskImage: `url('${localMolduraAvatar}')`, maskSize: '100% 100%', maskRepeat: 'no-repeat' }} />
-                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'overlay', opacity: localMolduraOpOverlay, WebkitMaskImage: `url('${localMolduraAvatar}')`, WebkitMaskSize: '100% 100%', WebkitMaskRepeat: 'no-repeat', maskImage: `url('${localMolduraAvatar}')`, maskSize: '100% 100%', maskRepeat: 'no-repeat' }} />
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'multiply', opacity: localMolduraOpMultiply }} />
-                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'color', opacity: localMolduraOpColor }} />
-                                                                <div style={{ position: 'absolute', inset: 0, backgroundColor: localCorMoldura, mixBlendMode: 'overlay', opacity: localMolduraOpOverlay }} />
-                                                            </>
-                                                        )}
-                                                    </>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        {/* 🔥 SÍMBOLO DA CLASSE ALINHADO (DEFAULT -45PX) E COM SLIDER DE CONTROLO 🔥 */}
-                                        {(classeInfo || localIconeClasse) && (
-                                            <div style={{ position: 'absolute', bottom: `${localIconeOffsetY}px`, left: '50%', transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', width: `${localIconeTamanho}px`, height: `${localIconeTamanho}px` }}>
-                                                {iconeFinal ? (
-                                                    <div style={{ position: 'relative', width: '100%', height: '100%', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.8))', isolation: 'isolate' }}>
-                                                        <img src={iconeFinal} alt="Classe" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
-                                                        
-                                                        {localCorMoldura !== '#ffffff' && (
-                                                            <>
-                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorMoldura, mixBlendMode: 'multiply', opacity: localMolduraOpMultiply, WebkitMaskImage: `url("${iconeFinal}")`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskImage: `url("${iconeFinal}")`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />
-                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorMoldura, mixBlendMode: 'color', opacity: localMolduraOpColor, WebkitMaskImage: `url("${iconeFinal}")`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskImage: `url("${iconeFinal}")`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />
-                                                                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: localCorMoldura, mixBlendMode: 'overlay', opacity: localMolduraOpOverlay, WebkitMaskImage: `url("${iconeFinal}")`, WebkitMaskSize: 'contain', WebkitMaskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskImage: `url("${iconeFinal}")`, maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' }} />
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <div style={{ width: `${Math.round(localIconeTamanho * 0.71)}px`, height: `${Math.round(localIconeTamanho * 0.71)}px`, background: glowColor, transform: 'rotate(45deg)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.8)' }}>
-                                                        <span style={{ transform: 'rotate(-45deg)', fontSize: '1.5em', textShadow: '0 2px 4px rgba(0,0,0,0.5)', color: '#fff' }}>{classeInfo?.icone || '👤'}</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                        
-                                        <label style={{ cursor: 'pointer', position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 10 }}>
-                                            <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
-                                        </label>
-                                    </>
-                                ) : (
-                                    <label style={{ cursor: 'pointer', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'currentColor', opacity: 0.7, background: 'rgba(255,255,255,0.1)' }}>
-                                        Colar Fotografia Aqui 📸
-                                        <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
-                                    </label>
-                                )}
+                                {blocoRetrato}
                             </div>
-                            {minhaFicha.avatar?.base && <button onClick={() => {if(window.confirm('Apagar?')) { updateFicha(f => {f.avatar.base = ""}); callSave(); } }} style={{ background: 'transparent', border: '1px dashed #ff003c', color: '#ff003c', marginTop: '10px', padding: '5px 15px', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold', fontFamily: 'inherit', width: 'fit-content' }}>🗑️ Remover Foto</button>}
-                            </div>
+                            )}
                             <ClasseMecanicaPainel ficha={minhaFicha} salvar={salvar} meuNome={meuNome} opcoesClasses={CLASSE_SELECT_OPTIONS} />
                             {/* 🌀 Entropia da Entidade ligada nesta ficha (o Mestre vê todas; o dono só as não secretas) */}
                             <EntropiaSelo ficha={minhaFicha} isMestre={isMestre} />
@@ -2165,7 +2232,7 @@ export default function MarcadosPanel() {
                             </div>
 
                             <div style={{ marginTop: '30px', border: '2px dashed currentColor', padding: '20px', borderRadius: '10px', position: 'relative' }}>
-                                <span style={{ position: 'absolute', top: '-15px', left: '20px', background: localCorFundo, padding: '0 10px', fontSize: '1.2em', transition: 'background 0.2s ease' }}>
+                                <span style={{ position: 'absolute', top: '-15px', left: '20px', background: noGrimorio ? 'var(--grim-pagina)' : localCorFundo, padding: '0 10px', fontSize: '1.2em', transition: 'background 0.2s ease' }}>
                                     <LabelMagico valor={getLabel('tituloTurno', 'Ações de Turno')} onChange={(v) => setLabel('tituloTurno', v)} />
                                 </span>
                                 <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', marginTop: '10px' }}>
@@ -2231,7 +2298,7 @@ export default function MarcadosPanel() {
                                     )}
                                 </div>
                             )}
-                            <RadarDesenhado ficha={minhaFicha} isAtual={false} corTinta={localCorTinta} fator={fatorAtributosBase} />
+                            <RadarDesenhado ficha={minhaFicha} isAtual={false} corTinta={noGrimorio ? TINTA_GRIMORIO : localCorTinta} fator={fatorAtributosBase} />
 
                             <div style={{ width: '100%', maxWidth: '300px', marginTop: '30px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <LinhaAtributoCru labelKey="lblFor" fallbackLabel="Força" attrKey="forca" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('forca')} onDevolverPool={devolverPontoStatus} />
@@ -2247,7 +2314,7 @@ export default function MarcadosPanel() {
 
                         <div style={{ flex: '1 1 400px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(0,0,0,0.05)', padding: '20px', borderRadius: '15px', border: '2px solid currentColor' }}>
                             <h2 style={{ fontSize: '2em', fontStyle: 'italic', fontWeight: 'bold', margin: '0 0 20px 0' }}><LabelMagico valor={getLabel('tituloAnaliseAtual', 'Poder Atual (c/ Formas)')} onChange={(v) => setLabel('tituloAnaliseAtual', v)} /></h2>
-                            <RadarDesenhado ficha={minhaFicha} isAtual={true} corTinta={localCorTinta} fator={fatorAtributosAtual} />
+                            <RadarDesenhado ficha={minhaFicha} isAtual={true} corTinta={noGrimorio ? TINTA_GRIMORIO : localCorTinta} fator={fatorAtributosAtual} />
                             
                             <div style={{ width: '100%', maxWidth: '300px', marginTop: '30px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <LinhaAtributoCru labelKey="lblFor" fallbackLabel="Força" attrKey="forca" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
@@ -2399,6 +2466,41 @@ export default function MarcadosPanel() {
                     <button onClick={() => mudarPagina(Math.min(TOTAL_PAGINAS_FICHA, paginaAtual + 1))} disabled={paginaAtual === TOTAL_PAGINAS_FICHA} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === TOTAL_PAGINAS_FICHA ? 'default' : 'pointer', opacity: paginaAtual === TOTAL_PAGINAS_FICHA ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>Próxima ⮞</button>
                 </div>
             )}
+        </div>
+    );
+
+    if (!noGrimorio) return paginaFicha;
+
+    // 📖 Estilo Grimório: Sumário fixo à esquerda, a página no meio e, à direita, a carta, o Poder e os vitais.
+    return (
+        <div className="grim-ficha-layout">
+            <nav className="grim-sumario-ficha" aria-label="Sumário da ficha">
+                <span className="grim-sumario-ficha-titulo">Sumário</span>
+                {PAGINAS_FICHA.map(p => (
+                    <button key={p.pagina} type="button" className={`grim-sumario-ficha-item${paginaAtual === p.pagina ? ' ativa' : ''}`}
+                        aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => setPaginaAtual(p.pagina)}>
+                        <span className="grim-sumario-ficha-numeral">{p.numeral}</span>{p.nome}
+                    </button>
+                ))}
+            </nav>
+            <div className="grim-ficha-centro">{paginaFicha}</div>
+            <aside className="grim-ficha-lado" aria-label="Carta e vitais">
+                <div className="grim-ficha-carta">{blocoRetrato}</div>
+                <section className="grim-caixa" aria-label="Poder máximo">
+                    <div className="grim-caixa-linha"><span className="grim-caixa-rotulo">Poder máximo</span><span className="grim-caixa-miudo">{Number(isNaN(poderGlobal) ? 0 : poderGlobal).toExponential(2).replace('+', '').toUpperCase()}</span></div>
+                    <div className="grim-caixa-poder">{formatarPoderCosmico(isNaN(poderGlobal) ? 0 : poderGlobal)}</div>
+                    <div className="grim-caixa-linha"><span>Grau vital</span><strong>V{isNaN(vitalidadeGlobal) ? 0 : vitalidadeGlobal}</strong></div>
+                    <div className="grim-caixa-linha"><span>Restrição</span><span>{supressao}%</span></div>
+                </section>
+                <section className="grim-caixa" aria-label="Vitais">
+                    <div className="grim-caixa-rotulo">Vitais</div>
+                    <VitalCompacto nome={getLabel('lblVida', 'Vida (HP)')} vitalKey="vida" ficha={minhaFicha} fator={fatoresVitaisAtual.vida} cor={barraDe('vida').cor} />
+                    <VitalCompacto nome={getLabel('lblMana', 'Mana')} vitalKey="mana" ficha={minhaFicha} fator={fatoresVitaisAtual.mana} cor={barraDe('mana').cor} />
+                    <VitalCompacto nome={getLabel('lblAura', 'Aura')} vitalKey="aura" ficha={minhaFicha} fator={fatoresVitaisAtual.aura} cor={barraDe('aura').cor} />
+                    <VitalCompacto nome={getLabel('lblChakra', 'Chakra')} vitalKey="chakra" ficha={minhaFicha} fator={fatoresVitaisAtual.chakra} cor={barraDe('chakra').cor} />
+                    <VitalCompacto nome={getLabel('lblCorpo', 'Corpo')} vitalKey="corpo" ficha={minhaFicha} fator={fatoresVitaisAtual.corpo} cor={barraDe('corpo').cor} />
+                </section>
+            </aside>
         </div>
     );
 }
