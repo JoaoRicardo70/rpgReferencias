@@ -54,7 +54,7 @@ import { resolverGolpeNoClone } from '../../services/ilusoes';
 import { pedirEmpurrao } from '../../services/empurrao';
 import { dadosDoGolpe } from '../../core/arremessoAutomatico';
 import { maiorEmpurrao } from '../../core/empurrao';
-import { desligarOQuePerdeuRequisito, desligarPoderNoRascunho } from '../../core/custoPorTurno';
+import { acertarDependentes, desligarPoderNoRascunho } from '../../core/custoPorTurno';
 import { consumirNoFimDoGolpe, fontesComTipoEscolhido, fontesComEscolha } from '../../core/usoHabilidade';
 // 🛡️ Domínio Simples: os golpes de quem o tem ignoram as Resistências de quem está dentro (core/dominioSimples.js).
 import { dominioSimplesAlcanca } from '../../core/dominioSimples';
@@ -351,12 +351,14 @@ export function AtaqueFormProvider({ children }) {
 
     // ⚔️ Equipar/desequipar a Arma Espiritual pelo Livro: o MESMO flag do Altar da Relíquia (armaEspiritual.equipada).
     const alternarArmaEspiritual = useCallback(() => {
+        let guardadas = [];
         updateFicha(f => {
             if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual.equipada = !(f.armaEspiritual.equipada !== false);
-            desligarOQuePerdeuRequisito(f);
+            guardadas = acertarDependentes(f).guardadas;
         });
         salvarFichaSilencioso();
+        if (guardadas.length > 0) alert(`Pelo contrato, ${guardadas.join(', ')} saiu da mão.`);
     }, [updateFicha, salvarFichaSilencioso]);
 
     const toggleArmaStat = useCallback((statValue) => {

@@ -30,6 +30,7 @@ import { normalizarReutilizacao, descreverReutilizacao, LIMITE_REUSOS } from './
 import { normalizarAoDesligar } from './aoDesligar.js';
 import { normalizarBloqueioDepois } from './bloqueioDepois.js';
 import { normalizarTesteAtivar } from './testeAtivar.js';
+import { normalizarGrupoExclusivo } from './grupoExclusivo.js';
 import { ALVOS_AURA, ENERGIAS_AURA, RAIO_AURA_MAX, normalizarAura } from './auraTurno.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EFEITOS_SE_BLOQUEADO, normalizarSeBloqueado } from './bloqueioParcial.js';
@@ -553,6 +554,9 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
         const auraTurno = normalizarAura({ efeitos: { dano: typeof dano === 'string' ? { valor: dano } : dano, estados }, ...resto });
         if (auraTurno) objeto.auraTurno = auraTurno; else avisos.push('Aura por turno ignorada: precisa de dano, estados ou dreno.');
     }
+    // 🔀 Só um por vez (core/grupoExclusivo.js).
+    const grupoExclusivo = normalizarGrupoExclusivo(d.grupoExclusivo);
+    if (grupoExclusivo) objeto.grupoExclusivo = grupoExclusivo;
     // 🎲 Teste para ligar (core/testeAtivar.js); inválido é ignorado com aviso.
     if (d.testeAtivar !== undefined && d.testeAtivar !== null && d.testeAtivar !== '') {
         const testeAtivar = normalizarTesteAtivar(d.testeAtivar);
@@ -1125,6 +1129,7 @@ export const DECLARACOES_CRIACAO = [
                 reutilizacao: { type: 'OBJECT', description: `O golpe é reusado SEM pagar o custo de novo. Por nº de alvos atingidos: {"porAlvos":{"1":5,"2":3,"3":2}} (5 reusos se acertar 1 alvo, 3 se 2, 2 se 3 ou mais). Por chance: {"chance":50,"max":3,"extra":"50d4"} (cada reuso só ocorre com 50% de chance, até 3, somando o dado extra ao dano de cada reuso; \"extra\" opcional). Máx. ${LIMITE_REUSOS} reusos. Use só um dos dois modos; omita se não houver reuso.`, properties: { porAlvos: { type: 'OBJECT', description: 'Chave = nº de alvos atingidos ("1","2","3"...), valor = quantos reusos.' }, chance: { type: 'NUMBER', description: '% de chance de cada reuso (1 a 100).' }, max: { type: 'INTEGER', description: `Máximo de reusos (1 a ${LIMITE_REUSOS}).` }, extra: { type: 'STRING', description: 'Dado somado ao dano de cada reuso, formato NdM (opcional).' } } },
                 gatilhos: GATILHOS_SCHEMA,
                 auraTurno: { type: 'OBJECT', description: 'Opcional: enquanto ligada, cria uma área que acompanha o personagem e age, sem teste de acerto, em quem COMEÇA O TURNO dentro ("aura de 3 casas: 7d10 por turno", "o inimigo dentro perde 10% de mana por turno para o usuário"). Precisa de dano, estados ou dreno (a fixa pode só marcar o lugar).', properties: { raio: { type: 'INTEGER', description: `Casas (1 a ${RAIO_AURA_MAX}).` }, alvos: { type: 'STRING', enum: ALVOS_AURA.map(a => a.id) }, dano: { type: 'OBJECT', properties: { valor: { type: 'STRING', description: 'Ex.: 7d10+20 ou 300.' }, elemento: { type: 'STRING' } }, required: ['valor'] }, estados: ESTADOS_SCHEMA, dreno: { type: 'OBJECT', properties: { energia: { type: 'STRING', enum: ENERGIAS_AURA }, pct: { type: 'NUMBER', description: '% do máximo do alvo.' }, roubar: { type: 'BOOLEAN', description: 'true = a energia vai para o usuário.' } }, required: ['energia', 'pct'] }, fixa: { type: 'BOOLEAN', description: 'true = fica parada onde abriu (bolha, rastro, objeto no chão).' }, onde: { type: 'STRING', enum: ['eu', 'alvo'] }, turnos: { type: 'STRING', description: 'Rodadas que dura: 3 ou 1d4+1. Só fixa.' }, aoAbrir: { type: 'BOOLEAN' }, age: { type: 'STRING', enum: ['turno', 'detonar'] }, acaoDetonar: { type: 'STRING', enum: ['bonus', 'padrao'] } }, required: ['raio'] },
+                grupoExclusivo: { type: 'STRING', description: 'Opcional: grupo em que só um fica ligado por vez ("Espíritos"); mesmo nome em todos.' },
                 testeAtivar: { type: 'OBJECT', description: 'Opcional: rolagem exigida para LIGAR a habilidade; se falhar, não liga ("role um d20 puro e tire mais de 5" = {"teste":"puro","cd":6}). cd = total mínimo.', properties: { teste: { type: 'STRING', enum: ['puro', ...IDS_DE_TESTE] }, cd: { type: 'INTEGER' } }, required: ['teste', 'cd'] },
                 bloqueioDepois: { type: 'OBJECT', description: 'Opcional: o que fica bloqueado DEPOIS que a habilidade desliga ("após o fim, não pode usar chakra por 4 turnos" = {"turnos":4,"energias":["chakra"]}; "só habilidades corporais por 2 turnos" = {"turnos":2,"energias":["mana","aura","chakra"],"tecnicas":true}).', properties: { turnos: { type: 'INTEGER' }, energias: { type: 'ARRAY', items: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } }, tecnicas: { type: 'BOOLEAN' } }, required: ['turnos'] },
                 aoDesligar: { type: 'OBJECT', description: 'Dano em si quando desligado à mão. Omita se não houver.', properties: { dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, texto: { type: 'STRING' } } },
@@ -1287,7 +1292,7 @@ export const FERRAMENTA_DO_LOTE = {
 const ROTULO_LOTE = { propor_varias_habilidades: 'habilidades/poderes', propor_varias_magias: 'Técnicas Elementais (magias)', propor_varios_itens: 'itens do Arsenal' };
 function declaracaoDeLote(nomeLote, nomeBase) {
     const base = DECLARACOES_CRIACAO.find(d => d.name === nomeBase);
-    const { substitui, editar, alvo, removerHabilidades, ...todos } = base.parameters.properties;
+    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, ...todos } = base.parameters.properties;
     // Só os campos principais (os esquemas grandes de efeitos, gatilhos e suporte ficam de fora para não pesar cada
     // mensagem): efeito elaborado se ajusta depois no cartão, com a ferramenta individual (editar = id do cartão).
     const camposItem = Object.fromEntries(Object.entries(todos).filter(([, v]) => JSON.stringify(v).length <= LIMITE_CAMPO_LOTE));

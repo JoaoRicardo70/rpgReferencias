@@ -12,6 +12,7 @@
 // as duas rolam e somam (a arma comum continua seguindo a regra de uma só por vez do Arsenal).
 // ==========================================
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos.js';
+import { formaDaArmaEmUso, nomeDaArmaComForma, tipoDaArmaEspiritual } from './formasDaArma.js';
 
 export const ID_ARMA_ESPIRITUAL = 'arma_espiritual';
 
@@ -49,10 +50,13 @@ export function danoDaArmaEspiritual(ficha) {
     const arma = ficha.armaEspiritual;
     const sufixo = SUFIXO_ESTADO[estado] || '';
     const proprio = sufixo ? parseDadoDano(arma['danoBase' + sufixo]) : null;
-    const dado = proprio || parseDadoDano(arma.danoBase);
+    // 🔁 A forma de combate em uso (core/formasDaArma.js) vale antes do estado.
+    const forma = formaDaArmaEmUso(ficha);
+    const atrForma = forma ? normalizarAtributosDano(forma.atributos) : [];
+    const dado = (forma && parseDadoDano(forma.dano)) || proprio || parseDadoDano(arma.danoBase);
     if (!dado) return null;
     const atrProprios = sufixo ? normalizarAtributosDano(arma['danoAtributos' + sufixo]) : [];
-    const atributos = atrProprios.length > 0 ? atrProprios : normalizarAtributosDano(arma.danoAtributos);
+    const atributos = atrForma.length > 0 ? atrForma : atrProprios.length > 0 ? atrProprios : normalizarAtributosDano(arma.danoAtributos);
     return { estado, qtd: dado.qtd, faces: dado.faces, atributos, ignorouResto: dado.ignorouResto };
 }
 
@@ -67,12 +71,12 @@ export function armaVirtualDaArmaEspiritual(ficha) {
     return {
         id: ID_ARMA_ESPIRITUAL,
         tipo: 'arma',
-        nome: (typeof arma.nome === 'string' && arma.nome.trim()) || 'Arma Espiritual',
+        nome: nomeDaArmaComForma(ficha),
         dadosQtd: dano.qtd,
         dadosFaces: dano.faces,
         alcance: arma.alcance || '',
         equipado: true,
-        armaTipo: arma.armaTipo || '',
+        armaTipo: tipoDaArmaEspiritual(ficha),
         virtual: true,
         danoAtributos: dano.atributos
     };

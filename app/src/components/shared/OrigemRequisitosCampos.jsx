@@ -2,6 +2,7 @@ import React, { useMemo, useState, useCallback } from 'react';
 import useStore from '../../stores/useStore';
 import { salvarCaminhosDoCenario } from '../../services/firebase-sync';
 import { infoCategoriaPoder } from '../../core/categoriasPoder';
+import { listaDeContadores } from '../../core/contadores';
 import {
     opcoesDeOrigem, valorDaOrigem, normalizarOrigem, normalizarRequisitos, requisitoDaOrigem, mesmoRequisito,
     descreverRequisito, requisitoAtendido, tiposArmaDaMesa, tiposArmaExtra, normalizarNomeTipoArma,
@@ -20,6 +21,7 @@ const TIPOS_NOVO = [
     { id: 'desarmado', rotulo: 'Estar desarmado' },
     { id: 'arma', rotulo: 'Uma arma específica equipada' },
     { id: 'pacto', rotulo: 'Pacto sincronizado' },
+    { id: 'contador', rotulo: 'Contador da ficha (mínimo)' },
 ];
 
 const lista = (v) => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
@@ -44,6 +46,7 @@ export default function OrigemRequisitosCampos({ ficha, chaveAtual = '', origem,
     const [refNova, setRefNova] = useState('');
     const [tiposArmaNovos, setTiposArmaNovos] = useState([]);
     const [nomeTipoMesa, setNomeTipoMesa] = useState('');
+    const [minimo, setMinimo] = useState('1');
     const tiposArma = useMemo(() => tiposArmaDaMesa(cenario), [cenario]);
     const cheio = reqs.length >= LIMITE_REQUISITOS;
 
@@ -73,6 +76,7 @@ export default function OrigemRequisitosCampos({ ficha, chaveAtual = '', origem,
             case 'desarmado': return { tipo: 'desarmado' };
             case 'arma': return refNova ? { tipo: 'arma', id: refNova } : null;
             case 'pacto': return refNova ? { tipo: 'pacto', id: refNova } : null;
+            case 'contador': return refNova ? { tipo: 'contador', id: refNova, minimo } : null;
             default: return null;
         }
     };
@@ -83,7 +87,7 @@ export default function OrigemRequisitosCampos({ ficha, chaveAtual = '', origem,
     const adicionar = () => {
         if (!novo || repetido || contraditorio || cheio) return;
         setRequisitos([...reqs, novo]);
-        setRefNova(''); setTiposArmaNovos([]);
+        setRefNova(''); setTiposArmaNovos([]); setMinimo('1');
     };
 
     const itensDoTipo = useMemo(() => {
@@ -95,6 +99,7 @@ export default function OrigemRequisitosCampos({ ficha, chaveAtual = '', origem,
             return ea ? [...armas, { id: String(ea.id), nome: ea.nome, grupo: 'Armas' }] : armas;
         }
         if (tipoNovo === 'pacto') return lista(ficha && ficha.seresSelados).filter(s => s && s.id !== undefined).map(s => ({ id: String(s.id), nome: `Pacto com ${s.nome || 'o ser'}`, grupo: 'Pactos' }));
+        if (tipoNovo === 'contador') return listaDeContadores(ficha).filter(c => c.id).map(c => ({ id: String(c.id), nome: c.nome || 'Contador', grupo: 'Contadores' }));
         return [];
     }, [tipoNovo, ficha, chaveAtual]);
 
@@ -153,11 +158,16 @@ export default function OrigemRequisitosCampos({ ficha, chaveAtual = '', origem,
                     <select value={tipoNovo} onChange={e => { setTipoNovo(e.target.value); setRefNova(''); setTiposArmaNovos([]); }} aria-label="Tipo de requisito">
                         {TIPOS_NOVO.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
                     </select>
-                    {(tipoNovo === 'poder' || tipoNovo === 'tecnica' || tipoNovo === 'arma' || tipoNovo === 'pacto') && (
+                    {(tipoNovo === 'poder' || tipoNovo === 'tecnica' || tipoNovo === 'arma' || tipoNovo === 'pacto' || tipoNovo === 'contador') && (
                         <select value={refNova} onChange={e => setRefNova(e.target.value)} aria-label="Qual">
                             <option value="">{itensDoTipo.length ? 'Escolha...' : 'Nada para escolher na ficha'}</option>
                             {itensDoTipo.map(o => <option key={o.id} value={o.id}>{tipoNovo === 'poder' ? `${o.nome} (${o.grupo})` : o.nome}</option>)}
                         </select>
+                    )}
+                    {tipoNovo === 'contador' && (
+                        <label className="origem-req-tipo">pelo menos
+                            <input className="hab-form-curto" type="number" min="1" max="9999" value={minimo} onChange={e => setMinimo(e.target.value)} aria-label="Valor mínimo do contador" />
+                        </label>
                     )}
                     {tipoNovo === 'armaTipo' && (
                         <div className="origem-req-tipos" role="group" aria-label="Tipos de arma (qualquer um serve)">

@@ -8,6 +8,7 @@ import { normalizarValorDanoDados } from '../../core/danoDados';
 import { dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { motivoContratoImpede } from '../../core/contratoArma';
 import { campoEscopoDaReducao } from '../../core/alvoDano';
 import { itemQuebrado } from '../../core/durabilidade';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
@@ -122,6 +123,8 @@ export function ArsenalFormProvider({ children }) {
         // Equipar item que eleva o Poder Calculado e foi marcado como Reação gasta uma Reação (core/acaoPoder.js).
         const alvoItem = (minhaFicha?.inventario || []).find(i => i.id === id);
         if (alvoItem && !alvoItem.equipado && itemQuebrado(alvoItem)) { alert(`${alvoItem.nome || 'Este item'} está quebrado. Conserte-o antes de equipar.`); return; }
+        const contrato = alvoItem && !alvoItem.equipado ? motivoContratoImpede(minhaFicha, alvoItem) : '';
+        if (contrato) { alert(contrato); return; }
         if (alvoItem && !alvoItem.equipado && equiparCobraReacao(alvoItem) && !gastarAcao({ tipoAcao: 'reacao' })) return;
         const textosGatilhos = [];
         updateFicha((ficha) => {
@@ -132,6 +135,7 @@ export function ArsenalFormProvider({ children }) {
             const oldM = capturarMaximosAtuais(ficha);
 
             const itemToEquip = ficha.inventario[itemIndex];
+            if (!itemToEquip.equipado && motivoContratoImpede(ficha, itemToEquip)) return;
             if (!itemToEquip.equipado && (itemToEquip.tipo === 'arma' || itemToEquip.tipo === 'armadura')) {
                 ficha.inventario.forEach(i => {
                     if (i.tipo === itemToEquip.tipo && i.equipado) i.equipado = false;

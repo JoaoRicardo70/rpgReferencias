@@ -66,6 +66,7 @@ import { calcularFaixasCritico, classificarCritico } from '../../core/critico';
 import { menorValorDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
 import { CanvasTexture as THREE_CanvasTexture, Euler as THREE_Euler, IcosahedronGeometry as THREE_IcosahedronGeometry, Matrix4 as THREE_Matrix4, Quaternion as THREE_Quaternion, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace, Vector3 as THREE_Vector3 } from 'three';
 import { propsDeBotao } from '../shared/propsDeBotao';
+import SeletorFormaArma from '../shared/SeletorFormaArma';
 
 // ============================================================================
 // 🎲 MOTOR 3D DO DADO D20 (REFATORADO PARA ALTO REALISMO)
@@ -1056,6 +1057,8 @@ export function MapaAtaqueArma({ aoRolar }) {
                     ))}
                 </div>
             )}
+
+            {temEA && eaEquipada && <SeletorFormaArma ficha={minhaFicha} bloqueado={eaTrancada} />}
 
             <label className="livro-arma-ignorar" title="Use pra Saving Throws ou ataques em Área, que não passam pela trava de Acerto">
                 <input type="checkbox" checked={ignorarTravaAcerto} onChange={e => setIgnorarTravaAcerto(e.target.checked)} />

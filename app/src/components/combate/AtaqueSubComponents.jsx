@@ -1,4 +1,7 @@
 import React from 'react';
+import useStore from '../../stores/useStore';
+import SeletorFormaArma from '../shared/SeletorFormaArma';
+import { estadoEfetivoDaArma } from '../../core/armaEspiritualEfeitos';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { rotuloTipoDano } from '../../core/tiposDano';
 import { useAtaqueForm, STATS_LIST, ENERGIA_LIST } from './AtaqueFormContext';
@@ -141,10 +144,13 @@ export function AtaqueCriticoConfig() {
 
 export function AtaqueArmaEquipada() {
     const ctx = useAtaqueForm();
+    const isMestre = useStore(s => s.isMestre);
     if (!ctx) return PROVIDER_FALLBACK;
     const { armaEquipada, armaStatusUsados, toggleArmaStat, armaEnergiaCombustao, setArmaEnergiaCombustao, armaPercEnergia, setArmaPercEnergia } = ctx;
 
-    if (!armaEquipada) return null;
+    // Com a Arma Espiritual em uso, a troca de forma fica à mão mesmo quando outra arma (ou nenhuma) dá o dado do golpe.
+    const seletorDeForma = estadoEfetivoDaArma(ctx.minhaFicha) ? <SeletorFormaArma ficha={ctx.minhaFicha} bloqueado={!!ctx.minhaFicha.armaEspiritual.trancadaParaJogador && !isMestre} /> : null;
+    if (!armaEquipada) return seletorDeForma;
 
     // A Arma Espiritual tem os atributos e o dado definidos no Relicário (Capítulo 1); aqui só se mostra.
     if (armaEquipada.virtual) {
@@ -155,6 +161,7 @@ export function AtaqueArmaEquipada() {
                     {armaEquipada.dadosQtd > 0 ? `Dano: ${armaEquipada.dadosQtd}d${armaEquipada.dadosFaces}` : 'Sem dado de dano válido (ex.: 250d8) no Relicário.'}
                     {armaEquipada.danoAtributos.length > 0 && ` + ${armaEquipada.danoAtributos.map(a => `${a.atributo}${a.multiplica ? ' (multiplica)' : ''}`).join(', ')}`}
                 </div>
+                {seletorDeForma}
             </div>
         );
     }
@@ -162,6 +169,7 @@ export function AtaqueArmaEquipada() {
     return (
         <div className="def-box" style={{ marginBottom: 15, borderLeft: '3px solid #0f0' }}>
             <h3 style={{ color: '#0f0', margin: '0 0 10px 0' }}>⚔️ Arma Equipada: {armaEquipada.nome}</h3>
+            {seletorDeForma}
             <div style={{ display: 'flex', gap: 15, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: '200px' }}>
                     <label style={{ color: '#aaa', fontSize: '0.85em' }}>Status Somados ao Multiplicador</label>

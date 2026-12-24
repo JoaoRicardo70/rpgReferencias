@@ -43,7 +43,8 @@ import { posicionarEfeitoPorClique } from '../../services/ilusoes';
 import { getPoderParaDisputa, getPoderDoAlvo, getPoderDeEntidade, calcularDisputaPoder, aplicarDisputaAoDano, descreverDisputa, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { aplicarRegeneracaoDeTurno, descansarCompleto, VITAIS_REGENERAVEIS, FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto, getTetoExibidoComFator } from '../../core/vitals';
 import { calcularGanhoFadigaDinamico } from '../../core/fadiga';
-import { aplicarCustosPorTurno, fotoDosPoderes, camposDePoderesAlterados, camposDeTecnicasAlteradas } from '../../core/custoPorTurno';
+import { caminhosDoEquipado, fotoDoEquipado, guardadasDesde } from '../../core/contratoArma';
+import { cobrarContrato, aplicarCustosPorTurno, fotoDosPoderes, camposDePoderesAlterados, camposDeTecnicasAlteradas } from '../../core/custoPorTurno';
 import { passarTurnoDasRecargas } from '../../core/recargaPoder';
 import { danoDeEstadosNoTurno, descreverDanoDeEstados } from '../../core/condicoes';
 import { passarTurnoDosEstados } from '../../core/duracaoEstados';
@@ -128,6 +129,7 @@ export function iniciarAnimacaoDado(setDadoAnim, { rawRoll, quemRolou, resultado
 export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null) {
     // Estados como Paralisado/Atordoado/Apavorado tiram Ações do turno (core/condicoes.js > acoesPerdidas).
     restaurarAcoes(ficha, { comEstados: true });
+    const equipadoAntes = fotoDoEquipado(ficha);
     // 🔔 A Imunidade total (core/gatilhosAplicar.js) perde 1 turno no começo do turno do dono, antes de qualquer dano deste turno.
     passarTurnoDaImunidadeTotal(ficha);
     // 🚫 O que alguém anulou neste personagem (core/anulacao.js) dura até o começo do próximo turno dele.
@@ -170,6 +172,13 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
         juntar(dispararEventoNaFicha(ficha, { tipo: 'turnoInicio' }, { cenaId, nome }));
         (custos.ids || []).forEach(id => juntar(dispararEventoNaFicha(ficha, { tipo: 'poderDesligou', poderId: String(id) }, { cenaId, nome })));
     } catch (e) { console.error('Gatilhos do início do turno falharam', e); }
+    // 📜 Acabou neste turno o que suspendia o contrato da Arma Espiritual (core/contratoArma.js): a arma comum sai da mão.
+    try {
+        cobrarContrato(ficha);
+        const guardadas = guardadasDesde(equipadoAntes, ficha);
+        if (guardadas.length > 0) gatilhos.textos.push(`o contrato voltou a valer: guardou ${guardadas.join(', ')}`);
+        caminhosDoEquipado(equipadoAntes, ficha).forEach(c => { if (!gatilhos.caminhos.includes(c)) gatilhos.caminhos.push(c); });
+    } catch (e) { console.error('Contrato da Arma Espiritual falhou', e); }
     return { estados, cura, custos: custos.textos, gatilhos, adaptacao: resAdaptacao ? resAdaptacao.texto : '', poderesAlterados: custos.desligados > 0 || recargasMudaram > 0 };
 }
 

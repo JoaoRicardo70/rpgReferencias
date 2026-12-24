@@ -16,7 +16,9 @@ import { parseDadoDano } from '../../core/armaEspiritualDano';
 import { normalizarSuporte } from '../../core/suporte';
 import { descreverBuff } from '../../core/combos';
 import { temAcessoArmaEspiritual, podeVerArmaEspiritual, filtrarCapitulos, resolverAbaVisivel } from '../../core/acessoArmaEspiritual';
-import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { acertarDependentes, cobrarContrato, desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { motivoContratoImpede } from '../../core/contratoArma';
+import ArmaFormas from './ArmaFormas';
 import { itemQuebrado } from '../../core/durabilidade';
 
 // ==========================================
@@ -173,17 +175,21 @@ export function RelicarioProvider({ children }) {
 
     const toggleEquiparById = useCallback((id) => {
         let quebrado = false;
+        let contrato = '';
         updateFicha(f => {
             if (!f.inventario) f.inventario = [];
             const i = f.inventario.find(x => x.id === id);
             if (!i) return;
             if (!i.equipado && itemQuebrado(i)) { quebrado = true; return; }
+            contrato = i.equipado ? '' : motivoContratoImpede(f, i);
+            if (contrato) return;
             const oldM = capturarMaximosAtuais(f);
             i.equipado = !i.equipado;
             desligarOQuePerdeuRequisito(f);
             rescalarVitaisProporcional(f, oldM);
         });
         if (quebrado) { alert('Este item está quebrado. Conserte-o no Arsenal antes de equipar.'); return; }
+        if (contrato) { alert(contrato); return; }
         callSave();
     }, [updateFicha, callSave]);
 
@@ -199,11 +205,14 @@ export function RelicarioProvider({ children }) {
     }, [updateFicha, callSave]);
 
     const toggleAcessoArma = useCallback(() => {
+        let guardadas = [];
         updateFicha(f => {
             if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual.acessoArma = !temAcessoArmaEspiritual(f);
+            guardadas = cobrarContrato(f); // 📜 com o acesso, a Arma Espiritual pode já entrar em uso
         });
         callSave();
+        if (guardadas.length > 0) alert(`Pelo contrato, ${guardadas.join(', ')} saiu da mão.`);
     }, [updateFicha, callSave]);
 
     const value = { 
@@ -330,9 +339,10 @@ function PaginaAltar() {
 
     // Atributos que entram na fórmula do dano da EA (soma ou multiplica os dados). Mestre edita; jogador só lê.
     // (função de render, não componente: assim os inputs não remontam a cada digitação)
-    const renderDanoAtributos = ({ campoAtributos, lista, dica }) => {
+    // `aoGravar` (opcional): grava a lista em outro lugar (as formas de combate, ArmaFormas.jsx).
+    const renderDanoAtributos = ({ campoAtributos, lista, dica, aoGravar }) => {
         const itens = Array.isArray(lista) ? lista : [];
-        const gravar = (nova) => { updateArma(campoAtributos, nova); callSave(); };
+        const gravar = aoGravar || ((nova) => { updateArma(campoAtributos, nova); callSave(); });
         const usados = itens.map(a => a.atributo);
         const livres = ATRIBUTOS_DANO.filter(a => !usados.includes(a.value));
         return (
@@ -379,12 +389,14 @@ function PaginaAltar() {
     const podeAlternarEquipar = isMestre || !travadaParaJogador;
 
     const toggleEquipada = () => {
+        let guardadas = [];
         updateFicha(f => {
             if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual.equipada = !(f.armaEspiritual.equipada !== false);
-            desligarOQuePerdeuRequisito(f);
+            guardadas = acertarDependentes(f).guardadas;
         });
         callSave();
+        if (guardadas.length > 0) alert(`Pelo contrato, ${guardadas.join(', ')} saiu da mão.`);
     };
 
     const toggleTrava = () => {
@@ -522,6 +534,7 @@ function PaginaAltar() {
                                 </div>
                             );
                         })}
+                        <ArmaFormas ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} podeEditar={isMestre} podeTrocar={podeAlternarEquipar} renderAtributos={renderDanoAtributos} />
                     </div>
                 </div>
                 <div style={{ display: 'flex', gap: '15px' }}>

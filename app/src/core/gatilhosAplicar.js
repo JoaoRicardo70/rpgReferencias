@@ -14,6 +14,7 @@ import { aplicarEstadoComDuracao, removerEstadoComDuracao, limparDuracoes, sorte
 import { imuneAoEstado } from './efeitosCondicionais.js';
 import useStore from '../stores/useStore';
 import { ligarPoderNoRascunho, desligarPoderNoRascunho } from './custoPorTurno.js';
+import { caminhosDoEquipado, fotoDoEquipado } from './contratoArma.js';
 import { caminhosDaCascata } from './requisitosHabilidade.js';
 import { registrarGastoDeEnergia } from './zenkaiMedicao.js';
 import { aplicarDanoNaVida } from './danoVida.js';
@@ -128,6 +129,15 @@ function caminhosDoContador(ficha, i) {
         if (j >= 0) { lista.push(`poderes/${j}/estagioAtual`); VITAIS_REGENERAVEIS.forEach(k => { if (ficha[k]) lista.push(`${k}/atual`); }); }
     }
     return lista;
+}
+
+// Quem está ligado e equipado agora, para gravar também o que a troca de grupo, a cascata e o contrato mudaram junto.
+const fotoDaTroca = (ficha) => ({ poderes: (ficha.poderes || []).map(p => !!(p && p.ativa)), tecnicas: (ficha.ataquesElementais || []).map(t => !!(t && t.equipado)), itens: fotoDoEquipado(ficha) });
+function caminhosDaTroca(foto, ficha) {
+    const caminhos = caminhosDoEquipado(foto.itens, ficha);
+    (ficha.poderes || []).forEach((p, i) => { if (p && !!p.ativa !== foto.poderes[i]) caminhos.push(`poderes/${i}/ativa`); });
+    (ficha.ataquesElementais || []).forEach((t, i) => { if (t && !!t.equipado !== foto.tecnicas[i]) caminhos.push(`ataquesElementais/${i}/equipado`); });
+    return caminhos;
 }
 
 // Caminhos tocados por ligar/desligar um Poder (mexe nos máximos e re-escala os vitais).
@@ -301,20 +311,25 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 break;
             }
             case 'ligarPoder': {
+                const foto = fotoDaTroca(ficha);
                 const r = ligarPoderNoRascunho(ficha, a.poderId, ctx.cenaId || 'default', ctx.cenario || useStore.getState().cenario || null);
                 if (!r.ok) { if (r.motivo !== 'já está ligado') textos.push(`${nome}: não conseguiu ligar o Poder (${r.motivo})`); break; }
-                caminhosDoLigarDesligar(ficha, a.poderId).forEach(p => caminhos.add(p));
+                [...caminhosDoLigarDesligar(ficha, a.poderId), ...caminhosDaTroca(foto, ficha)].forEach(p => caminhos.add(p));
+                const trocados = r.trocados || [];
+                const trocadosNoFeed = trocados.filter(t => !t.secreta).map(t => t.nome);
                 // 💥 Zenkai: a energia paga ao ativar entra no gasto (só com combate ativo, como o custo por turno).
                 if (r.gastosCobranca && r.gastosCobranca.length > 0 && Number(ficha.iniciativa) > 0) registrarGastoDeEnergia(ficha, { drenos: r.gastosCobranca });
                 const p = ficha.poderes.find(po => String(po.id) === String(a.poderId));
-                textos.push(`${nome} ligou ${p ? p.nome : 'o Poder'}${r.semEspacoEscudo ? ' (sem espaço para o escudo)' : ''}${r.textoCobranca ? ` (${r.textoCobranca})` : ''}`);
+                textos.push(`${nome} ligou ${p ? p.nome : 'o Poder'}${r.semEspacoEscudo ? ' (sem espaço para o escudo)' : ''}${r.textoCobranca ? ` (${r.textoCobranca})` : ''}${trocadosNoFeed.length ? ` (desligou ${trocadosNoFeed.join(', ')})` : ''}`);
+                trocados.forEach(t => derivados.push({ tipo: 'poderDesligou', poderId: t.id }));
                 derivados.push({ tipo: 'poderLigou', poderId: String(a.poderId) });
                 break;
             }
             case 'desligarPoder': {
                 const p = (ficha.poderes || []).find(po => po && String(po.id) === String(a.poderId));
+                const foto = fotoDaTroca(ficha);
                 if (!desligarPoderNoRascunho(ficha, a.poderId)) break;
-                caminhosDoLigarDesligar(ficha, a.poderId).forEach(c => caminhos.add(c));
+                [...caminhosDoLigarDesligar(ficha, a.poderId), ...caminhosDaTroca(foto, ficha)].forEach(c => caminhos.add(c));
                 // 🌳 O que dependia deste Poder desligou junto (cascata): grava o "ligado" de tudo que tem requisito.
                 caminhosDaCascata(ficha).forEach(c => caminhos.add(c));
                 textos.push(`${nome} desligou ${p ? p.nome : 'o Poder'}`);

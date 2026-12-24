@@ -4586,6 +4586,13 @@ button.hab-titulo { background: none; border: 0; padding: 0; cursor: pointer; fo
 .hab-form-largo { flex-basis: 100%; }
 .hab-form .hab-acoes { margin-left: 0; }
 
+/* 🔁 Formas de combate e contrato da Arma Espiritual */
+.arma-formas { margin-top: 12px; padding-top: 10px; border-top: 1px dotted rgba(0, 255, 204, 0.4); }
+.arma-formas-contrato { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85em; color: #ffcc66; margin-bottom: 8px; }
+.arma-forma { padding: 8px; border: 1px solid rgba(0, 255, 204, 0.2); border-radius: 6px; margin-bottom: 8px; }
+.seletor-forma-arma { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85em; color: #00ffcc; margin: 8px 0; }
+.seletor-forma-arma .input-neon { width: auto; max-width: 100%; margin: 0; padding: 4px 8px; }
+
 /* ⚡ Efeitos automáticos e alvos das Habilidades */
 .hab-alvos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .hab-alvos-rotulo { font-size: 0.82em; color: #ccc; }
