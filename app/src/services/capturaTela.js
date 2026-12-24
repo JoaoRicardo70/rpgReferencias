@@ -25,12 +25,27 @@ function comPrazo(promessa, ms) {
     return Promise.race([promessa, new Promise((_, rej) => setTimeout(() => rej(new Error('A foto da tela demorou demais.')), ms))]);
 }
 
+export const ID_ESTILO_FOTO = 'sexta-foto-sem-animacao';
+const REGRA_FOTO = 'foreignObject *, foreignObject *::before, foreignObject *::after { animation: none !important; transition: none !important; }';
+function garantirEstiloDaFoto() {
+    if (document.getElementById(ID_ESTILO_FOTO)) return;
+    const estilo = document.createElement('style');
+    estilo.id = ID_ESTILO_FOTO;
+    estilo.textContent = REGRA_FOTO;
+    document.body.appendChild(estilo);
+}
+
 async function fotoDaPagina() {
     if (typeof document === 'undefined' || !document.body) return null;
     const { toJpeg } = await import('html-to-image');
     const largura = window.innerWidth || document.documentElement.clientWidth || 1280;
     const altura = window.innerHeight || document.documentElement.clientHeight || 720;
     const fundo = (typeof getComputedStyle === 'function' && getComputedStyle(document.body).backgroundColor) || '#05060a';
+    // 🎞️ Animações de entrada (o "folhear" do caderno, .fade-in) começam invisíveis. A foto copia a página com os estilos e
+    // os <style> que estão dentro dela, e na cópia essas animações recomeçam do quadro 0: saía só o fundo (um bloco roxo no
+    // caderno). Esta regra vai DENTRO do body (para entrar na cópia) e só vale dentro de um foreignObject, que é onde a
+    // cópia é desenhada: na tela de verdade não muda nada (sem piscar), e duas fotos ao mesmo tempo não se atrapalham.
+    garantirEstiloDaFoto();
     const dataUrl = await comPrazo(toJpeg(document.body, {
         quality: 0.72,
         width: largura,
