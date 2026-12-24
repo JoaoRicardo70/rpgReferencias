@@ -6,6 +6,8 @@
 //   defesaPedido { id, alvos: [nome] } · defesaEscolha { id, alvo, escolha, porMestre } · defesaCancelada { id }
 //   e o Acerto final leva `defesaPedidoId`. O pedido também diz se o golpe é em `area` e se já não pode ser redirecionado (`semRedirecionar`).
 // 🔀 A escolha pode ser 'redirecionar' com `para` (core/redirecionar.js): o atacante troca o alvo e pede a defesa ao novo.
+// ⚔️ E pode ser 'contra_atacar' (core/contraAtaque.js), que é PROVISÓRIA: se o contra-ataque não cancelar o golpe, o alvo escolhe
+// Esquiva ou Bloqueio depois, e essa vale. O pedido repostado leva em `contra` quem já escolheu contra-atacar.
 // ==========================================
 import { resolverAcertoNoAlvo } from './disputaPoder';
 
@@ -17,17 +19,21 @@ export const ROTULO_PROIBICAO = { indesviavel: 'Indesviável', imbloqueavel: 'Im
 
 export const escolhaValida = (e) => DEFESAS.some(d => d.id === e);
 export const REDIRECIONAR = 'redirecionar';
+export const CONTRA_ATACAR = 'contra_atacar';
 // A escolha gravada no Feed em forma limpa, ou null se não vale.
 function lerEscolha(e) {
     if (!e) return null;
     if (escolhaValida(e.escolha)) return { escolha: e.escolha, porMestre: !!e.porMestre };
+    if (e.escolha === CONTRA_ATACAR) return { escolha: CONTRA_ATACAR, porMestre: !!e.porMestre };
     return e.escolha === REDIRECIONAR && e.para ? { escolha: REDIRECIONAR, para: String(e.para), porMestre: !!e.porMestre } : null;
 }
+// Vale a primeira escolha de cada alvo; só o contra-ataque, provisório, dá lugar à defesa escolhida depois dele.
+const podeGravar = (atual, nova) => !atual || (atual.escolha === CONTRA_ATACAR && escolhaValida(nova.escolha));
 const chaveNome = (n) => String(n || '').trim().toLowerCase();
 export const mesmoNome = (a, b) => chaveNome(a) === chaveNome(b);
 
 // Pedidos ainda abertos no Feed: [{ id, atacante, ts, alvos: [nome], escolhas: { nome: { escolha, porMestre } } }].
-// Vale a PRIMEIRA escolha de cada alvo. Cancelado ou já resolvido (Acerto com o id) sai da lista.
+// Vale a PRIMEIRA escolha de cada alvo (o contra-ataque é provisório). Cancelado ou já resolvido (Acerto com o id) sai da lista.
 export function lerPedidos(feed) {
     const pedidos = new Map();
     const fechados = new Set();
@@ -35,7 +41,7 @@ export function lerPedidos(feed) {
         if (!f) return;
         if (f.defesaPedido && f.defesaPedido.id) {
             const alvos = Object.values(f.defesaPedido.alvos || {}).filter(Boolean);
-            pedidos.set(f.defesaPedido.id, { id: f.defesaPedido.id, atacante: f.nome, ts: f.ts, alvos, escolhas: {}, ...(f.defesaPedido.area ? { area: true } : {}), ...(f.defesaPedido.semRedirecionar ? { semRedirecionar: true } : {}) });
+            pedidos.set(f.defesaPedido.id, { id: f.defesaPedido.id, atacante: f.nome, ts: f.ts, alvos, escolhas: Object.fromEntries(Object.values(f.defesaPedido.contra || {}).filter(n => alvos.includes(n)).map(n => [n, { escolha: CONTRA_ATACAR, porMestre: false }])), ...(f.defesaPedido.contraDe ? { contraDe: f.defesaPedido.contraDe } : {}), ...(f.defesaPedido.area ? { area: true } : {}), ...(f.defesaPedido.semRedirecionar ? { semRedirecionar: true } : {}) });
         }
         if (f.defesaCancelada && f.defesaCancelada.id) fechados.add(f.defesaCancelada.id);
         if (f.tipo === 'acerto' && f.defesaPedidoId) fechados.add(f.defesaPedidoId);
@@ -47,7 +53,7 @@ export function lerPedidos(feed) {
         const p = pedidos.get(e.id);
         if (!p) return;
         const alvo = p.alvos.find(a => mesmoNome(a, e.alvo));
-        if (alvo && !p.escolhas[alvo]) p.escolhas[alvo] = lida;
+        if (alvo && podeGravar(p.escolhas[alvo], lida)) p.escolhas[alvo] = lida;
     });
     return [...pedidos.values()].filter(p => !fechados.has(p.id));
 }
@@ -60,14 +66,14 @@ export function escolhasDoFeed(feed, id, alvos, anteriores = {}) {
         const lida = lerEscolha(e);
         if (!lida || e.id !== id) return;
         const alvo = (alvos || []).find(a => mesmoNome(a, e.alvo));
-        if (alvo && !escolhas[alvo]) escolhas[alvo] = lida;
+        if (alvo && podeGravar(escolhas[alvo], lida)) escolhas[alvo] = lida;
     });
     return escolhas;
 }
 
 export const pedidoFechadoNoFeed = (feed, id) => (Array.isArray(feed) ? feed : []).some(f => f && ((f.tipo === 'acerto' && f.defesaPedidoId === id) || (f.defesaCancelada && f.defesaCancelada.id === id)));
 
-export const todosEscolheram = (pendente, escolhas) => !!pendente && (pendente.alvos || []).every(a => !a.escolher || !!(escolhas && escolhas[a.nome]));
+export const todosEscolheram = (pendente, escolhas) => !!pendente && (pendente.alvos || []).every(a => !a.escolher || !!(escolhas && escolhas[a.nome] && escolhas[a.nome].escolha !== CONTRA_ATACAR));
 
 // Resolve o golpe guardado pelo atacante. `defesaDe(alvo, escolha)` → { defesa, poderAlvo, evasao? } calculados AGORA (evasao: core/evasao.js).
 // Cada alvo guardado: { nome, escolher, automatico: { evasiva, resistencia }, extras }. Quem não escolhe (o próprio atacante

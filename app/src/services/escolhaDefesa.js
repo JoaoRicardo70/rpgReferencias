@@ -4,7 +4,7 @@
 // Sem mesa (offline) não há como perguntar: o chamador publica na hora, com a maior das duas CAs, como antes.
 // ==========================================
 import useStore from '../stores/useStore';
-import { enviarParaFeed, salvarCamposPersonagem, salvarFichaSilencioso } from './firebase-sync';
+import { enviarParaFeed, salvarCamposPersonagem, salvarFichaSilencioso, salvarCenarioCompleto } from './firebase-sync';
 import { dispararResultadoDoAcerto } from './gatilhosEventos';
 import { calcularCA } from '../core/engine';
 import { temAcertoAutomatico } from '../core/efeitosCondicionais';
@@ -14,10 +14,12 @@ import { BASE_CA } from '../core/utils';
 import { getPoderParaDisputa } from '../core/disputaPoder';
 import { evasaoDaFicha } from '../core/evasao';
 import { reacaoDeRedirecionar, redirecionarDisponivel, candidatosAoLado } from '../core/redirecionar';
+import { contraAtaqueDisponivel, escolhaDoAlvo, escolheuContra, resultadoDoContra, situacaoDoContra } from '../core/contraAtaque';
+import { getPosicaoEntidade, getAlcanceMaximo, verificarAlvoNoAlcance } from '../core/alcance';
 import { alternarAcao } from '../core/acoes';
 import { ehNomeFantasma } from '../core/ilusoes';
 import { acertoDeveFicarOculto, lerAcertoOculto } from '../core/dadosMestre';
-import { lerPedidos, escolhasDoFeed, pedidoFechadoNoFeed, resolverPedido, textoDaRevelacao, mesmoNome, DEFESAS, REDIRECIONAR } from '../core/escolhaDefesa';
+import { lerPedidos, escolhasDoFeed, pedidoFechadoNoFeed, resolverPedido, textoDaRevelacao, mesmoNome, DEFESAS, REDIRECIONAR, CONTRA_ATACAR } from '../core/escolhaDefesa';
 
 const PREFIXO = 'rpgDefesasPendentes';
 const ouvintes = new Set();
@@ -87,7 +89,20 @@ function montarAlvoDoPedido({ nome, alvoId, nomeAtacante, fichaAtacante, princip
 
 const golpeEmArea = (pendente) => Number(pendente && pendente.feedBase && pendente.feedBase.areaEf) > 0;
 // O que vai no Feed ao pedir a defesa (sem nenhum valor da rolagem).
-const pedidoParaFeed = (pendente, alvos) => ({ id: pendente.id, alvos, ...(golpeEmArea(pendente) ? { area: true } : {}), ...(pendente.semRedirecionar ? { semRedirecionar: true } : {}) });
+const pedidoParaFeed = (pendente, alvos) => ({
+    id: pendente.id, alvos,
+    ...(contraAtacando(pendente).length > 0 ? { contra: contraAtacando(pendente) } : {}),
+    ...(pendente.feedBase.contraDe ? { contraDe: pendente.feedBase.contraDe } : {}),
+    ...(golpeEmArea(pendente) ? { area: true } : {}), ...(pendente.semRedirecionar ? { semRedirecionar: true } : {}),
+});
+// Quem escolheu contra-atacar (core/contraAtaque.js) e ainda não tem uma defesa definitiva.
+function contraAtacando(pendente) { return Object.keys(pendente.escolhas || {}).filter(n => escolheuContra(pendente.escolhas[n])); }
+
+// ⚔️ O golpe que este ataque de `nome` tenta cancelar: ele escolheu contra-atacar, ainda não rolou, e mirou em quem o atacou.
+function golpeQueContraAtaca(feed, nome, itens) {
+    const p = pedidosVisiveis(feed).find(x => (itens || []).some(i => i && mesmoNome(i.nome, x.atacante)) && situacaoDoContra(feed, x, nome) === 'esperando');
+    return p ? p.id : null;
+}
 
 // Guarda o golpe e pede a escolha aos alvos. `itens` = alvosArea provisórios do chamador (só nome e extras são aproveitados).
 // → true se o resultado ficou esperando; false se o chamador deve publicar na hora (sem mesa ou sem ninguém para escolher).
@@ -101,12 +116,14 @@ export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtaca
     const feedBase = { ...feedData };
     delete feedBase.alvosArea;
     delete feedBase.acertoAutomatico;
+    const contraDe = golpeQueContraAtaca(s.feedCombate, feedData.nome, itens);
+    if (contraDe) feedBase.contraDe = contraDe;
     // O Acerto do Mestre sai oculto (ou não) conforme a escolha de AGORA, não a do momento da publicação.
     if (s.isMestre) feedBase.valorOculto = acertoDeveFicarOculto(feedData, { ehMestre: true, ocultarPorPadrao: lerAcertoOculto() });
     const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu };
     gravarPendentes([...lerPendentes(), pendente]);
     const nomes = alvos.filter(a => a.escolher).map(a => a.nome);
-    enviarParaFeed({ tipo: 'sistema', nome: feedData.nome, ts: Date.now(), texto: `🛡️ ${feedData.nome} atacou ${nomes.join(', ')}: aguardando a escolha de defesa (Esquiva ou Bloqueio).`, defesaPedido: pedidoParaFeed(pendente, nomes) });
+    enviarParaFeed({ tipo: 'sistema', nome: feedData.nome, ts: Date.now(), texto: `${contraDe ? '⚔️' : '🛡️'} ${feedData.nome} ${contraDe ? 'contra-atacou' : 'atacou'} ${nomes.join(', ')}: aguardando a escolha de defesa (Esquiva ou Bloqueio).`, defesaPedido: pedidoParaFeed(pendente, nomes) });
     return true;
 }
 
@@ -139,24 +156,56 @@ function quemPodeReceber(atacante, alvo, alcance) {
     });
 }
 
+function gastarReacao(nome) {
+    const s = estado();
+    if (mesmoNome(nome, s.meuNome)) {
+        s.updateFicha((f) => { alternarAcao(f, 'reacao', true); });
+        salvarFichaSilencioso();
+        return;
+    }
+    const copia = JSON.parse(JSON.stringify({ ...fichaDe(nome) }));
+    alternarAcao(copia, 'reacao', true);
+    salvarCamposPersonagem(nome, { 'acoes/reacao': copia.acoes.reacao });
+}
+
+const pedidoAberto = (pedidoId, alvo) => pedidosVisiveis(estado().feedCombate).find(p => p.id === pedidoId && p.alvos.some(a => mesmoNome(a, alvo)) && !escolhaDoAlvo(p, alvo)) || null;
+
 // Gasta a Reação de quem redireciona e avisa o aparelho do atacante, que troca o alvo. Confere tudo de novo no clique: com o pedido já
 // fechado, a defesa já escolhida (pelo Mestre ou em outra aba) ou o outro longe demais, nada é gasto.
 export function redirecionarDefesa(pedidoId, alvo, para, { nome } = {}) {
+    const pedido = pedidoAberto(pedidoId, alvo);
+    const opcao = pedido ? opcaoDeRedirecionar(pedido, alvo) : null;
+    if (!opcao || !opcao.candidatos.includes(para)) return false;
+    gastarReacao(alvo);
+    enviarParaFeed({ tipo: 'sistema', nome: nome || alvo, ts: Date.now(), texto: `🔀 ${alvo} usou a Reação para jogar o golpe em ${para}!`, defesaEscolha: { id: pedidoId, alvo, escolha: REDIRECIONAR, para, porMestre: false } });
+    return true;
+}
+
+// ⚔️ O contra-ataque que `alvo` pode fazer antes deste golpe (core/contraAtaque.js): { nome, livre, atacante, motivo } ou null. `motivo` = por que
+// ele não alcança o atacante agora. Não vale contra outro contra-ataque nem contra quem ele não pode atacar (ou não enxerga).
+export function opcaoDeContraAtaque(pedido, alvo, { visivel = () => true } = {}) {
+    if (!pedido || pedido.contraDe || escolhaDoAlvo(pedido, alvo)) return null;
     const s = estado();
     const ficha = fichaDe(alvo);
-    const pedido = pedidosVisiveis(s.feedCombate).find(p => p.id === pedidoId);
-    const aberto = !!pedido && pedido.alvos.some(a => mesmoNome(a, alvo)) && !Object.keys(pedido.escolhas).some(a => mesmoNome(a, alvo));
-    const opcao = ficha && aberto ? opcaoDeRedirecionar(pedido, alvo) : null;
-    if (!opcao || !opcao.candidatos.includes(para)) return false;
-    if (mesmoNome(alvo, s.meuNome)) {
-        s.updateFicha((f) => { alternarAcao(f, 'reacao', true); });
-        salvarFichaSilencioso();
-    } else {
-        const copia = JSON.parse(JSON.stringify({ ...ficha }));
-        alternarAcao(copia, 'reacao', true);
-        salvarCamposPersonagem(alvo, { 'acoes/reacao': copia.acoes.reacao });
-    }
-    enviarParaFeed({ tipo: 'sistema', nome: nome || alvo, ts: Date.now(), texto: `🔀 ${alvo} usou a Reação para jogar o golpe em ${para}!`, defesaEscolha: { id: pedidoId, alvo, escolha: REDIRECIONAR, para, porMestre: false } });
+    const contra = ficha ? contraAtaqueDisponivel(ficha) : null;
+    const fichaAtacante = contra ? fichaDe(pedido.atacante) : null;
+    if (!fichaAtacante || !visivel(pedido.atacante, fichaAtacante)) return null;
+    if (motivoBloqueioAlvo({ fichaAtor: ficha, alvo: montarAlvoPersonagem(pedido.atacante, fichaAtacante, s.divisorPoderMesa) })) return null;
+    const cenaId = s.cenario?.ativa || 'default';
+    const alcance = verificarAlvoNoAlcance({ posAtor: getPosicaoEntidade(ficha, cenaId), posAlvo: getPosicaoEntidade(fichaAtacante, cenaId), alcance: getAlcanceMaximo(ficha, { padrao: null }), escala: s.cenario?.lista?.[cenaId]?.escala || 1.5 });
+    return { ...contra, atacante: pedido.atacante, motivo: alcance.ok ? '' : alcance.motivo };
+}
+
+// Escolhe contra-atacar: gasta a Reação (se ela é cobrada) e mira no atacante. Confere de novo no clique, como o redirecionamento.
+export function contraAtacarDefesa(pedidoId, alvo, { nome } = {}) {
+    const s = estado();
+    const pedido = pedidoAberto(pedidoId, alvo);
+    const opcao = pedido ? opcaoDeContraAtaque(pedido, alvo) : null;
+    if (!opcao || opcao.motivo) return false;
+    if (!opcao.livre) gastarReacao(alvo);
+    const chaveAtacante = Object.keys(s.personagens || {}).find(n => mesmoNome(n, pedido.atacante));
+    if (chaveAtacante) s.setAlvoSelecionado?.(idAlvoPersonagem(chaveAtacante));
+    enviarParaFeed({ tipo: 'sistema', nome: nome || alvo, ts: Date.now(), texto: `⚔️ ${alvo} vai contra-atacar ${pedido.atacante} antes do golpe!`, defesaEscolha: { id: pedidoId, alvo, escolha: CONTRA_ATACAR, porMestre: false } });
     return true;
 }
 
@@ -209,11 +258,27 @@ function aplicarRedirecionamento(id, alvo) {
     enviarParaFeed({ tipo: 'sistema', nome: nomeAtacante, ts: Date.now(), texto: `🛡️ O golpe de ${nomeAtacante} agora vai em ${para}: aguardando a escolha de defesa.`, defesaPedido: pedidoParaFeed(novo, [para]) });
 }
 
+// ⚔️ O contra-ataque de `quem` acertou: o golpe sai no Feed como cancelado, sem atingir ninguém. Continua sendo um Acerto para o Dano de quem
+// atacou não pegar um golpe anterior.
+function cancelarPorContra(id, quem) {
+    const pendente = lerPendentes().find(p => p.id === id);
+    if (!pendente) return;
+    esquecer(id);
+    const s = estado();
+    const { feedBase } = pendente;
+    const itens = pendente.alvos.map(a => ({ nome: a.nome, acertou: false, cancelado: true, ...(a.extras || {}) }));
+    enviarParaFeed({ ...feedBase, ts: Date.now(), alvosArea: itens, areaEf: 0, defesaPedidoId: id, golpeCancelado: quem });
+    enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `⚔️ O contra-ataque de ${quem} acertou primeiro: o golpe de ${feedBase.nome} foi cancelado!` });
+    // A Zona que o golpe em área já tinha deixado no Mapa sai junto.
+    const zonas = s.cenario?.zonas;
+    if (feedBase.zonaIdGerada && Array.isArray(zonas) && zonas.some(z => z && z.id === feedBase.zonaIdGerada)) salvarCenarioCompleto({ ...s.cenario, zonas: zonas.filter(z => !z || z.id !== feedBase.zonaIdGerada) });
+}
+
 function publicar(id) {
     const pendente = lerPendentes().find(p => p.id === id);
     if (!pendente) return;
     const nomes = pendente.alvos.filter(a => a.escolher).map(a => a.nome);
-    if (nomes.some(n => !(pendente.escolhas || {})[n] || pendente.escolhas[n].escolha === REDIRECIONAR) || !fichasProntas(pendente)) return;
+    if (nomes.some(n => !(pendente.escolhas || {})[n] || pendente.escolhas[n].escolha === REDIRECIONAR || escolheuContra(pendente.escolhas[n])) || !fichasProntas(pendente)) return;
     // Sai da lista ANTES de publicar: o Feed muda a cada envio e não pode publicar duas vezes.
     esquecer(id);
     const s = estado();
@@ -237,10 +302,13 @@ export function resolverPendentes(feed) {
         if (pedidoFechadoNoFeed(feed, id)) { esquecer(id); return; }
         const nomes = pendente.alvos.filter(a => a.escolher).map(a => a.nome);
         const escolhas = escolhasDoFeed(feed, id, nomes, pendente.escolhas);
-        if (Object.keys(escolhas).length > Object.keys(pendente.escolhas || {}).length) gravarPendentes(lerPendentes().map(p => (p.id === id ? { ...p, escolhas } : p)));
+        // Também quando muda: a defesa escolhida depois do contra-ataque entra no lugar dele.
+        if (nomes.some(n => (escolhas[n] || {}).escolha !== ((pendente.escolhas || {})[n] || {}).escolha)) gravarPendentes(lerPendentes().map(p => (p.id === id ? { ...p, escolhas } : p)));
         const redirecionou = nomes.find(n => escolhas[n] && escolhas[n].escolha === REDIRECIONAR);
         if (redirecionou) { if (fichasProntas(pendente)) comTrava(id, () => aplicarRedirecionamento(id, redirecionou)); return; }
-        const faltam = nomes.filter(n => !escolhas[n]);
+        const venceu = nomes.find(n => escolheuContra(escolhas[n]) && resultadoDoContra(feed, { id, atacante: pendente.feedBase.nome }, n));
+        if (venceu) { comTrava(id, () => cancelarPorContra(id, venceu)); return; }
+        const faltam = nomes.filter(n => !escolhas[n] || escolheuContra(escolhas[n]));
         if (faltam.length === 0) {
             comTrava(id, () => publicar(id));
             return;
@@ -250,7 +318,7 @@ export function resolverPendentes(feed) {
         const noFeed = (feed || []).slice(-FEED_CHEIO).some(f => f && f.defesaPedido && f.defesaPedido.id === id);
         if (!noFeed && (feed || []).length >= FEED_CHEIO && Date.now() - (repostadoEm.get(id) || 0) > REPOSTAR_APOS_MS) {
             repostadoEm.set(id, Date.now());
-            enviarParaFeed({ tipo: 'sistema', nome: pendente.feedBase.nome, ts: Date.now(), texto: `🛡️ ${pendente.feedBase.nome} ainda aguarda a defesa de ${faltam.join(', ')}.`, defesaPedido: pedidoParaFeed(pendente, faltam) });
+            enviarParaFeed({ tipo: 'sistema', nome: pendente.feedBase.nome, ts: Date.now(), texto: `🛡️ ${pendente.feedBase.nome} ainda aguarda a defesa de ${faltam.join(', ')}.`, defesaPedido: pedidoParaFeed({ ...pendente, escolhas }, faltam) });
         }
     });
 }
@@ -260,7 +328,7 @@ export function pedidosVisiveis(feed) {
     const lista = lerPedidos(feed);
     lerPendentes().forEach((p) => {
         if (lista.some(x => x.id === p.id) || pedidoFechadoNoFeed(feed, p.id)) return;
-        lista.push({ id: p.id, atacante: p.feedBase.nome, ts: p.feedBase.ts, alvos: p.alvos.filter(a => a.escolher).map(a => a.nome), escolhas: p.escolhas || {}, area: golpeEmArea(p), semRedirecionar: !!p.semRedirecionar });
+        lista.push({ id: p.id, atacante: p.feedBase.nome, ts: p.feedBase.ts, alvos: p.alvos.filter(a => a.escolher).map(a => a.nome), escolhas: p.escolhas || {}, area: golpeEmArea(p), semRedirecionar: !!p.semRedirecionar, ...(p.feedBase.contraDe ? { contraDe: p.feedBase.contraDe } : {}) });
     });
     return lista;
 }

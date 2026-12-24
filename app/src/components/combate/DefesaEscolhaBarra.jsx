@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { DEFESAS, mesmoNome } from '../../core/escolhaDefesa';
-import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa, opcaoDeRedirecionar, redirecionarDefesa } from '../../services/escolhaDefesa';
+import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa, opcaoDeRedirecionar, redirecionarDefesa, opcaoDeContraAtaque, contraAtacarDefesa } from '../../services/escolhaDefesa';
+import { escolhaDoAlvo, escolheuContra, situacaoDoContra } from '../../core/contraAtaque';
 import { useNomeNaTela } from '../shared/useCegueira';
 import useVisiveisNoMapa from '../shared/useVisiveisNoMapa';
 
@@ -35,6 +36,31 @@ function Redirecionar({ opcao, alvo, aoRedirecionar }) {
             </select>
             <button type="button" className="btn-neon btn-small" onClick={() => aoRedirecionar(escolhido)}>🔀 Redirecionar</button>
         </div>
+    );
+}
+
+// ⚔️ Quem tem o efeito pode contra-atacar antes do golpe (core/contraAtaque.js): se acertar, ele é cancelado.
+function ContraAtacar({ opcao, aoContraAtacar }) {
+    return (
+        <div className="defesa-escolha-linha">
+            <span>⚔️ {opcao.nome}{opcao.livre ? '' : ' (Reação)'}: contra-atacar antes. Se acertar, o golpe é cancelado.{opcao.motivo && <small className="defesa-escolha-motivo"> {opcao.motivo}</small>}</span>
+            <button type="button" className="btn-neon btn-small" disabled={!!opcao.motivo} onClick={aoContraAtacar}>⚔️ Contra-atacar</button>
+        </div>
+    );
+}
+
+// Em que pé está o contra-ataque de quem o escolheu. Só com o Acerto dele esperando a defesa do atacante não dá para desistir.
+function ContraAtaqueEmCurso({ situacao, alvo, souEu, atacante, children }) {
+    const quem = souEu ? 'você' : alvo;
+    if (situacao === 'rolado') return <div className="defesa-escolha-titulo">⚔️ Contra-ataque feito: aguardando a defesa de {atacante}.</div>;
+    if (situacao === 'acertou') return <div className="defesa-escolha-titulo">⚔️ O contra-ataque acertou: o golpe de {atacante} está sendo cancelado.</div>;
+    if (situacao === 'errou') return <><div className="defesa-escolha-titulo">⚔️ O contra-ataque errou. Como {quem} se defende de {atacante}?</div>{children}</>;
+    return (
+        <>
+            <div className="defesa-escolha-titulo">⚔️ Role agora o Acerto {souEu ? '' : `de ${alvo} `}contra {atacante} (Mapa ou aba Acerto).</div>
+            <div className="defesa-escolha-linha"><span>Desistiu? Escolha a defesa:</span></div>
+            {children}
+        </>
     );
 }
 
@@ -74,9 +100,19 @@ export default function DefesaEscolhaBarra() {
         setRespondidas(r => ({ ...r, [chave]: true }));
     };
 
+    // Um clique por golpe: o segundo, antes de o Feed devolver a escolha, gastaria outra Reação.
+    const contrasEnviados = useRef(new Set());
+    const contraAtacar = (pedido, alvo) => {
+        const chave = `${pedido.id}|${alvo}`;
+        if (contrasEnviados.current.has(chave)) return;
+        if (!contraAtacarDefesa(pedido.id, alvo)) { adicionarAviso?.('Não dá mais para contra-atacar este golpe (nada foi gasto).', 'alerta'); return; }
+        contrasEnviados.current.add(chave);
+    };
+
     const cartoes = pedidos.map((pedido) => {
+        const contraAtacou = (a) => escolheuContra(escolhaDoAlvo(pedido, a));
         const souAtacanteAqui = pendentes.some(p => p.id === pedido.id);
-        const faltam = pedido.alvos.filter(a => !pedido.escolhas[a] && !respondidas[`${pedido.id}|${a}`]);
+        const faltam = pedido.alvos.filter(a => (!pedido.escolhas[a] || contraAtacou(a)) && !respondidas[`${pedido.id}|${a}`]);
         // Minhas escolhas: eu mesmo e, sendo o Mestre, os NPCs.
         const minhas = faltam.filter(a => mesmoNome(a, meuNome) || (isMestre && ehNpc((personagens || {})[a])));
         const dosOutros = faltam.filter(a => !minhas.includes(a));
@@ -86,22 +122,34 @@ export default function DefesaEscolhaBarra() {
         return (
             <div key={pedido.id} className="defesa-escolha-cartao">
                 {minhas.map((alvo) => {
+                    const souEu = mesmoNome(alvo, meuNome);
+                    if (contraAtacou(alvo)) {
+                        return (
+                            <ContraAtaqueEmCurso key={alvo} situacao={situacaoDoContra(feed, pedido, alvo)} alvo={nomeNaTela(alvo)} souEu={souEu} atacante={nomeNaTela(pedido.atacante)}>
+                                <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, !souEu)} />
+                            </ContraAtaqueEmCurso>
+                        );
+                    }
+                    const contra = opcaoDeContraAtaque(pedido, alvo, { visivel });
                     const opcao = opcaoDeRedirecionar(pedido, alvo, { visivel });
                     return (<div key={alvo}>
                         <div className="defesa-escolha-titulo">{nomeNaTela(pedido.atacante)} atacou {mesmoNome(alvo, meuNome) ? 'você' : nomeNaTela(alvo)}. Como {mesmoNome(alvo, meuNome) ? 'você se defende' : 'se defende'}?</div>
                         <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, !mesmoNome(alvo, meuNome))} />
+                        {contra && <ContraAtacar opcao={contra} aoContraAtacar={() => contraAtacar(pedido, alvo)} />}
                         {opcao && <Redirecionar opcao={opcao} alvo={alvo} aoRedirecionar={(para) => redirecionar(pedido, alvo, para)} />}
                     </div>);
                 })}
-                {acompanho && dosOutros.map(alvo => (
-                    <div key={alvo}>
+                {acompanho && dosOutros.map((alvo) => {
+                    // Com o contra-ataque já rolado, ninguém troca a escolha dele: falta só o resultado.
+                    const podeResolver = isMestre && !['rolado', 'acertou'].includes(situacaoDoContra(feed, pedido, alvo));
+                    return (<div key={alvo}>
                         <div className="defesa-escolha-linha">
-                            <span>⏳ Ataque de {nomeNaTela(pedido.atacante)}: aguardando a defesa de <strong>{nomeNaTela(alvo)}</strong></span>
-                            {isMestre && <button type="button" className="btn-neon btn-small" onClick={() => setResolvendoPor(resolvendoPor === `${pedido.id}|${alvo}` ? '' : `${pedido.id}|${alvo}`)}>Resolver por {alvo}</button>}
+                            <span>⏳ Ataque de {nomeNaTela(pedido.atacante)}: aguardando {contraAtacou(alvo) ? 'o contra-ataque' : 'a defesa'} de <strong>{nomeNaTela(alvo)}</strong></span>
+                            {podeResolver && <button type="button" className="btn-neon btn-small" onClick={() => setResolvendoPor(resolvendoPor === `${pedido.id}|${alvo}` ? '' : `${pedido.id}|${alvo}`)}>Resolver por {alvo}</button>}
                         </div>
-                        {isMestre && resolvendoPor === `${pedido.id}|${alvo}` && <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, true)} />}
-                    </div>
-                ))}
+                        {podeResolver && resolvendoPor === `${pedido.id}|${alvo}` && <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, true)} />}
+                    </div>);
+                })}
                 {(souAtacanteAqui || isMestre) && (
                     <div className="defesa-escolha-linha">
                         <span>{faltam.length === 0 ? `⏳ Ataque de ${nomeNaTela(pedido.atacante)}: escolhas feitas, aguardando o aparelho de quem atacou publicar o resultado.` : ''}</span>

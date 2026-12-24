@@ -19,6 +19,7 @@
 // atacar_atacante e aumentar_ca são registrados no feed e quem reagiu rola/aplica normalmente (a Reação já foi gasta).
 // rerolar_ataque (Deflexão, core/deflexao.js): só quando o ataque ERRA você; é OFERECIDA (nunca automática) e re-rola o MESMO ataque contra a CA do atacante.
 // redirecionar (Desorientação, core/redirecionar.js): é oferecida ANTES, na escolha da defesa, então não aparece entre as opções daqui.
+// contra_cancelar / contra_cancelar_livre (core/contraAtaque.js): também na escolha da defesa; contra-ataca antes e, se acertar, cancela o golpe.
 // ==========================================
 
 export const GATILHOS_REACAO = [
@@ -37,8 +38,12 @@ export const EFEITOS_REACAO = [
     { id: 'reduzir_dano', rotulo: 'Reduzir o Dano recebido (%)', usaValor: true, unidade: '%' },
     { id: 'aumentar_ca', rotulo: 'Aumentar a CA (+N)', usaValor: true, unidade: 'CA' },
     { id: 'rerolar_ataque', rotulo: 'Re-rolar o ataque que errou contra a CA do atacante (Deflexão)', usaValor: false },
-    { id: 'redirecionar', rotulo: 'Jogar o golpe em alguém ao lado (Desorientação)', usaValor: true, unidade: 'quadrados' }
+    { id: 'redirecionar', rotulo: 'Jogar o golpe em alguém ao lado (Desorientação)', usaValor: true, unidade: 'quadrados' },
+    { id: 'contra_cancelar', rotulo: 'Contra-atacar ANTES: se acertar, cancela o golpe', usaValor: false },
+    { id: 'contra_cancelar_livre', rotulo: 'Contra-atacar ANTES sem gastar a Reação: se acertar, cancela o golpe', usaValor: false }
 ];
+// Oferecidas na escolha da defesa (antes do resultado), não no aviso de Reação.
+const EFEITOS_NA_DEFESA = new Set(['redirecionar', 'contra_cancelar', 'contra_cancelar_livre']);
 
 const GATILHOS = new Set(GATILHOS_REACAO.map(g => g.id).filter(Boolean));
 const EFEITOS = new Map(EFEITOS_REACAO.filter(e => e.id).map(e => [e.id, e]));
@@ -101,7 +106,7 @@ export function opcoesDeReacao(ficha, contexto = {}) {
     if (!contexto.alvoEhAliado && contexto.acertou) opcoes.push({ ...OPCAO_UNIVERSAL });
     if (!contexto.alvoEhAliado && contexto.dominioSimples) opcoes.push({ id: 'dominioSimples', origem: 'dominioSimples', nome: `Domínio Simples (${contexto.dominioSimples})`, efeito: 'contra_ataque', valor: 0, gatilho: 'sempre' });
     const adicionar = (t, origem, r, sufixo) => {
-        if (r.efeito === 'redirecionar' || !gatilhoBate(r.gatilho, contexto)) return;
+        if (EFEITOS_NA_DEFESA.has(r.efeito) || !gatilhoBate(r.gatilho, contexto)) return;
         // Deflexão só existe para o ataque que ERROU contra o próprio defensor (não para aliado, não quando acerta).
         if (r.efeito === 'rerolar_ataque' && (contexto.acertou || contexto.alvoEhAliado)) return;
         opcoes.push({ id: `${origem}:${t.id}${sufixo}`, origem, nome: t.nome || 'Sem nome', efeito: r.efeito, valor: r.valor, gatilho: r.gatilho });
