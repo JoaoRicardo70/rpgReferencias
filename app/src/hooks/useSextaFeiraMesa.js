@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ref, onValue, set, query, limitToLast } from 'firebase/database';
 import { db } from '../services/firebase-config';
 import useStore, { loreCapitulosPresentePadrao, loreCapitulosFuturoPadrao } from '../stores/useStore';
-import { normalizarRegistros } from '../core/sextaFeira';
-import { lerConfigPessoal, chaveLocalPessoal, donoDaChave } from '../core/chavesSexta';
+import { normalizarRegistros, MODELO_GEMINI_PADRAO } from '../core/sextaFeira';
+import { lerConfigPessoal, gravarConfigPessoal, chaveLocalPessoal, donoDaChave } from '../core/chavesSexta';
+import { aoTrocarModeloGemini } from '../services/sextaFeiraIA';
 import { escutarRecados } from '../services/recadosSexta';
 import { notificar } from '../services/notificacoes';
 import { dadosDaPersona } from '../core/personasIA';
@@ -94,6 +95,23 @@ export default function useSextaFeiraMesa() {
         window.addEventListener('storage', aoMudar);
         return () => window.removeEventListener('storage', aoMudar);
     }, [dono, setSextaFeiraConfigPessoal]);
+
+    // 🔁 O Google tirou do ar o modelo configurado e a Sexta trocou sozinha (services/sextaFeiraIA.js): grava a troca onde o
+    // modelo antigo estava — na sua config (neste aparelho) e, se você é o Mestre, na da mesa — para não listar de novo.
+    useEffect(() => aoTrocarModeloGemini(({ antigo, novo, chave }) => {
+        const st = useStore.getState();
+        // Só mexe na config cuja chave levou o 404, e que estava mesmo no modelo antigo (vazio = o padrão do app).
+        const usava = (cfg) => !!cfg && cfg.chaveGemini === chave && (cfg.modelo ? cfg.modelo === antigo : antigo === MODELO_GEMINI_PADRAO);
+        const pessoal = st.sextaFeiraConfigPessoal;
+        if (usava(pessoal)) {
+            const gravada = gravarConfigPessoal(dono, { ...pessoal, modelo: novo });
+            if (gravada && !gravada.erro) setSextaFeiraConfigPessoal(gravada);
+        }
+        const daMesa = st.sextaFeiraConfigMesa;
+        if (mesaId && db && st.souMestreReal && usava(daMesa)) {
+            set(ref(db, `mesas/${mesaId}/sextaFeira/config/modelo`), novo).catch(() => { /* fica só nesta sessão */ });
+        }
+    }), [dono, mesaId, setSextaFeiraConfigPessoal]);
 
     // 📨 Recados que a Sexta entregou para mim (core/recadosSexta.js): sempre escutando, mesmo com a Sexta fechada.
     // Recado novo vira notificação (com o app em segundo plano); a conversa o coloca no chat quando abrir.

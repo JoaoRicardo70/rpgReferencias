@@ -111,12 +111,13 @@ describe('chamarGemini - streaming', () => {
     it.each([
         [400, 'API key not valid', /chave do Gemini em uso é inválida/],
         [500, 'x', /instável/],
-        [404, 'x', /não existe mais/],
+        [404, 'x', /saiu do ar/],
     ])('error no stream com code %i e traduzido', async (code, message, re) => {
         // 5xx (instável) é pedido de novo MAX_TENTATIVAS_INSTAVEL vezes antes de virar erro; os outros, não.
         const f = vi.fn(() => respostaStream(paraChunks(evento({ error: { code, message } }), 64)));
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f, esperaInstavelMs: 0 })).rejects.toThrow(re);
-        expect(f).toHaveBeenCalledTimes(code >= 500 ? 3 : 1);
+        // 404 (modelo que saiu do ar): uma consulta a mais, à lista de modelos da chave, antes de desistir.
+        expect(f).toHaveBeenCalledTimes(code >= 500 ? 3 : (code === 404 ? 2 : 1));
         expect(f.mock.results[0].value._leitor.cancel).toHaveBeenCalled();
     });
     it('error sem code numerico cai em 500 (instavel)', async () => {

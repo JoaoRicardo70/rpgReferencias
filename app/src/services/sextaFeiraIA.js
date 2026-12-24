@@ -13,6 +13,7 @@
 // mesmo turno; se recusar de novo, saem e ela é avisada de que não conseguiu ver.
 // ==========================================
 import { MODELO_GEMINI_PADRAO } from '../core/sextaFeira';
+import { escolherModeloSubstituto } from '../core/modelosGemini';
 import { parteDeImagem } from '../core/visaoSexta';
 import { pensamentoLongo, TEMPO_LIMITE_PROFUNDO_MS, erroDePensamento } from '../core/raciocinioSexta';
 
@@ -59,7 +60,7 @@ export function traduzirErroGemini(status, mensagemApi = '') {
     if (status === 400 && msg.includes('api key')) return 'A chave do Gemini em uso é inválida (confira 🔑 Sua chave em ⚙️ Config, ou avise o Mestre se for a da mesa).';
     if (status === 400) return 'O Gemini recusou o pedido (mensagem ou anexo grande demais, ou modelo incompatível).';
     if (status === 403) return 'A chave do Gemini recusou este pedido (chave sem permissão ou restrita a outro site).';
-    if (status === 404) return 'O modelo de IA configurado não existe mais. Troque o modelo em ⚙️ Config da Sexta-Feira (o seu, em 🔑 Sua chave, ou o da mesa, pelo Mestre).';
+    if (status === 404) return 'O modelo de IA configurado saiu do ar e não achei outro para esta chave. Toque em 🔍 Testar minha chave em ⚙️ Config e escolha um modelo da lista.';
     if (status >= 500) return 'O Gemini está instável agora. Tente de novo em instantes.';
     return 'Não consegui falar com o Gemini. Verifique a conexão e tente de novo.';
 }
@@ -186,7 +187,38 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
 // ferramenta (barra de progresso, core/progressoSexta.js). Um erro dentro dele nunca derruba a resposta.
 // maxRodadas: quantas idas com ferramentas cabem nesta resposta (core/raciocinioSexta.js: mais num pedido profundo).
 // Se o modelo recusar o thinkingConfig (400 que fala de "thinking"), a mesma rodada é refeita sem ele.
-export async function chamarGemini({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS }) {
+// 🔁 Modelo que saiu do ar (404): a Sexta pergunta à própria chave quais modelos existem, troca por um substituto
+// (core/modelosGemini.js), tenta de novo uma vez e avisa quem escuta (hooks/useSextaFeiraMesa.js grava a troca na config).
+// Na mesma sessão, o substituto já escolhido é usado direto, sem listar de novo.
+const substitutosDeModelo = new Map();
+const ouvintesTrocaModelo = new Set();
+export function aoTrocarModeloGemini(fn) { ouvintesTrocaModelo.add(fn); return () => ouvintesTrocaModelo.delete(fn); }
+export function esquecerSubstitutosDeModelo() { substitutosDeModelo.clear(); }
+
+export async function chamarGemini(opcoes = {}) {
+    const pedido = String(opcoes.modelo || MODELO_GEMINI_PADRAO).trim() || MODELO_GEMINI_PADRAO;
+    const chaveCache = `${opcoes.chave || ''}|${pedido}`;
+    const jaTrocado = substitutosDeModelo.get(chaveCache);
+    const emUso = jaTrocado || pedido;
+    try {
+        return await chamarGeminiNoModelo({ ...opcoes, modelo: emUso });
+    } catch (e) {
+        if (!e || e.status !== 404 || !opcoes.chave || opcoes.semTrocarModelo) throw e;
+        let ids;
+        try { ids = (await listarModelosGemini({ chave: opcoes.chave, fetchImpl: opcoes.fetchImpl || fetch })).map(m => m.id); } catch (erroLista) { throw e; }
+        // O modelo ainda aparece para esta chave: o 404 era outra coisa, então não troca nada.
+        if (ids.includes(emUso)) throw e;
+        const substituto = escolherModeloSubstituto(ids, emUso);
+        if (!substituto) throw e;
+        // Só guarda e avisa a troca depois que o substituto respondeu de verdade.
+        const resultado = await chamarGeminiNoModelo({ ...opcoes, modelo: substituto });
+        substitutosDeModelo.set(chaveCache, substituto);
+        ouvintesTrocaModelo.forEach((fn) => { try { fn({ antigo: pedido, novo: substituto, chave: opcoes.chave }); } catch (x) { /* quem escuta não derruba a resposta */ } });
+        return resultado;
+    }
+}
+
+async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS }) {
     const limiteRodadas = Math.max(1, Math.min(12, Math.floor(Number(maxRodadas) || MAX_RODADAS_FERRAMENTAS)));
     let geracao = configuracaoGeracao && typeof configuracaoGeracao === 'object' ? { ...configuracaoGeracao } : null;
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada para você: ponha a sua chave do Gemini em ⚙️ Config (🔑 Sua chave) ou peça ao Mestre para emprestar a da mesa.');

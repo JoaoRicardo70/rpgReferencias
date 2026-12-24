@@ -42,7 +42,7 @@ describe('chamarGemini', () => {
         [400, { error: { message: 'API key not valid' } }, /chave do Gemini em uso é inválida/],
         [400, { error: { message: 'bad' } }, /recusou o pedido/],
         [403, {}, /sem permissão/],
-        [404, {}, /não existe mais/],
+        [404, {}, /saiu do ar/],
         [500, {}, /instável/],
         [503, {}, /instável/],
         [418, {}, /Não consegui falar/],
