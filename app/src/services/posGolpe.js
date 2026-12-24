@@ -10,7 +10,8 @@ import { nomeDoEstado, iconeDoEstado, danoAoSerAtingido, descreverDanoDeEstados 
 import { definicaoEstadoNovo } from '../core/estadosNovos';
 import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../core/estadosGolpe';
 import { reflexosDisponiveis, calcularReflexo, descreverReflexo, custoDoReflexo } from '../core/reflexo';
-import { entradasNoAlvo, resolverAoAcertarNoAlvo, turnosParaEstender } from '../core/aoAcertar';
+import { entradasNoAlvo, resolverAoAcertarNoAlvo, turnosParaEstender, execucaoDoGolpe } from '../core/aoAcertar';
+import { estadosNoBloqueio, aoAcertarNoBloqueio } from '../core/bloqueioParcial';
 import { absorverEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
 import { bloqueioPorImunidade } from '../core/marcas';
@@ -116,13 +117,19 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
     let atingiuComDano = false;
     let primeiroAlvoAtingido = null; // alvo (já com estados do golpe) do 1º que sofreu Dano: é o "alvo" do evento `acertou` do atacante
     // 🕳️ Efeitos 'Ao acertar' que mexem no ALVO (dreno de energia, debuff): valem em cada alvo-personagem que sofreu Dano.
-    const noAlvo = entradasNoAlvo(aoAcertar);
+    const noAlvoCheio = entradasNoAlvo(aoAcertar);
+    const executados = new Map(); // quem a execução levou a 0 neste golpe: o texto do Feed, à espera da gravação
+    const execucoes = new Map(); // alvo-personagem que sofreu Dano: { valor, origem } da execução (core/aoAcertar.js > executarAlvo)
     let avisouSemFicha = false;
+    const externos = [];
     const roubado = {}; // energia -> bruto tirado dos alvos pelo dreno com `roubar` (vai para quem acertou)
     return {
-        aplicar(idAlvo, alvoDoGolpe, danoNoAlvo) {
+        // `bloqueado` (core/bloqueioParcial.js): o alvo segurou o golpe, mas parte dele passou; é o que vale dos efeitos do golpe neste alvo.
+        aplicar(idAlvo, alvoDoGolpe, danoNoAlvo, { bloqueado = '' } = {}) {
             let alvo = alvoDoGolpe;
             if (!alvo) return danoNoAlvo;
+            const estadosDoAlvo = bloqueado ? estadosNoBloqueio(estados, bloqueado) : estados;
+            const noAlvo = bloqueado ? aoAcertarNoBloqueio(noAlvoCheio, bloqueado) : noAlvoCheio;
             // 🛡️ God Mode (Imunidade total do alvo-personagem): ignora TUDO — nada de Reflexo, estados do golpe, 'Ao acertar' no alvo, escudo
             // gasto nem efeitos no atacante que dependem de ter causado Dano (atingiuComDano continua falso). Sem Imunidade nada muda.
             if (alvo.isPersonagem && alvo.personagemNome) {
@@ -140,12 +147,12 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
             }
             if (dano > 0 && alvo.isPersonagem) {
                 // Quem este golpe faz dormir não acorda com ele mesmo: o que se desfaz com dano é tratado aqui, e não na gravação da Vida.
-                if ([...((alvo.ficha || {}).condicoes || []), ...estados].some(c => c && saiComDano(c.id))) jaAcordou.add(idAlvo);
+                if ([...((alvo.ficha || {}).condicoes || []), ...estadosDoAlvo].some(c => c && saiComDano(c.id))) jaAcordou.add(idAlvo);
                 alvo = mexerNosEstadosAnteriores(alvo, turnosParaEstender(noAlvo, critico), textos);
                 if (alvo !== alvoDoGolpe) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, []));
             }
-            if (estados.length > 0 && (devolveu ? dano > 0 : true)) {
-                const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico, fonte: nomeAtacante });
+            if (estadosDoAlvo.length > 0 && (devolveu ? dano > 0 : true)) {
+                const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados: estadosDoAlvo, critico, fonte: nomeAtacante });
                 if (r.texto) textos.push(r.texto);
                 if (alvo.isPersonagem && r.aplicados && r.aplicados.length > 0) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, r.aplicados, nomeAtacante));
             }
@@ -153,7 +160,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                 if (alvo.isPersonagem && alvo.ficha) {
                     // Ficha MAIS RECENTE do alvo no store (a do `alvo` é a do momento do clique): reduz a janela de sobrescrever buffs/energia novos.
                     const fichaFresca = (useStore.getState().personagens || {})[alvo.personagemNome] || alvo.ficha;
-                    const r = resolverAoAcertarNoAlvo(noAlvo, fichaFresca, { critico, nomeAtacante });
+                    const r = resolverAoAcertarNoAlvo(noAlvo, fichaFresca, { critico, nomeAtacante, dano });
                     const campos = { ...r.campos, ...(r.buffs ? { buffsTemporarios: r.buffs } : {}) };
                     if (Object.keys(campos).length > 0) salvarCamposPersonagem(alvo.personagemNome, campos);
                     Object.keys(r.roubado || {}).forEach((k) => { roubado[k] = (roubado[k] || 0) + r.roubado[k]; });
@@ -170,8 +177,21 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                 if (a.texto) { dano = a.restante; textos.push(a.texto); }
                 if (a.escudosNovos) escudosPosAbsorcao.set(idAlvo, a.escudosNovos);
             }
+            const execucao = dano > 0 && alvo.isPersonagem ? execucaoDoGolpe(noAlvo, critico) : null;
+            if (execucao) execucoes.set(idAlvo, execucao); else execucoes.delete(idAlvo);
             return dano;
         },
+        // 💀 Vida (bruta) com que o alvo fica: 0 se o golpe o deixou no limite da execução ou abaixo; senão, a que chegou. Use antes de gravar.
+        vidaDepois(idAlvo, alvo, novoHp) {
+            const e = execucoes.get(idAlvo);
+            const max = Number(alvo && alvo.hpMax);
+            if (!e || !(max > 0) || !(novoHp > 0) || novoHp > max * e.valor / 100) return novoHp;
+            executados.set(idAlvo, `💀 ${e.origem ? `${e.origem} executou` : 'O golpe executou'} ${alvo.nome}!`);
+            return 0;
+        },
+        executou(idAlvo) { return executados.has(idAlvo); },
+        // Depois de gravar: só anuncia se o alvo caiu mesmo (um gatilho como "Negar morte" pode tê-lo salvado).
+        anunciarExecucao(idAlvo, vidaFinal) { if (executados.has(idAlvo) && !(vidaFinal > 0)) textos.push(executados.get(idAlvo)); executados.delete(idAlvo); },
         // Use no lugar do alvo ao gravar o Dano (gravarVidaDoAlvo): leva junto os escudos pós-absorção do alvo-personagem (para os gatilhos dele partirem da lista certa).
         alvoParaGravar(idAlvo, alvo) {
             const extra = {
@@ -182,9 +202,11 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
             return Object.keys(extra).length > 0 ? { ...alvo, ...extra } : alvo;
         },
         // Nível do golpe (normal|critico|fatal) para o evento `atingido` do alvo-personagem: passe a gravarVidaDoAlvo({ golpe }).
-        golpe() { return { nivel }; },
+        golpe() { return { nivel, ...(nomeAtacante ? { atacante: nomeAtacante } : {}) }; },
         // 🔔 Frases dos gatilhos do alvo (Negar morte etc.), vindas de gravarVidaDoAlvo, entram no resumo do golpe.
-        adicionarTextos(r) { ((r && r.textos) || []).forEach(t => textos.push(`🔔 ${t}`)); },
+        adicionarTextos(r) { ((r && r.textos) || []).forEach(t => textos.push(`🔔 ${t}`)); if (r && Array.isArray(r.externos)) externos.push(...r.externos); },
+        // O que os gatilhos dos alvos fazem em quem atacou (services/gatilhosEventos.js > aplicarExternosDeGatilhos).
+        externosDosAlvos() { return [...externos]; },
         resultado() { return { textos: [...textos], danoAtacante, ...(danoAtacanteAntesDaCena > 0 ? { danoAtacanteAntesDaCena } : {}), aoAcertar: atingiuComDano ? aoAcertar : [], critico, ...(Object.keys(roubado).length > 0 ? { roubado: { ...roubado } } : {}) }; },
         // 🔔 Algum alvo sofreu Dano? (dispara o evento `acertou` do atacante) e o nível do golpe.
         causouDano() { return atingiuComDano; },

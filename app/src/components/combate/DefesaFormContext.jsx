@@ -3,7 +3,8 @@ import { ELEMENTOS_SISTEMA } from '../../core/elementos';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
 import { calcularReducao, calcularCA } from '../../core/engine';
-import { danoComEvasao, evasaoNoFeed, textoDaEvasao } from '../../core/evasao';
+import { danoComEvasao, evasaoNoFeed, itemDoAlvoNoFeed, textoDaParte } from '../../core/evasao';
+import { estadosNoBloqueio } from '../../core/bloqueioParcial';
 import { fichaSemContarOGolpe } from '../../core/adaptacaoTipo';
 import { aplicarReacoesAoDano, reacoesPendentesValidas } from '../../core/reacoes';
 import { passosDoCenario, textoAtravessadas, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes } from '../../core/reducaoDano';
@@ -251,6 +252,8 @@ export function DefesaFormProvider({ children }) {
         // 🌀 Evasão (core/evasao.js): esquivei mal de um golpe em área, mas escapo de parte do dano. Vale uma vez por golpe do Feed.
         const golpeDaEvasao = ultimoGolpeRecebido && ultimoGolpeRecebido.nome === nomeAtacante && !(minhaFicha.combate && minhaFicha.combate.evasaoGolpeTs === ultimoGolpeRecebido.ts) ? ultimoGolpeRecebido : null;
         const evasao = imune ? 0 : evasaoNoFeed(feedCombate, golpeDaEvasao, meuNome);
+        const itemDoGolpe = imune ? null : itemDoAlvoNoFeed(feedCombate, ultimoGolpeRecebido && ultimoGolpeRecebido.nome === nomeAtacante ? ultimoGolpeRecebido : null, meuNome);
+        const bloqueado = itemDoGolpe && itemDoGolpe.bloqueado; // 🛡️ segurei, mas parte passou (core/bloqueioParcial.js)
         const dano = danoComEvasao(aplicadas.final, evasao);
 
         const danoBase = danoDeDado
@@ -319,7 +322,7 @@ export function DefesaFormProvider({ children }) {
         const golpeDoDano = ultimoGolpeRecebido && ultimoGolpeRecebido.nome === nomeAtacante ? ultimoGolpeRecebido : null;
         const jaRecebi = golpeDoDano && minhaFicha.combate && minhaFicha.combate.estadosDoGolpeTs === golpeDoDano.ts;
         const resolucao = !imune && golpeDoDano && Array.isArray(golpeDoDano.estadosGolpe) && golpeDoDano.estadosGolpe.length > 0 && !jaRecebi && !(usado && danoFinal === 0 && textoReflexo)
-            ? resolverEstadosNoAlvo(golpeDoDano.estadosGolpe, minhaFicha, { critico: !!golpeDoDano.golpeCritico })
+            ? resolverEstadosNoAlvo(bloqueado ? estadosNoBloqueio(golpeDoDano.estadosGolpe, bloqueado) : golpeDoDano.estadosGolpe, minhaFicha, { critico: !!golpeDoDano.golpeCritico })
             : null;
 
         // Nível do golpe para o evento `atingido`: golpeNivel (feed novo), senão golpeCritico (feed antigo), senão normal.
@@ -373,7 +376,7 @@ export function DefesaFormProvider({ children }) {
 
         const deQuem = nomeAtacante ? ` de ${nomeAtacante}` : '';
         const textoEstados = resolucao ? descreverResolucao(resolucao, meuNome) : '';
-        const texto = `Recebeu ${danoFinal} de dano${deQuem}! (Original: ${danoDigitado} de ${nomeElemento.toUpperCase()})${evasao > 0 ? ` 🌀 ${textoDaEvasao(meuNome, evasao)}.` : ''}${comEstados.texto ? ` 💥 ${comEstados.texto}.` : ''}${mensagemElemental}${textoReflexo ? ` ${textoReflexo}` : ''}${textoEstados ? ` 🩸 ${textoEstados}` : ''}${textoEscudo ? ` 🛡️ ${textoEscudo}` : ''}${textoGatilhos ? ` ${textoGatilhos}` : ''}`;
+        const texto = `Recebeu ${danoFinal} de dano${deQuem}! (Original: ${danoDigitado} de ${nomeElemento.toUpperCase()})${evasao > 0 ? ` 🌀 ${textoDaParte(meuNome, { evasao, bloqueado })}.` : ''}${comEstados.texto ? ` 💥 ${comEstados.texto}.` : ''}${mensagemElemental}${textoReflexo ? ` ${textoReflexo}` : ''}${textoEstados ? ` 🩸 ${textoEstados}` : ''}${textoEscudo ? ` 🛡️ ${textoEscudo}` : ''}${textoGatilhos ? ` ${textoGatilhos}` : ''}`;
         if (aplicarNoAtacante) aplicarNoAtacante();
         if (imune) {
             // Só o aviso (o texto de Imunidade total vem do ponto único de dano na Vida).

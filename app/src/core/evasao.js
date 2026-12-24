@@ -26,11 +26,19 @@ export function danoComEvasao(dano, evasao) {
 
 export const textoDaEvasao = (nome, evasao) => `Evasão: ${nome} escapou de ${limitar(evasao)}% do dano`;
 
-// Quem recebe pela aba Defesa: a % que o Acerto deste golpe deu a `nome` (0 = nenhuma). O Dano no Feed aponta o Acerto dele (golpeAcertoTs).
-export function evasaoNoFeed(feed, golpe, nome) {
-    if (!golpe || !golpe.golpeAcertoTs || !nome) return 0;
+// A frase de quem escapou de parte do dano (`item` do alvo no Feed): por Evasão ou por ter bloqueado (core/bloqueioParcial.js).
+export const textoDaParte = (nome, item) => (item && item.bloqueado ? `Bloqueio: ${nome} segurou ${limitar(item.evasao)}% do golpe` : textoDaEvasao(nome, item && item.evasao));
+
+// O item do alvo no Acerto que deu este Dano (null = não achado). O Dano no Feed aponta o Acerto dele (golpeAcertoTs).
+export function itemDoAlvoNoFeed(feed, golpe, nome) {
+    if (!golpe || !golpe.golpeAcertoTs || !nome) return null;
     const chave = (n) => String(n || '').trim().toLowerCase();
     const acerto = (Array.isArray(feed) ? feed : []).find(f => f && f.tipo === 'acerto' && f.ts === golpe.golpeAcertoTs && f.nome === golpe.nome);
-    const item = acerto && Array.isArray(acerto.alvosArea) ? acerto.alvosArea.find(a => a && a.acertou && chave(a.nome) === chave(nome)) : null;
+    return (acerto && Array.isArray(acerto.alvosArea) && acerto.alvosArea.find(a => a && a.acertou && chave(a.nome) === chave(nome))) || null;
+}
+
+// Quem recebe pela aba Defesa: a % que o Acerto deste golpe deu a `nome` (0 = nenhuma).
+export function evasaoNoFeed(feed, golpe, nome) {
+    const item = itemDoAlvoNoFeed(feed, golpe, nome);
     return item ? limitar(item.evasao) : 0;
 }

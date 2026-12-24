@@ -25,8 +25,8 @@ describe('efeitos-constants: grupo ROLAGENS E CRITICO', () => {
 });
 
 describe('condicoes: estado Surpreso', () => {
-    it('ESTADOS tem 46 (17 antigos + 29 novos) e inclui surpreso valido', () => {
-        expect(ESTADOS).toHaveLength(46);
+    it('ESTADOS tem 47 (17 antigos + 30 novos) e inclui surpreso valido', () => {
+        expect(ESTADOS).toHaveLength(47);
         expect(ESTADOS.slice(0, 17).map(e => e.id)).toContain('surpreso');
         expect(ehEstadoValido('surpreso')).toBe(true);
     });

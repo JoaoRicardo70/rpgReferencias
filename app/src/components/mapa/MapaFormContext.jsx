@@ -60,6 +60,8 @@ import { fatorDaFicha } from '../../services/vidaCombate';
 import { aplicarAurasNoTurno } from '../../services/auraTurno';
 import { passarTurnoDaImunidadeTotal, camposDeGatilhosAlterados, camposParaGravar, dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from '../../core/ataquesNoTurno';
+import { cobrarDanosAdiados, CAMINHO_DANOS_ADIADOS } from '../../core/danoAdiado';
+import { assinaturaDoGolpe, desvantagemPorRepetir } from '../../core/golpeRepetido';
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
 import { dispararEventoMeu, dispararEventoEmPersonagem, dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
 import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
@@ -236,20 +238,22 @@ function aplicarCuraPassivaDeEnergias(ficha) {
 
 // 🩸 Estados negativos (core/condicoes.js): Queimado/Sangrando/Criogenia causam dano por stack no começo do turno de quem está
 // afetado. Dano direto (sem Reduções): tira da Vida bruta da ficha (vida.atual). Devolve o texto para o feed ('' sem dano).
+// ⏱️ O dano que um golpe deixou para este turno (core/danoAdiado.js) entra junto.
 export function aplicarDanoDeEstadosNoTurno(ficha, nome = '') {
     const r = danoDeEstadosNoTurno(ficha);
-    if (r.total <= 0) return '';
+    const adiado = cobrarDanosAdiados(ficha);
+    if (r.total + adiado.total <= 0) return '';
     let extra = '';
     if (ficha.vida) {
         // 🛡️ Escudos/Vida temporária absorvem o dano dos estados (sem Reduções).
         // 🔔 Ponto único de dano na Vida (core/danoVida.js): Imunidade total, escudo e gatilhos.
-        const vr = aplicarDanoNaVidaDaFicha(ficha, r.total, { nome, nomeEscudo: 'Escudo' });
+        const vr = aplicarDanoNaVidaDaFicha(ficha, r.total + adiado.total, { nome, nomeEscudo: 'Escudo' });
         // Imunidade total: o dano dos estados não foi sofrido, então o texto não lista dano.
         if (vr.imune) return vr.textos.join(' | ');
         if (vr.textoEscudo) extra = ` | 🛡️ ${vr.textoEscudo}`;
         if (vr.textos.length > 0) extra += ` | ${textoDosGatilhos(vr)}`;
     } else return '';
-    return descreverDanoDeEstados(r) + extra;
+    return [r.total > 0 ? descreverDanoDeEstados(r) : '', adiado.texto].filter(Boolean).join(' | ') + extra;
 }
 
 // 🔥 Recorta de uma ficha só os campos que aplicarInicioDeTurno pode ter mudado, no formato de
@@ -278,6 +282,7 @@ function camposDeInicioDeTurno(ficha, camposPoderes = {}, escudosMudaram = false
         if (ficha.combate.acaoSeguradaCredito !== undefined) campos['combate/acaoSeguradaCredito'] = ficha.combate.acaoSeguradaCredito;
         // ⚡ Recargas das Habilidades dentro do Poder (core/habilidadesPoder.js).
         if (ficha.combate.recargasHab !== undefined) campos['combate/recargasHab'] = ficha.combate.recargasHab;
+        if (ficha.combate.danosAdiados !== undefined) campos[CAMINHO_DANOS_ADIADOS] = ficha.combate.danosAdiados;
         // 🤝 Ajudas recebidas (core/ajudar.js).
         if (ficha.combate.ajudas !== undefined) campos['combate/ajudas'] = ficha.combate.ajudas;
         // ⛔ Bloqueios pós-uso (core/bloqueioDepois.js).
@@ -1714,9 +1719,12 @@ export function MapaFormProvider({ children }) {
             poderesAtivosArea.length > 0 ? Math.max(...poderesAtivosArea.map(p => p.areaQuad || p.area || 0)) : 0,
             magiasEqArea.length > 0 ? Math.max(...magiasEqArea.map(m => m.areaQuad || 0)) : 0
         );
+        // 🔂 Quem defende já conhece este golpe (core/golpeRepetido.js); em área o d20 é um só e não vale.
+        const assinaturaGolpe = assinaturaDoGolpe(fichaAcerto);
+        const repetido = alvoMapa && !(maxArea > 0) ? desvantagemPorRepetir({ fichaAlvo: alvoMapa.ficha, alvo: alvoMapa.nome, atacante: nomeAcerto, fichaAtacante: fichaAcerto, assinatura: assinaturaGolpe, feed: estadoAtual.feedCombate }) : 0;
         const result = calcularAcerto({ 
             qD, fD, prof, usarProf: mapUsarProf, bonus, sels, minhaFicha: fichaAcerto, itensEquipados: itensEq, 
-            vantagens: mapVantagens, desvantagens: mapDesvantagens, alvo: alvoMapa, aplicarDesvantagemDoAlvo: !(maxArea > 0) 
+            vantagens: mapVantagens, desvantagens: (parseInt(mapDesvantagens) || 0) + repetido, alvo: alvoMapa, aplicarDesvantagemDoAlvo: !(maxArea > 0) 
         });
 
         let alvosAtingidos = [];
@@ -1740,7 +1748,7 @@ export function MapaFormProvider({ children }) {
 
         if (alvoMapa) {
             // ⚖️ A diferença de Poder soma ao Acerto por último (core/disputaPoder.js); mesmo Poder do dano, sem o custo do golpe.
-            const poderAtacante = getPoderParaDisputa(fichaAcerto, estadoAtual.divisorPoderMesa, golpeEquipado(fichaAcerto));
+            const poderAtacante = getPoderParaDisputa(fichaAcerto, estadoAtual.divisorPoderMesa, { ...golpeEquipado(fichaAcerto), vantagemLiquida: result.vantagemLiquida || 0, alvo: maxArea > 0 ? null : alvoMapa });
             poderDoAtacante = poderAtacante;
             // O alvo escolhido usa o acerto automático dele ('quando' checado nele); os vizinhos de um golpe em área, só o que não depende de alvo.
             // 🌀 Expansão de Domínio aberta: quem está dentro dela é acertado automaticamente.
@@ -1772,7 +1780,8 @@ export function MapaFormProvider({ children }) {
             }
         }
 
-        const feedData = { tipo: 'acerto', ts: Date.now(), nome: nomeAcerto, ...result, alvosArea: alvosAtingidos, areaEf: maxArea };
+        const feedData = { tipo: 'acerto', ts: Date.now(), nome: nomeAcerto, ...result, alvosArea: alvosAtingidos, areaEf: maxArea, assinaturaGolpe };
+        if (repetido > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔂 ${alvoMapa.nome} já conhece este golpe: ${nomeAcerto} ataca com desvantagem.` });
         // 🛡️ Com alvo, o resultado espera cada um escolher Esquiva ou Bloqueio (services/escolhaDefesa.js).
         if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: fichaAcerto, poderAtacante: poderDoAtacante, atacanteSouEu: !atorAtivo, alvoPrincipal: alvoMapa })) return;
         enviarParaFeed(feedData); 

@@ -2,6 +2,7 @@
 // 🧩 Montagem das Habilidades e Técnicas de um golpe no formato de core/engine.js > calcularDano.
 // Usada pelo Dano (components/combate/AtaqueFormContext.jsx) e pela simulação do "Sugerir HP" (core/sugerirHp.js).
 // ==========================================
+import { elementosInatosDaFicha } from './energiasDaFicha';
 import { escalarEfeitosPorEstagio } from './estagios';
 import { dadosLimitadosDaTecnica } from './limiteDados';
 import { dadosPorAlvosAtingidos, dadosPorCustoExtra, dadosExtraDaFonte } from './danoDados';
@@ -37,19 +38,7 @@ const soCondicional = (fonte, qtd, extrasProprios, condicionais) => condicionais
     && dadosExtraDaFonte({ dadosExtra: extrasProprios }).length === 0 && !temFatores(fonte);
 
 export function montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDoGolpe = [], magias: magiasDoGolpe = [], skillCfg = {}, dadosExtraDoPoder = dadosExtraDaFicha, atingidos = 0 }) {
-    const elementosInatos = [];
-    (minhaFicha.poderes || []).forEach(p => {
-        if (p.ativa && (p.vertente || '').toLowerCase().includes('elemental') && p.elemento) {
-            elementosInatos.push(p.elemento.toLowerCase().trim());
-        }
-    });
-    const h = minhaFicha.hierarquia || {};
-    if (h.poder && (h.poderVertente || '').toLowerCase().includes('elemental') && h.poderElemento) {
-        elementosInatos.push(h.poderElemento.toLowerCase().trim());
-    }
-    if (h.infinity && (h.infinityVertente || '').toLowerCase().includes('elemental') && h.infinityElemento) {
-        elementosInatos.push(h.infinityElemento.toLowerCase().trim());
-    }
+    const elementosInatos = elementosInatosDaFicha(minhaFicha);
 
     const configHabilidades = poderesDoGolpe.map((p) => {
         const custo = custoDoGolpe(minhaFicha, p, skillCfg[p.id]);

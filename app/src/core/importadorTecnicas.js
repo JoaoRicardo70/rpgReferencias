@@ -10,6 +10,7 @@ import { lerRespostaDaIA, juntarNotas } from './importadorIA.js';
 import { normalizarAplicaEstados } from './estadosGolpe.js';
 import { IDS_DE_TESTE } from './listaDeTestes.js';
 import { normalizarAoAcertar } from './aoAcertar.js';
+import { normalizarSeBloqueado } from './bloqueioParcial.js';
 import { normalizarUsos } from './usosPoder.js';
 import { normalizarTipoAcao, TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
@@ -48,6 +49,7 @@ CAMPOS DE CADA ITEM
 - "elemento": ${conhecidos.length ? `use EXATAMENTE um destes nomes: ${conhecidos.join(', ')}` : 'o elemento da técnica'}. Se o texto não disser ou não houver equivalente, use "${elementoPadrao}".
 - "danoQtd" e "danoFaces": "15d6" vira 15 e 6. Sem dano: 0 e 0.
 - "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
+- "seBloqueado" (opcional): golpe que ainda machuca quem o BLOQUEIA ("se bloqueado, causa metade do dano e efeitos reduzidos" = {"dano":50,"efeitos":"reduzidos"}). "dano" = % que passa; "efeitos": "reduzidos" | "nenhum" | "inteiros".
 - "dadoPorCusto" (opcional): dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.
 - "custoPercentual": custo em % da energia, se o texto disser (senão 0). "custoPercentualMax": só se o texto der uma faixa (ex.: "10% a 30%" = 10 e 30), senão 0.
 - "energiaCombustao": "mana", "aura", "chakra", "corpo", "pontosVitais", "pontosMortais", "livre" (sem custo) ou "flexivel" (se não estiver claro).
@@ -58,7 +60,7 @@ CAMPOS DE CADA ITEM
 - "tipoAcao": ${TIPOS_ACAO_TECNICA.filter(t => t.id).map(t => `"${t.id}"`).join(', ')} ou "" se não estiver claro.
 - "aplicaEstados": estados que a técnica causa em quem ela atinge: [{"id": "...", "stacks": 1, "duracao": 2}]. Ids válidos: ${ESTADOS.map(e => e.id).join(', ')}. "duracao": SÓ se o texto disser por quantos turnos o estado dura ("imobilizado por 1 turno" = 1; "congela por 4 turnos" = 4; "por 1d12+1 turnos" = "1d12+1"): número de 1 a 99 OU dado "NdM" / "NdM+K". Sem prazo no texto, omita (o estado fica até ser removido). "teste" (só se o texto der ao alvo um teste para resistir): {"atributo":"<teste do alvo>","cd":N} ou, se for um contra o outro ("resistido por"), {"atributo":"<teste do alvo>","contra":"<teste de quem golpeia>"}; testes: ${IDS_DE_TESTE.join(', ')}. Só estados dos ids válidos; qualquer outro efeito vai para as notas.
 - "usosMax" e "usosPor": se o texto limita os usos ("1 vez por cena"), o número em "usosMax" e "cena" ou "descanso" em "usosPor". Sem limite, omita os dois.
-- "aoAcertar": o que acontece com QUEM ACERTOU quando a técnica atinge e causa dano: [{"tipo":"curarAtacante" ou "energiaAtacante","modo":"fixo" | "percAtual" | "percMax","valor":N,"energia":"mana" | "aura" | "chakra" | "corpo"}]. No alvo: {"tipo":"drenarEnergiaAlvo","energia":"mana","modo":"fixo","valor":N} e {"tipo":"debuffAlvo","atributo":"evasiva" | "resistencia" | "acerto","valor":N,"duracao":turnos do alvo (1 a 20),"empilha":true se soma a cada golpe} e {"tipo":"reduzirCuraAlvo","fator":0.01 a 1 (0.5 = metade),"duracao":turnos do alvo} e {"tipo":"estenderDebuffAlvo","valor":turnos} (prolonga os debuffs que o alvo já tem). Só inclua se o texto disser isso claramente.
+- "aoAcertar": o que acontece com QUEM ACERTOU quando a técnica atinge e causa dano: [{"tipo":"curarAtacante" ou "energiaAtacante","modo":"fixo" | "percAtual" | "percMax","valor":N,"energia":"mana" | "aura" | "chakra" | "corpo"}]. No alvo: {"tipo":"drenarEnergiaAlvo","energia":"mana","modo":"fixo","valor":N} e {"tipo":"debuffAlvo","atributo":"evasiva" | "resistencia" | "acerto","valor":N,"duracao":turnos do alvo (1 a 20),"empilha":true se soma a cada golpe} e {"tipo":"reduzirCuraAlvo","fator":0.01 a 1 (0.5 = metade),"duracao":turnos do alvo} e {"tipo":"estenderDebuffAlvo","valor":turnos} (prolonga os debuffs que o alvo já tem). Repetir parte do dano no próximo turno do alvo: {"tipo":"repetirDanoAlvo","valor":% do dano,"apenasCritico":true se for só no crítico} ("no crítico, metade do dano de novo no turno seguinte" = valor 50, apenasCritico). Executar quem sobrar com pouca vida: {"tipo":"executarAlvo","valor":% da Vida máxima} ("mata alvos com 10% de vida ou menos" = valor 10). Só inclua se o texto disser isso claramente.
 - "notasIA": regras que NÃO cabem nos campos acima (condições, gatilhos, requisitos), em frases curtas, uma por linha.
 - "naoAplicado": lista de frases curtas com tudo o que o texto diz e que você NÃO conseguiu colocar em nenhum campo.
 
@@ -121,6 +123,8 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
     if (normalizarDadoPorCusto(p.dadoPorCusto) && custoMax <= custo) avisos.push('O dado por energia só vale com um Custo máximo maior que o Custo.');
     if (p.dadoPorAlvo && !lerDadoDeDano(p.dadoPorAlvo)) avisos.push('Dado por alvo inválido (use NdM, ex.: 2d6); foi ignorado.');
 
+    if (p.seBloqueado && !normalizarSeBloqueado(p.seBloqueado)) avisos.push('"Se bloqueado" inválido (use {"dano":50}); foi ignorado.');
+
     const objeto = {
         nome, descricao: texto(p.descricao, LIMITE_DESCRICAO), elemento,
         elementosAfetados: texto(p.elementosAfetados, 120),
@@ -130,6 +134,7 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
         dadosExtraQtd: facesBrutas > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces || 20,
         ...(lerDadoDeDano(p.dadoPorAlvo) ? { dadoPorAlvo: lerDadoDeDano(p.dadoPorAlvo) } : {}),
         ...(normalizarDadoPorCusto(p.dadoPorCusto) ? { dadoPorCusto: normalizarDadoPorCusto(p.dadoPorCusto) } : {}),
+        ...(normalizarSeBloqueado(p.seBloqueado) ? { seBloqueado: normalizarSeBloqueado(p.seBloqueado) } : {}),
         energiaCombustao: energia, tipoMecanica: mecanica, savingAttr: saving,
         alcanceQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.alcance ?? p.alcanceQuad, 1))),
         areaQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.area ?? p.areaQuad))),

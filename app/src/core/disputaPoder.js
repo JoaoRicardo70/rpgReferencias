@@ -14,6 +14,7 @@
 import { calcularPoderAtual } from './poder.js';
 import { getFatorPoderDoGolpe } from './classesMecanicas.js';
 import { fatorPoderPorCusto } from './custoPoder.js';
+import { fatorPoderDoGolpe } from './poderDoGolpe.js';
 
 // Teto do bônus do mais forte (evita Infinity contra um Poder 0, ex.: Fadiga 100%).
 export const FATOR_DISPUTA_MAXIMO = 1e6;
@@ -29,7 +30,7 @@ export function getPoderParaDisputa(ficha, divisorPoderMesa, golpe) {
     try {
         const { poderExato, poderBase } = calcularPoderAtual(ficha, divisorPoderMesa);
         let v = poderExato;
-        if (golpe) v *= getFatorPoderDoGolpe(ficha, golpe).fator;
+        if (golpe) v *= getFatorPoderDoGolpe(ficha, golpe).fator * fatorPoderDoGolpe(ficha, golpe);
         // 🔋 O Custo do golpe (energia gasta ou "conjurado como Poder") soma na base do Poder só neste golpe.
         if (golpe && golpe.custoBruto > 0) v *= fatorPoderPorCusto(poderBase, golpe.custoBruto);
         return Number.isFinite(v) ? Math.max(0, v) : null;

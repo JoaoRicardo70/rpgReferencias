@@ -41,6 +41,13 @@ export function absorverEmPersonagem(nome, ficha, danoExibido, nomeNoFeed = '', 
     return { restante: r.restante, absorvido: r.absorvido, texto: descreverAbsorcao(nomeNoFeed || nome, r), escudosNovos: r.escudosNovos };
 }
 
+// 🔔 Quem golpeou, para os gatilhos do alvo que agem no atacante (só personagem com ficha, e nunca o próprio alvo).
+function atacanteComFicha(nomeAtacante, nomeAlvo) {
+    const st = useStore.getState();
+    if (!nomeAtacante || nomeAtacante === nomeAlvo || !(nomeAtacante === st.meuNome || (st.personagens || {})[nomeAtacante])) return {};
+    return { atacante: { nome: nomeAtacante } };
+}
+
 // `ficha` = ficha ATUAL do alvo; `vidaFinalBruta` = Vida já reduzida, na escala bruta gravada (já com a Vida de Combate aplicada por quem chamou,
 // que informa em `pontos` o dano do golpe depois do escudo, para os gatilhos verem o número em pontos e não o da barra). `golpeou`: houve dano, mesmo que o escudo
 // tenha absorvido tudo; `semAcordar`: quem chamou já cuidou dos estados que se desfazem com dano.
@@ -53,13 +60,13 @@ export function gravarDanoEmPersonagem(nome, ficha, vidaFinalBruta, { elemento =
         // A absorção já foi gravada à parte: o clone parte da lista de escudos PÓS-absorção, para o escudo de um gatilho somar a ela (e não desfazê-la).
         if (Array.isArray(escudosNovos)) { if (escudosNovos.length > 0) clone.escudos = JSON.parse(JSON.stringify(escudosNovos)); else delete clone.escudos; }
         // O escudo já foi consumido antes (absorverEmPersonagem): aqui só o dano que sobrou, em escala exibida.
-        const r = aplicarDanoNaVidaDaFicha(clone, danoBruto / FATOR_EXIBICAO_VITAIS, { nome: nomeNoFeed || nome, jaAbsorvido: true, fatorVida: 1, danoRecebido: pontos ?? danoBruto / FATOR_EXIBICAO_VITAIS, ...(eventoId ? { eventoId } : {}), ...(golpe ? { golpe } : {}), ...(autoInfligido ? { autoInfligido: true } : {}), ...(semAcordar ? { semAcordar: true } : {}) });
+        const r = aplicarDanoNaVidaDaFicha(clone, danoBruto / FATOR_EXIBICAO_VITAIS, { nome: nomeNoFeed || nome, jaAbsorvido: true, fatorVida: 1, ...atacanteComFicha(golpe && golpe.atacante, nome), danoRecebido: pontos ?? danoBruto / FATOR_EXIBICAO_VITAIS, ...(eventoId ? { eventoId } : {}), ...(golpe ? { golpe } : {}), ...(autoInfligido ? { autoInfligido: true } : {}), ...(semAcordar ? { semAcordar: true } : {}) });
         // 💥 Zenkai: só os campos alterados da telemetria (não o nó inteiro).
         const campos = camposParaGravar(clone, r.caminhos.filter(c => c !== 'vida/atual' && c !== 'combate/zenkai'));
         if (r.caminhos.includes('combate/zenkai')) Object.assign(campos, camposZenkaiAlterados(fresca.combate && fresca.combate.zenkai, clone.combate && clone.combate.zenkai));
         if (Object.keys(campos).length > 0) salvarCamposPersonagem(nome, campos);
         gravarEfeitosDoDano(nome, clone, clone.vida.atual, { elemento, nivelOverride, vidaBase: Number(fresca.vida.atual) || 0, fadigaBase: Math.max(0, Number(fresca.combate && fresca.combate.fadigaExtra) || 0) });
-        return { textos: r.textos, vidaFinalBruta: clone.vida.atual, anulado: r.anulado };
+        return { textos: r.textos, vidaFinalBruta: clone.vida.atual, anulado: r.anulado, ...(r.externos ? { externos: r.externos } : {}) };
     }
     const acordou = !semAcordar && !autoInfligido && (danoBruto > 0 || golpeou) && !temImunidadeTotal(fresca) ? cargasPerdidasComDano(fresca, nomeNoFeed || nome) : null;
     if (acordou) salvarCamposPersonagem(nome, acordou.campos);

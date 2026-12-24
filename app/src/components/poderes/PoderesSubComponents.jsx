@@ -4,6 +4,7 @@ import RascunhoSexta from '../ia/RascunhoSexta';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
+import SeBloqueadoEditor from '../shared/SeBloqueadoEditor';
 import DadoPorCustoEditor from '../shared/DadoPorCustoEditor';
 import BloqueioDepoisEditor from '../shared/BloqueioDepoisEditor';
 import TesteAtivarEditor from '../shared/TesteAtivarEditor';
@@ -1223,6 +1224,7 @@ export function PoderesLista() {
                                 <TiposDanoEditor colecao="poderes" itemId={p.id} />
                                 <MarcasEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorAlvoEditor colecao="poderes" itemId={p.id} />
+                                <SeBloqueadoEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorCustoEditor colecao="poderes" itemId={p.id} />
                                 <TesteAtivarEditor itemId={p.id} />
                                 <BloqueioDepoisEditor itemId={p.id} />

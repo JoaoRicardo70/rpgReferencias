@@ -1,11 +1,12 @@
 import React from 'react';
 import { opcoesQuandoPara, ehPropriedadeMultiplicador, OPCOES_ESCOPO, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_ESTADO, ATRIBUTOS_COM_ESCOPO_DANO, ESCOPO_TODOS_OS_ESTADOS } from '../../core/efeitosCondicionais';
 import { ESTADOS } from '../../core/condicoes';
+import { ENERGIAS_DO_GOLPE } from '../../core/energiasDaFicha';
 import AlvoDaReducao from './AlvoDaReducao';
 import { SKILLS, SAVES } from '../combate/TestesFormContext';
 
 // Condições que não pedem complemento depois dos dois pontos.
-const SEM_ARGUMENTO = ['em_combate', 'empunhando_arma', 'alvo_com_debuff', 'primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu'];
+const SEM_ARGUMENTO = ['em_combate', 'empunhando_arma', 'alvo_com_debuff', 'primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'golpe_corpo_a_corpo', 'golpe_a_distancia'];
 
 const partir = (valor) => {
     const [base, ...resto] = String(valor || '').split(':');
@@ -67,6 +68,12 @@ export default function CondicaoDoEfeito({ atributo, propriedade, quando, onQuan
                 <select value={q.arg} aria-label="Estado em campo" onChange={ev => onQuando(`estado_em_campo:${ev.target.value}`)}>
                     <option value="">Estado…</option>
                     {ESTADOS.map(s => <option key={s.id} value={s.id}>{s.icone} {s.nome}</option>)}
+                </select>
+            )}
+            {baseQuando === 'golpe_energia' && (
+                <select value={q.arg} aria-label="Energia do golpe" onChange={ev => onQuando(`golpe_energia:${ev.target.value}`)}>
+                    <option value="">Energia…</option>
+                    {ENERGIAS_DO_GOLPE.map(k => <option key={k} value={k}>{k}</option>)}
                 </select>
             )}
             {baseQuando === 'alvo_vida_abaixo' && (

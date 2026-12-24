@@ -11,7 +11,7 @@ import { efeitosAtivosDoItem } from './efeitosItem.js';
 import { calcularFatorMultiplicadorForca } from './poder.js';
 import { modificadoresDeEstados } from './condicoes.js';
 import { menorFatorCuraReduzida } from './suporte.js';
-import { somarEfeitosBase, valoresDeEfeitos, montarContextoDeCombate, desvantagemImpostaAoAtacante, temAcertoAutomatico, multiplicadoresCriticoExtra, dadosBonusDeDano } from './efeitosCondicionais.js';
+import { somarEfeitosBase, valoresDeEfeitos, montarContextoDeCombate, condicoesDoGolpe, desvantagemImpostaAoAtacante, temAcertoAutomatico, multiplicadoresCriticoExtra, dadosBonusDeDano } from './efeitosCondicionais.js';
 import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { resolverProficienciaPorEnergia, rotuloEnergiaProficiencia } from './proficienciaEnergia.js';
@@ -539,7 +539,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     // 🩸 Estados negativos (Exaustão 3+, Cego/Surdo...) somam desvantagens a todo ataque (core/condicoes.js).
     const desvantagemEstados = modificadoresDeEstados(minhaFicha).desvAtaque;
     // 🎲 Efeitos VANTAGEM/DESVANTAGEM (escopo ataque) e PISO_D20 (só vale em ataque se o escopo disser 'ataque' ou 'tudo'), core/efeitosCondicionais.js.
-    const contexto = montarContextoDeCombate(minhaFicha, alvo);
+    const contexto = { ...montarContextoDeCombate(minhaFicha, alvo), ...condicoesDoGolpe(minhaFicha) };
     const rolagemAtaque = { tipo: 'ataque', ids: [] };
     const somaEfeitos = (atributo, escopoPadrao) => Math.min(LIMITE_VANTAGENS_LIQUIDAS, Math.max(0, Math.floor(valoresDeEfeitos(minhaFicha, atributo, { contexto, rolagem: rolagemAtaque, escopoPadrao }).reduce((s, v) => s + v, 0))));
     const vantagemEfeitos = somaEfeitos('vantagem', 'ataque');

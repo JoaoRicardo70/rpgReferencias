@@ -24,6 +24,8 @@ import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
 import { alvoAindaNaoAgiuNaMesa } from './alvoNaoAgiu.js';
 import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDano } from './alvoDano.js';
 import { getClasseAtivaId } from './classesMecanicas.js';
+import { tipoDoGolpeDaFicha } from './tipoGolpe.js';
+import { energiasDeclaradas, ENERGIAS_DO_GOLPE } from './energiasDaFicha.js';
 
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -94,6 +96,10 @@ export const OPCOES_QUANDO = [
     // Do golpe: a rolagem de Acerto saiu com vantagem (somadas as vantagens e tiradas as desvantagens). No Sneak Attack a Classe Assassino dispensa a vantagem.
     { id: 'ataque_com_vantagem', rotulo: 'Ataque feito com vantagem' },
     { id: 'sneak_attack', rotulo: 'Sneak Attack (com vantagem; Assassino: sempre)' },
+    // Do golpe: a energia que ele gasta e se é corpo a corpo ou à distância (core/tipoGolpe.js).
+    { id: 'golpe_energia', rotulo: 'Golpe que gasta a energia…', argumento: 'energia' },
+    { id: 'golpe_corpo_a_corpo', rotulo: 'Golpe corpo a corpo' },
+    { id: 'golpe_a_distancia', rotulo: 'Golpe à distância' },
     // Do alvo: ainda não teve nenhum turno neste combate (core/alvoNaoAgiu.js).
     { id: 'alvo_nao_agiu', rotulo: 'Alvo que ainda não agiu no combate' },
     // Aliados do portador na CENA ATIVA (core/aliadosEmCampo.js), conscientes ou não, com filtro opcional por afiliação/Raça/Classe.
@@ -126,7 +132,8 @@ export function normalizarQuando(valor) {
         const f = normalizarFiltroAliado(textoFiltro);
         return f ? `aliados_em_campo:${n}:${filtroAliadoParaTexto(f)}` : null;
     }
-    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu'].includes(base)) return base;
+    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'golpe_corpo_a_corpo', 'golpe_a_distancia'].includes(base)) return base;
+    if (base === 'golpe_energia') return ENERGIAS_DO_GOLPE.includes(semAcento(arg)) ? `golpe_energia:${semAcento(arg)}` : null;
     if (base === 'combos_finalizados') {
         const n = /^\d{1,3}$/.test(arg) ? parseInt(arg, 10) : NaN;
         return Number.isInteger(n) && n >= 1 && n <= 999 ? `combos_finalizados:${n}` : null;
@@ -143,7 +150,7 @@ export function normalizarQuando(valor) {
 // um efeito "dano +10 quando empunhando espada" valeria sempre. Condição nesses atributos descarta o efeito (falha fechada).
 export const ATRIBUTOS_COM_QUANDO = [
     'acerto', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'desvantagem', 'piso_d20',
-    'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao',
+    'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido',
 ];
 // ---------- ✖️ Multiplicadores com condição ----------
 // Os multiplicadores (mbase, mgeral, mformas, mabs, munico) são somados em core/attributes.js > getBuffs e core/poder.js >
@@ -217,6 +224,9 @@ export function passaQuando(efeito, contexto = {}) {
         case 'primeiro_ataque_do_turno': return ctx.primeiroAtaqueDoTurno === true;
         case 'ataque_com_vantagem': return ctx.ataqueComVantagem === true;
         case 'sneak_attack': return ctx.sneakSempre === true || ctx.ataqueComVantagem === true;
+        case 'golpe_energia': return Array.isArray(ctx.golpeEnergias) && ctx.golpeEnergias.includes(arg);
+        case 'golpe_corpo_a_corpo': return ctx.golpeTipo === 'golpe';
+        case 'golpe_a_distancia': return ctx.golpeTipo === 'projetil';
         case 'alvo_nao_agiu': return typeof ctx.alvoNaoAgiu === 'function' && ctx.alvoNaoAgiu() === true;
         case 'aliados_em_campo': {
             // Sem contexto da mesa (ou sem o contador) a condição falha fechada.
@@ -243,7 +253,14 @@ export function tiposDeArmasEquipadas(ficha) {
 
 // Monta o contexto a partir da ficha de quem age e do alvo (ficha de personagem; pode ser null).
 // `nomePortador`: chave do portador em `personagens` (obrigatória para as condições/escalas de aliados; sem ela contam 0).
-// `golpe` (opcional): { vantagemLiquida } do Acerto deste golpe; sem ele "ataque com vantagem" não vale.
+// Só o que se sabe do golpe de `atacante` pela ficha: as condições golpe_* (para contextos que não têm a rolagem, como a própria vantagem, e para
+// efeitos de quem DEFENDE).
+export function condicoesDoGolpe(atacante) {
+    return { golpeEnergias: energiasDeclaradas(atacante), golpeTipo: atacante ? tipoDoGolpeDaFicha(atacante) : '' };
+}
+
+// `golpe` (opcional): { vantagemLiquida, energias? } deste golpe; sem ele "ataque com vantagem" e as condições golpe_* não valem. Sem `energias`,
+// valem as que a ficha declara (core/energiasDaFicha.js).
 export function montarContextoDeCombate(ficha, alvo = null, nomePortador = '', golpe = null) {
     const armaTipos = tiposDeArmasEquipadas(ficha);
     const ctx = {
@@ -262,6 +279,8 @@ export function montarContextoDeCombate(ficha, alvo = null, nomePortador = '', g
         // Fora de um golpe (defesas, testes, movimento) nenhum dos dois vale, nem para o Assassino.
         ataqueComVantagem: !!golpe && Number(golpe.vantagemLiquida) > 0,
         sneakSempre: !!golpe && getClasseAtivaId(ficha) === 'assassin',
+        golpeEnergias: golpe ? (Array.isArray(golpe.energias) ? golpe.energias : energiasDeclaradas(ficha)) : [],
+        golpeTipo: golpe ? tipoDoGolpeDaFicha(ficha) : '',
         alvoNaoAgiu: null,
         // Aliados do portador na cena ativa (preguiçoso: só lê a mesa quando alguma condição aliados_em_campo é avaliada). Filtro = { tipo, valor } ou null.
         nomePortador: nomePortador || '',
@@ -417,7 +436,7 @@ const somaPositivos = (valores) => valores.filter(v => Number.isFinite(v) && v >
 // A condição "quando" é checada do ponto de vista do defensor; o "alvo" do contexto é o atacante (se informado).
 export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null) {
     if (!fichaDefensor || typeof fichaDefensor !== 'object') return 0;
-    const contexto = montarContextoDeCombate(fichaDefensor, fichaAtacante);
+    const contexto = { ...montarContextoDeCombate(fichaDefensor, fichaAtacante), ...(fichaAtacante ? condicoesDoGolpe(fichaAtacante) : {}) };
     const total = Math.floor(somaPositivos(valoresDeEfeitos(fichaDefensor, 'desvantagem_atacante', { contexto })));
     return Math.min(LIMITE_DESVANTAGEM_IMPOSTA, total);
 }

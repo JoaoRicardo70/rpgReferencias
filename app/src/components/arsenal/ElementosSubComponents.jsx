@@ -11,6 +11,7 @@ import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
 import TiposDanoEditor from '../shared/TiposDanoEditor';
 import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
+import SeBloqueadoEditor from '../shared/SeBloqueadoEditor';
 import DadoPorCustoEditor from '../shared/DadoPorCustoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import EnsinarBotao from '../shared/EnsinarBotao';
@@ -494,6 +495,7 @@ export function ElementosMagiaCard({ magia }) {
                 <TiposDanoEditor colecao="ataquesElementais" itemId={magia.id} />
                 <MarcasEditor colecao="ataquesElementais" itemId={magia.id} />
                 <DadoPorAlvoEditor colecao="ataquesElementais" itemId={magia.id} />
+                                <SeBloqueadoEditor colecao="ataquesElementais" itemId={magia.id} />
                                 <DadoPorCustoEditor colecao="ataquesElementais" itemId={magia.id} />
                 <GenjutsuEditor colecao="ataquesElementais" itemId={magia.id} />
                 <EstadosGolpeEditor colecao="ataquesElementais" itemId={magia.id} comReflexo />

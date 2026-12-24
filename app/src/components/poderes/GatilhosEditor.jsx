@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { normalizarGatilhos, normalizarAcaoGatilho, descreverGatilho, descreverAcaoGatilho, EVENTOS_GATILHO, NIVEIS_ACERTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, MIN_OPCOES_ESCOLHA } from '../../core/gatilhos';
+import { FALHA_CRITICA, ATRIBUTOS_DEBUFF_ATACANTE, normalizarGatilhos, normalizarAcaoGatilho, descreverGatilho, descreverAcaoGatilho, EVENTOS_GATILHO, NIVEIS_ACERTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, MIN_OPCOES_ESCOLHA } from '../../core/gatilhos';
 import { ESTADOS } from '../../core/condicoes';
 import { TIPOS_ESCUDO } from '../../core/escudos';
 
@@ -22,12 +22,15 @@ const ACOES_DO_FORMULARIO = [
     { id: 'desligarPoder', rotulo: 'Desligar um Poder' },
     { id: 'danoEmSi', rotulo: 'Sofrer dano' },
     { id: 'danoNoAtacante', rotulo: 'Dano no atacante' },
+    { id: 'estadoNoAtacante', rotulo: 'Aplicar um estado no atacante' },
+    { id: 'debuffNoAtacante', rotulo: 'Enfraquecer o atacante' },
     { id: 'ganhoPermanente', rotulo: 'Ganho de Poder' },
     { id: 'oferecerFollowUp', rotulo: 'Oferecer um Follow Up (FUA)' },
     { id: 'rolarTabela', rotulo: 'Rolar tabela' },
     { id: 'pedirEscolha', rotulo: 'Pedir uma escolha' },
 ];
 const ROTULO_NIVEL = { qualquer: 'qualquer golpe', normal: 'golpe normal', critico: 'golpe crítico', fatal: 'golpe crítico fatal' };
+const ROTULO_DEBUFF = { evasiva: 'Evasiva (CA)', resistencia: 'Resistência (CA)', acerto: 'Acerto', cd: 'CD das habilidades' };
 const OPS_CONTADOR = [{ id: 'somar', rotulo: 'somar' }, { id: 'definir', rotulo: 'definir para' }, { id: 'zerar', rotulo: 'zerar' }, { id: 'dividir', rotulo: 'dividir por' }];
 const EXPLICACAO_MODO = {
     automatico: 'Automático: sempre vale quando o evento acontece (só o Mestre pode desligar).',
@@ -35,7 +38,7 @@ const EXPLICACAO_MODO = {
 };
 
 const FORMULARIO_VAZIO = { id: '', nome: '', evento: 'danoQueZeraria', de: '10', ate: '1', nivel: 'qualquer', poderEvento: '', armaTipoEvento: '', contadorEvento: '', opEvento: '>=', valorEvento: '', vidaMaiorQue: '', limite: '', acoes: [], mestreDesligou: false, modo: 'automatico', armado: true, perguntar: false };
-const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
+const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
 const TABELA_VAZIA = { dado: '1d4', linhas: [{ ate: '1', texto: '', acoes: [] }], alvo: 0 };
 const ESCOLHA_VAZIA = { pergunta: '', opcoes: [{ texto: '', acoes: [] }, { texto: '', acoes: [] }], alvo: 0 };
 
@@ -58,6 +61,7 @@ function eventoDe(f) {
     switch (f.evento) {
         case 'vidaAbaixoDe': return { tipo: 'vidaAbaixoDe', de: f.de, ate: f.ate };
         case 'acertou': case 'atingido': return { tipo: f.evento, nivel: f.nivel };
+        case 'errou': case 'inimigoErrou': return f.nivel === FALHA_CRITICA ? { tipo: f.evento, nivel: f.nivel } : { tipo: f.evento };
         case 'poderLigou': case 'poderDesligou': return { tipo: f.evento, poderId: f.poderEvento };
         case 'armaTrocada': return { tipo: 'armaTrocada', armaTipo: f.armaTipoEvento };
         case 'contadorAtingiu': return { tipo: 'contadorAtingiu', contadorId: f.contadorEvento, op: f.opEvento, valor: f.valorEvento };
@@ -93,7 +97,8 @@ function acaoDe(a) {
         case 'imunidadeTotal': return { tipo: 'imunidadeTotal', duracaoTurnos: a.valor || 1 };
         case 'mensagem': return { tipo: 'mensagem', texto: a.texto };
         case 'contador': return { tipo: 'contador', id: a.contadorId, op: a.op, valor: a.valor, sorteio: a.sorteio };
-        case 'aplicarEstado': return { tipo: 'aplicarEstado', estado: a.estado, stacks: a.valor || 1, duracao: a.duracaoEstado };
+        case 'debuffNoAtacante': return { tipo: 'debuffNoAtacante', atributo: a.atributoDebuff, valor: a.valor, duracao: a.duracaoEstado };
+        case 'aplicarEstado': case 'estadoNoAtacante': return { tipo: a.tipo, estado: a.estado, stacks: a.valor || 1, duracao: a.duracaoEstado };
         case 'removerEstado': return { tipo: 'removerEstado', estado: a.estado };
         case 'ligarPoder': case 'desligarPoder': return { tipo: a.tipo, poderId: a.poderId };
         case 'danoEmSi': return { tipo: 'danoEmSi', modo: a.modoDano, valor: a.valor };
@@ -144,8 +149,8 @@ function CamposDaAcao({ acao, setAcao, anularDanoOk, permitirTabela, nomes, onAd
                     <div className="gatilho-dica">Ex.: 50 acertos de +2%: somar = +100% no bônus; multiplicar = Poder x2,69 (cada ganho multiplica o Poder atual).</div>
                 </>
             )}
-            {['definirVida', 'curar', 'escudo', 'imunidadeTotal', 'danoEmSi', 'danoNoAtacante', 'aplicarEstado'].includes(acao.tipo) && (
-                <input type="number" min="0" aria-label={`Valor da ação${sufixo}`} placeholder={acao.tipo === 'curar' ? '% da Vida' : acao.tipo === 'imunidadeTotal' ? 'turnos' : acao.tipo === 'aplicarEstado' ? 'stacks' : acao.tipo === 'danoNoAtacante' && acao.modoAtacante === 'percDanoRecebido' ? '% do dano recebido (antes do escudo)' : 'valor'} value={acao.valor} onChange={e => setAcao({ ...acao, valor: e.target.value })} />
+            {['definirVida', 'curar', 'escudo', 'imunidadeTotal', 'danoEmSi', 'danoNoAtacante', 'aplicarEstado', 'estadoNoAtacante', 'debuffNoAtacante'].includes(acao.tipo) && (
+                <input type="number" min="0" aria-label={`Valor da ação${sufixo}`} placeholder={acao.tipo === 'curar' ? '% da Vida' : acao.tipo === 'imunidadeTotal' ? 'turnos' : acao.tipo === 'aplicarEstado' || acao.tipo === 'estadoNoAtacante' ? 'stacks' : acao.tipo === 'debuffNoAtacante' ? 'pontos que ele perde' : acao.tipo === 'danoNoAtacante' && acao.modoAtacante === 'percDanoRecebido' ? '% do dano recebido (antes do escudo)' : 'valor'} value={acao.valor} onChange={e => setAcao({ ...acao, valor: e.target.value })} />
             )}
             {acao.tipo === 'escudo' && (
                 <>
@@ -179,12 +184,20 @@ function CamposDaAcao({ acao, setAcao, anularDanoOk, permitirTabela, nomes, onAd
                     {(acao.op === 'somar' || acao.op === 'definir') && <input type="text" maxLength={8} aria-label={`Sorteio de dados (opcional)${sufixo}`} placeholder="sorteio ex.: 1d3" value={acao.sorteio} onChange={e => setAcao({ ...acao, sorteio: e.target.value })} />}
                 </>
             )}
-            {(acao.tipo === 'aplicarEstado' || acao.tipo === 'removerEstado') && (
+            {acao.tipo === 'debuffNoAtacante' && (
+                <>
+                    <select aria-label={`O que o atacante perde${sufixo}`} value={acao.atributoDebuff} onChange={e => setAcao({ ...acao, atributoDebuff: e.target.value })}>
+                        {ATRIBUTOS_DEBUFF_ATACANTE.map(at => <option key={at} value={at}>{ROTULO_DEBUFF[at]}</option>)}
+                    </select>
+                    <input type="number" min="1" max="20" aria-label={`Turnos do atacante${sufixo}`} placeholder="turnos dele (padrão 1)" value={acao.duracaoEstado} onChange={e => setAcao({ ...acao, duracaoEstado: e.target.value })} />
+                </>
+            )}
+            {['aplicarEstado', 'estadoNoAtacante', 'removerEstado'].includes(acao.tipo) && (
                 <select aria-label={`Estado${sufixo}`} value={acao.estado} onChange={e => setAcao({ ...acao, estado: e.target.value })}>
                     {ESTADOS.map(est => <option key={est.id} value={est.id}>{est.icone} {est.nome}</option>)}
                 </select>
             )}
-            {acao.tipo === 'aplicarEstado' && (
+            {(acao.tipo === 'aplicarEstado' || acao.tipo === 'estadoNoAtacante') && (
                 <input type="text" maxLength={10} aria-label={`Duração do estado (turnos, vazio = até remover)${sufixo}`} title="Duração em turnos (1 a 99) ou dado, ex.: 1d12+1. Vazio = até remover." placeholder="Duração (turnos, vazio = até remover)" value={acao.duracaoEstado} onChange={e => setAcao({ ...acao, duracaoEstado: e.target.value })} />
             )}
             {(acao.tipo === 'ligarPoder' || acao.tipo === 'desligarPoder') && (
@@ -323,7 +336,7 @@ export default function GatilhosEditor({ gatilhos, onChange, descartados = [], c
             {form ? (
                 <div className="gatilho-form">
                     <input type="text" maxLength={60} placeholder="Nome (ex.: Negar morte)" aria-label="Nome do gatilho" value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} />
-                    <select aria-label="Evento do gatilho" value={form.evento} onChange={e => setForm({ ...form, evento: e.target.value, acoes: e.target.value === 'danoQueZeraria' ? form.acoes : form.acoes.filter(a => a.tipo !== 'anularDano') })}>
+                    <select aria-label="Evento do gatilho" value={form.evento} onChange={e => setForm({ ...form, evento: e.target.value, nivel: 'qualquer', acoes: e.target.value === 'danoQueZeraria' ? form.acoes : form.acoes.filter(a => a.tipo !== 'anularDano') })}>
                         {EVENTOS_GATILHO.map(ev => <option key={ev.id} value={ev.id}>{ev.rotulo}</option>)}
                     </select>
                     {form.evento === 'vidaAbaixoDe' && (
@@ -336,6 +349,9 @@ export default function GatilhosEditor({ gatilhos, onChange, descartados = [], c
                         <select aria-label="Nível do golpe" value={form.nivel} onChange={e => setForm({ ...form, nivel: e.target.value })}>
                             {NIVEIS_ACERTO.map(n => <option key={n} value={n}>{ROTULO_NIVEL[n]}</option>)}
                         </select>
+                    )}
+                    {(form.evento === 'errou' || form.evento === 'inimigoErrou') && (
+                        <label><input type="checkbox" aria-label="Só em falha crítica" checked={form.nivel === FALHA_CRITICA} onChange={e => setForm({ ...form, nivel: e.target.checked ? FALHA_CRITICA : 'qualquer' })} /> só em falha crítica (1 no d20)</label>
                     )}
                     {(form.evento === 'poderLigou' || form.evento === 'poderDesligou') && (
                         <select aria-label="Qual Poder" value={form.poderEvento} onChange={e => setForm({ ...form, poderEvento: e.target.value })}>

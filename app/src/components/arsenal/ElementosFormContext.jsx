@@ -479,6 +479,7 @@ export function ElementosFormProvider({ children }) {
                     if (ficha.ataquesElementais[ix].percCusto !== undefined) novaMagia.percCusto = ficha.ataquesElementais[ix].percCusto;
                     if (ficha.ataquesElementais[ix].dadoPorCusto) novaMagia.dadoPorCusto = ficha.ataquesElementais[ix].dadoPorCusto;
                     if (ficha.ataquesElementais[ix].dadoPorAlvo) novaMagia.dadoPorAlvo = ficha.ataquesElementais[ix].dadoPorAlvo;
+                    if (ficha.ataquesElementais[ix].seBloqueado) novaMagia.seBloqueado = ficha.ataquesElementais[ix].seBloqueado;
                     if (ficha.ataquesElementais[ix].tiposDanoEscolha) novaMagia.tiposDanoEscolha = true;
                     // O Genjutsu da Técnica também é editado na lista (GenjutsuEditor): preserva.
                     if (ficha.ataquesElementais[ix].genjutsu) novaMagia.genjutsu = ficha.ataquesElementais[ix].genjutsu;
