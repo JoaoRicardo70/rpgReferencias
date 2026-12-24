@@ -107,12 +107,50 @@ export function formatarHoraMensagem(ts) {
     return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
+// 📱💻 QUAL APARELHO está na call. A presença é por nome (tavernaAtivos), mas a mesma conta pode estar aberta no PC e
+// no celular: `tavernaAparelhos[nome]` guarda o id do aparelho que entrou (services/aparelho.js), e só ELE liga o
+// microfone e a voz. Sem registro (presença antiga, de antes disto) vale para qualquer aparelho, como antes.
+// A chave segue a mesma regra de sanitizarNome (stores/useStore.js): caracteres que quebram caminhos do banco viram _.
+export const chaveAparelhoTaverna = (nome) => String(nome || '').replace(/[.#$\[\]\/]/g, '_').trim();
+
+export function aparelhoNaCall(cenario, nome) {
+    const mapa = cenario && cenario.tavernaAparelhos;
+    return mapa && typeof mapa === 'object' ? (mapa[chaveAparelhoTaverna(nome)] || '') : '';
+}
+
+// Está na call E é por este aparelho (ou não há registro de aparelho).
+export function naCallNesteAparelho(cenario, nome, aparelho) {
+    const lista = cenario && Array.isArray(cenario.tavernaAtivos) ? cenario.tavernaAtivos : [];
+    if (!nome || !lista.includes(nome)) return false;
+    const registrado = aparelhoNaCall(cenario, nome);
+    return !registrado || !aparelho || registrado === aparelho;
+}
+
+// Está na call, mas por OUTRO aparelho da mesma conta.
+export function naCallEmOutroAparelho(cenario, nome, aparelho) {
+    const lista = cenario && Array.isArray(cenario.tavernaAtivos) ? cenario.tavernaAtivos : [];
+    if (!nome || !aparelho || !lista.includes(nome)) return false;
+    const registrado = aparelhoNaCall(cenario, nome);
+    return !!registrado && registrado !== aparelho;
+}
+
 // Voz: alterna a presença de um jogador na Sala da Party (mesma regra usada no Mapa).
-export function alternarPresencaNaTaverna(cenario, meuNome) {
+//  - fora da call → entra, por este aparelho;
+//  - na call por este aparelho → sai;
+//  - na call por OUTRO aparelho → a call passa para este (o outro desliga sozinho), sem sair e entrar de novo.
+export function alternarPresencaNaTaverna(cenario, meuNome, aparelho) {
     const novo = JSON.parse(JSON.stringify(cenario || {}));
     if (!Array.isArray(novo.tavernaAtivos)) novo.tavernaAtivos = [];
-    if (novo.tavernaAtivos.includes(meuNome)) novo.tavernaAtivos = novo.tavernaAtivos.filter(n => n !== meuNome);
-    else novo.tavernaAtivos.push(meuNome);
+    const mapa = novo.tavernaAparelhos && typeof novo.tavernaAparelhos === 'object' ? novo.tavernaAparelhos : {};
+    const chave = chaveAparelhoTaverna(meuNome);
+    if (novo.tavernaAtivos.includes(meuNome)) {
+        if (aparelho && mapa[chave] && mapa[chave] !== aparelho) mapa[chave] = aparelho;
+        else { novo.tavernaAtivos = novo.tavernaAtivos.filter(n => n !== meuNome); delete mapa[chave]; }
+    } else {
+        novo.tavernaAtivos.push(meuNome);
+        if (aparelho) mapa[chave] = aparelho;
+    }
+    if (Object.keys(mapa).length) novo.tavernaAparelhos = mapa; else delete novo.tavernaAparelhos;
     return novo;
 }
 
@@ -124,6 +162,12 @@ export function transferirPresencaNaTaverna(cenario, anterior, novo) {
     if (!anterior || !novo || anterior === novo || !lista.includes(anterior)) return base;
     base.tavernaAtivos = lista.filter(n => n !== anterior);
     if (!base.tavernaAtivos.includes(novo)) base.tavernaAtivos.push(novo);
+    // O aparelho que estava na call com o nome antigo continua sendo o da call com o nome novo.
+    if (base.tavernaAparelhos && typeof base.tavernaAparelhos === 'object') {
+        const ap = base.tavernaAparelhos[chaveAparelhoTaverna(anterior)];
+        delete base.tavernaAparelhos[chaveAparelhoTaverna(anterior)];
+        if (ap) base.tavernaAparelhos[chaveAparelhoTaverna(novo)] = ap;
+    }
     if (base.tavernaMestres && typeof base.tavernaMestres === 'object') delete base.tavernaMestres[anterior];
     return base;
 }

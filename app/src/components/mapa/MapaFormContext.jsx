@@ -22,7 +22,8 @@ import AprovacaoGanhosPermanentes from '../mestre/AprovacaoGanhosPermanentes';
 import { combateAtivo as combateAtivoNoCenario, getRodada, iniciarCombateNoCenario, encerrarCombateNoCenario, avancarRodadaSeVoltou, marcarQueAgiu } from '../../core/combateEstado';
 import { aplicarCoresDado, lerCoresDado } from '../../core/coresDado';
 import { getConfigDado } from '../../core/configuracoes';
-import { alternarPresencaNaTaverna } from '../../core/chats';
+import { alternarPresencaNaTaverna, naCallNesteAparelho } from '../../core/chats';
+import { idDesteAparelho } from '../../services/aparelho';
 import { podeAcessarCena, cenarioComAcessoDaCena } from '../../core/cenasRegiao';
 import { infoAvatarDaFicha, fichaVisualDoToken } from '../../core/avatar';
 import { assinarFalhasDeImagem } from '../../core/imagemVerificada';
@@ -399,7 +400,8 @@ export function MapaFormProvider({ children }) {
     const [mestreVendoRP, setMestreVendoRP] = useState(false);
     
     const tavernaAtivos = Array.isArray(cenario?.tavernaAtivos) ? cenario.tavernaAtivos : [];
-    const isPresenteNaTaverna = tavernaAtivos.includes(meuNome);
+    // Na call POR ESTE aparelho (o PC e o celular da mesma conta são aparelhos diferentes).
+    const isPresenteNaTaverna = naCallNesteAparelho(cenario, meuNome, idDesteAparelho());
 
     // Atualiza a altitude baseada na cena atual!
     // (O campo Z volta para a altura salva de quem se move: ver o efeito logo depois de posNaCena, mais abaixo.)
@@ -407,7 +409,7 @@ export function MapaFormProvider({ children }) {
     const toggleModoRP = useCallback(() => {
         const novoCenario = JSON.parse(JSON.stringify(cenario || {}));
         novoCenario.modoRP = !novoCenario.modoRP;
-        if (!novoCenario.modoRP) novoCenario.tavernaAtivos = [];
+        if (!novoCenario.modoRP) { novoCenario.tavernaAtivos = []; delete novoCenario.tavernaAparelhos; }
         salvarCenarioCompleto(novoCenario);
         enviarParaFeed({ 
             tipo: 'sistema', 
@@ -419,7 +421,7 @@ export function MapaFormProvider({ children }) {
     }, [cenario]);
 
     const togglePresencaTaverna = useCallback(() => {
-        salvarCenarioCompleto(alternarPresencaNaTaverna(cenario, meuNome));
+        salvarCenarioCompleto(alternarPresencaNaTaverna(cenario, meuNome, idDesteAparelho()));
     }, [cenario, meuNome]);
 
     // 🔥 CORREÇÃO: este useMemo lia só o PRIMEIRO personagem (por ordem de chaves) que tivesse

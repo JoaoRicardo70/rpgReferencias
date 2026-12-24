@@ -4,10 +4,11 @@ import { VoiceContext } from '../../hooks/VoiceContext';
 import { ChatContext } from '../../hooks/ChatContext';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 import {
-    LIMITE_NOME_GRUPO, LIMITE_TEXTO_MENSAGEM, alternarPresencaNaTaverna,
+    LIMITE_NOME_GRUPO, LIMITE_TEXTO_MENSAGEM, alternarPresencaNaTaverna, naCallNesteAparelho, naCallEmOutroAparelho,
     descreverErroChat, formatarHoraMensagem, iconeDoChat, nomeDoChat
 } from '../../core/chats';
 import { ultimoErroChat } from '../../services/chat-sync';
+import { idDesteAparelho } from '../../services/aparelho';
 import AvatarPersonagem from './AvatarPersonagem';
 import { AvatarCardVoz, CalibradorDeVoz } from '../mapa/MapaVoz';
 import { infoAvatarDaFicha } from '../../core/avatar';
@@ -201,7 +202,7 @@ function lerLados() {
 // Sala da Party: cartões grandes com a imagem do personagem (como no Mapa), quem fala acende, barra de controles
 // estilo chamada (microfone, fone, ajustes, entrar/sair) e, na aba Comunicação, o Feed de Dados ao lado — que dá pra ocultar.
 // O áudio dos outros toca no player global (AudioVozGlobal).
-export function AbaVoz({ voz, estouNaCall, naTaverna, alternarPresenca, meuNome, compacto }) {
+export function AbaVoz({ voz, estouNaCall, emOutroAparelho = false, naTaverna, alternarPresenca, meuNome, compacto }) {
     const minhaFicha = useStore(s => s.minhaFicha);
     const personagens = useStore(s => s.personagens);
     const [ajustesAbertos, setAjustesAbertos] = useState(true);
@@ -278,7 +279,7 @@ export function AbaVoz({ voz, estouNaCall, naTaverna, alternarPresenca, meuNome,
         <div className={`dock-com-voz sala-party${compacto ? ' sala-party-compacta' : ''}`}>
             <div className="sala-party-cabecalho">
                 <div className={`dock-com-voz-status sala-party-status${comAviso ? ' gravador-aviso' : (estouNaCall ? ' ao-vivo' : '')}`} role={comAviso ? 'alert' : undefined}>
-                    <span className="sala-party-ponto" aria-hidden="true" />📡 {voz.voiceStatus}
+                    <span className="sala-party-ponto" aria-hidden="true" />📡 {emOutroAparelho ? 'Na call por outro aparelho' : voz.voiceStatus}
                 </div>
                 {!compacto && (
                     <div className="sala-party-cabecalho-botoes">
@@ -334,7 +335,7 @@ export function AbaVoz({ voz, estouNaCall, naTaverna, alternarPresenca, meuNome,
                             {estouNaCall && (
                                 <button type="button" className={`dock-com-redondo${ajustesAbertos ? ' ativo' : ''}`} onClick={() => setAjustesAbertos(a => !a)} aria-expanded={ajustesAbertos} title="Ajustes de áudio" aria-label="Ajustes de áudio">⚙️</button>
                             )}
-                            <button type="button" className={`btn-neon ${estouNaCall ? 'btn-red' : 'btn-green'}`} onClick={alternarPresenca}>{estouNaCall ? 'Sair da call' : 'Entrar na call'}</button>
+                            <button type="button" className={`btn-neon ${estouNaCall ? 'btn-red' : 'btn-green'}`} onClick={alternarPresenca} title={emOutroAparelho ? 'Você está na call por outro aparelho (PC ou celular): trazer a call para este' : undefined}>{estouNaCall ? 'Sair da call' : (emOutroAparelho ? 'Entrar por aqui' : 'Entrar na call')}</button>
                         </div>
                         {estouNaCall && ajustesAbertos && (
                             <div className="sala-party-ajustes">
@@ -377,11 +378,13 @@ export function PainelComunicacao({ onFechar, className = '' }) {
     const [aba, setAba] = useState('chats');
 
     const naTaverna = useMemo(() => (Array.isArray(cenario?.tavernaAtivos) ? cenario.tavernaAtivos : []), [cenario]);
-    const estouNaCall = naTaverna.includes(meuNome);
+    // Na call POR ESTE aparelho (o PC e o celular da mesma conta são aparelhos diferentes).
+    const estouNaCall = naCallNesteAparelho(cenario, meuNome, idDesteAparelho());
+    const emOutroAparelho = naCallEmOutroAparelho(cenario, meuNome, idDesteAparelho());
     const candidatos = useMemo(() => Object.keys(personagens || {}).filter(n => n && n !== meuNome && !ehNpc(personagens[n])).sort((a, b) => a.localeCompare(b)), [personagens, meuNome]);
 
     const alternarPresenca = useCallback(() => {
-        salvarCenarioCompleto(alternarPresencaNaTaverna(cenario, meuNome));
+        salvarCenarioCompleto(alternarPresencaNaTaverna(cenario, meuNome, idDesteAparelho()));
     }, [cenario, meuNome]);
 
     if (!voz || !chat) return null;
@@ -399,7 +402,7 @@ export function PainelComunicacao({ onFechar, className = '' }) {
             <div className="dock-com-corpo">
                 {aba === 'chats'
                     ? <AbaChats chat={chat} candidatos={candidatos} naTaverna={naTaverna} />
-                    : <AbaVoz voz={voz} estouNaCall={estouNaCall} naTaverna={naTaverna} alternarPresenca={alternarPresenca} meuNome={meuNome} compacto={!!onFechar} />}
+                    : <AbaVoz voz={voz} estouNaCall={estouNaCall} emOutroAparelho={emOutroAparelho} naTaverna={naTaverna} alternarPresenca={alternarPresenca} meuNome={meuNome} compacto={!!onFechar} />}
             </div>
         </div>
     );
@@ -416,7 +419,7 @@ export default function DockComunicacao() {
     const [aberto, setAberto] = useState(false);
 
     if (!voz || !chat || abaAtiva === 'aba-comunicacao') return null;
-    const estouNaCall = Array.isArray(cenario?.tavernaAtivos) && cenario.tavernaAtivos.includes(meuNome);
+    const estouNaCall = naCallNesteAparelho(cenario, meuNome, idDesteAparelho());
     const total = chat.totalNaoLidas;
 
     return (

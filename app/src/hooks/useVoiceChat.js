@@ -198,7 +198,9 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
     useEffect(() => {
         // Sem checar o peer anterior: ao trocar de personagem o ID muda, e o efeito TEM que criar a antena nova
         // (o estado ainda guardava a antena antiga, já destruída, e a chamada nunca era refeita).
-        if (!meuIDTelefone) return;
+        // Só o aparelho que está na call liga a antena: o ID é por nome, e o PC e o celular da mesma conta brigariam por ele
+        // (a voz ia parar no aparelho que pegou o ID primeiro, mesmo que fosse o outro).
+        if (!meuIDTelefone || !isPresenteNaTaverna) return;
 
         const ICE_SERVERS = montarIceServers(import.meta.env);
 
@@ -207,6 +209,9 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
         let retryTimeout;
         let peerAberto = false;
         let cancelado = false;
+        // Desligando de propósito: o PeerJS avisa "disconnected" DENTRO do destroy() (antes de marcar destroyed), e o
+        // reconnect() abria um socket novo com o mesmo ID — o aparelho que saiu da call continuava segurando o ID.
+        let desligando = false;
         let novoPeer = null;
 
         const criarAntena = (Peer) => {
@@ -221,6 +226,8 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
                 peerAberto = true;
                 tentativasFalhasRef.current = 0;
                 console.log(`[VOZ] Ligação estabelecida com sucesso! ID Central: ${id}`);
+                // Um erro de antes (ex.: o ID ainda preso no outro aparelho ao trazer a call para cá) não fica na tela.
+                setVoiceStatus(s => (String(s).startsWith('Erro de Ligação') ? 'Online na Taverna!' : s));
                 setPeerObj(novoPeer);
             });
 
@@ -252,7 +259,7 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
                 attemptAnswer();
             });
 
-            novoPeer.on('disconnected', () => { if (!novoPeer.destroyed) novoPeer.reconnect(); });
+            novoPeer.on('disconnected', () => { if (!cancelado && !desligando && !novoPeer.destroyed) novoPeer.reconnect(); });
             novoPeer.on('error', (err) => {
                 // peer-unavailable = o amigo ainda não abriu o rádio; o auto-dialer tenta de novo sozinho.
                 if (err.type === 'peer-unavailable') return;
@@ -266,6 +273,7 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
                     || (!peerAberto && ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type));
                 if (fatal) {
                     setPeerObj(null);
+                    desligando = true;
                     novoPeer.destroy();
                     // Espera 4s, 8s, 16s... até 60s, para não martelar o servidor de sinalização.
                     const espera = Math.min(60000, 4000 * 2 ** tentativasFalhasRef.current);
@@ -289,6 +297,9 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
         return () => {
             cancelado = true;
             clearTimeout(retryTimeout);
+            // Sair da call (ou a call ir para outro aparelho) desliga a antena: fecha as ligações antes, uma a uma.
+            Array.from(chamadasRef.current.values()).forEach((c) => { try { c.close(); } catch (e) { /* já fechada */ } });
+            desligando = true;
             if (novoPeer) novoPeer.destroy();
             // A antena antiga morreu: nada de reaproveitar a chamada ou o peer dela com o ID novo.
             setPeerObj(null);
@@ -298,7 +309,7 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
             ruimDesdeRef.current.clear();
             semConexaoDesdeRef.current.clear();
         };
-    }, [meuIDTelefone, tentativaPeer]);
+    }, [meuIDTelefone, tentativaPeer, isPresenteNaTaverna]);
 
     // 2. LIGAR MICROFONE
     useEffect(() => {

@@ -3,7 +3,8 @@ import useStore from '../../stores/useStore';
 import { VoiceContext } from '../../hooks/VoiceContext';
 import { ChatContext } from '../../hooks/ChatContext';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
-import { alternarPresencaNaTaverna } from '../../core/chats';
+import { alternarPresencaNaTaverna, naCallNesteAparelho, naCallEmOutroAparelho } from '../../core/chats';
+import { idDesteAparelho } from '../../services/aparelho';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { AbaChats, AbaVoz } from './DockComunicacao';
 import Jukebox from '../jukebox/Jukebox';
@@ -33,11 +34,13 @@ export default function ComunicacaoPanel() {
     const [secao, setSecao] = useState('chats');
 
     const naTaverna = useMemo(() => (Array.isArray(cenario?.tavernaAtivos) ? cenario.tavernaAtivos : []), [cenario]);
-    const estouNaCall = naTaverna.includes(meuNome);
+    // Na call POR ESTE aparelho (o PC e o celular da mesma conta são aparelhos diferentes).
+    const estouNaCall = naCallNesteAparelho(cenario, meuNome, idDesteAparelho());
+    const emOutroAparelho = naCallEmOutroAparelho(cenario, meuNome, idDesteAparelho());
     const candidatos = useMemo(() => Object.keys(personagens || {}).filter(n => n && n !== meuNome && !ehNpc(personagens[n])).sort((a, b) => a.localeCompare(b)), [personagens, meuNome]);
 
     const alternarPresenca = useCallback(() => {
-        salvarCenarioCompleto(alternarPresencaNaTaverna(cenario, meuNome));
+        salvarCenarioCompleto(alternarPresencaNaTaverna(cenario, meuNome, idDesteAparelho()));
     }, [cenario, meuNome]);
 
     const temProvedores = !!(voz && chat);
@@ -66,7 +69,7 @@ export default function ComunicacaoPanel() {
                     )}
                     {abaVisivel && secao === 'voz' && temProvedores && (
                         <AbaVoz
-                            voz={voz} estouNaCall={estouNaCall} naTaverna={naTaverna}
+                            voz={voz} estouNaCall={estouNaCall} emOutroAparelho={emOutroAparelho} naTaverna={naTaverna}
                             alternarPresenca={alternarPresenca} meuNome={meuNome} compacto={false}
                         />
                     )}

@@ -5,6 +5,8 @@ import { assinarVolumesVoz, idDeVoz, lerVolumeVoz } from '../../core/volumesVoz'
 import { assinarConfig, fracaoVolumeVozes } from '../../core/configuracoes';
 import useStore from '../../stores/useStore';
 import { avisoDeVoz, vozSilenciada } from '../../core/vozSentidos';
+import { naCallNesteAparelho } from '../../core/chats';
+import { idDesteAparelho } from '../../services/aparelho';
 
 function PlayerDeUmJogador({ nome, stream, voz }) {
     // Surdo pelo estado do personagem: só o Mestre na call continua audível.
@@ -26,9 +28,11 @@ function PlayerDeUmJogador({ nome, stream, voz }) {
 export default function AudioVozGlobal({ tavernaAtivos }) {
     const voz = useContext(VoiceContext);
     const meuNome = useStore(s => s.meuNome);
+    const tavernaAparelhos = useStore(s => (s.cenario ? s.cenario.tavernaAparelhos : undefined));
     if (!voz || !Array.isArray(voz.conexoes)) return null;
     const nomes = Array.isArray(tavernaAtivos) ? tavernaAtivos : [];
-    const avisos = nomes.includes(meuNome) ? avisoDeVoz(voz) : [];
+    // Avisos de Mudo/Surdo só no aparelho que está na call.
+    const avisos = naCallNesteAparelho({ tavernaAtivos: nomes, tavernaAparelhos }, meuNome, idDesteAparelho()) ? avisoDeVoz(voz) : [];
     return (
         <>
             {avisos.length > 0 && (

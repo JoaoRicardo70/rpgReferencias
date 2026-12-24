@@ -83,7 +83,8 @@ import AuthScreen from './components/auth/AuthScreen';
 import LobbyNeon from './components/lobby/LobbyNeon';
 import TelaLoading from './components/layout/TelaLoading';
 import LimiteDeErro from './components/layout/LimiteDeErro';
-import { transferirPresencaNaTaverna, marcarMestreNaTaverna } from './core/chats';
+import { transferirPresencaNaTaverna, marcarMestreNaTaverna, naCallNesteAparelho } from './core/chats';
+import { idDesteAparelho } from './services/aparelho';
 
 import {
     carregarFichaDoFirebase, lerFichaDoFirebaseSeguro, confirmarLeituraRemota, resetSincronizacaoFicha,
@@ -100,7 +101,8 @@ const ID_DESTE_APARELHO = `ap_${Math.random().toString(36).slice(2, 9)}`;
 // 🛡️ O GUARDIÃO DO RÁDIO: Só liga depois de você escolher o seu nome!
 function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
     const tavernaAtivos = Array.isArray(cenario?.tavernaAtivos) ? cenario.tavernaAtivos : [];
-    const isPresenteNaTaverna = tavernaAtivos.includes(meuNome);
+    // Só o aparelho que entrou na call liga o microfone e a voz (o PC e o celular da mesma conta não entram juntos).
+    const isPresenteNaTaverna = naCallNesteAparelho(cenario, meuNome, idDesteAparelho());
     
     // 🔇 Estados Mudo/Surdo do personagem valem na call (core/vozSentidos.js); o Mestre nunca é calado.
     const condicoes = useStore(s => s.minhaFicha && s.minhaFicha.condicoes);
@@ -122,7 +124,8 @@ function ProvedorDeVozGlobal({ meuNome, cenario, children }) {
         const anterior = anteriorRef.current;
         anteriorRef.current = { nome: meuNome, mesaId };
         if (!anterior.nome || anterior.nome === meuNome || anterior.mesaId !== mesaId) return;
-        if (!tavernaAtivos.includes(anterior.nome)) return;
+        // Só o aparelho que está na call leva a vaga para o personagem novo (o outro aparelho da conta não mexe nela).
+        if (!naCallNesteAparelho(cenario, anterior.nome, idDesteAparelho())) return;
         salvarCenarioCompleto(transferirPresencaNaTaverna(cenario, anterior.nome, meuNome));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à troca de personagem/mesa, não a cada mudança do cenário
     }, [meuNome, mesaId]);
