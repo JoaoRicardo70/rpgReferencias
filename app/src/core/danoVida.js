@@ -10,6 +10,7 @@ import { absorverNoRascunho } from './escudos.js';
 import { coletarGatilhos, avaliarGatilhos } from './gatilhos.js';
 import { aplicarAcoesNoRascunho, temImunidadeTotal, dispararEventoNaFicha } from './gatilhosAplicar.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
+import { registrarDanoDaLuta, CAMINHO_DANO_DA_LUTA } from './danoDaLuta.js';
 import { zenkaiLigado, registrarDanoZenkai } from './zenkai.js';
 import { paraBarra } from './vidaCombate.js';
 import { perderCargasComDano } from './duracaoEstados.js';
@@ -118,6 +119,7 @@ export function aplicarDanoNaVida(ficha, danoExibido, ctx = {}) {
     const vidaMeio = Number(ficha.vida.atual) || 0;
     ficha.vida.atual = anulado ? vidaMeio : Math.max(0, vidaMeio - danoBruto);
     registrarDanoNoZenkai(ficha, vidaMeio - ficha.vida.atual, vidaMaxBruta, caminhos, ctx.autoInfligido);
+    if (!ctx.autoInfligido && registrarDanoDaLuta(ficha, vidaMeio - ficha.vida.atual, coletados)) caminhos.add(CAMINHO_DANO_DA_LUTA);
     caminhos.add('vida/atual');
 
     // Fase 'depois': a Vida terminou numa faixa nova?

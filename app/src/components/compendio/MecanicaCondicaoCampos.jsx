@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { CONTA_COMO, PERCENTUAIS_DA_CONDICAO, normalizarMecanica } from '../../core/estadosDaMesa';
+import { ENERGIAS_DO_GOLPE_FRACO, CONTA_COMO, PERCENTUAIS_DA_CONDICAO, normalizarMecanica } from '../../core/estadosDaMesa';
 import { lerDadoDeDano } from '../../core/danoDados';
 import { nomeDoEstado } from '../../core/condicoes';
 
@@ -41,6 +41,15 @@ export default function MecanicaCondicaoCampos({ mecanica, onChange }) {
             </div>
             <div className="estados-golpe-linha">
                 {PERCENTUAIS_DA_CONDICAO.map(k => <CampoNumero key={k} rotulo={`${ROTULO_PERCENTUAL[k]} -%`} max={100} valor={m[k]} onMudar={v => mudar(k, v)} />)}
+            </div>
+            <div className="estados-golpe-linha">
+                <CampoNumero rotulo="Poder dos golpes do portador -%" max={100} valor={m.golpeFraco} onMudar={v => mudar('golpeFraco', v)} />
+                <label className="estados-golpe-check">só nos golpes com
+                    <select className="input-neon" aria-label="Energia dos golpes enfraquecidos" value={m.golpeFracoEnergia || ''} onChange={e => mudar('golpeFracoEnergia', e.target.value)}>
+                        <option value="">qualquer energia</option>
+                        {ENERGIAS_DO_GOLPE_FRACO.map(k => <option key={k} value={k}>{k}</option>)}
+                    </select>
+                </label>
             </div>
             <div className="estados-golpe-linha">
                 <label className="estados-golpe-check">Conta como

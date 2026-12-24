@@ -276,6 +276,7 @@ export function descreverEfeitoNovo(id, stacks, fonte = '') {
     if ((ef.implica || []).length) p.push(`conta como ${ef.implica.join(' e ')}`);
     if (def.dano) p.push(`${def.dano.qtd * stacks}d${def.dano.faces} de dano no começo do turno`);
     if (def.danoAtingido) p.push(`+${def.danoAtingido.qtd * stacks}d${def.danoAtingido.faces} de dano sempre que for atingido`);
+    if (def.golpeFraco) p.push(`golpes${def.golpeFraco.energia ? ` com ${def.golpeFraco.energia}` : ''} com ${Math.min(100, def.golpeFraco.pct * stacks)}% menos Poder`);
     if (def.daMesa && def.perdeCargaComDano) p.push('cada dano sofrido tira 1 carga');
     if (ef.nota) p.push(ef.nota);
     if (fonte && ['intimidado', 'apavorado'].includes(id)) p.push(`o medo vem de ${fonte}`);

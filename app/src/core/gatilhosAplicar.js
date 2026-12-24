@@ -5,6 +5,7 @@
 // numa ficha de OUTRO jogador mandar só eles (services/danoAlvo.js). Nada fica `undefined`: o que some vira delete na ficha e null no Firebase.
 // ==========================================
 import { zerarAdaptacaoTipos, CAMINHO_ADAPTACAO_TIPOS } from './adaptacaoTipo.js';
+import { danoDaLuta, zerarDanoDaLuta, CAMINHO_DANO_DA_LUTA, MODO_CURA_DANO_DA_LUTA } from './danoDaLuta.js';
 import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS, getTetoExibidoComFator } from './vitals.js';
 import { coletarGatilhos, avaliarGatilhos, PROFUNDIDADE_MAX_GATILHOS } from './gatilhos.js';
 import { atualizarContador, resetarContadoresDeCena } from './contadores.js';
@@ -176,13 +177,17 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 let base = a.valor;
                 if (a.modo === 'percMax') base = (vidaMax / FATOR_EXIBICAO_VITAIS) * (a.valor / 100);
                 else if (a.modo === 'percAtual') base = (atual / FATOR_EXIBICAO_VITAIS) * (a.valor / 100);
+                else if (a.modo === MODO_CURA_DANO_DA_LUTA) {
+                    if (!(danoDaLuta(ficha) > 0)) break; // saiu da luta sem dano: nada a converter
+                    base = (danoDaLuta(ficha) / FATOR_EXIBICAO_VITAIS) * (a.valor / 100);
+                }
                 let eficacia = 1;
                 try { eficacia = calcularEficaciaCura(ficha); } catch (e) { eficacia = 1; }
                 const total = Math.floor(base * (Number.isFinite(eficacia) ? eficacia : 1));
                 if (total <= 0) { textos.push(`${nome} tentou curar, mas a cura foi anulada`); break; }
                 const teto = vidaMax > 0 ? vidaMax : Infinity;
                 // ❤️‍🔥 Vida de Combate: a cura de valor FIXO é em pontos de golpe; a percentual já é fração da barra.
-                const fatorVida = a.modo === 'percMax' || a.modo === 'percAtual' ? 1 : fatorVidaCombate(ficha, ctx.cenario || (useStore.getState?.() || {}).cenario);
+                const fatorVida = a.modo !== 'fixo' ? 1 : fatorVidaCombate(ficha, ctx.cenario || (useStore.getState?.() || {}).cenario);
                 ficha.vida.atual = Math.max(atual, Math.min(teto, atual + paraBarra(total, fatorVida) * FATOR_EXIBICAO_VITAIS));
                 caminhos.add('vida/atual');
                 textos.push(`${nome} curou ${fmtN(total)}`);
@@ -485,6 +490,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
     if (evento.tipo === 'inicioDeLuta') {
         if (zerarAtaquesNoTurno(ficha)) caminhos.add(CAMINHO_ATAQUES_NO_TURNO);
         if (zerarQuadradosNoTurno(ficha)) caminhos.add(CAMINHO_QUADRADOS_NO_TURNO);
+        if (zerarDanoDaLuta(ficha)) caminhos.add(CAMINHO_DANO_DA_LUTA);
     }
     if (evento.tipo === 'fimDeLuta') {
         if (danosAdiados(ficha).length > 0) { ficha.combate.danosAdiados = null; caminhos.add(CAMINHO_DANOS_ADIADOS); } // ⏱️ o que ia voltar no próximo turno
@@ -522,6 +528,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
     // Por ÚLTIMO: os gatilhos de fimDeLuta (inclusive os com limite por cena) já foram avaliados com os usos do combate que acabou, então
     // cada um dispara uma vez por combate; só depois os usos por cena recomeçam para o próximo.
     if (evento.tipo === 'fimDeLuta' && restaurarUsosPorCena(ficha)) caminhos.add('combate/usosPoderes');
+    if (evento.tipo === 'fimDeLuta' && zerarDanoDaLuta(ficha)) caminhos.add(CAMINHO_DANO_DA_LUTA); // 🩹 só depois de os gatilhos curarem com ele
     // ⚔️ Ganhos de Poder 'durante o combate' zeram DEPOIS dos gatilhos de fimDeLuta (que podem converter contadores em ganho permanente).
     if (evento.tipo === 'fimDeLuta' && zerarGanhosCombate(ficha)) { caminhos.add('ganhosCombate/poderCalculado'); caminhos.add('ganhosCombate/fatorPoder'); }
     // ✅ Por fim: a recusa do Mestre devolve os ganhos permanentes à foto de antes do combate (desfaz também o que os gatilhos de fimDeLuta ganharam) e a foto some.
@@ -579,7 +586,7 @@ export function camposParaGravar(ficha, caminhos) {
 
 // Campos de gatilhos/condições que mudaram entre duas versões da ficha (para gravar só eles no Firebase de OUTRO jogador).
 // Formato { caminho: valor | null }. Usado no início do turno (estados que tiram Vida, Imunidade total que passa).
-const CAMINHOS_GATILHOS = ['ganhosPermanentes/poderCalculado', 'ganhosPermanentes/fatorPoder', ...CAMINHOS_RASTRO, ...CAMINHOS_ADAPTACAO, 'combate/ganhosAntesDoCombate', ...CAMINHOS_ZENKAI, 'ganhosCombate/poderCalculado', 'ganhosCombate/fatorPoder', 'condicoes', 'duracaoEstados', 'combate/imunidadeTotal', 'combate/gatilhos', 'combate/usosPoderes', CAMINHO_OFERTAS, CAMINHO_SEM_ENCADEIO, CAMINHO_REDUCAO_CUSTO];
+const CAMINHOS_GATILHOS = ['ganhosPermanentes/poderCalculado', 'ganhosPermanentes/fatorPoder', ...CAMINHOS_RASTRO, ...CAMINHOS_ADAPTACAO, 'combate/ganhosAntesDoCombate', ...CAMINHOS_ZENKAI, 'ganhosCombate/poderCalculado', 'ganhosCombate/fatorPoder', 'condicoes', 'duracaoEstados', 'combate/imunidadeTotal', 'combate/gatilhos', 'combate/usosPoderes', CAMINHO_DANO_DA_LUTA, CAMINHO_OFERTAS, CAMINHO_SEM_ENCADEIO, CAMINHO_REDUCAO_CUSTO];
 export function camposDeGatilhosAlterados(antes, depois) {
     const lido = (f, caminho) => caminho.split('/').reduce((v, p) => (v === undefined || v === null ? undefined : v[p]), f);
     const mudados = CAMINHOS_GATILHOS.filter(c => JSON.stringify(lido(antes, c)) !== JSON.stringify(lido(depois, c)));

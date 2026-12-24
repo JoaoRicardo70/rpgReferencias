@@ -9,6 +9,7 @@
 //   desvAtaque / desvTestes (1 a 3), vantContra (1 a 2)  fixos, não dependem das cargas
 //   evasiva / resistencia / mov / cura  % perdida POR CARGA
 //   contaComo           lento | imobilizado | incapacitado | vulneravel
+//   golpeFraco          % de Poder perdida POR CARGA nos golpes do portador; golpeFracoEnergia (mana | aura | chakra | corpo) limita aos que gastam essa energia
 //   perdeTurno          perde Ação, Ação Bônus e Reação
 //   perdeCargaComDano   cada dano sofrido tira 1 carga (como quem dorme e acorda)
 // Este módulo só importa danoDados.js (que não importa nada): estadosNovos.js importa daqui.
@@ -17,6 +18,7 @@ import { lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
 
 export const CONTA_COMO = ['lento', 'imobilizado', 'incapacitado', 'vulneravel'];
 export const PERCENTUAIS_DA_CONDICAO = ['evasiva', 'resistencia', 'mov', 'cura'];
+export const ENERGIAS_DO_GOLPE_FRACO = ['mana', 'aura', 'chakra', 'corpo'];
 const LIMITES = { desvAtaque: 3, desvTestes: 3, vantContra: 2 };
 
 // Ids que o Compêndio dá às condições criadas pelo Mestre. Um id assim vale mesmo antes de o catálogo chegar do servidor.
@@ -33,6 +35,8 @@ export function normalizarMecanica(bruto) {
     ['danoAtingido', 'danoTurno'].forEach((k) => { const d = lerDadoDeDano(m[k]); if (d) saida[k] = formatarDadoDeDano(d); });
     Object.keys(LIMITES).forEach((k) => { const n = inteiro(m[k], LIMITES[k]); if (n) saida[k] = n; });
     PERCENTUAIS_DA_CONDICAO.forEach((k) => { const n = inteiro(m[k], 100); if (n) saida[k] = n; });
+    const fraco = inteiro(m.golpeFraco, 100);
+    if (fraco) { saida.golpeFraco = fraco; if (ENERGIAS_DO_GOLPE_FRACO.includes(m.golpeFracoEnergia)) saida.golpeFracoEnergia = m.golpeFracoEnergia; }
     if (CONTA_COMO.includes(m.contaComo)) saida.contaComo = m.contaComo;
     if (m.perdeTurno === true) saida.perdeTurno = true;
     if (m.perdeCargaComDano === true) saida.perdeCargaComDano = true;
@@ -50,6 +54,7 @@ export function definirEstadoDaMesa(id, bruto) {
         ...(m.danoTurno ? { dano: lerDadoDeDano(m.danoTurno) } : {}),
         ...(m.danoAtingido ? { danoAtingido: lerDadoDeDano(m.danoAtingido) } : {}),
         ...(m.perdeCargaComDano ? { perdeCargaComDano: true } : {}),
+        ...(m.golpeFraco ? { golpeFraco: { pct: m.golpeFraco, energia: m.golpeFracoEnergia || '' } } : {}),
         efeito: (s) => ({
             ...(m.desvAtaque ? { desvAtaque: m.desvAtaque } : {}),
             ...(m.desvTestes ? { desvTestes: m.desvTestes } : {}),

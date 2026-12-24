@@ -134,7 +134,7 @@ export const PERIODOS_GATILHO = [
     { id: 'descanso', rotulo: 'por descanso' },
 ];
 export const MODOS_GATILHO = ['automatico', 'opcional'];
-export const MODOS_CURA = ['fixo', 'percMax', 'percAtual'];
+export const MODOS_CURA = ['fixo', 'percMax', 'percAtual', 'percDanoDaLuta'];
 export const MODOS_DANO_EM_SI = ['fixo', 'percMax', 'percAtual'];
 export const MODOS_RESTAURAR_ENERGIA = ['fixo', 'percMax', 'percDanoRecebido'];
 export const ENERGIAS_DO_GATILHO = ['mana', 'aura', 'chakra', 'corpo', 'todas'];
@@ -693,7 +693,7 @@ export function descreverAcaoGatilho(a, ctx = null) {
     switch (a.tipo) {
         case 'anularDano': return 'anular o dano';
         case 'definirVida': return a.valor !== undefined ? `ficar com ${fmtN(a.valor)} de vida` : `ficar com ${a.percMax}% da Vida máxima`;
-        case 'curar': return a.modo === 'fixo' ? `curar ${fmtN(a.valor)}` : `curar ${a.valor}% da Vida ${a.modo === 'percMax' ? 'máxima' : 'atual'}`;
+        case 'curar': return a.modo === 'fixo' ? `curar ${fmtN(a.valor)}` : `curar ${a.valor}% ${a.modo === 'percDanoDaLuta' ? 'do dano sofrido na luta' : `da Vida ${a.modo === 'percMax' ? 'máxima' : 'atual'}`}`;
         case 'restaurarEnergia': return `recuperar ${a.modo === 'fixo' ? fmtN(a.valor) : `${a.valor}% ${a.modo === 'percMax' ? 'do máximo' : 'do dano recebido'}`} de ${a.energia === 'todas' ? 'todas as energias' : a.energia}`;
         case 'escudo': return `ganhar ${a.tipoEscudo === 'vidaTemporaria' ? 'vida temporária' : 'escudo'} de ${fmtN(a.valor)}`;
         case 'buff': if (a.atributo === ATRIBUTO_DANO_DADOS) return `ganhar +${a.valor} de dado de dano${a.quando ? ` (${a.quando.replace(/_/g, ' ').replace(':', ' ')})` : ''}${a.modo === 'turnos' ? ` por ${a.duracao} turno(s)` : a.modo === 'combate' ? ' até o fim do combate' : ''}`;
