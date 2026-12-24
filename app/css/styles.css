@@ -5305,3 +5305,22 @@ body.tela-celular .atalho-ataques { z-index: 9991; }
 .perfil-avatar-linha > .input-neon { min-width: 0; }
 .perfil-avatar-linha > .btn-neon { width: auto; flex: 0 0 auto; }
 .aparencia-nota-celular { opacity: 1; padding: 8px 10px; border: 1px solid var(--border-primary); border-radius: 8px; background: rgba(var(--cor-primaria-rgb), 0.08); }
+
+/* 🚶 Modo ausente (components/layout/ModoAusente.jsx, core/modoAusente.js) */
+.sessao-botao-ausente { margin-left: 10px; padding: 3px 10px; border: 1px solid var(--border-primary); border-radius: 12px; background: transparent; color: var(--cor-primaria); font-family: inherit; font-size: 0.8em; font-weight: bold; cursor: pointer; white-space: nowrap; }
+.sessao-botao-ausente.ativa { border-color: #b98cff; color: #d9c2ff; background: rgba(138, 92, 255, 0.2); box-shadow: 0 0 8px rgba(138, 92, 255, 0.45); }
+.aviso-ausente { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9985; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 20px); box-sizing: border-box; padding: 8px 12px; border: 1px solid #8a5cff; border-radius: 14px; background: rgba(20, 8, 40, 0.95); color: #e2d4ff; font-size: 0.85em; box-shadow: 0 0 16px rgba(138, 92, 255, 0.4); }
+.aviso-ausente-texto { text-align: center; }
+.aviso-ausente-alerta { color: #ffcc66; }
+.aviso-ausente-botao { min-height: 36px; padding: 0 14px; border: 1px solid #8a5cff; border-radius: 10px; background: transparent; color: #e2d4ff; font-family: inherit; font-weight: bold; cursor: pointer; }
+.aviso-ausente-botao.voltei { border-color: var(--cor-sucesso, #00ff88); color: var(--cor-sucesso, #00ff88); }
+/* Na barra do topo e na faixa do Hub o aviso fica abaixo delas. */
+.nav-barra .aviso-ausente { top: 62px; }
+.nav-hub .aviso-ausente { top: 48px; }
+/* No celular: a faixa entra no fluxo, no topo, com a altura que o texto pedir, e o conteúdo fica com o resto da tela
+   (acima da barra de baixo). Assim nada fica coberto, nem com o aviso de permissão. */
+body.tela-celular .aviso-ausente { position: static; transform: none; flex: 0 0 auto; width: auto; max-width: none; margin: 6px 6px 0; padding: 6px 10px; gap: 6px; font-size: 0.8em; }
+body.tela-celular .aviso-ausente-detalhe { display: none; }
+body.tela-celular .aviso-ausente-texto { flex: 1 1 180px; text-align: left; }
+body.tela-celular .aviso-ausente-botao { min-height: 34px; padding: 0 10px; white-space: nowrap; }
+body.tela-celular.modo-ausente .app-layout.nav-celular .main-content { height: auto !important; flex: 1 1 0% !important; min-height: 0; margin-bottom: var(--altura-barra-celular); }

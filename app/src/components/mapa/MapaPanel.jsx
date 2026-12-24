@@ -13,6 +13,7 @@ import { ElementosFormProvider } from '../arsenal/ElementosFormContext';
 import { MapaSeletorAtor, MapaModulosDoAtor } from './MapaAtorCombate';
 import { MapaBarraRapida, MapaLivroHost } from './MapaAcessoFichas';
 import ExpansoesPainel from './ExpansoesPainel';
+import AvisosDeAusente from './AvisosDeAusente';
 
 export default function MapaPanel({ className, children }) {
     const hasChildren = React.Children.count(children) > 0;
@@ -29,6 +30,8 @@ export default function MapaPanel({ className, children }) {
 
     return (
         <MapaFormProvider>
+            {/* 🚶 Modo ausente: avisa no aparelho quando a sua vez chega (não desenha nada) */}
+            <AvisosDeAusente />
             <div className={['mapa-panel', className].filter(Boolean).join(' ')} style={{ display: 'flex', gap: '20px', alignItems: 'flex-start', position: 'relative' }}>
                 
                 {hasChildren ? children : (

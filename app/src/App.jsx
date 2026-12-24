@@ -36,6 +36,7 @@ import PaletaNavegacao from './components/layout/PaletaNavegacao';
 import SessaoInfo from './components/layout/SessaoInfo';
 import OrbeNavegacao from './components/layout/OrbeNavegacao';
 import BarraCelular from './components/layout/BarraCelular';
+import { AvisoModoAusente } from './components/layout/ModoAusente';
 import useTelaDeCelular from './hooks/useTelaDeCelular';
 import { modoNavegacaoEfetivo, abaValidaNoCelular, destinosDoMais, MODO_CELULAR } from './core/telaCelular';
 import HubNavegacao, { BarraModoHub } from './components/layout/HubNavegacao';
@@ -456,6 +457,7 @@ export default function App() {
                 {(modoNavegacao === 'orbe' || modoMesa) && <OrbeNavegacao sessao={sessao} />}
                 {noCelular && <BarraCelular sessao={sessao} />}
                 <PaletaNavegacao />
+                <AvisoModoAusente />
                 {gavetaAberta && <GavetaMesa />}
                 {!naAbaOraculo && <BotaoSextaFeira />}
                 {!naAbaOraculo && (sextaGavetaAberta || sextaMontada) && (

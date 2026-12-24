@@ -10,6 +10,7 @@ import { migrarHabilidadesDeRaca } from '../core/racas.js';
 import { migrarHabilidadesDosPoderes, temHabilidadesAntigas } from '../core/migrarHabilidadesDoPoder.js';
 import { lerModoNavegacao, salvarModoNavegacao, lerLarguraGaveta, CHAVE_LARGURA_GAVETA, ABA_HUB } from '../core/modoNavegacao.js';
 import { telaEhDeCelular, ABA_INICIAL_CELULAR } from '../core/telaCelular.js';
+import { lerModoAusente, gravarModoAusente } from '../core/modoAusente.js';
 
 // ✍️ Rascunhos da Sexta-Feira abertos ao mesmo tempo (um lote tem até 10 cartões).
 const MAX_RASCUNHOS_SEXTA = 12;
@@ -218,7 +219,9 @@ const useStore = create(
         minhaFicha: deepClone(fichaPadrao),
         meuNome: '', isMestre: false, souMestreReal: false, modoJogador: lerModoJogadorLocal(storedMesaId), abaAtiva: celularNaAbertura ? ABA_INICIAL_CELULAR : (lerModoNavegacao() === 'hub' ? ABA_HUB : (lerModoNavegacao() === 'mesa' ? 'aba-mapa' : 'aba-Ficha Def')), modoNavegacao: lerModoNavegacao(),
         // 📱 Tela de celular agora? (hooks/useTelaDeCelular.js acompanha girar o aparelho e mudar o tamanho da janela)
-        naTelaDeCelular: celularNaAbertura, larguraGaveta: lerLarguraGaveta(), fichaPaginaPedida: null, secaoMestrePedida: null, combateNaTela: false, personagens: {}, feedCombate: [], feedDescartados: 0,
+        naTelaDeCelular: celularNaAbertura,
+        // 🚶 Modo ausente (core/modoAusente.js): a Sexta avisa no aparelho quando a sua vez chega.
+        modoAusente: lerModoAusente(), larguraGaveta: lerLarguraGaveta(), fichaPaginaPedida: null, secaoMestrePedida: null, combateNaTela: false, personagens: {}, feedCombate: [], feedDescartados: 0,
         efeitosTemp: [], efeitosTempPassivos: [], efeitosTempArsenal: [], efeitosTempPassivosArsenal: [], efeitosTempForma: [], efeitosTempPassivosForma: [],
         // Rascunhos do formulário do Livro dos Poderes (core/rascunhoPoder.js): só em memória, nunca vão ao Firebase.
         rascunhosPoder: {},
@@ -297,6 +300,7 @@ const useStore = create(
         limparSecaoMestrePedida: () => set((state) => { state.secaoMestrePedida = null; }),
         // 🧭 Modo de navegação (core/modoNavegacao.js). Sair do hub estando na tela do hub leva pra Ficha (a tela do hub só existe nele).
         setNaTelaDeCelular: (sim) => set((state) => { state.naTelaDeCelular = !!sim; }),
+        setModoAusente: (ligado) => set((state) => { state.modoAusente = !!ligado; gravarModoAusente(!!ligado); }),
         setModoNavegacao: (modo) => set((state) => {
             if (!salvarModoNavegacao(modo) || modo === state.modoNavegacao) return;
             state.modoNavegacao = modo;

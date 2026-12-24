@@ -3,6 +3,7 @@ import { ref, get, set } from 'firebase/database';
 import { db } from '../../services/firebase-config';
 import useStore from '../../stores/useStore';
 import TrocaRapidaMestre from './TrocaRapidaMestre';
+import { BotaoModoAusente } from './ModoAusente';
 
 // 🪪 Informações da sessão: quantos estão online, sala, conta/personagem, "Trocar", "Controlar" (Mestre), "Resgatar tudo" (Mestre) e
 // "Sair". Vive onde o modo de navegação escolhido tem espaço: na barra do topo, no menu do orbe ou na tela do hub.
@@ -111,6 +112,9 @@ export default function SessaoInfo({ aoTrocarPersonagem, mostrarModoJogador = fa
                     }
                 }}>🧲 RESGATAR TUDO</button>
             )}
+
+            {/* 🚶 Modo ausente: a Sexta avisa no aparelho quando for a sua vez */}
+            <BotaoModoAusente />
 
             <button className="sessao-botao-sair" onClick={() => { if (window.confirm('Tem a certeza que deseja sair da mesa?')) { limparFeedStore(); setMesaId(''); } }} title="Desconectar do Servidor da Mesa">Sair 🚪</button>
         </div>

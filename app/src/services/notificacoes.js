@@ -28,12 +28,13 @@ const appVisivel = () => typeof document === 'undefined' || document.visibilityS
 
 // Mostra uma notificação. `preferencia` = chave em core/configuracoes.js (notificarSexta | notificarRecados); `forcar` ignora
 // preferência e visibilidade (botão de teste). Nunca lança: devolve true se mostrou.
-export async function notificar({ titulo, corpo = '', tag = 'rpg', preferencia = null, forcar = false } = {}) {
+// `url` = o que tocar no aviso abre (padrão: a Sexta-Feira); `vibrar` = padrão de vibração (só Android vibra).
+export async function notificar({ titulo, corpo = '', tag = 'rpg', preferencia = null, forcar = false, url = '/?sexta=1', vibrar = null } = {}) {
     try {
         const ligada = preferencia ? lerConfig()[preferencia] !== false : true;
         if (!forcar && !deveNotificar({ permissao: permissaoNotificacao(), ligada, visivel: appVisivel(), soEmSegundoPlano: true })) return false;
         if (forcar && permissaoNotificacao() !== 'granted') return false;
-        const opcoes = { body: corpo, tag, icon: '/pwa-192x192.png', badge: '/pwa-192x192.png', data: { url: '/?sexta=1' }, renotify: true };
+        const opcoes = { body: corpo, tag, icon: '/pwa-192x192.png', badge: '/pwa-192x192.png', data: { url }, renotify: true, ...(Array.isArray(vibrar) ? { vibrate: vibrar } : {}) };
         const sw = typeof navigator !== 'undefined' && navigator.serviceWorker ? await Promise.race([
             navigator.serviceWorker.ready,
             new Promise(res => setTimeout(() => res(null), 3000)),
@@ -46,4 +47,17 @@ export async function notificar({ titulo, corpo = '', tag = 'rpg', preferencia =
     } catch (e) {
         return false;
     }
+}
+
+// Tira da tela do aparelho as notificações com esta tag (ex.: o "Sua vez" depois que a vez passou ou você voltou). Nunca lança.
+export async function fecharNotificacoes(tag) {
+    try {
+        const sw = typeof navigator !== 'undefined' && navigator.serviceWorker ? await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise(res => setTimeout(() => res(null), 3000)),
+        ]) : null;
+        if (!sw || typeof sw.getNotifications !== 'function') return;
+        const lista = await sw.getNotifications({ tag });
+        lista.forEach(n => n.close());
+    } catch (e) { /* sem service worker: nada para fechar */ }
 }

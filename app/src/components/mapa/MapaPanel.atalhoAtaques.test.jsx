@@ -5,7 +5,7 @@ import MapaPanel from './MapaPanel';
 import useStore from '../../stores/useStore';
 
 vi.mock('../../stores/useStore');
-vi.mock('./MapaFormContext', () => ({ MapaFormProvider: ({ children }) => <>{children}</> }));
+vi.mock('./MapaFormContext', () => ({ MapaFormProvider: ({ children }) => <>{children}</>, useMapaForm: () => null }));
 vi.mock('./MapaCombate', () => {
     const stub = (id) => () => <div data-testid={id} />;
     return {

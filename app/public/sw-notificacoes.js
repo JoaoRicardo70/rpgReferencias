@@ -1,5 +1,5 @@
 /* 🔔 Notificações do app (importado pelo service worker gerado pelo vite-plugin-pwa: vite.config.js > workbox.importScripts).
-   Tocar numa notificação traz o app para a frente (ou abre) e pede para abrir a Sexta-Feira.
+   Tocar numa notificação traz o app para a frente (ou abre) e pede para abrir a Sexta-Feira (ou, no aviso do modo ausente, avisa que você voltou).
    O "push" já fica pronto para quando houver um carteiro de notificações com o app fechado. */
 
 self.addEventListener('notificationclick', (event) => {
@@ -10,7 +10,7 @@ self.addEventListener('notificationclick', (event) => {
         for (const janela of janelas) {
             if ('focus' in janela) {
                 await janela.focus();
-                janela.postMessage({ tipo: 'rpg-abrir-sexta' });
+                janela.postMessage({ tipo: 'rpg-abrir-sexta', url: destino }); // o app decide pelo endereço: Sexta, ou "voltei" do modo ausente
                 return;
             }
         }
