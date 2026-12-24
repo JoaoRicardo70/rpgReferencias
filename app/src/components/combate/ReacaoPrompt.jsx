@@ -55,7 +55,7 @@ export default function ReacaoPrompt() {
             const chave = `${f.ts}|${f.nome}`;
             if (vistos.current.has(chave)) continue;
             vistos.current.add(chave);
-            if (f.ts < montadoEm.current - FOLGA_RELOGIO_MS) continue;
+            if (f.ts < montadoEm.current - FOLGA_RELOGIO_MS || f.golpeCancelado) continue; // golpe cancelado por um contra-ataque: nada a reagir
 
             const alvos = Array.isArray(f.alvosArea) ? f.alvosArea : [];
             const meu = alvos.find(a => a && sanitizarNome(a.nome || '') === eu);

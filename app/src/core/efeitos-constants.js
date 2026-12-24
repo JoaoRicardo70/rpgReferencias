@@ -130,7 +130,7 @@ export const GRUPO_IDENTIFICACAO = {
     label: '🔍 IDENTIFICAÇÃO (em combate)',
     options: ['identificar_tipo_ataque', 'identificar_energia']
 };
-export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar'];
+export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar', 'contra_cancelar', 'contra_cancelar_livre'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
 const SO_BASE = new Set(['acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);

@@ -95,7 +95,7 @@ export function numeroDoDano(entrada, { isMestre = false } = {}) {
 
 // Uma entrada do feed vira um efeito, ou null (não é golpe, sem alvo, sem atacante).
 export function efeitoDaEntrada(entrada, { isMestre = false } = {}) {
-    if (!entrada || (entrada.tipo !== 'acerto' && entrada.tipo !== 'dano')) return null;
+    if (!entrada || (entrada.tipo !== 'acerto' && entrada.tipo !== 'dano') || entrada.golpeCancelado) return null; // cancelado por um contra-ataque: não chegou a sair
     const atacante = texto(entrada.nome);
     const alvos = alvosDaEntrada(entrada).filter(a => a.nome !== atacante);
     if (!atacante || alvos.length === 0) return null;

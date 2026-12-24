@@ -4202,6 +4202,7 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .defesa-escolha-botoes .btn-neon { width: auto; margin: 0; padding: 8px 16px; }
 .defesa-escolha-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 0.9em; }
 .defesa-escolha-quem { width: auto; flex: 1 1 140px; margin: 0; }
+.defesa-escolha-motivo { color: #ffcc00; }
 
 /* ❤️ Sugerir HP (aba Mestre) */
 .sugerir-hp { padding: 14px; margin: 12px 0; }

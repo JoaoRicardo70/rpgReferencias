@@ -110,6 +110,7 @@ COMO TRADUZIR
 - Reação que reduz o dano de um ataque que acertou você em X% (ex.: "pela metade" = 50): {"atributo":"reacao_acertou","propriedade":"reduzir_dano","valor":X}.
 - "Evasão" (em ataques de ÁREA, sofre só metade se for atingido e nada se esquivar): {"atributo":"evasao","propriedade":"base","valor":50}.
 - "Desorientação" / faz o ataque atingir outra criatura ao lado (Reação): {"atributo":"reacao_sempre","propriedade":"redirecionar","valor":<alcance em quadrados de 1,5 m; padrão 1>}.
+- Contra-ataque que CANCELA o golpe inimigo se acertar (ataca antes do golpe): {"atributo":"reacao_sempre","propriedade":"contra_cancelar","valor":0} se gasta a Reação; se vale "a cada golpe inimigo" ou não gasta Reação, "propriedade":"contra_cancelar_livre".
 - Usar a ação Ajudar como Ação Bônus (ex.: Mestre em Táticas): {"atributo":"ajudar_bonus","propriedade":"base","valor":<alcance em quadrados; 9 m = 6; padrão 1>}.
 - "+N ações/ações bônus/reações por turno": atributo acao_padrao, acao_bonus ou acao_reacao, propriedade "base".
 - "+N na Iniciativa": {"atributo":"iniciativa","propriedade":"base","valor":N}.
