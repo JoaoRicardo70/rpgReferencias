@@ -39,11 +39,12 @@ const temPenalidade = (hab) => !!(hab.suporte && (hab.suporte.buffs || []).some(
 export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || hab.empurrao || hab.anula || temPenalidade(hab)));
 
 // 🛡️ Regra de PvP: por que `usuario` não pode agredir `alvo` agora ('' = pode).
-export function motivoNaoAgredir(usuario, alvo) {
+// `comoMestre`: quem age é o Mestre desta tela? A aura por turno passa false: vale a regra do dono dela, não a de quem passou o turno.
+export function motivoNaoAgredir(usuario, alvo, comoMestre = !!useStore.getState().isMestre) {
     const st = useStore.getState();
     const fichaDe = (n) => (n === st.meuNome ? st.minhaFicha : (st.personagens || {})[n]);
     if (usuario === alvo || !fichaDe(alvo)) return '';
-    return motivoBloqueioAlvo({ fichaAtor: fichaDe(usuario), atorEhMestre: !!st.isMestre, alvo: montarAlvoPersonagem(alvo, fichaDe(alvo), st.divisorPoderMesa) }) || '';
+    return motivoBloqueioAlvo({ fichaAtor: fichaDe(usuario), atorEhMestre: comoMestre, alvo: montarAlvoPersonagem(alvo, fichaDe(alvo), st.divisorPoderMesa) }) || '';
 }
 
 // Cura/escudo em % da Vida do alvo revelam o tamanho da barra dele: o número vai só para o Mestre.
@@ -77,7 +78,8 @@ function descreverSuporte(plano, usuario, textos, textosMestre) {
 // `usuario` = { nome, souEuMesmo, updateFicha, salvar } (a ficha ativa de quem usa).
 // Devolve { textos, textosMestre }: o que vai no aviso de uso e o que só o Mestre lê (números que revelam a régua do alvo).
 // `anulacao` = { ref?, atributo? }: o que quem usou escolheu negar no alvo (Habilidade com `anula`, core/anulacao.js).
-export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rng, anulacao = null }) {
+// `semArremesso`: o dano não joga ninguém longe (aura por turno, services/auraTurno.js).
+export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rng, anulacao = null, semArremesso = false }) {
     const textos = [];
     const textosMestre = [];
     const estado = () => useStore.getState();
@@ -104,7 +106,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     // 🔏 Marcas do golpe (core/marcas.js): as do Poder de onde a Habilidade vem (ex.: Selo).
     const marcasGolpe = normalizarMarcas(poder && poder.marcas);
     const liberados = lista.filter((n) => {
-        const motivo = habilidadeAgride(hab) ? (motivoNaoAgredir(usuario.nome, n) || (n !== usuario.nome ? bloqueioPorImunidade(fichaDe(n), marcasGolpe, n) : '')) : '';
+        const motivo = habilidadeAgride(hab) ? (motivoNaoAgredir(usuario.nome, n, usuario.comoMestre) || (n !== usuario.nome ? bloqueioPorImunidade(fichaDe(n), marcasGolpe, n) : '')) : '';
         if (motivo) textos.push(motivo.startsWith(n) ? motivo : `${n}: ${motivo}`);
         return !motivo;
     });
@@ -207,7 +209,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     }
 
     // 💨 Arremesso: Habilidade que Empurra, ou cujo Dano arremessa (core/arremessoAutomatico.js).
-    if (hab.empurrao || Object.keys(dadosArremesso).length > 0) {
+    if (!semArremesso && (hab.empurrao || Object.keys(dadosArremesso).length > 0)) {
         const vitimas = liberados.filter(n => n !== usuario.nome && !temImunidadeTotal(fichaDe(n)));
         // Sem Dano não há conta do golpe: a vantagem de Poder ainda vale (dobro ou mais = sem teste).
         vitimas.filter(n => !dadosArremesso[n]).forEach((n) => {

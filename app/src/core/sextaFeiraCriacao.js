@@ -30,6 +30,7 @@ import { normalizarReutilizacao, descreverReutilizacao, LIMITE_REUSOS } from './
 import { normalizarAoDesligar } from './aoDesligar.js';
 import { normalizarBloqueioDepois } from './bloqueioDepois.js';
 import { normalizarTesteAtivar } from './testeAtivar.js';
+import { ALVOS_AURA, ENERGIAS_AURA, RAIO_AURA_MAX, normalizarAura } from './auraTurno.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EVENTOS_GATILHO, ACOES_GATILHO, PERIODOS_GATILHO, NIVEIS_ACERTO, OPS_CONTADOR_ACAO, OPS_CONTADOR_EVENTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, descreverGatilho } from './gatilhos.js';
 import { fatoresComApelidos } from './formulaDano.js';
@@ -535,6 +536,12 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     if (d.bloqueioDepois !== undefined && d.bloqueioDepois !== null && d.bloqueioDepois !== '') {
         const bloqueio = normalizarBloqueioDepois(d.bloqueioDepois);
         if (bloqueio) objeto.bloqueioDepois = bloqueio; else avisos.push('Bloqueio depois do uso ignorado: precisa de turnos e do que fica bloqueado (energias e/ou tecnicas).');
+    }
+    // 🌩️ Aura por turno (core/auraTurno.js): a IA manda dano e estados soltos; inválida é ignorada com aviso.
+    if (d.auraTurno && typeof d.auraTurno === 'object') {
+        const { dano, estados, ...resto } = d.auraTurno;
+        const auraTurno = normalizarAura({ efeitos: { dano: typeof dano === 'string' ? { valor: dano } : dano, estados }, ...resto });
+        if (auraTurno) objeto.auraTurno = auraTurno; else avisos.push('Aura por turno ignorada: precisa de dano, estados ou dreno.');
     }
     // 🎲 Teste para ligar (core/testeAtivar.js); inválido é ignorado com aviso.
     if (d.testeAtivar !== undefined && d.testeAtivar !== null && d.testeAtivar !== '') {
@@ -1102,6 +1109,7 @@ export const DECLARACOES_CRIACAO = [
                 recargaTurnos: { type: 'INTEGER', description: 'Turnos do dono a esperar para usar de novo (1 a 99). Omita se não houver recarga.' },
                 reutilizacao: { type: 'OBJECT', description: `O golpe é reusado SEM pagar o custo de novo. Por nº de alvos atingidos: {"porAlvos":{"1":5,"2":3,"3":2}} (5 reusos se acertar 1 alvo, 3 se 2, 2 se 3 ou mais). Por chance: {"chance":50,"max":3,"extra":"50d4"} (cada reuso só ocorre com 50% de chance, até 3, somando o dado extra ao dano de cada reuso; \"extra\" opcional). Máx. ${LIMITE_REUSOS} reusos. Use só um dos dois modos; omita se não houver reuso.`, properties: { porAlvos: { type: 'OBJECT', description: 'Chave = nº de alvos atingidos ("1","2","3"...), valor = quantos reusos.' }, chance: { type: 'NUMBER', description: '% de chance de cada reuso (1 a 100).' }, max: { type: 'INTEGER', description: `Máximo de reusos (1 a ${LIMITE_REUSOS}).` }, extra: { type: 'STRING', description: 'Dado somado ao dano de cada reuso, formato NdM (opcional).' } } },
                 gatilhos: GATILHOS_SCHEMA,
+                auraTurno: { type: 'OBJECT', description: 'Opcional: enquanto ligada, cria uma área que acompanha o personagem e age, sem teste de acerto, em quem COMEÇA O TURNO dentro ("aura de 3 casas: 7d10 por turno", "o inimigo dentro perde 10% de mana por turno para o usuário"). Precisa de dano, estados ou dreno.', properties: { raio: { type: 'INTEGER', description: `Casas (1 a ${RAIO_AURA_MAX}).` }, alvos: { type: 'STRING', enum: ALVOS_AURA.map(a => a.id) }, dano: { type: 'OBJECT', properties: { valor: { type: 'STRING', description: 'Ex.: 7d10+20 ou 300.' }, elemento: { type: 'STRING' } }, required: ['valor'] }, estados: ESTADOS_SCHEMA, dreno: { type: 'OBJECT', properties: { energia: { type: 'STRING', enum: ENERGIAS_AURA }, pct: { type: 'NUMBER', description: '% do máximo do alvo.' }, roubar: { type: 'BOOLEAN', description: 'true = a energia vai para o usuário.' } }, required: ['energia', 'pct'] } }, required: ['raio'] },
                 testeAtivar: { type: 'OBJECT', description: 'Opcional: rolagem exigida para LIGAR a habilidade; se falhar, não liga ("role um d20 puro e tire mais de 5" = {"teste":"puro","cd":6}). cd = total mínimo.', properties: { teste: { type: 'STRING', enum: ['puro', ...IDS_DE_TESTE] }, cd: { type: 'INTEGER' } }, required: ['teste', 'cd'] },
                 bloqueioDepois: { type: 'OBJECT', description: 'Opcional: o que fica bloqueado DEPOIS que a habilidade desliga ("após o fim, não pode usar chakra por 4 turnos" = {"turnos":4,"energias":["chakra"]}; "só habilidades corporais por 2 turnos" = {"turnos":2,"energias":["mana","aura","chakra"],"tecnicas":true}).', properties: { turnos: { type: 'INTEGER' }, energias: { type: 'ARRAY', items: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } }, tecnicas: { type: 'BOOLEAN' } }, required: ['turnos'] },
                 aoDesligar: { type: 'OBJECT', description: 'Dano em si quando desligado à mão. Omita se não houver.', properties: { dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, texto: { type: 'STRING' } } },

@@ -56,6 +56,7 @@ import { aplicarDanoEmPersonagem } from '../../services/danoAlvo';
 import { aplicarDanoNaVidaDaFicha, textoDosGatilhos, cenaAtualDaMesa, perguntarGatilhosDeDano, criarEscolhaDoDono } from '../../services/danoVida';
 import { paraBarra, paraPontos, vidaMaxEmPontos, textoNaBarra } from '../../core/vidaCombate';
 import { fatorDaFicha } from '../../services/vidaCombate';
+import { aplicarAurasNoTurno } from '../../services/auraTurno';
 import { passarTurnoDaImunidadeTotal, camposDeGatilhosAlterados, camposParaGravar, dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { zerarAtaquesNoTurno, CAMINHO_ATAQUES_NO_TURNO } from '../../core/ataquesNoTurno';
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
@@ -1218,6 +1219,8 @@ export function MapaFormProvider({ children }) {
                 if (textoCura) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `✨ ${nextPlayer.nome} se cura (passivo): ${textoCura}` });
             }
         }
+        // 🌩️ Auras de outros que alcançam quem começa o turno (core/auraTurno.js). Um erro aqui nunca impede o turno.
+        try { aplicarAurasNoTurno(nextPlayer.nome, cenaRenderId); } catch (e) { console.error('Aura por turno falhou', e); }
     }, [ordemIniciativa, isMestre, updateFicha, cenaRenderId]);
 
     const avancarTurno = useCallback(() => {
