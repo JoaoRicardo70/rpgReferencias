@@ -1,3 +1,4 @@
+import { recargaDigitadaInvalida } from '../../core/recargaPoder';
 import React, { useCallback, useState } from 'react';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { ENERGIAS_CUSTO, lerCustosPorTurno } from '../../core/custoPorTurno';
@@ -31,6 +32,7 @@ function Formulario({ inicial, onSalvar, onCancelar }) {
         const custoRuim = String(f.custoValor).trim() === '' ? '' : lerCustosPorTurno({ valor: f.custoValor, modo: f.custoModo, energia: f.custoEnergia }).aviso;
         if (custoRuim) { setErro('Custo inválido: use um número positivo (em % do máximo, até 100).'); return; }
         if (f.tipo !== 'passiva' && String(f.dano.valor).trim() && !normalizarValorDano(f.dano.valor)) { setErro('Dano inválido: use um número (300) ou dados (4d10+20).'); return; }
+        if (recargaDigitadaInvalida(f.recargaTurnos)) { setErro('Recarga inválida: use um número de turnos (3) ou um dado (1d4+1).'); return; }
         onSalvar(f);
     };
     return (
@@ -55,7 +57,7 @@ function Formulario({ inicial, onSalvar, onCancelar }) {
                 <select className="input-neon" aria-label="Quando os usos voltam" value={f.usosPor} onChange={e => mudar('usosPor', e.target.value)}>{PERIODOS_DE_USO.map(p => <option key={p.id} value={p.id}>{p.rotulo}</option>)}</select>
             </label>
             <label>Recarga (turnos)
-                <input className="input-neon hab-form-curto" type="number" min="0" placeholder="0" value={f.recargaTurnos} onChange={e => mudar('recargaTurnos', e.target.value)} />
+                <input className="input-neon hab-form-curto" type="text" maxLength={10} placeholder="0 ou 1d4+1" value={f.recargaTurnos} onChange={e => mudar('recargaTurnos', e.target.value)} />
             </label>
             <input className="input-neon hab-form-largo" aria-label="Efeito que o Mestre resolve" placeholder="Efeito que o app não calcula: sai no aviso de uso (com 'Não anunciar', só o Mestre vê)" maxLength={LIMITE_EFEITO_MESA} value={f.efeitoMesa} onChange={e => mudar('efeitoMesa', e.target.value)} />
             <label><input type="checkbox" checked={!!f.semPoderLigado} onChange={e => mudar('semPoderLigado', e.target.checked)} /> Pode ser usada sem ativar o Poder</label>

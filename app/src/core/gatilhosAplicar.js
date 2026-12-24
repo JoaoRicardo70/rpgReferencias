@@ -5,7 +5,7 @@
 // numa ficha de OUTRO jogador mandar só eles (services/danoAlvo.js). Nada fica `undefined`: o que some vira delete na ficha e null no Firebase.
 // ==========================================
 import { zerarAdaptacaoTipos, CAMINHO_ADAPTACAO_TIPOS } from './adaptacaoTipo.js';
-import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS } from './vitals.js';
+import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS, getTetoExibidoComFator } from './vitals.js';
 import { coletarGatilhos, avaliarGatilhos, PROFUNDIDADE_MAX_GATILHOS } from './gatilhos.js';
 import { atualizarContador, resetarContadoresDeCena } from './contadores.js';
 import { nomeDoEstado } from './condicoes.js';
@@ -91,7 +91,7 @@ export function restaurarUsosPorCena(ficha) {
 }
 
 // O que a cadeia de gatilhos herda do contexto: rng (testes), decisões/lista de perguntas do modo opcional e o atacante do golpe.
-const herdar = (ctx) => ({ rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, danoRecebido: ctx.danoRecebido });
+const herdar = (ctx) => ({ rng: ctx.rng, escolher: ctx.escolher, decisoes: ctx.decisoes, perguntas: ctx.perguntas, atacante: ctx.atacante, danoRecebido: ctx.danoRecebido, golpeSofrido: ctx.golpeSofrido });
 
 // Registra no rascunho que estes gatilhos dispararam: gasta o uso do limite (por turno/cena/descanso) e guarda o evento (idempotência).
 export function registrarDisparos(ficha, disparados, { eventoId, cenaId = 'default' } = {}) {
@@ -186,6 +186,23 @@ export function aplicarAcoesNoRascunho(ficha, acoes, ctx = {}) {
                 ficha.vida.atual = Math.max(atual, Math.min(teto, atual + paraBarra(total, fatorVida) * FATOR_EXIBICAO_VITAIS));
                 caminhos.add('vida/atual');
                 textos.push(`${nome} curou ${fmtN(total)}`);
+                break;
+            }
+            case 'restaurarEnergia': {
+                const energias = a.energia === 'todas' ? ['mana', 'aura', 'chakra', 'corpo'] : [a.energia];
+                const partes = [];
+                energias.forEach((k) => {
+                    if (!ficha[k]) return;
+                    const teto = getTetoExibidoComFator(k, ficha);
+                    const atual = Number(ficha[k].atual) || 0;
+                    const ganho = a.modo === 'percMax' ? teto * (a.valor / 100) : (a.modo === 'percDanoRecebido' ? (Number(ctx.danoRecebido) || 0) * (a.valor / 100) : a.valor) * FATOR_EXIBICAO_VITAIS;
+                    const novo = Math.max(atual, Math.min(teto, atual + ganho));
+                    if (!(novo > atual)) return;
+                    ficha[k].atual = novo;
+                    caminhos.add(`${k}/atual`);
+                    partes.push(`${fmtN((novo - atual) / FATOR_EXIBICAO_VITAIS)} de ${k}`);
+                });
+                if (partes.length > 0) textos.push(`${nome} recuperou ${partes.join(', ')}`);
                 break;
             }
             case 'escudo': {
@@ -488,7 +505,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
         const coletados = coletarGatilhos(ficha, evento.tipo === 'poderDesligou' ? { tambemLigado: evento.poderId } : {}).filter(c => c.gatilho.evento.tipo === evento.tipo);
         if (coletados.length > 0) {
             const jaDisparados = Array.isArray(ctx.jaDisparados) ? ctx.jaDisparados : [];
-            const av = avaliarGatilhos(evento, { eventoId: ctx.eventoId, cenaId, profundidade, jaDisparados, decisoes: ctx.decisoes, perguntas: ctx.perguntas, nome: ctx.nome, alvo: ctx.alvo }, ficha, { coletados });
+            const av = avaliarGatilhos(evento, { eventoId: ctx.eventoId, cenaId, profundidade, jaDisparados, decisoes: ctx.decisoes, perguntas: ctx.perguntas, nome: ctx.nome, alvo: ctx.alvo, golpeSofrido: ctx.golpeSofrido }, ficha, { coletados });
             if (av.acoes.length > 0) {
                 const r = aplicarAcoesNoRascunho(ficha, av.acoes, { cenaId, eventoId: ctx.eventoId, disparados: av.disparados, jaDisparados, profundidade, nome: ctx.nome, ...herdar(ctx) });
                 (r.externos || []).forEach(e => { if (!res.externos) res.externos = []; res.externos.push(e); });

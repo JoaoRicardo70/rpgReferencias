@@ -13,7 +13,7 @@
 import { normalizarAnula } from './anulacao.js';
 import { normalizarInvoca } from './invocacao.js';
 import { normalizarUsos, usosRestantes, gastarUso, PERIODOS_DE_USO } from './usosPoder';
-import { normalizarRecarga } from './recargaPoder';
+import { normalizarRecarga, normalizarRecargaConfig, sortearRecarga, descreverRecargaConfig } from './recargaPoder';
 import { lerCustosPorTurno, cobrarCustoDeAtivacao, ENERGIAS_CUSTO } from './custoPorTurno';
 import { normalizarGenjutsu } from './ilusoes';
 import { motivoCustosBloqueados } from './bloqueioDepois.js';
@@ -104,8 +104,8 @@ export function normalizarHabilidade(bruto) {
     if (custo.length) h.custo = custo.length === 1 ? custo[0] : custo;
     const usos = normalizarUsos(bruto.usosMax, bruto.usosPor);
     if (usos) { h.usosMax = usos.max; h.usosPor = usos.por; }
-    const recarga = normalizarRecarga(bruto.recargaTurnos);
-    if (recarga > 0) h.recargaTurnos = recarga;
+    const recarga = normalizarRecargaConfig(bruto.recargaTurnos);
+    if (recarga) h.recargaTurnos = recarga;
     const efeitoMesa = texto(bruto.efeitoMesa, LIMITE_EFEITO_MESA);
     if (efeitoMesa) h.efeitoMesa = efeitoMesa;
     if (bruto.semPoderLigado === true) h.semPoderLigado = true;
@@ -189,7 +189,7 @@ export function usarHabilidade(ficha, poderId, habId, opcoes = {}) {
     if (motivo) return { ok: false, motivo, textoCusto: '', gastos: [] };
     const c = cobranca(ficha, poder, hab);
     gastarUso(ficha, comoUso(poder, hab), opcoes.cenaId || 'default');
-    const recarga = normalizarRecarga(hab.recargaTurnos);
+    const recarga = sortearRecarga(hab.recargaTurnos);
     if (recarga > 0) {
         if (!ficha.combate) ficha.combate = {};
         if (!ficha.combate.recargasHab) ficha.combate.recargasHab = {};
@@ -207,7 +207,7 @@ export function descreverLimites(ficha, poder, hab, cenaId = 'default') {
     if (usos) selos.push(`${usosRestantes(ficha, comoUso(poder, hab), cenaId)}/${usos.max} usos (${(PERIODOS_DE_USO.find(p => p.id === usos.por) || {}).rotulo})`);
     const restante = recargaDaHabilidade(ficha, poder, hab);
     if (restante > 0) selos.push(`⏳ recarga ${restante}`);
-    else if (normalizarRecarga(hab.recargaTurnos) > 0) selos.push(`⏳ recarga de ${hab.recargaTurnos} turno${hab.recargaTurnos === 1 ? '' : 's'}`);
+    else if (normalizarRecargaConfig(hab.recargaTurnos)) selos.push(descreverRecargaConfig(hab.recargaTurnos));
     const g = normalizarGenjutsu(hab.genjutsu);
     if (g) selos.push(`🌀 Genjutsu Rank ${g.rank}`);
     if (temEfeitosAutomaticos(hab)) {

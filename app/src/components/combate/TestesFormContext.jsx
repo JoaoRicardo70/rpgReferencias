@@ -2,12 +2,12 @@ import React, { createContext, useContext, useState, useCallback, useMemo } from
 import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import { getRawBase } from '../../core/attributes';
+import { baseDoTeste } from '../../core/testesFicha';
 import { modificadorDezena } from '../../core/utils';
 import { rolarDadosComVantagem } from '../../core/engine';
 import { modificadoresDeEstados } from '../../core/condicoes';
 import { valoresDeEfeitos, montarContextoDeCombate } from '../../core/efeitosCondicionais';
-import { SAVES, SKILLS } from '../../core/listaDeTestes';
+import { SAVES, SKILLS, rotuloDoAtributoDeTeste } from '../../core/listaDeTestes';
 
 // A lista mora em core/listaDeTestes.js (o teste resistido dos estados também a usa).
 export { SAVES, SKILLS };
@@ -44,7 +44,7 @@ export function TestesFormProvider({ children }) {
     // 🩹 Teste de Perícia/Resistência usa só a DEZENA do atributo (120 -> +12, 128 -> +12), sem a
     // Ascensão oculta: o bônus não estoura. Acerto/Evasiva/Resistência de combate seguem em core/engine.js.
     const getModificadorDoisDigitos = useCallback((attrKey) => {
-        return modificadorDezena(getRawBase(minhaFicha, attrKey));
+        return modificadorDezena(baseDoTeste(minhaFicha, attrKey));
     }, [minhaFicha]);
 
     // 🎲 d20 PURO: sem atributo, proficiência nem bônus — só o dado, direto no feed.
@@ -140,7 +140,7 @@ export function TestesFormProvider({ children }) {
 
         let detalheProf = profNivel === 2 ? `Expertise (+${valorProficiencia})` : profNivel === 1 ? `Proficiente (+${valorProficiencia})` : `S/ Prof (+0)`;
 
-        const detalheCalc = `Dados: ${stringDados} <br/> Mod. ${tipoAttr.toUpperCase()} (${modBase}) + ${detalheProf} + Bonus (${bonusFixo})${textoDesv}`;
+        const detalheCalc = `Dados: ${stringDados} <br/> Mod. ${rotuloDoAtributoDeTeste(tipoAttr).toUpperCase()} (${modBase}) + ${detalheProf} + Bonus (${bonusFixo})${textoDesv}`;
 
         enviarParaFeed({
             tipo: tipoFeed,

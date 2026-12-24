@@ -4,6 +4,7 @@
 // Estados com teste de resistência e Imunidade, Cura/Escudo/Bônus pelo Suporte. Não há teste de Acerto nem Reflexo.
 // Quem é "local" grava pela própria ficha; os outros recebem só os campos que mudam.
 // ==========================================
+import { normalizarTiposDano } from '../core/tiposDano';
 import useStore from '../stores/useStore';
 import { salvarCamposPersonagem, salvarFichaSilencioso, aplicarDanoDireto } from './firebase-sync';
 import { aplicarDanoEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
@@ -29,7 +30,6 @@ import { chaveDaHabilidade, rolarDanoDaHabilidade } from '../core/habilidadesPod
 import { bloqueioPorImunidade, normalizarMarcas } from '../core/marcas';
 import { adicionarAnulacao, descreverAnulacao } from '../core/anulacao';
 
-const GOLPE = { nivel: 'normal' };
 
 // A Habilidade faz mal a quem recebe? (Dano, Estado ou bônus negativo = penalidade)
 // Multiplicador abaixo de 1 também enfraquece (x0,5 corta pela metade).
@@ -119,6 +119,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 const ficha = fichaDe(n);
                 const proprio = n === usuario.nome;
                 const elemento = hab.dano.elemento || null;
+                const golpe = { nivel: 'normal', elemento: elemento || '', tiposDano: normalizarTiposDano(hab.dano.tiposDano) };
                 // 💥 Estados do alvo que somam dano a todo golpe que o atinge (nunca no que a pessoa causa a si).
                 const comEstados = proprio ? { dano: rolagem.total, texto: '' } : danoComEstadosDoAlvo(rolagem.total, ficha, n);
                 const calculo = calcularDanoRapido({
@@ -142,7 +143,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 let barra = '';
                 if (n === usuario.nome || n === meuNome) {
                     let r = null;
-                    const ctx = { nome: n, nomeEscudo: n, golpe: GOLPE, ...(proprio ? { autoInfligido: true } : {}) };
+                    const ctx = { nome: n, nomeEscudo: n, golpe, ...(proprio ? { autoInfligido: true } : {}) };
                     // Gatilhos que perguntam ao dono só perguntam quando o dono é quem está nesta tela.
                     const pergunta = n === meuNome ? { decisoes: perguntarGatilhosDeDano(ficha, valor, ctx), escolher: criarEscolhaDoDono() } : {};
                     mutar(n, (f) => {
@@ -160,7 +161,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 } else {
                     const perdeu = temImunidadeTotal(ficha) ? null : cargasPerdidasComDano(ficha);
                     if (perdeu) estadosDepoisDoDano.set(n, perdeu.campos);
-                    const r = aplicarDanoEmPersonagem(n, ficha, valor, valorRaw, { elemento, golpe: GOLPE });
+                    const r = aplicarDanoEmPersonagem(n, ficha, valor, valorRaw, { elemento, golpe });
                     if (Number.isFinite(r.vidaFinalBruta)) { vidaDepoisDoDano.set(n, r.vidaFinalBruta); contar(r.vidaFinalBruta); }
                     extra = [r.texto ? `🛡️ ${r.texto}` : '', r.textos.length ? `🔔 ${r.textos.join(' · ')}` : ''].filter(Boolean).join(' ');
                     barra = r.anulado ? '' : textoNaBarra(r.sobra, r.naBarra);

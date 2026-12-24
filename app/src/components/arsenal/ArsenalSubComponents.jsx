@@ -17,6 +17,7 @@ import { tiposArmaDaMesa } from '../../core/requisitosHabilidade';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import FormasEditor from '../shared/FormasEditor';
 import AlvoDaReducao from '../shared/AlvoDaReducao';
+import DurabilidadeItem from './DurabilidadeItem';
 import { textoContraDoEfeito } from '../../core/alvoDano';
 import { afetaPoderCalculado, normalizarAcaoEquipar, ACOES_EQUIPAR_ITEM } from '../../core/acaoPoder';
 
@@ -323,6 +324,7 @@ export function ArsenalInventarioList() {
                                 )}
                             </div>
                             <ToggleEfeitosAtivos itemId={p.id} />
+                            <DurabilidadeItem itemId={p.id} />
                             {p.tipo === 'arma' && <DescricoesAtaqueEditor colecao="inventario" itemId={p.id} />}
                             {p.tipo === 'arma' && <TiposDanoEditor colecao="inventario" itemId={p.id} />}
                             {(p.tipo === 'arma' || p.tipo === 'artefato') && <MarcasEditor colecao="inventario" itemId={p.id} />}

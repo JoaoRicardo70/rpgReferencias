@@ -1,10 +1,11 @@
 // ==========================================
 // ⏳ RECARGA EM TURNOS (cooldown) — lógica pura. Um Poder pode exigir esperar N turnos do dono antes de ser usado de novo:
-//   recargaTurnos — inteiro 0 a 99 (0 ou ausente = sem recarga)
+//   recargaTurnos — inteiro 0 a 99 (0 ou ausente = sem recarga) ou um dado ("1d4+1"), sorteado a cada uso
 //   recargaRestante — turnos que ainda faltam (estado; só existe na ficha enquanto > 0)
 // "Usar" = LIGAR o Poder (o mesmo evento que gasta `usosMax`, em core/usosPoder.js); vale também para Poder sem usosMax.
 // O contador cai 1 no início de cada turno do dono e zera ao descansar (core/vitals.js > descansarCompleto).
 // ==========================================
+import { normalizarDuracaoSpec, sortearDuracao, descreverDuracaoSpec } from './duracaoEstados.js';
 import { passarTurnoDosBloqueios, zerarBloqueios } from './bloqueioDepois.js';
 import { passarTurnoDasAjudas, zerarAjudas } from './ajudar.js';
 
@@ -15,6 +16,23 @@ export function normalizarRecarga(valor) {
     if (!Number.isFinite(n) || n <= 0) return 0;
     return Math.min(LIMITE_RECARGA, n);
 }
+
+// A recarga CONFIGURADA: um inteiro (0 = sem recarga) ou o texto do dado ("1d4+1").
+export function normalizarRecargaConfig(valor) {
+    const spec = typeof valor === 'string' && /d/i.test(valor) ? normalizarDuracaoSpec(valor) : null;
+    return typeof spec === 'string' ? spec : normalizarRecarga(valor);
+}
+
+// O que foi digitado não é um número nem um dado que o app entende ("d4", "1d4-1")? Vazio e 0 são "sem recarga".
+export const recargaDigitadaInvalida = (valor) => { const s = String(valor ?? '').trim(); return s !== '' && !normalizarRecargaConfig(s) && !(Number(s) === 0); };
+
+// Quantos turnos esperar DESTA vez (o dado é rolado aqui).
+export function sortearRecarga(valor, rng = Math.random) {
+    const config = normalizarRecargaConfig(valor);
+    return typeof config === 'string' ? normalizarRecarga(sortearDuracao(config, rng)) : config;
+}
+
+export const descreverRecargaConfig = (valor) => { const c = normalizarRecargaConfig(valor); return c ? `⏳ recarga de ${descreverDuracaoSpec(c)}` : ''; };
 
 export function recargaRestanteDe(poder) {
     return poder ? normalizarRecarga(poder.recargaRestante) : 0;
@@ -34,13 +52,12 @@ export function descreverRecarga(poder) {
     if (!poder) return '';
     const restante = recargaRestanteDe(poder);
     if (restante > 0) return `⏳ recarga ${restante}`;
-    const total = normalizarRecarga(poder.recargaTurnos);
-    return total > 0 ? `⏳ recarga de ${total} turno${total === 1 ? '' : 's'}` : '';
+    return descreverRecargaConfig(poder.recargaTurnos);
 }
 
 // Ao usar: começa a contar. Muta o Poder do rascunho. Sem recarga configurada não escreve nada.
 export function iniciarRecarga(poder) {
-    const total = normalizarRecarga(poder && poder.recargaTurnos);
+    const total = sortearRecarga(poder && poder.recargaTurnos);
     if (total > 0) poder.recargaRestante = total;
 }
 

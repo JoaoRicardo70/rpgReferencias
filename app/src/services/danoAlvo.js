@@ -60,7 +60,7 @@ export function gravarDanoEmPersonagem(nome, ficha, vidaFinalBruta, { elemento =
         // A absorção já foi gravada à parte: o clone parte da lista de escudos PÓS-absorção, para o escudo de um gatilho somar a ela (e não desfazê-la).
         if (Array.isArray(escudosNovos)) { if (escudosNovos.length > 0) clone.escudos = JSON.parse(JSON.stringify(escudosNovos)); else delete clone.escudos; }
         // O escudo já foi consumido antes (absorverEmPersonagem): aqui só o dano que sobrou, em escala exibida.
-        const r = aplicarDanoNaVidaDaFicha(clone, danoBruto / FATOR_EXIBICAO_VITAIS, { nome: nomeNoFeed || nome, jaAbsorvido: true, fatorVida: 1, ...atacanteComFicha(golpe && golpe.atacante, nome), danoRecebido: pontos ?? danoBruto / FATOR_EXIBICAO_VITAIS, ...(eventoId ? { eventoId } : {}), ...(golpe ? { golpe } : {}), ...(autoInfligido ? { autoInfligido: true } : {}), ...(semAcordar ? { semAcordar: true } : {}) });
+        const r = aplicarDanoNaVidaDaFicha(clone, danoBruto / FATOR_EXIBICAO_VITAIS, { nome: nomeNoFeed || nome, jaAbsorvido: true, fatorVida: 1, ...atacanteComFicha(golpe && golpe.atacante, nome), danoRecebido: pontos ?? danoBruto / FATOR_EXIBICAO_VITAIS, ...(eventoId ? { eventoId } : {}), ...(golpe ? { golpe: { elemento, ...golpe } } : {}), ...(autoInfligido ? { autoInfligido: true } : {}), ...(semAcordar ? { semAcordar: true } : {}) });
         // 💥 Zenkai: só os campos alterados da telemetria (não o nó inteiro).
         const campos = camposParaGravar(clone, r.caminhos.filter(c => c !== 'vida/atual' && c !== 'combate/zenkai'));
         if (r.caminhos.includes('combate/zenkai')) Object.assign(campos, camposZenkaiAlterados(fresca.combate && fresca.combate.zenkai, clone.combate && clone.combate.zenkai));

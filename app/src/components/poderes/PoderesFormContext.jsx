@@ -18,7 +18,7 @@ import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
 import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, faltaEnergiaParaLigar, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
 import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
 import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
-import { normalizarRecarga, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
+import { normalizarRecargaConfig, recargaDigitadaInvalida, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
 import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
 import { fatorDaFicha } from '../../services/vidaCombate';
 import React, { createContext, useContext, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
@@ -576,6 +576,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         const avisoCusto = [custoTurnoPoder, ...custoTurnoExtrasPoder].map(c => lerCustosPorTurno([c]).aviso).find(Boolean);
         if (avisoCusto) { alert(avisoCusto.replace('ignorado', 'inválido') + ' Corrija o custo por turno antes de salvar.'); return; }
 
+        if (recargaDigitadaInvalida(recargaTurnosPoder)) { alert('Recarga inválida: use um número de turnos (3) ou um dado (1d4+1).'); return; }
+
         // 🔁 Reutilização inválida (campo preenchido pela metade): avisa e não salva, em vez de gravar uma regra diferente da digitada.
         const reutSalva = reutilizacaoDoForm(reutilizacaoPoder);
         if (reutSalva.erro) { alert(reutSalva.erro); return; }
@@ -602,7 +604,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         // 🪜 Estágios (core/estagios.js): só grava a config quando ligada; desligar apaga tudo.
         const limiteUsos = normalizarUsos(usosMaxPoder, usosPorPoder);
         const custoTurno = custoPorTurnoParaSalvar([custoTurnoPoder, ...custoTurnoExtrasPoder]);
-        const recargaN = normalizarRecarga(recargaTurnosPoder);
+        const recargaN = normalizarRecargaConfig(recargaTurnosPoder);
         const escudoLigar = normalizarEscudoAoLigar(escudoPoder);
         const normGatilhosSalvar = normalizarGatilhos(gatilhosPoder);
         const gatilhosSalvos = normGatilhosSalvar.gatilhos;
@@ -701,7 +703,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                         return { ...resto, ...(antigo.armado !== undefined ? { armado: antigo.armado } : {}), ...(antigo.mestreDesligou ? { mestreDesligou: true } : {}) };
                     });
                     if (gatilhosComEstadoVivo.length > 0) ficha.poderes[ix].gatilhos = gatilhosComEstadoVivo; else delete ficha.poderes[ix].gatilhos;
-                    if (recargaN > 0) ficha.poderes[ix].recargaTurnos = recargaN;
+                    if (recargaN) ficha.poderes[ix].recargaTurnos = recargaN;
                     else { delete ficha.poderes[ix].recargaTurnos; delete ficha.poderes[ix].recargaRestante; }
                     if (reutSalva.reut) ficha.poderes[ix].reutilizacao = reutSalva.reut; else delete ficha.poderes[ix].reutilizacao;
                     ficha.poderes[ix].alcance = parseFloat(poderAlcance) || 1;
@@ -767,7 +769,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     ...(custoTurno && cobrarAoAtivarPoder ? { cobrarAoAtivar: true } : {}),
                     ...(escudoLigar ? { escudoAoLigar: escudoLigar } : {}),
                     ...(gatilhosSalvos.length > 0 ? { gatilhos: gatilhosSalvos } : {}),
-                    ...(recargaN > 0 ? { recargaTurnos: recargaN } : {}),
+                    ...(recargaN ? { recargaTurnos: recargaN } : {}),
                     ...(reutSalva.reut ? { reutilizacao: reutSalva.reut } : {}),
                     alcance: parseFloat(poderAlcance) || 1,
                     ...(normalizarEmpurrao(poderEmpurrao) ? { empurrao: normalizarEmpurrao(poderEmpurrao) } : {}),

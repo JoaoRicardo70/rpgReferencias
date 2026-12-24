@@ -107,7 +107,7 @@ const saiComDano = (id) => !!(definicaoEstadoNovo(id) || {}).perdeCargaComDano;
 // para o atacante. `aplicar(idAlvo, alvo, dano)` devolve o Dano que o alvo realmente sofre (0 se o Reflexo devolveu tudo).
 // `aoAcertar` (core/aoAcertar.js): o que o ATACANTE ganha ao acertar; vale uma vez por golpe, só se algum alvo sofreu Dano (resultado()).
 // `marcas` (core/marcas.js): as do golpe (Selo…), para quem só pode ser ferido por elas (ex.: as sombras do Limbo).
-export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [] } = {}) {
+export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [], tiposDano = [], tipoGolpe = '' } = {}) {
     const textos = [];
     const escudosPosAbsorcao = new Map(); // alvo-personagem: lista de escudos gravada após a absorção
     const estadosPosGolpe = new Map(); // alvo-personagem: { condicoes, duracaoEstados } gravados por este golpe (os reusos partem deles)
@@ -202,7 +202,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
             return Object.keys(extra).length > 0 ? { ...alvo, ...extra } : alvo;
         },
         // Nível do golpe (normal|critico|fatal) para o evento `atingido` do alvo-personagem: passe a gravarVidaDoAlvo({ golpe }).
-        golpe() { return { nivel, ...(nomeAtacante ? { atacante: nomeAtacante } : {}) }; },
+        golpe() { return { nivel, ...(nomeAtacante ? { atacante: nomeAtacante } : {}), ...(tiposDano.length > 0 ? { tiposDano } : {}), ...(tipoGolpe ? { tipoGolpe } : {}) }; },
         // 🔔 Frases dos gatilhos do alvo (Negar morte etc.), vindas de gravarVidaDoAlvo, entram no resumo do golpe.
         adicionarTextos(r) { ((r && r.textos) || []).forEach(t => textos.push(`🔔 ${t}`)); if (r && Array.isArray(r.externos)) externos.push(...r.externos); },
         // O que os gatilhos dos alvos fazem em quem atacou (services/gatilhosEventos.js > aplicarExternosDeGatilhos).

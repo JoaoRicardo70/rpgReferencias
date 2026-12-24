@@ -336,7 +336,7 @@ export function DefesaFormProvider({ children }) {
         const nomeAtacanteFicha = escolhaDoGolpe.startsWith('p:') && (personagens || {})[escolhaDoGolpe.slice(2)] ? escolhaDoGolpe.slice(2) : '';
         // Cada clique em "Receber dano" é uma aplicação distinta: id único, gerado FORA do produtor Immer (o ts do feed é do último golpe, igual entre cliques).
         const eventoIdClique = novoEventoId();
-        const ctxDano = { nome: meuNome, nomeEscudo: meuNome, eventoId: eventoIdClique, golpe: { nivel: nivelDoGolpe }, ...(nomeAtacanteFicha ? { atacante: { nome: nomeAtacanteFicha } } : {}) };
+        const ctxDano = { nome: meuNome, nomeEscudo: meuNome, eventoId: eventoIdClique, golpe: { nivel: nivelDoGolpe, elemento: elementoInc, tiposDano: tiposRecebidos, tipoGolpe: tipoGolpeDoAtacante }, ...(nomeAtacanteFicha ? { atacante: { nome: nomeAtacanteFicha } } : {}) };
         // 🔔 Modo opcional com "perguntar": o dano é aplicado AQUI, no cliente do dono; pergunta antes de gravar (Não = não dispara e não gasta o limite).
         // Só pergunta no cliente do PRÓPRIO dono: o Mestre aplicando dano na ficha de outro jogador (souEuMesmo falso) não decide por ele; vale só `armado`.
         // A pergunta cobre apenas dano na Vida; a previsão usa rng 0, então gatilhos disparados por OUTRAS linhas de uma tabela de dado valem pelo `armado`.

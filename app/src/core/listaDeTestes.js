@@ -7,7 +7,10 @@ export const SAVES = [
     { id: 'sabedoria', label: 'Sabedoria', attr: 'sabedoria', cor: '#00ffcc' },
     { id: 'inteligencia', label: 'Inteligência', attr: 'inteligencia', cor: '#0088ff' },
     { id: 'energiaEsp', label: 'Energia Esp.', attr: 'energiaEsp', cor: '#cc00ff' },
-    { id: 'carisma', label: 'Carisma', attr: 'carisma', cor: '#ff00ff' }
+    { id: 'carisma', label: 'Carisma', attr: 'carisma', cor: '#ff00ff' },
+    // Poder e Vontade usam a MÉDIA das 4 energias (core/testesFicha.js > baseDoTeste).
+    { id: 'poder', label: 'Poder', attr: 'mediaEnergias', cor: '#ff6600' },
+    { id: 'vontade', label: 'Vontade', attr: 'mediaEnergias', cor: '#66aaff' }
 ];
 export const SKILLS = [
     { id: 'acrobacia', label: 'Acrobacia', attr: 'destreza' },
@@ -44,6 +47,9 @@ export const SKILLS = [
     { id: 'trapacear', label: 'Trapacear', attr: 'carisma' },
     { id: 'voo', label: 'Voo', attr: 'destreza' }
 ];
+
+export const ATRIBUTO_MEDIA_ENERGIAS = 'mediaEnergias';
+export const rotuloDoAtributoDeTeste = (attr) => (attr === ATRIBUTO_MEDIA_ENERGIAS ? 'média das energias' : String(attr || ''));
 
 const POR_ID = new Map([...SAVES, ...SKILLS].map(t => [t.id, t]));
 export const testePorId = (id) => POR_ID.get(id);

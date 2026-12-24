@@ -12,6 +12,7 @@ import { resumoDosEstados } from '../../core/condicoes.js';
 import DuracaoEstadosEditor from '../shared/DuracaoEstadosEditor';
 import AnulacoesNaFicha from './AnulacoesNaFicha';
 import BloqueiosNaFicha from './BloqueiosNaFicha';
+import RecuperacaoNaFicha from './RecuperacaoNaFicha';
 import SeletorRaca from '../shared/SeletorRacaDaFicha';
 import ComposicaoRacialFicha from '../shared/ComposicaoRacialFicha';
 import { buffsTemporariosDaFicha } from '../../core/suporte.js';
@@ -334,6 +335,7 @@ export function FichaCondicoesEElementais() {
             {/* 🚫 Anulações (core/anulacao.js): o que alguém negou neste personagem até o próximo turno dele */}
             <AnulacoesNaFicha />
             <BloqueiosNaFicha />
+            <RecuperacaoNaFicha />
 
             {/* SEÇÃO 0b: ESCUDOS E VIDA TEMPORÁRIA (core/escudos.js) */}
             <FichaEscudos />

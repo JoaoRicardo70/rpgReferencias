@@ -9,6 +9,7 @@
 import { normalizarTipoAcao } from './acoesTecnica';
 import { normalizarCustosPorTurno } from './custoPorTurno';
 import { normalizarEscudoAoLigar } from './escudos';
+import { normalizarRecargaConfig } from './recargaPoder';
 import { normalizarGatilhos } from './gatilhos';
 import { contadoresDoPoder, normalizarContadorRascunho } from './contadores';
 import { normalizarDadosExtra, normalizarStatusFatores } from './danoDados';
@@ -177,7 +178,7 @@ export function resumirSecoes(r) {
     const avancado = [];
     if (num(c.usosMax) > 0) avancado.push(plural(num(c.usosMax), 'uso', 'usos'));
     if (num(c.custoTurno.valor) > 0 || c.custoTurnoExtras.some(x => x && num(x.valor) > 0)) avancado.push(c.cobrarAoAtivar ? 'custo por turno e ao ativar' : 'custo por turno');
-    if (num(c.recargaTurnos) > 0) avancado.push(`recarga ${num(c.recargaTurnos)}`);
+    if (normalizarRecargaConfig(c.recargaTurnos)) avancado.push(`recarga ${normalizarRecargaConfig(c.recargaTurnos)}`);
     if (c.reutilizacao && c.reutilizacao.modo) avancado.push('reutilização');
     if (num(c.escudo.valor) > 0) avancado.push('escudo');
     if (c.estagios.habilitado) avancado.push('Estágios ativos');

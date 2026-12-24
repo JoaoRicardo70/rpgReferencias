@@ -246,7 +246,17 @@ describe('editor - valores estranhos em custo por turno e recarga', () => {
         await criar(() => { probe.setCustoTurnoPoder({ modo: 'fixo', valor: '2,5', energia: 'aura' }); });
         expect(p0().custoPorTurno).toEqual({ modo: 'fixo', valor: 2.5, energia: 'aura' });
     });
-    it.each([['-2', false, undefined], ['abc', false, undefined], ['0', false, undefined], ['500', true, 99], ['3.9', true, 3]])('recarga %s => %s/%s', async (entrada, grava, esperado) => {
+    it.each(['-2', 'abc', 'd4', '1d4-1'])('recarga invalida %s: avisa e nao salva', async (entrada) => {
+        const alerta = vi.spyOn(window, 'alert').mockImplementation(() => {});
+        montarStore({ poderes: [] });
+        act(() => { probe.setNomePoder('X'); probe.setDescricaoPoder('d'); probe.setRecargaTurnosPoder(entrada); });
+        await act(async () => { await probe.salvarNovoPoder(); });
+        expect(alerta).toHaveBeenCalledWith(expect.stringContaining('Recarga inválida'));
+        expect(mockState.minhaFicha.poderes).toHaveLength(0);
+        alerta.mockRestore();
+    });
+
+    it.each([['0', false, undefined], ['500', true, 99], ['3.9', true, 3], ['1d4+1', true, '1d4+1']])('recarga %s => %s/%s', async (entrada, grava, esperado) => {
         montarStore();
         await criar(() => { probe.setRecargaTurnosPoder(entrada); });
         expect('recargaTurnos' in p0()).toBe(grava);

@@ -2,6 +2,7 @@
 // ⚔️ DANO RÁPIDO — aplica um dano num personagem pelo Mestre (usado pelo Mapa e pelo arremesso, com o Mapa fechado ou não).
 // Passa antes pela Disputa de Poder e pelas Reduções/Domínio (core/danoRapido.js), escudos e gatilhos.
 // ==========================================
+import { normalizarTiposDano } from '../core/tiposDano';
 import useStore from '../stores/useStore';
 import { salvarFichaSilencioso, enviarParaFeed } from './firebase-sync';
 import { aplicarDanoEmPersonagem } from './danoAlvo';
@@ -13,7 +14,7 @@ import { descreverDisputa } from '../core/disputaPoder';
 import { calcularGanhoFadigaDinamico } from '../core/fadiga';
 import { textoNaBarra } from '../core/vidaCombate';
 
-const GOLPE_DANO_RAPIDO = { nivel: 'normal' };
+const golpeDoDanoRapido = (elemento, tiposDano) => ({ nivel: 'normal', elemento: elemento || '', tiposDano: normalizarTiposDano(tiposDano) });
 
 export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, alvo, dano, elemento, nivelDominioOverride, nivelDominioAtacante, atacante, danoDeDado, danoVerdadeiro, extras = {}) {
     if (!alvo) return;
@@ -40,17 +41,18 @@ export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, al
         return;
     }
 
+    const golpe = golpeDoDanoRapido(elemento, extras.tiposDano);
     let textoEscudo = ''; let textoGatilhos = ''; let textoBarra = '';
     let vidaAntes = 0; let vidaDepois = null; // escala gravada: é o que o Reverter do arremesso devolve
     let escudosDepois; // como os escudos ficaram, se algum absorveu
     if (alvo.nome === meuNome) {
-        const decisoesRapido = perguntarGatilhosDeDano(useStore.getState().minhaFicha, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, golpe: GOLPE_DANO_RAPIDO });
+        const decisoesRapido = perguntarGatilhosDeDano(useStore.getState().minhaFicha, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, golpe });
         const escolhaDoDono = criarEscolhaDoDono();
         updateFicha(f => {
             vidaAntes = Number(f.vida?.atual) || 0;
             // 🛡️ Escudos e Vida temporária absorvem antes (core/escudos.js); o que sobra vai para a Vida.
             // 🔔 Ponto único de dano na Vida (core/danoVida.js): Imunidade total, escudo e gatilhos.
-            const r = aplicarDanoNaVidaDaFicha(f, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, decisoes: decisoesRapido, escolher: escolhaDoDono, golpe: GOLPE_DANO_RAPIDO, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) }); // 💥 Zenkai: dano em si mesmo não conta
+            const r = aplicarDanoNaVidaDaFicha(f, valor, { nome: alvo.nome, nomeEscudo: alvo.nome, decisoes: decisoesRapido, escolher: escolhaDoDono, golpe, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) }); // 💥 Zenkai: dano em si mesmo não conta
             textoEscudo = r.textoEscudo; textoGatilhos = textoDosGatilhos(r);
             textoBarra = r.imune || r.anulado ? '' : textoNaBarra(r.restante, r.danoNaBarra);
             if (!f.combate) f.combate = {};
@@ -63,7 +65,7 @@ export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, al
         salvarFichaSilencioso();
     } else {
         // 🛡️ Escudos e Vida temporária do alvo absorvem antes (services/danoAlvo.js).
-        const r = aplicarDanoEmPersonagem(alvo.nome, alvo.ficha, valor, valorRaw, { elemento, nivelOverride, golpe: GOLPE_DANO_RAPIDO, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) });
+        const r = aplicarDanoEmPersonagem(alvo.nome, alvo.ficha, valor, valorRaw, { elemento, nivelOverride, golpe, ...(atacante && atacante.nome === alvo.nome ? { autoInfligido: true } : {}) });
         textoEscudo = r.texto;
         vidaAntes = Number(alvo.ficha?.vida?.atual) || 0;
         escudosDepois = r.escudosNovos;

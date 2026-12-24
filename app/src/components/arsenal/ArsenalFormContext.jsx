@@ -9,6 +9,7 @@ import { dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { campoEscopoDaReducao } from '../../core/alvoDano';
+import { itemQuebrado } from '../../core/durabilidade';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
 
 // Tipos de arma: lista única em core/requisitosHabilidade.js (TIPOS_ARMA), mais os criados pelo Mestre.
@@ -120,6 +121,7 @@ export function ArsenalFormProvider({ children }) {
     const toggleEquiparItem = useCallback((id) => {
         // Equipar item que eleva o Poder Calculado e foi marcado como Reação gasta uma Reação (core/acaoPoder.js).
         const alvoItem = (minhaFicha?.inventario || []).find(i => i.id === id);
+        if (alvoItem && !alvoItem.equipado && itemQuebrado(alvoItem)) { alert(`${alvoItem.nome || 'Este item'} está quebrado. Conserte-o antes de equipar.`); return; }
         if (alvoItem && !alvoItem.equipado && equiparCobraReacao(alvoItem) && !gastarAcao({ tipoAcao: 'reacao' })) return;
         const textosGatilhos = [];
         updateFicha((ficha) => {

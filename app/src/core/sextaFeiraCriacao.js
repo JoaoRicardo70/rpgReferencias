@@ -25,7 +25,7 @@ import { normalizarUsos } from './usosPoder.js';
 import { normalizarAoAcertar } from './aoAcertar.js';
 import { lerCustosPorTurno, custoPorTurnoParaSalvar } from './custoPorTurno.js';
 import { normalizarEscudoAoLigar } from './escudos.js';
-import { normalizarRecarga, LIMITE_RECARGA } from './recargaPoder.js';
+import { normalizarRecargaConfig, recargaDigitadaInvalida, LIMITE_RECARGA } from './recargaPoder.js';
 import { normalizarReutilizacao, descreverReutilizacao, LIMITE_REUSOS } from './reutilizacao.js';
 import { normalizarAoDesligar } from './aoDesligar.js';
 import { normalizarBloqueioDepois } from './bloqueioDepois.js';
@@ -526,8 +526,9 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     // 💥 Cobra o custo por turno também ao ligar (só faz sentido com custo por turno).
     if (custoTurno.custos.length && d.cobrarAoAtivar === true) objeto.cobrarAoAtivar = true;
     // ⏳ Recarga em turnos (core/recargaPoder.js): inteiro 1 a 99; 0/ausente não grava.
-    const recarga = normalizarRecarga(d.recargaTurnos);
-    if (recarga > 0) objeto.recargaTurnos = recarga;
+    const recarga = normalizarRecargaConfig(d.recargaTurnos);
+    if (recarga) objeto.recargaTurnos = recarga;
+    if (typeof d.recargaTurnos === 'string' && recargaDigitadaInvalida(d.recargaTurnos)) avisos.push('Recarga inválida: ficou sem recarga (use turnos ou um dado como 1d4+1).');
     if (Number(d.recargaTurnos) > LIMITE_RECARGA) avisos.push(`Recarga acima de ${LIMITE_RECARGA} turnos: reduzida para ${LIMITE_RECARGA}.`);
     // 🔁 Reutilização do golpe (core/reutilizacao.js): por nº de alvos OU por chance; inválido não grava nada (nunca "meio reuso") e avisa.
     if (d.reutilizacao !== undefined && d.reutilizacao !== null) {
@@ -632,6 +633,7 @@ export function normalizarHabilidadesInternas(lista, avisos = []) {
         }
         const usosPedidos = Math.floor(Number(bruto.usosMax));
         if (bruto.usosMax !== undefined && bruto.usosMax !== null && bruto.usosMax !== '' && Number.isFinite(usosPedidos) && usosPedidos > 0 && h.usosMax !== usosPedidos) avisos.push(`${rotulo}: usos ${bruto.usosMax} fora do limite; ${h.usosMax ? `ficou ${h.usosMax}` : 'ficou ilimitada'}.`);
+        if (typeof bruto.recargaTurnos === 'string' && Number.isNaN(Number(bruto.recargaTurnos)) && recargaDigitadaInvalida(bruto.recargaTurnos)) avisos.push(`${rotulo}: recarga inválida; ficou sem recarga.`);
         const recargaPedida = Math.floor(Number(bruto.recargaTurnos));
         if (Number.isFinite(recargaPedida) && recargaPedida > 0 && h.recargaTurnos !== recargaPedida) avisos.push(`${rotulo}: recarga ${bruto.recargaTurnos} fora do limite; ${h.recargaTurnos ? `ficou ${h.recargaTurnos} turnos` : 'ficou sem recarga'}.`);
         if (h.tipo === 'passiva') {
@@ -1013,14 +1015,14 @@ const ALVO_SCHEMA = { type: 'STRING', description: 'Personagem que recebe (vazio
 // Gatilhos (core/gatilhos.js): o schema espelha o vocabulário REAL; o que não fechar é descartado por normalizarGatilhos.
 const PROPS_ACAO_GATILHO = {
     tipo: { type: 'STRING', enum: ACOES_GATILHO.map(a => a.id) },
-    modo: { type: 'STRING', description: 'curar/danoEmSi: fixo | percMax | percAtual. danoNoAtacante: percDanoRecebido | fixo. estadoNoAtacante (estado, stacks, duracao) e debuffNoAtacante (atributo evasiva|resistencia|acerto|cd, valor, duracao em turnos dele) agem em quem me atacou (eventos atingido e inimigoErrou). buff: turnos | combate | permanente. ganhoPermanente: somar (linear) | multiplicar (composto: multiplica o Poder atual por 1+%/100); sempre junto de unidade:"percentual" (sem modo nem unidade o valor é bruto, formato antigo).' },
+    modo: { type: 'STRING', description: 'curar/danoEmSi: fixo | percMax | percAtual. danoNoAtacante: percDanoRecebido | fixo. restaurarEnergia (energia, valor): fixo | percMax | percDanoRecebido. estadoNoAtacante (estado, stacks, duracao) e debuffNoAtacante (atributo evasiva|resistencia|acerto|cd, valor, duracao em turnos dele) agem em quem me atacou (eventos atingido e inimigoErrou). buff: turnos | combate | permanente. ganhoPermanente: somar (linear) | multiplicar (composto: multiplica o Poder atual por 1+%/100); sempre junto de unidade:"percentual" (sem modo nem unidade o valor é bruto, formato antigo).' },
     valor: { type: 'NUMBER' }, percMax: { type: 'NUMBER', description: 'definirVida: % da Vida máxima (use valor OU percMax).' },
     nome: { type: 'STRING' }, tipoEscudo: { type: 'STRING', enum: ['escudo', 'vidaTemporaria'] },
     atributo: { type: 'STRING', description: 'buff: atributo do efeito.' }, duracao: { type: 'INTEGER', description: 'buff: turnos (1 a 20). aplicarEstado: turnos que o estado dura (1 a 99), omita se for até remover.' },
     duracaoTurnos: { type: 'INTEGER', description: 'imunidadeTotal: turnos (1 a 10).' }, texto: { type: 'STRING', description: 'mensagem.' },
     id: { type: 'STRING', description: 'contador: id do contador existente na ficha.' }, op: { type: 'STRING', enum: OPS_CONTADOR_ACAO }, sorteio: { type: 'STRING', description: 'contador: "NdM".' },
     estado: { type: 'STRING', description: `aplicarEstado/removerEstado. Ids: ${ESTADOS.map(e => e.id).join(', ')}.` }, stacks: { type: 'INTEGER' },
-    poderId: { type: 'STRING', description: 'ligarPoder/desligarPoder.' },
+    poderId: { type: 'STRING', description: 'ligarPoder/desligarPoder.' }, energia: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo', 'todas'], description: 'restaurarEnergia.' },
     followUpId: { type: 'STRING', description: 'oferecerFollowUp: id OU nome de um Follow Up que já existe na ficha (FUA oferecido: o jogador aceita ou recusa e rola o golpe; a ação nunca ataca sozinha).' },
     custoReducaoPct: { type: 'NUMBER', description: 'oferecerFollowUp: redução (%) do custo de energia do golpe oferecido (0 a 100; 100 = sem custo). Omita se não houver.' },
     semCusto: { type: 'BOOLEAN', description: 'oferecerFollowUp: true = o golpe não gasta energia (o mesmo que custoReducaoPct 100).' },
@@ -1036,7 +1038,7 @@ const GATILHOS_SCHEMA = {
         properties: {
             nome: { type: 'STRING' }, notas: { type: 'STRING' },
             evento: { type: 'OBJECT', properties: { tipo: { type: 'STRING', enum: EVENTOS_GATILHO.map(e => e.id) }, de: { type: 'NUMBER', description: 'vidaAbaixoDe: % maior da faixa.' }, ate: { type: 'NUMBER', description: 'vidaAbaixoDe: % menor da faixa.' }, nivel: { type: 'STRING', enum: [...NIVEIS_ACERTO, FALHA_CRITICA], description: 'acertou/atingido; errou/inimigoErrou só aceitam falha_critica (1 natural no d20).' }, poderId: { type: 'STRING', description: 'poderLigou/poderDesligou (vazio = este Poder; "qualquer").' }, contadorId: { type: 'STRING' }, op: { type: 'STRING', enum: OPS_CONTADOR_EVENTO }, valor: { type: 'NUMBER' }, armaTipo: { type: 'STRING', description: 'armaTrocada: tipo da arma equipada (ex.: espada, arco); vazio = qualquer arma.' } }, required: ['tipo'] },
-            condicoes: { type: 'ARRAY', items: { type: 'STRING' }, description: 'vida_maior_que:N, vida_menor_que:N, em_combate, empunhando_arma[:tipo], alvo_com_estado:<id>, eu_com_estado:<id> (o próprio portador), alvo_vida_abaixo:<%>, alvo_com_debuff, combos_finalizados:<N>, primeiro_ataque_do_turno, aliados_em_campo:<N>[:afiliacao=texto|raca=texto|classe=texto].' },
+            condicoes: { type: 'ARRAY', items: { type: 'STRING' }, description: 'vida_maior_que:N, vida_menor_que:N, golpe_recebido:<elemento ou dano:tipo> (só atingido/danoQueZeraria), em_combate, empunhando_arma[:tipo], alvo_com_estado:<id>, eu_com_estado:<id> (o próprio portador), alvo_vida_abaixo:<%>, alvo_com_debuff, combos_finalizados:<N>, primeiro_ataque_do_turno, aliados_em_campo:<N>[:afiliacao=texto|raca=texto|classe=texto].' },
             limite: { type: 'OBJECT', properties: { max: { type: 'INTEGER' }, por: { type: 'STRING', enum: PERIODOS_GATILHO.map(p => p.id) } } },
             acoes: {
                 type: 'ARRAY', description: `Até ${LIMITE_ACOES_POR_GATILHO} ações. rolarTabela: {"tipo":"rolarTabela","dado":"1d6","resultados":[{"ate":3,"texto":"...","acoes":[...]}]} (até ${LIMITE_LINHAS_TABELA} faixas, "ate" crescente). pedirEscolha: {"tipo":"pedirEscolha","pergunta":"...","opcoes":[{"texto":"...","acoes":[...]}]} (2 a ${LIMITE_OPCOES_ESCOLHA} opções).`,
@@ -1075,7 +1077,7 @@ const HABILIDADES_INTERNAS_SCHEMA = {
             custo: { type: 'OBJECT', description: 'Energia gasta ao usar.', properties: { modo: { type: 'STRING', enum: ['fixo', 'percMax'] }, valor: { type: 'NUMBER' }, energia: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } } },
             usosMax: { type: 'INTEGER', description: 'Usos (1 a 99). Omita se ilimitada.' },
             usosPor: { type: 'STRING', enum: ['cena', 'descanso'] },
-            recargaTurnos: { type: 'INTEGER', description: 'Turnos de espera entre usos (1 a 99).' },
+            recargaTurnos: { type: 'STRING', description: 'Turnos de espera entre usos (1 a 99) ou dado ("1d4+1").' },
             semPoderLigado: { type: 'BOOLEAN', description: 'true se dá para usar com o Poder desligado.' },
             secreta: { type: 'BOOLEAN', description: 'true para não anunciar o uso no feed (só o Mestre vê).' },
             anula: { type: 'OBJECT', description: `Anula no ALVO, até o próximo turno dele: habilidade = uma habilidade/Técnica dele (não liga nem conta); atributo = um atributo (${ATRIBUTOS_ANULAVEIS.map(a => a.rotulo).join(', ')}) fica só com a base, sem bônus nem multiplicadores. Quem usa escolhe qual na hora.`, properties: { habilidade: { type: 'BOOLEAN' }, atributo: { type: 'BOOLEAN' } } },
@@ -1118,7 +1120,7 @@ export const DECLARACOES_CRIACAO = [
                 cobrarAoAtivar: { type: 'BOOLEAN', description: 'true se o custo por turno também é cobrado UMA vez ao ligar/ativar (ex.: Portões, Instinto). Só com custoPorTurno. Omita se não.' },
                 danoVerdadeiro: { type: 'BOOLEAN', description: 'true se o dano deste Poder é Dano Verdadeiro (ignora resistências e imunidades). Omita se não for.' },
                 escudoAoLigar: { type: 'OBJECT', description: 'Barreira/escudo/vida temporária que o Poder cria ao ser ligado e some ao desligar (ex.: Domo Gélido com 1600). Omita se não houver.', properties: { nome: { type: 'STRING' }, valor: { type: 'NUMBER', description: 'Pontos de vida da barreira (escala do dano).' }, tipo: { type: 'STRING', enum: ['escudo', 'vidaTemporaria'] } }, required: ['nome', 'valor'] },
-                recargaTurnos: { type: 'INTEGER', description: 'Turnos do dono a esperar para usar de novo (1 a 99). Omita se não houver recarga.' },
+                recargaTurnos: { type: 'STRING', description: 'Turnos do dono a esperar para usar de novo: 1 a 99 ou dado ("1d4+1"). Omita se não houver.' },
                 reutilizacao: { type: 'OBJECT', description: `O golpe é reusado SEM pagar o custo de novo. Por nº de alvos atingidos: {"porAlvos":{"1":5,"2":3,"3":2}} (5 reusos se acertar 1 alvo, 3 se 2, 2 se 3 ou mais). Por chance: {"chance":50,"max":3,"extra":"50d4"} (cada reuso só ocorre com 50% de chance, até 3, somando o dado extra ao dano de cada reuso; \"extra\" opcional). Máx. ${LIMITE_REUSOS} reusos. Use só um dos dois modos; omita se não houver reuso.`, properties: { porAlvos: { type: 'OBJECT', description: 'Chave = nº de alvos atingidos ("1","2","3"...), valor = quantos reusos.' }, chance: { type: 'NUMBER', description: '% de chance de cada reuso (1 a 100).' }, max: { type: 'INTEGER', description: `Máximo de reusos (1 a ${LIMITE_REUSOS}).` }, extra: { type: 'STRING', description: 'Dado somado ao dano de cada reuso, formato NdM (opcional).' } } },
                 gatilhos: GATILHOS_SCHEMA,
                 auraTurno: { type: 'OBJECT', description: 'Opcional: enquanto ligada, cria uma área que acompanha o personagem e age, sem teste de acerto, em quem COMEÇA O TURNO dentro ("aura de 3 casas: 7d10 por turno", "o inimigo dentro perde 10% de mana por turno para o usuário"). Precisa de dano, estados ou dreno.', properties: { raio: { type: 'INTEGER', description: `Casas (1 a ${RAIO_AURA_MAX}).` }, alvos: { type: 'STRING', enum: ALVOS_AURA.map(a => a.id) }, dano: { type: 'OBJECT', properties: { valor: { type: 'STRING', description: 'Ex.: 7d10+20 ou 300.' }, elemento: { type: 'STRING' } }, required: ['valor'] }, estados: ESTADOS_SCHEMA, dreno: { type: 'OBJECT', properties: { energia: { type: 'STRING', enum: ENERGIAS_AURA }, pct: { type: 'NUMBER', description: '% do máximo do alvo.' }, roubar: { type: 'BOOLEAN', description: 'true = a energia vai para o usuário.' } }, required: ['energia', 'pct'] } }, required: ['raio'] },

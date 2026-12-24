@@ -1,7 +1,8 @@
 import React, { useState, useCallback } from 'react';
-import { FALHA_CRITICA, ATRIBUTOS_DEBUFF_ATACANTE, normalizarGatilhos, normalizarAcaoGatilho, descreverGatilho, descreverAcaoGatilho, EVENTOS_GATILHO, NIVEIS_ACERTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, MIN_OPCOES_ESCOLHA } from '../../core/gatilhos';
+import { ENERGIAS_DO_GATILHO, FALHA_CRITICA, ATRIBUTOS_DEBUFF_ATACANTE, normalizarGatilhos, normalizarAcaoGatilho, descreverGatilho, descreverAcaoGatilho, EVENTOS_GATILHO, NIVEIS_ACERTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, MIN_OPCOES_ESCOLHA } from '../../core/gatilhos';
 import { ESTADOS } from '../../core/condicoes';
 import { TIPOS_ESCUDO } from '../../core/escudos';
+import { GRUPOS_ALVO_DANO } from '../../core/alvoDano';
 
 // 🔔 Editor de Gatilhos de um Poder (core/gatilhos.js, Fases 1 a 3: automático ou opcional, tabela de dado e dano no atacante).
 // `contadores` e `poderes` (da ficha) alimentam as listas de contador e de Poder; sem eles os campos ficam sem opções.
@@ -11,6 +12,7 @@ const ACOES_DO_FORMULARIO = [
     { id: 'anularDano', rotulo: 'Anular o dano' },
     { id: 'definirVida', rotulo: 'Ficar com N de vida' },
     { id: 'curar', rotulo: 'Curar % da Vida máxima' },
+    { id: 'restaurarEnergia', rotulo: 'Recuperar energia' },
     { id: 'escudo', rotulo: 'Ganhar escudo' },
     { id: 'limparCondicoes', rotulo: 'Limpar condições' },
     { id: 'imunidadeTotal', rotulo: 'Imunidade total por N turnos' },
@@ -37,23 +39,29 @@ const EXPLICACAO_MODO = {
     opcional: 'Opcional: só vale armado. O dono e o Mestre armam e desarmam no cartão do Poder; armado conta como "sim" antecipado, mesmo com o dono fora.',
 };
 
-const FORMULARIO_VAZIO = { id: '', nome: '', evento: 'danoQueZeraria', de: '10', ate: '1', nivel: 'qualquer', poderEvento: '', armaTipoEvento: '', contadorEvento: '', opEvento: '>=', valorEvento: '', vidaMaiorQue: '', limite: '', acoes: [], mestreDesligou: false, modo: 'automatico', armado: true, perguntar: false };
-const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
+const FORMULARIO_VAZIO = { id: '', nome: '', evento: 'danoQueZeraria', de: '10', ate: '1', nivel: 'qualquer', poderEvento: '', armaTipoEvento: '', contadorEvento: '', opEvento: '>=', valorEvento: '', vidaMaiorQue: '', golpeRecebido: '', limite: '', acoes: [], mestreDesligou: false, modo: 'automatico', armado: true, perguntar: false };
+const ACAO_VAZIA = { tipo: 'anularDano', valor: '', nome: '', tipoEscudo: 'escudo', texto: '', contadorId: '', op: 'somar', sorteio: '', estado: 'queimado', duracaoEstado: '', poderId: '', energia: 'mana', modoEnergia: 'percMax', modoDano: 'fixo', modoAtacante: 'percDanoRecebido', atributoDebuff: 'evasiva', gpModo: 'fixo', gpFator: '', gpZerar: false, gpComo: 'somar', gpDuracao: 'permanente', followUpId: '', custoReducaoPct: '', naoGeraOutro: false };
 const TABELA_VAZIA = { dado: '1d4', linhas: [{ ate: '1', texto: '', acoes: [] }], alvo: 0 };
 const ESCOLHA_VAZIA = { pergunta: '', opcoes: [{ texto: '', acoes: [] }, { texto: '', acoes: [] }], alvo: 0 };
+
+const EVENTOS_COM_GOLPE_SOFRIDO = ['atingido', 'danoQueZeraria', 'vidaAbaixoDe'];
+
+// A condição que o formulário mostra e regrava; as demais ficam em `outrasCondicoes`, intactas.
+const condicaoDoGolpe = (g) => (EVENTOS_COM_GOLPE_SOFRIDO.includes(g.evento && g.evento.tipo) ? (g.condicoes || []).find(c => c.startsWith('golpe_recebido:')) : undefined);
 
 function formularioDe(g) {
     return {
         id: g.id, nome: g.nome, evento: g.evento.tipo, de: String(g.evento.de ?? '10'), ate: String(g.evento.ate ?? '1'),
         nivel: g.evento.nivel || 'qualquer', poderEvento: g.evento.poderId || '', armaTipoEvento: g.evento.armaTipo || '', contadorEvento: g.evento.contadorId || '', opEvento: g.evento.op || '>=', valorEvento: g.evento.valor !== undefined ? String(g.evento.valor) : '',
         vidaMaiorQue: ((g.condicoes || []).find(c => c.startsWith('vida_maior_que:')) || '').split(':')[1] || '',
+        golpeRecebido: (condicaoDoGolpe(g) || '').slice('golpe_recebido:'.length),
         limite: g.limite ? `${g.limite.max}:${g.limite.por}` : '',
         acoes: g.acoes, mestreDesligou: g.mestreDesligou === true,
         modo: g.modo === 'opcional' ? 'opcional' : 'automatico', armado: g.armado === true, perguntar: g.perguntar === true,
         // O gatilho original segue junto: notas, prioridade e passivo não são editados aqui e não podem se perder.
         original: g,
         // Condições que o formulário não edita seguem junto.
-        outrasCondicoes: (g.condicoes || []).filter(c => !c.startsWith('vida_maior_que:')),
+        outrasCondicoes: (g.condicoes || []).filter(c => !c.startsWith('vida_maior_que:') && c !== condicaoDoGolpe(g)),
     };
 }
 
@@ -73,6 +81,8 @@ function gatilhoDe(f) {
     const [max, por] = f.limite ? f.limite.split(':') : [null, null];
     const condicoes = [...(f.outrasCondicoes || [])];
     if (String(f.vidaMaiorQue).trim() !== '') condicoes.push(`vida_maior_que:${String(f.vidaMaiorQue).trim()}`);
+    // Só os eventos que vêm de um golpe sabem de que tipo ele era.
+    if (f.golpeRecebido && EVENTOS_COM_GOLPE_SOFRIDO.includes(f.evento)) condicoes.push(`golpe_recebido:${f.golpeRecebido}`);
     const base = { ...(f.original || {}) };
     delete base.limite; delete base.mestreDesligou; delete base.modo; delete base.armado; delete base.perguntar;
     const opcional = f.modo === 'opcional';
@@ -93,6 +103,7 @@ function acaoDe(a) {
     switch (a.tipo) {
         case 'definirVida': return { tipo: 'definirVida', valor: a.valor };
         case 'curar': return { tipo: 'curar', modo: 'percMax', valor: a.valor };
+        case 'restaurarEnergia': return { tipo: 'restaurarEnergia', energia: a.energia, modo: a.modoEnergia, valor: a.valor };
         case 'escudo': return { tipo: 'escudo', nome: a.nome, valor: a.valor, tipoEscudo: a.tipoEscudo };
         case 'imunidadeTotal': return { tipo: 'imunidadeTotal', duracaoTurnos: a.valor || 1 };
         case 'mensagem': return { tipo: 'mensagem', texto: a.texto };
@@ -149,13 +160,25 @@ function CamposDaAcao({ acao, setAcao, anularDanoOk, permitirTabela, nomes, onAd
                     <div className="gatilho-dica">Ex.: 50 acertos de +2%: somar = +100% no bônus; multiplicar = Poder x2,69 (cada ganho multiplica o Poder atual).</div>
                 </>
             )}
-            {['definirVida', 'curar', 'escudo', 'imunidadeTotal', 'danoEmSi', 'danoNoAtacante', 'aplicarEstado', 'estadoNoAtacante', 'debuffNoAtacante'].includes(acao.tipo) && (
+            {['definirVida', 'curar', 'restaurarEnergia', 'escudo', 'imunidadeTotal', 'danoEmSi', 'danoNoAtacante', 'aplicarEstado', 'estadoNoAtacante', 'debuffNoAtacante'].includes(acao.tipo) && (
                 <input type="number" min="0" aria-label={`Valor da ação${sufixo}`} placeholder={acao.tipo === 'curar' ? '% da Vida' : acao.tipo === 'imunidadeTotal' ? 'turnos' : acao.tipo === 'aplicarEstado' || acao.tipo === 'estadoNoAtacante' ? 'stacks' : acao.tipo === 'debuffNoAtacante' ? 'pontos que ele perde' : acao.tipo === 'danoNoAtacante' && acao.modoAtacante === 'percDanoRecebido' ? '% do dano recebido (antes do escudo)' : 'valor'} value={acao.valor} onChange={e => setAcao({ ...acao, valor: e.target.value })} />
             )}
             {acao.tipo === 'escudo' && (
                 <>
                     <input type="text" maxLength={40} aria-label={`Nome do escudo${sufixo}`} placeholder="Nome do escudo" value={acao.nome} onChange={e => setAcao({ ...acao, nome: e.target.value })} />
                     <select aria-label={`Tipo do escudo${sufixo}`} value={acao.tipoEscudo} onChange={e => setAcao({ ...acao, tipoEscudo: e.target.value })}>{TIPOS_ESCUDO.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select>
+                </>
+            )}
+            {acao.tipo === 'restaurarEnergia' && (
+                <>
+                    <select aria-label={`Como recupera a energia${sufixo}`} value={acao.modoEnergia} onChange={e => setAcao({ ...acao, modoEnergia: e.target.value })}>
+                        <option value="percMax">% do máximo</option>
+                        <option value="fixo">pontos fixos</option>
+                        <option value="percDanoRecebido">% do dano recebido (antes do escudo)</option>
+                    </select>
+                    <select aria-label={`Energia recuperada${sufixo}`} value={acao.energia} onChange={e => setAcao({ ...acao, energia: e.target.value })}>
+                        {ENERGIAS_DO_GATILHO.map(k => <option key={k} value={k}>{k === 'todas' ? 'todas as energias' : k}</option>)}
+                    </select>
                 </>
             )}
             {acao.tipo === 'danoEmSi' && (
@@ -381,6 +404,14 @@ export default function GatilhosEditor({ gatilhos, onChange, descartados = [], c
                     {form.evento === 'contadorAtingiu' && <div className="gatilho-dica">Só dispara quando um gatilho muda o contador (não quando você o altera à mão na ficha) e só na hora em que ele passa a valer.</div>}
                     {form.evento === 'danoQueZeraria' && <div className="gatilho-dica">"Ficar com N de vida" já anula o golpe. "Curar" cura antes do dano e, se ainda assim a Vida zerar, não salva.</div>}
                     <label className="gatilho-condicao">Só se a Vida for maior que <input type="number" min="0" aria-label="Só se a Vida for maior que" placeholder="(sem condição)" value={form.vidaMaiorQue} onChange={e => setForm({ ...form, vidaMaiorQue: e.target.value })} /></label>
+                    {EVENTOS_COM_GOLPE_SOFRIDO.includes(form.evento) && (
+                        <label className="gatilho-condicao">Só se o golpe for de{' '}
+                            <select aria-label="Só se o golpe for de" value={form.golpeRecebido} onChange={e => setForm({ ...form, golpeRecebido: e.target.value })}>
+                                <option value="">qualquer tipo</option>
+                                {GRUPOS_ALVO_DANO.map(g => <optgroup key={g.titulo} label={g.titulo}>{g.itens.map(i => <option key={i.id} value={i.id}>{i.rotulo}</option>)}</optgroup>)}
+                            </select>
+                        </label>
+                    )}
                     <select aria-label="Limite de usos do gatilho" value={form.limite} onChange={e => setForm({ ...form, limite: e.target.value })}>
                         <option value="">Sem limite</option>
                         <option value="1:turno">1 vez por turno</option>
