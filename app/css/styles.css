@@ -2823,6 +2823,13 @@ body.theme-grimorio .ficha-grimorio .ganho-permanente-linha input { background: 
 body.theme-grimorio .ficha-grimorio .regen-resumo { background: transparent; }
 body.theme-grimorio .ficha-grimorio .regen-resumo-titulo { font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 1.2em; }
 
+/* Etapa 3: Análise de Poder (pílulas e Ascensão/Divisores) no estilo do livro. */
+body.theme-grimorio .ficha-grimorio .ficha-ascensao [style*="background: rgba(0, 0, 0, 0.8"] { background: color-mix(in srgb, var(--grim-pagina) 82%, #000000 18%) !important; border: 1px solid var(--grim-linha) !important; box-shadow: none !important; color: var(--grim-tinta) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-ascensao [style*="background: rgba(0, 0, 0, 0.05)"] { border-color: var(--grim-linha) !important; box-shadow: none !important; }
+body.theme-grimorio .ficha-grimorio .ficha-ascensao .btn-prestigio-passo { border-color: var(--grim-energia-texto); background: transparent; color: var(--grim-energia-texto); }
+body.theme-grimorio .ficha-grimorio .ficha-ascensao .btn-prestigio-passo:hover:not(:disabled) { background: var(--grim-energia); color: var(--grim-sobre-energia); }
+body.theme-grimorio .ficha-grimorio .ficha-ascensao .btn-ascender { background: var(--grim-energia); color: var(--grim-sobre-energia); box-shadow: none; }
+
 /* Telas menores: Sumário vira faixa no topo e a coluna da carta desce para depois da página. */
 @media (max-width: 1180px) {
     .grim-ficha-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -2836,6 +2843,14 @@ body.theme-grimorio .ficha-grimorio .regen-resumo-titulo { font-family: 'Cormora
     body.theme-grimorio .ficha-diario.ficha-grimorio { padding: 44px 18px 70px 22px !important; }
     body.theme-grimorio .ficha-diario.ficha-grimorio::before, .grim-livro-estrelas { display: none; }
     .grim-cabecalho-livro { flex-direction: column; gap: 2px; }
+    .grim-sumario-ficha { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .grim-sumario-ficha::-webkit-scrollbar { display: none; }
+    .grim-sumario-ficha-item { flex: 0 0 auto; white-space: nowrap; }
+    body.theme-grimorio .ficha-grimorio .ficha-botoes-topo { position: static !important; justify-content: flex-end; flex-wrap: wrap; gap: 8px !important; margin: -24px 0 14px; }
+    body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button { padding: 6px 12px !important; font-size: 0.85em !important; }
+    body.theme-grimorio .ficha-grimorio h1 { font-size: 2.1em !important; overflow-wrap: anywhere; }
+    body.theme-grimorio .ficha-grimorio .swoop-container > * { min-width: 0; max-width: 100%; }
+    body.theme-grimorio .ficha-grimorio .swoop-container h2 { font-size: 1.45em !important; overflow-wrap: anywhere; }
 }
 
 /* Capítulos da Classificação e do Relicário como abas (no lugar de folhear) */
@@ -3489,6 +3504,10 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .escudo-poder-campo input[type="number"] { max-width: 90px; }
 .prof-energia-campo label { display: block; color: var(--cor-destaque); font-size: 0.85em; font-weight: bold; }
 .prof-energia-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 6px; }
+
+/* 🎲 Opções da próxima rolagem na aba Testes */
+.testes-opcao span { display: block; color: #aaa; font-size: 0.85em; }
+.testes-opcao select { width: 100%; margin: 0; }
 
 /* 🔔 Gatilhos de um Poder (components/poderes/GatilhosEditor.jsx, core/gatilhos.js) */
 .gatilhos-editor-celula { grid-column: 1 / -1; }
