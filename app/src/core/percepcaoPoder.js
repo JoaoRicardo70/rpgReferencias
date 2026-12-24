@@ -72,13 +72,14 @@ export function listarEfeitosDeAtributo(ficha, atributo) {
         somar(fonte.efeitosPassivos);
     };
 
-    (ficha.poderes || []).forEach(p => {
+    const listaDe = (v) => (Array.isArray(v) ? v : []); // ficha malformada (o banco às vezes devolve objeto no lugar de lista) não derruba a tela
+    listaDe(ficha.poderes).forEach(p => {
         if (!p) return;
         const r = resolverEfeitosEntidade(p, ficha);
         if (p.ativa) somar(r.efeitos);
         somar(r.efeitosPassivos);
     });
-    (ficha.inventario || []).forEach(item => {
+    listaDe(ficha.inventario).forEach(item => {
         if (!item || !item.equipado) return;
         const forma = item.formaAtivaId && Array.isArray(item.formas) ? item.formas.find(f => f && f.id === item.formaAtivaId) : null;
         if (!(forma && forma.acumulaFormaBase === false)) {
@@ -87,14 +88,14 @@ export function listarEfeitosDeAtributo(ficha, atributo) {
         }
         somarForma(item);
     });
-    (ficha.seresSelados || []).forEach(ser => {
+    listaDe(ficha.seresSelados).forEach(ser => {
         if (!ser || !ser.ativo) return;
         const r = resolverEfeitosEntidade(ser, ficha);
         somar(r.efeitos);
         somar(r.efeitosPassivos);
         somarForma(ser);
     });
-    (ficha.passivas || []).forEach(p => { if (p) somar(p.efeitos); });
+    listaDe(ficha.passivas).forEach(p => { if (p) somar(p.efeitos); });
     try { somar(getEfeitosDeClasse(ficha)); } catch (e) { /* sem classe registrada */ }
     return lista;
 }

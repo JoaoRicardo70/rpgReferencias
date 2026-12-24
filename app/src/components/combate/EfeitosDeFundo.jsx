@@ -4,6 +4,7 @@ import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { novoPicoFuria } from '../../core/furia';
 import useArremessoAutomatico from '../mapa/useArremessoAutomatico';
 import useExpansoesDeDominio from '../../hooks/useExpansoesDeDominio';
+import useAdaptacaoPorTipo from '../../hooks/useAdaptacaoPorTipo';
 import useGolpesNaLuta from '../../hooks/useGolpesNaLuta';
 
 // ⚙️ Efeitos que precisam rodar o tempo todo, em qualquer aba (as abas fora da tela são desmontadas pra navegação ficar leve):
@@ -18,6 +19,7 @@ export default function EfeitosDeFundo() {
     const adicionarAviso = useStore(s => s.adicionarAviso);
     useArremessoAutomatico(); // só age no app do Mestre
     useGolpesNaLuta(); // ⚔️ gatilho "quando qualquer um acertar um golpe na luta"
+    useAdaptacaoPorTipo(); // 🧬 resistência que cresce com golpes do mesmo tipo
     useExpansoesDeDominio(); // 🌀 abre, aplica e desfaz as Expansões de Domínio (próprias; NPCs no app do Mestre)
 
     useEffect(() => {
