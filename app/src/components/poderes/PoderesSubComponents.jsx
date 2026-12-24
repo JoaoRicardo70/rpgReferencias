@@ -6,6 +6,8 @@ import TiposDanoEditor from '../shared/TiposDanoEditor';
 import DadoPorAlvoEditor from '../shared/DadoPorAlvoEditor';
 import DadoPorCustoEditor from '../shared/DadoPorCustoEditor';
 import BloqueioDepoisEditor from '../shared/BloqueioDepoisEditor';
+import TesteAtivarEditor from '../shared/TesteAtivarEditor';
+import { descreverTesteAtivar } from '../../core/testeAtivar';
 import { descreverBloqueioDepois } from '../../core/bloqueioDepois';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import HabilidadesDoPoder from './HabilidadesDoPoder';
@@ -955,6 +957,7 @@ export function PoderesLista() {
                         descreverCustoPorTurno(p) && { k: 'turno', cls: 'custo-turno-selo', t: `🔋 ${descreverCustoPorTurno(p)}`, title: 'Energia cobrada no início de cada turno enquanto ligada' },
                         descreverReutilizacao(p.reutilizacao) && { k: 'reuso', cls: 'custo-turno-selo', t: `🔁 ${descreverReutilizacao(p.reutilizacao)}`, title: 'Depois do golpe, ele é rolado de novo sem custo' },
                         descreverRecarga(p) && { k: 'recarga', cls: `recarga-poder-selo${p.recargaRestante > 0 ? ' em-recarga' : ''}`, t: descreverRecarga(p), title: 'Recarga em turnos antes de ligar de novo' },
+                        descreverTesteAtivar(p) && { k: 'testeAtivar', cls: 'grimorio-selo', t: `🎲 ${descreverTesteAtivar(p)}`, title: 'Rolagem feita ao clicar em Ligar; se falhar, não liga' },
                         descreverBloqueioDepois(p) && { k: 'bloqueio', cls: 'grimorio-selo', t: `⛔ ${descreverBloqueioDepois(p)}`, title: 'O que fica bloqueado quando esta habilidade desliga' },
                         descreverOrigem(p.origem) && { k: 'origem', cls: 'origem-poder-selo', t: descreverOrigem(p.origem), title: 'Origem do poder (informativa)' },
                         itemAnulado(minhaFicha, 'poderes', p.id) && { k: 'anulada', cls: 'grimorio-selo gp-selo-anulado', t: '🚫 Anulada até o próximo turno', title: 'Alguém anulou esta habilidade: não liga nem conta até o próximo turno' },
@@ -1218,6 +1221,7 @@ export function PoderesLista() {
                                 <MarcasEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorAlvoEditor colecao="poderes" itemId={p.id} />
                                 <DadoPorCustoEditor colecao="poderes" itemId={p.id} />
+                                <TesteAtivarEditor itemId={p.id} />
                                 <BloqueioDepoisEditor itemId={p.id} />
                                 <GenjutsuEditor colecao="poderes" itemId={p.id} />
                                 <EstadosGolpeEditor colecao="poderes" itemId={p.id} comReflexo />

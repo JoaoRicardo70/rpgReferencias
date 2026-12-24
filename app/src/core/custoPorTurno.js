@@ -137,6 +137,14 @@ export function cobrarCustoDeAtivacao(ficha, p) {
     return { cobra: true, ok: true, gastos: parciais.map(g => ({ key: g.energia, valor: g.bruto })), texto };
 }
 
+// Só confere: o texto de quem não tem energia para o custo de ativação ('' = tem). Não mexe na ficha.
+export function faltaEnergiaParaLigar(ficha, poder) {
+    const copia = { ...ficha };
+    ENERGIAS_CUSTO.forEach((k) => { if (copia[k]) copia[k] = { ...copia[k] }; });
+    const r = cobrarCustoDeAtivacao(copia, poder);
+    return r.ok ? '' : r.texto;
+}
+
 // Desliga um Poder NO RASCUNHO pelo mesmo caminho do togglePoder (captura máximos -> desliga -> mantém a % dos vitais).
 // 🌳 Em cascata: o que exigia este Poder ligado (requisitos, core/requisitosHabilidade.js) desliga junto.
 export function desligarPoderNoRascunho(ficha, id, { semBloqueio = false } = {}) {

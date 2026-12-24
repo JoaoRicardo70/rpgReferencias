@@ -1,4 +1,5 @@
 import { motivoItemAnulado } from '../../core/anulacao';
+import { rolarTesteAtivar, registrarFalhaAoAtivar } from '../../core/testeAtivar';
 import { iniciarBloqueioDepois, motivoCustosBloqueados, textoBloqueioIniciado } from '../../core/bloqueioDepois';
 import { itemDeFora } from '../../core/grimorioCartao';
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
@@ -14,7 +15,7 @@ import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplic
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
-import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
+import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, faltaEnergiaParaLigar, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
 import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
 import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 import { normalizarRecarga, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
@@ -853,6 +854,11 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             const req = avaliarRequisitos(minhaFicha, atual, cenarioMesaRef.current);
             if (!req.ok) { alert(textoFaltaRequisitos(atual, req)); return; }
         }
+        // 🎲 Teste para ligar (core/testeAtivar.js): rola fora do rascunho para o Immer não rolar de novo.
+        const semEnergia = atual && !atual.ativa ? faltaEnergiaParaLigar(minhaFicha, atual) : '';
+        if (semEnergia) { alert(semEnergia); return; } // sem energia nem rola: a tentativa não se perde
+        const teste = atual && !atual.ativa ? rolarTesteAtivar(minhaFicha, atual) : null;
+        let testeValeu = false;
         // 💥 Ao desligar à mão (core/aoDesligar.js): rola os dados fora do rascunho para o dano não se repetir se o Immer reexecutar.
         const danoAoDesligar = atual && atual.ativa && !(opcoes && opcoes.semAoDesligar) ? rolarAoDesligar(atual) : 0;
         // Dano realmente aplicado no rascunho (o clique pode chegar com `minhaFicha` velho): só ele vai para o Feed.
@@ -880,6 +886,10 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             if (!p.ativa && emRecarga(p)) return;
             if (!p.ativa && motivoCustosBloqueados(ficha, lerCustosPorTurno(p.custoPorTurno).custos)) return;
             if (!p.ativa && poderBloqueado(cenarioMesaRef.current, ficha, p).bloqueado) return;
+
+            // 🎲 Falhou no teste: não liga e não gasta energia nem uso.
+            testeValeu = !p.ativa && !!teste;
+            if (testeValeu && !teste.passou) { registrarFalhaAoAtivar(ficha, p); return; }
 
             // 💥 Custo na ativação (opção do Poder `cobrarAoAtivar`, core/custoPorTurno.js): cobra uma vez ao LIGAR; sem energia, não liga.
             if (!p.ativa) {
@@ -918,6 +928,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
 
         if (faltouAtivacao) { alert(faltouAtivacao); return; }
         salvarFichaSilencioso();
+        if (testeValeu) enviarParaFeed({ tipo: 'skill', nome: meuNome, nomeTeste: `Ligar ${atual.nome}`, atributoAlvo: 'ativar', total: teste.total, detalheCalc: `${teste.rotulo}: dado ${teste.dado}, precisava de ${teste.cd}. ${teste.passou ? 'Ligou.' : 'Não ligou.'}` });
+        if (testeValeu && !teste.passou) alert(`"${atual.nome}" não ligou: tirou ${teste.total} e precisava de ${teste.cd}.${Number(minhaFicha.iniciativa) > 0 ? ' Dá para tentar de novo no próximo turno.' : ''}`);
         if (textoAtivacao) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔋 ${textoAtivacao}` });
         if (semEspacoEscudo) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🛡️ Sem espaço para o escudo de ${semEspacoEscudo}` });
         if (textosGatilhosDesligar.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosGatilhosDesligar.join(' · ')}` });

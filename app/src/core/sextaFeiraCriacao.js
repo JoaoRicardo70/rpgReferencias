@@ -29,6 +29,7 @@ import { normalizarRecarga, LIMITE_RECARGA } from './recargaPoder.js';
 import { normalizarReutilizacao, descreverReutilizacao, LIMITE_REUSOS } from './reutilizacao.js';
 import { normalizarAoDesligar } from './aoDesligar.js';
 import { normalizarBloqueioDepois } from './bloqueioDepois.js';
+import { normalizarTesteAtivar } from './testeAtivar.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EVENTOS_GATILHO, ACOES_GATILHO, PERIODOS_GATILHO, NIVEIS_ACERTO, OPS_CONTADOR_ACAO, OPS_CONTADOR_EVENTO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES_POR_GATILHO, LIMITE_LINHAS_TABELA, LIMITE_OPCOES_ESCOLHA, descreverGatilho } from './gatilhos.js';
 import { fatoresComApelidos } from './formulaDano.js';
@@ -534,6 +535,11 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     if (d.bloqueioDepois !== undefined && d.bloqueioDepois !== null && d.bloqueioDepois !== '') {
         const bloqueio = normalizarBloqueioDepois(d.bloqueioDepois);
         if (bloqueio) objeto.bloqueioDepois = bloqueio; else avisos.push('Bloqueio depois do uso ignorado: precisa de turnos e do que fica bloqueado (energias e/ou tecnicas).');
+    }
+    // 🎲 Teste para ligar (core/testeAtivar.js); inválido é ignorado com aviso.
+    if (d.testeAtivar !== undefined && d.testeAtivar !== null && d.testeAtivar !== '') {
+        const testeAtivar = normalizarTesteAtivar(d.testeAtivar);
+        if (testeAtivar) objeto.testeAtivar = testeAtivar; else avisos.push('Teste para ligar ignorado: precisa do teste e do total mínimo (cd).');
     }
     // 💥 Efeito ao desligar à mão (core/aoDesligar.js): dados de dano em si; inválido é ignorado com aviso.
     if (d.aoDesligar !== undefined && d.aoDesligar !== null && d.aoDesligar !== '') {
@@ -1096,6 +1102,7 @@ export const DECLARACOES_CRIACAO = [
                 recargaTurnos: { type: 'INTEGER', description: 'Turnos do dono a esperar para usar de novo (1 a 99). Omita se não houver recarga.' },
                 reutilizacao: { type: 'OBJECT', description: `O golpe é reusado SEM pagar o custo de novo. Por nº de alvos atingidos: {"porAlvos":{"1":5,"2":3,"3":2}} (5 reusos se acertar 1 alvo, 3 se 2, 2 se 3 ou mais). Por chance: {"chance":50,"max":3,"extra":"50d4"} (cada reuso só ocorre com 50% de chance, até 3, somando o dado extra ao dano de cada reuso; \"extra\" opcional). Máx. ${LIMITE_REUSOS} reusos. Use só um dos dois modos; omita se não houver reuso.`, properties: { porAlvos: { type: 'OBJECT', description: 'Chave = nº de alvos atingidos ("1","2","3"...), valor = quantos reusos.' }, chance: { type: 'NUMBER', description: '% de chance de cada reuso (1 a 100).' }, max: { type: 'INTEGER', description: `Máximo de reusos (1 a ${LIMITE_REUSOS}).` }, extra: { type: 'STRING', description: 'Dado somado ao dano de cada reuso, formato NdM (opcional).' } } },
                 gatilhos: GATILHOS_SCHEMA,
+                testeAtivar: { type: 'OBJECT', description: 'Opcional: rolagem exigida para LIGAR a habilidade; se falhar, não liga ("role um d20 puro e tire mais de 5" = {"teste":"puro","cd":6}). cd = total mínimo.', properties: { teste: { type: 'STRING', enum: ['puro', ...IDS_DE_TESTE] }, cd: { type: 'INTEGER' } }, required: ['teste', 'cd'] },
                 bloqueioDepois: { type: 'OBJECT', description: 'Opcional: o que fica bloqueado DEPOIS que a habilidade desliga ("após o fim, não pode usar chakra por 4 turnos" = {"turnos":4,"energias":["chakra"]}; "só habilidades corporais por 2 turnos" = {"turnos":2,"energias":["mana","aura","chakra"],"tecnicas":true}).', properties: { turnos: { type: 'INTEGER' }, energias: { type: 'ARRAY', items: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } }, tecnicas: { type: 'BOOLEAN' } }, required: ['turnos'] },
                 aoDesligar: { type: 'OBJECT', description: 'Dano em si quando desligado à mão. Omita se não houver.', properties: { dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, texto: { type: 'STRING' } } },
                 usosPor: { type: 'STRING', enum: ['cena', 'descanso'], description: 'Quando os usos renovam: cena (ao trocar de cena ou descansar) ou descanso. Só com usosMax.' },
