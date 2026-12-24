@@ -293,14 +293,46 @@ describe('chat - salvamento depois da carga', () => {
         await avancar(1500);
         expect(dados.salvarChat).toHaveBeenCalledTimes(2);
     });
-    it('desmontar antes do debounce cancela o save', async () => {
+    it('desmontar antes do debounce grava na hora (a conversa não se perde)', async () => {
         const { result, unmount } = montar();
         await flush();
         chamarGemini.mockResolvedValue('r');
         await enviar(result, 'a');
-        unmount();
-        await avancar(5000);
         expect(dados.salvarChat).not.toHaveBeenCalled();
+        unmount();
+        expect(dados.salvarChat).toHaveBeenCalledTimes(1);
+        expect(dados.salvarChat.mock.calls[0][2].map(m => m.texto)).toEqual(['a', 'r']);
+        await avancar(5000);
+        expect(dados.salvarChat).toHaveBeenCalledTimes(1);
+    });
+    it('app indo para o fundo grava na hora, sem esperar o debounce', async () => {
+        const { result } = montar();
+        await flush();
+        chamarGemini.mockResolvedValue('r');
+        await enviar(result, 'a');
+        const vis = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState') || Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        try { document.dispatchEvent(new Event('visibilitychange')); } finally {
+            if (vis) Object.defineProperty(document, 'visibilityState', vis); else delete document.visibilityState;
+        }
+        expect(dados.salvarChat).toHaveBeenCalledTimes(1);
+        await avancar(5000);
+        expect(dados.salvarChat).toHaveBeenCalledTimes(1);
+    });
+    it('mensagens que não chegaram à mesa não somem ao abrir de novo: são juntadas à cópia da mesa', async () => {
+        dados.salvarChat.mockImplementation(() => new Promise(() => {})); // a gravação nunca confirma (app fechado)
+        const primeira = montar();
+        await flush();
+        chamarGemini.mockResolvedValue('r');
+        await enviar(primeira.result, 'escrito no celular');
+        primeira.unmount();
+        // Ao abrir de novo, a mesa ainda tem a conversa antiga.
+        dados.salvarChat.mockReset(); dados.salvarChat.mockResolvedValue();
+        dados.carregarChat.mockResolvedValue([M('user', 'antiga'), M('ai', 'ok')]);
+        const segunda = montar();
+        await flush();
+        expect(segunda.result.current.historico.map(m => m.texto)).toEqual(['antiga', 'ok', 'escrito no celular', 'r']);
+        expect(dados.salvarChat).toHaveBeenCalled();
     });
     it('cada mudanca tambem grava a copia local imediatamente', async () => {
         const { result } = montar();

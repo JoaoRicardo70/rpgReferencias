@@ -1,5 +1,6 @@
 import { personaAtiva, dadosDaPersona } from '../../core/personasIA';
 import { recadosNovos, recadosDepois, mensagemDoRecado } from '../../core/recadosSexta';
+import { juntarConversas } from '../../core/conversaSexta';
 import { enviarRecado, apagarRecados } from '../../services/recadosSexta';
 import { notificar } from '../../services/notificacoes';
 import { resumirParaNotificacao } from '../../core/notificacoes';
@@ -52,7 +53,7 @@ import { lerDocx } from '../../core/docxTexto';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
-import { PERIODOS_RESUMO, INTERVALO_VERSAO_EDICAO_MS, inicioDoDia, PREFERENCIAS_CHAT_PADRAO, lerPreferenciasChat, salvarPreferenciasChat, chaveChatLocal, marcarPassagem, passagemRecente, carregarPdfjs, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS } from './sextaFeiraChatLocal';
+import { PERIODOS_RESUMO, INTERVALO_VERSAO_EDICAO_MS, inicioDoDia, PREFERENCIAS_CHAT_PADRAO, lerPreferenciasChat, salvarPreferenciasChat, chaveChatLocal, marcarPassagem, passagemRecente, marcarChatPendente, limparChatPendente, chatPendente, carregarPdfjs, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS } from './sextaFeiraChatLocal';
 // Reexportados: quem importava daqui continua funcionando.
 export { PERIODOS_RESUMO, PREFERENCIAS_CHAT_PADRAO, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS };
 
@@ -222,6 +223,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
         ultimoChatSalvoRef.current = null;
         if (!meuNome) return undefined;
         let local = [];
+        // A cópia local foi lida de verdade (existe e é uma lista): só assim "vazia e pendente" quer dizer "foi limpa".
+        let localLido = false;
         try {
             let salvo = localStorage.getItem(chaveChatLocal(mesaId, meuNome));
             if (salvo === null) {
@@ -233,11 +236,14 @@ export function AIFormProvider({ children, local = 'aba' }) {
             }
             const lido = salvo ? JSON.parse(salvo) : [];
             local = Array.isArray(lido) ? lido : [];
+            localLido = salvo !== null && Array.isArray(lido);
         } catch (e) { local = []; }
         aguardandoLocalRef.current = local;
         setHistorico(local);
         // Recém-chegada da aba Oráculo (a Sexta mudou de aba): a cópia local é a mais nova.
         const passou = passagemRecente(chaveChatLocal(mesaId, meuNome));
+        // A cópia local tem mensagens que a mesa não chegou a gravar (o app foi fechado antes): ela não pode ser trocada pela da mesa.
+        const pendente = chatPendente(chaveChatLocal(mesaId, meuNome));
         if (!mesaId) return undefined;
         let cancelado = false;
         carregarChat(mesaId, meuNome).then((remoto) => {
@@ -245,10 +251,12 @@ export function AIFormProvider({ children, local = 'aba' }) {
             const temRemoto = Array.isArray(remoto) && remoto.length > 0;
             const atual = historicoRef.current;
             const mexeu = atual !== local;
+            // Base: a da mesa; se a local tem mensagens não gravadas, as duas juntas (local vazia e pendente = foi limpa).
+            const base = !temRemoto ? local : (!pendente ? remoto : (local.length ? juntarConversas(local, remoto) : (localLido ? local : remoto)));
             let final;
             if (passou) final = atual;
-            else if (!mexeu) final = temRemoto ? remoto : local;
-            else if (local.every((m, i) => atual[i] === m)) final = [...(temRemoto ? remoto : local), ...atual.slice(local.length)];
+            else if (!mexeu) final = base;
+            else if (local.every((m, i) => atual[i] === m)) final = [...base, ...atual.slice(local.length)];
             else final = atual; // limpou (ou trocou) a conversa enquanto carregava: vale o que está na tela
             ultimoChatSalvoRef.current = temRemoto ? JSON.stringify(remoto.slice(-LIMITE_MENSAGENS_CHAT_SALVAS)) : null;
             chatConfirmadoRef.current = ultimoChatSalvoRef.current;
@@ -256,11 +264,15 @@ export function AIFormProvider({ children, local = 'aba' }) {
             bancoOkRef.current = true;
             setChatPronto(`${mesaId}|${meuNome}`);
             if (final !== atual) setHistorico(final);
-            if (mexeu || passou) {
-                const jsonFinal = JSON.stringify(final.slice(-LIMITE_MENSAGENS_CHAT_SALVAS));
+            const jsonFinal = JSON.stringify(final.slice(-LIMITE_MENSAGENS_CHAT_SALVAS));
+            if (jsonFinal === ultimoChatSalvoRef.current || (!temRemoto && !final.length)) limparChatPendente(chaveChatLocal(mesaId, meuNome));
+            else if (mexeu || passou || pendente) {
                 ultimoChatSalvoRef.current = jsonFinal;
                 Promise.resolve(salvarChat(mesaId, meuNome, final))
-                    .then(() => { if (!cancelado) chatConfirmadoRef.current = jsonFinal; })
+                    .then(() => {
+                        if (!cancelado) chatConfirmadoRef.current = jsonFinal;
+                        if (aindaEhAGravada(chaveChatLocal(mesaId, meuNome), jsonFinal)) limparChatPendente(chaveChatLocal(mesaId, meuNome));
+                    })
                     .catch(() => { ultimoChatSalvoRef.current = null; });
             }
         }).catch(() => {
@@ -271,25 +283,64 @@ export function AIFormProvider({ children, local = 'aba' }) {
         });
         return () => { cancelado = true; };
     }, [mesaId, meuNome]);
+    // A marca de "não gravada" só sai se a conversa deste navegador (a desta aba E a do localStorage, que a gaveta/aba
+    // seguinte também escreve) ainda é a que a mesa acabou de confirmar.
+    const aindaEhAGravada = (chaveLocal, json) => {
+        if (JSON.stringify((historicoRef.current || []).slice(-LIMITE_MENSAGENS_CHAT_SALVAS)) !== json) return false;
+        try {
+            const noNavegador = JSON.parse(localStorage.getItem(chaveLocal) || '[]');
+            return JSON.stringify((Array.isArray(noNavegador) ? noNavegador : []).slice(-LIMITE_MENSAGENS_CHAT_SALVAS)) === json;
+        } catch (e) { return true; }
+    };
+    // Gravação na mesa que ainda está esperando o debounce: roda na hora se o app for para o fundo, a página fechar ou a conversa sair de cena.
+    const gravacaoPendenteRef = useRef(null);
     useEffect(() => {
         if (!meuNome) return undefined;
+        const chaveLocal = chaveChatLocal(mesaId, meuNome);
+        let acabouDeChegar = false;
         if (aguardandoLocalRef.current) {
             if (historico !== aguardandoLocalRef.current) return undefined;
             aguardandoLocalRef.current = null;
+            acabouDeChegar = true;
         }
-        try { localStorage.setItem(chaveChatLocal(mesaId, meuNome), JSON.stringify(historico)); } catch (e) { /* sem localStorage */ }
-        if (!mesaId || chatCarregadoRef.current !== `${mesaId}|${meuNome}`) return undefined;
+        try { localStorage.setItem(chaveLocal, JSON.stringify(historico)); } catch (e) { /* sem localStorage */ }
         const json = JSON.stringify(historico.slice(-LIMITE_MENSAGENS_CHAT_SALVAS));
+        // Mudou e a mesa ainda não tem: marca no navegador (a cópia recém-lida do próprio navegador não conta).
+        if (!acabouDeChegar && json !== ultimoChatSalvoRef.current) marcarChatPendente(chaveLocal);
+        gravacaoPendenteRef.current = null;
+        if (!mesaId || chatCarregadoRef.current !== `${mesaId}|${meuNome}`) return undefined;
         if (json === ultimoChatSalvoRef.current) return undefined;
-        const timer = setTimeout(() => {
+        const chave = `${mesaId}|${meuNome}`;
+        const gravar = () => {
+            if (gravacaoPendenteRef.current !== gravar) return;
+            gravacaoPendenteRef.current = null;
             ultimoChatSalvoRef.current = json;
-            const chave = `${mesaId}|${meuNome}`;
             Promise.resolve(salvarChat(mesaId, meuNome, historico))
-                .then(() => { if (chatCarregadoRef.current === chave) chatConfirmadoRef.current = json; })
+                .then(() => {
+                    if (chatCarregadoRef.current === chave) chatConfirmadoRef.current = json;
+                    // Só tira a marca se nada mudou depois desta gravação.
+                    if (aindaEhAGravada(chaveLocal, json)) limparChatPendente(chaveLocal);
+                })
                 .catch(() => { ultimoChatSalvoRef.current = null; });
-        }, 1500);
+        };
+        gravacaoPendenteRef.current = gravar;
+        // Resposta que chegou com o app já no fundo: não espera (o aviso de "foi para o fundo" já passou).
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') { gravar(); return undefined; }
+        const timer = setTimeout(gravar, 1500);
         return () => clearTimeout(timer);
     }, [historico, mesaId, meuNome]);
+    // 📱 App indo para o fundo / página fechando / gaveta ou aba desmontando: grava o que estava esperando, sem esperar o debounce.
+    useEffect(() => {
+        const gravarJa = () => { const g = gravacaoPendenteRef.current; if (g) g(); };
+        const aoMudarVisibilidade = () => { if (document.visibilityState === 'hidden') gravarJa(); };
+        document.addEventListener('visibilitychange', aoMudarVisibilidade);
+        window.addEventListener('pagehide', gravarJa);
+        return () => {
+            document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+            window.removeEventListener('pagehide', gravarJa);
+            gravarJa();
+        };
+    }, []);
 
     // 📨 Recados que a Sexta entregou para mim (hooks/useSextaFeiraMesa.js os escuta): entram na conversa só quando ela
     // está à vista (a gaveta fica montada escondida depois da 1ª abertura; até abrir, o recado espera no botão) e saem do

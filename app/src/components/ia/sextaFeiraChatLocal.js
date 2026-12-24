@@ -76,3 +76,11 @@ extendedLetters.forEach((letra, i) => {
     extendedRanks.push({ id: `${letra}-`, cor: cor, text: '#fff' });
 });
 export const TODOS_RANKS = [...baseRanks, ...extendedRanks];
+
+// ⏳ CONVERSA AINDA NÃO GRAVADA NA MESA. A gravação na mesa espera um pouco (debounce); no celular o app costuma ir para
+// o fundo (ou ser fechado) antes disso. Esta marca no navegador diz "a cópia local tem mensagens que a mesa não viu":
+// ao abrir de novo, a local é juntada à da mesa em vez de ser trocada por ela.
+const chavePendente = (chave) => `${chave}__pendente`;
+export function marcarChatPendente(chave) { try { localStorage.setItem(chavePendente(chave), String(Date.now())); } catch (e) { /* sem localStorage */ } }
+export function limparChatPendente(chave) { try { localStorage.removeItem(chavePendente(chave)); } catch (e) { /* sem localStorage */ } }
+export function chatPendente(chave) { try { return localStorage.getItem(chavePendente(chave)) !== null; } catch (e) { return false; } }
