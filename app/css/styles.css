@@ -2798,6 +2798,31 @@ body.theme-grimorio .ficha-diario.ficha-grimorio .ficha-modal-estilo { color: #2
 .grim-cabecalho-livro { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 16px; margin-bottom: 26px; padding-bottom: 8px; border-bottom: 1px solid var(--grim-linha); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--grim-tinta-suave); }
 .grim-numero-pagina { position: absolute; bottom: 26px; left: 0; width: 100%; text-align: center; font-family: 'EB Garamond', Georgia, serif; font-style: italic; opacity: 0.7; pointer-events: none; }
 
+/* Etapa 2: as caixas antigas da ficha (Scouter do Poder, Fadiga, Mecânica da Classe, pílulas de Poder, Descansar,
+   Prestígio, Ocultação, ganhos) no estilo do livro — sem neon, com metal/filete da carta e a cor da energia. */
+body.theme-grimorio .ficha-grimorio .ficha-scouter { background: color-mix(in srgb, var(--grim-pagina) 86%, #000000 14%) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border: 1px solid var(--carta-metal, var(--grim-linha)) !important; border-left: 4px solid var(--grim-energia) !important; border-radius: 4px 10px 10px 4px !important; box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--grim-pagina) 86%, #000000 14%), inset 0 0 0 4px var(--carta-painel, var(--grim-linha)) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-scouter-brilho { display: none; }
+body.theme-grimorio .ficha-grimorio .ficha-scouter span:not([style*="rgb(255, 0, 60)"]) { color: var(--grim-tinta-suave) !important; text-shadow: none !important; }
+body.theme-grimorio .ficha-grimorio .ficha-scouter span.ficha-scouter-valor:not([style*="rgb(255, 0, 60)"]) { font-family: 'Cormorant Garamond', 'EB Garamond', serif !important; font-size: 3.6em !important; font-weight: 700 !important; letter-spacing: 0 !important; color: var(--grim-energia-texto) !important; text-shadow: 0 0 24px rgba(var(--cor-primaria-rgb), 0.35) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-scouter .ficha-scouter-grau { font-family: 'Cormorant Garamond', 'EB Garamond', serif !important; font-weight: 700 !important; color: var(--grim-tinta) !important; background: transparent !important; border: 1px solid var(--grim-linha) !important; box-shadow: none !important; text-shadow: none !important; }
+body.theme-grimorio .ficha-grimorio .ficha-scouter input[type="range"] { accent-color: var(--grim-energia); }
+body.theme-grimorio .ficha-grimorio .ficha-scouter input:not([type="range"]) { background: transparent !important; color: var(--grim-tinta) !important; border: 0 !important; border-bottom: 1px solid var(--grim-tinta-suave) !important; box-shadow: none !important; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga { border: 1px solid var(--grim-linha) !important; background: transparent !important; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga h2 { font-family: 'Cormorant Garamond', 'EB Garamond', serif !important; color: var(--grim-energia-texto) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga [style*="rgb(255, 136, 0)"] { border-color: var(--grim-linha) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga :is([style^="color: rgb(255, 136, 0)"], [style*="; color: rgb(255, 136, 0)"]) { color: var(--grim-energia-texto) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga [style*="rgba(255, 136, 0"] { background: transparent !important; box-shadow: none !important; }
+body.theme-grimorio .ficha-grimorio .ficha-poder-pilula { background: transparent !important; border-color: var(--grim-energia-texto) !important; color: var(--grim-tinta) !important; box-shadow: none !important; font-family: 'Inter', system-ui, sans-serif; font-weight: 600 !important; }
+body.theme-grimorio .ficha-grimorio .ficha-descansar { background: transparent !important; border: 1px solid var(--grim-energia-texto) !important; border-radius: 6px !important; color: var(--grim-energia-texto) !important; font-family: 'Inter', system-ui, sans-serif !important; }
+body.theme-grimorio .ficha-grimorio .ficha-descansar:hover { background: var(--grim-energia) !important; color: var(--grim-sobre-energia) !important; }
+body.theme-grimorio .ficha-grimorio .classe-mecanica { background: color-mix(in srgb, var(--grim-pagina) 86%, #000000 14%) !important; border: 1px solid var(--grim-linha) !important; }
+body.theme-grimorio .ficha-grimorio .classe-mecanica-titulo { font-family: 'Cormorant Garamond', 'EB Garamond', serif; color: var(--grim-energia-texto); text-shadow: none; }
+body.theme-grimorio .ficha-grimorio .classe-mecanica-texto { color: var(--grim-tinta); }
+body.theme-grimorio .ficha-grimorio .prestigio-pontos-box, body.theme-grimorio .ficha-grimorio .ocultacao-poder-box, body.theme-grimorio .ficha-grimorio .ganho-permanente-linha { background: transparent; border: 1px solid var(--grim-linha); box-shadow: none; color: var(--grim-tinta); }
+body.theme-grimorio .ficha-grimorio .ganho-permanente-linha input { background: transparent; color: var(--grim-energia-texto); border: 0; border-bottom: 1px solid var(--grim-tinta-suave); border-radius: 0; }
+body.theme-grimorio .ficha-grimorio .regen-resumo { background: transparent; }
+body.theme-grimorio .ficha-grimorio .regen-resumo-titulo { font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 1.2em; }
+
 /* Telas menores: Sumário vira faixa no topo e a coluna da carta desce para depois da página. */
 @media (max-width: 1180px) {
     .grim-ficha-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }

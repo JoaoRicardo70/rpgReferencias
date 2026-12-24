@@ -648,7 +648,7 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
                     {subItens && <span {...propsDeBotao(() => setAberta(!aberto), aberto ? 'Recolher' : 'Expandir')} style={{ cursor: 'pointer', width: '20px', display: 'inline-block', userSelect: 'none', fontWeight: 'bold' }}>{aberto ? 'v ' : '> '}</span>}
                     <LabelMagico valor={getLabel(labelKey, fallbackLabel)} onChange={(v) => setLabel(labelKey, v)} />
                 </div>
-                <div style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
+                <div className="ficha-poder-pilula" style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
                     Poder: {formatarPoderCosmico(Number(poderVerdadeiro) || 0)}
                 </div>
             </div>
@@ -1896,7 +1896,7 @@ export default function MarcadosPanel() {
                                 boxShadow: `0 15px 35px rgba(0,0,0,0.6), inset -5px -5px 20px rgba(0,0,0,0.8), inset 0 0 40px ${temaScouter.cor}1a`,
                                 display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden'
                             }}>
-                                <div style={{ position: 'absolute', bottom: '-40%', right: '-10%', width: '300px', height: '300px', background: `radial-gradient(circle, ${temaScouter.cor}22 0%, transparent 70%)`, borderRadius: '50%', pointerEvents: 'none', animation: `pulse-aura ${temaScouter.pulse} ease-in-out infinite` }} />
+                                <div className="ficha-scouter-brilho" style={{ position: 'absolute', bottom: '-40%', right: '-10%', width: '300px', height: '300px', background: `radial-gradient(circle, ${temaScouter.cor}22 0%, transparent 70%)`, borderRadius: '50%', pointerEvents: 'none', animation: `pulse-aura ${temaScouter.pulse} ease-in-out infinite` }} />
 
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 1, position: 'relative' }}>
                                     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1908,7 +1908,7 @@ export default function MarcadosPanel() {
                                         </div>
                                         
                                         <div style={{ display: 'flex', alignItems: 'baseline', gap: '15px' }}>
-                                            <span style={{
+                                            <span className="ficha-scouter-valor" style={{
                                                 fontSize: '3.2em', fontWeight: '900', letterSpacing: '-1px',
                                                 color: '#ffffff',
                                                 textShadow: `0 0 10px ${temaScouter.glow}, 0 0 20px ${temaScouter.glow}, 0 0 40px ${temaScouter.glow}`
@@ -1923,7 +1923,7 @@ export default function MarcadosPanel() {
 
                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingLeft: '20px' }}>
                                         <span style={{ color: '#fff', opacity: 0.6, fontSize: '0.65em', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '3px', marginBottom: '8px' }}>Grau Vital</span>
-                                        <div style={{
+                                        <div className="ficha-scouter-grau" style={{
                                             fontSize: '2.5em', fontWeight: '900', color: temaScouter.cor,
                                             background: 'rgba(0,0,0,0.6)',
                                             padding: '8px 25px', borderRadius: '8px',
@@ -2087,7 +2087,7 @@ export default function MarcadosPanel() {
                             </div>
 
                             {/* 😮‍💨 FADIGA DE COMBATE (DESGASTE POR TURNO) */}
-                            <div style={{ marginTop: '15px', border: '2px solid #ff8800', padding: '20px', borderRadius: '8px', background: 'rgba(255,136,0,0.05)' }}>
+                            <div className="ficha-fadiga" style={{ marginTop: '15px', border: '2px solid #ff8800', padding: '20px', borderRadius: '8px', background: 'rgba(255,136,0,0.05)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #ff8800', paddingBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
                                     <div>
                                         <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff8800' }}>😮‍💨 Fadiga de Combate</h2>
@@ -2180,7 +2180,7 @@ export default function MarcadosPanel() {
                                 <h2 style={{ fontSize: '2em', fontStyle: 'italic', fontWeight: 'bold', margin: 0, display: 'flex' }}>
                                     <LabelMagico valor={getLabel('tituloBase', '> STATUS PRINCIPAIS')} onChange={(v) => setLabel('tituloBase', v)} />
                                 </h2>
-                                <button onClick={handleRegenerarTudo} style={{ background: 'rgba(255,255,255,0.4)', border: '2px solid currentColor', padding: '5px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontFamily: 'inherit', fontSize: '0.9em', display: 'flex', alignItems: 'center', gap: '5px', boxShadow: '2px 2px 5px rgba(0,0,0,0.2)' }} title="Recuperar toda a Vida, Energias e Ações">
+                                <button className="ficha-descansar" onClick={handleRegenerarTudo} style={{ background: 'rgba(255,255,255,0.4)', border: '2px solid currentColor', padding: '5px 15px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontFamily: 'inherit', fontSize: '0.9em', display: 'flex', alignItems: 'center', gap: '5px', boxShadow: '2px 2px 5px rgba(0,0,0,0.2)' }} title="Recuperar toda a Vida, Energias e Ações">
                                     <span>💖</span> Descansar
                                 </button>
                             </div>
@@ -2198,7 +2198,7 @@ export default function MarcadosPanel() {
                                         <div style={{ display: 'flex', alignItems: 'center', fontSize: '1.2em' }}>
                                             <LabelMagico valor={getLabel('lblEnergiaForca', 'Força')} onChange={(v) => setLabel('lblEnergiaForca', v)} />
                                         </div>
-                                        <div style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
+                                        <div className="ficha-poder-pilula" style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
                                             Poder: {formatarPoderCosmico(getPoderVerdadeiro('energiaForca', minhaFicha, true, supressao, 1))}
                                         </div>
                                     </div>
