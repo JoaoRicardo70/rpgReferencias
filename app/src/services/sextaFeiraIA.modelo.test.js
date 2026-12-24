@@ -30,10 +30,12 @@ describe('🔁 chamarGemini com modelo que saiu do ar', () => {
         const fetchImpl = vi.fn(async (url) => (url.includes('?pageSize=') ? resposta(200, { models: [] }) : resposta(404, { error: { message: 'not found' } })));
         await expect(chamarGemini({ chave: 'k', modelo: 'x', systemInstruction: '', contents: [], fetchImpl, esperaInstavelMs: 0 })).rejects.toMatchObject({ status: 404 });
     });
-    it('outros erros (cota, chave) não mexem no modelo', async () => {
+    it('cota esgotada (429) não troca o modelo da config: só tenta outro nesta pergunta', async () => {
         const fetchImpl = vi.fn(async () => resposta(429, { error: { message: 'quota' } }));
+        const trocas = []; const parar = aoTrocarModeloGemini(t => trocas.push(t));
         await expect(chamarGemini({ chave: 'k', modelo: 'x', systemInstruction: '', contents: [], fetchImpl, esperaInstavelMs: 0 })).rejects.toMatchObject({ status: 429 });
-        expect(fetchImpl.mock.calls.some(([u]) => String(u).includes('pageSize'))).toBe(false);
+        expect(trocas).toEqual([]);
+        parar();
     });
 });
 

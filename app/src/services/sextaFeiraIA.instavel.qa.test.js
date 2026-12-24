@@ -1,5 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
-import { chamarGemini, MAX_TENTATIVAS_INSTAVEL } from './sextaFeiraIA';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { chamarGemini, MAX_TENTATIVAS_INSTAVEL, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+// O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
+beforeEach(() => { esquecerSubstitutosDeModelo(); });
+// Pedidos ao modelo (sem contar a consulta à lista de modelos, que o 429 faz para tentar outro modelo).
+const aoModelo = (f) => f.mock.calls.filter(([u]) => !String(u).includes('pageSize')).length;
 
 const enc = new TextEncoder();
 const base = { chave: 'K', modelo: 'gemini-x', systemInstruction: 'SYS', contents: [{ role: 'user', parts: [{ text: 'oi' }] }], esperaInstavelMs: 0 };
@@ -87,12 +91,12 @@ describe('chamarGemini - Gemini instável (5xx)', () => {
     it.each([429, 400])('%i não refaz', async (status) => {
         const f = vi.fn().mockResolvedValue(resp(status, { error: { message: 'x' } }));
         await expect(chamarGemini({ ...base, fetchImpl: f })).rejects.toMatchObject({ status });
-        expect(f).toHaveBeenCalledTimes(1);
+        expect(aoModelo(f)).toBe(1);
     });
     it.each([429, 400])('%i dentro do stream não refaz', async (code) => {
         const f = vi.fn(() => erroStream(code));
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f })).rejects.toThrow();
-        expect(f).toHaveBeenCalledTimes(1);
+        expect(aoModelo(f)).toBe(1);
     });
     it('erro sem status (rede) não refaz', async () => {
         const f = vi.fn().mockRejectedValue(new Error('rede caiu'));

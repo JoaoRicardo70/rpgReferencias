@@ -71,6 +71,8 @@ export function criarTranscritorDaMesa({ obterConfig, aoMudar = () => {}, aoTran
             try {
                 const texto = await chamar({
                     chave: config.chaveGemini, modelo: config.modelo, systemInstruction: INSTRUCAO_TRANSCRICAO,
+                    // ⏳ Tarefa de fundo: começa por um modelo lite (cota separada), deixando a cota do modelo do chat para a Sexta.
+                    preferirLeve: true,
                     contents: [{ role: 'user', parts: [{ inlineData: { mimeType: item.tipo, data: dados } }, { text: montarPromptTranscricao(item.nome) }] }],
                     configuracaoGeracao: { responseMimeType: 'application/json', temperature: 0 },
                 });

@@ -1,5 +1,8 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { chamarGemini } from './sextaFeiraIA';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { chamarGemini, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+// O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
+beforeEach(() => { esquecerSubstitutosDeModelo(); });
+
 
 const CHAVE = 'AIzaSEGREDO-QA-123';
 const resp = (status, body, ok = status >= 200 && status < 300) => ({ ok, status, json: async () => body });

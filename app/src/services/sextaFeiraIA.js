@@ -13,7 +13,7 @@
 // mesmo turno; se recusar de novo, saem e ela é avisada de que não conseguiu ver.
 // ==========================================
 import { MODELO_GEMINI_PADRAO } from '../core/sextaFeira';
-import { escolherModeloSubstituto } from '../core/modelosGemini';
+import { escolherModeloSubstituto, classificarLimite, esgotadoAte, ordenarAlternativas, fimDoDiaPacifico } from '../core/modelosGemini';
 import { parteDeImagem } from '../core/visaoSexta';
 import { pensamentoLongo, TEMPO_LIMITE_PROFUNDO_MS, erroDePensamento } from '../core/raciocinioSexta';
 
@@ -69,7 +69,7 @@ export function traduzirErroGemini(status, mensagemApi = '') {
 // sinalExterno: AbortSignal de quem chamou (botão Cancelar); aborta o pedido e vira um erro { cancelado: true }.
 function erroCancelado() { const e = new Error('Leitura cancelada.'); e.cancelado = true; return e; }
 // Erro da API com o status junto (o ciclo de ferramentas decide se tenta de novo sem as fotos).
-function erroDaApi(status, mensagemApi) { const e = new Error(traduzirErroGemini(status, mensagemApi)); e.status = status; e.mensagemApi = String(mensagemApi || ''); return e; }
+function erroDaApi(status, mensagemApi, detalhes = null) { const e = new Error(traduzirErroGemini(status, mensagemApi)); e.status = status; e.mensagemApi = String(mensagemApi || ''); if (Array.isArray(detalhes)) e.detalhesApi = detalhes; return e; }
 async function requisitar(fetchImpl, url, init, sinalExterno = null, tempoLimite = TEMPO_LIMITE_MS) {
     if (sinalExterno?.aborted) throw erroCancelado();
     const controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -92,7 +92,7 @@ async function requisitar(fetchImpl, url, init, sinalExterno = null, tempoLimite
             if (controle?.signal.aborted) throw new Error('O Gemini demorou demais para responder. Tente de novo.');
             dados = null;
         }
-        if (!resposta.ok) throw erroDaApi(resposta.status, dados?.error?.message);
+        if (!resposta.ok) throw erroDaApi(resposta.status, dados?.error?.message, dados?.error?.details);
         return dados;
     } finally {
         if (timer) clearTimeout(timer);
@@ -136,7 +136,7 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
         if (!resposta.ok) {
             let dados = null;
             try { dados = await resposta.json(); } catch (e) { dados = null; }
-            throw erroDaApi(resposta.status, dados?.error?.message);
+            throw erroDaApi(resposta.status, dados?.error?.message, dados?.error?.details);
         }
         const processarLinha = (linha) => {
             const l = linha.trim();
@@ -145,7 +145,7 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
             if (!json || json === '[DONE]') return;
             let pedaco = null;
             try { pedaco = JSON.parse(json); } catch (e) { return; }
-            if (pedaco?.error) throw erroDaApi(Number(pedaco.error.code) || 500, pedaco.error.message);
+            if (pedaco?.error) throw erroDaApi(Number(pedaco.error.code) || 500, pedaco.error.message, pedaco.error.details);
             aoPedaco(pedaco);
         };
         const leitor = resposta.body && typeof resposta.body.getReader === 'function' ? resposta.body.getReader() : null;
@@ -191,34 +191,152 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
 // (core/modelosGemini.js), tenta de novo uma vez e avisa quem escuta (hooks/useSextaFeiraMesa.js grava a troca na config).
 // Na mesma sessão, o substituto já escolhido é usado direto, sem listar de novo.
 const substitutosDeModelo = new Map();
+const esgotados = new Map();           // `${chave}|${modelo}` -> até quando (cota esgotada)
+const listasDeModelos = new Map();     // chave -> { ids, em }
 const ouvintesTrocaModelo = new Set();
 export function aoTrocarModeloGemini(fn) { ouvintesTrocaModelo.add(fn); return () => ouvintesTrocaModelo.delete(fn); }
-export function esquecerSubstitutosDeModelo() { substitutosDeModelo.clear(); }
+// Zera tudo o que a sessão aprendeu sobre modelos (substitutos, cotas esgotadas, listas de modelos guardadas).
+export function esquecerSubstitutosDeModelo() { substitutosDeModelo.clear(); esgotados.clear(); listasDeModelos.clear(); }
+
+// ⏳ Cota esgotada (429): no plano grátis cada MODELO tem a sua cota. O modelo que esgotou fica de lado até a cota voltar
+// (meia-noite do Pacífico se for a do dia; segundos se for por minuto) e a mesma pergunta vai para outro modelo da chave.
+// Nada disso é gravado na config: amanhã volta a usar o modelo escolhido. `preferirLeve`: tarefas de fundo (transcrição
+// da mesa) começam por um modelo lite, para não gastar a cota do modelo do chat.
+const VALIDADE_LISTA_MS = 10 * 60 * 1000;
+const MAX_MODELOS_POR_PEDIDO = 4;
+const estaEsgotado = (chave, modelo, agora = Date.now()) => (esgotados.get(`${chave}|${modelo}`) || 0) > agora;
+
+async function modelosDaChave(chave, fetchImpl, { atualizar = false } = {}) {
+    const guardada = listasDeModelos.get(chave);
+    if (!atualizar && guardada && Date.now() - guardada.em < VALIDADE_LISTA_MS) return guardada.ids;
+    const ids = (await listarModelosGemini({ chave, fetchImpl: fetchImpl || fetch })).map(m => m.id);
+    listasDeModelos.set(chave, { ids, em: Date.now() });
+    return ids;
+}
+
+// Mensagem de quando TODOS os modelos da chave esgotaram: diz a hora em que a cota volta.
+function erroSemCota(original, ateDestaPergunta, chave = '') {
+    // A volta mais cedo entre TODOS os modelos desta chave marcados como esgotados (não só os desta pergunta).
+    let ate = ateDestaPergunta || 0;
+    const agora = Date.now();
+    esgotados.forEach((fim, k) => { if (k.startsWith(`${chave}|`) && fim > agora) ate = ate ? Math.min(ate, fim) : fim; });
+    let quando = 'em alguns minutos';
+    if (ate && ate - Date.now() > 5 * 60 * 1000) {
+        try { quando = `às ${new Date(ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; } catch (e) { quando = 'amanhã'; }
+    }
+    const e = new Error(`A cota gratuita do Gemini desta chave acabou nos modelos que ela pode usar agora. Volta ${quando}. Dica: cada jogador pode pôr a própria chave grátis em ⚙️ Config (🔑 Sua chave), e aí cada um usa a sua cota.`);
+    e.status = 429;
+    e.mensagemApi = original && original.mensagemApi;
+    e.cotaVoltaEm = ate || 0;
+    return e;
+}
 
 export async function chamarGemini(opcoes = {}) {
     const pedido = String(opcoes.modelo || MODELO_GEMINI_PADRAO).trim() || MODELO_GEMINI_PADRAO;
-    const chaveCache = `${opcoes.chave || ''}|${pedido}`;
-    const jaTrocado = substitutosDeModelo.get(chaveCache);
-    const emUso = jaTrocado || pedido;
-    try {
-        return await chamarGeminiNoModelo({ ...opcoes, modelo: emUso });
-    } catch (e) {
-        if (!e || e.status !== 404 || !opcoes.chave || opcoes.semTrocarModelo) throw e;
-        let ids;
-        try { ids = (await listarModelosGemini({ chave: opcoes.chave, fetchImpl: opcoes.fetchImpl || fetch })).map(m => m.id); } catch (erroLista) { throw e; }
-        // O modelo ainda aparece para esta chave: o 404 era outra coisa, então não troca nada.
-        if (ids.includes(emUso)) throw e;
-        const substituto = escolherModeloSubstituto(ids, emUso);
-        if (!substituto) throw e;
-        // Só guarda e avisa a troca depois que o substituto respondeu de verdade.
-        const resultado = await chamarGeminiNoModelo({ ...opcoes, modelo: substituto });
-        substitutosDeModelo.set(chaveCache, substituto);
-        ouvintesTrocaModelo.forEach((fn) => { try { fn({ antigo: pedido, novo: substituto, chave: opcoes.chave }); } catch (x) { /* quem escuta não derruba a resposta */ } });
-        return resultado;
+    const chave = opcoes.chave || '';
+    const chaveCache = `${chave}|${pedido}`;
+    const podeTrocar = !!chave && !opcoes.semTrocarModelo;
+    let emUso = substitutosDeModelo.get(chaveCache) || pedido;
+    // O modelo que o chat está usando de fato (o pedido, ou o substituto dele se o pedido saiu do ar).
+    const modeloDoChat = emUso;
+
+    let ids = null;
+    const lista = async (atualizar = false) => {
+        if (!ids || atualizar) ids = await modelosDaChave(chave, opcoes.fetchImpl, { atualizar });
+        return ids;
+    };
+    // Tarefa de fundo: começa por um lite que ainda tenha cota (se a lista não vier, segue com o pedido).
+    // Se a chave tiver outros modelos além do do chat, a tarefa de fundo usa só eles (os lite primeiro); com todos
+    // esgotados ela espera a cota voltar em vez de gastar a do chat. Chave com um modelo só: usa ele, como antes.
+    if (podeTrocar && opcoes.preferirLeve) {
+        let outros = [];
+        try { outros = ordenarAlternativas(await lista(), pedido, { leve: true }).filter(id => id !== modeloDoChat); } catch (e) { outros = []; }
+        if (outros.length) {
+            const comCota = outros.find(id => !estaEsgotado(chave, id));
+            if (!comCota) throw erroSemCota(null, 0, chave);
+            emUso = comCota;
+        }
     }
+
+    const tentados = new Set();
+    let ultimoLimite = null;
+    let voltaMaisCedo = 0;
+    let erroOriginal = null;
+    let pedidoSumiu = false; // o 404 foi do modelo pedido (ou do substituto já guardado para ele): só aí a troca vale para a config
+    const marcarEsgotado = (modelo, erro) => {
+        const ate = esgotadoAte(classificarLimite(erro.mensagemApi, erro.detalhesApi));
+        esgotados.set(`${chave}|${modelo}`, ate);
+        voltaMaisCedo = voltaMaisCedo ? Math.min(voltaMaisCedo, ate) : ate;
+        ultimoLimite = erro;
+    };
+    // O modelo em uso, se não foi tentado e tem cota (sem consultar nada: a 1ª tentativa sai na hora).
+    const naHora = () => (!tentados.has(emUso) && !(podeTrocar && estaEsgotado(chave, emUso)) ? emUso : '');
+    // Senão, o melhor da lista que não foi tentado e tem cota. Sem nenhum assim, e se ainda não houve 429 nesta
+    // pergunta, tenta mesmo um marcado como esgotado (a cota pode já ter voltado).
+    const daLista = async () => {
+        let ordem = [];
+        if (podeTrocar) {
+            try { ordem = ordenarAlternativas(await lista(), emUso, { leve: !!opcoes.preferirLeve }); } catch (e) { ordem = []; }
+            // Tarefa de fundo nunca cai no modelo do chat (a cota dele fica para a Sexta).
+            if (opcoes.preferirLeve) ordem = ordem.filter(id => id !== pedido && id !== modeloDoChat);
+        }
+        const comCota = ordem.find(id => !tentados.has(id) && !estaEsgotado(chave, id));
+        if (comCota) return comCota;
+        if (ultimoLimite) return '';
+        return [emUso, ...ordem].find(id => !tentados.has(id)) || '';
+    };
+
+    while (tentados.size < MAX_MODELOS_POR_PEDIDO) {
+        let modelo = naHora();
+        if (!modelo) modelo = await daLista();
+        if (!modelo) break;
+        tentados.add(modelo);
+        const estado = {};
+        try {
+            const resultado = await chamarGeminiNoModelo({ ...opcoes, modelo }, estado);
+            // 🔁 O modelo pedido saiu do ar e este o substituiu: guarda e avisa (a config é atualizada por quem escuta).
+            if (pedidoSumiu && modelo !== pedido) {
+                substitutosDeModelo.set(chaveCache, modelo);
+                ouvintesTrocaModelo.forEach((fn) => { try { fn({ antigo: pedido, novo: modelo, chave }); } catch (x) { /* quem escuta não derruba a resposta */ } });
+            }
+            return resultado;
+        } catch (e) {
+            if (!e || !podeTrocar) throw e;
+            if (e.status === 429) {
+                marcarEsgotado(modelo, e);
+                // Já mostrou texto ou rodou ferramenta: outro modelo refaria tudo (ações repetidas). Para aqui.
+                if (estado.agiu) throw e;
+                emUso = modelo;
+                continue;
+            }
+            const linhaDoPedido = modelo === pedido || modelo === substitutosDeModelo.get(chaveCache);
+            if (e.status === 404 && linhaDoPedido && !erroOriginal && !estado.agiu) {
+                // Lista nova (a guardada pode ter o modelo que acabou de sumir). Se ele ainda aparece, o 404 era outra coisa.
+                let todos;
+                try { todos = await lista(true); } catch (erroLista) { throw e; }
+                if (todos.includes(modelo)) throw e;
+                erroOriginal = e;
+                pedidoSumiu = true;
+                emUso = modelo;
+                continue;
+            }
+            // Um substituto do modelo que sumiu e que também não existe: desiste (o erro é o do modelo pedido).
+            if (e.status === 404 && pedidoSumiu) throw ultimoLimite ? erroSemCota(ultimoLimite, voltaMaisCedo, chave) : erroOriginal;
+            // Uma alternativa (depois de um 429, ou o lite de uma tarefa de fundo) que não existe: tenta a próxima.
+            if (e.status === 404 && !estado.agiu) {
+                if (!erroOriginal) erroOriginal = e;
+                esgotados.set(`${chave}|${modelo}`, fimDoDiaPacifico()); // não existe para esta chave: nem tenta de novo hoje
+                continue;
+            }
+            throw e;
+        }
+    }
+    if (ultimoLimite) throw erroSemCota(ultimoLimite, voltaMaisCedo, chave);
+    throw erroOriginal || new Error('Não consegui falar com o Gemini. Verifique a conexão e tente de novo.');
 }
 
-async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS }) {
+// estado.agiu: esta tentativa já mostrou texto ou rodou uma ferramenta (aí outro modelo não pode refazer a pergunta do zero).
+async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS }, estado = {}) {
     const limiteRodadas = Math.max(1, Math.min(12, Math.floor(Number(maxRodadas) || MAX_RODADAS_FERRAMENTAS)));
     let geracao = configuracaoGeracao && typeof configuracaoGeracao === 'object' ? { ...configuracaoGeracao } : null;
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada para você: ponha a sua chave do Gemini em ⚙️ Config (🔑 Sua chave) ou peça ao Mestre para emprestar a da mesa.');
@@ -264,7 +382,7 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
                     (cand?.content?.parts || []).forEach((p) => {
                         if (!p) return;
                         partesJuntas.push(p);
-                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; if (p.text) textoMostrado = true; aoReceberTexto(textoRodada); }
+                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; if (p.text) { textoMostrado = true; estado.agiu = true; } aoReceberTexto(textoRodada); }
                     });
                 }, tempoLimite);
                 dados = { candidates: [{ content: { role: 'model', parts: partesJuntas }, ...(finishReason ? { finishReason } : {}) }], ...(promptFeedback ? { promptFeedback } : {}) };
@@ -315,6 +433,7 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
             const { name, args, id } = parte.functionCall;
             avisarProgresso({ tipo: 'ferramenta', nome: name, quantidade: Array.isArray(args?.itens) ? args.itens.length : 1 });
             let resultado;
+            estado.agiu = true;
             try { resultado = await ferramentas.executar(name, args || {}); } catch (err) { resultado = { erro: err?.message || 'Falha na ferramenta.' }; }
             const { resto, imagens } = separarImagens(resultado);
             respostas.push({ fr: { ...(id ? { id } : {}), name, response: { resultado: resto ?? null } }, imagens });

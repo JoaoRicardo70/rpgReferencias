@@ -1,5 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
-import { chamarGemini } from './sextaFeiraIA';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { chamarGemini, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+// O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
+beforeEach(() => { esquecerSubstitutosDeModelo(); });
+
 
 const enc = new TextEncoder();
 const base = { chave: 'K', modelo: 'gemini-x', systemInstruction: 'SYS', contents: [{ role: 'user', parts: [{ text: 'oi' }] }] };
@@ -105,7 +108,7 @@ describe('chamarGemini - streaming', () => {
         const sse = pedacoTexto('parcial') + evento({ error: { code: 429, message: 'quota' } });
         const resp = respostaStream(paraChunks(sse, 20));
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(resp) }))
-            .rejects.toThrow('A cota gratuita do Gemini acabou por agora. Tente de novo em alguns minutos.');
+            .rejects.toThrow(/A cota gratuita do Gemini/);
         expect(resp._leitor.cancel).toHaveBeenCalledTimes(1);
     });
     it.each([
@@ -129,6 +132,7 @@ describe('chamarGemini - streaming', () => {
         const sse = evento({ error: { code: 429, message: 'q' } });
         const r1 = respostaStream(paraChunks(sse, 64), { leitorExtra: { cancel: () => { throw new Error('ja fechado'); } } });
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(r1) })).rejects.toThrow(/cota gratuita/);
+        esquecerSubstitutosDeModelo(); // a 1ª pergunta deixou o modelo marcado como esgotado
         const r2 = respostaStream(paraChunks(sse, 64), { leitorExtra: { cancel: () => Promise.reject(new Error('x')) } });
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(r2) })).rejects.toThrow(/cota gratuita/);
     });
