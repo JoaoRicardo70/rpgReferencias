@@ -252,7 +252,7 @@ const VERG = {
         },
         {
             id: 'adaptacao', rotulo: 'Resistência/imunidade por tipo', suportado: 'nota', padrao: true,
-            descricao: 'Resistência e imunidade a um tipo de dano após N ataques do mesmo tipo. O app não tem adaptação por tipo. Vira nota.', parametros: [],
+            descricao: 'Resistência e imunidade a um tipo de dano após N ataques do mesmo tipo. Vira nota: para o app calcular, crie no cartão os efeitos ADAPTACAO_TIPO (% por golpe) e ADAPTACAO_TIPO_TETO.', parametros: [],
         },
         {
             id: 'expansao', rotulo: 'Expansão: x4, x6, x8, x10, x25', suportado: 'nota', padrao: true,

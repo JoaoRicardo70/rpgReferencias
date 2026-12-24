@@ -4,6 +4,7 @@ import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
 import { calcularReducao, calcularCA } from '../../core/engine';
 import { danoComEvasao, evasaoNoFeed, textoDaEvasao } from '../../core/evasao';
+import { fichaSemContarOGolpe } from '../../core/adaptacaoTipo';
 import { aplicarReacoesAoDano, reacoesPendentesValidas } from '../../core/reacoes';
 import { passosDoCenario, textoAtravessadas, getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes } from '../../core/reducaoDano';
 import { normalizarTiposDano, descreverTiposDano } from '../../core/tiposDano';
@@ -268,7 +269,7 @@ export function DefesaFormProvider({ children }) {
         const nomeElementoInc = elementosDinamicos.find(e => e.id === elementoInc)?.nome;
         // O ajuste de circunstância vale UMA vez por golpe do Feed (um dano digitado depois não o herda).
         const ajusteRecebido = !danoVerdadeiro && golpeDoAutor && golpeDoAutor.ajusteGolpe && !(minhaFicha.combate && minhaFicha.combate.ajusteGolpeTs === golpeDoAutor.ts) ? golpeDoAutor.ajusteGolpe : 0;
-        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(minhaFicha, elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos);
+        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos);
         // 🛡️ Quem me golpeou tem um Domínio Simples que me alcança: minhas Resistências não valem e a Imunidade vira Resistência.
         if (!danoVerdadeiro && golpeDoAutor) {
             const stDs = useStore.getState?.() || {};

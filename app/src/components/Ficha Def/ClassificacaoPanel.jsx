@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import useStore from '../../stores/useStore';
 import { getMaximo } from '../../core/attributes.js';
 import { fatorAdaptacao, getFracaoAdaptacao, getTurnosAdaptacao, mediaAdaptacao, limitarFracaoAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
+import AdaptacaoPorTipo from './AdaptacaoPorTipo';
 import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '../../core/zenkai';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
@@ -727,6 +728,7 @@ function PaginaMarcadores() {
                     </div>
                 </div>
             </div>
+            <AdaptacaoPorTipo ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
             {/* 💥 ZENKAI (acompanhamento da luta) */}
             <BlocoZenkai />
         </div>

@@ -14,6 +14,7 @@
 //      sozinho é o formato antigo). r.tipo = 'passiva' vale sempre; 'ativa' (padrão) só vale ligada
 //      (ativa: false = desligada);
 //   2. efeitos ativos (Poderes/Itens/Passivas/Classe...) com o atributo REDUCAO_DANO — qualquer dano;
+//      e a Adaptação por tipo de ataque (core/adaptacaoTipo.js), que cresce com os golpes do mesmo tipo recebidos na luta;
 //   3. Afinidades da Ficha contra o elemento do golpe: Resistente 50%, Imune 100%, Vulnerável −100%.
 // Redução em VALOR FIXO ("nega 10 de todo dano"): campo `fixo` da Habilidade de Redução e o efeito reducao_dano_fixa. Entra no FIM, depois de todas
 // as porcentagens (inclusive Cenário e Domínio), uma por golpe, e nunca deixa o dano abaixo de 0.
@@ -23,6 +24,7 @@
 import { listarEfeitosDeAtributo } from './percepcaoPoder.js';
 import { getPolaridadeElemento } from './polaridade.js';
 import { chaveElemento } from './elementos.js';
+import { resistenciaAdaptada } from './adaptacaoTipo.js';
 import { normalizarTipoGolpe } from './tipoGolpe.js';
 import { PREFIXO_CATEGORIA, elementoNaCategoria, normalizarAlvoDano } from './alvoDano.js';
 import {
@@ -182,6 +184,9 @@ export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = 
         const { nome, percentual, fixo } = e;
         empurrar({ nome, ...(fixo ? { fixo } : { percentual }), origem: 'efeito' }, naturezaDaReducaoDeEfeito(ficha, e));
     });
+
+    const adaptada = resistenciaAdaptada(ficha, elemento, tipos);
+    if (adaptada) empurrar({ nome: adaptada.nome, percentual: adaptada.percentual, origem: 'adaptacao' }, naturezaDaReducaoDeEfeito(ficha, { nome: adaptada.fonte, alvo: adaptada.tipo }));
 
     const af = ficha.afinidades;
     if (af && el && el !== 'fisico') {

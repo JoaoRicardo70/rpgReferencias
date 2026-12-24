@@ -4,6 +4,7 @@
 // Devolve { textos, anulado, caminhos }: `caminhos` = campos tocados (formato do Firebase: 'vida/atual', 'escudos'...), para quem grava
 // numa ficha de OUTRO jogador mandar só eles (services/danoAlvo.js). Nada fica `undefined`: o que some vira delete na ficha e null no Firebase.
 // ==========================================
+import { zerarAdaptacaoTipos, CAMINHO_ADAPTACAO_TIPOS } from './adaptacaoTipo.js';
 import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS } from './vitals.js';
 import { coletarGatilhos, avaliarGatilhos, PROFUNDIDADE_MAX_GATILHOS } from './gatilhos.js';
 import { atualizarContador, resetarContadoresDeCena } from './contadores.js';
@@ -461,6 +462,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
         if (zerarQuadradosNoTurno(ficha)) caminhos.add(CAMINHO_QUADRADOS_NO_TURNO);
     }
     if (evento.tipo === 'fimDeLuta') {
+        if (zerarAdaptacaoTipos(ficha)) caminhos.add(CAMINHO_ADAPTACAO_TIPOS); // 🧬 resistência por tipo de golpe: só dura a luta
         resetarContadoresDeCena(ficha).forEach(i => caminhosDoContador(ficha, i).forEach(p => caminhos.add(p)));
         // 🧬 Adaptação: por padrão ('converter') a média das % ganhas nos turnos vira Poder PERMANENTE e o fator de combate zera (core/adaptacao.js). Idempotente.
         // ctx.permanente: 'liberar'/'recusar' = decisão do Mestre; 'adiar' = combate ainda ativo; 'limpar' = sem combate (core/aprovacaoPermanente.js).
