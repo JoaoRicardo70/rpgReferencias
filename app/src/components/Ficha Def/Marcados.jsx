@@ -8,6 +8,7 @@ import { limparVisibilidadeOrfa } from '../../services/composicaoRacial';
 import { getRacas, racaIdAposEdicaoDeTexto, composicaoComPrincipal } from '../../core/racas';
 import { mesclarOverridesCompendio } from '../../core/compendioOverrides';
 import { CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, classeDaFicha } from '../../core/classesFicha';
+import { MOLDURAS_DO_SITE } from '../../core/classIcons';
 import { recorteDaFotoPelaMoldura } from '../../core/avatar';
 import { useImagemQueCarrega } from '../../hooks/useImagemQueCarrega';
 import useMolduraTemJanela from '../../hooks/useMolduraTemJanela';
@@ -1598,6 +1599,17 @@ export default function MarcadosPanel() {
                                 <label style={{ background: 'rgba(0,0,0,0.1)', border: '1px solid rgba(0,0,0,0.2)', padding: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center' }} title="Upload de Moldura">
                                     📁<input type="file" accept="image/*" onChange={handleMolduraUpload} style={{ display: 'none' }} />
                                 </label>
+                            </div>
+                            {/* Molduras que vêm com o site: um clique, sem subir arquivo (janela transparente → modo PNG e foto dentro). */}
+                            <div className="galeria-molduras" role="group" aria-label="Molduras prontas">
+                                {MOLDURAS_DO_SITE.map(m => (
+                                    <button key={m.id} type="button" title={m.nome} aria-pressed={localMolduraAvatar === m.url}
+                                        className={`galeria-moldura-botao${localMolduraAvatar === m.url ? ' ativa' : ''}`}
+                                        onClick={() => { handleStyleChange('molduraAvatar', m.url); handleStyleChange('modoMoldura', 'normal'); handleStyleChange('fotoNaMoldura', true); }}>
+                                        <img src={m.url} alt="" />
+                                        <span>{m.nome}</span>
+                                    </button>
+                                ))}
                             </div>
                             <select value={localModoMoldura} onChange={(e) => handleStyleChange('modoMoldura', e.target.value)} style={{ width: '100%', padding: '8px', border: '1px solid rgba(0,0,0,0.2)', background: 'transparent', fontFamily: 'inherit', marginBottom: '10px' }}>
                                 <option value="screen">Fundo Preto (Magia Screen)</option>

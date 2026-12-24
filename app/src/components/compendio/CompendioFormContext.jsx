@@ -5,6 +5,7 @@ import useStore from '../../stores/useStore';
 import { ESTADOS_NOVOS } from '../../core/estadosNovos.js';
 import { normalizarMecanica } from '../../core/estadosDaMesa';
 import { salvarFichaSilencioso, enviarParaFeed } from '../../services/firebase-sync';
+import { iconeUrlPadraoDaClasse } from '../../core/classIcons';
 
 const CLASSES_REGULARES_BASE = [
     { id: 'saber', nome: 'Saber', icone: '⚔️', titulo: 'Cavaleiro da Espada', cor: '#0088ff', passiva: 'Resistência Mágica', desc: 'A classe mais equilibrada das sete. Especialistas no domínio de lâminas.', efeito: MECANICA_CLASSE.saber, efeitosMatematicos: [{ atributo: 'corpo', propriedade: 'mbase', valor: 0.5 }, { atributo: 'constituicao', propriedade: 'mbase', valor: 0.5 }] },
@@ -14,7 +15,7 @@ const CLASSES_REGULARES_BASE = [
     { id: 'caster', nome: 'Caster', icone: '🧙‍♂️', titulo: 'Conjurador Magus', cor: '#cc00ff', passiva: 'Criação de Território', desc: 'Estudiosos dos mistérios mágicos e construtores de domínios.', efeito: MECANICA_CLASSE.caster, efeitosMatematicos: [{ atributo: 'inteligencia', propriedade: 'mbase', valor: 0.5 }, { atributo: 'sabedoria', propriedade: 'mbase', valor: 0.5 }, { atributo: 'mana', propriedade: 'mbase', valor: 0.5 }] },
     { id: 'assassin', nome: 'Assassin', icone: '🔪', titulo: 'Assassino Furtivo', cor: '#444444', passiva: 'Ocultação de Presença', desc: 'Mestres da furtividade e ataques críticos.', efeito: MECANICA_CLASSE.assassin, efeitosMatematicos: [{ atributo: 'geral', propriedade: 'criticonormal', valor: 1 }, { atributo: 'geral', propriedade: 'criticofatal', valor: 1 }] },
     { id: 'berserker', nome: 'Berserker', icone: '狂', titulo: 'O Guerreiro Insano', cor: '#ff0000', passiva: 'Mad Enhancement', desc: 'Heróis que sucumbiram à fúria ou à loucura.', efeito: MECANICA_CLASSE.berserker, efeitosMatematicos: [{ atributo: 'vida', propriedade: 'munico', valor: 1.5 }, { atributo: 'corpo', propriedade: 'munico', valor: 1.5 }] }
-];
+].map(c => ({ ...c, iconeUrl: iconeUrlPadraoDaClasse(c.id) }));
 
 const CLASSES_EXTRA_BASE = [
     { id: 'shielder', nome: 'Shielder', icone: '🛡️', titulo: 'O Escudo Protetor', cor: '#00ffff', passiva: 'Frente de Batalha', desc: 'Classe defensiva suprema.', efeito: 'Consegue transferir o dano de aliados para si mesmo e criar barreiras.', efeitosMatematicos: [{ atributo: 'constituicao', propriedade: 'mbase', valor: 1.0 }, { atributo: 'forca', propriedade: 'mbase', valor: 1.0 }, { atributo: 'geral', propriedade: 'bonus_resistencia', valor: 500 }] },
@@ -27,7 +28,7 @@ const CLASSES_EXTRA_BASE = [
     { id: 'beast', nome: 'Beast', icone: '👹', titulo: 'O Mal da Humanidade', cor: '#4a0000', passiva: 'Autoridade da Besta', desc: 'Os Males Originais da humanidade.', efeito: 'Possuem barras de HP massivas.', efeitosMatematicos: [{ atributo: 'pv', propriedade: 'munico', valor: 3.0 }, { atributo: 'pm', propriedade: 'munico', valor: 3.0 }, { atributo: 'dano', propriedade: 'mgeral', valor: 1.0 }] },
     { id: 'savior', nome: 'Savior', icone: '☀️', titulo: 'O Iluminado', cor: '#ffffff', passiva: 'Iluminação', desc: 'Seres messiânicos transcendentes.', efeito: 'Focam-se em curas monumentais.', efeitosMatematicos: [{ atributo: 'aura', propriedade: 'mbase', valor: 2.0 }, { atributo: 'chakra', propriedade: 'mbase', valor: 2.0 }] },
     { id: 'desconhecido', nome: '?', icone: '👤', titulo: 'Identidade Oculta', cor: '#666666', passiva: 'Névoa do Mistério', desc: 'A verdadeira linhagem, classe e intenções desta entidade estão completamente encobertas por sombras ou magia.', efeito: 'Oculta todas as mecânicas reais. Apenas o Mestre conhece a verdade por detrás do véu.', efeitosMatematicos: [] }
-];
+].map(c => ({ ...c, iconeUrl: iconeUrlPadraoDaClasse(c.id) }));
 
 const CONDICOES_BASE = [
     { id: 'envenenado', nome: 'Envenenado', icone: '🤢', cor: '#00ff00', desc: 'A cada acerto usando veneno, aumenta a eficácia do mesmo, seja dano, efeitos ou condições.' },
@@ -137,7 +138,10 @@ export function CompendioFormProvider({ children }) {
             if (overridesObj[k].deletado) {
                 delete map[k];
             } else if (map[k]) {
+                // Editar sem trocar o ícone grava iconeUrl vazio: aí fica o ícone que vem com o site.
+                const iconeBase = map[k].iconeUrl;
                 map[k] = { ...map[k], ...overridesObj[k] };
+                if (iconeBase && !map[k].iconeUrl) map[k].iconeUrl = iconeBase;
             } else {
                 // O editor salva o override sem id: sem isso a Classe vira um card sem id e aparece duplicada.
                 map[k] = { ...overridesObj[k], id: overridesObj[k].id || k };
@@ -244,7 +248,9 @@ export function CompendioFormProvider({ children }) {
         updateFicha(f => {
             if (!f.compendioOverrides) f.compendioOverrides = {};
             if (!f.compendioOverrides.classes) f.compendioOverrides.classes = {};
-            f.compendioOverrides.classes[id] = { nome: tempNome, titulo: tempTitulo, passiva: tempPassiva, desc: tempDesc, efeito: tempEfeito, iconeUrl: tempIconeUrl, habilidadeGrand: tempHabilidadeGrand, efeitosMatematicos: tempEfeitosMat };
+            // O ícone que vem com o site não é gravado na ficha (fica vazio = usa o do site, e acompanha se ele mudar).
+            const iconeProprio = tempIconeUrl && tempIconeUrl !== iconeUrlPadraoDaClasse(id) ? tempIconeUrl : '';
+            f.compendioOverrides.classes[id] = { nome: tempNome, titulo: tempTitulo, passiva: tempPassiva, desc: tempDesc, efeito: tempEfeito, iconeUrl: iconeProprio, habilidadeGrand: tempHabilidadeGrand, efeitosMatematicos: tempEfeitosMat };
         });
         salvarFichaSilencioso(); setEditandoId(null);
         enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: '📜 O Mestre reescreveu os registos matemáticos do Compêndio!' });

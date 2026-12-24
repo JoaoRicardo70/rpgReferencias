@@ -32,7 +32,7 @@ import { useArsenalForm } from '../arsenal/ArsenalFormContext';
 import { useElementosForm, emogis as ELEMENTOS_EMOJIS, cores as ELEMENTOS_CORES } from '../arsenal/ElementosFormContext';
 import { salvarFichaSilencioso, salvarCenarioCompleto, salvarCamposPersonagem } from '../../services/firebase-sync';
 import { fatorDoAjuste, entropiasComAjuste, fatorDaPosicao, posicaoDoFator, rotuloDoFator, limitesDoAjuste, normalizarLimites } from '../../core/ajustePoder';
-import { getClassIconById } from '../../core/classIcons';
+import { getClassIconById, iconeUrlPadraoDaClasse } from '../../core/classIcons';
 import { getAcoesExibicao, criarAcoesIniciais, restaurarAcoes, ACOES_MAXIMO } from '../../core/acoes';
 import { calcularPoderAtual, calcularFatorMultiplicadorForca } from '../../core/poder';
 import { calcularFadigaAtual } from '../../core/fadiga';
@@ -1688,7 +1688,7 @@ export function MapaHologramaAcao() {
     const listaCands = overridesCompendio?.grands?.[`${classId}_${mesaBase}_candidatos`] || [];
     const isCandidato = classId && !isGrand && listaCands.includes(nomeBase);
     const grandIconUrl = overridesCompendio?.grands?.[`${classId}_${mesaBase}_icone`];
-    const customClassIcon = classId ? overridesCompendio?.classes?.[classId]?.iconeUrl : null;
+    const customClassIcon = classId ? (overridesCompendio?.classes?.[classId]?.iconeUrl || iconeUrlPadraoDaClasse(classId)) : null;
     const defaultClassSymbol = getClassIconById(classId);
 
     let isCritNormal = false, isCritFatal = false, isFalha = false;

@@ -16,7 +16,8 @@ export default defineConfig({
       // /desktop/ guarda o instalador do app desktop: o service worker não pode devolver o index.html no lugar.
       // 🔔 sw-notificacoes.js (public/): toque na notificação abre o app com a Sexta-Feira (e o push, quando houver).
       workbox: { navigateFallbackDenylist: [/^\/desktop\//], importScripts: ['/sw-notificacoes.js'] },
-      includeAssets: ['apple-touch-icon.png', 'sw-notificacoes.js'],
+      // Ícones das classes e molduras prontas (core/classIcons.js): guardados no app instalado, aparecem sem internet.
+      includeAssets: ['apple-touch-icon.png', 'sw-notificacoes.js', 'classes/*.webp', 'molduras/*.webp'],
       manifest: {
         id: '/',
         name: 'Multiverso RPG Anime System',

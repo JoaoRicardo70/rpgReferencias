@@ -28,7 +28,8 @@ describe('classeDaFicha', () => {
     });
     it('override global do Compendio vence a base', () => {
         const glob = { x: { nome: 'saber', icone: 'X', iconeUrl: 'http://i' } };
-        expect(classeDaFicha(f('Saber'), glob)).toBe(glob.x);
+        // Mesclada com a classe padrão (ganha a cor/ícone do site quando a mesa não tem), mas o que a mesa mudou vence.
+        expect(classeDaFicha(f('Saber'), glob)).toMatchObject(glob.x);
     });
     // BUG de fonte: com chaves diferentes e mesmo nome, Object.values acha o global primeiro; o da ficha nao vence.
     it.fails('override da ficha (chave diferente, mesmo nome) vence o global', () => {

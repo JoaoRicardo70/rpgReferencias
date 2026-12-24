@@ -5359,3 +5359,9 @@ body.tela-celular .indicador-gravacao { top: auto; bottom: calc(var(--altura-bar
     .sexta-config-linha > .input-neon { flex: 1 1 100%; min-width: 0; }
     .sexta-config-linha > .sexta-config-btn-icone { flex: 1 1 auto; }
 }
+
+/* 🖼️ Ficha Definitiva > Estilo: molduras prontas que vêm com o site (core/classIcons.js > MOLDURAS_DO_SITE). */
+.galeria-molduras { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.galeria-moldura-botao { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 6px; background: rgba(0, 0, 0, 0.06); border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px; cursor: pointer; font: inherit; font-size: 0.75em; color: inherit; }
+.galeria-moldura-botao img { width: 100%; aspect-ratio: 600 / 1024; object-fit: contain; background: repeating-conic-gradient(rgba(0, 0, 0, 0.12) 0% 25%, transparent 0% 50%) 50% / 12px 12px; }
+.galeria-moldura-botao.ativa { border-color: #b8860b; box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.35); }
