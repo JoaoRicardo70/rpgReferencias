@@ -3,6 +3,7 @@ import useStore from '../../stores/useStore';
 import { getMaximo } from '../../core/attributes.js';
 import { fatorAdaptacao, getFracaoAdaptacao, getTurnosAdaptacao, mediaAdaptacao, limitarFracaoAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
 import AdaptacaoPorTipo from './AdaptacaoPorTipo';
+import AdaptacaoOrigem from './AdaptacaoOrigem';
 import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '../../core/zenkai';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
@@ -707,6 +708,7 @@ function PaginaMarcadores() {
                         ? (adaptacaoFracao > 0 ? `Ligada: ganha ${String(adaptacaoFracao).replace('.', ',')}% da diferença de Poder para o oponente mais forte, no início do seu turno; ao fim da luta ou no descanso a média vira permanente.` : 'Ligada, mas a fração está em 0%: nada é ganho.')
                         : 'Desligada: nenhum turno novo é registrado (o que já foi acumulado continua até o fim da luta).'}
                 </div>
+                <AdaptacaoOrigem ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
 
                 <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', flexWrap: 'wrap' }}>
                     <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', padding: '15px', border: '1px dashed #aa00ff' }}>

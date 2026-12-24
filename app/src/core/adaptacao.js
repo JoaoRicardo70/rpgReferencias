@@ -156,7 +156,7 @@ export function zerarAdaptacao(ficha) {
 
 // Fim do combate/cena: converte a MÉDIA das porcentagens em ganho permanente (soma P/100 em ficha.ganhosPermanentes.poderCalculado) e zera.
 // Devolve { percentual, total } se ganhou algo, senão null (os acumuladores zeram do mesmo jeito). Idempotente: a segunda chamada devolve null.
-// `hist` (opcional): { cena, rodada } para o histórico por fonte (core/ganhosFonte.js). O ganho entra em porFonte.adaptacao e no histórico como 'liberado'.
+// `hist` (opcional): { cena, rodada, nota } para o histórico por fonte (core/ganhosFonte.js). O ganho entra em porFonte.adaptacao e no histórico como 'liberado'.
 export function converterAdaptacaoEmPermanente(ficha, hist = {}) {
     const c = ficha && ficha.combate;
     if (!c) return null;
@@ -173,7 +173,7 @@ export function converterAdaptacaoEmPermanente(ficha, hist = {}) {
     ficha.ganhosPermanentes.poderCalculado = total;
     const delta = arred9(total - base); // o que REALMENTE entrou (teto 1e9 e arredondamento já aplicados)
     somarPorFonte(ficha, 'adaptacao', delta);
-    registrarHistorico(ficha, { fonte: 'adaptacao', pct: p, decisao: 'liberado', cena: hist && hist.cena, rodada: hist && hist.rodada });
+    registrarHistorico(ficha, { fonte: 'adaptacao', pct: p, decisao: 'liberado', cena: hist && hist.cena, rodada: hist && hist.rodada, nota: hist && hist.nota });
     return { percentual: p, total, delta };
 }
 

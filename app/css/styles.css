@@ -3953,6 +3953,10 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .adaptacao-interruptor { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: bold; color: var(--cor-destaque); cursor: pointer; }
 .adaptacao-verg { margin-bottom: 6px; font-size: 0.85em; color: var(--cor-destaque); opacity: 0.9; }
 .adaptacao-estado { margin-bottom: 12px; font-size: 0.85em; opacity: 0.85; }
+.adaptacao-origem { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; margin-bottom: 14px; }
+.adaptacao-origem-campo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; font-size: 0.85em; color: var(--cor-destaque); }
+.adaptacao-origem-selo, .adaptacao-origem-parada { flex: 1 1 100%; margin: 0; font-size: 0.9em; }
+.adaptacao-origem-parada { opacity: 0.85; font-style: italic; }
 .adaptacao-tipo { border: 1px dashed var(--cor-destaque); border-radius: 8px; padding: 12px 16px; }
 .adaptacao-tipo-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--cor-destaque); }
 .adaptacao-tipo-topo .btn-neon { width: auto; margin: 0; }

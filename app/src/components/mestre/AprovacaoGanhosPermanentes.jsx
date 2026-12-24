@@ -99,6 +99,7 @@ export default function AprovacaoGanhosPermanentes({ itens, titulo = 'Encerrar c
                                         <div className="aprovacao-item-info">
                                             <span className="aprovacao-secao-titulo">🧬 {ROTULOS.adaptacao}</span>
                                             <span className="aprovacao-item-linha">Adaptação: média de +{fmtPerc(ad.pct)}% em {ad.turnos} {ad.turnos === 1 ? 'turno' : 'turnos'}</span>
+                                            {ad.origem && <span className="aprovacao-item-linha">Vem de {ad.origem}</span>}
                                         </div>
                                         <RadiosFonte nomeGrupo={`aprovacao-${nome}-adaptacao`} valor={dec.adaptacao || 'liberar'} aoMudar={(v) => definirFonte(nome, 'adaptacao', v)} rotulo={`${ROTULOS.adaptacao} de ${nome}`} />
                                     </div>
