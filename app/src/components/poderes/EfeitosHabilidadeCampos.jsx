@@ -28,7 +28,8 @@ export function efeitosParaFormulario(h) {
 
 // ⚙️ Editor dos efeitos automáticos (dentro do formulário da Habilidade).
 // `comAnulaInvoca`: mostra Anular e Invocar (Habilidades de uso; a Expansão de Domínio não usa).
-export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = false }) {
+// `soEmQuemRecebe`: esconde a escolha de alvo, o empurrão e o "vão em mim" (aura por turno: quem recebe é quem está dentro).
+export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = false, soEmQuemRecebe = false }) {
     const s = f.suporte;
     const configurado = !!(String(f.dano.valor).trim() || f.anula || f.invoca || f.empurrao || f.estados.length || s.buffs.length || s.cura.dadosQtd || s.cura.fixo || s.cura.percVida || s.escudo.valor || s.escudo.percVida || normalizarRestauraSuporte(s.restaura));
     const [aberto, setAberto] = useState(configurado);
@@ -46,14 +47,14 @@ export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = fal
             <button type="button" className="hab-efeitos-titulo" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>{aberto ? '▼' : '▶'} ⚙️ Efeitos automáticos (dano, empurrão, estados, cura, energia, escudo, bônus){configurado ? ' ✔' : ''}</button>
             {aberto && (
                 <div className="hab-efeitos-corpo">
-                    <div className="hab-efeitos-linha">
+                    {!soEmQuemRecebe && <div className="hab-efeitos-linha">
                         <label>Quem recebe
                             <select className="input-neon" value={f.alvo} onChange={e => mudar('alvo', e.target.value)}>
                                 {ALVOS_HABILIDADE.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
                             </select>
                         </label>
                         {f.alvo === 'varios' && <label>até {numero('Máximo de alvos', f.maxAlvos, v => mudar('maxAlvos', Math.min(LIMITE_ALVOS_HABILIDADE, v)))}</label>}
-                    </div>
+                    </div>}
                     <div className="hab-efeitos-linha">
                         <label>💥 Dano
                             <input className="input-neon" aria-label="Dano da Habilidade" placeholder="4d10+20 ou 300" value={f.dano.valor} onChange={e => dano({ valor: e.target.value })} />
@@ -61,12 +62,12 @@ export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = fal
                         <input className="input-neon" aria-label="Elemento do dano" placeholder="Elemento (opcional)" maxLength={30} value={f.dano.elemento} onChange={e => dano({ elemento: e.target.value })} />
                         <label><input type="checkbox" checked={!!f.dano.verdadeiro} onChange={e => dano({ verdadeiro: e.target.checked })} /> Dano Verdadeiro</label>
                     </div>
-                    <div className="hab-efeitos-linha">
+                    {!soEmQuemRecebe && <div className="hab-efeitos-linha">
                         <label title="Quantas casas o alvo é empurrado (ou puxado).">👊 Empurra / Puxa
                             <input className="input-neon hab-form-curto" type="number" min="0" max="30" aria-label="Empurrão em casas" placeholder="0" value={f.empurrao} onChange={e => mudar('empurrao', e.target.value)} /> casa(s)
                         </label>
-                    </div>
-                    {Number(f.empurrao) > 0 && <ArremessoTecnicaCampos valor={f.arremesso} aoMudar={v => mudar('arremesso', v)} />}
+                    </div>}
+                    {!soEmQuemRecebe && Number(f.empurrao) > 0 && <ArremessoTecnicaCampos valor={f.arremesso} aoMudar={v => mudar('arremesso', v)} />}
                     {String(f.dano.valor).trim() !== '' && <TiposDanoSelecao valor={f.dano.tiposDano} aoMudar={tiposDano => dano({ tiposDano })} />}
                     <div>
                         <span className="hab-alvos-rotulo">🩸 Estados no alvo</span>
@@ -125,7 +126,7 @@ export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = fal
                             </select>
                         </label>
                         {s.duracaoModo === 'turnos' && <label>por {numero('Duração em turnos', s.duracao, v => suporte({ duracao: Math.min(LIMITES_SUPORTE.duracaoMax, v) }))} turno(s)</label>}
-                        <label><input type="checkbox" checked={!!f.suporteEmMim} onChange={e => mudar('suporteEmMim', e.target.checked)} /> Cura, escudo e bônus vão em mim</label>
+                        {!soEmQuemRecebe && <label><input type="checkbox" checked={!!f.suporteEmMim} onChange={e => mudar('suporteEmMim', e.target.checked)} /> Cura, escudo e bônus vão em mim</label>}
                     </div>
                 </div>
             )}

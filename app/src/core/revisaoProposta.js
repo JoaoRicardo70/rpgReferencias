@@ -24,7 +24,7 @@ const ROTULOS = {
     alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
     suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
     iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
-    custoValor: 'Custo', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
+    custoValor: 'Custo', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
 };
 const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
 const MAX_TEXTO = 60;

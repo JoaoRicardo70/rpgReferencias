@@ -14,6 +14,8 @@ import HabilidadesDoPoder from './HabilidadesDoPoder';
 import { UsoDiretoUsar, UsoDiretoEditor } from './UsoDireto';
 import ExpansaoDominioEditor from './ExpansaoDominioEditor';
 import DominioSimplesEditor from './DominioSimplesEditor';
+import AuraTurnoEditor from './AuraTurnoEditor';
+import { descreverAura } from '../../core/auraTurno';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import AoAcertarEditor from '../shared/AoAcertarEditor';
 import SuporteEditor from '../shared/SuporteEditor';
@@ -957,6 +959,7 @@ export function PoderesLista() {
                         descreverCustoPorTurno(p) && { k: 'turno', cls: 'custo-turno-selo', t: `🔋 ${descreverCustoPorTurno(p)}`, title: 'Energia cobrada no início de cada turno enquanto ligada' },
                         descreverReutilizacao(p.reutilizacao) && { k: 'reuso', cls: 'custo-turno-selo', t: `🔁 ${descreverReutilizacao(p.reutilizacao)}`, title: 'Depois do golpe, ele é rolado de novo sem custo' },
                         descreverRecarga(p) && { k: 'recarga', cls: `recarga-poder-selo${p.recargaRestante > 0 ? ' em-recarga' : ''}`, t: descreverRecarga(p), title: 'Recarga em turnos antes de ligar de novo' },
+                        descreverAura(p) && { k: 'aura', cls: 'grimorio-selo', t: `🌩️ ${descreverAura(p)}`, title: 'Ligada, age em quem começar o turno dentro da área' },
                         descreverTesteAtivar(p) && { k: 'testeAtivar', cls: 'grimorio-selo', t: `🎲 ${descreverTesteAtivar(p)}`, title: 'Rolagem feita ao clicar em Ligar; se falhar, não liga' },
                         descreverBloqueioDepois(p) && { k: 'bloqueio', cls: 'grimorio-selo', t: `⛔ ${descreverBloqueioDepois(p)}`, title: 'O que fica bloqueado quando esta habilidade desliga' },
                         descreverOrigem(p.origem) && { k: 'origem', cls: 'origem-poder-selo', t: descreverOrigem(p.origem), title: 'Origem do poder (informativa)' },
@@ -1235,6 +1238,8 @@ export function PoderesLista() {
                                 <ExpansaoDominioEditor poder={p} />
                                 {/* 🛡️ Domínio Simples: área pequena em volta do usuário */}
                                 <DominioSimplesEditor poder={p} />
+                                {/* 🌩️ Aura que age em quem começa o turno perto do usuário */}
+                                <AuraTurnoEditor poder={p} />
                                 {/* O editor de formas também mora no Grimório e herda os tokens do tema. */}
                                 <FormasEditor
                                     comGenjutsu

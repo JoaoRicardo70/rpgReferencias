@@ -18,6 +18,7 @@ import { MapaSessaoRP } from './MapaVoz';
 import useStore from '../../stores/useStore';
 import { expansoesAbertas, sanitizar } from '../../core/expansaoDominio';
 import { areaDoDominioSimples } from '../../core/dominioSimples';
+import { zonasDasAuras } from '../../core/auraTurno';
 import { getTipoPersonagem } from '../../core/tipoPersonagem';
 import { textoDaPercepcao } from '../../core/percepcaoCega';
 import { idAlvoPersonagem, motivoBloqueioAlvo } from '../../core/alvoCombate';
@@ -183,6 +184,10 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         .filter(n => !ocultoPara({ nome: n, ficha: fichasDaCena[n], tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }))
         .map(n => ({ dono: n, area: areaDoDominioSimples(fichasDaCena[n], cenario) }))
         .filter(d => d.area && d.area.cenaId === cenaRenderId);
+    // 🌩️ Auras por turno ligadas, desenhadas como Zonas (só no 3D). Token oculto: só o Mestre vê.
+    const aurasDaCena = cegueira === 0 || !modo3D ? [] : Object.keys(fichasDaCena)
+        .filter(n => !ocultoPara({ nome: n, ficha: fichasDaCena[n], tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }))
+        .flatMap(n => zonasDasAuras(n, fichasDaCena[n], cenaRenderId, { verSecretas: isMestre || n === sanitizar(meuNome || '') }));
     const avisoEscolha = isMestre && escolhendoCasa ? (
         <div className="mapa-escolher-casa" role="status">
             📍 Clique numa casa para posicionar o efeito da ilusão.
@@ -203,7 +208,7 @@ function MapaVisaoGrade({ ctx, setAlvoSelecionado, escolhendoCasa, miradoFantasm
         // 🖥️ HUD 3D (etapa a): o Palco decide se o tabuleiro fica na página ou em tela cheia; os avisos vão junto.
         return (
             <MapaPalco3D avisos={<>{avisoEscolha}{avisoCego}{barraConfirmacao}</>}>
-                <Tabuleiro3D mapSize={ladoMapa} tokens={tokensComEstados} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} alvoNome={nomeDoAlvo3D} alcanceRegua={nomeMovimento ? null : getAlcanceMaximo(ctx.minhaFicha, { padrao: null })} zonas={zonasCena} zonasSemNome={!!naoDistingue} pings={cego ? null : cenario?.pings} aoPingar={(x, y, z) => enviarPing({ x, y, z, cenaId: cenaRenderId })} corDe={corDoJogador} cenaId={cenaRenderId} inspecionarToken={(nome) => { if (naoDistingue && nome !== meuNome) { mirarVulto(nome); return; } inspecionar('jogador', nome); if (!(isMestre && escolhendoCasa)) mirarNoMapa(nome); }} />
+                <Tabuleiro3D mapSize={ladoMapa} tokens={tokensComEstados} moverJogador={pedirMovimento} mapUrl={cego ? '' : urlDoFundoDaCena(cenaAtual)} escuro={cego} cena={cenaAtual} focoNome={nomeMovimento || meuNome} arremesso={cego ? null : efeitoArremesso} moverPorTeclado={moverPorTeclado} intervaloDoTeclado={movendoNpc ? INTERVALO_DO_PASSO_NPC : undefined} efeitosPoder={efeitosPoder} alvoNome={nomeDoAlvo3D} alcanceRegua={nomeMovimento ? null : getAlcanceMaximo(ctx.minhaFicha, { padrao: null })} zonas={[...zonasCena, ...aurasDaCena]} zonasSemNome={!!naoDistingue} pings={cego ? null : cenario?.pings} aoPingar={(x, y, z) => enviarPing({ x, y, z, cenaId: cenaRenderId })} corDe={corDoJogador} cenaId={cenaRenderId} inspecionarToken={(nome) => { if (naoDistingue && nome !== meuNome) { mirarVulto(nome); return; } inspecionar('jogador', nome); if (!(isMestre && escolhendoCasa)) mirarNoMapa(nome); }} />
             </MapaPalco3D>
         );
     }
