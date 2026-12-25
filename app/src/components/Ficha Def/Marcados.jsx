@@ -44,7 +44,7 @@ import CombateFichaPanel from './CombateFichaPanel';
 import { TOTAL_PAGINAS_FICHA, PAGINAS_FICHA } from '../../core/navegacao';
 import { TEMA_GRIMORIO } from '../../core/temasApp';
 import useTemaAtivo from '../../hooks/useTemaAtivo';
-import { estiloDaBarra, cartaPersonalizada, calcularCoresCarta, normalizarCarta, TINTA_GRIMORIO } from '../../core/aparenciaGrimorio';
+import { estiloDaBarra, cartaPersonalizada, calcularCoresCarta, normalizarCarta, TINTA_GRIMORIO, luminancia } from '../../core/aparenciaGrimorio';
 import { CamadasCarta, ehMolduraCarta, URL_CARTA_PRATA } from './CartaRecolorida';
 import AparenciaFicha from './AparenciaFicha';
 import AjustesPanel from './AjustesPanel';
@@ -760,6 +760,8 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
     // de uma vez pro nível escolhido, em vez de um select por um select.
     const [marcados, setMarcados] = useState(() => new Set());
     const [nivelAlvoMassa, setNivelAlvoMassa] = useState(1);
+    // ＋ Os controles de adicionar (Lore, Tudo, Criar) ficam recolhidos atrás do botão do cabeçalho.
+    const [adicionando, setAdicionando] = useState(false);
     const corTema = catData.cor || '#ffffff';
     // 🛡️ Resistência/Redução de Dano (pedido do usuário): core/dominios.js já é 100% genérico —
     // getNivelDominio/getFracaoDominio/calcularReducaoDanoElemental leem qualquer Domínio pelo NOME,
@@ -843,35 +845,42 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
         setMarcados(new Set());
     };
 
+    const total = dominiosFiltrados.length;
     return (
-        <div style={{ border: `1px solid ${corTema}`, padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.1)', position: 'relative', display: 'flex', flexDirection: 'column', gap: '12px', boxShadow: `inset 0 0 15px ${corTema}10` }}>
-            <h3 style={{ margin: '0 0 5px 0', fontSize: '1.25em', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px', color: corTema }}>
+        <div className={`dominio-quadrante${total === 0 ? ' dominio-quadrante--vazio' : ''}`} style={{ '--dom-cor': corTema }}>
+            <h3 className="dominio-quadrante-titulo">
                 <span>{catData.icone}</span> {catData.titulo}
             </h3>
-            <div style={{ width: '100%', borderBottom: '1px dotted currentColor', opacity: 0.2, marginBottom: '5px' }} />
+            <span className="dominio-quadrante-contagem" role="img" aria-label={`${total} domínio${total === 1 ? '' : 's'}`}>{total}</span>
+            <button type="button" className="dominio-quadrante-mais" aria-expanded={adicionando} onClick={() => setAdicionando(v => !v)}
+                aria-label={`${adicionando ? 'Fechar' : 'Adicionar em'} ${catData.titulo}`} title={adicionando ? 'Fechar' : 'Adicionar da Lore ou criar'}>{adicionando ? '−' : '＋'}</button>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
-                <select value={selectValue} onChange={e => setSelectValue(e.target.value)} style={{ flex: 1, background: '#0a0a0f', border: `1px solid ${corTema}`, color: '#fff', padding: '10px', borderRadius: '4px', outline: 'none', fontFamily: 'inherit', fontSize: '0.95em' }}>
-                    <option value="">-- Escolher da Lore --</option>
-                    {(PREDEFINIDOS_LORE[catKey] || []).map(g => (
-                        <optgroup key={g.label} label={`— ${g.label} —`} style={{ color: '#fff', background: '#0a0a0f' }}>{g.itens.map(item => <option key={item} value={item}>{item}</option>)}</optgroup>
-                    ))}
-                </select>
-                <div style={{ display: 'flex', gap: '5px' }}>
-                    <button onClick={() => handleAdd(selectValue)} style={{ background: 'transparent', border: `1px solid ${corTema}`, color: corTema, cursor: 'pointer', padding: '10px 15px', borderRadius: '4px', fontWeight: 'bold' }}>+ ADD</button>
-                    {(PREDEFINIDOS_LORE[catKey] && PREDEFINIDOS_LORE[catKey].length > 0) && (
-                        <button onClick={handleAddTudo} style={{ background: `${corTema}22`, border: `1px solid ${corTema}`, color: corTema, cursor: 'pointer', padding: '10px', borderRadius: '4px', fontWeight: 'bold', textTransform: 'uppercase', fontFamily: 'inherit', boxShadow: `0 0 10px ${corTema}44` }} title="Adicionar toda a Lore de uma vez">+ TUDO</button>
-                    )}
+            {adicionando && (
+                <div className="dominio-adicionar">
+                    <div className="dominio-adicionar-linha">
+                    <select value={selectValue} onChange={e => setSelectValue(e.target.value)} style={{ flex: 1, background: '#0a0a0f', border: `1px solid ${corTema}`, color: '#fff', padding: '10px', borderRadius: '4px', outline: 'none', fontFamily: 'inherit', fontSize: '0.95em' }}>
+                        <option value="">-- Escolher da Lore --</option>
+                        {(PREDEFINIDOS_LORE[catKey] || []).map(g => (
+                            <optgroup key={g.label} label={`— ${g.label} —`} style={{ color: '#fff', background: '#0a0a0f' }}>{g.itens.map(item => <option key={item} value={item}>{item}</option>)}</optgroup>
+                        ))}
+                    </select>
+                    <div style={{ display: 'flex', gap: '5px' }}>
+                        <button onClick={() => handleAdd(selectValue)} className="dominio-btn">+ ADD</button>
+                        {(PREDEFINIDOS_LORE[catKey] && PREDEFINIDOS_LORE[catKey].length > 0) && (
+                            <button onClick={handleAddTudo} className="dominio-btn dominio-btn--tudo" title="Adicionar toda a Lore de uma vez">+ TUDO</button>
+                        )}
+                    </div>
                 </div>
-            </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
-                <input type="text" placeholder="Criar novo..." value={inputValue} onChange={e => setInputValue(e.target.value)} style={{ flex: 1, background: '#0a0a0f', border: '1px solid #ffcc00', color: '#fff', padding: '10px', borderRadius: '4px', outline: 'none' }} />
-                <button onClick={() => handleAdd(inputValue)} style={{ background: 'transparent', border: '1px solid #ffcc00', color: '#ffcc00', cursor: 'pointer', padding: '10px 20px', borderRadius: '4px', fontWeight: 'bold' }}>+ CRIAR</button>
-            </div>
+                    <div className="dominio-adicionar-linha">
+                    <input type="text" placeholder="Criar novo..." value={inputValue} onChange={e => setInputValue(e.target.value)} style={{ flex: 1, background: '#0a0a0f', border: '1px solid #ffcc00', color: '#fff', padding: '10px', borderRadius: '4px', outline: 'none' }} />
+                    <button onClick={() => handleAdd(inputValue)} className="dominio-btn dominio-btn--criar">+ CRIAR</button>
+                </div>
+                </div>
+            )}
 
             {dominiosFiltrados.length === 0 ? (
-                <div style={{ opacity: 0.3, fontStyle: 'italic', textAlign: 'center', padding: '15px 0' }}>Vazio...</div>
+                !adicionando && <div className="dominio-vazio">Vazio...</div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '5px' }}>
                     {dominiosFiltrados.length > 1 && (
@@ -892,33 +901,31 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
                         const nivel = dadosDom?.nivel || 1;
                         const infoNivel = NIVEIS_DOMINIO[nivel] || NIVEIS_DOMINIO[1];
                         return (
-                            <div key={nomeDom} style={{ padding: '14px', border: `1px solid ${corTema}`, background: '#050508', borderRadius: '6px', position: 'relative', display: 'flex', flexDirection: 'column', gap: '6px', boxShadow: marcados.has(nomeDom) ? `0 0 8px ${corTema}80` : 'none' }}>
-                                <button onClick={() => handleRemove(nomeDom)} style={{ position: 'absolute', top: '10px', right: '12px', background: 'transparent', border: 'none', color: '#ff003c', fontSize: '1.3em', cursor: 'pointer' }}>✖</button>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: '25px' }}>
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', minWidth: 0 }}>
+                            <div key={nomeDom} className={`dominio-item${marcados.has(nomeDom) ? ' dominio-item--marcado' : ''}`} style={{ '--nivel-cor': infoNivel.cor }}>
+                                <div className="dominio-item-topo">
+                                    <label className="dominio-item-nome">
                                         <input type="checkbox" checked={marcados.has(nomeDom)} onChange={() => toggleMarcado(nomeDom)} />
-                                        <strong style={{ fontSize: '1.2em', textTransform: 'uppercase', color: '#fff' }}>{nomeDom}</strong>
+                                        <strong>{nomeDom}</strong>
                                     </label>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        {!encontrarCategoriaPorLore(nomeDom) && (
-                                            <select value={dadosDom.categoria || catKey} onChange={e => handleMove(nomeDom, e.target.value)} style={{ background: '#0a0a0f', color: '#aaa', border: '1px dashed #444', borderRadius: '4px', padding: '4px 6px', fontSize: '0.85em', fontFamily: 'inherit', outline: 'none', cursor: 'pointer' }} title="Mover para outro quadrante">
+                                    <select value={nivel} onChange={e => handleChangeNivel(nomeDom, e.target.value)} className="dominio-item-nivel" aria-label={`Nível de ${nomeDom}`}>
+                                            {Object.entries(NIVEIS_DOMINIO).map(([n, d]) => (<option key={n} value={n}>Lv {n}</option>))}
+                                        </select>
+                                    <button type="button" className="dominio-item-remover" onClick={() => handleRemove(nomeDom)} title={`Riscar ${nomeDom}`}>✖</button>
+                                </div>
+                                <div className="dominio-item-desc"><span className="dominio-item-raio">⚡</span> {infoNivel.desc}</div>
+                                {nivel > 0 && (
+                                    <div className="dominio-item-res">
+                                        🛡️ Resistência: <strong>{Math.round(getFracaoDominio(fichaParaDominio, nomeDom) * 100)}%</strong>
+                                        {' '}| Redução de Dano (máx., vs. Domínio 0): <strong>{Math.round(calcularReducaoDanoElemental(nivel, 0) * 100)}%</strong>
+                                    </div>
+                                )}
+                                {!encontrarCategoriaPorLore(nomeDom) && (
+                                            <select value={dadosDom.categoria || catKey} onChange={e => handleMove(nomeDom, e.target.value)} className="dominio-item-mover" aria-label={`Mover ${nomeDom} para outra categoria`} title="Mover para outro quadrante">
                                                 {Object.entries(CATEGORIAS_DOMINIO).map(([k, c]) => (
                                                     <option key={k} value={k}>➔ {c.titulo.split(' ')[0]}</option>
                                                 ))}
                                             </select>
                                         )}
-                                        <select value={nivel} onChange={e => handleChangeNivel(nomeDom, e.target.value)} style={{ background: '#0a0a0f', color: infoNivel.cor, border: `1px solid ${infoNivel.cor}`, borderRadius: '4px', padding: '4px 8px', outline: 'none', fontWeight: 'bold' }}>
-                                            {Object.entries(NIVEIS_DOMINIO).map(([n, d]) => (<option key={n} value={n}>Lv {n}</option>))}
-                                        </select>
-                                    </div>
-                                </div>
-                                <div style={{ fontSize: '0.9em', fontStyle: 'italic', color: '#ccc' }}><span style={{ color: infoNivel.cor, fontWeight: 'bold' }}>⚡ :</span> {infoNivel.desc}</div>
-                                {nivel > 0 && (
-                                    <div style={{ fontSize: '0.82em', color: '#aaa', borderTop: '1px dotted #333', paddingTop: '6px' }}>
-                                        🛡️ Resistência: <strong style={{ color: infoNivel.cor }}>{Math.round(getFracaoDominio(fichaParaDominio, nomeDom) * 100)}%</strong>
-                                        {' '}| Redução de Dano (máx., vs. Domínio 0): <strong style={{ color: infoNivel.cor }}>{Math.round(calcularReducaoDanoElemental(nivel, 0) * 100)}%</strong>
-                                    </div>
-                                )}
                             </div>
                         );
                     })}
@@ -934,7 +941,7 @@ const DominiosPanel = ({ ficha, updateFicha, callSave }) => (
             <h1 style={{ fontSize: '3em', fontStyle: 'italic', fontWeight: 'bold', margin: '0', paddingBottom: '10px', borderBottom: `2px dashed currentColor` }}>A Hierarquia de Domínios</h1>
             <p style={{ opacity: 0.7, fontStyle: 'italic', marginTop: '5px' }}>O Conhecimento Absoluto das Artes Místicas e Marciais</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '25px' }}>
+        <div className="dominios-grade">
             {Object.entries(CATEGORIAS_DOMINIO).map(([catKey, catData]) => (<QuadranteCategoria key={catKey} catKey={catKey} catData={catData} dominiosSalvos={ficha?.dominios || {}} updateFicha={updateFicha} callSave={callSave} />))}
         </div>
     </div>
@@ -1562,6 +1569,8 @@ export default function MarcadosPanel() {
     // 📖 No Grimório o papel da ficha é a página do livro: tinta, fundo e letra do tema (o Estilo da ficha vale nos outros estilos).
     const tintaPapel = noGrimorio ? 'var(--grim-tinta)' : (localCorTinta || '#000');
     const fundoPapel = noGrimorio ? 'var(--grim-pagina)' : (localCorFundo || '#fff');
+    // Papel claro (fora do Grimório): as cores feitas para fundo escuro (categorias de Domínio etc.) escurecem no CSS.
+    const papelClaro = !noGrimorio && (() => { try { return luminancia(localCorFundo || '#ffffff') > 0.3; } catch { return false; } })();
     const fontePapel = noGrimorio ? "'EB Garamond', Georgia" : fonteDiario;
 
     const getSupremas = () => {
@@ -1655,7 +1664,8 @@ export default function MarcadosPanel() {
                                         
                                         {localMolduraAvatar && (
                                             <div style={{ position: 'absolute', top: '-3.5%', left: '-3%', width: '106%', height: '107%', zIndex: 2, pointerEvents: 'none', mixBlendMode: localModoMoldura, isolation: 'isolate' }}>
-                                                <img src={localMolduraAvatar} alt="Moldura" style={{ width: '100%', height: '100%', objectFit: 'fill', position: 'absolute', top: 0, left: 0, filter: 'contrast(1.2) saturate(1.2)' }} />
+                                                {/* Recolorida: a borda prata da moldura original não aparece nem 1px fora das camadas (ficava uma linha clara à direita) */}
+                                                <img src={localMolduraAvatar} alt="Moldura" className={cartaRecolorida ? 'carta-base-recortada' : undefined} style={{ width: '100%', height: '100%', objectFit: 'fill', position: 'absolute', top: 0, left: 0, filter: 'contrast(1.2) saturate(1.2)' }} />
                                                 {cartaRecolorida && <CamadasCarta carta={localCarta} />}
                                                 
                                                 {localCorMoldura !== '#ffffff' && !cartaRecolorida && (
@@ -1717,7 +1727,7 @@ export default function MarcadosPanel() {
     );
 
     const paginaFicha = (
-        <div className={`ficha-diario${noGrimorio ? ' ficha-grimorio' : ''}`} style={{
+        <div className={`ficha-diario${noGrimorio ? ' ficha-grimorio' : ''}${papelClaro ? ' ficha-papel--claro' : ''}`} style={{
             width: '95%', maxWidth: '1200px', margin: '0 auto', minHeight: '100%', height: 'auto',
             backgroundColor: localCorFundo, color: localCorTexto, fontFamily: fonteDiario,
             padding: '40px 40px 80px 40px', borderRadius: '12px', position: 'relative', transition: 'background 0.3s ease, color 0.3s ease',

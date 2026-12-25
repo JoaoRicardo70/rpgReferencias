@@ -96,8 +96,7 @@ function itemContainerFor(container, nome) {
 
 function selectNivelFor(container, nome) {
     const itemDiv = itemContainerFor(container, nome);
-    const combos = within(itemDiv).getAllByRole('combobox');
-    return combos[combos.length - 1]; // o select de "mover categoria" (se existir) vem antes do de nível
+    return within(itemDiv).getByRole('combobox', { name: `Nível de ${nome}` });
 }
 
 function massBarFor(container) {
