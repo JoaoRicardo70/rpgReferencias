@@ -14,10 +14,19 @@ export default function RegeneracaoResumo() {
     const detalhe = useMemo(() => (ficha ? detalharRegeneracao(ficha, { fatorVida: fatorVidaCombate(ficha, cenario) }) : null), [ficha, cenario]);
     if (!detalhe) return null;
     const chaves = Object.keys(detalhe);
+    const ativos = chaves.filter(k => (Number(detalhe[k].totalPontos) || 0) > 0);
 
+    // Recolhido: o título já diz quem regenera e quanto; abrir mostra a tabela e o detalhe de cada fonte.
     return (
-        <div className="regen-resumo">
-            <h4 className="regen-resumo-titulo">💖 Regeneração por turno</h4>
+        <details className="regen-resumo">
+            <summary className="regen-resumo-cabecalho">
+                <h4 className="regen-resumo-titulo">💖 Regeneração por turno</h4>
+                <span className="regen-resumo-chips">
+                    {ativos.length === 0
+                        ? <span className="regen-resumo-chip regen-resumo-chip--vazio">nenhuma</span>
+                        : ativos.map(k => <span key={k} className="regen-resumo-chip">{ROTULOS[k] || k} +{fmt(detalhe[k].pctTotalComCura)}%</span>)}
+                </span>
+            </summary>
             <table className="regen-tabela">
                 <thead>
                     <tr><th>Vital</th><th>Regeneração</th><th>Cura passiva</th><th>Total (% do teto)</th><th>Pontos/turno</th></tr>
@@ -75,6 +84,6 @@ export default function RegeneracaoResumo() {
                     </details>
                 );
             })}
-        </div>
+        </details>
     );
 }

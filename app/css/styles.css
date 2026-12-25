@@ -2337,7 +2337,7 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 /* Ficha Definitiva: foto e painel da Classe lado a lado */
 .avatar-com-classe { display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-start; }
 .avatar-coluna { flex: 0 0 auto; }
-.avatar-com-classe .classe-mecanica { flex: 1 1 240px; max-width: 460px; margin: 20px 0 0 0; padding: 14px; background: rgba(0, 0, 0, 0.6); border-radius: 8px; }
+.avatar-com-classe .classe-mecanica { flex: 1 1 240px; max-width: none; margin: 20px 0 0 0; padding: 14px; background: rgba(0, 0, 0, 0.6); border-radius: 8px; }
 .classe-mecanica-troca { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .classe-mecanica-descanso { align-self: flex-start; margin: 4px 0 0 0; }
 .classe-mecanica-nivel { display: inline-block; margin: 0 0 8px 0; padding: 3px 12px; border-radius: 12px; font-size: 0.8em; font-weight: bold; letter-spacing: 1px; }
@@ -2809,10 +2809,6 @@ body.theme-grimorio .ficha-grimorio .ficha-scouter .ficha-scouter-grau { font-fa
 body.theme-grimorio .ficha-grimorio .ficha-scouter input[type="range"] { accent-color: var(--grim-energia); }
 body.theme-grimorio .ficha-grimorio .ficha-scouter input:not([type="range"]) { background: transparent !important; color: var(--grim-tinta) !important; border: 0 !important; border-bottom: 1px solid var(--grim-tinta-suave) !important; box-shadow: none !important; }
 body.theme-grimorio .ficha-grimorio .ficha-fadiga { border: 1px solid var(--grim-linha) !important; background: transparent !important; }
-body.theme-grimorio .ficha-grimorio .ficha-fadiga h2 { font-family: 'Cormorant Garamond', 'EB Garamond', serif !important; color: var(--grim-energia-texto) !important; }
-body.theme-grimorio .ficha-grimorio .ficha-fadiga [style*="rgb(255, 136, 0)"] { border-color: var(--grim-linha) !important; }
-body.theme-grimorio .ficha-grimorio .ficha-fadiga :is([style^="color: rgb(255, 136, 0)"], [style*="; color: rgb(255, 136, 0)"]) { color: var(--grim-energia-texto) !important; }
-body.theme-grimorio .ficha-grimorio .ficha-fadiga [style*="rgba(255, 136, 0"] { background: transparent !important; box-shadow: none !important; }
 body.theme-grimorio .ficha-grimorio .ficha-poder-pilula { background: transparent !important; border-color: var(--grim-energia-texto) !important; color: var(--grim-tinta) !important; box-shadow: none !important; font-family: 'Inter', system-ui, sans-serif; font-weight: 600 !important; }
 body.theme-grimorio .ficha-grimorio .ficha-descansar { background: transparent !important; border: 1px solid var(--grim-energia-texto) !important; border-radius: 6px !important; color: var(--grim-energia-texto) !important; font-family: 'Inter', system-ui, sans-serif !important; }
 body.theme-grimorio .ficha-grimorio .ficha-descansar:hover { background: var(--grim-energia) !important; color: var(--grim-sobre-energia) !important; }
@@ -3992,6 +3988,9 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .adaptacao-origem-campo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; font-size: 0.85em; color: var(--cor-destaque); }
 .adaptacao-origem-selo, .adaptacao-origem-parada { flex: 1 1 100%; margin: 0; font-size: 0.9em; }
 .adaptacao-origem-parada { opacity: 0.85; font-style: italic; }
+.adaptacao-fracao { flex: 1 1 200px; padding: 15px; border: 1px dashed var(--cor-destaque); border-radius: 6px; }
+.adaptacao-fracao-nota { display: block; margin-top: 4px; font-size: 0.75em; opacity: 0.75; }
+.adaptacao-fracao-auto { margin-top: 6px; padding: 5px 10px; border: 1px solid var(--cor-destaque); border-radius: 4px; background: transparent; color: var(--cor-destaque); font-size: 0.8em; cursor: pointer; }
 .adaptacao-tipo { border: 1px dashed var(--cor-destaque); border-radius: 8px; padding: 12px 16px; }
 .adaptacao-tipo-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--cor-destaque); }
 .adaptacao-tipo-topo .btn-neon { width: auto; margin: 0; }
@@ -5639,3 +5638,75 @@ body.tela-celular .indicador-gravacao { top: auto; bottom: calc(var(--altura-bar
 .galeria-moldura-botao { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 6px; background: rgba(0, 0, 0, 0.06); border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px; cursor: pointer; font: inherit; font-size: 0.75em; color: inherit; }
 .galeria-moldura-botao img { width: 100%; aspect-ratio: 600 / 1024; object-fit: contain; background: repeating-conic-gradient(rgba(0, 0, 0, 0.12) 0% 25%, transparent 0% 50%) 50% / 12px 12px; }
 .galeria-moldura-botao.ativa { border-color: #b8860b; box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.35); }
+
+
+/* ═══ Ficha · Página I (Identidade e Vitais): mais limpa e viva — vale em todos os estilos ═══ */
+/* 😮‍💨 Fadiga numa faixa só: a cor e o brilho sobem com o nível (calma → leve → média → alta). */
+.ficha-fadiga { --fadiga-cor: #ff8800; margin-top: 15px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--fadiga-cor) 55%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fadiga-cor) 6%, transparent); display: flex; flex-direction: column; gap: 8px; transition: border-color .3s, box-shadow .3s, background .3s; }
+.ficha-fadiga--calma { --fadiga-cor: currentColor; }
+.ficha-fadiga--calma .ficha-fadiga-titulo { opacity: .8; }
+.ficha-fadiga--leve { --fadiga-cor: #e08a00; }
+.ficha-fadiga--media { --fadiga-cor: #ff8800; box-shadow: 0 0 14px color-mix(in srgb, var(--fadiga-cor) 25%, transparent); }
+.ficha-fadiga--alta { --fadiga-cor: #ff3b30; animation: ficha-fadiga-pulso 2.4s ease-in-out infinite; }
+@keyframes ficha-fadiga-pulso { 0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--fadiga-cor) 30%, transparent); } 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--fadiga-cor) 55%, transparent); } }
+.ficha-fadiga-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ficha-fadiga-titulo { margin: 0; font-size: 1.25em; color: var(--fadiga-cor); flex: 1 1 auto; }
+.ficha-fadiga-valor { font-size: 1.7em; font-weight: 900; line-height: 1; color: var(--fadiga-cor); font-variant-numeric: tabular-nums; }
+.ficha-fadiga--calma .ficha-fadiga-valor { opacity: .55; }
+.ficha-fadiga-zerar { padding: 4px 10px; border: 1px solid var(--fadiga-cor); border-radius: 6px; background: transparent; color: var(--fadiga-cor); cursor: pointer; font: inherit; font-size: .8em; opacity: .75; transition: opacity .2s, background .2s; }
+.ficha-fadiga-zerar:hover, .ficha-fadiga-zerar:focus-visible { opacity: 1; background: color-mix(in srgb, var(--fadiga-cor) 15%, transparent); }
+.ficha-fadiga-medidor { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fadiga-cor) 15%, transparent); overflow: hidden; }
+.ficha-fadiga-medidor > span { display: block; height: 100%; width: var(--fadiga-pct, 0%); background: var(--fadiga-cor); border-radius: inherit; transition: width .4s ease; }
+.ficha-fadiga-linha { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; font-size: .85em; }
+.ficha-fadiga-campo { display: inline-flex; align-items: center; gap: 4px; opacity: .85; }
+.ficha-fadiga-turnos { display: inline-flex; align-items: center; gap: 8px; }
+.ficha-fadiga-turnos > span { opacity: .85; }
+.ficha-fadiga-contador { display: inline-flex; align-items: center; gap: 6px; }
+.ficha-fadiga-contador > button { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--fadiga-cor); background: transparent; color: var(--fadiga-cor); cursor: pointer; font: inherit; line-height: 1; padding: 0; }
+.ficha-fadiga-contador > span { min-width: 1.6em; text-align: center; font-weight: bold; font-variant-numeric: tabular-nums; }
+.ficha-fadiga-linha .grim-explicacao { margin-left: auto; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga { border-color: color-mix(in srgb, var(--fadiga-cor) 45%, transparent) !important; }
+body.theme-grimorio .ficha-grimorio .ficha-fadiga h2.ficha-fadiga-titulo { font-family: 'Cormorant Garamond', 'EB Garamond', serif !important; color: var(--fadiga-cor) !important; }
+
+/* 📜 Identidade em grade: duas colunas quando cabe; Raça, Linha Temporal e Classe na linha inteira. */
+.ficha-bio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 4px 22px; font-size: 1.15em; margin-top: 14px; }
+.ficha-bio-item { display: flex; align-items: baseline; min-width: 0; }
+.ficha-bio-item--largo { grid-column: 1 / -1; }
+.ficha-bio-rotulo { flex: 0 0 8.4em; min-width: 0; font-weight: bold; overflow: hidden; }
+.ficha-bio-rotulo input { max-width: 100%; }
+.ficha-bio-dois-pontos { font-weight: bold; margin-right: 8px; }
+.ficha-bio-item > :last-child { min-width: 0; }
+
+/* 💖 Regeneração do vital: um chip no cabeçalho da barra (antes era uma linha inteira embaixo). */
+.ficha-vital-direita { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.ficha-regen-mini { display: inline-flex; align-items: center; gap: 3px; font-size: .78em; padding: 1px 6px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 999px; opacity: .75; transition: opacity .2s, border-color .2s; }
+.ficha-regen-mini:hover, .ficha-regen-mini:focus-within, .ficha-regen-mini--ativa { opacity: 1; }
+.ficha-regen-mini--ativa { border-color: #22a35f; }
+.ficha-regen-mini input { width: 3.4em; background: transparent; border: 0; color: inherit; font: inherit; text-align: center; padding: 0; -moz-appearance: textfield; }
+.ficha-regen-mini input::-webkit-outer-spin-button, .ficha-regen-mini input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ficha-regen-mini-buff { color: #22a35f; font-weight: bold; }
+
+/* 💖 Resumo de Regeneração recolhido: chips de quem regenera no título. */
+details.regen-resumo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+details.regen-resumo > summary::-webkit-details-marker { display: none; }
+details.regen-resumo > summary::after { content: '▸'; margin-left: auto; opacity: .6; transition: transform .2s; }
+details.regen-resumo[open] > summary::after { transform: rotate(90deg); }
+details.regen-resumo > summary .regen-resumo-titulo { margin: 0; }
+details.regen-resumo[open] > summary { margin-bottom: 8px; }
+.regen-resumo-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.regen-resumo-chip { font-size: .78em; padding: 1px 8px; border-radius: 999px; border: 1px solid #22a35f; color: #22a35f; }
+.regen-resumo-chip--vazio { border-color: currentColor; color: inherit; opacity: .55; }
+
+/* Energias Primordiais: o multiplicador mora ao lado do rótulo. */
+.ficha-linha-rotulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ficha-mult-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ficha-mult { display: inline-flex; align-items: center; gap: 2px; font-size: .85em; font-weight: bold; opacity: .8; }
+
+/* Ações de Turno: Segurar e Ajudar lado a lado quando cabe. */
+.ficha-acoes-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin-top: 14px; }
+.ficha-acoes-extras > .segurar-acao { margin-top: 0; }
+
+/* Barra vital baixa (≤ 25%): brilho pulsando para chamar atenção. */
+.ficha-barra--baixa { animation: ficha-barra-alerta 1.6s ease-in-out infinite; }
+@keyframes ficha-barra-alerta { 0%, 100% { box-shadow: inset 0 0 10px rgba(0, 0, 0, .5), 0 0 0 rgba(255, 59, 48, 0); } 50% { box-shadow: inset 0 0 10px rgba(0, 0, 0, .5), 0 0 12px rgba(255, 59, 48, .7); } }
+@media (prefers-reduced-motion: reduce) { .ficha-barra--baixa, .ficha-fadiga--alta { animation: none; } }

@@ -94,19 +94,14 @@ describe.each([['com Grimório', 'theme-grimorio'], ['sem Grimório', 'theme-cyb
         expect(ficha.combate.fadigaExtra).toBe(0);
     });
 
-    it('os seletores por style inline da Fadiga alcançam o que pretendem (e não o botão Descansar)', () => {
+    it('a Fadiga não usa cor inline: tudo vem das classes (nível na classe, % do medidor na variável)', () => {
         const { container } = montar();
         const fadiga = um(container, 'ficha-fadiga');
-        const comCor = [...fadiga.querySelectorAll('*')].filter(e => e.style.color === 'rgb(255, 136, 0)');
-        expect(comCor.length).toBeGreaterThanOrEqual(6);
-        const sel = ':is([style^="color: rgb(255, 136, 0)"], [style*="; color: rgb(255, 136, 0)"])';
-        comCor.forEach(e => expect(e.matches(sel), e.getAttribute('style')).toBe(true));
-        const bordas = [...fadiga.querySelectorAll('*')].filter(e => /border[^;]*rgb\(255, 136, 0\)/.test(e.getAttribute('style') || ''));
-        expect(bordas.length).toBeGreaterThan(0);
-        bordas.forEach(e => expect(e.matches('[style*="rgb(255, 136, 0)"]')).toBe(true));
-        // Filtro pelo atributo: o motor de seletores do jsdom não lida com o "(" sem par dentro do valor.
-        const tingidas = [...fadiga.querySelectorAll('*')].filter(e => (e.getAttribute('style') || '').includes('rgba(255, 136, 0'));
-        expect(tingidas).toHaveLength(1);
+        expect(fadiga.className).toMatch(/ficha-fadiga--(calma|leve|media|alta)/);
+        expect(fadiga.style.getPropertyValue('--fadiga-pct')).toMatch(/^\d+(\.\d+)?%$/);
+        const comCor = [...fadiga.querySelectorAll('*')].filter(e => /(^|;)\s*(color|background|border)[^;]*rgb/.test(e.getAttribute('style') || ''));
+        expect(comCor).toEqual([]);
+        expect(fadiga.querySelector('[role="meter"]').getAttribute('aria-valuenow')).toBe('0');
     });
 });
 
@@ -151,7 +146,8 @@ describe('CSS da Etapa 2', () => {
 
     it('bloco encontrado e com chaves balanceadas', () => {
         expect(inicio).toBeGreaterThan(0);
-        expect(regras.length).toBeGreaterThanOrEqual(20);
+        // A Fadiga passou a usar classes próprias: as 4 regras que corrigiam as cores inline dela saíram.
+        expect(regras.length).toBeGreaterThanOrEqual(16);
         expect(bloco.replace(/[^{}]+\{[^{}]*\}/g, '').trim()).toBe('');
     });
     it('todo seletor é escopado em body.theme-grimorio .ficha-grimorio', () => {

@@ -43,7 +43,8 @@ function montarMockUseStore(minhaFicha) {
 function linhaRegen(labelText) {
     const input = screen.getByDisplayValue(labelText);
     const wrapper = input.parentElement.parentElement.parentElement;
-    return wrapper.children[2];
+    // A Regeneração do vital agora é um chip no cabeçalho da barra (.ficha-regen-mini).
+    return wrapper.querySelector('.ficha-regen-mini');
 }
 
 describe('Marcados (página 1, LinhaVital) — Regeneração de Corpo e Aura (vitais não cobertos por Marcados.regeneracaoVitais.test.jsx)', () => {

@@ -494,13 +494,15 @@ const LinhaAtributoCru = ({ labelKey, fallbackLabel, attrKey, isAtual, ficha, ge
     );
 };
 
-const BarraVital = ({ atual, maximo, pVit, cor, corTexto = "#fff", onChangeAtual, soAoSair }) => {
+// alertaBaixa: só nos vitais que se gastam (Vida/Mana/Aura/Chakra/Corpo); PV, PM e Força começam vazios.
+const BarraVital = ({ atual, maximo, pVit, cor, corTexto = "#fff", onChangeAtual, soAoSair, alertaBaixa = false }) => {
     let maxSafe = Number(maximo) || 0;
     let atSafe = Number(atual) || 0;
     const pct = maxSafe > 0 ? Math.min(100, Math.max(0, (atSafe / maxSafe) * 100)) : 0;
     const isDark = corTexto === '#fff';
+    const baixa = alertaBaixa && maxSafe > 0 && pct <= 25;
     return (
-        <div style={{ position: 'relative', width: '100%', height: '35px', border: '2px solid currentColor', borderRadius: '6px', background: 'rgba(255,255,255,0.2)', overflow: 'hidden', marginTop: '5px', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.5)', display: 'flex' }}>
+        <div className={`ficha-barra${baixa ? ' ficha-barra--baixa' : ''}`} style={{ position: 'relative', width: '100%', height: '35px', border: '2px solid currentColor', borderRadius: '6px', background: 'rgba(255,255,255,0.2)', overflow: 'hidden', marginTop: '5px', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.5)', display: 'flex' }}>
             {pVit > 0 && <div style={{ width: '35px', height: '100%', background: 'rgba(0,0,0,0.9)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1.2em', borderRight: '2px solid rgba(0,0,0,0.8)', zIndex: 5, boxShadow: `inset 0 0 10px ${cor}` }}>{pVit}</div>}
             <div style={{ flex: 1, position: 'relative' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: cor, transition: 'width 0.3s ease' }} />
@@ -659,8 +661,21 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
                     {subItens && <span {...propsDeBotao(() => setAberta(!aberto), aberto ? 'Recolher' : 'Expandir')} style={{ cursor: 'pointer', width: '20px', display: 'inline-block', userSelect: 'none', fontWeight: 'bold' }}>{aberto ? 'v ' : '> '}</span>}
                     <LabelMagico valor={getLabel(labelKey, fallbackLabel)} onChange={(v) => setLabel(labelKey, v)} />
                 </div>
-                <div className="ficha-poder-pilula" style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
-                    Poder: {formatarPoderCosmico(Number(poderVerdadeiro) || 0)}
+                <div className="ficha-vital-direita">
+                    {/* 💖 Regeneração manual (% do máximo por turno) + o que Poderes/Passivas/Itens somam; detalhe no resumo de Regeneração */}
+                    <label className={`ficha-regen-mini${regenTotal > 0 ? ' ficha-regen-mini--ativa' : ''}`} title="Regeneração manual deste vital, em % do máximo por turno">
+                        <span aria-hidden="true">💖</span>
+                        <input
+                            type="number" min="0" max="100" step="0.1" value={regenManual}
+                            onChange={(e) => salvar(`${vitalKey}.regeneracaoPct`, limitarRegeneracaoPct(e.target.value))}
+                            aria-label={`Regeneração de ${getLabel(labelKey, fallbackLabel)} (% por turno)`}
+                        />
+                        <span>%</span>
+                        {regenBuff > 0 && <span className="ficha-regen-mini-buff" title="Somado por Poder/Passiva/Item ativos">+ {regenBuff}% = <strong>{regenTotal}</strong>%/turno</span>}
+                    </label>
+                    <div className="ficha-poder-pilula" style={{ fontSize: '0.85em', color: '#fff', border: `1px solid ${temaScouter.cor}`, padding: '2px 10px', borderRadius: '4px', background: temaScouter.bgDark, fontWeight: 'bold', boxShadow: `inset 0 0 8px ${temaScouter.cor}80` }}>
+                        Poder: {formatarPoderCosmico(Number(poderVerdadeiro) || 0)}
+                    </div>
                 </div>
             </div>
             {numBarras > 1 ? (
@@ -695,24 +710,10 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
                     cor={corBarra}
                     corTexto={corTextoBarra}
                     soAoSair={falseada}
+                    alertaBaixa
                     onChangeAtual={(v) => salvarAtual(aplicarEdicaoBarraVida(barras, barras[0].max, 0, (parseFloat(v) || 0) * FATOR_EXIBICAO_VITAIS))}
                 />
             )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '0.8em', opacity: 0.85 }}>
-                <span style={{ opacity: 0.7 }}>💖 Regen/turno (% do máx.):</span>
-                <input
-                    type="number" min="0" max="100" step="0.1" value={regenManual}
-                    onChange={(e) => salvar(`${vitalKey}.regeneracaoPct`, limitarRegeneracaoPct(e.target.value))}
-                    style={{ width: '70px', background: 'rgba(0,0,0,0.3)', color: 'inherit', border: `1px solid ${corBarra}80`, borderRadius: '4px', padding: '2px 4px', textAlign: 'center' }}
-                    title="Regeneração manual deste vital, em % do máximo por turno"
-                />
-                {regenBuff > 0 && (
-                    <span style={{ color: '#0f0', textShadow: '0 0 5px rgba(0,255,0,0.5)' }}>
-                        + {regenBuff}% (Poder/Passiva/Item) = <strong>{regenTotal}</strong>%/turno
-                    </span>
-                )}
-            </div>
 
             {aberto && subItens && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginLeft: '35px', marginTop: '12px' }}>
@@ -1598,6 +1599,8 @@ export default function MarcadosPanel() {
     // Arredondado só pra exibição — o cálculo real do Poder (dentro do useMemo acima) usa
     // calcularFadigaAtual sem arredondar, então a redução do Poder continua precisa.
     const fadigaAtual = Math.round(calcularFadigaAtual(minhaFicha));
+    // Nível só para o visual da faixa de Fadiga (cor e brilho): calma (0), leve, media, alta.
+    const nivelFadiga = fadigaAtual <= 0 ? 'calma' : fadigaAtual < 25 ? 'leve' : fadigaAtual < 50 ? 'media' : 'alta';
 
     const updateFadigaTurnos = (delta) => {
         updateFicha(f => {
@@ -2104,46 +2107,36 @@ export default function MarcadosPanel() {
                                 <style>{` @keyframes pulse-aura { 0% { opacity: 0.3; transform: scale(0.9); } 50% { opacity: 0.8; transform: scale(1.1); } 100% { opacity: 0.3; transform: scale(0.9); } } `}</style>
                             </div>
 
-                            {/* 😮‍💨 FADIGA DE COMBATE (DESGASTE POR TURNO) */}
-                            <div className="ficha-fadiga" style={{ marginTop: '15px', border: '2px solid #ff8800', padding: '20px', borderRadius: '8px', background: 'rgba(255,136,0,0.05)' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #ff8800', paddingBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
-                                    <div>
-                                        <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff8800' }}>😮‍💨 Fadiga de Combate</h2>
-                                        <details className="grim-explicacao"><summary>Como funciona</summary>{textoFadiga}</details>
-                                    </div>
-                                    <button onClick={zerarFadiga} style={{ padding: '8px 15px', border: '1px solid #ff8800', color: '#ff8800', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Zerar Fadiga</button>
+                            {/* 😮‍💨 FADIGA DE COMBATE: uma faixa só (valor, medidor, por turno, turnos e zerar); a explicação fica em "Como funciona". */}
+                            <div className={`ficha-fadiga ficha-fadiga--${nivelFadiga}`} style={{ '--fadiga-pct': `${Math.min(100, Math.max(0, fadigaAtual))}%` }}>
+                                <div className="ficha-fadiga-topo">
+                                    <h2 className="ficha-fadiga-titulo">😮‍💨 Fadiga de Combate</h2>
+                                    <span className="ficha-fadiga-valor" title={`Poder Calculado reduzido em ${fadigaAtual}%`}>{fadigaAtual}%</span>
+                                    <button type="button" className="ficha-fadiga-zerar" onClick={zerarFadiga}>🧹 Zerar Fadiga</button>
                                 </div>
-
-                                <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', flexWrap: 'wrap' }}>
-                                    <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', padding: '15px', border: '1px dashed #ff8800' }}>
-                                        <span style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase', opacity: 0.7, color: '#ff8800' }}>Fadiga por Turno (%)</span>
-                                        <CampoMagico valor={fadigaPorTurno} onChange={v => { const n = Number(v); if (isNaN(n)) return; updateFicha(f => { if (!f.combate) f.combate = {}; f.combate.fadigaPorTurno = n; }); callSave(); }} type="number" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', borderBottomColor: '#ff8800', color: '#ff8800' }} />
-                                    </div>
-
-                                    <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', padding: '15px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #ff8800' }}>
-                                        <span style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase', opacity: 0.7, color: '#ff8800' }} title="Sobe sozinho a cada turno no Mapa, só como contagem informativa de quanto tempo a luta dura — não gera Fadiga por si só, isso vem da % dinâmica ao lado. Editável manualmente aqui se precisar corrigir.">Turnos Cansativos</span>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginTop: '5px' }}>
-                                            <button onClick={() => updateFadigaTurnos(-1)} style={{ background: 'transparent', border: '1px solid #ff8800', color: '#ff8800', fontSize: '1.4em', width: '36px', height: '36px', borderRadius: '50%', cursor: 'pointer' }}>-</button>
-                                            <span style={{ fontSize: '1.6em', fontWeight: 'bold', minWidth: '30px', textAlign: 'center' }}>{fadigaTurnos}</span>
-                                            <button onClick={() => updateFadigaTurnos(1)} style={{ background: 'transparent', border: '1px solid #ff8800', color: '#ff8800', fontSize: '1.4em', width: '36px', height: '36px', borderRadius: '50%', cursor: 'pointer' }}>+</button>
+                                <div className="ficha-fadiga-medidor" role="meter" aria-label="Fadiga atual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, fadigaAtual))}><span /></div>
+                                <div className="ficha-fadiga-linha">
+                                    <label className="ficha-fadiga-campo" title="Fadiga por Turno (%)">Por turno <CampoMagico valor={fadigaPorTurno} onChange={v => { const n = Number(v); if (isNaN(n)) return; updateFicha(f => { if (!f.combate) f.combate = {}; f.combate.fadigaPorTurno = n; }); callSave(); }} type="number" styleExtra={{ width: '3.2em', textAlign: 'center', fontWeight: 'bold' }} /> %</label>
+                                    <div className="ficha-fadiga-turnos">
+                                        <span title="Sobe sozinho a cada turno no Mapa, só como contagem informativa de quanto tempo a luta dura — não gera Fadiga por si só, isso vem da % dinâmica ao lado. Editável manualmente aqui se precisar corrigir.">Turnos Cansativos</span>
+                                        <div className="ficha-fadiga-contador">
+                                            <button type="button" onClick={() => updateFadigaTurnos(-1)} aria-label="Tirar 1 turno cansativo">-</button>
+                                            <span>{fadigaTurnos}</span>
+                                            <button type="button" onClick={() => updateFadigaTurnos(1)} aria-label="Somar 1 turno cansativo">+</button>
                                         </div>
                                     </div>
-
-                                    <div style={{ flex: '1 1 200px', background: 'rgba(255,136,0,0.08)', border: '1px solid #ff8800', borderRadius: '6px', padding: '15px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-                                        <span style={{ fontSize: '0.85em', color: '#ff8800', fontWeight: 'bold', textTransform: 'uppercase' }}>Fadiga Atual</span>
-                                        <span style={{ fontSize: '2em', fontWeight: '900', color: '#ff8800' }}>{fadigaAtual}%</span>
-                                        <span style={{ fontSize: '0.8em', opacity: 0.7 }}>Poder Calculado reduzido em {fadigaAtual}%</span>
-                                    </div>
+                                    <details className="grim-explicacao"><summary>Como funciona</summary>{textoFadiga}</details>
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '1.2em' }}>
-                                {[{ k: 'idade', lbl: 'Idade' }, { k: 'aniversario', lbl: 'Aniversário' }, { k: 'alturaPeso', lbl: 'Altura / Peso' }, { k: 'raca', lbl: 'Raça' }, { k: 'alinhamento', lbl: 'Alinhamento' }, { k: 'afiliacao', lbl: 'Afiliação' }, { k: 'fisico', lbl: 'Físico' }, { k: 'sangue', lbl: 'Tipo Sanguíneo' }, { k: 'dinheiro', lbl: 'Dinheiro' }, { k: 'mesa', lbl: 'Linha Temporal' }, { k: 'classe', lbl: 'Classe' }].map(item => (
-                                    <div key={item.k} style={{ display: 'flex' }}>
-                                        <div style={{ width: '140px', fontWeight: 'bold' }}>
+                            {/* 📜 Identidade em grade (2 colunas quando cabe); Raça, Linha Temporal e Classe ocupam a linha inteira. */}
+                            <div className="ficha-bio">
+                                {[{ k: 'idade', lbl: 'Idade' }, { k: 'aniversario', lbl: 'Aniversário' }, { k: 'alturaPeso', lbl: 'Altura / Peso' }, { k: 'alinhamento', lbl: 'Alinhamento' }, { k: 'afiliacao', lbl: 'Afiliação' }, { k: 'fisico', lbl: 'Físico' }, { k: 'sangue', lbl: 'Tipo Sanguíneo' }, { k: 'dinheiro', lbl: 'Dinheiro' }, { k: 'raca', lbl: 'Raça' }, { k: 'mesa', lbl: 'Linha Temporal' }, { k: 'classe', lbl: 'Classe' }].map(item => (
+                                    <div key={item.k} className={`ficha-bio-item${['raca', 'mesa', 'classe'].includes(item.k) ? ' ficha-bio-item--largo' : ''}`}>
+                                        <div className="ficha-bio-rotulo">
                                             <LabelMagico valor={getLabel(`bio_${item.k}`, item.lbl)} onChange={(v) => setLabel(`bio_${item.k}`, v)} />
                                         </div>
-                                        <span style={{ fontWeight: 'bold', marginRight: '8px' }}>:</span>
+                                        <span className="ficha-bio-dois-pontos">:</span>
                                         {item.k === 'mesa' ? (
                                             <select value={minhaFicha.bio?.mesa || 'presente'} onChange={(e) => salvar('bio.mesa', e.target.value)}
                                                 style={{ flex: 1, background: 'transparent', border: 'none', borderBottom: '1px dotted currentColor', fontFamily: 'inherit', fontSize: 'inherit', color: 'inherit', fontWeight: 'inherit', outline: 'none', padding: '0 5px' }}>
@@ -2200,8 +2193,6 @@ export default function MarcadosPanel() {
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                                 <LinhaVital labelKey="lblVida" fallbackLabel="Vida (HP)" vitalKey="vida" corBarra={barraDe('vida').cor} corTextoBarra={barraDe('vida').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.vida} />
-                                {/* 💖 Regeneração + cura passiva por turno, logo abaixo da Barra de Vida */}
-                                <RegeneracaoResumo />
                                 <LinhaVital labelKey="lblMana" fallbackLabel="Mana" vitalKey="mana" corBarra={barraDe('mana').cor} corTextoBarra={barraDe('mana').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.mana} subItens={[ { labelKey: 'lblInt', fallbackLabel: 'Inteligência', key: 'inteligencia' }, { labelKey: 'lblSab', fallbackLabel: 'Sabedoria', key: 'sabedoria' } ]} />
                                 <LinhaVital labelKey="lblAura" fallbackLabel="Aura" vitalKey="aura" corBarra={barraDe('aura').cor} corTextoBarra={barraDe('aura').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.aura} subItens={[ { labelKey: 'lblEsp', fallbackLabel: 'Energia Espiritual', key: 'energiaEsp' }, { labelKey: 'lblCar', fallbackLabel: 'Carisma', key: 'carisma' } ]} />
                                 <LinhaVital labelKey="lblChakra" fallbackLabel="Chakra" vitalKey="chakra" corBarra={barraDe('chakra').cor} corTextoBarra={barraDe('chakra').texto} ficha={minhaFicha} supressao={supressao} temaScouter={temaScouter} salvar={salvar} getLabel={getLabel} setLabel={setLabel} fator={fatoresVitaisAtual.chakra} subItens={[ { labelKey: 'lblSta', fallbackLabel: 'Stamina', key: 'stamina' }, { labelKey: 'lblCon', fallbackLabel: 'Constituição', key: 'constituicao' } ]} />
@@ -2219,28 +2210,26 @@ export default function MarcadosPanel() {
                                 </div>
                             </div>
 
+                            {/* 💖 Regeneração + cura passiva por turno de todos os vitais (recolhida; abre com o detalhe de cada fonte) */}
+                            <RegeneracaoResumo />
+
                             <h2 style={{ fontSize: '1.6em', fontStyle: 'italic', fontWeight: 'bold', margin: '20px 0 10px 5px', display: 'flex' }}>
                                 <LabelMagico valor={getLabel('tituloPrimordial', '> ENERGIAS PRIMORDIAIS')} onChange={(v) => setLabel('tituloPrimordial', v)} />
                             </h2>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                                 <div style={{ marginBottom: '5px' }}>
-                                    <LabelMagico valor={getLabel('lblPV', 'Pontos Vitais (PV)')} onChange={(v) => setLabel('lblPV', v)} />
+                                    <div className="ficha-linha-rotulo">
+                                        <LabelMagico valor={getLabel('lblPV', 'Pontos Vitais (PV)')} onChange={(v) => setLabel('lblPV', v)} />
+                                        <label className="ficha-mult" title={getLabel('lblMultV', 'Mult. de Vida (PV)')}><span className="ficha-mult-nome">{getLabel('lblMultV', 'Mult. de Vida (PV)')}</span>× <CampoMagico valor={minhaFicha.multiplicadorVida || 1} onChange={(v) => salvar('multiplicadorVida', v)} type="number" isNumber={true} styleExtra={{ width: '3em', textAlign: 'center' }} /></label>
+                                    </div>
                                     <BarraVital atual={minhaFicha.pv?.atual !== undefined && minhaFicha.pv?.atual !== '' ? Number(minhaFicha.pv.atual) : pvMax} maximo={pvMax} pVit={0} cor="#ffffff" corTexto="#000" onChangeAtual={(v) => salvar('pv.atual', v)} />
                                 </div>
                                 <div style={{ marginBottom: '15px' }}>
-                                    <LabelMagico valor={getLabel('lblPM', 'Pontos Mortais (PM)')} onChange={(v) => setLabel('lblPM', v)} />
+                                    <div className="ficha-linha-rotulo">
+                                        <LabelMagico valor={getLabel('lblPM', 'Pontos Mortais (PM)')} onChange={(v) => setLabel('lblPM', v)} />
+                                        <label className="ficha-mult" title={getLabel('lblMultM', 'Mult. de Morte (PM)')}><span className="ficha-mult-nome">{getLabel('lblMultM', 'Mult. de Morte (PM)')}</span>× <CampoMagico valor={minhaFicha.multiplicadorMorte || 1} onChange={(v) => salvar('multiplicadorMorte', v)} type="number" isNumber={true} styleExtra={{ width: '3em', textAlign: 'center' }} /></label>
+                                    </div>
                                     <BarraVital atual={minhaFicha.pm?.atual !== undefined && minhaFicha.pm?.atual !== '' ? Number(minhaFicha.pm.atual) : pmMax} maximo={pmMax} pVit={0} cor="#000000" corTexto="#fff" onChangeAtual={(v) => salvar('pm.atual', v)} />
-                                </div>
-
-                                <div style={{ display: 'flex', gap: '15px', marginTop: '5px' }}>
-                                    <div style={{ flex: 1, border: '2px solid currentColor', padding: '10px', borderRadius: '6px', background: 'rgba(255,255,255,0.2)' }}>
-                                        <div style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase' }}><LabelMagico valor={getLabel('lblMultV', 'Mult. de Vida (PV)')} onChange={(v) => setLabel('lblMultV', v)} /></div>
-                                        <CampoMagico valor={minhaFicha.multiplicadorVida || 1} onChange={(v) => salvar('multiplicadorVida', v)} type="number" isNumber={true} styleExtra={{ width: '100%', borderBottom: '1px solid currentColor', marginTop: '5px' }} />
-                                    </div>
-                                    <div style={{ flex: 1, border: '2px solid currentColor', padding: '10px', borderRadius: '6px', background: 'rgba(255,255,255,0.2)' }}>
-                                        <div style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase' }}><LabelMagico valor={getLabel('lblMultM', 'Mult. de Morte (PM)')} onChange={(v) => setLabel('lblMultM', v)} /></div>
-                                        <CampoMagico valor={minhaFicha.multiplicadorMorte || 1} onChange={(v) => salvar('multiplicadorMorte', v)} type="number" isNumber={true} styleExtra={{ width: '100%', borderBottom: '1px solid currentColor', marginTop: '5px' }} />
-                                    </div>
                                 </div>
                             </div>
 
@@ -2273,8 +2262,10 @@ export default function MarcadosPanel() {
                                         );
                                     })}
                                 </div>
-                                <SegurarAcao />
-                                <AjudarAliado />
+                                <div className="ficha-acoes-extras">
+                                    <SegurarAcao />
+                                    <AjudarAliado />
+                                </div>
                             </div>
 
                             {/* 🔢 Resumo dos Contadores (só o link se não houver nenhum) */}

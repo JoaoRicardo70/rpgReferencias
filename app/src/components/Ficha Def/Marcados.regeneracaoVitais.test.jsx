@@ -45,13 +45,13 @@ function montarMockUseStore(minhaFicha) {
     return mockState;
 }
 
-// Localiza a linha de Regeneração (3º filho do wrapper de LinhaVital: header, BarraVital,
-// depois a linha de regeneração) a partir do rótulo do vital (mesma técnica de
+// Localiza o chip de Regeneração (no cabeçalho do wrapper de LinhaVital) a partir do rótulo do vital (mesma técnica de
 // lerMaximoBarra/lerAtualBarra em Marcados.multiplicadorForcaVitais.test.jsx).
 function linhaRegen(labelText) {
     const input = screen.getByDisplayValue(labelText);
     const wrapper = input.parentElement.parentElement.parentElement;
-    return wrapper.children[2];
+    // A Regeneração do vital agora é um chip no cabeçalho da barra (.ficha-regen-mini).
+    return wrapper.querySelector('.ficha-regen-mini');
 }
 
 describe('Marcados (página 1, LinhaVital) — Regeneração de Vida/Energia', () => {
