@@ -66,9 +66,9 @@ describe('Partes e abas', () => {
         expect(document.querySelector('[data-parte="comum"]').classList.contains('relicario-parte--selada')).toBe(false);
     });
     it('Poder liberado com Vertente leva o capítulo dela', () => {
-        montar(natsu({}, { poder: true, poderVertente: 'Acumulativo' }), { isMestre: false });
+        montar(natsu({}, { poder: true, poderVertente: 'Conceitual' }), { isMestre: false });
         fireEvent.click(document.querySelector('[data-parte="poder"]'));
-        expect(capitulosAbas()).toEqual(['poder', 'forja']);
+        expect(capitulosAbas()).toEqual(['poder', 'conceitual']);
     });
 });
 

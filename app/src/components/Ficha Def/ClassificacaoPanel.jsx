@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import useStore from '../../stores/useStore';
-import { getMaximo } from '../../core/attributes.js';
 import { fracaoDaAdaptacao } from '../../core/origemAdaptacao';
 import { fatorAdaptacao, getTurnosAdaptacao, mediaAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
 import AdaptacaoPorTipo from './AdaptacaoPorTipo';
@@ -11,6 +10,12 @@ import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import AbasCapitulos from './AbasCapitulos';
 import { CATEGORIAS_PODER } from '../../core/categoriasPoder';
+import { VERTENTES, NIVEIS_HIERARQUIA, PISO_DOMINIO_ELEMENTAL, idVertente, vertentesDaFicha, nivelDaVertente, textoInfluencia, conflitosDeUnicidade, ganhoDeStacksPorTurno, maximoDeLeis, capacidadeDaMatriz } from '../../core/vertentes';
+import { ALVOS_STACK, marcadoresDaFicha, criarMarcador, aprovarMarcador, mudarStacks, alternarPorTurno, removerMarcador, rotuloAlvoStack } from '../../core/marcadoresCena';
+import { TIPOS_LEI, ALCANCES_LEI, leisDaFicha, podeDecretar, decretarLei, aprovarLei, revogarLei, infoTipoLei, potenciaDaLei, rotuloNivel } from '../../core/leisDaCena';
+import { ALVOS_COPIA, LIMITE_VALOR_COPIA, copiasDaFicha, copiasEmEfeito, registrarCopia, aprovarCopia, removerCopia, aprendidasDeOutros, rotuloAlvoCopia } from '../../core/matrizCopias';
+import { getNivelDominioTreinado } from '../../core/dominios';
+import { enviarParaFeed } from '../../services/firebase-sync';
 import {
     SELOS_HIERARQUIA, GRAUS_HIERARQUIA, GRAU_PADRAO_SINGULARIDADE, CAPITULO_DA_VERTENTE, LABEL_CAPITULO_CLASSIFICACAO,
     lerSelosHierarquia, grauDaSingularidade, grauParaReligar, valorDoSelo, partesVisiveisClassificacao, parteSeladaParaJogador,
@@ -55,7 +60,7 @@ export function ClassificacaoProvider({ children }) {
     // jogador logado), useFichaAtiva() devolve exatamente s.minhaFicha/s.updateFicha de sempre.
     // Dentro de um Provider mirando outra entidade (o Mestre editando pelo Grimório em
     // PainelMestreSandbox.jsx), passa a ler/gravar nela -- ver Marcados.jsx > MarcadosPanel.
-    const { ficha: minhaFicha, updateFicha } = useFichaAtiva();
+    const { ficha: minhaFicha, updateFicha, nome: nomeFicha } = useFichaAtiva();
     const isMestre = useStore(s => s.isMestre);
     // 📖 Partes (Poder, Infinity, Singularidade e Comum) e, em cada uma, os capítulos dela (core/partesClassificacao.js).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,20 +79,10 @@ export function ClassificacaoProvider({ children }) {
     const [novoTrackerNome, setNovoTrackerNome] = useState('');
     const [novoTrackerValor, setNovoTrackerValor] = useState('');
 
-    // Forja
-    const [forja, setForja] = useState({ vida: true, energias: true, status: false, multGeral: false, danoBruto: true });
-    const [forjaValor, setForjaValor] = useState('');
-
-    // Distorção & Utilitária
-    const [novaLeiNome, setNovaLeiNome] = useState('');
-    const [novaCopiaNome, setNovaCopiaNome] = useState('');
-    const [novaCopiaEfeito, setNovaCopiaEfeito] = useState('');
 
     const value = {
-        minhaFicha, updateFicha, isMestre, abaAtual, setAbaAtual, callSave, partes, parteAtual, escolherParte, capitulos,
-        novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor,
-        forja, setForja, forjaValor, setForjaValor,
-        novaLeiNome, setNovaLeiNome, novaCopiaNome, setNovaCopiaNome, novaCopiaEfeito, setNovaCopiaEfeito
+        minhaFicha, updateFicha, nomeFicha, isMestre, abaAtual, setAbaAtual, callSave, partes, parteAtual, escolherParte, capitulos,
+        novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor
     };
 
     return <ClassificacaoContext.Provider value={value}>{children}</ClassificacaoContext.Provider>;
@@ -149,12 +144,6 @@ function ClassificacaoNavegacao() {
 // ==========================================
 // 📖 HIERARQUIA DA ALMA EM PARTES: ✨ Poder, ♾️ Infinity e 🌌 Singularidade (core/partesClassificacao.js)
 // ==========================================
-const VERTENTES_OPCOES = [
-    { valor: 'Acumulativo', rotulo: '📈 Acumulativo (Requer Marcadores e Forja)' },
-    { valor: 'Elemental', rotulo: '🌪️ Elemental (Domínio absoluto de forças e natureza)' },
-    { valor: 'Conceitual', rotulo: '🧩 Conceitual (Quebra de regras absolutas e espaço/tempo)' },
-    { valor: 'Utilitario', rotulo: '🛠️ Utilitário (Hackers da realidade, Mimetismo, Anulação)' },
-];
 
 // Textos da Hierarquia: cada edição do Mestre já entra na ficha (o onBlur salva); o jogador só lê.
 function useTextosHierarquia() {
@@ -178,7 +167,7 @@ function BannerCalamidade() {
     const grau = grauDaSingularidade(minhaFicha);
     let titulo = 'MUNDANO', classe = 'mundano', nome = '', vertente = '', elemento = '', afeta = '';
     const nomeGrau = { '0': 'GRAU 0 (MARCADO)', '1': 'GRAU 1 (NASCIDA)', '2': 'GRAU 2 (DESENVOLVIDA)', '3': 'GRAU 3 (HERDADA)' };
-    if (grau) { titulo = `SINGULARIDADE ${nomeGrau[grau]}`; classe = `grau${grau}`; nome = h.singularidadeNome; }
+    if (grau) { titulo = `SINGULARIDADE ${nomeGrau[grau]}`; classe = `grau${grau}`; nome = h.singularidadeNome; vertente = h.singularidadeVertente; elemento = h.singularidadeElemento; afeta = h.singularidadeAfeta; }
     else if (h.infinity === true) { titulo = 'INFINITY (MANIPULAÇÃO ABSOLUTA)'; classe = 'infinity'; nome = h.infinityNome; vertente = h.infinityVertente; elemento = h.infinityElemento; afeta = h.infinityAfeta; }
     else if (h.poder === true) { titulo = 'PODER (RESSONÂNCIA NATURAL)'; classe = 'poder'; nome = h.poderNome; vertente = h.poderVertente; elemento = h.poderElemento; afeta = h.poderAfeta; }
     // Mundano usa a tinta do Radar que o jogador escolheu (valor dinâmico).
@@ -249,33 +238,33 @@ function AvisoSomenteLeitura() {
     return <div className="classif-aviso-leitura">🔒 Somente leitura: só o Mestre forja e altera a Classificação.</div>;
 }
 
-// ✨ Poder e ♾️ Infinity: a mesma página, com o prefixo dos campos.
-function PaginaCategoria({ prefixo }) {
+// 🎯 Vertente de um nível (Poder, Infinity ou Singularidade): a mesma lista para os três (core/vertentes.js); o nível decide quanto ela pesa.
+// Infinity e Singularidade de um mesmo elemento/conceito são únicos na mesa: o Mestre vê o aviso se outro personagem já tem.
+function BlocoVertente({ prefixo }) {
+    const { minhaFicha, nomeFicha } = useClassificacao();
     const { valor, atualizar, callSave, isMestre } = useTextosHierarquia();
-    const ehPoder = prefixo === 'poder';
-    const vertente = valor(`${prefixo}Vertente`);
+    const personagens = useStore(s => s.personagens);
+    const nivel = NIVEIS_HIERARQUIA.find(n => n.id === prefixo);
+    const vertente = idVertente(valor(`${prefixo}Vertente`));
+    const elemento = valor(`${prefixo}Elemento`);
     const capVertente = CAPITULO_DA_VERTENTE[vertente];
+    const influencia = textoInfluencia(vertente, nivel.nivel, elemento);
+    const conflitos = isMestre && prefixo !== 'poder' ? conflitosDeUnicidade(minhaFicha, personagens, nomeFicha).filter(c => c.nivelId === prefixo) : [];
     return (
-        <div className={`fade-in classif-pagina classif-pagina--${prefixo}`}>
-            <AvisoSomenteLeitura />
-            <div className="classif-cat-cabeca">
-                <div className="classif-cat-titulo">{ehPoder ? '✨ Poder (Ressonância Natural)' : '♾️ Infinity (Manipulação Absoluta)'}</div>
-                <div className="classif-cat-regra">{ehPoder
-                    ? 'Habilidade inata que usa as 3 energias para escalar, mas não gasta nenhuma (Custo Zero).'
-                    : <>Controle infinito e conceitual. <strong>⚠️ Permite Cópia (Mimetismo).</strong> Libera a aba Infinities no Grimório.</>}</div>
-            </div>
-            <label className="classif-rotulo" htmlFor={`classif-vertente-${prefixo}`}>Vertente {ehPoder ? 'do Poder' : 'do Infinity'}:</label>
+        <>
+            <label className="classif-rotulo" htmlFor={`classif-vertente-${prefixo}`}>Vertente {nivel.id === 'poder' ? 'do Poder' : (nivel.id === 'infinity' ? 'do Infinity' : 'da Singularidade')}:</label>
             <select id={`classif-vertente-${prefixo}`} className="classif-select" value={vertente} disabled={!isMestre}
                 onChange={e => { atualizar(`${prefixo}Vertente`, e.target.value); callSave(); }}>
                 <option value="">Selecione a Vertente...</option>
-                {VERTENTES_OPCOES.map(v => <option key={v.valor} value={v.valor}>{v.rotulo}</option>)}
+                {VERTENTES.map(v => <option key={v.id} value={v.id}>{v.icone} {v.rotulo} ({v.dica})</option>)}
             </select>
-            {capVertente && <p className="classif-dica">A Vertente abre o capítulo <strong>{LABEL_CAPITULO_CLASSIFICACAO[capVertente].icon} {LABEL_CAPITULO_CLASSIFICACAO[capVertente].label}</strong> nas abas acima.</p>}
+            {influencia && <p className="classif-dica classif-influencia">{nivel.icone} Neste nível: {influencia}{capVertente ? <> Capítulo <strong>{LABEL_CAPITULO_CLASSIFICACAO[capVertente].icon} {LABEL_CAPITULO_CLASSIFICACAO[capVertente].label}</strong> nas abas acima.</> : ''}</p>}
+            {conflitos.map(c => <p key={c.rotulo} className="classif-aviso-unico" role="alert">⚠️ {c.rotulo} já existe em {c.outros.join(', ')}. {nivel.rotulo} é único na mesa.</p>)}
             {vertente === 'Elemental' && (
                 <div className="fade-in classif-grade-2">
                     <div>
                         <label className="classif-rotulo" htmlFor={`classif-elemento-${prefixo}`}>Elemento Oficial:</label>
-                        <select id={`classif-elemento-${prefixo}`} className="classif-select" value={valor(`${prefixo}Elemento`)} disabled={!isMestre}
+                        <select id={`classif-elemento-${prefixo}`} className="classif-select" value={elemento} disabled={!isMestre}
                             onChange={e => { atualizar(`${prefixo}Elemento`, e.target.value); callSave(); }}>
                             <option value="">Selecione a raiz elemental...</option>
                             {ELEMENTOS_OPCOES.map(grupo => (
@@ -287,10 +276,28 @@ function PaginaCategoria({ prefixo }) {
                     </div>
                     <div>
                         <span className="classif-rotulo">Afeta/Consome:</span>
-                        <CampoMagico disabled={!isMestre} valor={valor(`${prefixo}Afeta`)} onChange={v => atualizar(`${prefixo}Afeta`, v)} placeholder={ehPoder ? 'Ex: Gelo, Vento' : 'Ex: Fogo, Gelo'} />
+                        <CampoMagico disabled={!isMestre} valor={valor(`${prefixo}Afeta`)} onChange={v => atualizar(`${prefixo}Afeta`, v)} placeholder="Ex: Gelo, Vento" />
                     </div>
                 </div>
             )}
+        </>
+    );
+}
+
+// ✨ Poder e ♾️ Infinity: a mesma página, com o prefixo dos campos.
+function PaginaCategoria({ prefixo }) {
+    const { valor, atualizar, callSave, isMestre } = useTextosHierarquia();
+    const ehPoder = prefixo === 'poder';
+    return (
+        <div className={`fade-in classif-pagina classif-pagina--${prefixo}`}>
+            <AvisoSomenteLeitura />
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">{ehPoder ? '✨ Poder (Ressonância Natural)' : '♾️ Infinity (Manipulação Absoluta)'}</div>
+                <div className="classif-cat-regra">{ehPoder
+                    ? 'Habilidade inata que usa as 3 energias para escalar, mas não gasta nenhuma (Custo Zero).'
+                    : <>Controle infinito e conceitual. <strong>⚠️ Permite Cópia (Mimetismo).</strong> Libera a aba Infinities no Grimório.</>}</div>
+            </div>
+            <BlocoVertente prefixo={prefixo} />
             <CampoMagico disabled={!isMestre} valor={valor(`${prefixo}Nome`)} onChange={v => atualizar(`${prefixo}Nome`, v)}
                 placeholder={ehPoder ? 'Nome do seu Poder (Ex: Chamas do Purgatório)' : 'Nome do seu Infinity (Ex: Frio Zero Absoluto)'} styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
             <AreaMagica disabled={!isMestre} valor={valor(`${prefixo}Desc`)} onChange={v => atualizar(`${prefixo}Desc`, v)}
@@ -333,6 +340,7 @@ function PaginaSingularidade() {
             <select id="classif-grau-singularidade" className="classif-select" value={grau || GRAU_PADRAO_SINGULARIDADE} disabled={!isMestre} onChange={e => mudarGrau(e.target.value)}>
                 {GRAUS_HIERARQUIA.map(g => <option key={g.valor} value={g.valor}>{g.rotulo}</option>)}
             </select>
+            <BlocoVertente prefixo="singularidade" />
             <CampoMagico disabled={!isMestre} valor={valor('singularidadeNome')} onChange={v => atualizar('singularidadeNome', v)} placeholder="Nome da Singularidade (Ex: All For One)" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
             <AreaMagica disabled={!isMestre} valor={valor('singularidadeDesc')} onChange={v => atualizar('singularidadeDesc', v)} placeholder="Descreva como essa anomalia cósmica quebra as regras do universo..." />
 
@@ -512,32 +520,25 @@ function SecaoClassificacao({ id, icone, titulo, resumo, ativa, children }) {
 // ==========================================
 function PaginaMarcadores() {
     const { minhaFicha, updateFicha, callSave, novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor } = useClassificacao();
-    const corSuprema = minhaFicha?.estetica?.corTintaRadar || '#000000';
-    const qtdMarcadores = Array.isArray(minhaFicha?.marcadores) ? minhaFicha.marcadores.length : 0;
+    const isMestre = useStore(s => s.isMestre);
+    const meuNome = useStore(s => s.meuNome);
+    const marcadores = marcadoresDaFicha(minhaFicha);
+    const pendentesStacks = marcadores.filter(m => !m.aprovado).length;
+    const ganhoStacks = ganhoDeStacksPorTurno(minhaFicha);
+    const [novoAlvo, setNovoAlvo] = useState('acerto');
 
-    // Lógica dos Marcadores Padrão
+    const mexerMarcador = (fn) => { updateFicha(f => { fn(f); }); callSave(); };
     const addMarcador = () => {
-        if (!novoTrackerNome.trim() || !novoTrackerValor) return;
-        updateFicha(f => {
-            if (!f.marcadores) f.marcadores = [];
-            f.marcadores.push({ nome: novoTrackerNome.trim(), bonus: Number(novoTrackerValor), stacks: 1 });
-        });
-        setNovoTrackerNome(''); setNovoTrackerValor(''); callSave();
-    };
-
-    const updateStack = (index, delta) => {
-        updateFicha(f => {
-            if (!f.marcadores || !f.marcadores[index]) return;
-            f.marcadores[index].stacks = Math.max(0, f.marcadores[index].stacks + delta);
-        });
-        callSave();
+        if (!novoTrackerNome.trim() || novoTrackerValor === '') return;
+        mexerMarcador(f => { criarMarcador(f, { nome: novoTrackerNome, alvo: novoAlvo, bonus: novoTrackerValor }, { isMestre, autor: meuNome }); });
+        setNovoTrackerNome(''); setNovoTrackerValor('');
     };
 
     const resetCena = () => {
-        if (!window.confirm("Apagar todos os marcadores desta cena e esvaziar o Tanque de Absorção?")) return;
+        if (!window.confirm('Apagar todos os Stacks por Turno desta cena e zerar a Adaptação da luta?')) return;
         updateFicha(f => {
             f.marcadores = [];
-            if(f.combate) { f.combate.danoAbsorvido = 0; zerarAdaptacao(f); }
+            if (f.combate) zerarAdaptacao(f);
         });
         callSave();
     };
@@ -566,193 +567,50 @@ function PaginaMarcadores() {
         callSave();
     };
 
-    // LÓGICA DO NOVO REATOR DE ADAPTAÇÃO (DANO SOFRIDO) & EVOLUÇÃO (COFRE)
-    const danoAbsorvido = minhaFicha?.combate?.danoAbsorvido || 0;
-    const conversaoAlvo = minhaFicha?.combate?.conversaoAlvo || 10000;
-    const conversaoBonus = minhaFicha?.combate?.conversaoBonus || 1;
-    const danoTotalRecebido = minhaFicha?.combate?.danoTotalRecebido || 0;
-    const letalidadeTotalRecebida = minhaFicha?.combate?.letalidadeTotalRecebida || 0;
-
-    const [danoTomadoInput, setDanoTomadoInput] = useState('');
-    const [letalidadeInput, setLetalidadeInput] = useState('');
-
-    const registrarDanoSofrido = () => {
-        const val = Number(danoTomadoInput);
-        if (isNaN(val) || val <= 0) return;
-        updateFicha(f => {
-            if (!f.combate) f.combate = {};
-            f.combate.danoAbsorvido = (Number(f.combate.danoAbsorvido) || 0) + val;
-            f.combate.danoTotalRecebido = (Number(f.combate.danoTotalRecebido) || 0) + val; // Conta para evolução pós-luta
-        });
-        setDanoTomadoInput(''); callSave();
-    };
-
-    const registrarLetalidade = () => {
-        const val = Number(letalidadeInput);
-        if (isNaN(val) || val <= 0) return;
-        updateFicha(f => {
-            if (!f.combate) f.combate = {};
-            f.combate.letalidadeTotalRecebida = (Number(f.combate.letalidadeTotalRecebida) || 0) + val;
-        });
-        setLetalidadeInput(''); callSave();
-    };
-
-    // Calcula os pacotes de conversão para a Habilidade de Adaptação
-    const pacotesAcumulados = Math.floor(danoAbsorvido / (conversaoAlvo > 0 ? conversaoAlvo : 1));
-    const bonusCalculadoMult = pacotesAcumulados * conversaoBonus; 
-    const multiplicadorUnicoFormatado = (1 + (bonusCalculadoMult / 100)).toFixed(2); 
-
-    const injetarBuffAdaptação = () => {
-        if (bonusCalculadoMult <= 0) return alert("Não há bônus acumulado suficiente no tanque para injetar!");
-        updateFicha(f => {
-            if (!f.dano) f.dano = {};
-            const novoValorStr = String(multiplicadorUnicoFormatado);
-            if (!f.dano.mUnico || f.dano.mUnico === '1.0' || f.dano.mUnico === '1') {
-                f.dano.mUnico = novoValorStr;
-            } else {
-                f.dano.mUnico = f.dano.mUnico + ',' + novoValorStr;
-            }
-        });
-        callSave();
-        alert(`Adaptação Concluída! Multiplicador Único de x${multiplicadorUnicoFormatado} injetado na sua Ficha!`);
-    };
-
-    const resetarEvolucao = () => {
-        if (!window.confirm("Atenção! Isso vai zerar o seu Cofre de Evolução (Dano e Letalidade guardados). Só faça isso APÓS gastar os seus pontos de prestígio. Continuar?")) return;
-        updateFicha(f => {
-            if (f.combate) {
-                f.combate.danoTotalRecebido = 0;
-                f.combate.letalidadeTotalRecebida = 0;
-            }
-        });
-        callSave();
-    };
-
     return (
         <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             
-            {/* ⚖️ BALANÇA DE ADAPTAÇÃO (TANQUE DA CENA) */}
-            <SecaoClassificacao id="balanca" icone="⚖️" titulo="Balança de Adaptação" resumo={`Tanque ${Number(danoAbsorvido).toLocaleString('pt-BR')} · +${bonusCalculadoMult}%`} ativa={danoAbsorvido > 0}>
-            <div style={{ border: '2px double currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.05)', position: 'relative', overflow: 'hidden' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px', position: 'relative', zIndex: 1 }}>
+            {/* ⚔️ STACKS POR TURNO (core/marcadoresCena.js): somam no combate depois de aprovados; +1 + nível do Acumulativo por turno */}
+            <SecaoClassificacao id="stacks" icone="⚔️" titulo="Stacks por Turno" resumo={`${marcadores.length} marcador${marcadores.length === 1 ? '' : 'es'}${pendentesStacks ? ` · ${pendentesStacks} a aprovar` : ''}`} ativa={marcadores.length > 0}>
+            <div className="stacks-bloco">
+                <div className="stacks-topo">
                     <div>
-                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#00ffcc' }}>⚖️ Balança de Adaptação (Batalha Atual)</h2>
-                        <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic' }}>Absorva o dano sofrido na luta e converta a dor num Multiplicador Único do Poder Calculado.</span>
+                        <h2 className="classif-secao-h2">⚔️ Stacks por Turno</h2>
+                        <span className="classif-dica">Cada marcador soma bônus × stacks no alvo escolhido, de verdade, nas rolagens. No começo de cada turno seu, os aprovados ganham <strong>+{ganhoStacks}</strong>{ganhoStacks > 1 ? ' (Acumulativo)' : ''}. {isMestre ? 'O que você cria já vale.' : 'O que você cria vale depois que o Mestre aprovar.'}</span>
                     </div>
+                    <button type="button" className="singular-botao singular-botao--fraco" onClick={resetCena}>🧹 Limpar todos</button>
                 </div>
-
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '15px', background: 'rgba(0,0,0,0.03)', padding: '10px', borderRadius: '6px', border: '1px dashed #00ffcc', position: 'relative', zIndex: 1 }}>
-                    <div style={{ flex: '1 1 200px' }}>
-                        <span style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase', opacity: 0.7, color: '#00ffcc' }}>A cada (X) Dano Sofrido...</span>
-                        <CampoMagico valor={conversaoAlvo} onChange={v => { updateFicha(f => { if(!f.combate) f.combate={}; f.combate.conversaoAlvo = Number(v); }); callSave(); }} type="number" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', borderBottomColor: '#00ffcc', color: '#00ffcc' }} />
-                    </div>
-                    <div style={{ flex: '1 1 200px' }}>
-                        <span style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase', opacity: 0.7, color: '#00ffcc' }}>...Ganha (%) de Buff Único</span>
-                        <CampoMagico valor={conversaoBonus} onChange={v => { updateFicha(f => { if(!f.combate) f.combate={}; f.combate.conversaoBonus = Number(v); }); callSave(); }} type="number" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', borderBottomColor: '#00ffcc', color: '#00ffcc' }} />
-                    </div>
+                <div className="stacks-form">
+                    <CampoMagico valor={novoTrackerNome} onChange={setNovoTrackerNome} placeholder="Nome (Ex: Fúria crescente)" styleExtra={{ flex: '2 1 160px' }} />
+                    <select className="classif-select stacks-alvo" aria-label="Alvo do novo marcador" value={novoAlvo} onChange={e => setNovoAlvo(e.target.value)}>
+                        {ALVOS_STACK.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
+                    </select>
+                    <CampoMagico valor={novoTrackerValor} onChange={setNovoTrackerValor} placeholder="Bônus por stack (Ex: 8)" type="number" styleExtra={{ flex: '1 1 110px' }} />
+                    <button type="button" className="singular-botao" onClick={addMarcador} disabled={!novoTrackerNome.trim() || novoTrackerValor === ''}>+ Inscrever</button>
                 </div>
-
-                <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
-                    <div style={{ flex: '1 1 250px', background: 'rgba(255, 0, 60, 0.05)', border: '1px solid #ff003c', borderRadius: '6px', padding: '15px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                        <span style={{ fontSize: '0.85em', color: '#ff003c', fontWeight: 'bold', textTransform: 'uppercase' }}>Ferimento (Dano Tomado Neste Turno):</span>
-                        <div style={{ display: 'flex', gap: '10px', marginTop: '5px' }}>
-                            <CampoMagico valor={danoTomadoInput} onChange={setDanoTomadoInput} placeholder="Ex: 500000" type="number" styleExtra={{ borderBottom: '1px solid #ff003c', color: '#ff003c', fontSize: '1.2em' }} />
-                            <button onClick={registrarDanoSofrido} style={{ padding: '8px 15px', background: 'transparent', border: '1px solid #ff003c', color: '#ff003c', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>ABSORVER</button>
-                        </div>
-                        <button onClick={() => { updateFicha(f => { if(f.combate) f.combate.danoAbsorvido = 0; }); callSave(); }} style={{ marginTop: '10px', background: 'transparent', border: 'none', color: '#ff003c', fontSize: '0.8em', cursor: 'pointer', opacity: 0.8, textDecoration: 'underline' }}>Esvaziar Tanque da Cena</button>
-                    </div>
-
-                    <div style={{ flex: '1 1 250px', background: 'rgba(0, 255, 204, 0.05)', border: '1px solid #00ffcc', borderRadius: '6px', padding: '15px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-                        <span style={{ fontSize: '0.85em', color: '#00ffcc', fontWeight: 'bold', textTransform: 'uppercase' }}>Tanque de Absorção Atual</span>
-                        <span style={{ fontSize: '2em', fontWeight: '900', color: '#00ffcc', textShadow: '0 0 10px rgba(0,255,204,0.5)' }}>{Number(danoAbsorvido).toLocaleString('pt-BR')}</span>
-                        
-                        <div style={{ marginTop: '10px', borderTop: '1px dashed #00ffcc', paddingTop: '10px', width: '100%' }}>
-                            <span style={{ fontSize: '0.85em', color: '#aaa' }}>Buff Multiplicador Convertido:</span>
-                            <div style={{ fontSize: '1.5em', fontWeight: 'bold', color: 'inherit' }}>+{bonusCalculadoMult}% <span style={{fontSize: '0.6em', opacity: 0.6}}>(x{multiplicadorUnicoFormatado})</span></div>
-                        </div>
-
-                        <button onClick={injetarBuffAdaptação} style={{ marginTop: '10px', width: '100%', padding: '8px', background: 'transparent', border: '1px solid #00ffcc', color: '#00ffcc', fontWeight: 'bold', cursor: 'pointer', borderRadius: '4px', transition: '0.2s' }}>
-                            ⚡ INJETAR BÔNUS MULT. ÚNICO
-                        </button>
-                    </div>
-                </div>
-            </div>
-            </SecaoClassificacao>
-
-            {/* 🩸 COFRE DE FERIMENTOS (PARA UPAR PÓS LUTA) */}
-            <SecaoClassificacao id="cofre" icone="🩸" titulo="Cofre de Evolução" resumo={`Dano ${Number(danoTotalRecebido).toLocaleString('pt-BR')} · Letalidade ${Number(letalidadeTotalRecebida).toLocaleString('pt-BR')}`} ativa={danoTotalRecebido > 0 || letalidadeTotalRecebida > 0}>
-            <div style={{ border: '2px solid #ff003c', padding: '20px', borderRadius: '8px', background: 'rgba(255,0,60,0.05)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #ff003c', paddingBottom: '10px' }}>
-                    <div>
-                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff003c' }}>🩸 Cofre de Evolução (Pós-Combate)</h2>
-                        <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic', color: '#ffaaaa' }}>O dano absorvido acima entra aqui automaticamente. Registe a letalidade manualmente.</span>
-                    </div>
-                    <button onClick={resetarEvolucao} style={{ padding: '8px 15px', border: '1px solid #ff003c', color: '#ff003c', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Zerar Cofre</button>
-                </div>
-
-                <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', flexWrap: 'wrap' }}>
-                    {/* Input de Letalidade */}
-                    <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.2)', borderRadius: '6px', padding: '15px', display: 'flex', flexDirection: 'column', justifyContent: 'center', border: '1px dashed #ff003c' }}>
-                        <span style={{ fontSize: '0.85em', color: '#ff003c', fontWeight: 'bold', textTransform: 'uppercase' }}>Sofreu Golpe Letal? (Registe):</span>
-                        <div style={{ display: 'flex', gap: '10px', marginTop: '5px' }}>
-                            <CampoMagico valor={letalidadeInput} onChange={setLetalidadeInput} placeholder="Ex: 50" type="number" styleExtra={{ borderBottom: '1px solid #ff003c', color: '#ff003c', fontSize: '1.2em' }} />
-                            <button onClick={registrarLetalidade} style={{ padding: '8px 15px', background: 'transparent', border: '1px solid #ff003c', color: '#ff003c', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}>+ REGISTRAR</button>
-                        </div>
-                    </div>
-
-                    {/* Mostrador do Cofre */}
-                    <div style={{ flex: '2 1 300px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                        <div style={{ background: 'rgba(0,0,0,0.4)', borderRadius: '6px', padding: '15px', textAlign: 'center', border: '1px solid #555' }}>
-                            <div style={{ fontSize: '0.85em', color: '#aaa', textTransform: 'uppercase', marginBottom: '5px' }}>Total de Dano Histórico</div>
-                            <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#ffcc00' }}>{Number(danoTotalRecebido).toLocaleString('pt-BR')}</div>
-                        </div>
-                        <div style={{ background: 'rgba(0,0,0,0.4)', borderRadius: '6px', padding: '15px', textAlign: 'center', border: '1px solid #555' }}>
-                            <div style={{ fontSize: '0.85em', color: '#aaa', textTransform: 'uppercase', marginBottom: '5px' }}>Letalidade Acumulada</div>
-                            <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#ff00ff' }}>{Number(letalidadeTotalRecebida).toLocaleString('pt-BR')}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            </SecaoClassificacao>
-
-            {/* ⚔️ MARCADORES DE CENA (BUFFS POR TURNO) */}
-            <SecaoClassificacao id="stacks" icone="⚔️" titulo="Stacks por Turno" resumo={`${qtdMarcadores} marcador${qtdMarcadores === 1 ? '' : 'es'}`} ativa={qtdMarcadores > 0}>
-            <div style={{ border: '2px solid currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.03)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px' }}>
-                    <div>
-                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px' }}>⚔️ Stacks por Turno (Marcadores Livres)</h2>
-                        <span style={{ fontSize: '0.85em', opacity: 0.7, fontStyle: 'italic' }}>Ex: "A cada turno recebe +8 de Acerto". Valor final para somar nos dados.</span>
-                    </div>
-                    <button onClick={resetCena} style={{ padding: '8px 15px', border: '1px solid currentColor', color: 'inherit', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Limpar Todos</button>
-                </div>
-
-                <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
-                    <CampoMagico valor={novoTrackerNome} onChange={setNovoTrackerNome} placeholder="Nome (Ex: Acerto, CA...)" styleExtra={{ flex: 2, border: '1px dashed currentColor' }} />
-                    <CampoMagico valor={novoTrackerValor} onChange={setNovoTrackerValor} placeholder="Bônus por Stack (Ex: 8)" type="number" styleExtra={{ flex: 1, border: '1px dashed currentColor', textAlign: 'center' }} />
-                    <button onClick={addMarcador} style={{ padding: '10px 20px', background: 'transparent', border: '1px solid currentColor', color: 'inherit', cursor: 'pointer', fontWeight: 'bold', borderRadius: '4px' }}>+ Inscrever</button>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {(!minhaFicha.marcadores || minhaFicha.marcadores.length === 0) ? (
-                        <div style={{ textAlign: 'center', opacity: 0.5, fontStyle: 'italic', padding: '10px' }}>Nenhum marcador ativo.</div>
-                    ) : (
-                        minhaFicha.marcadores.map((m, i) => (
-                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '6px', borderLeft: '3px solid currentColor' }}>
-                                <div style={{ fontSize: '1.2em', fontWeight: 'bold' }}>{m.nome}</div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                                    <div style={{ fontSize: '1em', opacity: 0.8 }}>(+{m.bonus}/stack)</div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(0,0,0,0.05)', padding: '5px 10px', borderRadius: '20px', border: '1px dotted currentColor' }}>
-                                        <button onClick={() => updateStack(i, -1)} style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: '1.2em', cursor: 'pointer' }}>-</button>
-                                        <span style={{ fontSize: '1.2em', fontWeight: 'bold', minWidth: '20px', textAlign: 'center' }}>{m.stacks}</span>
-                                        <button onClick={() => updateStack(i, 1)} style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: '1.2em', cursor: 'pointer' }}>+</button>
-                                    </div>
-                                    <div style={{ fontSize: '1.4em', fontWeight: 'bold', width: '80px', textAlign: 'right', color: corSuprema }}>= +{m.stacks * m.bonus}</div>
-                                    <button onClick={() => { updateFicha(f => f.marcadores.splice(i,1)); callSave(); }} style={{ padding: '5px', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', opacity: 0.5 }}>✖</button>
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
+                {marcadores.length === 0 ? <p className="classif-vazio">Nenhum marcador ativo.</p> : (
+                    <ul className="singular-lista">
+                        {marcadores.map(m => (
+                            <li key={m.id} className={`singular-item stacks-item${m.aprovado ? '' : ' singular-item--pendente'}`}>
+                                <span className="singular-item-nome">{m.nome}</span>
+                                <span className="singular-item-meta">{rotuloAlvoStack(m.alvo)} · +{m.bonus}/stack{m.porTurno ? '' : ' · parado'}</span>
+                                <span className="stacks-contador">
+                                    <button type="button" className="singular-passo" aria-label={`Tirar um stack de ${m.nome}`} onClick={() => mexerMarcador(f => mudarStacks(f, m.id, -1))}>−</button>
+                                    <strong>{m.stacks}</strong>
+                                    <button type="button" className="singular-passo" aria-label={`Somar um stack em ${m.nome}`} onClick={() => mexerMarcador(f => mudarStacks(f, m.id, 1))}>+</button>
+                                </span>
+                                <strong className="stacks-total">= {m.bonus * m.stacks >= 0 ? '+' : ''}{m.bonus * m.stacks}</strong>
+                                <span className="singular-item-acoes">
+                                    {!m.aprovado && (isMestre
+                                        ? <button type="button" className="singular-botao" aria-label={`Aprovar ${m.nome}`} onClick={() => mexerMarcador(f => aprovarMarcador(f, m.id))}>✔ Aprovar</button>
+                                        : <span className="singular-item-estado">aguardando o Mestre</span>)}
+                                    <button type="button" className="singular-botao singular-botao--fraco" aria-label={m.porTurno ? `Parar o ganho por turno de ${m.nome}` : `Voltar o ganho por turno de ${m.nome}`} onClick={() => mexerMarcador(f => alternarPorTurno(f, m.id))}>{m.porTurno ? '⏸' : '▶'}</button>
+                                    <button type="button" className="singular-botao singular-botao--fraco" aria-label={`Remover ${m.nome}`} onClick={() => mexerMarcador(f => removerMarcador(f, m.id))}>✖</button>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </div>
             </SecaoClassificacao>
 
@@ -854,133 +712,187 @@ function BlocoZenkai() {
 // ==========================================
 // 🌌 CAPÍTULO 3: FORJA DE CALAMIDADE
 // ==========================================
-function PaginaForja() {
-    const { updateFicha, callSave, forja, setForja, forjaValor, setForjaValor } = useClassificacao();
-
-    const injetarForja = () => {
-        const val = Number(forjaValor);
-        if (isNaN(val) || val === 0) return alert("A Forja exige um valor numérico válido.");
-        if (!window.confirm(`Fundir +${val} aos atributos selecionados permanentemente?`)) return;
-
-        updateFicha(f => {
-            if (forja.vida) { f.vida = f.vida || {}; f.vida.base = (Number(f.vida.base) || 0) + val; }
-            if (forja.energias) { ['mana', 'aura', 'chakra', 'corpo'].forEach(k => { f[k] = f[k] || {}; f[k].base = (Number(f[k].base) || 0) + val; }); }
-            if (forja.status) { ['forca', 'destreza', 'inteligencia', 'sabedoria', 'energiaEsp', 'carisma', 'stamina', 'constituicao'].forEach(k => { f[k] = f[k] || {}; f[k].base = (Number(f[k].base) || 0) + val; }); }
-            if (forja.multGeral) { f.dano = f.dano || {}; f.dano.mGeral = (Number(f.dano.mGeral) || 1) + val; }
-            if (forja.danoBruto) { f.dano = f.dano || {}; f.dano.danoBruto = (Number(f.dano.danoBruto) || 0) + val; }
-        });
-        setForjaValor(''); callSave(); alert("Evolução Injetada na Alma!");
-    };
-
-    return (
-        <div className="fade-in" style={{ border: '2px double currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.05)' }}>
-            <div style={{ marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px' }}>
-                <span style={{ fontSize: '0.9em', opacity: 0.7, fontStyle: 'italic' }}>Calcule os ganhos absolutos que o seu Infinity ou Singularidade processou e funda-os na alma.</span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '20px', padding: '15px', border: '1px dashed currentColor', borderRadius: '6px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
-                    <input type="checkbox" checked={forja.vida} onChange={e => setForja({...forja, vida: e.target.checked})} style={{ transform: 'scale(1.2)' }}/> Vida Máxima Base
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
-                    <input type="checkbox" checked={forja.energias} onChange={e => setForja({...forja, energias: e.target.checked})} style={{ transform: 'scale(1.2)' }}/> Energias Base
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
-                    <input type="checkbox" checked={forja.status} onChange={e => setForja({...forja, status: e.target.checked})} style={{ transform: 'scale(1.2)' }}/> Status Base
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold' }}>
-                    <input type="checkbox" checked={forja.danoBruto} onChange={e => setForja({...forja, danoBruto: e.target.checked})} style={{ transform: 'scale(1.2)' }}/> Dano Bruto Flat (+)
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 'bold', gridColumn: 'span 2' }}>
-                    <input type="checkbox" checked={forja.multGeral} onChange={e => setForja({...forja, multGeral: e.target.checked})} style={{ transform: 'scale(1.2)' }}/> Multiplicador Geral do Poder (x)
-                </label>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px' }}>
-                <CampoMagico valor={forjaValor} onChange={setForjaValor} placeholder="Valor da Evolução (Ex: 25000)" type="number" styleExtra={{ flex: 1, border: '2px dashed currentColor', fontSize: '1.2em', textAlign: 'center' }} />
-                <button onClick={injetarForja} style={{ flex: 2, padding: '15px', background: 'transparent', color: 'inherit', border: '2px solid currentColor', borderRadius: '4px', fontSize: '1.2em', fontWeight: 'bold', textTransform: 'uppercase', cursor: 'pointer' }}>
-                    ⚡ Injetar Evolução
-                </button>
-            </div>
-        </div>
-    );
-}
-
+// 🌪️ REATOR DE RESSONÂNCIA (Vertente Elemental): o que a Vertente faz de verdade nesta ficha.
 function PaginaReator() {
     const { minhaFicha } = useClassificacao();
-    const getAtual = (k) => { const max = getMaximo(minhaFicha, k); return minhaFicha?.[k]?.atual !== undefined ? minhaFicha[k].atual : max; };
-    const soma = getAtual('mana') + getAtual('aura') + getAtual('chakra');
-
+    const elementais = vertentesDaFicha(minhaFicha).filter(v => v.vertente === 'Elemental');
+    const habilidades = (Array.isArray(minhaFicha?.poderes) ? minhaFicha.poderes : []).filter(p => p && idVertente(p.vertente) === 'Elemental');
     return (
-        <div className="fade-in" style={{ border: '2px solid currentColor', padding: '30px', borderRadius: '8px', background: 'rgba(0,0,0,0.02)', textAlign: 'center' }}>
-            <p style={{ opacity: 0.8, fontStyle: 'italic', marginBottom: '20px' }}>A força bruta da natureza funde as suas energias passivamente para as suas habilidades Elementais.</p>
-            <div style={{ fontSize: '1.4em', fontWeight: 'bold', marginBottom: '10px' }}>Soma das Energias (Mana + Aura + Chakra)</div>
-            <div style={{ fontSize: '3em', fontWeight: '900', borderBottom: '3px double currentColor', display: 'inline-block', padding: '0 20px' }}>
-                +{soma} <span style={{ fontSize: '0.4em', opacity: 0.6, fontWeight: 'normal' }}>Dano Flat Estimado</span>
+        <div className="fade-in classif-pagina classif-pagina--vertente">
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">🌪️ Reator de Ressonância</div>
+                <div className="classif-cat-regra">A Vertente Elemental garante o domínio do seu elemento oficial; as Habilidades de natureza Elemental entram no Poder do golpe sem gastar energia.</div>
             </div>
+            <h3 className="singular-subtitulo">Elemento oficial</h3>
+            {elementais.length === 0 ? <p className="classif-vazio">Nenhum nível Elemental nesta ficha.</p> : (
+                <ul className="singular-lista">
+                    {elementais.map(v => {
+                        const piso = PISO_DOMINIO_ELEMENTAL[v.nivel];
+                        const treinado = v.elemento ? getNivelDominioTreinado(minhaFicha, v.elemento) : 0;
+                        return (
+                            <li key={v.nivelId} className="singular-item">
+                                <span className="singular-item-nome">{NIVEIS_HIERARQUIA[v.nivel - 1].icone} {v.elemento || 'Elemento não escolhido'}</span>
+                                <span className="singular-item-meta">{NIVEIS_HIERARQUIA[v.nivel - 1].rotulo} · Domínio treinado {treinado} · piso {piso} → vale <strong>{Math.max(treinado, piso)}</strong></span>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+            <h3 className="singular-subtitulo">Habilidades Elementais (Ressonância Natural)</h3>
+            {habilidades.length === 0 ? <p className="classif-vazio">Nenhuma Habilidade com natureza Elemental no Grimório.</p> : (
+                <ul className="singular-lista">
+                    {habilidades.map(p => (
+                        <li key={p.id || p.nome} className="singular-item">
+                            <span className="singular-item-nome">{p.nome}</span>
+                            <span className="singular-item-meta">{p.elemento || '?'} · {Number(p.custoPercentual) || 0}% de Mana, Aura e Chakra entram no Poder do golpe, sem custo{p.ativa ? ' · ligada' : ''}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }
 
+// 📜 LEIS DA CENA (Vertente Conceitual, core/leisDaCena.js): o jogador decreta, o Mestre aprova; aprovada, é pública (Mapa + Feed).
 function PaginaConceitual() {
-    const { minhaFicha, updateFicha, callSave, novaLeiNome, setNovaLeiNome } = useClassificacao();
-    const leis = minhaFicha?.combate?.leis || [];
+    const { minhaFicha, updateFicha, callSave, isMestre, nomeFicha } = useClassificacao();
+    const meuNome = useStore(s => s.meuNome);
+    const adicionarAviso = useStore(s => s.adicionarAviso);
+    const [nova, setNova] = useState({ texto: '', tipo: 'livre', alcance: 'todos' });
+    const leis = leisDaFicha(minhaFicha);
+    const nivel = nivelDaVertente(minhaFicha, 'Conceitual');
+    const max = maximoDeLeis(minhaFicha);
+    const pode = podeDecretar(minhaFicha, { isMestre });
+    const dono = nomeFicha || 'Alguém';
+    const anunciar = (t) => { try { enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: t }); } catch (e) { /* sem Feed: a Lei vale mesmo assim */ } };
+    const textoLei = (l) => `«${l.texto}»${l.tipo !== 'livre' ? ` (${infoTipoLei(l.tipo).rotulo})` : ''}`;
 
-    const addLei = () => {
-        if (!novaLeiNome.trim()) return;
-        updateFicha(f => { if (!f.combate) f.combate = {}; if (!f.combate.leis) f.combate.leis = []; f.combate.leis.push({ id: Date.now(), texto: novaLeiNome }); });
-        callSave(); setNovaLeiNome('');
+    const decretar = () => {
+        if (!nova.texto.trim()) return;
+        let lei = null;
+        updateFicha(f => { lei = decretarLei(f, nova, { isMestre, autor: meuNome }); });
+        if (!lei) return;
+        callSave();
+        if (lei.estado === 'ativa') anunciar(`📜 Lei da Cena de ${dono}: ${textoLei(lei)}`);
+        setNova({ texto: '', tipo: 'livre', alcance: 'todos' });
     };
+    const aprovar = (id) => {
+        let lei = null;
+        updateFicha(f => { lei = aprovarLei(f, id); });
+        if (lei) { callSave(); anunciar(`📜 Lei da Cena de ${dono}: ${textoLei(lei)}`); }
+        else adicionarAviso?.('Sem a Vertente Conceitual, esta Lei não pode ser aprovada.', 'alerta');
+    };
+    const revogar = (id) => { let lei = null; updateFicha(f => { lei = revogarLei(f, id); }); if (lei) { callSave(); if (lei.estado === 'ativa') anunciar(`📜 Revogada a Lei de ${dono}: «${lei.texto}»`); } };
 
     return (
-        <div className="fade-in" style={{ border: '1px dashed currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.02)' }}>
-            <p style={{ opacity: 0.8, fontStyle: 'italic', marginBottom: '20px' }}>Anomalias conceituais reescrevem as leis da realidade. Decrete as "Leis da Cena" em vigor.</p>
-            <div style={{ display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '20px' }}>
-                <CampoMagico valor={novaLeiNome} onChange={setNovaLeiNome} placeholder="Decrete uma nova Lei (Ex: Ninguém pode esquivar)..." styleExtra={{ flex: 1, fontSize: '1.1em', padding: '10px' }} />
-                <button onClick={addLei} style={{ background: 'transparent', border: '1px solid currentColor', color: 'inherit', padding: '10px 20px', fontSize: '1.1em', fontWeight: 'bold', cursor: 'pointer' }}>+ DECRETAR</button>
+        <div className="fade-in classif-pagina classif-pagina--vertente">
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">🧩 Leis da Cena</div>
+                <div className="classif-cat-regra">Anomalias conceituais reescrevem a realidade. Aprovada pelo Mestre, a Lei é anunciada no Feed e aparece no Mapa para a mesa toda. Quem está acima do nível da Lei na Hierarquia da Alma não é obrigado a obedecer.</div>
             </div>
-            {leis.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {leis.map(lei => (
-                        <div key={lei.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '5px', borderLeft: '3px solid currentColor' }}>
-                            <div style={{ fontWeight: 'bold', fontSize: '1.1em', fontStyle: 'italic' }}>"{lei.texto}"</div>
-                            <button onClick={() => { updateFicha(f => { f.combate.leis = f.combate.leis.filter(x => x.id !== lei.id); }); callSave(); }} style={{ background: 'transparent', border: 'none', color: 'inherit', opacity: 0.6, cursor: 'pointer', fontWeight: 'bold' }}>REVOGAR</button>
-                        </div>
-                    ))}
+            <div className="singular-numeros">
+                <span>{nivel > 0 ? `${rotuloNivel(nivel)}: até ${max} Lei${max === 1 ? '' : 's'}, força ${potenciaDaLei(nivel)}` : 'Sem a Vertente Conceitual'}</span>
+                <span>{leis.length}/{max || (isMestre ? '∞' : 0)} em uso</span>
+            </div>
+            {(pode.ok || isMestre) ? (
+                <div className="leis-form">
+                    <CampoMagico valor={nova.texto} onChange={v => setNova(n => ({ ...n, texto: v }))} placeholder="Decrete uma Lei (Ex: Nesta cena, nada pesa para mim)" />
+                    <div className="leis-form-linha">
+                        <select className="classif-select" aria-label="Tipo da Lei" value={nova.tipo} onChange={e => setNova(n => ({ ...n, tipo: e.target.value }))}>
+                            {TIPOS_LEI.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
+                        </select>
+                        <select className="classif-select" aria-label="Quem obedece" value={nova.alcance} onChange={e => setNova(n => ({ ...n, alcance: e.target.value }))}>
+                            {ALCANCES_LEI.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
+                        </select>
+                        <button type="button" className="singular-botao" onClick={decretar} disabled={!nova.texto.trim()}>+ Decretar</button>
+                    </div>
+                    <p className="classif-dica">{infoTipoLei(nova.tipo).dica}{infoTipoLei(nova.tipo).atributo ? ` (−${potenciaDaLei(nivel)} em quem obedece)` : ''}{isMestre ? '' : ' Vale depois que o Mestre aprovar.'}</p>
                 </div>
-            ) : ( <div style={{ opacity: 0.5, fontStyle: 'italic', textAlign: 'center' }}>Nenhuma lei em vigor.</div> )}
+            ) : <p className="classif-dica">{pode.motivo}</p>}
+            {leis.length === 0 ? <p className="classif-vazio">Nenhuma Lei em vigor.</p> : (
+                <ul className="singular-lista">
+                    {leis.map(l => (
+                        <li key={l.id} className={`singular-item${l.estado === 'pendente' ? ' singular-item--pendente' : ' singular-item--feito'}`}>
+                            <span className="singular-item-nome">«{l.texto}»</span>
+                            <span className="singular-item-meta">{infoTipoLei(l.tipo).rotulo}{infoTipoLei(l.tipo).atributo ? ` · −${potenciaDaLei(l.estado === 'ativa' ? l.nivel : nivel)}` : ''} · {l.alcance === 'inimigos' ? 'só inimigos' : 'todos'}{l.estado === 'ativa' ? ` · nível ${rotuloNivel(l.nivel)}` : ''}</span>
+                            <span className="singular-item-acoes">
+                                {l.estado === 'pendente' && (isMestre
+                                    ? <button type="button" className="singular-botao" aria-label={`Aprovar a Lei ${l.texto}`} onClick={() => aprovar(l.id)}>✔ Aprovar</button>
+                                    : <span className="singular-item-estado">aguardando o Mestre</span>)}
+                                <button type="button" className="singular-botao singular-botao--fraco" aria-label={`Revogar a Lei ${l.texto}`} onClick={() => revogar(l.id)}>Revogar</button>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }
 
+// 🛠️ MATRIZ UTILITÁRIA (Vertente Utilitário, core/matrizCopias.js): cópias com efeito, aprovadas pelo Mestre, até a capacidade do nível.
 function PaginaUtilitaria() {
-    const { minhaFicha, updateFicha, callSave, novaCopiaNome, setNovaCopiaNome, novaCopiaEfeito, setNovaCopiaEfeito } = useClassificacao();
-    const copias = minhaFicha?.combate?.copias || [];
-
-    const addCopia = () => {
-        if (!novaCopiaNome.trim()) return;
-        updateFicha(f => { if (!f.combate) f.combate = {}; if (!f.combate.copias) f.combate.copias = []; f.combate.copias.push({ id: Date.now(), nome: novaCopiaNome, efeito: novaCopiaEfeito }); });
-        callSave(); setNovaCopiaNome(''); setNovaCopiaEfeito('');
+    const { minhaFicha, updateFicha, callSave, isMestre } = useClassificacao();
+    const meuNome = useStore(s => s.meuNome);
+    const [nova, setNova] = useState({ nome: '', efeito: '', alvo: 'livre', valor: '' });
+    const copias = copiasDaFicha(minhaFicha);
+    const emEfeito = new Set(copiasEmEfeito(minhaFicha).map(c => c.id));
+    const cap = capacidadeDaMatriz(minhaFicha);
+    const aprendidas = aprendidasDeOutros(minhaFicha);
+    const mexer = (fn) => { updateFicha(f => { fn(f); }); callSave(); };
+    const registrar = () => {
+        if (!nova.nome.trim()) return;
+        mexer(f => { registrarCopia(f, nova, { isMestre, autor: meuNome }); });
+        setNova({ nome: '', efeito: '', alvo: 'livre', valor: '' });
     };
-
     return (
-        <div className="fade-in" style={{ border: '1px dashed currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.02)' }}>
-            <p style={{ opacity: 0.8, fontStyle: 'italic', marginBottom: '20px' }}>Para Infinities de Cópia (ex: Ketsuda). Registe as habilidades ou buffs copiados temporariamente.</p>
-            <div style={{ display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
-                <CampoMagico valor={novaCopiaNome} onChange={setNovaCopiaNome} placeholder="Nome do Poder Copiado" styleExtra={{ flex: '1 1 200px', fontSize: '1.1em', padding: '10px' }} />
-                <CampoMagico valor={novaCopiaEfeito} onChange={setNovaCopiaEfeito} placeholder="Efeito Copiado" styleExtra={{ flex: '1 1 200px', fontSize: '1.1em', padding: '10px' }} />
-                <button onClick={addCopia} style={{ background: 'transparent', border: '1px solid currentColor', color: 'inherit', padding: '10px 20px', fontSize: '1.1em', fontWeight: 'bold', cursor: 'pointer' }}>+ ARMAZENAR</button>
+        <div className="fade-in classif-pagina classif-pagina--vertente">
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">🛠️ Matriz Utilitária</div>
+                <div className="classif-cat-regra">Guarda o que você copiou. Uma cópia pode trazer um efeito de combate; ela vale depois que o Mestre aprovar, até a capacidade da sua Vertente.</div>
             </div>
-            {copias.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '10px' }}>
-                    {copias.map(c => (
-                        <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.05)', padding: '10px', borderRadius: '5px', borderLeft: '3px solid currentColor' }}>
-                            <div><div style={{ fontWeight: 'bold' }}>{c.nome}</div><div style={{ fontSize: '0.85em', opacity: 0.8, marginTop: '2px' }}>{c.efeito}</div></div>
-                            <button onClick={() => { updateFicha(f => { f.combate.copias = f.combate.copias.filter(x => x.id !== c.id); }); callSave(); }} style={{ background: 'transparent', border: 'none', color: 'inherit', opacity: 0.6, cursor: 'pointer', fontWeight: 'bold' }}>✖</button>
-                        </div>
-                    ))}
+            <div className="singular-numeros"><span>Capacidade: <strong>{emEfeito.size}/{cap}</strong> cópias com efeito</span></div>
+            <div className="leis-form">
+                <div className="leis-form-linha">
+                    <CampoMagico valor={nova.nome} onChange={v => setNova(n => ({ ...n, nome: v }))} placeholder="Nome do que foi copiado" styleExtra={{ flex: '2 1 160px' }} />
+                    <CampoMagico valor={nova.efeito} onChange={v => setNova(n => ({ ...n, efeito: v }))} placeholder="O que faz (texto)" styleExtra={{ flex: '2 1 160px' }} />
                 </div>
-            ) : ( <div style={{ opacity: 0.5, fontStyle: 'italic', textAlign: 'center' }}>Matriz vazia. Nenhuma cópia ativa.</div> )}
+                <div className="leis-form-linha">
+                    <select className="classif-select" aria-label="Efeito de combate da cópia" value={nova.alvo} onChange={e => setNova(n => ({ ...n, alvo: e.target.value }))}>
+                        {ALVOS_COPIA.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
+                    </select>
+                    {nova.alvo !== 'livre' && <CampoMagico valor={nova.valor} onChange={v => setNova(n => ({ ...n, valor: v }))} placeholder={`Valor (±${LIMITE_VALOR_COPIA})`} type="number" styleExtra={{ flex: '1 1 100px' }} />}
+                    <button type="button" className="singular-botao" onClick={registrar} disabled={!nova.nome.trim()}>+ Armazenar</button>
+                </div>
+            </div>
+            {copias.length === 0 ? <p className="classif-vazio">Matriz vazia.</p> : (
+                <ul className="singular-lista">
+                    {copias.map(c => (
+                        <li key={c.id} className={`singular-item${c.estado === 'pendente' ? ' singular-item--pendente' : (emEfeito.has(c.id) ? ' singular-item--feito' : '')}`}>
+                            <span className="singular-item-nome">{c.nome}</span>
+                            <span className="singular-item-meta">{c.efeito}{c.alvo !== 'livre' ? ` · ${rotuloAlvoCopia(c.alvo)} ${c.valor >= 0 ? '+' : ''}${c.valor}` : ''}{c.estado === 'ativa' && c.alvo !== 'livre' && c.valor !== 0 && !emEfeito.has(c.id) ? ' · sem espaço na Matriz' : ''}</span>
+                            <span className="singular-item-acoes">
+                                {c.estado === 'pendente' && (isMestre
+                                    ? <button type="button" className="singular-botao" aria-label={`Aprovar a cópia ${c.nome}`} onClick={() => mexer(f => aprovarCopia(f, c.id))}>✔ Aprovar</button>
+                                    : <span className="singular-item-estado">aguardando o Mestre</span>)}
+                                <button type="button" className="singular-botao singular-botao--fraco" aria-label={`Descartar a cópia ${c.nome}`} onClick={() => mexer(f => removerCopia(f, c.id))}>✖</button>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {aprendidas.length > 0 && (
+                <>
+                    <h3 className="singular-subtitulo">Aprendido de outros</h3>
+                    <ul className="singular-lista">
+                        {aprendidas.map((a, i) => (
+                            <li key={`${a.nome}-${i}`} className="singular-item">
+                                <span className="singular-item-nome">{a.nome}</span>
+                                <span className="singular-item-meta">{a.como === 'singularidade' ? '🌌 desbloqueado' : '🎓 ensinado'}{a.de ? ` · de ${a.de}` : ''}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
         </div>
     );
 }
@@ -1008,7 +920,6 @@ function ConteudoDinamico() {
     if (abaAtual === 'singularidade') return <PaginaSingularidade />;
     if (abaAtual === 'arquivo') return <PaginaArquivo />;
     if (abaAtual === 'acumulativo') return <PaginaMarcadores />;
-    if (abaAtual === 'forja') return <PaginaForja />;
     if (abaAtual === 'elemental') return <PaginaReator />;
     if (abaAtual === 'conceitual') return <PaginaConceitual />;
     if (abaAtual === 'utilitario') return <PaginaUtilitaria />;

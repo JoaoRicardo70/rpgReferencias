@@ -5950,3 +5950,24 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .classif-banner--grau3 { --classif-cor: #ffcc00; }
 .classif-banner--infinity { --classif-cor: #00ccff; }
 .classif-banner--poder { --classif-cor: #00ffcc; }
+
+/* 🎯 Vertentes por nível, Stacks por Turno, Leis da Cena e Matriz (pág. IV) */
+.classif-pagina--vertente { --classif-cor: #b48cff; }
+.classif-influencia { opacity: 0.9; }
+.classif-aviso-unico { margin: 0; font-size: 0.85em; font-weight: bold; color: #ff8800; }
+.stacks-bloco { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid currentColor; border-radius: 8px; background: rgba(0, 0, 0, 0.03); }
+.stacks-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px dotted currentColor; }
+.stacks-topo .classif-secao-h2 { margin: 0 0 4px; font-size: 1.3em; }
+.stacks-form, .leis-form-linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.stacks-alvo { flex: 1 1 150px; width: auto; }
+.leis-form { display: flex; flex-direction: column; gap: 8px; }
+.leis-form-linha .classif-select { flex: 1 1 170px; width: auto; }
+.stacks-contador { display: inline-flex; align-items: center; gap: 6px; }
+.stacks-total { min-width: 4ch; text-align: right; }
+.leis-cena-painel { margin-top: 10px; padding: 10px 14px; }
+.leis-cena-titulo { margin: 0 0 6px; font-size: 1em; }
+.leis-cena-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.leis-cena-item { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-left: 3px solid #b48cff; background: rgba(180, 140, 255, 0.08); border-radius: 4px; }
+.leis-cena-texto { font-weight: bold; font-style: italic; }
+.leis-cena-meta, .leis-cena-nota { font-size: 0.78em; opacity: 0.75; }
+.leis-cena-nota { margin: 6px 0 0; }

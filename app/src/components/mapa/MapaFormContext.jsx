@@ -74,6 +74,7 @@ import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
 import { visaoDoMapaParaSexta, chaveDaVisao } from '../../core/sextaFeiraAcoes';
 import { enviarPing } from '../../services/ping';
+import { passarTurnoDosStacks } from '../../core/marcadoresCena';
 
 // 🎯 O Dano Rápido do Mestre conta como GOLPE (nível normal): dispara o evento `atingido` dos gatilhos de quem o sofre.
 
@@ -165,6 +166,8 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
     aplicarZenkaiNoTurno(ficha, contextoAdaptacao);
     // 🔔 Gatilhos de turno (core/gatilhos.js): poderDesligou (Poder desligado por falta de energia) e turnoInicio do dono. Os usos 'por turno' voltam aqui.
     const gatilhos = { textos: textoAnulacao ? [textoAnulacao] : [], caminhos: [] };
+    // ⚔️ Stacks por Turno (core/marcadoresCena.js): os aprovados ganham 1 + o nível do Acumulativo. Um erro aqui nunca impede o turno.
+    try { const textoStacks = passarTurnoDosStacks(ficha); if (textoStacks) gatilhos.textos.push(textoStacks); } catch (e) { console.error('Stacks por Turno falharam', e); }
     const cenaId = cenaAtualDaMesa();
     const juntar = (r) => { r.textos.forEach(t => gatilhos.textos.push(t)); r.caminhos.forEach(c => { if (!gatilhos.caminhos.includes(c)) gatilhos.caminhos.push(c); }); };
     // turnoInicio PRIMEIRO (ele devolve os usos 'por turno'); depois os poderDesligou, para não apagarem o uso que acabaram de gastar.

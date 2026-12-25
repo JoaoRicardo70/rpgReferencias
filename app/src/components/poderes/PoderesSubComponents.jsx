@@ -79,6 +79,7 @@ import MarcasEditor from '../shared/MarcasEditor';
 import { itemAnulado } from '../../core/anulacao';
 import { ABAS_CARTAO, ABA_CARTAO_PADRAO, arvoreDoGrimorio, caminhoAteOItem, resumoDaFilha } from '../../core/grimorioCartao';
 import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilidade';
+import { VERTENTES } from '../../core/vertentes';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
@@ -484,10 +485,7 @@ export function PoderesFormEditor() {
                         <span className="grimorio-form-rotulo">Natureza da Magia</span>
                         <select value={poderVertente} onChange={e => setPoderVertente(e.target.value)}>
                             <option value="">Padrão (Dano / Efeito Direto)</option>
-                            <option value="Acumulativo">📈 Acumulativo (Requer Marcadores/Forja)</option>
-                            <option value="Elemental">🌪️ Elemental (Ressonância Ativa)</option>
-                            <option value="Conceitual">🧩 Conceitual (Distorção de Regras)</option>
-                            <option value="Utilitario">🛠️ Utilitário (Cópia / Suporte)</option>
+                            {VERTENTES.map(v => <option key={v.id} value={v.id}>{v.icone} {v.rotulo} ({v.dica})</option>)}
                         </select>
                     </label>
                     {(poderVertente || '').toLowerCase().includes('elemental') && (
@@ -1094,7 +1092,7 @@ export function PoderesLista() {
                                         <div style={{ borderLeft: '3px solid currentColor', paddingLeft: '10px', marginBottom: '15px', opacity: 0.8 }}>
                                             <p style={{ margin: '0 0 5px 0', fontWeight: 'bold' }}>📈 TÉCNICA ACUMULATIVA</p>
                                             <p style={{ fontSize: '0.85em', margin: 0 }}>
-                                                Use os Marcadores de Cena ou a Forja Pós-Combate (Aba Ficha) para processar os ganhos de atributos desta habilidade.<br/>
+                                                Cresce com o tempo: use os Stacks por Turno (Ficha › Classificação › Marcadores & Adaptação).<br/>
                                                 Custo Padrão: <strong>{p.custoPercentual}% das Energias</strong>. <br/>
                                             </p>
                                         </div>

@@ -20,6 +20,9 @@ import { ataquesNoTurno } from './ataquesNoTurno.js';
 import { efeitosDeAliados } from './efeitosDeAliados.js';
 import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, filtroAliadoParaTexto, nomeDoPortador } from './aliadosEmCampo.js';
 import { efeitosDeInimigosDaMesa } from './efeitosDeInimigos.js';
+import { efeitosDosStacks } from './marcadoresCena.js';
+import { efeitosDasCopias } from './matrizCopias.js';
+import { efeitosDasLeisDaMesa } from './leisDaCena.js';
 import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
 import { alvoAindaNaoAgiuNaMesa } from './alvoNaoAgiu.js';
 import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDoEfeito } from './alvoDano.js';
@@ -67,6 +70,11 @@ export function coletarEfeitos(ficha, nomePortador = '') {
     juntar(efeitosDeAliados(ficha, nomePortador));
     // ☠️ Penalidades que os INIMIGOS na cena ativa impõem a quem defende/ataca aqui (já com a condição checada no portador inimigo; core/efeitosDeInimigos.js).
     juntar(efeitosDeInimigosDaMesa(ficha, nomeDoPortador(ficha, nomePortador), avaliarEfeitoDeInimigo));
+    // ⚔️ Stacks por Turno aprovados (core/marcadoresCena.js) e 🛠️ cópias da Matriz Utilitária em efeito (core/matrizCopias.js).
+    juntar(efeitosDosStacks(ficha));
+    juntar(efeitosDasCopias(ficha));
+    // 📜 Leis da Cena de outros na cena ativa (core/leisDaCena.js): penalidades já com a autoridade (Hierarquia) checada.
+    juntar(efeitosDasLeisDaMesa(ficha, nomeDoPortador(ficha, nomePortador)));
     // 🔮 Pactos/Entidades Seladas sincronizadas (campos "Buffs Ativos" e "Buffs Passivos" do Reino Interior), com a Forma ativa.
     (ficha.seresSelados || []).forEach(ser => {
         if (!ser || !ser.ativo) return;

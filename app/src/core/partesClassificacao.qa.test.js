@@ -49,7 +49,8 @@ describe('valorDoSelo e grauParaReligar', () => {
 describe('capitulosDaParte', () => {
     it('Poder/Infinity: o próprio capítulo + o da Vertente', () => {
         const f = ficha({ poder: true, poderVertente: 'Acumulativo', infinity: true, infinityVertente: 'Conceitual' });
-        expect(capitulosDaParte('poder', f)).toEqual(['poder', 'forja']);
+        // Acumulativo não tem capítulo próprio (age nos Stacks e na Adaptação).
+        expect(capitulosDaParte('poder', f)).toEqual(['poder']);
         expect(capitulosDaParte('infinity', f)).toEqual(['infinity', 'conceitual']);
         expect(capitulosDaParte('poder', ficha({ poderVertente: 'Inexistente' }))).toEqual(['poder']);
         expect(capitulosDaParte('poder', ficha({ poderVertente: 'Elemental' }))).toEqual(['poder', 'elemental']);
@@ -68,11 +69,11 @@ describe('capitulosDaParte', () => {
     it('Comum (jogador): Vertente de parte SELADA com dados vai para o Comum', () => {
         const f = ficha({ poder: false, poderVertente: 'Conceitual' }, { leis: [{ n: 1 }] });
         expect(capitulosDaParte('comum', f)).toEqual(['acumulativo', 'conceitual']);
-        // sem dados, Forja nunca aparece solta ao jogador
+        // Acumulativo não tem capítulo: nada solto
         expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo' }))).toEqual(['acumulativo']);
     });
     it('Comum (Mestre): todas as Vertentes sem dono aparecem', () => {
-        expect(capitulosDaParte('comum', ficha({}), true)).toEqual(['acumulativo', 'forja', 'elemental', 'conceitual', 'utilitario']);
+        expect(capitulosDaParte('comum', ficha({}), true)).toEqual(['acumulativo', 'elemental', 'conceitual', 'utilitario']);
         // Mestre: Vertente da parte (mesmo selada) fica na parte
         expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }), true)).toEqual(['acumulativo', 'conceitual', 'utilitario']);
     });
@@ -80,7 +81,7 @@ describe('capitulosDaParte', () => {
         expect(capituloTemDados(ficha({}, { leis: [1] }), 'conceitual')).toBe(true);
         expect(capituloTemDados(ficha({}, { leis: [] }), 'conceitual')).toBe(false);
         expect(capituloTemDados(ficha({}, { copias: {} }), 'utilitario')).toBe(false);
-        expect(capituloTemDados(ficha({}, { leis: [1] }), 'forja')).toBe(false);
+        expect(capituloTemDados(ficha({}, { leis: [1] }), 'elemental')).toBe(false);
         expect(capituloTemDados(undefined, 'conceitual')).toBe(false);
     });
 });
@@ -93,7 +94,7 @@ describe('partesVisiveisClassificacao', () => {
     it('os três acumulam', () => {
         const ps = partesVisiveisClassificacao(ficha({ poder: true, infinity: true, singularidade: '0', poderVertente: 'Acumulativo' }), false);
         expect(ps.map(p => p.id)).toEqual(['poder', 'infinity', 'singularidade', 'comum']);
-        expect(ps.find(p => p.id === 'poder').capitulos).toEqual(['poder', 'forja']);
+        expect(ps.find(p => p.id === 'poder').capitulos).toEqual(['poder']);
         expect(ps.find(p => p.id === 'singularidade').capitulos).toEqual(['singularidade', 'arquivo']);
     });
     it('Mestre vê todas, mesmo seladas', () => {

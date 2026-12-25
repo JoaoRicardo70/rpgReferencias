@@ -1,77 +1,50 @@
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
 import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
-// QA — Regressão: PaginaReator ("Reator de Ressonância", Capítulo 4) chamava
-// getMaximo(minhaFicha, k) sem que o arquivo NUNCA importasse getMaximo de
-// core/attributes.js. Isso derrubava a renderização INTEIRA do app com
-// `ReferenceError: getMaximo is not defined` assim que o jogador abria esse
-// capítulo — React não tem error boundary aqui, então o crash em render()
-// desmontava toda a árvore. Encontrado via auditoria `eslint --rule no-undef`
-// no projeto inteiro. Corrigido importando getMaximo de '../../core/attributes.js'.
+// QA — Reator de Ressonância (Vertente Elemental). Antes ele mostrava "Mana + Aura + Chakra = Dano Flat Estimado", um número que
+// nenhuma conta usava. Agora mostra o que a Vertente faz de verdade: o Domínio do elemento oficial (treinado x piso do nível,
+// core/vertentes.js) e as Habilidades de natureza Elemental (Ressonância Natural, core/engine.js). Abrir o capítulo nunca derruba a tela.
 // ---------------------------------------------------------------------------
 
 vi.mock('../../stores/useStore');
-vi.mock('../../services/firebase-sync', () => ({
-    salvarFichaSilencioso: vi.fn(),
-}));
+vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
 
-function montarMockUseStore(ficha, extra = {}) {
-    const mockState = {
-        minhaFicha: ficha,
-        updateFicha: vi.fn((callback) => callback(ficha)),
-        isMestre: true,
-        ...extra,
-    };
-    useStore.mockImplementation((selector) => (selector ? selector(mockState) : mockState));
-    return mockState;
+function montar(ficha, extra = {}) {
+    const estado = { minhaFicha: ficha, updateFicha: vi.fn((cb) => cb(ficha)), isMestre: true, personagens: {}, ...extra };
+    useStore.mockImplementation((sel) => (sel ? sel(estado) : estado));
+    return estado;
 }
 
-function irParaReatorDeRessonancia() {
-    irParaCapitulo('elemental');
-}
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => cleanup());
 
-describe('ClassificacaoPanel — Reator de Ressonância não lança ReferenceError ao abrir', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
-    afterEach(() => {
-        cleanup();
-    });
-
-    it('abrir o capítulo "Reator de Ressonância" não lança erro e mostra a soma de Mana+Aura+Chakra', () => {
-        const ficha = { mana: { base: 100 }, aura: { base: 200 }, chakra: { base: 300 }, poderes: [] };
-        montarMockUseStore(ficha);
+describe('ClassificacaoPanel — Reator de Ressonância', () => {
+    it('abre sem erro numa ficha sem nada (o Mestre vê o capítulo em Marcadores & Adaptação)', () => {
+        montar({ poderes: [] });
         render(<ClassificacaoPanel />);
-
-        expect(() => irParaReatorDeRessonancia()).not.toThrow();
-
-        // getMaximo(ficha, k) com apenas `base` definido (sem buffs/formas) retorna o próprio base.
-        expect(screen.getByText('+600')).toBeTruthy();
+        expect(() => irParaCapitulo('elemental')).not.toThrow();
+        expect(screen.getByText(/Nenhum nível Elemental/)).toBeTruthy();
+        expect(screen.getByText(/Nenhuma Habilidade com natureza Elemental/)).toBeTruthy();
     });
 
-    it('usa ficha[k].atual em vez do máximo quando `atual` está definido (ramo getAtual)', () => {
-        const ficha = {
-            mana: { base: 100, atual: 50 }, aura: { base: 200, atual: 150 }, chakra: { base: 300, atual: 300 },
-            poderes: [],
-        };
-        montarMockUseStore(ficha);
+    it('Infinity Elemental de Fogo: Domínio treinado 2 vira 6 (piso do Infinity)', () => {
+        montar({ hierarquia: { infinity: true, infinityVertente: 'Elemental', infinityElemento: 'Fogo' }, dominios: { Fogo: { nivel: 2 } }, poderes: [] });
         render(<ClassificacaoPanel />);
-        irParaReatorDeRessonancia();
-
-        expect(screen.getByText('+500')).toBeTruthy();
+        irParaCapitulo('elemental');
+        const linha = screen.getByText(/Domínio treinado 2/);
+        expect(linha.textContent).toMatch(/piso 6/);
+        expect(linha.querySelector('strong').textContent).toBe('6');
     });
 
-    it('ficha sem os campos mana/aura/chakra definidos não lança erro (soma cai pra 0)', () => {
-        const ficha = { poderes: [] };
-        montarMockUseStore(ficha);
+    it('lista as Habilidades Elementais com a % que entra no Poder do golpe', () => {
+        montar({ hierarquia: { poder: true, poderVertente: 'Elemental', poderElemento: 'Raio' }, poderes: [{ id: 1, nome: 'Chidori', vertente: 'Elemental', elemento: 'Raio', custoPercentual: 20 }] });
         render(<ClassificacaoPanel />);
-
-        expect(() => irParaReatorDeRessonancia()).not.toThrow();
-        expect(screen.getByText('+0')).toBeTruthy();
+        irParaCapitulo('elemental');
+        expect(screen.getByText('Chidori')).toBeTruthy();
+        expect(screen.getByText(/20% de Mana, Aura e Chakra entram no Poder do golpe/)).toBeTruthy();
     });
 });

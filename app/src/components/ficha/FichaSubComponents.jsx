@@ -848,12 +848,12 @@ export function FichaControlePaineis() {
                 <label style={{ color: '#fff', fontSize: '0.9em', fontWeight: 'bold' }}>
                     👁️ Forçar Painel de Domínio Místico:
                     <span style={{ display: 'block', color: '#aaa', fontSize: '0.8em', fontWeight: 'normal', marginTop: '4px' }}>
-                        Use este menu se quiser abrir a Forja, o Reator ou outro painel sem precisar ativar o poder, ou se o automático falhar.
+                        Use este menu se quiser abrir o Reator ou outro painel sem precisar ativar o poder, ou se o automático falhar.
                     </span>
                 </label>
                 <select className="input-neon" value={painelForcado} onChange={e => setPainelForcado(e.target.value)} style={{ width: 'auto', flex: 1, minWidth: '250px', margin: 0, borderColor: painelForcado !== 'auto' ? '#00ffcc' : '#444', color: painelForcado !== 'auto' ? '#00ffcc' : '#aaa' }}>
                     <option value="auto">🤖 Automático (Lê Poderes Ativos)</option>
-                    <option value="acumulativo">📈 Acumulativo (Marcadores e Forja)</option>
+                    <option value="acumulativo">📈 Acumulativo (Stacks por Turno e Adaptação)</option>
                     <option value="elemental">🌪️ Elemental (Reator de Ressonância)</option>
                     <option value="conceitual">🧩 Conceitual (Leis da Cena)</option>
                     <option value="utilitario">🛠️ Utilitário (Mimetismo e Suporte)</option>

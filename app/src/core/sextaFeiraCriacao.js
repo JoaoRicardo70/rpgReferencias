@@ -54,6 +54,7 @@ import { normalizarHabilidade, TIPOS_HABILIDADE, rotuloTipoHabilidade, ALVOS_HAB
 import { SENTIDOS, RANK_MIN as RANK_GENJUTSU_MIN, RANK_MAX as RANK_GENJUTSU_MAX, rotuloSentido } from './ilusoes.js';
 import { TIPOS_DANO } from './tiposDano.js';
 import { normalizarCombo, normalizarFollowUp, resumirCombo, TIPOS_GOLPE, ACOES_GOLPE, QUANDO_FOLLOW_UP, LIMITES as LIMITES_COMBO } from './combos.js';
+import { IDS_VERTENTE } from './vertentes.js';
 // Inclui as Reações (efeito reacao_<gatilho> + propriedade do efeito): a Sexta-Feira não pode rebaixá-las a efeito numérico comum.
 export const ATRIBUTOS_EFEITO = [...ATRIBUTOS_AGRUPADOS.flatMap(g => g.options), ...GRUPO_REACOES.options, ...GRUPO_IDENTIFICACAO.options];
 // ⚡ Poder Direto (multiplica o Poder Calculado do Scouter, core/poder.js > getPoderDiretoMultiplier) só vale nos efeitos de
@@ -63,7 +64,8 @@ export const ATRIBUTOS_EFEITO_PODER = [...ATRIBUTOS_EFEITO, ...GRUPO_PODER_DIRET
 export const PROPRIEDADES_EFEITO = [...PROPRIEDADE_OPTIONS, ...PROPRIEDADES_REACAO];
 // Ids das categorias de poder (lista única em core/categoriasPoder.js; aqui só os ids, usados nos enums e validações).
 export const CATEGORIAS_PODER = IDS_CATEGORIA_PODER;
-export const VERTENTES_PODER = ['', 'Acumulativo', 'Elemental', 'Conceitual', 'Utilitario'];
+// A lista única das Vertentes (core/vertentes.js), mais o '' (Padrão).
+export const VERTENTES_PODER = ['', ...IDS_VERTENTE];
 export const TIPOS_MECANICA_MAGIA = ['ataque', 'saving', 'infusao', 'suporte'];
 export const ATRIBUTOS_SAVING = ['forca', 'destreza', 'constituicao', 'sabedoria', 'inteligencia', 'stamina', 'carisma', 'energiaEsp'];
 export const BONUS_MAGIA = ['nenhum', 'mult_dano', 'dano_bruto', 'letalidade'];

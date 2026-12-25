@@ -13,6 +13,7 @@ import { ElementosFormProvider } from '../arsenal/ElementosFormContext';
 import { MapaSeletorAtor, MapaModulosDoAtor } from './MapaAtorCombate';
 import { MapaBarraRapida, MapaLivroHost } from './MapaAcessoFichas';
 import ExpansoesPainel from './ExpansoesPainel';
+import LeisDaCenaPainel from './LeisDaCenaPainel';
 import AvisosDeAusente from './AvisosDeAusente';
 
 export default function MapaPanel({ className, children }) {
@@ -57,6 +58,8 @@ export default function MapaPanel({ className, children }) {
                             <MapaIniciativaTracker />
                             {/* 🌀 Expansões de Domínio abertas: atravessar a barreira, golpeá-la e (Mestre) acompanhar */}
                             <ExpansoesPainel />
+                            {/* 📜 Leis da Cena em vigor (Vertente Conceitual): públicas para a mesa */}
+                            <LeisDaCenaPainel />
                             {mapaEmFoco && (
                                 <MapaModulosDoAtor>
                                     <AtaqueFormProvider>

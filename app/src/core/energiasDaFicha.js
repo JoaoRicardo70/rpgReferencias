@@ -14,13 +14,14 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0;
 const minusculo = (v) => String(v || '').toLowerCase().trim();
 const ehElemental = (vertente) => minusculo(vertente).includes('elemental');
 
-// Elementos que a ficha tem de nascença (Poder/Infinity/Habilidade ligada de vertente elemental): Técnicas deles não gastam energia.
+// Elementos que a ficha tem de nascença (Poder/Infinity/Singularidade/Habilidade ligada de vertente elemental): Técnicas deles não gastam energia.
 export function elementosInatosDaFicha(ficha) {
     const h = (ficha && ficha.hierarquia) || {};
     return [
         ...lista(ficha && ficha.poderes).filter(p => p && p.ativa && ehElemental(p.vertente) && p.elemento).map(p => minusculo(p.elemento)),
         ...(h.poder && ehElemental(h.poderVertente) && h.poderElemento ? [minusculo(h.poderElemento)] : []),
         ...(h.infinity && ehElemental(h.infinityVertente) && h.infinityElemento ? [minusculo(h.infinityElemento)] : []),
+        ...(['0', '1', '2', '3'].includes(String(h.singularidade ?? '')) && ehElemental(h.singularidadeVertente) && h.singularidadeElemento ? [minusculo(h.singularidadeElemento)] : []),
     ];
 }
 

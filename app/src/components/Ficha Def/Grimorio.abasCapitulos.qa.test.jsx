@@ -64,7 +64,7 @@ describe('Classificação no Grimório', () => {
         render(<ClassificacaoPanel />);
         expect(screen.getByRole('group', { name: 'Partes da Classificação' }).querySelectorAll('button')).toHaveLength(4);
         abrirComum();
-        expect(screen.getByRole('group', { name: 'Capítulos: Marcadores & Adaptação' }).querySelectorAll('button')).toHaveLength(5);
+        expect(screen.getByRole('group', { name: 'Capítulos: Marcadores & Adaptação' }).querySelectorAll('button')).toHaveLength(4);
         expect(screen.queryByText(/FOLHEAR/)).toBeNull();
     });
     it('troca de capítulo com um clique e mantém ao trocar o tema', async () => {

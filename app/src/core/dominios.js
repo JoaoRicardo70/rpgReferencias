@@ -6,6 +6,8 @@
 // core/fadiga.js e o disparo de ataque (PoderesFormContext.jsx > dispararAtaque) consomem.
 // ==========================================
 
+import { pisoDominioElemental } from './vertentes.js';
+
 const NIVEL_MAX_DOMINIO = 10;
 
 // 🔑 O nome do Domínio vira CHAVE de ficha.dominios, e o Firebase não aceita "/ . # $ [ ]" em chaves: a barra
@@ -91,7 +93,15 @@ function normalizarNome(nome) {
 // "elementais" mapeadas pra OBJETOS VAZIOS ({}), não Domínios de verdade (que sempre têm .nivel
 // definido). Ignoramos qualquer chave sem .nivel pra nunca deixar esse resíduo "roubar" a busca
 // de um Domínio real que o jogador tenha criado com um nome parecido.
+// 🌪️ O elemento oficial de um nível Elemental da Hierarquia (Poder/Infinity/Singularidade) nunca fica abaixo do piso do nível
+// (core/vertentes.js > pisoDominioElemental): vale o maior entre o treinado e o piso.
 export function getNivelDominio(ficha, nomeDominio) {
+    if (!ficha || !nomeDominio) return 0;
+    return Math.min(NIVEL_MAX_DOMINIO, Math.max(getNivelDominioTreinado(ficha, nomeDominio), pisoDominioElemental(ficha, nomeDominio)));
+}
+
+// Só o nível treinado em ficha.dominios (sem o piso da Hierarquia).
+export function getNivelDominioTreinado(ficha, nomeDominio) {
     if (!ficha || !ficha.dominios || !nomeDominio) return 0;
     const alvo = normalizarNome(nomeDominio);
     const chave = Object.keys(ficha.dominios).find(k => {

@@ -4,6 +4,7 @@
 // Os três acumulam. Selada, a parte some para o jogador. Os mesmos selos estão no Painel do Mestre > Entidades > Hierarquia.
 // ==========================================
 import { ehASingularidade } from './singularidadeAcesso.js';
+import { idVertente } from './vertentes.js';
 
 // Selos (campo em ficha.hierarquia). A Singularidade guarda o Grau ('0'..'3'); '' = selada.
 export const SELOS_HIERARQUIA = [
@@ -45,22 +46,22 @@ export function valorDoSelo(seloId, liberar, grau) {
     return !!liberar;
 }
 
-// Vertente → capítulo dela.
-export const CAPITULO_DA_VERTENTE = { Acumulativo: 'forja', Elemental: 'elemental', Conceitual: 'conceitual', Utilitario: 'utilitario' };
-export const CAPITULOS_DE_VERTENTE = ['forja', 'elemental', 'conceitual', 'utilitario'];
+// Vertente → capítulo dela. O Acumulativo não tem capítulo próprio: ele age nos Stacks por Turno e na Adaptação (Marcadores & Adaptação).
+export const CAPITULO_DA_VERTENTE = { Elemental: 'elemental', Conceitual: 'conceitual', Utilitario: 'utilitario' };
+export const CAPITULOS_DE_VERTENTE = ['elemental', 'conceitual', 'utilitario'];
 
 // Algum dado já escrito no capítulo (para nunca esconder uma mecânica que está em uso).
 export function capituloTemDados(ficha, capitulo) {
     const c = ficha?.combate || {};
     if (capitulo === 'conceitual') return Array.isArray(c.leis) && c.leis.length > 0;
     if (capitulo === 'utilitario') return Array.isArray(c.copias) && c.copias.length > 0;
-    return false; // Forja e Reator não guardam lista: são calculadoras
+    return false; // o Reator não guarda lista: só mostra
 }
 
 export const PARTES_CLASSIFICACAO = [
     { id: 'poder', label: 'Poder', icon: '✨', selo: 'poder', vertente: 'poderVertente' },
     { id: 'infinity', label: 'Infinity', icon: '♾️', selo: 'infinity', vertente: 'infinityVertente' },
-    { id: 'singularidade', label: 'Singularidade', icon: '🌌', selo: 'singularidade' },
+    { id: 'singularidade', label: 'Singularidade', icon: '🌌', selo: 'singularidade', vertente: 'singularidadeVertente' },
     { id: 'comum', label: 'Marcadores & Adaptação', icon: '⚖️' },
 ];
 
@@ -69,13 +70,16 @@ export const PARTES_CLASSIFICACAO = [
 export function capitulosDaParte(parteId, ficha, isMestre = false) {
     const h = ficha?.hierarquia || {};
     const selos = lerSelosHierarquia(ficha);
-    const daParte = (p) => (selos[p.selo] || isMestre) ? CAPITULO_DA_VERTENTE[h[p.vertente]] : undefined;
+    const daParte = (p) => (selos[p.selo] || isMestre) ? CAPITULO_DA_VERTENTE[idVertente(h[p.vertente])] : undefined;
     if (parteId === 'poder' || parteId === 'infinity') {
         const p = PARTES_CLASSIFICACAO.find(x => x.id === parteId);
-        const cap = CAPITULO_DA_VERTENTE[h[p.vertente]];
+        const cap = CAPITULO_DA_VERTENTE[idVertente(h[p.vertente])];
         return [parteId, ...(cap ? [cap] : [])];
     }
-    if (parteId === 'singularidade') return ['singularidade', ...(ehASingularidade(ficha) ? ['arquivo'] : [])];
+    if (parteId === 'singularidade') {
+        const cap = CAPITULO_DA_VERTENTE[idVertente(h.singularidadeVertente)];
+        return ['singularidade', ...(ehASingularidade(ficha) ? ['arquivo'] : []), ...(cap ? [cap] : [])];
+    }
     const usados = new Set(PARTES_CLASSIFICACAO.filter(p => p.vertente).map(daParte).filter(Boolean));
     const soltos = CAPITULOS_DE_VERTENTE.filter(c => !usados.has(c) && (isMestre || capituloTemDados(ficha, c)));
     return ['acumulativo', ...soltos];
@@ -96,7 +100,6 @@ export const LABEL_CAPITULO_CLASSIFICACAO = {
     singularidade: { label: 'Singularidade', icon: '🌌' },
     arquivo: { label: 'Arquivo', icon: '📜' },
     acumulativo: { label: 'Marcadores & Adaptação', icon: '⚖️' },
-    forja: { label: 'Forja de Calamidade', icon: '🌋' },
     elemental: { label: 'Reator de Ressonância', icon: '🌪️' },
     conceitual: { label: 'Distorção Conceitual', icon: '🧩' },
     utilitario: { label: 'Matriz Utilitária', icon: '🛠️' },

@@ -316,6 +316,9 @@ export function ElementosFormProvider({ children }) {
         if (h.infinity && (h.infinityVertente || '').toLowerCase().includes('elemental') && h.infinityElemento) {
             inatos.push(h.infinityElemento.toLowerCase().trim());
         }
+        if (['0', '1', '2', '3'].includes(String(h.singularidade ?? '')) && (h.singularidadeVertente || '').toLowerCase().includes('elemental') && h.singularidadeElemento) {
+            inatos.push(h.singularidadeElemento.toLowerCase().trim());
+        }
 
         if (minhaFicha.seresSelados) {
             minhaFicha.seresSelados.forEach(s => {
