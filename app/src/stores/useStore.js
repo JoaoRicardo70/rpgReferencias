@@ -11,6 +11,7 @@ import { migrarHabilidadesDosPoderes, temHabilidadesAntigas } from '../core/migr
 import { lerModoNavegacao, salvarModoNavegacao, lerLarguraGaveta, CHAVE_LARGURA_GAVETA, ABA_HUB } from '../core/modoNavegacao.js';
 import { telaEhDeCelular, ABA_INICIAL_CELULAR } from '../core/telaCelular.js';
 import { lerModoAusente, gravarModoAusente } from '../core/modoAusente.js';
+import { consertarDominiosAninhados } from '../core/dominios';
 
 // ✍️ Rascunhos da Sexta-Feira abertos ao mesmo tempo (um lote tem até 10 cartões).
 const MAX_RASCUNHOS_SEXTA = 12;
@@ -612,7 +613,8 @@ const useStore = create(
             
             if (dados.dominios) {
                 state.minhaFicha.dominios = deepClone(fichaPadrao.dominios);
-                Object.assign(state.minhaFicha.dominios, dados.dominios);
+                // 🩹 Domínio salvo com "/" no nome voltou aninhado do Firebase: vira um Domínio só de novo.
+                Object.assign(state.minhaFicha.dominios, consertarDominiosAninhados(dados.dominios).dominios);
             } else {
                 state.minhaFicha.dominios = deepClone(fichaPadrao.dominios);
             }

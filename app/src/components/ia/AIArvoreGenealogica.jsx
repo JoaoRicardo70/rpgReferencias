@@ -4,6 +4,7 @@ import { ref, set, onValue } from 'firebase/database'; // 🔥 INJETADO onValue 
 import { database } from '../../services/firebase-config';
 import { useDialogosSexta } from './DialogosSexta';
 import { propsDeBotao } from '../shared/propsDeBotao';
+import { chaveDominio } from '../../core/dominios';
 
 export default function AIArvoreGenealogica() {
     const personagens = useStore(s => s.personagens);
@@ -193,7 +194,7 @@ export default function AIArvoreGenealogica() {
 
         if (npcSelecionado.elemento && npcSelecionado.elemento.trim() !== '') {
             const elemNome = npcSelecionado.elemento.trim();
-            novaFicha.dominios.elementos[elemNome] = { nivel: 1, nome: "Básico" };
+            novaFicha.dominios.elementos[chaveDominio(elemNome)] = { nivel: 1, nome: "Básico" };
         }
 
         novaFicha.poderes = [

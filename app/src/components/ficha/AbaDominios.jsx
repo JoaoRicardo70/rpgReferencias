@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import useStore from '../../stores/useStore';
 import { salvarFichaSilencioso } from '../../services/firebase-sync.js';
 import { rotuloComPolaridade } from '../../core/polaridade';
+import { chaveDominio } from '../../core/dominios';
 
 // 📜 REFERÊNCIA DE NÍVEIS
 const NIVEIS_INFO = {
@@ -97,8 +98,8 @@ export default function AbaDominios() {
     const atualizarDominio = (categoria, item, nivel) => {
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
-            if (nivel === 0) delete f.dominios[item];
-            else f.dominios[item] = { nivel: nivel, categoria: categoria };
+            if (nivel === 0) delete f.dominios[chaveDominio(item)];
+            else f.dominios[chaveDominio(item)] = { nivel: nivel, categoria: categoria };
         });
         if (nivel === 0) limparMarcado(categoria, item);
     };
@@ -120,8 +121,8 @@ export default function AbaDominios() {
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
             nomes.forEach(item => {
-                if (nivel === 0) delete f.dominios[item];
-                else f.dominios[item] = { nivel: nivel, categoria: categoria };
+                if (nivel === 0) delete f.dominios[chaveDominio(item)];
+                else f.dominios[chaveDominio(item)] = { nivel: nivel, categoria: categoria };
             });
         });
         setMarcados(prev => ({ ...prev, [categoria]: new Set() }));
@@ -178,7 +179,7 @@ export default function AbaDominios() {
                     // contenha, igual ao comportamento de sempre.
                     const itensFiltrados = Object.entries(dominios).filter(([nome, dados]) => {
                         if (!dados || typeof dados !== 'object' || !('nivel' in dados)) return false;
-                        const isNestaLista = flatPredefs[chave].includes(nome);
+                        const isNestaLista = flatPredefs[chave].some(p => chaveDominio(p) === nome);
                         if (isNestaLista) return true;
                         // 🔥 CORREÇÃO (nota do code review): o gate extra `(chave === 'elementos' ||
                         // !isMagica)` era resíduo do esquema antigo de "gaveta única pras 6 abas

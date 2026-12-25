@@ -8,6 +8,63 @@
 
 const NIVEL_MAX_DOMINIO = 10;
 
+// 🔑 O nome do Domínio vira CHAVE de ficha.dominios, e o Firebase não aceita "/ . # $ [ ]" em chaves: a barra
+// vira uma pasta a mais (o Domínio "Truques Arcanos/Negros" sumia ao recarregar) e os outros recusam o salvamento.
+// Esses caracteres trocam por sósias visuais (na tela parecem iguais); a comparação de nomes desfaz a troca.
+const SOSIAS_CHAVE = { '/': '\u2215', '.': '\u2024', '#': '\uFF03', '$': '\uFF04', '[': '\uFF3B', ']': '\uFF3D' };
+const ORIGINAL_DO_SOSIA = Object.fromEntries(Object.entries(SOSIAS_CHAVE).map(([a, b]) => [b, a]));
+export function chaveDominio(nome) {
+    return String(nome || '').trim().replace(/[/.#$[\]]/g, c => SOSIAS_CHAVE[c]);
+}
+// Nome para exibir/comparar: desfaz as sósias de chaveDominio.
+export function nomeDoDominio(chave) {
+    return String(chave || '').replace(/[\u2215\u2024\uFF03\uFF04\uFF3B\uFF3D]/g, c => ORIGINAL_DO_SOSIA[c]);
+}
+
+// Chaves antigas de ficha.dominios que são "gavetas" de categoria (resíduo da estrutura velha), nunca Domínios.
+const GAVETAS_LEGADAS = new Set(['elementais', 'elementos', 'mana', 'chakra', 'aura', 'astral', 'primordiais', 'marciais', 'armas', 'cura', 'summons']);
+const ehDominio = (v) => !!v && typeof v === 'object' && 'nivel' in v;
+// Quando a versão consertada e uma já existente coincidem, fica a de nível maior (ninguém perde nível).
+const maiorNivel = (a, b) => (ehDominio(a) && (parseFloat(a.nivel) || 0) >= (parseFloat(b.nivel) || 0) ? a : b);
+
+// 🩹 Conserta Domínios que foram salvos com "/" no nome e voltaram do Firebase aninhados
+// ({ "Truques Arcanos": { "Negros": { nivel } } }): vira um Domínio só ("Truques Arcanos∕Negros").
+// Também passa para a chave segura um Domínio plano que ainda tenha "/ . # $ [ ]" na chave (backup antigo).
+// Puro: devolve { dominios, mudou }. Não mexe nas gavetas legadas nem em Domínios já com chave segura.
+export function consertarDominiosAninhados(dominios) {
+    if (!dominios || typeof dominios !== 'object') return { dominios, mudou: false };
+    const saida = { ...dominios };
+    let mudou = false;
+    const achatar = (prefixo, obj, achados) => {
+        Object.entries(obj).forEach(([k, v]) => {
+            if (!v || typeof v !== 'object') return;
+            const caminho = `${prefixo}/${k}`;
+            if (ehDominio(v)) achados.push([chaveDominio(caminho), v]);
+            else achatar(caminho, v, achados);
+        });
+    };
+    Object.entries(dominios).forEach(([k, v]) => {
+        if (GAVETAS_LEGADAS.has(String(k).trim().toLowerCase()) || !v || typeof v !== 'object') return;
+        // Domínio plano com caractere proibido na chave (ex.: backup local antigo): muda para a chave segura.
+        if (ehDominio(v)) {
+            const segura = chaveDominio(k);
+            if (segura !== k) {
+                saida[segura] = maiorNivel(saida[segura], v);
+                delete saida[k];
+                mudou = true;
+            }
+            return;
+        }
+        const achados = [];
+        achatar(k, v, achados);
+        if (achados.length === 0) return;
+        achados.forEach(([chave, dados]) => { saida[chave] = maiorNivel(saida[chave], dados); });
+        delete saida[k];
+        mudou = true;
+    });
+    return { dominios: saida, mudou };
+}
+
 // Normaliza pra comparação: minúsculas, sem acento — a lista de Elementos das Técnicas
 // (PoderesSubComponents.jsx) e a Lore de Domínios (Marcados.jsx > PREDEFINIDOS_LORE) já usam a
 // mesma grafia na maioria dos nomes, mas isso protege contra pequenas divergências de acentuação
@@ -16,7 +73,7 @@ const NIVEL_MAX_DOMINIO = 10;
 // "Combining Diacritical Marks", 0x0300-0x036F) depois de decompor a string com normalize('NFD') —
 // evita embutir os próprios caracteres de acento como literais no código-fonte.
 function normalizarNome(nome) {
-    const decomposto = String(nome || '').trim().toLowerCase().normalize('NFD');
+    const decomposto = nomeDoDominio(nome).trim().toLowerCase().normalize('NFD');
     let resultado = '';
     for (let i = 0; i < decomposto.length; i++) {
         const codigo = decomposto.charCodeAt(i);

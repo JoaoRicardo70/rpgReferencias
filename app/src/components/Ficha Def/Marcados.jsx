@@ -28,7 +28,7 @@ import { getTetoOcultacaoPoder, getOcultacaoPoder } from '../../core/percepcaoPo
 import { getGlobalMultipliers, getPoderDiretoMultiplier, getBaseEquivalenteAscensao, amortecerPoderBruto, getMultiplicadorAscensaoPoder, injetarAscensaoNoPoder, aplicarEscalaPoderCalculado, fatorGanhoComposto as fatorGanhoCompostoDe, fatorGanhoCombate as fatorGanhoCombateDe, ganhoAditivoCombate, FATOR_PODER_MAX, FATOR_PODER_MIN } from '../../core/poder';
 import { planejarAjustePrestigioStatus, aplicarAjustePrestigioStatus, recolherPontosAlocados, getTotalPontosAlocados } from '../../core/statusPool';
 import { getPontosPrestigioDisponiveis, getPontosDistribuidos, calcularBaseDoPrestigio, validarDistribuicaoPrestigio, registrarDistribuicaoPrestigio, podeAscender, prestigioAposAscensao, aplicarAscensao, CATEGORIAS_PRESTIGIO, PRESTIGIO_PARA_ASCENDER } from '../../core/prestigioDistribuicao';
-import { getFracaoDominio, calcularReducaoDanoElemental } from '../../core/dominios';
+import { getFracaoDominio, calcularReducaoDanoElemental, chaveDominio, nomeDoDominio } from '../../core/dominios';
 import { calcularBarrasVida, aplicarEdicaoBarraVida, getTetoVida, getTetoExibidoComFator, FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
 import { aplicarEdicaoSobVidaFalsa } from '../../core/ilusoes';
 import useMinhaVidaFalsa from '../shared/useVidaFalsa';
@@ -263,10 +263,10 @@ const PREDEFINIDOS_LORE = {
 };
 
 function encontrarCategoriaPorLore(nome) {
-    const nomeClean = String(nome || '').trim().toLowerCase();
+    const nomeClean = chaveDominio(nome).toLowerCase();
     for (const [catKey, grupos] of Object.entries(PREDEFINIDOS_LORE)) {
         for (const grupo of grupos) {
-            if (grupo.itens.some(item => item.trim().toLowerCase() === nomeClean)) return catKey;
+            if (grupo.itens.some(item => chaveDominio(item).toLowerCase() === nomeClean)) return catKey;
         }
     }
     return null;
@@ -282,7 +282,7 @@ const GRUPOS_DOMINIO = [
     { id: 'suporte', rotulo: '💚 Suporte', cats: ['cura', 'summons'] },
 ];
 const CHAVE_GRUPO_DOMINIO = 'rpg_ficha_dominios_grupo';
-const normalizarBusca = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const normalizarBusca = (t) => nomeDoDominio(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 // Domínios salvos que pertencem a uma categoria (mesma regra que o quadrante sempre usou).
 function dominiosDaCategoria(dominiosSalvos, catKey) {
@@ -798,7 +798,7 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
     const dominiosFiltrados = busca ? todosDaCategoria.filter(([nome]) => normalizarBusca(nome).includes(busca)) : todosDaCategoria;
 
     const handleAdd = (val) => {
-        const nome = val?.trim(); if (!nome) return;
+        const nome = chaveDominio(val); if (!nome) return;
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
             if (!f.dominios[nome] || typeof f.dominios[nome] !== 'object') f.dominios[nome] = { nivel: 1, categoria: catKey };
@@ -812,7 +812,8 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
             (PREDEFINIDOS_LORE[catKey] || []).forEach(grupo => {
-                grupo.itens.forEach(nome => {
+                grupo.itens.forEach(nomeLore => {
+                    const nome = chaveDominio(nomeLore);
                     if (!f.dominios[nome] || typeof f.dominios[nome] !== 'object') {
                         f.dominios[nome] = { nivel: 1, categoria: catKey };
                     } else {
@@ -998,7 +999,8 @@ function DominiosPanel({ ficha, updateFicha, callSave }) {
         return lista.slice(0, 8);
     }, [busca, aprendidosNormalizados]);
 
-    const adicionar = (nome, catKey) => {
+    const adicionar = (nomeLore, catKey) => {
+        const nome = chaveDominio(nomeLore);
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
             if (!f.dominios[nome] || typeof f.dominios[nome] !== 'object') f.dominios[nome] = { nivel: 1, categoria: catKey };
