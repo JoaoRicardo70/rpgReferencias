@@ -51,6 +51,7 @@ import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
 import AjudarAliado from '../combate/AjudarAliado';
 import ConcentrarSentidos from '../combate/ConcentrarSentidos';
+import SeLivrar from '../combate/SeLivrar';
 import { getAcoesExibicao, alternarAcao, restaurarAcoes, ajustarExtraManualAcao, getExtraManualAcao, TIPOS_ACAO, ACOES_MAXIMO, ROTULO_ACAO } from '../../core/acoes';
 import { restaurarUsos } from '../../core/usosPoder';
 import { zerarRecargas } from '../../core/recargaPoder';
@@ -2402,6 +2403,7 @@ export default function MarcadosPanel() {
                                     })}
                                 </div>
                                 <div className="ficha-acoes-extras">
+                                    <SeLivrar />
                                     <SegurarAcao />
                                     <AjudarAliado />
                                     <ConcentrarSentidos />

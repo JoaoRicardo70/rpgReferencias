@@ -1,7 +1,11 @@
 // ✊ Quem está segurando alguém arremessa (gasta 1 Ação) ou solta. O jogador vê os próprios agarrões; o Mestre, todos.
-import React, { useState } from 'react';
+// Para o Mestre, também mostra quem tentou se livrar de um estado (PresosMestre.jsx).
+import React, { useEffect, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { listarAgarroes, DIRECOES_DO_AGARRAO } from '../../core/agarrao';
+import { listarPresos } from '../../core/livrar';
+import { limparRestosDePrisao } from '../../services/livrar';
+import PresosMestre from './PresosMestre';
 import { pedirArremessoDoAgarrado, soltar, avisarAgarrao } from '../../services/agarrao';
 
 function Cartao({ par }) {
@@ -28,13 +32,18 @@ export default function BarraAgarrao() {
     const meuNome = useStore(s => s.meuNome);
     const isMestre = useStore(s => s.isMestre);
     const [recolhida, setRecolhida] = useState(false);
+    useEffect(() => { limparRestosDePrisao({ meuNome, minhaFicha, personagens, isMestre }); }, [meuNome, minhaFicha, personagens, isMestre]);
     if (!meuNome) return null;
-    const todos = listarAgarroes({ ...(personagens || {}), [meuNome]: minhaFicha });
+    const fichas = { ...(personagens || {}), [meuNome]: minhaFicha };
+    const todos = listarAgarroes(fichas);
     const pares = isMestre ? todos : todos.filter(p => p.agarrador === meuNome);
-    if (pares.length === 0) return null;
+    const presos = isMestre ? listarPresos(fichas) : [];
+    if (pares.length + presos.length === 0) return null;
+    const titulo = [pares.length > 0 && `✊ Agarrões (${pares.length})`, presos.length > 0 && `🔓 Presos (${presos.length})`].filter(Boolean).join(' · ');
     return (
         <div className="agarrao-barra">
-            <button type="button" className="btn-neon agarrao-recolher" aria-expanded={!recolhida} onClick={() => setRecolhida(r => !r)}>✊ Agarrões ({pares.length}) {recolhida ? '▲' : '▼'}</button>
+            <button type="button" className="btn-neon agarrao-recolher" aria-expanded={!recolhida} onClick={() => setRecolhida(r => !r)}>{titulo} {recolhida ? '▲' : '▼'}</button>
+            {!recolhida && <PresosMestre presos={presos} />}
             {!recolhida && pares.map(p => <Cartao key={`${p.agarrador}>${p.alvo}`} par={p} />)}
         </div>
     );

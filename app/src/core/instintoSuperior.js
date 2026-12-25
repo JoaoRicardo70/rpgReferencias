@@ -5,7 +5,8 @@
 //   • o atacante tem o efeito `engana_instinto` (valor 1): os raros seres capazes de pegar o portador desprevenido;
 //   • o Poder do atacante é muito superior (core/forcaBruta.js): ele passa na força bruta;
 //   • o atacante também tem o Instinto: um desconta o outro;
-//   • o corpo do portador não consegue se mexer (core/evasao.js > semComoEsquivar).
+//   • o corpo do portador não consegue se mexer (core/evasao.js > semComoEsquivar). Preso, o Instinto só ajuda a se soltar (core/livrar.js).
+//     Casos muito especiais: `instinto_incapacitado` (valor 1) o faz agir mesmo Imobilizado ou Incapacitado.
 // Só em golpe de alvo único (em área o d20 é um só). Perceber ilusões é outro efeito (`detectar_ilusao`, core/ilusoes.js).
 // ==========================================
 import { semComoEsquivar } from './evasao.js';
@@ -13,6 +14,7 @@ import { valoresDeEfeitos, montarContextoDeCombate, condicoesDoGolpe, LIMITE_DES
 
 export const ATRIBUTO_INSTINTO = 'instinto_superior';
 export const ATRIBUTO_ENGANA_INSTINTO = 'engana_instinto';
+export const ATRIBUTO_INSTINTO_INCAPACITADO = 'instinto_incapacitado';
 
 const ehFicha = (f) => !!f && typeof f === 'object';
 
@@ -26,12 +28,16 @@ function maiorValor(ficha, atributo, outro, extras = {}) {
 
 export const enganaInstinto = (fichaAtacante, fichaAlvo = null) => maiorValor(fichaAtacante, ATRIBUTO_ENGANA_INSTINTO, fichaAlvo, ehFicha(fichaAtacante) ? condicoesDoGolpe(fichaAtacante) : {}) > 0;
 
+// A força do Instinto da ficha, fora de um golpe (0 = não tem).
+export const forcaDoInstinto = (ficha) => maiorValor(ficha, ATRIBUTO_INSTINTO, null);
+export const instintoAgeIncapacitado = (ficha) => maiorValor(ficha, ATRIBUTO_INSTINTO_INCAPACITADO, null) > 0;
+
 // O que o Instinto do defensor faz com este golpe: { desvantagens, vencido }. `vencido`: '' (agiu ou não existe) | 'preso' | 'engana' | 'poder' | 'instinto'.
 // `atacanteMuitoSuperior` (função, opcional) só é chamada quando há Instinto para vencer.
 export function instintoContraGolpe({ fichaDefensor, fichaAtacante = null, atacanteMuitoSuperior = null }) {
     const n = maiorValor(fichaDefensor, ATRIBUTO_INSTINTO, fichaAtacante, ehFicha(fichaAtacante) ? condicoesDoGolpe(fichaAtacante) : {});
     if (n <= 0) return { desvantagens: 0, vencido: '' };
-    if (semComoEsquivar(fichaDefensor)) return { desvantagens: 0, vencido: 'preso' };
+    if (semComoEsquivar(fichaDefensor) && !instintoAgeIncapacitado(fichaDefensor)) return { desvantagens: 0, vencido: 'preso' };
     if (enganaInstinto(fichaAtacante, fichaDefensor)) return { desvantagens: 0, vencido: 'engana' };
     if (typeof atacanteMuitoSuperior === 'function' && atacanteMuitoSuperior() === true) return { desvantagens: 0, vencido: 'poder' };
     const desvantagens = Math.max(0, n - maiorValor(fichaAtacante, ATRIBUTO_INSTINTO, fichaDefensor));

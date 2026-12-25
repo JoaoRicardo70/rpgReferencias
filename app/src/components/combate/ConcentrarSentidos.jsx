@@ -3,9 +3,10 @@ import useStore from '../../stores/useStore';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { gastarAcoes } from '../../core/acoesTecnica';
 import { getDeteccoesIlusao } from '../../core/ilusoes';
+import { custoDeConcentrar } from '../../core/concentrar';
 import { concentrarSentidos } from '../../services/ilusoes';
 
-// 🧘 CONCENTRAR OS SENTIDOS (core/ilusoes.js > aoSeConcentrar): gasta uma Ação para procurar ilusões que nem o Instinto Superior percebe sozinho.
+// 🧘 CONCENTRAR OS SENTIDOS (core/ilusoes.js > aoSeConcentrar): gasta uma Ação (ou o que core/concentrar.js disser) para procurar ilusões que nem o Instinto Superior percebe sozinho.
 // Só aparece para quem tem `detectar_ilusao` valendo agora. A resposta não diz se há uma ilusão que venceu.
 export default function ConcentrarSentidos() {
     const { ficha, updateFicha, nome } = useFichaAtiva();
@@ -38,7 +39,7 @@ export default function ConcentrarSentidos() {
         <div className="segurar-acao">
             <div className="segurar-acao-cabecalho">
                 <strong className="segurar-acao-titulo">🧘 Concentrar os sentidos</strong>
-                <span className="segurar-acao-contagem">Ação</span>
+                <span className="segurar-acao-contagem">{custoDeConcentrar(ficha).rotulo}</span>
             </div>
             <div className="segurar-acao-form">
                 <button type="button" className="btn-neon segurar-acao-botao" onClick={concentrar} disabled={ocupado}>🧘 Concentrar</button>

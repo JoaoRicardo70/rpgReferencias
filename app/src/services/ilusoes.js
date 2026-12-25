@@ -6,6 +6,7 @@ import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarCenarioCompleto, enviarParaFeed } from './firebase-sync';
 import { getPoderParaDisputa } from '../core/disputaPoder';
 import { acoesEmFalta } from '../core/acoesTecnica';
+import { custoDeConcentrar } from '../core/concentrar';
 import { getDeteccoesIlusao, aoSeConcentrar, avisosDoAlvo, criarEfeitoMapa, ilusaoDoFantasma, textoGolpeNoClone, resolverGolpeClone, criarEntradaFeedFalsa, listarFeedFalso, aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
 
 // Os alvos vão como MAPA por nome (e não lista): o diff do cenário trata lista como um bloco só, e duas gravações quase juntas
@@ -84,7 +85,8 @@ const ESPERA_CONCENTRAR_MS = 4000;
 export async function concentrarSentidos({ nome, ficha, gastar }) {
     const deteccoes = getDeteccoesIlusao(ficha);
     if (!nome || !deteccoes.imediata) return { ok: false, erro: 'Ligue primeiro a técnica que percebe ilusões.' };
-    const falta = acoesEmFalta(ficha, ['padrao']);
+    const custo = custoDeConcentrar(ficha).tipo; // null = Ação Livre
+    const falta = acoesEmFalta(ficha, custo ? [custo] : []);
     if (falta.length > 0 && !window.confirm(`Sem ${falta.join(' e ')} disponível. Concentrar-se mesmo assim?`)) return { ok: false };
     const st = useStore.getState();
     const personagens = st.personagens || {};
@@ -103,7 +105,7 @@ export async function concentrarSentidos({ nome, ficha, gastar }) {
         const gravou = await Promise.race([gravando, new Promise(ok => setTimeout(() => ok(true), ESPERA_CONCENTRAR_MS))]);
         if (gravou === false) return { ok: false, erro: 'Não foi possível se concentrar agora. Tente de novo.' };
     }
-    gastar('padrao');
+    if (custo) gastar(custo);
     const resumo = ativas.length === 0 ? 'não há ilusão enganando este personagem'
         : `percebeu ${percebidas.length} de ${ativas.length} ilusão(ões)${percebidas.length ? ` (${percebidas.map(il => il.poderNome).join(', ')})` : ''}`;
     enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), privado: true, rotuloPrivado: '🧘 Concentração: só o Mestre vê', texto: `🧘 ${nome} se concentrou: ${resumo}.` });

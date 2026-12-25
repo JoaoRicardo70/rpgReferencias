@@ -4729,6 +4729,7 @@ button.hab-efeitos-titulo { background: none; border: 0; padding: 0; cursor: poi
 .agarrao-barra .agarrao-recolher { width: auto; align-self: flex-start; min-height: 0; margin: 0; padding: 6px 12px; font-size: 0.82em; }
 .agarrao-cartao { display: flex; flex-direction: column; gap: 6px; padding: 10px; color: #fff; font-size: 0.9em; background: rgba(10, 16, 32, 0.97); border: 1px solid #b0805a; border-radius: 10px; }
 .agarrao-cartao select { flex: 1 1 100%; margin: 0; }
+.agarrao-cartao input { flex: 1 1 100%; margin: 0; padding: 7px 10px; color: #fff; }
 .tentativa-botoes .btn-neon { width: auto; flex: 1 1 130px; min-height: 0; margin: 0; padding: 7px 10px; font-size: 0.82em; }
 .map-cell.arr-destino { outline: 2px dashed #00ffcc; outline-offset: -2px; }
 .map-cell.arr-impacto { outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 10px 3px #ff3030; z-index: 5; }
