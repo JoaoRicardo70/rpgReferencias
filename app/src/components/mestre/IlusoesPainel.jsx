@@ -145,7 +145,7 @@ function EnganosIlusao({ il, nomes, cenaId }) {
 const rotuloDesligado = (g) => (g.ligado ? '' : (g.origem === ORIGEM_FORMA ? ', Forma desligada' : ', desligado'));
 const textoEncerrada = (il) => (il.origem === ORIGEM_FORMA ? 'Forma desligada: encerrada' : (duraAteQuebrar(il.origem) ? 'sem a ficha do usuário' : 'Poder desligado: encerrada'));
 
-const ROTULO_VIA = { instinto: 'por um recurso de detecção', dano: 'ao levar Dano', percepcao: 'no teste de Percepção', mestre: 'por decisão do Mestre' };
+const ROTULO_VIA = { instinto: 'por um recurso de detecção', dano: 'ao levar Dano', percepcao: 'no teste de Percepção', concentracao: 'ao se concentrar', mestre: 'por decisão do Mestre' };
 
 // 🌀 Ilusões (Genjutsu) — só o Mestre: aplicar um Genjutsu e acompanhar quem está enganado, quem percebeu e quem se livrou.
 export default function IlusoesPainel() {
@@ -249,6 +249,7 @@ export default function IlusoesPainel() {
                                     <button type="button" className="btn-neon btn-red" aria-label={`Quebrar a ilusão de ${a.nome}`} onClick={() => mudar(il, x => quebrarAlvo(x, a.nome))}>Quebrar</button>
                                 )}
                                 {a.notaAposDano && a.estado === ESTADO_OCULTA && <span className="ilusoes-dica">percebe ao levar Dano</span>}
+                                {il.concentracao && a.estado === ESTADO_OCULTA && getDeteccoesIlusao((personagens || {})[a.nome]).imediata && <span className="ilusoes-dica">sutil: o Instinto só percebe se ele se concentrar</span>}
                             </div>
                         ))}
                         {!acabou && <EnganosIlusao il={il} nomes={nomes} cenaId={(cenario && cenario.ativa) || 'default'} />}

@@ -34,12 +34,13 @@ const casos = [
 ];
 
 describe('condição ataque_surpresa na rolagem', () => {
-    it.each(casos)('%s: 1 dado de desvantagem', (_, extraDef, atk, motivo) => {
+    it.each(casos)('%s: 1 dado de desvantagem, que cancela a Vantagem da surpresa', (_, extraDef, atk, motivo) => {
         const def = defensor(extraDef);
         expect(motivoDeNaoPerceber(atk(), def)).toBe(motivo);
         const r = atacar(atk(), def);
         expect(r.desvantagemDoAlvo).toBe(1);
-        expect(r.vantagemLiquida).toBe(-1);
+        // Cego/Surdo antigo é o único estado que não dá Vantagem a quem ataca.
+        expect(r.vantagemLiquida || 0).toBe(extraDef.condicoes?.[0].id === 'cegosurdo' ? -1 : 0);
         expect(r.profBonusTexto).toContain('impõe 1 dado(s) de desvantagem');
     });
     it.each(casos)('%s: é exatamente 1 dado a mais que sem o efeito', (_, extraDef, atk) => {
@@ -86,7 +87,7 @@ describe('falha fechada', () => {
     it('em outros atributos não vale, mesmo com o atacante invisível', () => {
         const atk = ficha([{ atributo: 'vantagem', propriedade: 'base', valor: 1, escopo: 'ataque', quando: 'ataque_surpresa' }]);
         const r = atacar(atk, defensor(cond('surpreso'), []));
-        expect(r.vantagemLiquida).toBeUndefined();
+        expect(r.vantagemLiquida).toBe(1); // só a da surpresa
     });
     it('não é aceita em multiplicador e normaliza maiúsculas', () => {
         expect(normalizarQuandoMultiplicador('ataque_surpresa')).toBeFalsy();

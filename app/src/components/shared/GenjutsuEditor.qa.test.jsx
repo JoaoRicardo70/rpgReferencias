@@ -19,13 +19,13 @@ describe('GenjutsuEditor', () => {
     it('marcar grava genjutsu padrao e salva; desmarcar apaga', () => {
         fichaMock = { poderes: [{ id: 7, nome: 'X' }] };
         const { rerender } = render(<GenjutsuEditor itemId="7" />);
-        const liga = screen.getByRole('checkbox');
+        const liga = screen.getByRole('checkbox', { name: /Genjutsu/ });
         expect(liga.checked).toBe(false);
         fireEvent.click(liga);
         expect(fichaMock.poderes[0].genjutsu).toEqual({ rank: 1, sentidos: ['visao', 'audicao'] });
         expect(callSave).toHaveBeenCalledTimes(1);
         rerender(<GenjutsuEditor itemId="7" />);
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Genjutsu/ }));
         expect('genjutsu' in fichaMock.poderes[0]).toBe(false);
         expect(callSave).toHaveBeenCalledTimes(2);
     });
@@ -68,7 +68,7 @@ describe('GenjutsuEditor', () => {
         cleanup();
         fichaMock = { habilidades: [{ id: 'h', nome: 'H' }] };
         render(<GenjutsuEditor colecao="habilidades" itemId="h" />);
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Genjutsu/ }));
         expect(fichaMock.habilidades[0].genjutsu.rank).toBe(1);
     });
     it('ficha sem a colecao nao quebra', () => {

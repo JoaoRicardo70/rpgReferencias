@@ -13,7 +13,6 @@ const chaveDoNome = (n) => (!n ? '' : String(n).replace(/[.#$\[\]\/]/g, '_').tri
 // `combate/DefesaFormContext.jsx` já importa a versão canônica direto de `core/engine.js`; esta tela
 // agora faz o mesmo, em vez de divergir.
 import { calcularAcerto, calcularCA } from '../../core/engine';
-import { modificadoresDeEstados } from '../../core/condicoes';
 import { getPoderesDefesa, getEfeitosDeClasse } from '../../core/attributes';
 import { enviarParaFeed, salvarCenarioCompleto } from '../../services/firebase-sync';
 import { alvoNoFiltro, comoCombatente } from '../../core/lados';
@@ -24,6 +23,7 @@ import { ehNpc } from '../../core/tipoPersonagem';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { getPoderParaDisputa, getPoderDoAlvo, resolverAcertoNoAlvo } from '../../core/disputaPoder';
 import { golpeEquipado } from '../../core/classesMecanicas';
+import { poderMuitoSuperior } from '../../core/forcaBruta';
 import { assinaturaDoGolpe, desvantagemPorRepetir } from '../../core/golpeRepetido';
 import { gastarAjudas } from '../../services/ajudar';
 
@@ -165,9 +165,8 @@ export function AcertoFormProvider({ children }) {
         if (isForaDeAlcance && origemArea !== 'self' && !rolagemLivre) { alert('Aviso: O alvo ou o Ponto de Explosão está fora do seu alcance!'); return; }
 
         const qD = Math.min(1000, Math.max(1, parseInt(dados) || 1)); const fD = Math.min(1000, Math.max(1, parseInt(faces) || 20)); const bon = parseInt(bonus) || 0; const prof = usarProficiencia ? profGlobal : 0;
-        // 🩸 Alvo Imobilizado/Incapacitado: quem ataca ganha vantagem (core/condicoes.js). Vale para alvo único; em área cada alvo tem o seu estado.
-        const vantagemDoEstado = !(maxArea > 0 && centroExplosao) && alvoAcerto ? modificadoresDeEstados(alvoAcerto.ficha).vantagemContraEle : 0;
-        const v = (parseInt(vantagens) || 0) + vantagemDoEstado; const d = parseInt(desvantagens) || 0;
+        // 🩸 A vantagem do estado do alvo e a da surpresa entram em core/engine.js > calcularAcerto.
+        const v = parseInt(vantagens) || 0; const d = parseInt(desvantagens) || 0;
         // Aviso discreto quando os tetos da rolagem (core/limiteDados.js) cortam o que foi pedido.
         if ((parseInt(dados) || 1) > 1000 || (parseInt(faces) || 20) > 1000 || Math.abs(v - d) > 20) adicionarAviso?.('Acerto: dados/faces limitados a 1000 e vantagem líquida a 20.', 'info');
         const sels = statsSelecionados.length > 0 ? statsSelecionados : ['destreza'];
@@ -177,7 +176,7 @@ export function AcertoFormProvider({ children }) {
         // 🔂 Quem defende já conhece este golpe (core/golpeRepetido.js).
         const assinaturaGolpe = assinaturaDoGolpe(minhaFicha);
         const repetido = alvoDaCondicao ? desvantagemPorRepetir({ fichaAlvo: alvoDaCondicao.ficha, alvo: alvoDaCondicao.nome, atacante: meuNome, fichaAtacante: minhaFicha, assinatura: assinaturaGolpe, feed: useStore.getState?.()?.feedCombate }) : 0;
-        const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d + repetido, alvo: alvoDaCondicao });
+        const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d + repetido, alvo: alvoDaCondicao, atacanteMuitoSuperior: () => poderMuitoSuperior(minhaFicha, alvoDaCondicao, divisorPoderMesa) });
         if (alvoDaCondicao) gastarAjudas(meuNome, minhaFicha, alvoDaCondicao.personagemNome);
 
         let alvosAtingidos = [];

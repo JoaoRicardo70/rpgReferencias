@@ -4,7 +4,9 @@
 // ==========================================
 import useStore, { sanitizarNome } from '../stores/useStore';
 import { salvarCenarioCompleto, enviarParaFeed } from './firebase-sync';
-import { criarEfeitoMapa, ilusaoDoFantasma, textoGolpeNoClone, resolverGolpeClone, criarEntradaFeedFalsa, listarFeedFalso, aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
+import { getPoderParaDisputa } from '../core/disputaPoder';
+import { acoesEmFalta } from '../core/acoesTecnica';
+import { getDeteccoesIlusao, aoSeConcentrar, avisosDoAlvo, criarEfeitoMapa, ilusaoDoFantasma, textoGolpeNoClone, resolverGolpeClone, criarEntradaFeedFalsa, listarFeedFalso, aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
 
 // Os alvos vão como MAPA por nome (e não lista): o diff do cenário trata lista como um bloco só, e duas gravações quase juntas
 // (ex.: dois alvos de um golpe em área) se desfariam. Assim cada alvo é um caminho próprio. normalizarMapaIlusoes lê os dois formatos.
@@ -74,6 +76,40 @@ export function avisarIlusoesDoDano(nome) {
         });
         Promise.resolve(gravando).catch(() => {});
     } catch (e) { /* percepção por dano é um extra: falhar não pode atrapalhar o golpe */ }
+}
+
+// 🧘 `nome` gasta uma Ação para se concentrar: a detecção de ilusões dele (Instinto Superior) enfrenta cada ilusão que o engana. O resultado para
+// o jogador é o mesmo quando não há ilusão e quando ela venceu; só o Mestre recebe o resumo. `gastar(tipo)` desconta a Ação. → { ok, erro?, percebeu? }
+const ESPERA_CONCENTRAR_MS = 4000;
+export async function concentrarSentidos({ nome, ficha, gastar }) {
+    const deteccoes = getDeteccoesIlusao(ficha);
+    if (!nome || !deteccoes.imediata) return { ok: false, erro: 'Ligue primeiro a técnica que percebe ilusões.' };
+    const falta = acoesEmFalta(ficha, ['padrao']);
+    if (falta.length > 0 && !window.confirm(`Sem ${falta.join(' e ')} disponível. Concentrar-se mesmo assim?`)) return { ok: false };
+    const st = useStore.getState();
+    const personagens = st.personagens || {};
+    const poderAlvo = getPoderParaDisputa(ficha, st.divisorPoderMesa);
+    const enganam = (mapa) => Object.values(mapa).filter(il => ilusaoMantida(il, personagens[il.usuario]) && (il.alvos || []).some(a => a.nome === nome && a.estado === 'oculta'));
+    const tentar = (il) => aoSeConcentrar(il, nome, { poderUsuario: getPoderParaDisputa(personagens[il.usuario], st.divisorPoderMesa), poderAlvo, deteccoes });
+    const ativas = enganam(normalizarMapaIlusoes((st.cenario || {}).ilusoes));
+    const percebidas = ativas.filter(il => tentar(il) !== il);
+    if (percebidas.length > 0) {
+        const ids = new Set(percebidas.map(il => il.id));
+        const gravando = gravarIlusoes((mapa) => {
+            enganam(mapa).filter(il => ids.has(il.id)).forEach((il) => { mapa[il.id] = tentar(il); });
+            return mapa;
+        });
+        // Sem rede a gravação fica na fila sem responder: passado o prazo, vale como feita.
+        const gravou = await Promise.race([gravando, new Promise(ok => setTimeout(() => ok(true), ESPERA_CONCENTRAR_MS))]);
+        if (gravou === false) return { ok: false, erro: 'Não foi possível se concentrar agora. Tente de novo.' };
+    }
+    gastar('padrao');
+    const resumo = ativas.length === 0 ? 'não há ilusão enganando este personagem'
+        : `percebeu ${percebidas.length} de ${ativas.length} ilusão(ões)${percebidas.length ? ` (${percebidas.map(il => il.poderNome).join(', ')})` : ''}`;
+    enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), privado: true, rotuloPrivado: '🧘 Concentração: só o Mestre vê', texto: `🧘 ${nome} se concentrou: ${resumo}.` });
+    // Quem já sabe de uma ilusão continua sabendo: não pode ler "nada de errado".
+    const jaSabia = avisosDoAlvo(normalizarMapaIlusoes((st.cenario || {}).ilusoes), nome, personagens).length > 0;
+    return { ok: true, percebeu: percebidas.length > 0 || jaSabia };
 }
 
 // ---------- Etapa 2: efeitos no Mapa e mensagens dos sentidos (guardados como mapas por id: cada um é um caminho próprio no diff) ----------

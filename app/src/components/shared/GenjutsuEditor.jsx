@@ -38,6 +38,10 @@ export function GenjutsuCampos({ valor, onChange, rotulo, nota, comMaestria = fa
                             ))}
                         </div>
                     </div>
+                    <label className="genjutsu-editor-liga">
+                        <input type="checkbox" checked={!!g.concentracao} onChange={e => onChange(normalizarGenjutsu({ ...g, concentracao: e.target.checked }))} />
+                        🧘 Sutil: só é percebido por quem se concentrar (nem o Instinto Superior percebe sozinho)
+                    </label>
                     <p className="genjutsu-editor-nota">{nota} {NOTA_COMUM}</p>
                 </>
             )}

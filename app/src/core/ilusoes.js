@@ -13,6 +13,7 @@
 // Detecção (efeitos da própria técnica, como as Reações e a Identificação):
 //   • `detectar_ilusao`      (estilo Instinto Superior) → percebe NA HORA que há algo errado, sem saber o quê;
 //   • `detectar_ilusao_dano` (estilo Instinto Bestial)  → percebe depois de LEVAR DANO (da ilusão ou de quem a aplicou).
+//   • Genjutsu sutil (`genjutsu.concentracao: true`) → nem a detecção na hora percebe sozinha: o alvo precisa SE CONCENTRAR (aoSeConcentrar).
 //   O valor do efeito é o NÍVEL da detecção (1 a 10). Efeito ativo só vale com a técnica LIGADA; com Maestria 100% vale sempre.
 // Ter detecção não é imunidade: a força do Genjutsu (Rank + Maestria + vantagem de Poder do usuário) disputa a da detecção.
 // A ilusão fica em `cenario.ilusoes[id]` (a mesa inteira lê; só a TELA esconde — ver o painel do Mestre e IlusaoAviso).
@@ -53,14 +54,15 @@ export function normalizarSentidos(lista) {
     return SENTIDOS.filter(s => marcados.has(s.id)).map(s => s.id);
 }
 
-// Lê o `genjutsu` de uma técnica: { rank, sentidos, maestria? } ou null (não é Genjutsu).
+// Lê o `genjutsu` de uma técnica: { rank, sentidos, maestria?, concentracao? } ou null (não é Genjutsu).
 export function normalizarGenjutsu(bruto) {
     if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
     const temMaestria = bruto.maestria !== undefined && bruto.maestria !== null && String(bruto.maestria).trim() !== '';
     return {
         rank: limitar(Math.round(numero(bruto.rank, RANK_MIN)), RANK_MIN, RANK_MAX),
         sentidos: normalizarSentidos(bruto.sentidos),
-        ...(temMaestria ? { maestria: limitar(numero(bruto.maestria), 0, 100) } : {})
+        ...(temMaestria ? { maestria: limitar(numero(bruto.maestria), 0, 100) } : {}),
+        ...(bruto.concentracao === true ? { concentracao: true } : {})
     };
 }
 
@@ -176,7 +178,7 @@ export function criarIlusao({ usuario, poder, poderUsuario, alvos, agora = Date.
     const origem = poder.origem === ORIGEM_FORMA || duraAteQuebrar(poder.origem) ? poder.origem : '';
     const lista = (Array.isArray(alvos) ? alvos : []).filter(a => a && a.nome).slice(0, LIMITE_ALVOS_ILUSAO).map((a) => {
         const d = disputarDeteccao({ rank: g.rank, maestria, poderUsuario, poderAlvo: a.poder, deteccoes: a.deteccoes });
-        const detectaNaHora = !!(d.imediata && d.imediata.detecta);
+        const detectaNaHora = !g.concentracao && !!(d.imediata && d.imediata.detecta);
         const detectaDepois = !!(d.aposDano && d.aposDano.detecta);
         return {
             nome: String(a.nome),
@@ -197,6 +199,7 @@ export function criarIlusao({ usuario, poder, poderUsuario, alvos, agora = Date.
         ...(origem === ORIGEM_FORMA ? { formaId: String(poder.formaId ?? '') } : {}),
         rank: g.rank,
         maestria,
+        ...(g.concentracao ? { concentracao: true } : {}),
         sentidos: g.sentidos,
         criadoEm: agora,
         alvos: lista
@@ -227,6 +230,13 @@ export function resolverTeste(il, nome, passou) {
 // O alvo levou Dano: com detecção "após dano" que venceu a ilusão, ele percebe que há algo errado.
 export function aoAlvoLevarDano(il, nome) {
     return trocar(il, nome, (a) => (a.estado === ESTADO_OCULTA && a.notaAposDano ? { ...a, estado: ESTADO_DETECTADA, via: 'dano' } : null));
+}
+
+// O alvo se concentrou (gastou a Ação): a detecção "na hora" que ele tem AGORA enfrenta a ilusão, inclusive a sutil. Venceu = percebe.
+export function aoSeConcentrar(il, nome, { poderUsuario, poderAlvo, deteccoes } = {}) {
+    const d = disputarDeteccao({ rank: il.rank, maestria: il.maestria, poderUsuario, poderAlvo, deteccoes: { imediata: deteccoes && deteccoes.imediata } });
+    if (!d.imediata || !d.imediata.detecta) return il;
+    return trocar(il, nome, (a) => (a.estado === ESTADO_OCULTA ? { ...a, estado: ESTADO_DETECTADA, via: 'concentracao' } : null));
 }
 
 // O alvo desconfiou e fez o teste de Percepção (Sabedoria): passou = percebe.

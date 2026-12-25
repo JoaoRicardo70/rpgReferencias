@@ -32,6 +32,7 @@ import { escalarEfeitosPorEstagio } from '../../core/estagios';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
 import { escalarDanoPelaVida, getVidaMaxExibidaFicha, getPontosVidaTotal } from '../../core/danoProporcional';
 import { golpeEquipado } from '../../core/classesMecanicas';
+import { poderMuitoSuperior } from '../../core/forcaBruta';
 import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { normalizarFundo, tamanhoDaCena, tamanhoValido, TAMANHO_CENARIO } from '../../core/cenariosGerados';
@@ -1739,7 +1740,8 @@ export function MapaFormProvider({ children }) {
         const repetido = alvoMapa && !(maxArea > 0) ? desvantagemPorRepetir({ fichaAlvo: alvoMapa.ficha, alvo: alvoMapa.nome, atacante: nomeAcerto, fichaAtacante: fichaAcerto, assinatura: assinaturaGolpe, feed: estadoAtual.feedCombate }) : 0;
         const result = calcularAcerto({ 
             qD, fD, prof, usarProf: mapUsarProf, bonus, sels, minhaFicha: fichaAcerto, itensEquipados: itensEq, 
-            vantagens: mapVantagens, desvantagens: (parseInt(mapDesvantagens) || 0) + repetido, alvo: alvoMapa, aplicarDesvantagemDoAlvo: !(maxArea > 0) 
+            vantagens: mapVantagens, desvantagens: (parseInt(mapDesvantagens) || 0) + repetido, alvo: alvoMapa, aplicarDesvantagemDoAlvo: !(maxArea > 0),
+            atacanteMuitoSuperior: () => poderMuitoSuperior(fichaAcerto, alvoMapa, estadoAtual.divisorPoderMesa)
         });
 
         let alvosAtingidos = [];

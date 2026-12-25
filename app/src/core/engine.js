@@ -11,7 +11,8 @@ import { efeitosAtivosDoItem } from './efeitosItem.js';
 import { calcularFatorMultiplicadorForca } from './poder.js';
 import { modificadoresDeEstados } from './condicoes.js';
 import { menorFatorCuraReduzida } from './suporte.js';
-import { motivoDeNaoPerceber } from './sentirPresenca.js';
+import { motivoDeNaoPerceber, motivoDaVantagemDeSurpresa } from './sentirPresenca.js';
+import { instintoContraGolpe } from './instintoSuperior.js';
 import { somarEfeitosBase, valoresDeEfeitos, montarContextoDeCombate, condicoesDoGolpe, desvantagemImpostaAoAtacante, temAcertoAutomatico, multiplicadoresCriticoExtra, dadosBonusDeDano } from './efeitosCondicionais.js';
 import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
@@ -504,9 +505,10 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
 }
 
 // `alvo` (opcional): ficha atingida; é com ele que as condições "alvo com estado / vida abaixo de" dos efeitos são checadas.
+// `atacanteMuitoSuperior` (função, opcional): o Poder deste golpe vence o Instinto Superior do alvo? (core/forcaBruta.js)
 // `usarProf` (opcional): se a Proficiência está ligada; com ela, a ficha pode trocar `prof` pela Proficiência da energia do golpe
 // (core/proficienciaEnergia.js). Sem `proficienciaPorEnergia` na ficha, `prof` vale exatamente como vem. `energia` (opcional): energia do golpe.
-export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia, bonus, sels, minhaFicha, itensEquipados, vantagens = 0, desvantagens = 0, alvo = null, aplicarDesvantagemDoAlvo = true }) {
+export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia, bonus, sels, minhaFicha, itensEquipados, vantagens = 0, desvantagens = 0, alvo = null, aplicarDesvantagemDoAlvo = true, atacanteMuitoSuperior = null }) {
     // Dados: qtd em [0, LIMITE_DADOS_ROLAGEM] (0 = sem dado, usado para totais fixos; a UI já exige >= 1) e faces em [1, LIMITE] (negativo/NaN/Infinity viram o mínimo ou o teto); mesma regra de rolarDadosComVantagem.
     qD = limitarEntradaDeRolagem(qD, 0, LIMITE_DADOS_ROLAGEM);
     fD = limitarEntradaDeRolagem(fD, 1, LIMITE_DADOS_ROLAGEM);
@@ -546,12 +548,16 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const vantagemEfeitos = somaEfeitos('vantagem', 'ataque');
     // 🛡️ Alvo-personagem com o efeito DESVANTAGEM_ATACANTE impõe dados de desvantagem a quem o ataca.
     const fichaDoAlvo = alvo && typeof alvo === 'object' ? (alvo.isPersonagem && alvo.ficha ? alvo.ficha : null) : null;
-    const desvantagemDoAlvo = aplicarDesvantagemDoAlvo ? desvantagemImpostaAoAtacante(fichaDoAlvo, minhaFicha, { atacadoDeSurpresa: () => !!motivoDeNaoPerceber(minhaFicha, fichaDoAlvo) }) : 0;
-    const desvantagemEfeitos = somaEfeitos('desvantagem', 'ataque') + desvantagemDoAlvo;
+    const desvantagemDoAlvo = aplicarDesvantagemDoAlvo ? desvantagemImpostaAoAtacante(fichaDoAlvo, minhaFicha, { atacadoDeSurpresa: () => !!motivoDeNaoPerceber(minhaFicha, fichaDoAlvo, { ignorarImunidade: true }) }) : 0;
+    const instinto = aplicarDesvantagemDoAlvo ? instintoContraGolpe({ fichaDefensor: fichaDoAlvo, fichaAtacante: minhaFicha, atacanteMuitoSuperior }) : { desvantagens: 0, vencido: '' };
+    const desvantagemEfeitos = somaEfeitos('desvantagem', 'ataque') + desvantagemDoAlvo + instinto.desvantagens;
+    // 🩸 O alvo Imobilizado/Incapacitado/Cego dá Vantagem a quem o ataca (core/condicoes.js); 😲 pegá-lo de surpresa dá +1. Só em golpe de alvo único.
+    const vantagemDoEstado = aplicarDesvantagemDoAlvo && fichaDoAlvo ? modificadoresDeEstados(fichaDoAlvo).vantagemContraEle : 0;
+    const surpresa = aplicarDesvantagemDoAlvo && fichaDoAlvo ? motivoDaVantagemDeSurpresa(minhaFicha, fichaDoAlvo) : '';
     const pisoD20 = Math.max(0, ...valoresDeEfeitos(minhaFicha, 'piso_d20', { contexto, rolagem: rolagemAtaque, escopoPadrao: 'teste' }).map(v => Math.floor(v)));
     // 🤝 Aliados que me ajudam contra este alvo (core/ajudar.js): +1 vantagem cada. Só em golpe de alvo único.
     const ajudas = aplicarDesvantagemDoAlvo && alvo && typeof alvo === 'object' ? ajudasContra(minhaFicha, alvo.personagemNome || alvo.nome) : [];
-    const totalVantagens = (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos + ajudas.length;
+    const totalVantagens = (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos + ajudas.length + vantagemDoEstado + (surpresa ? 1 : 0);
     const totalDesvantagens = (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos;
     // 🗡️ Saldo do golpe: vai no feed do Acerto e decide "ataque com vantagem"/Sneak Attack no Acerto, no Crítico e no Dano.
     const vantagemLiquida = totalVantagens - totalDesvantagens;
@@ -621,7 +627,10 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
                          (bonusClasse > 0 ? ` | Classe (Rider): +${bonusClasse}` : '') +
                          (vantagemClasse.vantagens > 0 ? ` | ${vantagemClasse.motivos.join(' + ')}` : '') +
                          (ajudas.length > 0 ? ` | 🤝 Ajuda de ${ajudas.map(a => escaparHtml(a.de)).join(', ')}: +${ajudas.length} vantagem` : '') +
-                         (desvantagemDoAlvo > 0 ? ` | ${alvo.nome || 'Alvo'} impõe ${desvantagemDoAlvo} dado(s) de desvantagem` : '') +
+                         (vantagemDoEstado > 0 ? ` | Estado do alvo: +${vantagemDoEstado} vantagem` : '') +
+                         (surpresa ? ' | 😲 Surpresa: +1 vantagem' : '') +
+                         // O feed é público: não diz se veio do Instinto Superior nem por que ele não agiu (exporia o Poder ou um dom raro do outro lado).
+                         (desvantagemDoAlvo + instinto.desvantagens > 0 ? ` | ${alvo.nome || 'Alvo'} impõe ${desvantagemDoAlvo + instinto.desvantagens} dado(s) de desvantagem` : '') +
                          (acertoAutomatico ? ' | acerto automático' : '');
 
     return {
@@ -632,7 +641,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
         ...(naturalD20 ? { naturalD20 } : {}),
         ...(dadoNatural ? { dadoNatural } : {}),
         ...(vantagemLiquida !== 0 ? { vantagemLiquida } : {}),
-        ...(desvantagemDoAlvo > 0 ? { desvantagemDoAlvo } : {}),
+        ...(desvantagemDoAlvo + instinto.desvantagens > 0 ? { desvantagemDoAlvo: desvantagemDoAlvo + instinto.desvantagens } : {}),
         ...(acertoAutomatico ? { acertoAutomatico: true } : {}),
         ...(acertoAutomaticoGeral ? { acertoAutomaticoGeral: true } : {}),
         rolagem: rolagemTexto,
