@@ -8,14 +8,15 @@ import { acertarDependentes, desligarOQuePerdeuRequisito } from '../../core/cust
 
 const listaDe = (v) => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : [])).filter(f => f && typeof f === 'object');
 
-// 📜 Contrato e 🔁 formas de combate da Arma Espiritual (core/contratoArma.js, core/formasDaArma.js), dentro do Relicário.
+// 📜 Contrato e 🔁 formas de combate da relíquia (core/contratoArma.js, core/formasDaArma.js), dentro do Relicário.
+// `chave`: 'armaEspiritual' (padrão) ou 'fantasmaNobre'.
 // O Mestre cria e edita; o dono só troca a forma em uso (se a arma não estiver travada).
-export default function ArmaFormas({ ficha, updateFicha, salvar, podeEditar, podeTrocar, renderAtributos }) {
+export default function ArmaFormas({ ficha, updateFicha, salvar, podeEditar, podeTrocar, renderAtributos, chave = 'armaEspiritual' }) {
     const cenario = useStore(s => s.cenario);
-    const arma = (ficha && ficha.armaEspiritual) || {};
+    const arma = (ficha && ficha[chave]) || {};
     const formas = listaDe(arma.formasArma);
 
-    const mudarArma = (fn) => updateFicha((f) => { if (!f.armaEspiritual) f.armaEspiritual = {}; fn(f.armaEspiritual, f); });
+    const mudarArma = (fn) => updateFicha((f) => { if (!f[chave]) f[chave] = {}; fn(f[chave], f); });
     const mudarForma = (id, campo, valor) => mudarArma((a, f) => {
         a.formasArma = listaDe(a.formasArma);
         const alvo = a.formasArma.find(x => x.id === id);
@@ -51,7 +52,7 @@ export default function ArmaFormas({ ficha, updateFicha, salvar, podeEditar, pod
                 </label>
             ) : arma.contrato === true && <div className="arma-formas-contrato">📜 Contrato: com ela em uso, você não pode empunhar outra arma.</div>}
 
-            <SeletorFormaArma ficha={ficha} bloqueado={!podeTrocar} />
+            <SeletorFormaArma ficha={ficha} bloqueado={!podeTrocar} chave={chave} />
 
             {podeEditar && formas.map(f => (
                 <div key={f.id} className="hab-form arma-forma">

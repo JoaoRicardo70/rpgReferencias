@@ -1,26 +1,31 @@
 // ==========================================
 // 📜 CONTRATO DA ARMA ESPIRITUAL — lógica pura. Com `ficha.armaEspiritual.contrato = true`, quem está com a Arma Espiritual em uso não
 // empunha outra arma: equipar uma arma comum é recusado, e equipar a Espiritual desequipa a comum.
+// Exceção: armas marcadas no Arsenal como geradas pelo próprio poder (item.geradaPorPoder) podem ser empunhadas.
 // O efeito `ignora_contrato` (base, valor 1) suspende o contrato enquanto estiver valendo ("Conversão de Contrato": um Poder com usos
 // 1 por cena); quando ele acaba, a arma comum sai da mão.
 // ==========================================
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos.js';
+import { reliquiaEmUso, nomePadraoReliquia } from './acessoArmaEspiritual.js';
 import { valoresDeEfeitos, montarContextoDeCombate } from './efeitosCondicionais.js';
 import { capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
 
 export const ATRIBUTO_IGNORA_CONTRATO = 'ignora_contrato';
 
-const ehArmaComum = (i) => !!i && typeof i === 'object' && (i.tipo === 'arma' || (i.tipo === 'artefato' && !!String(i.armaTipo || '').trim()));
+// Arma gerada pela própria energia/poder (ex.: uma arma criada por uma Habilidade) não conta: o contrato permite.
+const ehArmaComum = (i) => !!i && typeof i === 'object' && i.geradaPorPoder !== true && (i.tipo === 'arma' || (i.tipo === 'artefato' && !!String(i.armaTipo || '').trim()));
 
 export function contratoEmVigor(ficha) {
-    if (!ficha || !ficha.armaEspiritual || ficha.armaEspiritual.contrato !== true || !estadoEfetivoDaArma(ficha)) return false;
+    const r = reliquiaEmUso(ficha); // o contrato é da relíquia em uso (Arma Espiritual ou Fantasma Nobre)
+    if (!r || r.contrato !== true || !estadoEfetivoDaArma(ficha)) return false;
     return !valoresDeEfeitos(ficha, ATRIBUTO_IGNORA_CONTRATO, { contexto: montarContextoDeCombate(ficha) }).some(v => v > 0);
 }
 
 // Por que este item não pode ser equipado agora ('' = pode).
 export function motivoContratoImpede(ficha, item) {
     if (!ehArmaComum(item) || !contratoEmVigor(ficha)) return '';
-    const nome = (typeof ficha.armaEspiritual.nome === 'string' && ficha.armaEspiritual.nome.trim()) || 'a Arma Espiritual';
+    const r = reliquiaEmUso(ficha) || {};
+    const nome = (typeof r.nome === 'string' && r.nome.trim()) || (nomePadraoReliquia(ficha) === 'Fantasma Nobre' ? 'o Fantasma Nobre' : 'a Arma Espiritual');
     return `O contrato com ${nome} não deixa empunhar outra arma. Desequipe-a primeiro ou ligue algo que ignore o contrato.`;
 }
 

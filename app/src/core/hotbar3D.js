@@ -7,7 +7,7 @@ import { descreverAtaqueSalvo, formulaDesatualizada } from './ataquesSalvos';
 import { combosDaFicha } from './combos';
 import { CATEGORIAS_PODER } from './categoriasPoder';
 import { corDoElemento, COR_NEUTRA } from './efeitosPoder3D';
-import { temAcessoArmaEspiritual } from './acessoArmaEspiritual';
+import { chaveReliquiaEmUso, temAcessoReliquia, reliquiaEstaEquipada } from './acessoArmaEspiritual';
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos';
 import { danoDaArmaEspiritual, ID_ARMA_ESPIRITUAL } from './armaEspiritualDano';
 import { nomeDaArmaComForma } from './formasDaArma';
@@ -92,23 +92,26 @@ const NOMES_ESTADO_ARMA = { base: 'Base', verdadeira: 'Forma Verdadeira', fantas
 
 // ⚔️ A Arma Espiritual (Relicário > Altar da Relíquia) também é uma arma equipável: entra na aba Armas para quem tem
 // acesso a ela. Equipar/desequipar usa o MESMO flag do Altar (armaEspiritual.equipada); o dano dela soma ao da arma comum.
+// ⚜️ Com Fantasma Nobre, o cartão é o da relíquia em uso (core/acessoArmaEspiritual.js: uma por vez).
 function slotArmaEspiritual(ficha) {
-    const arma = ficha && ficha.armaEspiritual;
-    if (!arma || typeof arma !== 'object' || !temAcessoArmaEspiritual(ficha)) return null;
-    const equipada = arma.equipada !== false;
+    const chave = chaveReliquiaEmUso(ficha);
+    const arma = ficha && ficha[chave];
+    if (!arma || typeof arma !== 'object' || !temAcessoReliquia(ficha, chave)) return null;
+    const equipada = reliquiaEstaEquipada(ficha, chave);
+    const rotuloReliquia = chave === 'fantasmaNobre' ? 'Fantasma Nobre' : 'Arma Espiritual';
     // O cartão mostra o estado e o dado que ela teria equipada (as mesmas regras do golpe: core/armaEspiritualDano.js).
-    const comoEquipada = { ...ficha, armaEspiritual: { ...arma, equipada: true } };
+    const comoEquipada = { ...ficha, [chave]: { ...arma, equipada: true } };
     const estado = estadoEfetivoDaArma(comoEquipada) || 'base';
     const dado = danoDaArmaEspiritual(comoEquipada);
     const alcance = numero(arma.alcance);
     return {
         chave: 'w:' + ID_ARMA_ESPIRITUAL, tipo: 'arma', espiritual: true, trancada: !!arma.trancadaParaJogador,
         // Com uma forma de combate em uso (core/formasDaArma.js) o nome mostra qual: "Excalibur (Katana)".
-        rotuloTipo: `Arma Espiritual · ${NOMES_ESTADO_ARMA[estado]}`, nome: nomeDaArmaComForma(comoEquipada), icone: 'espada',
+        rotuloTipo: `${rotuloReliquia} · ${NOMES_ESTADO_ARMA[estado]}`, nome: nomeDaArmaComForma(comoEquipada), icone: 'espada',
         ativo: equipada,
         detalhes: [dado ? `Dano ${dado.qtd}d${dado.faces}` : 'Sem dado de dano', alcance > 0 ? casas(alcance) : '',
             arma.contrato === true ? 'Contrato: em uso, não deixa empunhar outra arma' : 'Soma ao dano da arma comum'].filter(Boolean),
-        aviso: equipada ? '' : 'Não equipada', item: { id: ID_ARMA_ESPIRITUAL, nome: nomeOu(arma.nome, 'Arma Espiritual') },
+        aviso: equipada ? '' : 'Não equipada', item: { id: ID_ARMA_ESPIRITUAL, nome: nomeOu(arma.nome, rotuloReliquia) },
     };
 }
 

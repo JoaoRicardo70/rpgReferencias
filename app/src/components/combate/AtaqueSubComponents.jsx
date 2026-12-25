@@ -2,6 +2,7 @@ import React from 'react';
 import useStore from '../../stores/useStore';
 import SeletorFormaArma from '../shared/SeletorFormaArma';
 import { estadoEfetivoDaArma } from '../../core/armaEspiritualEfeitos';
+import { reliquiaEmUso } from '../../core/acessoArmaEspiritual';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { rotuloTipoDano } from '../../core/tiposDano';
 import { useAtaqueForm, STATS_LIST, ENERGIA_LIST } from './AtaqueFormContext';
@@ -149,7 +150,7 @@ export function AtaqueArmaEquipada() {
     const { armaEquipada, armaStatusUsados, toggleArmaStat, armaEnergiaCombustao, setArmaEnergiaCombustao, armaPercEnergia, setArmaPercEnergia } = ctx;
 
     // Com a Arma Espiritual em uso, a troca de forma fica à mão mesmo quando outra arma (ou nenhuma) dá o dado do golpe.
-    const seletorDeForma = estadoEfetivoDaArma(ctx.minhaFicha) ? <SeletorFormaArma ficha={ctx.minhaFicha} bloqueado={!!ctx.minhaFicha.armaEspiritual.trancadaParaJogador && !isMestre} /> : null;
+    const seletorDeForma = estadoEfetivoDaArma(ctx.minhaFicha) ? <SeletorFormaArma ficha={ctx.minhaFicha} bloqueado={!!(reliquiaEmUso(ctx.minhaFicha) || {}).trancadaParaJogador && !isMestre} /> : null;
     if (!armaEquipada) return seletorDeForma;
 
     // A Arma Espiritual tem os atributos e o dado definidos no Relicário (Capítulo 1); aqui só se mostra.

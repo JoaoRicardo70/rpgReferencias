@@ -1,157 +1,160 @@
 import React from 'react';
-import { render, screen, cleanup, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn(), salvarCamposPersonagem: vi.fn(), enviarParaFeed: vi.fn() }));
+vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn(), salvarCamposPersonagem: vi.fn(), enviarParaFeed: vi.fn(), salvarFirebaseImediato: vi.fn() }));
 
 import useStore from '../../stores/useStore';
 import RelicarioPanel from './RelicarioPanel';
-import { irParaCapitulo, partesVisiveis, capitulosVisiveis } from './testeNavegacaoFicha';
+import { irParaCapitulo, partesVisiveis } from './testeNavegacaoFicha';
 
-const inicial = useStore.getState();
-function montar({ isMestre = false, ...arma } = {}) {
+const ficha = () => useStore.getState().minhaFicha;
+function preparar({ isMestre = true, ae = {}, fn } = {}) {
     useStore.setState({
         isMestre, meuNome: 'Heroi',
-        minhaFicha: {
-            ...inicial.minhaFicha, inventario: [], notas: [],
-            armaEspiritual: {
-                nome: '', passivas: [], runas: [], formas: [], formasVerdadeiras: [], passivasVerdadeira: [], runasVerdadeira: [],
-                passivasFantasma: [], runasFantasma: [], estadoAtivo: 'base', acessoArma: true, acessoVerdadeira: true, acessoFantasma: false, ...arma,
-            },
-        },
+        minhaFicha: { inventario: [], notas: [], poderes: [], armaEspiritual: { acessoArma: true, ...ae }, ...(fn ? { fantasmaNobre: fn } : {}) },
     });
-    return render(<RelicarioPanel />);
 }
-const arma = () => useStore.getState().minhaFicha.armaEspiritual;
+const montar = () => render(<RelicarioPanel />);
 const barra = () => screen.queryByRole('group', { name: 'Selos do Relicário (só Mestre e Co-Mestre)' });
-const selo = (re) => within(barra()).getByRole('checkbox', { name: re });
-const parte = (id) => document.querySelector(`[data-parte="${id}"]`);
-const seletorBotao = (re) => screen.queryByRole('button', { name: re });
-const status = () => screen.getByRole('status').textContent;
+const parte = (c, id) => c.querySelector(`[data-parte="${id}"]`);
+const botaoEquipar = () => screen.getByRole('button', { name: /EQUIPADA|GUARDADA|SELADA/ });
+const PH_FN = 'Nome do Fantasma Nobre (Ex: EA - Scathach Tilith)';
 
-beforeEach(() => vi.clearAllMocks());
-afterEach(() => { cleanup(); localStorage.removeItem('rpgRelicarioParte'); useStore.setState({ isMestre: false, minhaFicha: inicial.minhaFicha }); });
+beforeEach(() => { localStorage.removeItem('rpgRelicarioParte'); vi.spyOn(window, 'confirm').mockReturnValue(true); vi.spyOn(window, 'alert').mockImplementation(() => {}); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.removeItem('rpgRelicarioParte'); useStore.setState({ isMestre: false }); });
 
-describe('partes do Relicário', () => {
-    it('jogador só com Arma: 2 partes, aria-pressed, sem barra de selos', () => {
-        montar();
-        expect(partesVisiveis()).toEqual(['arma', 'arsenal']);
+describe('Relicário: partes', () => {
+    it('jogador só com Fantasma vê Fantasma + Arsenal e cai no Fantasma, sem selos', () => {
+        preparar({ isMestre: false, ae: { acessoArma: false }, fn: { acesso: true } });
+        const { container } = montar();
         expect(screen.getByRole('group', { name: 'Partes do Relicário' })).toBeTruthy();
-        expect(parte('arma').getAttribute('aria-pressed')).toBe('true');
-        expect(screen.getByRole('group', { name: 'Capítulos: Arma Espiritual' })).toBeTruthy();
+        expect(partesVisiveis(container)).toEqual(['fantasma', 'arsenal']);
+        expect(screen.getByPlaceholderText(PH_FN).disabled).toBe(true);
         expect(barra()).toBeNull();
+        expect(container.querySelector('.relicario-mover-botao')).toBeNull();
     });
-    it('jogador sem Arma: sem seletor de partes, mesmo com Fantasma e parte salva', () => {
-        localStorage.setItem('rpgRelicarioParte', 'fantasma');
-        montar({ acessoArma: false, acessoFantasma: true });
-        expect(screen.queryByRole('group', { name: 'Partes do Relicário' })).toBeNull();
-        expect(screen.getByRole('group', { name: 'Capítulos: Arsenal & Suprimentos' })).toBeTruthy();
-        expect(screen.queryByRole('status')).toBeNull();
-    });
-    it('parte escolhida persiste no localStorage e volta ao remontar', () => {
-        montar();
-        fireEvent.click(parte('arsenal'));
-        expect(localStorage.getItem('rpgRelicarioParte')).toBe('arsenal');
+    it('parte escolhida persiste e é recuperada; parte indisponível cai na primeira', () => {
+        preparar({ fn: { acesso: true } });
+        let r = montar();
+        fireEvent.click(parte(r.container, 'fantasma'));
+        expect(localStorage.getItem('rpgRelicarioParte')).toBe('fantasma');
         cleanup();
-        render(<RelicarioPanel />);
-        expect(parte('arsenal').getAttribute('aria-pressed')).toBe('true');
+        r = montar();
+        expect(parte(r.container, 'fantasma').getAttribute('aria-pressed')).toBe('true');
+        cleanup();
+        preparar({ isMestre: false });
+        r = montar();
+        expect(parte(r.container, 'arma').getAttribute('aria-pressed')).toBe('true');
     });
-    it('parte Fantasma: sem abas de capítulo; lembra o capítulo da Arma ao voltar', () => {
-        montar({ acessoFantasma: true });
-        irParaCapitulo('formas');
-        fireEvent.click(parte('fantasma'));
-        expect(capitulosVisiveis()).toEqual([]);
-        expect(screen.getByText(/Dano do Fantasma Nobre/)).toBeTruthy();
-        fireEvent.click(parte('arma'));
-        expect(screen.getByText(/Formas Base da Lâmina/)).toBeTruthy();
+    it('cada parte lembra o seu capítulo', () => {
+        preparar({ fn: { acesso: true } });
+        const { container } = montar();
+        irParaCapitulo('formas', container);
+        irParaCapitulo('fn-passivas', container);
+        fireEvent.click(parte(container, 'arma'));
+        expect(screen.getByText('🌌 Formas Base da Lâmina')).toBeTruthy();
+        fireEvent.click(parte(container, 'fantasma'));
+        expect(screen.getByRole('group', { name: 'Estágio do Fantasma Nobre' })).toBeTruthy();
     });
-    it('selo do Fantasma retirado com a parte aberta cai na primeira visível', () => {
-        montar({ acessoFantasma: true });
-        fireEvent.click(parte('fantasma'));
-        act(() => { useStore.getState().updateFicha(f => { f.armaEspiritual.acessoFantasma = false; }); });
-        expect(partesVisiveis()).toEqual(['arma', 'arsenal']);
-        expect(parte('arma').getAttribute('aria-pressed')).toBe('true');
-        expect(screen.queryByText(/Dano do Fantasma Nobre/)).toBeNull();
-    });
-});
-
-describe('selos (Mestre)', () => {
-    it('3 checkboxes alternam os campos e a classe selada acompanha', () => {
-        montar({ isMestre: true, acessoArma: false });
-        expect(within(barra()).getAllByRole('checkbox')).toHaveLength(3);
-        expect(parte('arma').className).toContain('relicario-parte--selada');
-        expect(parte('fantasma').className).toContain('relicario-parte--selada');
-        expect(parte('arsenal').className).not.toContain('selada');
-        fireEvent.click(selo(/Arma Espiritual/));
-        expect(arma().acessoArma).toBe(true);
-        expect(parte('arma').className).not.toContain('selada');
-        expect(parte('fantasma').className).toContain('selada');
-        fireEvent.click(selo(/Fantasma Nobre/));
-        expect(arma().acessoFantasma).toBe(true);
-        expect(parte('fantasma').className).not.toContain('selada');
-        fireEvent.click(selo(/Forma Verdadeira/));
-        expect(arma().acessoVerdadeira).toBe(false);
-        fireEvent.click(selo(/Forma Verdadeira/));
-        expect(arma().acessoVerdadeira).toBe(true);
-        fireEvent.click(selo(/Arma Espiritual/));
-        expect(arma().acessoArma).toBe(false);
-    });
-});
-
-describe('Fantasma Nobre: status, dano, estado', () => {
-    const abrir = (opts) => { const r = montar(opts); fireEvent.click(parte('fantasma')); return r; };
-    it('em vigor só com tudo liberado', () => {
-        abrir({ acessoFantasma: true, estadoAtivo: 'fantasma' });
-        expect(status()).toContain('em vigor:');
+    it('páginas do Fantasma editam ficha.fantasmaNobre, não a Arma', () => {
+        preparar({ ae: { acessoArma: true, nome: 'A', passivas: [] } });
+        const { container } = montar();
+        irParaCapitulo('fn-altar', container);
+        fireEvent.change(screen.getByPlaceholderText(PH_FN), { target: { value: 'EA' } });
+        expect(ficha().fantasmaNobre.nome).toBe('EA');
+        irParaCapitulo('fn-passivas', container);
+        fireEvent.click(screen.getAllByRole('button', { name: '+ Inscrever' })[0]);
+        expect(ficha().fantasmaNobre.passivas).toHaveLength(1);
+        expect(ficha().armaEspiritual).toMatchObject({ nome: 'A', passivas: [] });
     });
     it.each([
-        ['estado base', { isMestre: true, acessoFantasma: true }, 'não está em vigor'],
-        ['sem selo do Fantasma', { isMestre: true, estadoAtivo: 'fantasma' }, 'sem o selo liberado'],
-        ['sem selo da Arma', { isMestre: true, acessoArma: false, acessoFantasma: true, estadoAtivo: 'fantasma' }, 'sem o selo liberado'],
-        ['desequipada', { acessoFantasma: true, estadoAtivo: 'fantasma', equipada: false }, 'desequipada'],
-    ])('%s', (_n, opts, texto) => {
-        abrir(opts);
-        expect(status()).toContain(texto);
-        expect(status()).not.toContain('Fantasma Nobre em vigor:');
+        ['passivas', {}, 'Estágio da Arma Espiritual', 2],
+        ['passivas', { passivasFantasma: [{ id: 1, texto: 'x' }] }, 'Estágio da Arma Espiritual', 3],
+        ['fn-passivas', {}, 'Estágio do Fantasma Nobre', 3],
+    ])('estágios em %s %j', (cap, ae, rotulo, n) => {
+        preparar({ ae, fn: { acesso: true } });
+        const { container } = montar();
+        irParaCapitulo(cap, container);
+        expect(within(screen.getByRole('group', { name: rotulo })).getAllByRole('button')).toHaveLength(n);
     });
-    it('clicar no estado Fantasma Nobre coloca em vigor', () => {
-        abrir({ acessoFantasma: true });
-        fireEvent.click(seletorBotao(/^⚜️ Fantasma Nobre$/));
-        expect(arma().estadoAtivo).toBe('fantasma');
-        expect(status()).toContain('em vigor:');
-    });
-    it('tem dano, Passivas, Runas e Buffs; Mestre edita danoBaseFantasma', () => {
-        abrir({ isMestre: true });
-        const input = screen.getByPlaceholderText('vazio = usa o da Base');
-        fireEvent.change(input, { target: { value: '99d10' } });
-        expect(arma().danoBaseFantasma).toBe('99d10');
-        expect(screen.getByText(/Passivas \(Fantasma Nobre\)/)).toBeTruthy();
-        expect(screen.getByText(/Runas & Multiplicadores \(Fantasma Nobre\)/)).toBeTruthy();
-        expect(screen.getByText(/Buffs e Debuffs reais \(Fantasma Nobre\)/)).toBeTruthy();
-    });
-    it('jogador tem o dano desabilitado', () => {
-        abrir({ acessoFantasma: true });
-        expect(screen.getByPlaceholderText('vazio = usa o da Base').disabled).toBe(true);
-    });
-    it('Altar mantém dano Verdadeira, sem dano do Fantasma', () => {
-        montar({ isMestre: true, acessoFantasma: true });
-        expect(screen.getByText(/Dano da Forma Verdadeira/)).toBeTruthy();
-        expect(screen.queryByText(/Dano d[ao] Fantasma/)).toBeNull();
-    });
-    it('Estigmas & Runas só tem Base e Forma Verdadeira', () => {
-        montar({ isMestre: true });
-        irParaCapitulo('passivas');
-        const g = screen.getByRole('group', { name: 'Estado da Arma' });
-        const botoes = within(g).getAllByRole('button').map(b => b.textContent);
-        expect(botoes).toHaveLength(2);
-        expect(botoes.join('|')).not.toContain('Fantasma');
-    });
-    it('jogador sem selo não vê o botão Fantasma no seletor; Mestre sempre vê', () => {
+});
+
+describe('Relicário: barra de selos', () => {
+    it('5 selos com rótulos próprios para os dependentes', () => {
+        preparar();
         montar();
-        expect(seletorBotao(/^(🔒|⚜️) Fantasma Nobre/)).toBeNull();
-        expect(seletorBotao(/Forma Verdadeira/)).toBeTruthy();
-        cleanup();
-        montar({ isMestre: true });
-        expect(screen.getAllByRole('button', { name: /^⚜️ Fantasma Nobre$/ }).some(b => !b.dataset.parte)).toBe(true);
+        expect(within(barra()).getAllByRole('checkbox')).toHaveLength(5);
+        ['Forma Verdadeira da Arma Espiritual', 'Forma Verdadeira do Fantasma Nobre', '3º estágio do Fantasma Nobre']
+            .forEach(n => expect(screen.getByRole('checkbox', { name: n })).toBeTruthy());
+    });
+    it('cada selo grava no lugar certo e a tela atualiza', () => {
+        preparar({ ae: { acessoArma: false } });
+        const { container } = montar();
+        const cbs = within(barra()).getAllByRole('checkbox');
+        cbs.forEach(c => fireEvent.click(c));
+        expect(ficha().armaEspiritual).toMatchObject({ acessoArma: true, acessoVerdadeira: false });
+        expect(ficha().fantasmaNobre).toMatchObject({ acesso: true, acessoVerdadeira: false, acessoFantasma: true });
+        expect(container.querySelector('.relicario-parte--selada')).toBeNull();
+    });
+});
+
+describe('Relicário: equipar', () => {
+    it('relíquia selada: botão SELADA desabilitado, mesmo para o Mestre', () => {
+        preparar();
+        const { container } = montar();
+        irParaCapitulo('fn-altar', container);
+        expect(botaoEquipar().textContent).toContain('🔒 SELADA');
+        expect(botaoEquipar().disabled).toBe(true);
+    });
+    it('GUARDADA mostra a outra em uso; equipar o Fantasma guarda a Arma', () => {
+        preparar({ fn: { acesso: true } });
+        const { container } = montar();
+        irParaCapitulo('fn-altar', container);
+        expect(botaoEquipar().textContent).toContain('GUARDADA (em uso: Arma Espiritual)');
+        fireEvent.click(botaoEquipar());
+        expect(botaoEquipar().textContent).toContain('EQUIPADA');
+        expect(ficha().fantasmaNobre.equipada).toBe(true);
+        expect(ficha().armaEspiritual.equipada).toBe(false);
+        irParaCapitulo('altar', container);
+        expect(botaoEquipar().textContent).toContain('GUARDADA (em uso: Fantasma Nobre)');
+    });
+    it('jogador com relíquia trancada não equipa', () => {
+        preparar({ isMestre: false, ae: { acessoArma: true, trancadaParaJogador: true } });
+        montar();
+        expect(botaoEquipar().disabled).toBe(true);
+    });
+});
+
+describe('Relicário: mover/trocar', () => {
+    const botao = (c) => c.querySelector('.relicario-mover-botao');
+    it('sem conteúdo não há botão', () => {
+        preparar();
+        expect(botao(montar().container)).toBeNull();
+    });
+    it('move para o Fantasma e vai para a parte de destino', () => {
+        preparar({ ae: { acessoArma: true, nome: 'EA' } });
+        const { container } = montar();
+        expect(botao(container).textContent).toContain('Mover para o Fantasma Nobre');
+        fireEvent.click(botao(container));
+        expect(ficha().fantasmaNobre).toMatchObject({ nome: 'EA', acesso: true, equipada: true });
+        expect(ficha().armaEspiritual.acessoArma).toBe(false);
+        expect(parte(container, 'fantasma').getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByPlaceholderText(PH_FN).value).toBe('EA');
+    });
+    it('troca quando os dois têm conteúdo', () => {
+        preparar({ ae: { acessoArma: true, nome: 'A' }, fn: { acesso: true, nome: 'B' } });
+        const { container } = montar();
+        expect(botao(container).textContent).toContain('Trocar com o Fantasma Nobre');
+        fireEvent.click(botao(container));
+        expect([ficha().armaEspiritual.nome, ficha().fantasmaNobre.nome]).toEqual(['B', 'A']);
+    });
+    it('cancelar a confirmação não muda nada', () => {
+        window.confirm.mockReturnValue(false);
+        preparar({ ae: { acessoArma: true, nome: 'EA' } });
+        const { container } = montar();
+        fireEvent.click(botao(container));
+        expect(ficha().armaEspiritual.nome).toBe('EA');
+        expect(ficha().fantasmaNobre).toBeUndefined();
     });
 });

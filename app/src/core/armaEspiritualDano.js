@@ -12,6 +12,7 @@
 // as duas rolam e somam (a arma comum continua seguindo a regra de uma só por vez do Arsenal).
 // ==========================================
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos.js';
+import { reliquiaEmUso } from './acessoArmaEspiritual.js';
 import { formaDaArmaEmUso, nomeDaArmaComForma, tipoDaArmaEspiritual } from './formasDaArma.js';
 
 export const ID_ARMA_ESPIRITUAL = 'arma_espiritual';
@@ -47,7 +48,7 @@ export function normalizarAtributosDano(lista) {
 export function danoDaArmaEspiritual(ficha) {
     const estado = estadoEfetivoDaArma(ficha);
     if (!estado) return null;
-    const arma = ficha.armaEspiritual;
+    const arma = reliquiaEmUso(ficha); // Arma Espiritual ou Fantasma Nobre, a que está em uso
     const sufixo = SUFIXO_ESTADO[estado] || '';
     const proprio = sufixo ? parseDadoDano(arma['danoBase' + sufixo]) : null;
     // 🔁 A forma de combate em uso (core/formasDaArma.js) vale antes do estado.
@@ -67,7 +68,7 @@ export function armaVirtualDaArmaEspiritual(ficha) {
     const dano = danoDaArmaEspiritual(ficha);
     // Sem dado válido ela não é uma arma de dano: não entra na narração, no Acerto nem em estados (ficha só com texto/cântico).
     if (!dano) return null;
-    const arma = ficha.armaEspiritual;
+    const arma = reliquiaEmUso(ficha);
     return {
         id: ID_ARMA_ESPIRITUAL,
         tipo: 'arma',

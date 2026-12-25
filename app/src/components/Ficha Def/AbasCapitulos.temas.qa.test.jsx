@@ -30,11 +30,13 @@ describe.each(['', 'theme-cyber', 'theme-grimorio'])('capítulos em abas no tema
         expect(partesVisiveis()).toEqual(['arma', 'fantasma', 'arsenal']);
         expect(screen.queryByText(/FOLHEAR|CAPÍTULO 1 DE/)).toBeNull();
         const parteAtiva = () => document.querySelector('[data-parte][aria-pressed="true"]').dataset.parte;
-        for (const [id, parte] of [['altar', 'arma'], ['passivas', 'arma'], ['formas', 'arma'], ['verdadeiras', 'arma'], ['fantasma', 'fantasma'], ['arsenal', 'arsenal'], ['suprimentos', 'arsenal']]) {
+        // O Fantasma Nobre tem os mesmos capítulos da Arma Espiritual (ids fn-*), cada parte com a sua relíquia.
+        for (const [id, parte] of [['altar', 'arma'], ['passivas', 'arma'], ['formas', 'arma'], ['verdadeiras', 'arma'],
+            ['fn-altar', 'fantasma'], ['fn-passivas', 'fantasma'], ['fn-formas', 'fantasma'], ['fn-verdadeiras', 'fantasma'],
+            ['arsenal', 'arsenal'], ['suprimentos', 'arsenal']]) {
             irParaCapitulo(id);
             expect(parteAtiva()).toBe(parte);
-            // O Fantasma Nobre é uma parte de um capítulo só: sem abas embaixo.
-            expect(pressionadas()).toEqual(id === 'fantasma' ? [] : [id]);
+            expect(pressionadas()).toEqual([id]);
         }
     });
     it.each([['Classificação', ClassificacaoPanel]])('%s: cada aba abre o seu capítulo, sem seletor antigo', (_n, Painel) => {

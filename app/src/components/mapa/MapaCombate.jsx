@@ -21,7 +21,7 @@ import { tipoAcaoAoLigar } from '../../core/acaoPoder';
 import { podeUsar, descreverUsos, limiteDeUsos } from '../../core/usosPoder';
 import { emRecarga, mensagemRecarga } from '../../core/recargaPoder';
 import { eventoCombina } from '../../core/atalhos';
-import { temAcessoArmaEspiritual } from '../../core/acessoArmaEspiritual';
+import { RELIQUIAS, temAcessoReliquia, reliquiaEstaEquipada, reliquiaEmUso, chaveReliquiaEmUso } from '../../core/acessoArmaEspiritual';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { UsoDiretoLista } from '../poderes/UsoDireto';
 import useMigrarHabilidadesDoPoder from '../../hooks/useMigrarHabilidadesDoPoder';
@@ -1016,11 +1016,12 @@ export function MapaAtaqueArma({ aoRolar }) {
     const { armaEquipada, podeRolarDano, ignorarTravaAcerto, setIgnorarTravaAcerto, rolarDano, alvoAtaque, minhaFicha } = ataqueCtx;
     const podeAtacar = podeRolarDano || ignorarTravaAcerto;
     const armas = (minhaFicha?.inventario || []).filter(i => i.tipo === 'arma');
-    // ⚔️ Arma Espiritual: opção de arma equipável (mesmo flag do Altar da Relíquia); só aparece com acesso a ela.
-    const armaEsp = minhaFicha?.armaEspiritual;
-    const temEA = temAcessoArmaEspiritual(minhaFicha);
-    const eaEquipada = !!armaEsp && armaEsp.equipada !== false;
-    const eaTrancada = !!armaEsp?.trancadaParaJogador && !isMestre;
+    // ⚔️ Relíquias (Arma Espiritual / Fantasma Nobre): opção de arma equipável (mesmo flag do Altar da Relíquia); cada uma só
+    // aparece com acesso a ela, e só uma fica em uso por vez (core/acessoArmaEspiritual.js).
+    const reliquias = RELIQUIAS.filter(r => temAcessoReliquia(minhaFicha, r.chave));
+    const temEA = reliquias.length > 0;
+    const eaEquipada = reliquiaEstaEquipada(minhaFicha, chaveReliquiaEmUso(minhaFicha));
+    const eaTrancada = !!(reliquiaEmUso(minhaFicha) || {}).trancadaParaJogador && !isMestre;
     // Fecha o Livro só se a rolagem aconteceu (alerta de erro ou confirmação cancelada deixam o Livro aberto).
     const rolar = () => { if (rolarDano() !== false && aoRolar) aoRolar(); };
 
@@ -1033,17 +1034,23 @@ export function MapaAtaqueArma({ aoRolar }) {
 
             {((arsenalCtx && armas.length > 0) || temEA) && (
                 <div className="mapa-tecnicas-grade livro-arma-lista">
-                    {temEA && (
-                        <button
-                            className={`btn-neon mapa-tecnica-chip${eaEquipada ? ' mapa-tecnica-chip--ligada' : ''}`}
-                            onClick={ataqueCtx.alternarArmaEspiritual}
-                            disabled={eaTrancada}
-                            aria-pressed={eaEquipada}
-                            title={eaTrancada ? 'O Mestre travou este controle.' : (eaEquipada ? 'Arma Espiritual equipada — clique pra desequipar (soma ao dano da arma comum)' : 'Clique pra equipar a Arma Espiritual (soma ao dano da arma comum)')}
-                        >
-                            {eaEquipada ? '🗡️' : '⚪'} {armaEsp?.nome || 'Arma Espiritual'} (EA)
-                        </button>
-                    )}
+                    {reliquias.map(r => {
+                        const rel = minhaFicha?.[r.chave] || {};
+                        const ligada = reliquiaEstaEquipada(minhaFicha, r.chave);
+                        const trancada = !!rel.trancadaParaJogador && !isMestre;
+                        return (
+                            <button
+                                key={r.chave}
+                                className={`btn-neon mapa-tecnica-chip${ligada ? ' mapa-tecnica-chip--ligada' : ''}`}
+                                onClick={() => ataqueCtx.alternarArmaEspiritual(r.chave)}
+                                disabled={trancada}
+                                aria-pressed={ligada}
+                                title={trancada ? 'O Mestre travou este controle.' : (ligada ? `${r.label} equipada — clique pra desequipar (soma ao dano da arma comum)` : `Clique pra equipar ${r.label === 'Fantasma Nobre' ? 'o' : 'a'} ${r.label} (soma ao dano da arma comum; guarda a outra relíquia)`)}
+                            >
+                                {ligada ? r.icon : '⚪'} {rel.nome || r.label} ({r.chave === 'fantasmaNobre' ? 'FN' : 'EA'})
+                            </button>
+                        );
+                    })}
                     {arsenalCtx && armas.map(arma => (
                         <button
                             key={arma.id}

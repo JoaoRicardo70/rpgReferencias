@@ -265,6 +265,8 @@ export function ArsenalInventarioList() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
     const { inventario: inventarioCompleto, toggleEquiparItem, editarItem, deletarItem, salvarFormaItem, deletarFormaItem, ativarFormaItem, atualizarCampoItem } = ctx;
+    // Só o Mestre/Co-Mestre diz que uma arma é gerada pelo próprio poder (libera ela no contrato da relíquia).
+    const souMestre = useStore(s => s.isMestre);
     // Consumíveis e itens mundanos têm a própria página (Suprimentos); aqui só equipamentos.
     const inventario = inventarioCompleto.filter(i => i && i.tipo !== 'consumivel' && i.tipo !== 'mundano');
 
@@ -313,6 +315,13 @@ export function ArsenalInventarioList() {
                             <div className="arsenal-item-extras">
                                 <label className="arsenal-item-extra">Qtd <input type="number" min="0" className="input-neon" value={p.quantidade ?? 1} onChange={e => atualizarCampoItem(p.id, 'quantidade', e.target.value === '' ? '' : (parseFloat(e.target.value) || 0))} /></label>
                                 <label className="arsenal-item-extra">Kg <input type="number" min="0" step="0.1" className="input-neon" value={p.peso ?? 0} onChange={e => atualizarCampoItem(p.id, 'peso', e.target.value === '' ? '' : (parseFloat(e.target.value) || 0))} /></label>
+                                {(p.tipo === 'arma' || (p.tipo === 'artefato' && String(p.armaTipo || '').trim())) && (souMestre ? (
+                                    <label className="arsenal-item-extra" title="Arma criada pela própria energia/poder: o contrato da Arma Espiritual / Fantasma Nobre deixa empunhar.">
+                                        <input type="checkbox" checked={p.geradaPorPoder === true} onChange={e => atualizarCampoItem(p.id, 'geradaPorPoder', e.target.checked)} /> ⚡ Gerada pelo próprio poder
+                                    </label>
+                                ) : p.geradaPorPoder === true && (
+                                    <span className="arsenal-item-extra" title="Marcado pelo Mestre: o contrato da relíquia deixa empunhar esta arma.">⚡ Gerada pelo próprio poder</span>
+                                ))}
                                 <textarea className="input-neon arsenal-item-desc" rows={2} placeholder="Descrição do item..." value={p.desc || ''} onChange={e => atualizarCampoItem(p.id, 'desc', e.target.value)} />
                                 {afetaPoderCalculado(p, { incluirPassivos: true }) && (
                                     <label className="arsenal-item-extra" title="Este item eleva o Poder Calculado. Equipá-lo é uma Ação Livre ou gasta uma Reação?">

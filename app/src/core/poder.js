@@ -10,6 +10,7 @@ import { efeitosAtivosDoItem, efeitosPassivosDoItem, efeitosDaConfigAtiva } from
 import { calcularFadigaAtual } from './fadiga.js';
 import { getMultiplicadorBonusArma } from './classesMecanicas.js';
 import { fatorAdaptacao } from './adaptacao.js';
+import { chaveReliquiaEmUso } from './acessoArmaEspiritual.js';
 import { efeitosDaEntropia } from './entropia.js';
 import { ehPropriedadeMultiplicador, passaQuandoMultiplicador, montarContextoDeCombate } from './efeitosCondicionais.js';
 
@@ -274,8 +275,10 @@ export function getGlobalMultipliers(ficha) {
         // em Poderes/Habilidades/Transformações/Magias/Itens, lida do campo "texto" de cada item.
         // Réplica exata do mesmo bloco em Ficha Def/Marcados.jsx > getGlobalMultipliers, pra este
         // cálculo (reaproveitado pelo Mapa etc.) nunca divergir do que o Scouter mostra.
-        const armaEsp = ficha.armaEspiritual || {};
-        if (armaEsp.equipada !== false) {
+        // ⚜️ Vale a relíquia EM USO: Arma Espiritual ou Fantasma Nobre (core/acessoArmaEspiritual.js, uma por vez).
+        const chaveRel = chaveReliquiaEmUso(ficha);
+        const armaEsp = ficha[chaveRel] || {};
+        if (chaveRel === 'fantasmaNobre' ? armaEsp.equipada === true : armaEsp.equipada !== false) {
             const acessoVerdadeira = armaEsp.acessoVerdadeira !== false;
             const acessoFantasma = !!armaEsp.acessoFantasma;
             let estadoEfetivo = armaEsp.estadoAtivo || 'base';

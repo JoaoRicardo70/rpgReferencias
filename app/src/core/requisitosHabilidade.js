@@ -20,7 +20,7 @@
 // ============================================================================
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos.js';
 import { ID_ARMA_ESPIRITUAL } from './armaEspiritualDano.js';
-import { temAcessoArmaEspiritual } from './acessoArmaEspiritual.js';
+import { chaveReliquiaEmUso, reliquiaEmUso, temAcessoReliquia, nomePadraoReliquia } from './acessoArmaEspiritual.js';
 import { tipoDaArmaEspiritual } from './formasDaArma.js';
 import { listaDeContadores } from './contadores.js';
 
@@ -186,15 +186,16 @@ export function acharPacto(ficha, id, nome) { return achar(ficha && ficha.seresS
 export function acharContador(ficha, id, nome) { return achar(listaDeContadores(ficha), id, nome); }
 export function acharArma(ficha, id, nome) {
     if (idTexto(id) === ID_ARMA_ESPIRITUAL) {
-        const a = ficha && ficha.armaEspiritual;
-        return a && typeof a === 'object' ? { id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: tipoDaArmaEspiritual(ficha), espiritual: true } : null;
+        // A relíquia em uso (Arma Espiritual ou Fantasma Nobre): habilidades ligadas a ela seguem a que estiver em uso.
+        const a = reliquiaEmUso(ficha);
+        return a && typeof a === 'object' ? { id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || nomePadraoReliquia(ficha), armaTipo: tipoDaArmaEspiritual(ficha), espiritual: true } : null;
     }
     return achar(ficha && ficha.inventario, id, nome, ehArmaItem);
 }
 function ehArmaItem(i) { return !!i && (i.tipo === 'arma' || (i.tipo === 'artefato' && !!String(i.armaTipo || '').trim())); }
 
 // A Arma Espiritual só entra nas listas (origem, requisito, árvore) para quem tem acesso a ela.
-export const armaEspiritualDisponivel = (ficha) => (temAcessoArmaEspiritual(ficha) ? acharArma(ficha, ID_ARMA_ESPIRITUAL) : null);
+export const armaEspiritualDisponivel = (ficha) => (temAcessoReliquia(ficha, chaveReliquiaEmUso(ficha)) ? acharArma(ficha, ID_ARMA_ESPIRITUAL) : null);
 
 const ehArma = (i) => !!i && (i.tipo === 'arma' || (i.tipo === 'artefato' && !!String(i.armaTipo || '').trim()));
 
@@ -202,8 +203,8 @@ const ehArma = (i) => !!i && (i.tipo === 'arma' || (i.tipo === 'artefato' && !!S
 export function armasEquipadas(ficha) {
     const saida = lista(ficha && ficha.inventario).filter(i => ehArma(i) && i.equipado).map(i => ({ id: idTexto(i.id), nome: i.nome || 'Arma', armaTipo: i.armaTipo || '' }));
     if (estadoEfetivoDaArma(ficha)) {
-        const a = ficha.armaEspiritual;
-        saida.push({ id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: tipoDaArmaEspiritual(ficha) });
+        const a = reliquiaEmUso(ficha);
+        saida.push({ id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || nomePadraoReliquia(ficha), armaTipo: tipoDaArmaEspiritual(ficha) });
     }
     return saida;
 }

@@ -5869,3 +5869,9 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .selos-relicario-nome { font-weight: bold; }
 .selos-relicario-chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.8em; }
 .relicario-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.relicario-selos-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px; border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+.relicario-mover { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 0.85em; }
+.relicario-mover--sugerido { padding: 8px 12px; border: 1px dashed #ff003c; border-radius: 8px; }
+.relicario-mover-botao { padding: 6px 14px; }
+.relicario-aviso-mover { text-align: center; font-size: 0.85em; padding: 8px 12px; border: 1px dashed #ff003c; border-radius: 8px; }
+.relicario-mover-botao { width: auto !important; max-width: 100%; font-size: 0.9em; }

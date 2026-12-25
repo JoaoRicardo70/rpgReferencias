@@ -15,6 +15,7 @@
 import { itemAnulado } from './anulacao.js';
 import { ATRIBUTOS_AGRUPADOS, getPropriedadesDoAtributo } from './efeitos-constants.js';
 import { blocoEfetivoDaArma } from './armaEspiritualEfeitos.js';
+import { reliquiaEmUso, nomePadraoReliquia } from './acessoArmaEspiritual.js';
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, normalizarValorDanoDados, dadoDoEfeito } from './danoDados.js';
 import { LIMITE_VALOR_ESCUDO } from './escudos.js';
 
@@ -252,7 +253,7 @@ export function fontesDeSuporte(ficha) {
     (ficha.ataquesElementais || []).forEach(m => { if (m && m.equipado && m.suporte && !itemAnulado(ficha, 'ataquesElementais', m.id)) fontes.push({ nome: m.nome || 'Técnica', suporte: m.suporte }); });
     (ficha.inventario || []).forEach(i => { if (i && i.equipado && i.suporte && !ehConsumivel(i)) fontes.push({ nome: i.nome || 'Item', suporte: i.suporte }); });
     const bloco = blocoEfetivoDaArma(ficha);
-    if (bloco.suporte) fontes.push({ nome: (ficha.armaEspiritual && ficha.armaEspiritual.nome) || 'Arma Espiritual', suporte: bloco.suporte });
+    if (bloco.suporte) fontes.push({ nome: (reliquiaEmUso(ficha) || {}).nome || nomePadraoReliquia(ficha), suporte: bloco.suporte });
     return fontes;
 }
 

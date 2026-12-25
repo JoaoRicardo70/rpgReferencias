@@ -57,6 +57,7 @@ import { pedirEmpurrao } from '../../services/empurrao';
 import { dadosDoGolpe } from '../../core/arremessoAutomatico';
 import { maiorEmpurrao } from '../../core/empurrao';
 import { acertarDependentes, desligarPoderNoRascunho } from '../../core/custoPorTurno';
+import { alternarEquipReliquia, chaveReliquiaEmUso } from '../../core/acessoArmaEspiritual';
 import { consumirNoFimDoGolpe, fontesComTipoEscolhido, fontesComEscolha } from '../../core/usoHabilidade';
 // 🛡️ Domínio Simples: os golpes de quem o tem ignoram as Resistências de quem está dentro (core/dominioSimples.js).
 import { dominioSimplesAlcanca } from '../../core/dominioSimples';
@@ -351,12 +352,12 @@ export function AtaqueFormProvider({ children }) {
         });
     }, [poderesAtivos]);
 
-    // ⚔️ Equipar/desequipar a Arma Espiritual pelo Livro: o MESMO flag do Altar da Relíquia (armaEspiritual.equipada).
-    const alternarArmaEspiritual = useCallback(() => {
+    // ⚔️ Equipar/desequipar a relíquia pelo Livro: o MESMO flag do Altar da Relíquia (equipada). `chave`: 'armaEspiritual' ou
+    // 'fantasmaNobre' (sem ela, a que está em uso). Equipar uma guarda a outra (core/acessoArmaEspiritual.js).
+    const alternarArmaEspiritual = useCallback((chave) => {
         let guardadas = [];
         updateFicha(f => {
-            if (!f.armaEspiritual) f.armaEspiritual = {};
-            f.armaEspiritual.equipada = !(f.armaEspiritual.equipada !== false);
+            alternarEquipReliquia(f, typeof chave === 'string' ? chave : chaveReliquiaEmUso(f));
             guardadas = acertarDependentes(f).guardadas;
         });
         salvarFichaSilencioso();

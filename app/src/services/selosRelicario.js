@@ -1,4 +1,4 @@
-// 🔓 Selos do Relicário pelo Painel do Mestre (Arma Espiritual, Forma Verdadeira, Fantasma Nobre).
+// 🔓 Selos do Relicário pelo Painel do Mestre (Arma Espiritual e Fantasma Nobre, com a Forma Verdadeira e o 3º estágio).
 // A regra dos selos fica em core/acessoArmaEspiritual.js. A própria ficha muda no store (salva com debounce);
 // as outras gravam só o campo do selo no Firebase (nunca a ficha inteira, pra não apagar o que o dono editou).
 import useStore, { sanitizarNome } from '../stores/useStore';
@@ -17,9 +17,9 @@ export async function definirSeloRelicario(nome, seloId, valor) {
     const meu = sanitizarNome(st.meuNome || '');
     if (sanitizarNome(nome) === meu) {
         st.updateFicha((f) => {
-            if (!f.armaEspiritual) f.armaEspiritual = {};
-            f.armaEspiritual[selo.campo] = liberar;
-            if (seloId === 'arma') cobrarContrato(f);
+            if (!f[selo.reliquia] || typeof f[selo.reliquia] !== 'object') f[selo.reliquia] = {};
+            f[selo.reliquia][selo.campo] = liberar;
+            if (!selo.depende) cobrarContrato(f); // liberar uma relíquia já cobra o contrato dela
         });
         salvarFichaSilencioso();
         return true;
@@ -27,7 +27,7 @@ export async function definirSeloRelicario(nome, seloId, valor) {
     // Personagem apagado nesse meio-tempo: não recria um nó só com este campo.
     if (!(st.personagens || {})[nome]) return false;
     try {
-        return await salvarCamposPersonagem(nome, { [`armaEspiritual/${selo.campo}`]: liberar });
+        return await salvarCamposPersonagem(nome, { [`${selo.reliquia}/${selo.campo}`]: liberar });
     } catch (e) {
         return false;
     }
