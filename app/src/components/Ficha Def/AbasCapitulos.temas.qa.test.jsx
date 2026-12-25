@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import RelicarioPanel from './RelicarioPanel';
 import useStore from '../../stores/useStore';
-import { irParaCapitulo, capitulosVisiveis } from './testeNavegacaoFicha';
+import { irParaCapitulo, capitulosVisiveis, partesVisiveis } from './testeNavegacaoFicha';
 
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn(), uploadImagem: vi.fn(), salvarFirebaseImediato: vi.fn() }));
@@ -20,11 +20,24 @@ function montar({ isMestre = true, armaEspiritual } = {}) {
 const pressionadas = () => Array.from(document.querySelectorAll('[data-capitulo][aria-pressed="true"]')).map(b => b.dataset.capitulo);
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => { cleanup(); document.body.className = ''; });
+afterEach(() => { cleanup(); document.body.className = ''; localStorage.removeItem('rpgRelicarioParte'); });
 
 describe.each(['', 'theme-cyber', 'theme-grimorio'])('capítulos em abas no tema "%s"', (tema) => {
     beforeEach(() => { document.body.className = tema; });
-    it.each([['Classificação', ClassificacaoPanel], ['Relicário', RelicarioPanel]])('%s: cada aba abre o seu capítulo, sem seletor antigo', (_n, Painel) => {
+    it('Relicário: três partes e cada capítulo abre na sua parte, sem seletor antigo', () => {
+        montar();
+        render(<RelicarioPanel />);
+        expect(partesVisiveis()).toEqual(['arma', 'fantasma', 'arsenal']);
+        expect(screen.queryByText(/FOLHEAR|CAPÍTULO 1 DE/)).toBeNull();
+        const parteAtiva = () => document.querySelector('[data-parte][aria-pressed="true"]').dataset.parte;
+        for (const [id, parte] of [['altar', 'arma'], ['passivas', 'arma'], ['formas', 'arma'], ['verdadeiras', 'arma'], ['fantasma', 'fantasma'], ['arsenal', 'arsenal'], ['suprimentos', 'arsenal']]) {
+            irParaCapitulo(id);
+            expect(parteAtiva()).toBe(parte);
+            // O Fantasma Nobre é uma parte de um capítulo só: sem abas embaixo.
+            expect(pressionadas()).toEqual(id === 'fantasma' ? [] : [id]);
+        }
+    });
+    it.each([['Classificação', ClassificacaoPanel]])('%s: cada aba abre o seu capítulo, sem seletor antigo', (_n, Painel) => {
         montar();
         render(<Painel />);
         const ids = Array.from(document.querySelectorAll('[data-capitulo]')).map(b => b.dataset.capitulo);

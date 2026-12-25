@@ -27,10 +27,24 @@ export function paginaAnterior() {
 }
 
 // Abre o capítulo (id de CAPITULOS / capitulos) pela aba dele.
+// No Relicário, um capítulo de outra parte (Arma Espiritual, Fantasma Nobre, Arsenal & Suprimentos) abre a parte antes.
 export function irParaCapitulo(id, raiz = document) {
-    const aba = raiz.querySelector(`[data-capitulo="${id}"]`);
+    let aba = raiz.querySelector(`[data-capitulo="${id}"]`);
+    if (!aba) {
+        const parte = raiz.querySelector(`[data-parte-capitulos~="${id}"]`);
+        if (parte) {
+            fireEvent.click(parte);
+            aba = raiz.querySelector(`[data-capitulo="${id}"]`);
+            if (!aba) return; // parte de um capítulo só (Fantasma Nobre): abrir a parte já basta
+        }
+    }
     if (!aba) throw new Error(`Sem a aba do capítulo "${id}"`);
     fireEvent.click(aba);
+}
+
+// Partes visíveis do Relicário (ids).
+export function partesVisiveis(raiz = document) {
+    return Array.from(raiz.querySelectorAll('[data-parte]')).map(b => b.dataset.parte);
 }
 
 // Rótulos das abas de capítulos visíveis (no lugar das <option> do antigo seletor).

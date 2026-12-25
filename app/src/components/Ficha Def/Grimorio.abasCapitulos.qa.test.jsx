@@ -20,11 +20,11 @@ function montarStore(isMestre = true) {
 const pressionada = () => screen.getByRole('group', { name: /Capítulos/ }).querySelector('[aria-pressed="true"]').textContent;
 
 beforeEach(() => { vi.clearAllMocks(); });
-afterEach(() => { cleanup(); document.body.className = ''; });
+afterEach(() => { cleanup(); document.body.className = ''; localStorage.removeItem('rpgRelicarioParte'); });
 
 describe.each([
     ['Classificação', ClassificacaoPanel, 'Capítulos da Classificação', 'Hierarquia da Alma', 'Matriz Utilitária', 6],
-    ['Relicário', RelicarioPanel, 'Capítulos do Relicário', 'Altar da Relíquia', 'Suprimentos & Notas', 6],
+    ['Relicário', RelicarioPanel, 'Capítulos: Arma Espiritual', 'Altar da Relíquia', 'Formas Verdadeiras', 4],
 ])('%s no Grimório', (_n, Painel, rotulo, primeiro, ultimo, total) => {
     it('fora do Grimório também há abas (no lugar de folhear)', () => {
         document.body.className = 'theme-cyber';
@@ -61,7 +61,9 @@ describe('Relicário no Grimório sem acesso à Arma Espiritual', () => {
         document.body.className = 'theme-grimorio';
         montarStore(false);
         render(<RelicarioPanel />);
-        expect(screen.getByRole('group', { name: 'Capítulos do Relicário' }).querySelectorAll('button')).toHaveLength(2);
+        // Sem selos: nem a escolha de partes aparece, só os capítulos do Arsenal & Suprimentos.
+        expect(screen.queryByRole('group', { name: 'Partes do Relicário' })).toBeNull();
+        expect(screen.getByRole('group', { name: 'Capítulos: Arsenal & Suprimentos' }).querySelectorAll('button')).toHaveLength(2);
         expect(pressionada()).toContain('Arsenal Místico');
     });
 });

@@ -9,11 +9,11 @@ import EditorBuffs from '../combos/EditorBuffs';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
 import SuporteEditor from '../shared/SuporteEditor';
 import { acharAlvoParaGravar } from '../shared/alvoDeEditor';
-import { blocoDoEstado } from '../../core/armaEspiritualEfeitos';
+import { blocoDoEstado, estadoEfetivoDaArma } from '../../core/armaEspiritualEfeitos';
 import { parseDadoDano } from '../../core/armaEspiritualDano';
 import { normalizarSuporte } from '../../core/suporte';
 import { descreverBuff } from '../../core/combos';
-import { temAcessoArmaEspiritual, podeVerArmaEspiritual, filtrarCapitulos, resolverAbaVisivel } from '../../core/acessoArmaEspiritual';
+import { temAcessoArmaEspiritual, resolverAbaVisivel, SELOS_RELICARIO, lerSelosRelicario, partesVisiveisRelicario, parteSeladaParaJogador, parteDoCapitulo } from '../../core/acessoArmaEspiritual';
 import { acertarDependentes, cobrarContrato, desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { motivoContratoImpede } from '../../core/contratoArma';
 import ArmaFormas from './ArmaFormas';
@@ -55,11 +55,13 @@ const CAPITULOS = [
     { id: 'passivas', label: 'Estigmas & Runas', icon: '🪨' },
     { id: 'formas', label: 'Formas Base', icon: '🌌' },
     { id: 'verdadeiras', label: 'Formas Verdadeiras', icon: '👑' },
+    { id: 'fantasma', label: 'Fantasma Nobre', icon: '⚜️' },
     { id: 'arsenal', label: 'Arsenal Místico', icon: '⚔️' },
     { id: 'suprimentos', label: 'Suprimentos & Notas', icon: '🧪' }
 ];
 
-const CAPITULOS_ARMA_ESPIRITUAL = ['altar', 'passivas', 'formas', 'verdadeiras'];
+const CAPITULOS_ARMA_ESPIRITUAL = ['altar', 'passivas', 'formas', 'verdadeiras', 'fantasma'];
+const CHAVE_PARTE_RELICARIO = 'rpgRelicarioParte';
 
 // 🔥 Estados da Arma Espiritual/Fantasma Nobre: excludentes entre si (só um conta pro Scouter de
 // cada vez -- ver getGlobalMultipliers em core/poder.js e Marcados.jsx). "acesso: null" = sempre
@@ -89,11 +91,25 @@ export function RelicarioProvider({ children }) {
     // 🔥 GRIMÓRIO DA ENTIDADE: ver o mesmo comentário em Marcados.jsx > MarcadosPanel.
     const { ficha: minhaFicha, updateFicha, nome: meuNome } = useFichaAtiva();
     const isMestre = useStore(s => s.isMestre);
-    const [abaEscolhida, setAbaAtual] = useState('altar');
-    // 🔒 Sem acesso à Arma Espiritual, o jogador só vê Arsenal Místico e Suprimentos (o Mestre vê tudo).
-    const podeVerArma = podeVerArmaEspiritual(minhaFicha, isMestre);
-    const capitulos = filtrarCapitulos(CAPITULOS, CAPITULOS_ARMA_ESPIRITUAL, podeVerArma);
-    const abaAtual = resolverAbaVisivel(abaEscolhida, capitulos);
+    // 📚 Três partes (Arma Espiritual, Fantasma Nobre, Arsenal & Suprimentos), cada uma lembrando o último capítulo aberto.
+    // 🔒 Sem os selos, o jogador só vê Arsenal & Suprimentos (o Mestre vê tudo, com o cadeado à mostra).
+    const [parteEscolhida, setParteEscolhida] = useState(() => { try { return localStorage.getItem(CHAVE_PARTE_RELICARIO) || 'arma'; } catch { return 'arma'; } });
+    const [abaPorParte, setAbaPorParte] = useState({ arma: 'altar', fantasma: 'fantasma', arsenal: 'arsenal' });
+    const partes = partesVisiveisRelicario(minhaFicha, isMestre);
+    const parteAtual = partes.find(p => p.id === parteEscolhida) || partes[0];
+    const capitulos = CAPITULOS.filter(c => parteAtual.capitulos.includes(c.id));
+    const abaAtual = resolverAbaVisivel(abaPorParte[parteAtual.id], capitulos);
+    const escolherParte = useCallback((id) => {
+        setParteEscolhida(id);
+        try { localStorage.setItem(CHAVE_PARTE_RELICARIO, id); } catch { /* sem localStorage */ }
+    }, []);
+    // Abrir um capítulo leva junto pra parte dele.
+    const setAbaAtual = useCallback((id) => {
+        const parte = parteDoCapitulo(id);
+        if (!parte) return;
+        setAbaPorParte(atual => ({ ...atual, [parte]: id }));
+        escolherParte(parte);
+    }, [escolherParte]);
 
     const callSave = useCallSaveAtivo();
 
@@ -213,8 +229,22 @@ export function RelicarioProvider({ children }) {
         if (guardadas.length > 0) alert(`Pelo contrato, ${guardadas.join(', ')} saiu da mão.`);
     }, [updateFicha, callSave]);
 
+    // 🔓 Selos da Forma Verdadeira e do Fantasma Nobre (Mestre/Co-Mestre). Sem acesso, o Scouter já cai pro estado de baixo (core/poder.js).
+    const toggleSelo = useCallback((id) => {
+        if (id === 'arma') { toggleAcessoArma(); return; }
+        const selo = SELOS_RELICARIO.find(x => x.id === id);
+        if (!selo) return;
+        updateFicha(f => {
+            if (!f.armaEspiritual) f.armaEspiritual = {};
+            const atual = lerSelosRelicario(f)[id];
+            f.armaEspiritual[selo.campo] = !atual;
+        });
+        callSave();
+    }, [toggleAcessoArma, updateFicha, callSave]);
+
     const value = { 
-        minhaFicha, updateFicha, isMestre, meuNome, abaAtual, setAbaAtual, callSave, handleArrayItem, capitulos, podeVerArma, toggleAcessoArma,
+        minhaFicha, updateFicha, isMestre, meuNome, abaAtual, setAbaAtual, callSave, handleArrayItem, capitulos,
+        partes, parteAtual, escolherParte, toggleSelo,
         updateItemById, removeItemById, toggleEquiparById, addItem 
     };
     return <RelicarioContext.Provider value={value}>{children}</RelicarioContext.Provider>;
@@ -296,31 +326,47 @@ const ImageUploader = ({ valorAtual, onUploadComplete, placeholder, disabled = f
 };
 
 function RelicarioNavegacao() {
-    const { abaAtual, setAbaAtual, capitulos } = useRelicario();
-    // Capítulos em abas em qualquer estilo (no lugar de folhear um por um).
-    return <AbasCapitulos capitulos={capitulos} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo="Capítulos do Relicário" />;
+    const { abaAtual, setAbaAtual, capitulos, partes, parteAtual, escolherParte, isMestre, minhaFicha } = useRelicario();
+    // Partes no topo (só quando há mais de uma) e, embaixo, os capítulos da parte em abas.
+    return (
+        <>
+            {partes.length > 1 && (
+                <div className="relicario-partes" role="group" aria-label="Partes do Relicário">
+                    {partes.map(p => {
+                        const ativa = p.id === parteAtual.id;
+                        const selada = isMestre && parteSeladaParaJogador(p, minhaFicha);
+                        return (
+                            <button key={p.id} type="button" data-parte={p.id} data-parte-capitulos={p.capitulos.join(' ')} aria-pressed={ativa}
+                                className={`relicario-parte relicario-parte--${p.id}${ativa ? ' ativa' : ''}${selada ? ' relicario-parte--selada' : ''}`}
+                                onClick={() => escolherParte(p.id)}
+                                title={selada ? 'Selada: o jogador ainda não vê esta parte (libere nos Selos acima).' : undefined}>
+                                <span aria-hidden="true">{p.icon}</span> {p.label}
+                                {selada && <span className="relicario-parte-selo"><span aria-hidden="true">🔒</span><span className="relicario-sr"> (selada para o jogador)</span></span>}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+            {capitulos.length > 1 && <AbasCapitulos capitulos={capitulos} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo={`Capítulos: ${parteAtual.label}`} />}
+        </>
+    );
 }
 
-// ==========================================
-// 🗡️ PÁGINA 1: O ALTAR DA RELÍQUIA
-// ==========================================
-function PaginaAltar() {
-    const { minhaFicha, updateFicha, isMestre, callSave } = useRelicario();
-    const arma = minhaFicha?.armaEspiritual || {};
-
-    // Atualiza apenas o estado local, o botão de imagem/texto cuida do save
+// 🎯 Render dos atributos de dano da EA (Altar e Fantasma Nobre usam o mesmo).
+function useRenderDanoAtributos() {
+    const { updateFicha, isMestre, callSave } = useRelicario();
+    const bloqueado = !isMestre;
     const updateArma = (campo, valor) => {
         updateFicha(f => {
-            if(!f.armaEspiritual) f.armaEspiritual = {};
+            if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual[campo] = valor;
         });
     };
-    const bloqueado = !isMestre;
 
     // Atributos que entram na fórmula do dano da EA (soma ou multiplica os dados). Mestre edita; jogador só lê.
     // (função de render, não componente: assim os inputs não remontam a cada digitação)
     // `aoGravar` (opcional): grava a lista em outro lugar (as formas de combate, ArmaFormas.jsx).
-    const renderDanoAtributos = ({ campoAtributos, lista, dica, aoGravar }) => {
+    return ({ campoAtributos, lista, dica, aoGravar }) => {
         const itens = Array.isArray(lista) ? lista : [];
         const gravar = aoGravar || ((nova) => { updateArma(campoAtributos, nova); callSave(); });
         const usados = itens.map(a => a.atributo);
@@ -352,6 +398,83 @@ function PaginaAltar() {
             </div>
         );
     };
+}
+
+// 🔀 Estados da arma (Base / Forma Verdadeira / Fantasma Nobre): excludentes; aparece no Altar e no Fantasma Nobre.
+function SeletorEstadoArma() {
+    const { minhaFicha, updateFicha, isMestre, callSave } = useRelicario();
+    const arma = minhaFicha?.armaEspiritual || {};
+    // 🔥 ESTADOS DA ARMA ESPIRITUAL (Base / Forma Verdadeira / Fantasma Nobre): o dono da ficha
+    // troca de estado livremente entre os que já tem acesso -- acesso é concedido pelo Mestre/
+    // Co-Mestre nos Selos do topo do Relicário (Forma Verdadeira nasce liberada pra fichas
+    // antigas/novas, Fantasma Nobre nasce travado por ser o ápice). O Mestre pode selecionar
+    // qualquer estado mesmo sem acesso liberado (override pra casos de RP/NPC). Só o estado ATIVO
+    // conta pro Poder do Scouter (ver Capítulo 2 e core/poder.js/Marcados.jsx > getGlobalMultipliers).
+    const estadoAtivo = arma.estadoAtivo || 'base';
+    // Mesma cascata de fallback usada no cálculo real do Scouter (core/poder.js/Marcados.jsx >
+    // getGlobalMultipliers) -- serve só pra avisar o Mestre quando o estado marcado "(ATIVO)" foi
+    // selecionado por override e na prática está contando como um estado inferior.
+    let estadoEfetivo = estadoAtivo;
+    if (estadoEfetivo === 'fantasma' && !temAcessoAoEstado(arma, 'fantasma')) estadoEfetivo = 'verdadeira';
+    if (estadoEfetivo === 'verdadeira' && !temAcessoAoEstado(arma, 'verdadeira')) estadoEfetivo = 'base';
+    const selecionarEstado = (estadoId) => {
+        if (!isMestre && !temAcessoAoEstado(arma, estadoId)) return;
+        updateFicha(f => {
+            if (!f.armaEspiritual) f.armaEspiritual = {};
+            f.armaEspiritual.estadoAtivo = estadoId;
+        });
+        callSave();
+    };
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {ESTADOS_ARMA.filter(e => isMestre || e.id !== 'fantasma' || temAcessoAoEstado(arma, 'fantasma') || estadoAtivo === 'fantasma').map(e => {
+                    const liberado = isMestre || temAcessoAoEstado(arma, e.id);
+                    const ativo = estadoAtivo === e.id;
+                    return (
+                        <button
+                            key={e.id}
+                            onClick={() => selecionarEstado(e.id)}
+                            disabled={!liberado}
+                            title={!liberado ? 'Este estado ainda não foi liberado pelo Mestre/Co-Mestre.' : undefined}
+                            style={{
+                                padding: '8px 16px', borderRadius: '20px', fontWeight: 'bold', cursor: liberado ? 'pointer' : 'not-allowed',
+                                border: `2px solid ${ativo ? e.cor : '#888'}`, background: ativo ? `${e.cor}26` : 'rgba(136,136,136,0.1)',
+                                color: ativo ? e.cor : '#888', opacity: liberado ? 1 : 0.5
+                            }}
+                        >
+                            {liberado ? e.icon : '🔒'} {e.label}{ativo ? ' (ATIVO)' : ''}
+                        </button>
+                    );
+                })}
+            </div>
+            {estadoAtivo !== estadoEfetivo && (
+                <div style={{ fontSize: '0.8em', color: '#ffaa00', fontWeight: 'bold', textAlign: 'center' }}>
+                    ⚠️ "{ESTADOS_ARMA.find(e => e.id === estadoAtivo)?.label}" foi marcado como ATIVO sem acesso liberado — o Poder do Scouter está contando como "{ESTADOS_ARMA.find(e => e.id === estadoEfetivo)?.label}" até o acesso ser concedido.
+                </div>
+            )}
+            <div style={{ fontSize: '0.75em', opacity: 0.6, fontStyle: 'italic', textAlign: 'center' }}>Os estados são excludentes — só as Passivas/Runas do estado ATIVO (Estigmas & Runas ou Fantasma Nobre) contam pro Poder do Scouter.</div>
+        </div>
+    );
+}
+
+// ==========================================
+// 🗡️ PÁGINA 1: O ALTAR DA RELÍQUIA
+// ==========================================
+function PaginaAltar() {
+    const { minhaFicha, updateFicha, isMestre, callSave } = useRelicario();
+    const arma = minhaFicha?.armaEspiritual || {};
+
+    // Atualiza apenas o estado local, o botão de imagem/texto cuida do save
+    const updateArma = (campo, valor) => {
+        updateFicha(f => {
+            if(!f.armaEspiritual) f.armaEspiritual = {};
+            f.armaEspiritual[campo] = valor;
+        });
+    };
+    const bloqueado = !isMestre;
+    const renderDanoAtributos = useRenderDanoAtributos();
 
     // 🔥 EQUIPAR/DESEQUIPAR A ARMA ESPIRITUAL (pedido do usuário): campos ausentes (fichas
     // antigas, de antes desta funcionalidade) são tratados como "equipada" e "destravada" -- nunca
@@ -387,42 +510,6 @@ function PaginaAltar() {
         callSave();
     };
 
-    // 🔥 ESTADOS DA ARMA ESPIRITUAL (Base / Forma Verdadeira / Fantasma Nobre): o dono da ficha
-    // troca de estado livremente entre os que já tem acesso -- acesso é concedido pelo Mestre/
-    // Co-Mestre marcando o checkbox correspondente (Forma Verdadeira nasce liberada pra fichas
-    // antigas/novas, Fantasma Nobre nasce travado por ser o ápice). O Mestre pode selecionar
-    // qualquer estado mesmo sem acesso liberado (override pra casos de RP/NPC). Só o estado ATIVO
-    // conta pro Poder do Scouter (ver Capítulo 2 e core/poder.js/Marcados.jsx > getGlobalMultipliers).
-    const estadoAtivo = arma.estadoAtivo || 'base';
-    // Mesma cascata de fallback usada no cálculo real do Scouter (core/poder.js/Marcados.jsx >
-    // getGlobalMultipliers) -- serve só pra avisar o Mestre quando o estado marcado "(ATIVO)" foi
-    // selecionado por override e na prática está contando como um estado inferior.
-    let estadoEfetivo = estadoAtivo;
-    if (estadoEfetivo === 'fantasma' && !temAcessoAoEstado(arma, 'fantasma')) estadoEfetivo = 'verdadeira';
-    if (estadoEfetivo === 'verdadeira' && !temAcessoAoEstado(arma, 'verdadeira')) estadoEfetivo = 'base';
-    const selecionarEstado = (estadoId) => {
-        if (!isMestre && !temAcessoAoEstado(arma, estadoId)) return;
-        updateFicha(f => {
-            if (!f.armaEspiritual) f.armaEspiritual = {};
-            f.armaEspiritual.estadoAtivo = estadoId;
-        });
-        callSave();
-    };
-    const toggleAcessoVerdadeira = () => {
-        updateFicha(f => {
-            if (!f.armaEspiritual) f.armaEspiritual = {};
-            f.armaEspiritual.acessoVerdadeira = !(f.armaEspiritual.acessoVerdadeira !== false);
-        });
-        callSave();
-    };
-    const toggleAcessoFantasma = () => {
-        updateFicha(f => {
-            if (!f.armaEspiritual) f.armaEspiritual = {};
-            f.armaEspiritual.acessoFantasma = !f.armaEspiritual.acessoFantasma;
-        });
-        callSave();
-    };
-
     return (
         <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
@@ -445,47 +532,7 @@ function PaginaAltar() {
                     </label>
                 )}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    {ESTADOS_ARMA.map(e => {
-                        const liberado = isMestre || temAcessoAoEstado(arma, e.id);
-                        const ativo = estadoAtivo === e.id;
-                        return (
-                            <button
-                                key={e.id}
-                                onClick={() => selecionarEstado(e.id)}
-                                disabled={!liberado}
-                                title={!liberado ? 'Este estado ainda não foi liberado pelo Mestre/Co-Mestre.' : undefined}
-                                style={{
-                                    padding: '8px 16px', borderRadius: '20px', fontWeight: 'bold', cursor: liberado ? 'pointer' : 'not-allowed',
-                                    border: `2px solid ${ativo ? e.cor : '#888'}`, background: ativo ? `${e.cor}26` : 'rgba(136,136,136,0.1)',
-                                    color: ativo ? e.cor : '#888', opacity: liberado ? 1 : 0.5
-                                }}
-                            >
-                                {liberado ? e.icon : '🔒'} {e.label}{ativo ? ' (ATIVO)' : ''}
-                            </button>
-                        );
-                    })}
-                </div>
-                {estadoAtivo !== estadoEfetivo && (
-                    <div style={{ fontSize: '0.8em', color: '#ffaa00', fontWeight: 'bold', textAlign: 'center' }}>
-                        ⚠️ "{ESTADOS_ARMA.find(e => e.id === estadoAtivo)?.label}" foi marcado como ATIVO sem acesso liberado — o Poder do Scouter está contando como "{ESTADOS_ARMA.find(e => e.id === estadoEfetivo)?.label}" até o acesso ser concedido.
-                    </div>
-                )}
-                <div style={{ fontSize: '0.75em', opacity: 0.6, fontStyle: 'italic', textAlign: 'center' }}>Os estados são excludentes — só as Passivas/Runas (Capítulo 2) do estado ATIVO contam pro Poder do Scouter.</div>
-                {isMestre && (
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '15px', flexWrap: 'wrap', fontSize: '0.8em', opacity: 0.75 }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                            <input type="checkbox" checked={arma.acessoVerdadeira !== false} onChange={toggleAcessoVerdadeira} />
-                            🔓 Liberar acesso à Forma Verdadeira
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                            <input type="checkbox" checked={!!arma.acessoFantasma} onChange={toggleAcessoFantasma} />
-                            🔓 Liberar acesso ao Fantasma Nobre
-                        </label>
-                    </div>
-                )}
-            </div>
+            <SeletorEstadoArma />
             <div style={{ textAlign: 'center', padding: '20px', border: '3px double currentColor', background: 'rgba(0,0,0,0.03)', borderRadius: '8px' }}>
                 <CampoMagico valor={arma.nome} onChange={v => updateArma('nome', v)} placeholder="Nome da Entidade/Arma (Ex: EA - Scathach Tilith)" disabled={bloqueado} styleExtra={{ fontSize: '2.5em', fontWeight: '900', textAlign: 'center', color: '#ff003c', letterSpacing: '2px', border: 'none' }} />
                 <CampoMagico valor={arma.epiteto} onChange={v => updateArma('epiteto', v)} placeholder="Epíteto (Ex: Soberania da Rainha)" disabled={bloqueado} styleExtra={{ fontSize: '1.2em', fontStyle: 'italic', textAlign: 'center', color: 'currentColor', border: 'none', opacity: 0.8 }} />
@@ -504,16 +551,16 @@ function PaginaAltar() {
                             {parseDadoDano(arma.danoBase)?.ignorouResto && <span style={{ color: '#ffaa00' }}> O texto além do dado é ignorado; use os atributos.</span>}
                         </div>
                         {renderDanoAtributos({ campoAtributos: 'danoAtributos', lista: arma.danoAtributos })}
-                        {[{ sufixo: 'Verdadeira', id: 'verdadeira' }, { sufixo: 'Fantasma', id: 'fantasma' }].map(({ sufixo, id }) => {
-                            const info = ESTADOS_ARMA.find(e => e.id === id);
+                        {(() => {
+                            const info = ESTADOS_ARMA.find(e => e.id === 'verdadeira');
                             return (
-                                <div key={id} style={{ marginTop: '12px', paddingTop: '10px', borderTop: `1px dotted ${info.cor}` }}>
+                                <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: `1px dotted ${info.cor}` }}>
                                     <div style={{ fontSize: '0.85em', fontWeight: 'bold', color: info.cor, marginBottom: '4px' }}>{info.icon} Dano da {info.label}</div>
-                                    <CampoMagico valor={arma['danoBase' + sufixo]} onChange={v => updateArma('danoBase' + sufixo, v)} placeholder="vazio = usa o da Base" disabled={bloqueado} />
-                                    {renderDanoAtributos({ campoAtributos: 'danoAtributos' + sufixo, lista: arma['danoAtributos' + sufixo], dica: 'vazio = usa os atributos da Base' })}
+                                    <CampoMagico valor={arma.danoBaseVerdadeira} onChange={v => updateArma('danoBaseVerdadeira', v)} placeholder="vazio = usa o da Base" disabled={bloqueado} />
+                                    {renderDanoAtributos({ campoAtributos: 'danoAtributosVerdadeira', lista: arma.danoAtributosVerdadeira, dica: 'vazio = usa os atributos da Base' })}
                                 </div>
                             );
-                        })}
+                        })()}
                         <ArmaFormas ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} podeEditar={isMestre} podeTrocar={podeAlternarEquipar} renderAtributos={renderDanoAtributos} />
                     </div>
                 </div>
@@ -544,37 +591,15 @@ const CAMPOS_PASSIVAS_POR_ESTADO = {
     fantasma: { passivas: 'passivasFantasma', runas: 'runasFantasma' }
 };
 
-function PaginaPassivas() {
+// Passivas, Runas e Buffs reais de UM estado (Estigmas & Runas usa Base/Verdadeira; o Fantasma Nobre usa o dele).
+function ListasDoEstado({ estado }) {
     const { minhaFicha, handleArrayItem, isMestre } = useRelicario();
     const arma = minhaFicha?.armaEspiritual || {};
     const bloqueado = !isMestre;
-    const estadoAtivo = arma.estadoAtivo || 'base';
-    const [abaEstado, setAbaEstado] = useState(estadoAtivo);
-    const estadoInfo = ESTADOS_ARMA.find(e => e.id === abaEstado) || ESTADOS_ARMA[0];
-    const campos = CAMPOS_PASSIVAS_POR_ESTADO[abaEstado] || CAMPOS_PASSIVAS_POR_ESTADO.base;
-
+    const estadoInfo = ESTADOS_ARMA.find(e => e.id === estado) || ESTADOS_ARMA[0];
+    const campos = CAMPOS_PASSIVAS_POR_ESTADO[estado] || CAMPOS_PASSIVAS_POR_ESTADO.base;
     return (
-        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                {ESTADOS_ARMA.map(e => (
-                    <button
-                        key={e.id}
-                        onClick={() => setAbaEstado(e.id)}
-                        style={{
-                            padding: '6px 14px', borderRadius: '16px', fontWeight: 'bold', cursor: 'pointer',
-                            border: `2px solid ${e.cor}`, background: abaEstado === e.id ? `${e.cor}26` : 'transparent',
-                            color: e.cor, opacity: abaEstado === e.id ? 1 : 0.6
-                        }}
-                    >
-                        {e.icon} {e.label}{estadoAtivo === e.id ? ' ● ATIVO' : ''}
-                    </button>
-                ))}
-            </div>
-            <div style={{ fontSize: '0.75em', opacity: 0.6, fontStyle: 'italic', textAlign: 'center' }}>
-                {estadoAtivo === abaEstado
-                    ? `Este é o estado ATIVO no momento — as tags abaixo contam pro Poder do Scouter.`
-                    : `Este estado não está ativo agora — as tags abaixo ficam guardadas, mas só passam a contar quando "${estadoInfo.label}" for selecionado no Altar da Relíquia (Capítulo 1).`}
-            </div>
+        <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(350px, 100%), 1fr))', gap: '30px' }}>
                 <div style={{ border: '1px dashed currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.02)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px' }}>
@@ -613,7 +638,90 @@ function PaginaPassivas() {
                     </div>
                 </div>
             </div>
-            <BlocoEfeitosReais estado={abaEstado} />
+            <BlocoEfeitosReais estado={estado} />
+        </>
+    );
+}
+
+// Estados da Arma nesta parte (o Fantasma Nobre tem a parte dele).
+const ESTADOS_DA_ARMA = ESTADOS_ARMA.filter(e => e.id !== 'fantasma');
+
+function PaginaPassivas() {
+    const { minhaFicha } = useRelicario();
+    const arma = minhaFicha?.armaEspiritual || {};
+    // O que conta de verdade (null = desequipada ou sem a Arma liberada): mesma cascata do motor.
+    const emVigor = estadoEfetivoDaArma(minhaFicha);
+    const [abaEstado, setAbaEstado] = useState(ESTADOS_DA_ARMA.some(e => e.id === emVigor) ? emVigor : 'base');
+    const estadoInfo = ESTADOS_ARMA.find(e => e.id === abaEstado) || ESTADOS_ARMA[0];
+
+    return (
+        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className="relicario-estados" role="group" aria-label="Estado da Arma">
+                {ESTADOS_DA_ARMA.map(e => (
+                    <button
+                        key={e.id}
+                        type="button"
+                        aria-pressed={abaEstado === e.id}
+                        onClick={() => setAbaEstado(e.id)}
+                        style={{
+                            padding: '6px 14px', borderRadius: '16px', fontWeight: 'bold', cursor: 'pointer',
+                            border: `2px solid ${e.cor}`, background: abaEstado === e.id ? `${e.cor}26` : 'transparent',
+                            color: e.cor, opacity: abaEstado === e.id ? 1 : 0.6
+                        }}
+                    >
+                        {e.icon} {e.label}{emVigor === e.id ? ' ● ATIVO' : ''}
+                    </button>
+                ))}
+            </div>
+            <div style={{ fontSize: '0.75em', opacity: 0.6, fontStyle: 'italic', textAlign: 'center' }}>
+                {emVigor === null
+                    ? `A Arma está desequipada ou selada — as tags abaixo ficam guardadas até ela voltar a valer.`
+                    : emVigor === abaEstado
+                        ? `Este é o estado ATIVO no momento — as tags abaixo contam pro Poder do Scouter.`
+                        : emVigor === 'fantasma'
+                            ? `O Fantasma Nobre está em vigor — as tags dele ficam na parte Fantasma Nobre; estas ficam guardadas.`
+                            : `Este estado não está ativo agora — as tags abaixo ficam guardadas, mas só passam a contar quando "${estadoInfo.label}" estiver em vigor (Altar da Relíquia).`}
+            </div>
+            <ListasDoEstado estado={abaEstado} />
+        </div>
+    );
+}
+
+// ==========================================
+// ⚜️ FANTASMA NOBRE (parte própria): estado em vigor, dano, Passivas, Runas e Buffs reais do Fantasma.
+// ==========================================
+function PaginaFantasmaNobre() {
+    const { minhaFicha, updateFicha, isMestre } = useRelicario();
+    const arma = minhaFicha?.armaEspiritual || {};
+    const bloqueado = !isMestre;
+    const renderDanoAtributos = useRenderDanoAtributos();
+    const info = ESTADOS_ARMA.find(e => e.id === 'fantasma');
+    // Em vigor de verdade (mesma cascata do motor: equipada, selos e estado), não só o estado marcado.
+    const equipada = arma.equipada !== false;
+    const emVigor = estadoEfetivoDaArma(minhaFicha) === 'fantasma';
+    const marcadoSemSelo = !emVigor && equipada && (arma.estadoAtivo || 'base') === 'fantasma';
+    const updateArma = (campo, valor) => {
+        updateFicha(f => {
+            if (!f.armaEspiritual) f.armaEspiritual = {};
+            f.armaEspiritual[campo] = valor;
+        });
+    };
+    return (
+        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <SeletorEstadoArma />
+            <div className={`relicario-fantasma-status${emVigor ? ' relicario-fantasma-status--vigor' : ''}`} role="status">
+                {!equipada
+                    ? '📦 A Arma está desequipada (Altar da Relíquia): o Fantasma Nobre só vale com ela equipada.'
+                    : emVigor ? '⚜️ Fantasma Nobre em vigor: as tags e os Buffs abaixo contam agora.'
+                        : marcadoSemSelo ? 'Marcado, mas sem o selo liberado: por enquanto o que está abaixo fica guardado.'
+                            : 'O Fantasma Nobre não está em vigor: o que está abaixo fica guardado até ele ser ativado.'}
+            </div>
+            <div className="relicario-fantasma-dano" style={{ borderColor: info.cor }}>
+                <h3 style={{ margin: '0 0 6px', color: info.cor }}>{info.icon} Dano do Fantasma Nobre</h3>
+                <CampoMagico valor={arma.danoBaseFantasma} onChange={v => updateArma('danoBaseFantasma', v)} placeholder="vazio = usa o da Base" disabled={bloqueado} styleExtra={{ fontSize: '1.2em', fontWeight: 'bold' }} />
+                {renderDanoAtributos({ campoAtributos: 'danoAtributosFantasma', lista: arma.danoAtributosFantasma, dica: 'vazio = usa os atributos da Base' })}
+            </div>
+            <ListasDoEstado estado="fantasma" />
         </div>
     );
 }
@@ -852,7 +960,7 @@ export default function RelicarioPanel() {
     return (
         <RelicarioProvider>
             <div className="ficha-papel" style={{ width: '100%', paddingBottom: '30px' }}>
-                <AcessoArmaMestre />
+                <SelosRelicario />
                 <RelicarioNavegacao />
                 <ConteudoDinamico />
             </div>
@@ -860,15 +968,28 @@ export default function RelicarioPanel() {
     );
 }
 
-// 🔒 Só o Mestre/Co-Mestre: concede ou retira o acesso do jogador à Arma Espiritual/Fantasma Nobre.
-function AcessoArmaMestre() {
-    const { isMestre, minhaFicha, toggleAcessoArma } = useRelicario();
+// 🔓 Só o Mestre/Co-Mestre: os três selos do personagem (Arma Espiritual, Forma Verdadeira e Fantasma Nobre).
+// Selada, a parte some para o jogador. Os mesmos selos estão no Painel do Mestre > Entidades > Relicários.
+function SelosRelicario() {
+    const { isMestre, minhaFicha, toggleSelo } = useRelicario();
     if (!isMestre) return null;
+    const selos = lerSelosRelicario(minhaFicha);
     return (
-        <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '15px', padding: '8px 12px', border: '1px dashed currentColor', borderRadius: '6px', fontSize: '0.85em', cursor: 'pointer' }} title="Sem acesso, o jogador não vê os capítulos da Arma Espiritual/Fantasma Nobre (só Arsenal Místico e Suprimentos).">
-            <input type="checkbox" checked={temAcessoArmaEspiritual(minhaFicha)} onChange={toggleAcessoArma} />
-            🔓 Este personagem tem acesso à Arma Espiritual / Fantasma Nobre
-        </label>
+        <div className="relicario-selos" role="group" aria-label="Selos do Relicário (só Mestre e Co-Mestre)">
+            <span className="relicario-selos-titulo">🔓 Selos</span>
+            {SELOS_RELICARIO.map(selo => {
+                const liberado = selos[selo.id];
+                const semArma = selo.id !== 'arma' && !selos.arma;
+                return (
+                    <label key={selo.id} className={`relicario-selo${liberado ? ' relicario-selo--liberado' : ''}${semArma ? ' relicario-selo--sem-arma' : ''}`}
+                        title={semArma ? 'Só vale depois de liberar a Arma Espiritual.' : (liberado ? 'Liberado para o jogador.' : 'Selado: o jogador não tem.')}>
+                        <input type="checkbox" checked={liberado} onChange={() => toggleSelo(selo.id)} />
+                        <span aria-hidden="true">{selo.icon}</span> {selo.label}
+                        <span className="relicario-selo-estado">{liberado ? 'liberado' : 'selado'}</span>
+                    </label>
+                );
+            })}
+        </div>
     );
 }
 
@@ -877,7 +998,7 @@ function AcessoArmaMestre() {
 function AvisoArmaEspiritual({ isMestre }) {
     return (
         <div style={{ marginBottom: '20px', padding: '10px 15px', border: '1px dashed currentColor', borderRadius: '6px', background: 'rgba(0,0,0,0.03)', fontSize: '0.85em', opacity: 0.85, textAlign: 'center', lineHeight: '1.6' }}>
-            📖 Exclusivo da <strong>Arma Espiritual / Fantasma Nobre</strong> desta entidade — armas comuns vão no <strong>Arsenal Místico</strong> (Capítulo 5).
+            📖 Exclusivo da <strong>Arma Espiritual / Fantasma Nobre</strong> desta entidade — armas comuns vão em <strong>Arsenal & Suprimentos</strong>.
             {!isMestre && <><br />🔒 Somente o Mestre e Co-Mestres podem editar esta seção; jogadores podem apenas consultar.</>}
         </div>
     );
@@ -891,6 +1012,7 @@ function ConteudoDinamico() {
     else if (abaAtual === 'passivas') pagina = <PaginaPassivas />;
     else if (abaAtual === 'formas') pagina = <PaginaFormas />;
     else if (abaAtual === 'verdadeiras') pagina = <PaginaFormasVerdadeiras />;
+    else if (abaAtual === 'fantasma') pagina = <PaginaFantasmaNobre />;
     else if (abaAtual === 'arsenal') pagina = <PaginaArsenal />;
     else if (abaAtual === 'suprimentos') pagina = <PaginaSuprimentos />;
     else return null;

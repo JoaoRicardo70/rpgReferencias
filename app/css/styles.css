@@ -5810,7 +5810,7 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .dominios-nada { text-align: center; font-style: italic; opacity: .7; padding: 20px 0; }
 .ficha-papel--claro .dominios-busca > input { background: rgba(255, 255, 255, .4); }
 .ficha-papel--claro .dominios-busca > input::placeholder { color: inherit; opacity: .6; }
-@media (max-width: 600px) { .dominios-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .dominios-filtros > button { flex: 0 0 auto; } }
+@media screen and (max-width: 600px) { .dominios-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .dominios-filtros > button { flex: 0 0 auto; } }
 
 /* ═══ Ficha · Página IV (Classificação), Capítulo 2: seções recolhíveis com resumo ═══ */
 .classif-secao { border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 10px; background: rgba(0, 0, 0, .04); transition: border-color .2s, box-shadow .2s; }
@@ -5828,3 +5828,44 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .classif-secao-corpo > div { position: relative; }
 .classif-secao-corpo > div { border-width: 1px !important; padding: 14px !important; }
 @media (prefers-reduced-motion: reduce) { .classif-secao-corpo { animation: none; } }
+
+/* ═══ Ficha · Página V (Relicário): três partes, selos do Mestre e Fantasma Nobre ═══ */
+.relicario-selos { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; padding: 8px 12px; border: 1px dashed currentColor; border-radius: 10px; font-size: 0.85em; }
+.relicario-selos-titulo { font-weight: bold; opacity: 0.8; margin-right: 4px; }
+.relicario-selo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; cursor: pointer; opacity: 0.7; transition: opacity .15s, border-color .15s, box-shadow .15s; }
+.relicario-selo:hover { opacity: 1; }
+.relicario-selo input { margin: 0; accent-color: #ffcc00; }
+.relicario-selo--liberado { opacity: 1; border-color: #ffcc00; box-shadow: 0 0 8px rgba(255, 204, 0, 0.25); }
+.relicario-selo--sem-arma { opacity: 0.4; }
+.relicario-selo-estado { font-size: 0.8em; opacity: 0.7; font-style: italic; }
+.relicario-partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px; margin-bottom: 12px; }
+.relicario-parte { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 14px; border: 2px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: bold; font-size: 1.05em; cursor: pointer; opacity: 0.65; transition: opacity .15s, border-color .15s, background .15s; }
+.relicario-parte:hover { opacity: 1; }
+.relicario-parte.ativa { opacity: 1; }
+.relicario-parte--arma.ativa { border-color: #00aaff; background: rgba(0, 170, 255, 0.1); }
+.relicario-parte--fantasma.ativa { border-color: #ff003c; background: rgba(255, 0, 60, 0.1); }
+.relicario-parte--arsenal.ativa { border-color: currentColor; background: rgba(127, 127, 127, 0.1); }
+.relicario-parte--selada { border-style: dashed; }
+.relicario-parte-selo { font-size: 0.85em; }
+.relicario-estados { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.relicario-fantasma-status { text-align: center; font-size: 0.85em; padding: 8px 12px; border-radius: 8px; border: 1px dashed currentColor; opacity: 0.8; }
+.relicario-fantasma-status--vigor { opacity: 1; border-style: solid; border-color: #ff003c; box-shadow: 0 0 10px rgba(255, 0, 60, 0.25); font-weight: bold; }
+.relicario-fantasma-dano { border: 2px solid; padding: 15px; border-radius: 8px; background: rgba(0, 0, 0, 0.05); }
+@media screen and (max-width: 600px) {
+    .relicario-partes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .relicario-parte { flex-direction: column; gap: 2px; min-height: 56px; padding: 6px 4px; font-size: 0.78em; line-height: 1.15; text-align: center; }
+    .relicario-selos { gap: 6px; padding: 6px 8px; }
+    .relicario-selo-estado { display: none; }
+}
+
+/* Painel do Mestre › Entidades › Relicários */
+.selos-relicario > summary { cursor: pointer; font-weight: bold; }
+.selos-relicario-contagem { font-weight: normal; font-size: 0.8em; opacity: 0.7; margin-left: 6px; }
+.selos-relicario-nota { font-size: 0.8em; opacity: 0.75; margin: 6px 0; }
+.selos-relicario-npcs { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8em; margin-bottom: 6px; cursor: pointer; }
+.selos-relicario-lista { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+.selos-relicario-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 6px 8px; border: 1px solid var(--border-primary, rgba(255, 255, 255, 0.15)); border-radius: 8px; }
+.selos-relicario-linha--arma { border-color: rgba(255, 204, 0, 0.5); }
+.selos-relicario-nome { font-weight: bold; }
+.selos-relicario-chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.8em; }
+.relicario-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

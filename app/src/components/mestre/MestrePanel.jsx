@@ -16,6 +16,7 @@ import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
 import PrestigioLotePainel from './PrestigioLotePainel';
+import PainelSelosRelicario from './PainelSelosRelicario';
 import SubAbasMestre, { SecaoMestreAncora } from './SubAbasMestre';
 import { MestreNotificacoesPedidos } from './MestrePedidosSexta';
 
@@ -57,6 +58,8 @@ function MestreConteudoSeguro() {
                     <MestreVozSistema />
                     {/* 🎖️ Dar Pontos de Prestígio a vários personagens de uma vez */}
                     <SecaoMestreAncora id="prestigio"><PrestigioLotePainel /></SecaoMestreAncora>
+                    {/* ⚜️ Quem tem Arma Espiritual, Forma Verdadeira e Fantasma Nobre */}
+                    <SecaoMestreAncora id="relicarios"><PainelSelosRelicario /></SecaoMestreAncora>
                 </div>
             </div>
         ),
