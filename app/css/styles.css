@@ -5794,3 +5794,23 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .dominio-btn--criar { --dom-cor: #ffcc00; }
 .ficha-papel--claro .dominio-btn { color: var(--dom-tinta); border-color: var(--dom-tinta); }
 .ficha-papel--claro .dominio-btn--criar { --dom-tinta: #7a5c00; }
+
+/* 🧭 Domínios: barra de busca, filtros e resumo */
+.dominios-barra { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.dominios-busca { display: flex; flex-direction: column; gap: 8px; }
+.dominios-busca > input { width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 999px; border: 1px solid currentColor; background: rgba(0, 0, 0, .25); color: inherit; font: inherit; font-size: 1em; outline: none; }
+.dominios-busca > input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent); }
+.dominios-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.dominios-sugestao { --dom-cor: #fff; display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--dom-cor); background: #0a0a0f; color: #e8e8f0; font: inherit; font-size: .88em; cursor: pointer; animation: dominio-abre .2s ease; transition: background .2s; }
+.dominios-sugestao small { color: var(--dom-cor); opacity: .9; font-size: .82em; }
+.dominios-sugestao:hover, .dominios-sugestao:focus-visible { background: color-mix(in srgb, var(--dom-cor) 22%, #0a0a0f); }
+.dominios-filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+.dominios-filtros > button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); background: transparent; color: inherit; font: inherit; font-size: .85em; cursor: pointer; opacity: .75; transition: opacity .2s, background .2s; }
+.dominios-filtros > button[aria-pressed="true"] { opacity: 1; font-weight: bold; border-color: currentColor; background: color-mix(in srgb, currentColor 14%, transparent); }
+.dominios-filtros > button:disabled { opacity: .35; cursor: default; }
+.dominios-filtro-num { font-size: .8em; min-width: 1.4em; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 18%, transparent); text-align: center; }
+.dominios-resumo { margin: 0; font-size: .85em; font-style: italic; opacity: .7; }
+.dominios-nada { text-align: center; font-style: italic; opacity: .7; padding: 20px 0; }
+.ficha-papel--claro .dominios-busca > input { background: rgba(255, 255, 255, .4); }
+.ficha-papel--claro .dominios-busca > input::placeholder { color: inherit; opacity: .6; }
+@media (max-width: 600px) { .dominios-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .dominios-filtros > button { flex: 0 0 auto; } }

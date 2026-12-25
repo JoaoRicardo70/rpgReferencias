@@ -272,6 +272,28 @@ function encontrarCategoriaPorLore(nome) {
     return null;
 }
 
+// 🧭 Navegação da página de Domínios: grupos de categorias (filtros) e busca sem acento/maiúscula.
+const GRUPOS_DOMINIO = [
+    { id: 'tudo', rotulo: 'Tudo' },
+    { id: 'meus', rotulo: 'Meus' },
+    { id: 'elementos', rotulo: '🔥 Elementos', cats: ['elementos_basicos', 'elementos_basicos_verdadeiros', 'elementos_avancados', 'elementos_avancados_verdadeiros'] },
+    { id: 'energias', rotulo: '🔮 Energias', cats: ['mana', 'chakra', 'aura', 'primordiais', 'astral'] },
+    { id: 'combate', rotulo: '⚔️ Combate', cats: ['marciais', 'armas'] },
+    { id: 'suporte', rotulo: '💚 Suporte', cats: ['cura', 'summons'] },
+];
+const CHAVE_GRUPO_DOMINIO = 'rpg_ficha_dominios_grupo';
+const normalizarBusca = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+// Domínios salvos que pertencem a uma categoria (mesma regra que o quadrante sempre usou).
+function dominiosDaCategoria(dominiosSalvos, catKey) {
+    return Object.entries(dominiosSalvos || {}).filter(([nome, dados]) => {
+        if (!dados || typeof dados !== 'object' || !dados.nivel) return false;
+        const nomeLower = String(nome).trim().toLowerCase();
+        if (['elementos', 'mana', 'chakra', 'aura', 'astral', 'primordiais'].includes(nomeLower)) return false;
+        return dados.categoria === catKey || encontrarCategoriaPorLore(nome) === catKey;
+    });
+}
+
 export function getCamadasTinta(cor) {
     if (!cor || cor === '#ffffff' || cor === 'transparent') return null;
     return { modo1: 'color', op1: 0.85, modo2: 'multiply', op2: 0.5 };
@@ -753,7 +775,7 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
 // ==========================================
 // 📜 O COMPONENTE: HIERARQUIA DE DOMÍNIOS
 // ==========================================
-function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, callSave }) {
+function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, callSave, busca = '' }) {
     const [selectValue, setSelectValue] = useState('');
     const [inputValue, setInputValue] = useState('');
     // 🔥 EVOLUÇÃO EM MASSA (pedido do usuário): marca vários domínios deste quadrante e sobe todos
@@ -771,12 +793,9 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
     // Avançados/Verdadeiros — agora todas as categorias de Domínio exibem a mesma informação.
     const fichaParaDominio = { dominios: dominiosSalvos };
 
-    const dominiosFiltrados = Object.entries(dominiosSalvos).filter(([nome, dados]) => {
-        if (!dados || typeof dados !== 'object' || !dados.nivel) return false;
-        const nomeLower = String(nome).trim().toLowerCase();
-        if (['elementos', 'mana', 'chakra', 'aura', 'astral', 'primordiais'].includes(nomeLower)) return false;
-        return dados.categoria === catKey || encontrarCategoriaPorLore(nome) === catKey; 
-    });
+    const todosDaCategoria = dominiosDaCategoria(dominiosSalvos, catKey);
+    // Com busca ativa, só os que batem com o texto (a evolução em massa age sobre o que está à vista).
+    const dominiosFiltrados = busca ? todosDaCategoria.filter(([nome]) => normalizarBusca(nome).includes(busca)) : todosDaCategoria;
 
     const handleAdd = (val) => {
         const nome = val?.trim(); if (!nome) return;
@@ -845,7 +864,9 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
         setMarcados(new Set());
     };
 
-    const total = dominiosFiltrados.length;
+    const total = todosDaCategoria.length;
+    // Marcados que estão à vista (com busca, os escondidos não contam no botão nem são alterados).
+    const marcadosVisiveis = dominiosFiltrados.filter(([nome]) => marcados.has(nome)).length;
     return (
         <div className={`dominio-quadrante${total === 0 ? ' dominio-quadrante--vazio' : ''}`} style={{ '--dom-cor': corTema }}>
             <h3 className="dominio-quadrante-titulo">
@@ -892,8 +913,8 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
                             <select value={nivelAlvoMassa} onChange={e => setNivelAlvoMassa(parseInt(e.target.value))} style={{ background: '#0a0a0f', color: NIVEIS_DOMINIO[nivelAlvoMassa].cor, border: `1px solid ${NIVEIS_DOMINIO[nivelAlvoMassa].cor}`, borderRadius: '4px', padding: '4px 8px', outline: 'none', fontWeight: 'bold' }}>
                                 {Object.entries(NIVEIS_DOMINIO).map(([n, d]) => (<option key={n} value={n}>Lv {n} - {d.nome}</option>))}
                             </select>
-                            <button onClick={aplicarNivelEmMassa} disabled={marcados.size === 0} style={{ background: marcados.size === 0 ? 'transparent' : `${corTema}22`, border: `1px solid ${corTema}`, color: corTema, cursor: marcados.size === 0 ? 'default' : 'pointer', padding: '6px 12px', borderRadius: '4px', fontWeight: 'bold', fontSize: '0.8em', opacity: marcados.size === 0 ? 0.5 : 1 }}>
-                                ⚡ APLICAR A {marcados.size} SELECIONADO{marcados.size === 1 ? '' : 'S'}
+                            <button onClick={aplicarNivelEmMassa} disabled={marcadosVisiveis === 0} style={{ background: marcadosVisiveis === 0 ? 'transparent' : `${corTema}22`, border: `1px solid ${corTema}`, color: corTema, cursor: marcadosVisiveis === 0 ? 'default' : 'pointer', padding: '6px 12px', borderRadius: '4px', fontWeight: 'bold', fontSize: '0.8em', opacity: marcadosVisiveis === 0 ? 0.5 : 1 }}>
+                                ⚡ APLICAR A {marcadosVisiveis} SELECIONADO{marcadosVisiveis === 1 ? '' : 'S'}
                             </button>
                         </div>
                     )}
@@ -935,17 +956,104 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
     );
 }
 
-const DominiosPanel = ({ ficha, updateFicha, callSave }) => (
-    <div style={{ width: '100%' }}>
-        <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-            <h1 style={{ fontSize: '3em', fontStyle: 'italic', fontWeight: 'bold', margin: '0', paddingBottom: '10px', borderBottom: `2px dashed currentColor` }}>A Hierarquia de Domínios</h1>
-            <p style={{ opacity: 0.7, fontStyle: 'italic', marginTop: '5px' }}>O Conhecimento Absoluto das Artes Místicas e Marciais</p>
+function DominiosPanel({ ficha, updateFicha, callSave }) {
+    const salvos = ficha?.dominios || {};
+    const chaves = Object.keys(CATEGORIAS_DOMINIO);
+    const contagens = useMemo(() => Object.fromEntries(chaves.map(k => [k, dominiosDaCategoria(salvos, k).length])), [salvos]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Nomes únicos (um domínio movido de categoria pode aparecer em duas): é o que o resumo e "Meus" contam.
+    const aprendidos = useMemo(() => {
+        const mapa = new Map();
+        chaves.forEach(k => dominiosDaCategoria(salvos, k).forEach(([nome, dados]) => mapa.set(nome, Number(dados.nivel) || 0)));
+        return mapa;
+    }, [salvos]); // eslint-disable-line react-hooks/exhaustive-deps
+    const total = aprendidos.size;
+    const maiorNivel = Math.max(0, ...aprendidos.values());
+    const aprendidosNormalizados = useMemo(() => new Set([...aprendidos.keys()].map(normalizarBusca)), [aprendidos]);
+
+    const [grupo, setGrupo] = useState(() => { try { const g = localStorage.getItem(CHAVE_GRUPO_DOMINIO); return GRUPOS_DOMINIO.some(x => x.id === g) ? g : 'tudo'; } catch { return 'tudo'; } });
+    const escolherGrupo = useCallback((g) => { setGrupo(g); try { localStorage.setItem(CHAVE_GRUPO_DOMINIO, g); } catch { /* sem localStorage */ } }, []);
+    const grupoEfetivo = grupo === 'meus' && total === 0 ? 'tudo' : grupo;
+    const [texto, setTexto] = useState('');
+    const busca = normalizarBusca(texto);
+
+    const contagemDoGrupo = (g) => g.id === 'tudo' || g.id === 'meus' ? total
+        : new Set(g.cats.flatMap(k => dominiosDaCategoria(salvos, k).map(([nome]) => nome))).size;
+    const noGrupo = (k) => {
+        if (grupoEfetivo === 'meus') return contagens[k] > 0;
+        const g = GRUPOS_DOMINIO.find(x => x.id === grupoEfetivo);
+        return !g || !g.cats || g.cats.includes(k);
+    };
+    const bateBusca = (k) => !busca || dominiosDaCategoria(salvos, k).some(([nome]) => normalizarBusca(nome).includes(busca));
+    // Categorias à vista: as do filtro (e, com busca, só as que têm resultado); as que têm domínios vêm primeiro.
+    const visiveis = chaves.filter(k => noGrupo(k) && bateBusca(k)).sort((a, b) => (contagens[b] > 0) - (contagens[a] > 0));
+
+    // Sugestões da Lore para a busca: itens oficiais que este personagem ainda não tem.
+    const sugestoes = useMemo(() => {
+        if (busca.length < 2) return [];
+        const lista = [];
+        Object.entries(PREDEFINIDOS_LORE).forEach(([catKey, grupos]) => (grupos || []).forEach(g => g.itens.forEach(nome => {
+            const ja = aprendidosNormalizados.has(normalizarBusca(nome));
+            if (!ja && CATEGORIAS_DOMINIO[catKey] && normalizarBusca(nome).includes(busca)) lista.push({ nome, catKey });
+        })));
+        return lista.slice(0, 8);
+    }, [busca, aprendidosNormalizados]);
+
+    const adicionar = (nome, catKey) => {
+        updateFicha(f => {
+            if (!f.dominios) f.dominios = {};
+            if (!f.dominios[nome] || typeof f.dominios[nome] !== 'object') f.dominios[nome] = { nivel: 1, categoria: catKey };
+            else { f.dominios[nome].categoria = catKey; if (!f.dominios[nome].nivel) f.dominios[nome].nivel = 1; }
+        });
+        callSave();
+        // Se o filtro atual esconde essa categoria, volta para "Tudo" para o domínio novo aparecer.
+        const g = GRUPOS_DOMINIO.find(x => x.id === grupoEfetivo);
+        if (g && g.cats && !g.cats.includes(catKey)) escolherGrupo('tudo');
+    };
+
+    return (
+        <div style={{ width: '100%' }}>
+            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+                <h1 style={{ fontSize: '3em', fontStyle: 'italic', fontWeight: 'bold', margin: '0', paddingBottom: '10px', borderBottom: `2px dashed currentColor` }}>A Hierarquia de Domínios</h1>
+                <p style={{ opacity: 0.7, fontStyle: 'italic', marginTop: '5px' }}>O Conhecimento Absoluto das Artes Místicas e Marciais</p>
+            </div>
+
+            {/* 🧭 Barra de navegação: busca (filtra os seus e sugere da Lore), filtros por grupo e um resumo. */}
+            <div className="dominios-barra">
+                <div className="dominios-busca">
+                    <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder="🔎 Buscar ou adicionar domínio…" aria-label="Buscar ou adicionar domínio" />
+                    {sugestoes.length > 0 && (
+                        <div className="dominios-sugestoes" role="group" aria-label="Adicionar da Lore">
+                            {sugestoes.map(sg => (
+                                <button type="button" key={`${sg.catKey}-${sg.nome}`} className="dominios-sugestao" style={{ '--dom-cor': CATEGORIAS_DOMINIO[sg.catKey].cor }}
+                                    onClick={() => adicionar(sg.nome, sg.catKey)} aria-label={`Adicionar ${sg.nome} em ${CATEGORIAS_DOMINIO[sg.catKey].titulo}`}>
+                                    ＋ {sg.nome} <small>{CATEGORIAS_DOMINIO[sg.catKey].icone} {CATEGORIAS_DOMINIO[sg.catKey].titulo}</small>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <div className="dominios-filtros" role="group" aria-label="Filtrar categorias">
+                    {GRUPOS_DOMINIO.map(g => (
+                        <button type="button" key={g.id} aria-pressed={grupoEfetivo === g.id} disabled={g.id === 'meus' && total === 0} onClick={() => escolherGrupo(g.id)}>
+                            {g.rotulo}{g.id !== 'tudo' && <>{' '}<span className="dominios-filtro-num">{contagemDoGrupo(g)}</span></>}
+                        </button>
+                    ))}
+                </div>
+                <p className="dominios-resumo" aria-live="polite">
+                    {total === 0 ? 'Nenhum domínio ainda: busque acima ou use o ＋ de uma categoria.' : `${total} domínio${total === 1 ? '' : 's'} · maior nível Lv ${maiorNivel}`}
+                </p>
+            </div>
+
+            {visiveis.length === 0 ? (
+                <p className="dominios-nada">Nada encontrado{busca ? ` para “${texto.trim()}”` : ''}{sugestoes.length > 0 ? ': adicione uma das sugestões acima.' : '.'}</p>
+            ) : (
+                <div className="dominios-grade">
+                    {visiveis.map(catKey => (<QuadranteCategoria key={catKey} catKey={catKey} catData={CATEGORIAS_DOMINIO[catKey]} dominiosSalvos={salvos} updateFicha={updateFicha} callSave={callSave} busca={busca} />))}
+                </div>
+            )}
         </div>
-        <div className="dominios-grade">
-            {Object.entries(CATEGORIAS_DOMINIO).map(([catKey, catData]) => (<QuadranteCategoria key={catKey} catKey={catKey} catData={catData} dominiosSalvos={ficha?.dominios || {}} updateFicha={updateFicha} callSave={callSave} />))}
-        </div>
-    </div>
-);
+    );
+}
 
 // ==========================================
 // 📖 PAINEL PRINCIPAL (A FICHA DEFINITIVA)
