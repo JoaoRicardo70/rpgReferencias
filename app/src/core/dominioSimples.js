@@ -8,7 +8,10 @@
 //   O custo de manter fica no formulário do item (custo por turno).
 // ==========================================
 import { getPosicaoEntidade } from './alcance.js';
-import { posicaoDentro, escalaDaCena, ehExpansao } from './expansaoDominio.js';
+import { posicaoDentro, escalaDaCena, ehExpansao, estaDerrotado } from './expansaoDominio.js';
+import { chavesDePlanosAbertos, emPlanosDiferentes } from './planoExpansao.js';
+import { relacaoEntre } from './lados.js';
+import { ehNomeFantasma } from './ilusoes.js';
 // A regra "tem Domínio Simples ligado" que as Expansões usam mora em expansaoDominio.js (protegidoPorDominioSimples).
 
 export const RAIO_DOMINIO_SIMPLES_PADRAO = 2;
@@ -54,6 +57,34 @@ export function dominioSimplesAlcanca(fichaDono, fichaAlvo, cenario) {
     const pos = getPosicaoEntidade(fichaAlvo, area.cenaId);
     if (!pos || (pos.cenaId && pos.cenaId !== area.cenaId)) return false;
     return posicaoDentro(area, pos, escalaDaCena(cenario, area.cenaId));
+}
+
+// 👣 Inimigos que ENTRARAM no Domínio ou se MOVERAM dentro dele desde a última olhada. `antes` = Map nome -> 'cena,x,y,z' (mutado: passa a guardar
+// o lugar de agora; quem ainda não estava nele, ou estava em outra cena, só é anotado). Só conta quem está na iniciativa, no mesmo plano e à vista (`ocultos` = tokens que o Mestre escondeu).
+export function movimentosNoDominio(fichaDono, nomeDono, antes, fichas, cenario, ocultos = []) {
+    const cenaId = (cenario && cenario.ativa) || 'default';
+    const area = Number(fichaDono && fichaDono.iniciativa) > 0 ? areaDoDominioSimples(fichaDono, cenario) : null;
+    const escondidos = new Set((Array.isArray(ocultos) ? ocultos : Object.values(ocultos || {})).map(String));
+    const saida = [];
+    let planos = null;
+    Object.keys(fichas || {}).forEach((nome) => {
+        const ficha = fichas[nome];
+        const pos = nome !== nomeDono && ficha ? getPosicaoEntidade(ficha, cenaId) : null;
+        if (!pos || (pos.cenaId || 'default') !== cenaId) { antes.delete(nome); return; }
+        const agora = [cenaId, num(pos.x), num(pos.y), num(pos.z)].join(',');
+        const era = antes.get(nome);
+        antes.set(nome, agora);
+        if (era === undefined || era === agora || era.split(',')[0] !== cenaId || !area || escondidos.has(nome)) return;
+        if (!(Number(ficha.iniciativa) > 0) || ehNomeFantasma(nome) || estaDerrotado(ficha)) return;
+        const escala = escalaDaCena(cenario, cenaId);
+        if (!posicaoDentro(area, pos, escala) || relacaoEntre(cenario, fichaDono, ficha) !== 'hostil') return;
+        if (!planos) planos = chavesDePlanosAbertos(fichas);
+        if (emPlanosDiferentes(fichaDono, ficha, planos)) return;
+        const [, x, y, z] = era.split(',');
+        const jaDentro = posicaoDentro(area, { x: Number(x), y: Number(y), z: Number(z) }, escala);
+        saida.push({ nome, como: jaDentro ? 'moveu' : 'entrou' });
+    });
+    return saida;
 }
 
 // Passos de redução (core/reducaoDano.js) de um golpe do dono do Domínio contra quem está dentro: Resistências e reduções

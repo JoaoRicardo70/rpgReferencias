@@ -9,6 +9,7 @@ import { combateAtivo } from './combateEstado.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { zenkaiLigado } from './zenkai.js';
 import { medirTurnoZenkai } from './zenkaiMedicao.js';
+import { motivoAdaptacaoParada, textoComOrigem } from './origemAdaptacao.js';
 
 // Poder do OPONENTE mais forte entre os combatentes da ordem de iniciativa (itens { id, nome, ficha }) que têm relação HOSTIL com o portador
 // (core/lados.js > relacaoEntre, pelo cenário: aliados e neutros NÃO contam; sem hostil válido = null e nada é registrado).
@@ -37,8 +38,11 @@ export function poderDoOponenteMaisForte(ordem, nomeDono, ctx = {}) {
 export function aplicarAdaptacaoNoTurno(ficha, contexto) {
     try {
         if (!ficha || !ficha.combate || ficha.combate.adaptacaoLigada !== true || !contexto || !contexto.oponente) return null;
+        // A origem foi marcada como exigida e está desligada: o turno não conta (nem para o ganho, nem para a média).
+        if (motivoAdaptacaoParada(ficha)) return null;
         const poderPortador = getPoderParaDisputa(ficha, contexto.divisorPoderMesa);
-        return registrarTurnoAdaptacao(ficha, { poderPortador, poderOponente: contexto.oponente.poder, nomeOponente: contexto.oponente.nome });
+        const r = registrarTurnoAdaptacao(ficha, { poderPortador, poderOponente: contexto.oponente.poder, nomeOponente: contexto.oponente.nome });
+        return r ? { ...r, texto: textoComOrigem(ficha, r.texto) } : null;
     } catch (e) { console.error('Adaptação falhou', e); return null; }
 }
 

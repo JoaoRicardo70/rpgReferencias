@@ -23,6 +23,7 @@ import {
     CAMINHOS_ADAPTACAO, CAMINHO_GANHO_PERMANENTE_PODER, LIMITE_ADAPTACAO_GANHO_PERC, LIMITE_ADAPTACAO_GANHO_PERC_MIN, LIMITE_ADAPTACAO_TOTAL_PERMANENTE,
 } from './adaptacao.js';
 import { FATOR_PODER_MAX, FATOR_PODER_MIN } from './poder.js';
+import { rotuloOrigemAdaptacao } from './origemAdaptacao.js';
 import { calcularZenkai, decidirZenkaiNoFim, resumirZenkai } from './zenkai.js';
 import { somarPorFonte, registrarHistorico, CAMINHOS_RASTRO } from './ganhosFonte.js';
 
@@ -61,7 +62,7 @@ export function fotografarGanhos(ficha) {
 }
 
 // O que está pendente de aprovação.
-// adaptacao: { pct (média das %), turnos, soma } ou null; derivados: { poderCalculado (diferença aditiva), fatorPoder (razão atual/foto) } ou null
+// adaptacao: { pct (média das %), turnos, soma, origem? (de onde ela vem, core/origemAdaptacao.js) } ou null; derivados: { poderCalculado (diferença aditiva), fatorPoder (razão atual/foto) } ou null
 // (só com foto e só se algo mudou); zenkai: { pct (sugerido, em %), turnos, score, teto, fatorOponente, semOponente, componentes[], resumo } ou AUSENTE (só com Zenkai
 // ligado e ao menos 1 turno do portador; o valor é sugestão e o Mestre pode ajustá-lo). O Zenkai NÃO entra em `derivados` (só é aplicado depois da decisão).
 // temPendencia = há alguma das três.
@@ -71,6 +72,8 @@ export function calcularPendencias(ficha) {
     let adaptacao = null;
     if (turnos > 0 && media > 0) {
         adaptacao = { pct: Math.min(LIMITE_ADAPTACAO_GANHO_PERC, Math.max(LIMITE_ADAPTACAO_GANHO_PERC_MIN, media)), turnos, soma: getSomaAdaptacao(ficha) };
+        const origem = rotuloOrigemAdaptacao(ficha);
+        if (origem) adaptacao.origem = origem;
     }
     let derivados = null;
     const foto = lerFotoGanhos(ficha);
@@ -138,15 +141,17 @@ export function iniciarFim(ficha, modo, { nome, zenkaiPct, nomeZenkai, fontes, c
     const antes = estadoAdaptacao(ficha);
     const pa = res.pendencias.adaptacao;
     const mA = modoDaFonte(modo, fontes, 'adaptacao');
+    const rotuloOrigem = rotuloOrigemAdaptacao(ficha);
+    const notaOrigem = rotuloOrigem ? `origem: ${rotuloOrigem}` : undefined;
     if (mA === 'converter' || mA === 'liberar') {
-        const r = converterAdaptacaoEmPermanente(ficha, { cena, rodada });
+        const r = converterAdaptacaoEmPermanente(ficha, { cena, rodada, nota: notaOrigem });
         if (r) { caminhos.add(CAMINHO_GANHO_PERMANENTE_PODER); res.aplicados.poderCalculado += r.delta; res.partes.push(`✅ Adaptação +${fmtPerc(r.percentual)}%`); }
     } else {
         // 'recusar' e 'limpar': zera SEM converter.
         zerarAdaptacao(ficha);
         if (mA === 'recusar' && pa) {
             res.partes.push('❌ Adaptação recusada');
-            registrarHistorico(ficha, { fonte: 'adaptacao', pct: pa.pct, decisao: 'recusado', cena, rodada });
+            registrarHistorico(ficha, { fonte: 'adaptacao', pct: pa.pct, decisao: 'recusado', cena, rodada, nota: notaOrigem });
         }
     }
     if (estadoAdaptacao(ficha) !== antes) CAMINHOS_ADAPTACAO.forEach(c => caminhos.add(c));

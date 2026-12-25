@@ -17,7 +17,7 @@ import { getRegeneracaoManualPct, limitarRegeneracaoPct } from '../../core/regen
 import { escalarEfeitosPorEstagio } from '../../core/estagios.js';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem.js';
 import { salvarFichaSilencioso, salvarFirebaseImediato, uploadImagem } from '../../services/firebase-sync.js';
-import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
+import { cobrarContrato, desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 
 export const STATS = ['forca', 'destreza', 'inteligencia', 'sabedoria', 'energiaEsp', 'carisma', 'stamina', 'constituicao'];
 export const ENERGIAS = ['mana', 'aura', 'chakra', 'corpo', 'pontosVitais', 'pontosMortais'];
@@ -112,7 +112,7 @@ export function FichaFormProvider({ children }) {
 
     // ✨ Tira um buff temporário de Suporte da ficha (core/suporte.js).
     const removerBuffTemporario = useCallback((id) => {
-        updateFicha(f => { f.buffsTemporarios = (f.buffsTemporarios || []).filter(b => String(b.id) !== String(id)); });
+        updateFicha(f => { f.buffsTemporarios = (f.buffsTemporarios || []).filter(b => String(b.id) !== String(id)); cobrarContrato(f); });
         salvarFichaSilencioso();
     }, [updateFicha]);
 

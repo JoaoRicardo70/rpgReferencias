@@ -15,14 +15,17 @@ import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplic
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
-import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, faltaEnergiaParaLigar, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho } from '../../core/custoPorTurno';
+import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, faltaEnergiaParaLigar, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho, desligarOutrosDoGrupo, acertarDependentes } from '../../core/custoPorTurno';
+import { ligadosDoMesmoGrupo } from '../../core/grupoExclusivo';
+import { fotoDoEquipado, guardadasDesde } from '../../core/contratoArma';
 import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
-import { avaliarRequisitos, textoFaltaRequisitos, desligarSemRequisito, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
+import { avaliarRequisitos, textoFaltaRequisitos, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 import { normalizarRecargaConfig, recargaDigitadaInvalida, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
 import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
 import { fatorDaFicha } from '../../services/vidaCombate';
 import React, { createContext, useContext, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import useStore from '../../stores/useStore';
+import { anotarAlvoDaArea } from '../../core/auraTurno';
 import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
 import { getMaximo } from '../../core/attributes';
@@ -713,7 +716,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     if (origemSalva) ficha.poderes[ix].nasceDe = origemSalva; else delete ficha.poderes[ix].nasceDe;
                     if (requisitosSalvos.length) ficha.poderes[ix].requisitos = requisitosSalvos; else { delete ficha.poderes[ix].requisitos; delete ficha.poderes[ix].requisitosLiberados; }
                     // Ganhou um requisito que não vale agora estando ligada: desliga (e o que dependia dela).
-                    desligarSemRequisito(ficha, desligarNaEdicao);
+                    acertarDependentes(ficha, desligarNaEdicao);
                     ficha.poderes[ix].area = parseFloat(poderArea) || 0;
                     ficha.poderes[ix].armaVinculada = armaSafe;
                     if (abaAtual === 'forma') {
@@ -863,6 +866,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         let testeValeu = false;
         // 💥 Ao desligar à mão (core/aoDesligar.js): rola os dados fora do rascunho para o dano não se repetir se o Immer reexecutar.
         const danoAoDesligar = atual && atual.ativa && !(opcoes && opcoes.semAoDesligar) ? rolarAoDesligar(atual) : 0;
+        // 🔀 Quem sai na troca de grupo (core/grupoExclusivo.js) desliga como se fosse à mão: o dano ao desligar também rola aqui fora.
+        const danosDaTroca = atual && !atual.ativa ? Object.fromEntries(ligadosDoMesmoGrupo(minhaFicha, atual).map(x => [String(x.id), rolarAoDesligar(x)])) : {};
         // Dano realmente aplicado no rascunho (o clique pode chegar com `minhaFicha` velho): só ele vai para o Feed.
         let danoAplicado = 0;
         const textosGatilhosDesligar = [];
@@ -872,6 +877,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         let gastosAtivacao = [];
         let textosBloqueio = [];
         let desligadosEmCascata = [];
+        let trocados = [];
+        let guardadas = [];
         updateFicha((ficha) => {
             if (!ficha.poderes) return;
             const p = ficha.poderes.find(po => po.id === id);
@@ -882,6 +889,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
 
             // 1. Antes de ligar/desligar, capturamos os Máximos ESTÁVEIS de cada barra.
             const oldM = capturarMaximosAtuais(ficha);
+            const equipadoAntes = fotoDoEquipado(ficha);
 
             // 🔁 Confere os usos também no RASCUNHO: o check de fora usa o último render e pode estar desatualizado (clique duplo, snapshot remoto).
             if (!p.ativa && !podeUsar(ficha, p, cenaAtivaId)) return;
@@ -904,6 +912,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             // 2. Mudamos o status da forma (o que engatilha o novo Máximo de Status)
             p.ativa = !p.ativa;
             if (p.ativa) { gastarUso(ficha, p, cenaAtivaId); iniciarRecarga(p); }
+            anotarAlvoDaArea(p, lerStoreRascunho()?.alvoSelecionado); // 📍 área fixa "no alvo"
             // 🛡️ Escudo do Poder (escudoAoLigar): cria ao ligar, remove ao desligar (core/escudos.js).
             if (p.ativa && normalizarEscudoAoLigar(p.escudoAoLigar) && !sincronizarEscudoDoPoder(ficha, p, true)) semEspacoEscudo = p.nome;
             else if (!p.ativa) sincronizarEscudoDoPoder(ficha, p, false);
@@ -915,11 +924,23 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             // 💥 Zenkai: a energia paga ao ativar entra no gasto (só com combate ativo, como o custo por turno).
             if (gastosAtivacao.length > 0 && Number(ficha.iniciativa) > 0) registrarGastoDeEnergia(ficha, { drenos: gastosAtivacao });
             // 🌳 Desligou: o que exigia ESTE ligado desliga junto (em cascata).
+            // 🔀 Ligou: os outros do mesmo grupo desligam (core/grupoExclusivo.js).
+            if (p.ativa) {
+                trocados = desligarOutrosDoGrupo(ficha, p);
+                // A troca pode ter aberto vaga para o escudo.
+                if (p.ativa && semEspacoEscudo && trocados.length > 0 && sincronizarEscudoDoPoder(ficha, p, true)) semEspacoEscudo = '';
+                textosBloqueio = trocados.filter(t => !t.secreta).map(t => textoBloqueioIniciado(ficha.poderes.find(x => x && String(x.id) === t.id), meuNome)).filter(Boolean);
+                trocados.forEach((t) => {
+                    if (danosDaTroca[t.id] > 0) t.dano = aplicarDanoEmSiMesmo(ficha, danosDaTroca[t.id], { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar, fatorVida: fatorDaFicha(ficha) });
+                    try { dispararEventoNaFicha(ficha, { tipo: 'poderDesligou', poderId: t.id }, { cenaId: cenaAtivaId, nome: meuNome }).textos.forEach(x => textosGatilhosDesligar.push(x)); } catch (e) { console.error('Gatilhos da troca de grupo falharam', e); }
+                });
+            }
             if (!p.ativa) {
                 const semBloqueio = !!(opcoes && opcoes.semAoDesligar);
-                desligadosEmCascata = desligarSemRequisito(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata);
+                desligadosEmCascata = acertarDependentes(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata).nomes;
                 if (!semBloqueio) textosBloqueio = ficha.poderes.filter(x => x && !x.ativa && (x.id === p.id || desligadosEmCascata.includes(x.nome))).map(x => textoBloqueioIniciado(x, meuNome)).filter(Boolean);
             }
+            guardadas = guardadasDesde(equipadoAntes, ficha); // 📜 acabou o que suspendia o contrato da Arma Espiritual
             if (danoAoDesligar > 0 && !p.ativa) danoAplicado = aplicarDanoEmSiMesmo(ficha, danoAoDesligar, { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar, fatorVida: fatorDaFicha(ficha) });
             // 🔔 Gatilhos poderLigou / poderDesligou (core/gatilhos.js).
             // Desligar por edição/exclusão (semAoDesligar) não é um desligar "de verdade": não dispara gatilhos.
@@ -935,6 +956,10 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (textoAtivacao) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔋 ${textoAtivacao}` });
         if (semEspacoEscudo) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🛡️ Sem espaço para o escudo de ${semEspacoEscudo}` });
         if (textosGatilhosDesligar.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosGatilhosDesligar.join(' · ')}` });
+        const trocadosNoFeed = trocados.filter(t => !t.secreta);
+        if (trocadosNoFeed.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔀 ${meuNome} trocou: desligou ${trocadosNoFeed.map(t => t.nome).join(', ')}` });
+        trocados.filter(t => t.dano > 0).forEach(t => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `💥 ${t.secreta ? 'Uma Habilidade' : t.nome} ao desligar causou ${t.dano.toLocaleString('pt-BR')} de dano em ${meuNome}` }));
+        if (guardadas.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `📜 O contrato voltou a valer: ${meuNome} guardou ${guardadas.join(', ')}` });
         if (desligadosEmCascata.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🌳 Desligou junto (dependia de ${atual ? atual.nome : 'outra Habilidade'}): ${desligadosEmCascata.join(', ')}` });
         if (textosBloqueio.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: textosBloqueio.join(' · ') });
         if (danoAplicado > 0 && atual) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `💥 ${atual.nome} ao desligar causou ${danoAplicado.toLocaleString('pt-BR')} de dano em ${meuNome}` });
@@ -951,7 +976,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             const p = (ficha.poderes || []).find(po => po && String(po.id) === String(poderId));
             if (!p) return;
             if (liberar) p.requisitosLiberados = true;
-            else { delete p.requisitosLiberados; desligarSemRequisito(ficha, desligarNaEdicao); }
+            else { delete p.requisitosLiberados; acertarDependentes(ficha, desligarNaEdicao); }
         });
         salvarFichaSilencioso();
     }, [isMestre, updateFicha, salvarFichaSilencioso]);
@@ -1118,7 +1143,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         const p = (minhaFicha?.poderes || []).find(po => po.id === id);
         if (p && p.ativa) togglePoder(id, { semAoDesligar: true });
 
-        updateFicha((ficha) => { ficha.poderes = (ficha.poderes || []).filter(po => po.id !== id); desligarSemRequisito(ficha, desligarNaEdicao); });
+        updateFicha((ficha) => { ficha.poderes = (ficha.poderes || []).filter(po => po.id !== id); acertarDependentes(ficha, desligarNaEdicao); });
         salvarFichaSilencioso();
     }, [minhaFicha, togglePoder, updateFicha, salvarFichaSilencioso]);
 

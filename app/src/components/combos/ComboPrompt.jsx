@@ -4,6 +4,7 @@ import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { temCombos, opcoesDeCombo, estadoDeCombo, zerarEstadoDeCombo, rotuloAcaoGolpe, resumirCombo, descreverBuff, ACOES_GOLPE } from '../../core/combos';
 import { removerBuffsDoCombate } from '../../core/suporte';
+import { cobrarContrato } from '../../core/custoPorTurno';
 import { ajudasDaFicha, zerarAjudas } from '../../core/ajudar';
 import { aplicarEscolhaCombo, acaoFaltando, definirEstadoDeCombo, aceitarOfertaFollowUp } from './aplicarCombo';
 import { ofertasValidas, localizarFollowUp, removerOfertaFollowUp, limparSemEncadeio } from '../../core/ofertaFollowUp';
@@ -90,7 +91,10 @@ export default function ComboPrompt() {
             if (temCombos || temBuffsDoCombate) {
                 updateFicha((f) => {
                     if (temCombos) definirEstadoDeCombo(f, zerarEstadoDeCombo());
-                    if (temBuffsDoCombate) f.buffsTemporarios = removerBuffsDoCombate(f.buffsTemporarios);
+                    if (temBuffsDoCombate) {
+                        f.buffsTemporarios = removerBuffsDoCombate(f.buffsTemporarios);
+                        cobrarContrato(f); // 📜 o buff podia suspender o contrato da Arma Espiritual
+                    }
                 });
                 salvarAtivo();
                 adicionarAviso(temCombos ? 'Combate encerrado: Combos zerados.' : 'Combate encerrado: buffs do combate removidos.', 'info');

@@ -11,6 +11,7 @@
 //                { tipo: 'desarmado' }                                         nenhuma arma equipada
 //                { tipo: 'arma', id }                                          esta arma equipada (id 'arma_espiritual' = a Arma Espiritual)
 //                { tipo: 'pacto', id }                                         este Pacto sincronizado
+//                { tipo: 'contador', id, minimo }                              este contador da ficha em pelo menos `minimo`
 //  requisitosLiberados true  — o Mestre liberou à mão: os requisitos deixam de travar.
 //
 // Toda referência (origem e requisitos ligado/arma/pacto) guarda também o `nome` do item. Numa CÓPIA para outra ficha
@@ -20,6 +21,8 @@
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos.js';
 import { ID_ARMA_ESPIRITUAL } from './armaEspiritualDano.js';
 import { temAcessoArmaEspiritual } from './acessoArmaEspiritual.js';
+import { tipoDaArmaEspiritual } from './formasDaArma.js';
+import { listaDeContadores } from './contadores.js';
 
 export const LIMITE_REQUISITOS = 8;
 export const LIMITE_TIPOS_ARMA_REQUISITO = 12;
@@ -138,6 +141,11 @@ function normalizarRequisito(r) {
             const idn = idENome(r);
             return idn ? { tipo: 'pacto', ...idn } : null;
         }
+        case 'contador': {
+            const idn = idENome(r);
+            const n = Math.floor(Number(r.minimo));
+            return idn ? { tipo: 'contador', ...idn, minimo: Number.isFinite(n) ? Math.min(9999, Math.max(1, n)) : 1 } : null;
+        }
         default: return null;
     }
 }
@@ -175,10 +183,11 @@ const achar = (arr, id, nome, filtro = () => true) => {
 export function acharPoder(ficha, id, nome) { return achar(ficha && ficha.poderes, id, nome); }
 export function acharTecnica(ficha, id, nome) { return achar(ficha && ficha.ataquesElementais, id, nome); }
 export function acharPacto(ficha, id, nome) { return achar(ficha && ficha.seresSelados, id, nome); }
+export function acharContador(ficha, id, nome) { return achar(listaDeContadores(ficha), id, nome); }
 export function acharArma(ficha, id, nome) {
     if (idTexto(id) === ID_ARMA_ESPIRITUAL) {
         const a = ficha && ficha.armaEspiritual;
-        return a && typeof a === 'object' ? { id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: a.armaTipo || '', espiritual: true } : null;
+        return a && typeof a === 'object' ? { id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: tipoDaArmaEspiritual(ficha), espiritual: true } : null;
     }
     return achar(ficha && ficha.inventario, id, nome, ehArmaItem);
 }
@@ -194,7 +203,7 @@ export function armasEquipadas(ficha) {
     const saida = lista(ficha && ficha.inventario).filter(i => ehArma(i) && i.equipado).map(i => ({ id: idTexto(i.id), nome: i.nome || 'Arma', armaTipo: i.armaTipo || '' }));
     if (estadoEfetivoDaArma(ficha)) {
         const a = ficha.armaEspiritual;
-        saida.push({ id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: a.armaTipo || '' });
+        saida.push({ id: ID_ARMA_ESPIRITUAL, nome: (typeof a.nome === 'string' && a.nome.trim()) || 'Arma Espiritual', armaTipo: tipoDaArmaEspiritual(ficha) });
     }
     return saida;
 }
@@ -219,6 +228,7 @@ export function descreverRequisito(ficha, r, cenario = null) {
         case 'desarmado': return 'estar desarmado';
         case 'arma': { const a = acharArma(ficha, r.id, r.nome); return a ? `${a.nome} equipada` : (r.nome ? `${r.nome} (não está na ficha)` : 'uma arma que não existe mais'); }
         case 'pacto': { const p = acharPacto(ficha, r.id, r.nome); return p ? `Pacto com ${p.nome || 'o ser'} sincronizado` : (r.nome ? `Pacto com ${r.nome} (não está na ficha)` : 'um Pacto que não existe mais'); }
+        case 'contador': { const c = acharContador(ficha, r.id, r.nome); return c ? `${c.nome || 'Contador'} em ${r.minimo} ou mais (agora ${Number(c.valor) || 0})` : `contador ${r.nome || ''} (não está na ficha)`.replace('  ', ' '); }
         default: return '';
     }
 }
@@ -233,15 +243,17 @@ export function requisitoAtendido(ficha, r) {
         case 'desarmado': return armasEquipadas(ficha).length === 0;
         case 'arma': { const a = acharArma(ficha, r.id, r.nome); return !!a && armasEquipadas(ficha).some(x => x.id === idTexto(a.id)); }
         case 'pacto': { const p = acharPacto(ficha, r.id, r.nome); return !!(p && p.ativo); }
+        case 'contador': { const c = acharContador(ficha, r.id, r.nome); return !!c && (Number(c.valor) || 0) >= r.minimo; }
         default: return true;
     }
 }
 
 // { ok, liberado, faltando: [textos], total } — `ok` também quando o Mestre liberou (liberado = true).
+// O contador só é cobrado para LIGAR: um Poder já ligado continua ligado depois de gastar a carga.
 export function avaliarRequisitos(ficha, item, cenario = null) {
     const reqs = normalizarRequisitos(item && item.requisitos);
     if (reqs.length === 0) return { ok: true, liberado: false, faltando: [], total: 0 };
-    const faltando = reqs.filter(r => !requisitoAtendido(ficha, r)).map(r => descreverRequisito(ficha, r, cenario));
+    const faltando = reqs.filter(r => !(r.tipo === 'contador' && item.ativa === true) && !requisitoAtendido(ficha, r)).map(r => descreverRequisito(ficha, r, cenario));
     const liberado = !!(item && item.requisitosLiberados);
     return { ok: faltando.length === 0 || liberado, liberado: liberado && faltando.length > 0, faltando, total: reqs.length };
 }
@@ -381,6 +393,7 @@ export function comNomesNasReferencias(ficha, { nasceDe, requisitos } = {}) {
             return n ? { ...r, ref: { ...r.ref, nome: n } } : r;
         }
         if (r.tipo === 'arma' && r.id !== ID_ARMA_ESPIRITUAL) { const a = acharArma(ficha, r.id, r.nome); const n = a ? nomeRef(a.nome) : ''; return n ? { ...r, nome: n } : r; }
+        if (r.tipo === 'contador') { const c = acharContador(ficha, r.id, r.nome); const n = c ? nomeRef(c.nome) : ''; return n ? { ...r, nome: n } : r; }
         if (r.tipo === 'pacto') { const p = acharPacto(ficha, r.id, r.nome); const n = p ? nomeRef(p.nome) : ''; return n ? { ...r, nome: n } : r; }
         return r;
     });
@@ -419,7 +432,7 @@ export function referenciasParaCopia(copia) {
     if (origem) copia.nasceDe = origem; else delete copia.nasceDe;
     const reqs = normalizarRequisitos(copia.requisitos).map(r => {
         if (r.tipo === 'ligado') { const ref = semId(r.ref); return ref ? { ...r, ref } : null; }
-        if (r.tipo === 'arma' || r.tipo === 'pacto') return semId(r);
+        if (r.tipo === 'arma' || r.tipo === 'pacto' || r.tipo === 'contador') return semId(r);
         return r;
     }).filter(Boolean);
     if (reqs.length) copia.requisitos = reqs; else delete copia.requisitos;
@@ -506,7 +519,8 @@ export function desligarSemRequisito(ficha, desligarPoder) {
         });
         lista(ficha.ataquesElementais).forEach(t => {
             if (!t || !t.equipado || !t.requisitos) return;
-            if (avaliarRequisitos(ficha, t).ok) return;
+            // Sem a carga do contador a Técnica não sai no golpe, mas continua equipada (a carga volta).
+            if (avaliarRequisitos(ficha, { ...t, requisitos: normalizarRequisitos(t.requisitos).filter(r => r.tipo !== 'contador') }).ok) return;
             t.equipado = false;
             nomes.push(t.nome);
             mudou = true;

@@ -18,16 +18,16 @@ const c = (id, stacks = 1, fonte) => ({ id, stacks, ...(fonte ? { fonte } : {}) 
 const f = (...cs) => ({ condicoes: cs });
 const m = (id, stacks = 1) => modificadoresDeEstados(f(c(id, stacks)));
 
-const NOVOS = ['paralisado', 'atordoado', 'emchoque', 'caido', 'membroinutil', 'decifrado', 'agarrado', 'impedido', 'fraco', 'debilitado', 'adoecido', 'enjoado',
+const NOVOS = ['paralisado', 'atordoado', 'emchoque', 'caido', 'membroinutil', 'decifrado', 'suspenso', 'agarrado', 'impedido', 'fraco', 'debilitado', 'adoecido', 'enjoado',
     'sufocado', 'eletrizado', 'intimidado', 'apavorado', 'banido', 'dilacerante', 'dolorido', 'inconsciente', 'dormindo', 'cego', 'surdo', 'mudo',
     'presa', 'flanqueado', 'fintado', 'escondido', 'invisivel', 'escalando', 'correndo'];
 
 describe('estados novos - cadastro', () => {
-    it('os 31 estados novos existem em ESTADOS, sem repetir id, com nome e icone', () => {
+    it('os 32 estados novos existem em ESTADOS, sem repetir id, com nome e icone', () => {
         expect(IDS_ESTADOS_NOVOS).toEqual(NOVOS);
         const ids = ESTADOS.map(e => e.id);
         expect(new Set(ids).size).toBe(ids.length);
-        expect(ESTADOS).toHaveLength(17 + 31);
+        expect(ESTADOS).toHaveLength(17 + 32);
         NOVOS.forEach((id) => {
             expect(ehEstadoValido(id)).toBe(true);
             expect(nomeDoEstado(id)).not.toBe(id);

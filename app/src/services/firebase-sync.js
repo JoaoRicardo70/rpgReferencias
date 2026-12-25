@@ -625,7 +625,9 @@ export function resetSincronizacaoCenario() {
 export function iniciarListenerCenario(callback) {
     if (isInPlasmicCanvas()) return () => {};
     const { mesaId } = useStore.getState();
-    if (!db || !mesaId) return () => {};
+    const cenarioChegou = () => { const st = useStore.getState(); if (st.mesaId === mesaId && st.esperandoCenario) st.setEsperandoCenario(false); };
+    // Sem Firebase não há o que esperar: vale o cenário local.
+    if (!db || !mesaId) { cenarioChegou(); return () => {}; }
     return onValue(ref(db, `mesas/${mesaId}/cenario`), (snapshot) => {
         const dados = snapshot.val() || { ativa: 'default', lista: { default: { nome: 'Cenário Inicial', img: '', escala: 1.5, unidade: 'm' } } };
         // 🔥 Avança a baseline aqui, no eco do listener — nunca no .then() de
@@ -634,6 +636,7 @@ export function iniciarListenerCenario(callback) {
         // round-trip da Promise, seja pisoteada por uma baseline desatualizada).
         ultimoCenarioSincronizado = JSON.parse(JSON.stringify(dados));
         if (callback) callback(dados);
+        cenarioChegou();
     });
 }
 // Grava só os caminhos dados dentro do cenário (ex.: { 'empurroes/abc': pedido | null }). Para listas que vários jogadores

@@ -54,6 +54,7 @@ export default function useExpansoesDeDominio() {
     const isMestre = useStore(s => s.isMestre);
     const userLogado = useStore(s => s.userLogado);
     const mesaCriador = useStore(s => s.mesaCriador);
+    const esperandoCenario = useStore(s => s.esperandoCenario);
     const avisados = useRef(new Set());
     // Guardas desta sessão: uma cópia remota antiga (antes da gravação chegar ao servidor) não pode reabrir a Expansão nem repetir os efeitos.
     const abertas = useRef(new Map()); // `${nome}|${id}` -> registro que este app abriu
@@ -66,6 +67,7 @@ export default function useExpansoesDeDominio() {
     useEffect(() => () => clearTimeout(temporizador.current), []);
 
     useEffect(() => {
+        if (esperandoCenario) return; // com o cenário padrão, "a cena acabou" desfaria a Expansão ao recarregar a página
         const st = useStore.getState();
         const cenaAtiva = (cenario && cenario.ativa) || 'default';
         const eu = sanitizarNome(meuNome || '');

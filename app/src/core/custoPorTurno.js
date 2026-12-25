@@ -12,6 +12,9 @@ import { emRecarga, iniciarRecarga } from './recargaPoder.js';
 import { iniciarBloqueioDepois, motivoCustosBloqueados } from './bloqueioDepois.js';
 import { poderBloqueado } from './racas.js';
 import { avaliarRequisitos, desligarSemRequisito } from './requisitosHabilidade.js';
+import { ligadosDoMesmoGrupo } from './grupoExclusivo.js';
+import { ehGenjutsu } from './ilusoes.js';
+import { cumprirContrato } from './contratoArma.js';
 import { FATOR_EXIBICAO_VITAIS, getTetoExibidoComFator, capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
 
 export const ENERGIAS_CUSTO = ['mana', 'aura', 'chakra', 'corpo'];
@@ -150,8 +153,31 @@ export function faltaEnergiaParaLigar(ficha, poder) {
 export function desligarPoderNoRascunho(ficha, id, { semBloqueio = false } = {}) {
     const desligar = semBloqueio ? desligarNaEdicao : desligarSemCascata;
     const desligou = desligar(ficha, id);
-    if (desligou) desligarSemRequisito(ficha, desligar);
+    if (desligou) acertarDependentes(ficha, desligar);
     return desligou;
+}
+
+// Depois de desligar ou desequipar algo: a cascata de requisitos e, com ela feita, o contrato da Arma Espiritual (core/contratoArma.js).
+// O que dependia da arma guardada desliga também. Devolve { nomes desligados, guardadas (armas que saíram da mão) }.
+export function acertarDependentes(ficha, desligar = desligarSemCascata) {
+    const nomes = desligarSemRequisito(ficha, desligar);
+    const guardadas = cumprirContrato(ficha);
+    if (guardadas.length > 0) nomes.push(...desligarSemRequisito(ficha, desligar));
+    return { nomes, guardadas };
+}
+
+// 📜 Só o contrato (início de turno: um buff que o suspendia pode ter acabado). Devolve as armas que saíram da mão.
+export function cobrarContrato(ficha) {
+    const guardadas = cumprirContrato(ficha);
+    if (guardadas.length > 0) desligarSemRequisito(ficha, desligarSemCascata);
+    return guardadas;
+}
+
+// 🔀 Só um por vez (core/grupoExclusivo.js): `poder` acabou de ligar; os outros do grupo desligam.
+// Devolve [{ id, nome, secreta? }]; quem chama dispara os gatilhos poderDesligou e não cita os secretos no Feed.
+export function desligarOutrosDoGrupo(ficha, poder, opcoes) {
+    return ligadosDoMesmoGrupo(ficha, poder).filter(p => desligarPoderNoRascunho(ficha, p.id, opcoes))
+        .map(p => ({ id: String(p.id), nome: p.nome || 'outra Habilidade', ...(p.secreta === true || ehGenjutsu(p) ? { secreta: true } : {}) }));
 }
 
 // Desligar por edição ou exclusão (o mesmo caminho, sem cobrar o bloqueio pós-uso, core/bloqueioDepois.js).
@@ -161,7 +187,7 @@ export const desligarNaEdicao = (ficha, id) => desligarSemCascata(ficha, id, { s
 // Devolve os nomes desligados.
 // `semBloqueio`: a origem foi excluída ou editada, não desligada em jogo (core/bloqueioDepois.js).
 export function desligarOQuePerdeuRequisito(ficha, { semBloqueio = false } = {}) {
-    return desligarSemRequisito(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata);
+    return acertarDependentes(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata).nomes;
 }
 
 // Só este Poder (a cascata chama esta, um por vez).
@@ -200,9 +226,11 @@ export function ligarPoderNoRascunho(ficha, id, cenaId = 'default', cenario = nu
     p.ativa = true;
     gastarUso(ficha, p, cenaId);
     iniciarRecarga(p);
-    const semEspacoEscudo = !!(normalizarEscudoAoLigar(p.escudoAoLigar) && !sincronizarEscudoDoPoder(ficha, p, true));
+    let semEspacoEscudo = !!(normalizarEscudoAoLigar(p.escudoAoLigar) && !sincronizarEscudoDoPoder(ficha, p, true));
     rescalarVitaisProporcional(ficha, antes);
-    return { ok: true, semEspacoEscudo, textoCobranca: cobranca.texto, gastosCobranca: cobranca.gastos };
+    const trocados = desligarOutrosDoGrupo(ficha, p);
+    if (semEspacoEscudo && trocados.length) semEspacoEscudo = !sincronizarEscudoDoPoder(ficha, p, true); // a troca pode ter aberto vaga
+    return { ok: true, ...(trocados.length ? { trocados } : {}), semEspacoEscudo, textoCobranca: cobranca.texto, gastosCobranca: cobranca.gastos };
 }
 
 // Instantâneo do que o turno pode mexer em cada Poder (por id), para comparar antes/depois.

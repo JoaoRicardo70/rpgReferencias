@@ -1,0 +1,50 @@
+// ==========================================
+// 📡 SENTIR PRESENÇA — lógica pura. Efeito `sentir_presenca` (base; o valor é o alcance em CASAS): "Sentido Cego", "En".
+//   • quem está Escondido ou Invisível dentro do alcance não pega o portador desprevenido (core/arremessoAutomatico.js);
+//   • quando alguém Escondido, Invisível ou com o token oculto entra no alcance, sai um aviso (hooks/useSentirPresenca.js). O de token oculto
+//     é SÓ do Mestre: o app nunca revela a um jogador quem o Mestre escondeu.
+// Sem posição na mesma cena não há o que sentir. Quem está em outro plano (Expansão Especial) não é sentido.
+// ==========================================
+import useStore from '../stores/useStore.js';
+import { valoresDeEfeitos, montarContextoDeCombate } from './efeitosCondicionais.js';
+import { getPosicaoEntidade } from './alcance.js';
+import { escalaDaCena, estaDerrotado, posicaoDentro } from './expansaoDominio.js';
+import { stacksDe } from './condicoes.js';
+import { assassinOcultando } from './classesMecanicas.js';
+import { chavesDePlanosAbertos, emPlanosDiferentes } from './planoExpansao.js';
+import { chavesDePlanosAbertosDaMesa } from './alvoCombate.js';
+
+export const ATRIBUTO_SENTIR_PRESENCA = 'sentir_presenca';
+
+const cenarioDaMesa = () => { try { return useStore.getState().cenario || null; } catch (e) { return null; } };
+
+// Alcance em casas (0 = não sente). Com mais de um efeito, vale o maior.
+export function alcanceDeSentir(ficha, nome = '') {
+    if (!ficha || typeof ficha !== 'object') return 0;
+    const maior = valoresDeEfeitos(ficha, ATRIBUTO_SENTIR_PRESENCA, { contexto: montarContextoDeCombate(ficha, null, nome) }).reduce((m, v) => Math.max(m, Number(v) || 0), 0);
+    return Math.max(0, Math.floor(maior));
+}
+
+export const estaSeEscondendo = (ficha) => !!ficha && (stacksDe(ficha, 'escondido') > 0 || stacksDe(ficha, 'invisivel') > 0 || !!assassinOcultando(ficha));
+
+// `fichaQueSente` percebe `fichaOutro` pela presença, agora?
+export function sentePresenca(fichaQueSente, fichaOutro, cenario = cenarioDaMesa(), planos = chavesDePlanosAbertosDaMesa()) {
+    if (!fichaQueSente || !fichaOutro || fichaQueSente === fichaOutro) return false;
+    const raio = alcanceDeSentir(fichaQueSente);
+    if (raio <= 0 || emPlanosDiferentes(fichaQueSente, fichaOutro, planos)) return false;
+    const cenaId = (cenario && cenario.ativa) || 'default';
+    const eu = getPosicaoEntidade(fichaQueSente, cenaId); const ele = getPosicaoEntidade(fichaOutro, cenaId);
+    if (!eu || !ele || (eu.cenaId || 'default') !== cenaId || (ele.cenaId || 'default') !== cenaId) return false;
+    return posicaoDentro({ x: Number(eu.x) || 0, y: Number(eu.y) || 0, z: Number(eu.z) || 0, raio }, ele, escalaDaCena(cenario, cenaId));
+}
+
+// Quem os `sensores` sentem agora sem ver: [{ quemSente, sentido, soMestre }]. `fichas`: { nome: ficha }; `tokensOcultos`: nomes que o Mestre escondeu.
+export function presencasSentidas(sensores, fichas, cenario, tokensOcultos = []) {
+    const ocultos = new Set((Array.isArray(tokensOcultos) ? tokensOcultos : Object.values(tokensOcultos || {})).map(String));
+    const candidatos = Object.keys(fichas || {}).filter(n => fichas[n] && !estaDerrotado(fichas[n]) && (ocultos.has(n) || estaSeEscondendo(fichas[n])));
+    if (candidatos.length === 0) return [];
+    const planos = chavesDePlanosAbertos(fichas);
+    return (sensores || []).filter(n => fichas[n] && !estaDerrotado(fichas[n]) && alcanceDeSentir(fichas[n], n) > 0)
+        .flatMap(quemSente => candidatos.filter(n => n !== quemSente && sentePresenca(fichas[quemSente], fichas[n], cenario, planos))
+            .map(sentido => ({ quemSente, sentido, soMestre: ocultos.has(sentido) })));
+}
