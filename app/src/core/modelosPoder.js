@@ -25,6 +25,7 @@
 //    (core/gatilhosAplicar.js > dispararEventoNaFicha) e zeraria o contador antes de o ganho lê-lo. O próprio ganho zera o contador (zerar: true).
 // ==========================================
 import { normalizarPoder } from './sextaFeiraCriacao.js';
+import { ADAPTACAO_FRACAO_PADRAO, definirFracaoManual } from './adaptacao.js';
 import { ehHabilidadeDeRaca, normalizarRacasAcesso, racasAcessoPadraoParaFicha, aplicarExcecaoRaca } from './racas.js';
 import { verificarAcessoHabilidadeRaca } from './racasAcesso.js';
 import { normalizarGatilhos, LIMITE_GATILHOS_POR_FONTE } from './gatilhos.js';
@@ -239,7 +240,7 @@ const VERG = {
         },
         {
             id: 'crescimentoAdaptacao', rotulo: 'Crescimento por turno (Adaptação)', suportado: true, padrao: true,
-            descricao: 'Liga a "Adaptação (por diferença de Poder)" (Ficha > Marcadores & Adaptação): a cada turno ganha a fração abaixo da diferença de Poder para o oponente mais forte da cena, composto durante o combate; ao fim da luta a média vira Poder permanente (A-31). Desmarcar desliga só se foi este modelo que ligou.',
+            descricao: 'Liga a "Adaptação (por diferença de Poder)" (Ficha > Marcadores & Adaptação): a cada turno ganha a fração abaixo (50 = automática: 50% em Poder, 65% em Infinity, 80% em Singularidade) da diferença de Poder para o oponente mais forte da cena, composto durante o combate; ao fim da luta a média vira Poder permanente (A-31). Desmarcar desliga só se foi este modelo que ligou.',
             parametros: [{ id: 'fracaoDaDiferenca', rotulo: 'Fração da diferença de Poder (%)', tipo: 'numero', padrao: 50, min: 0, max: 100 }],
         },
         {
@@ -277,7 +278,7 @@ const VERG = {
         },
         crescimentoAdaptacao: (p) => {
             const fracao = preso(numero(p.fracaoDaDiferenca, 50), 0, 100);
-            return { notas: [`Crescimento por turno: liga a Adaptação por diferença de Poder (ganha ${String(fracao).replace('.', ',')}% da diferença para o oponente mais forte a cada turno; a média vira Poder permanente no fim da luta).`] };
+            return { notas: [`Crescimento por turno: liga a Adaptação por diferença de Poder (ganha ${fracao === ADAPTACAO_FRACAO_PADRAO ? '50% (mais em Infinity e Singularidade)' : `${String(fracao).replace('.', ',')}%`} da diferença para o oponente mais forte a cada turno; a média vira Poder permanente no fim da luta).`] };
         },
         vidaMaxima: () => ({ notas: ['Vida máxima: soma o dano total sofrido ÷ 8 (aplique à mão).'] }),
         curaAcumulada: () => ({ notas: ['Cura acumulada: 1/20 a 1/10 do curado acumula; ao fim da luta 1/200 a 1/80 vira ganho (aplique à mão).'] }),
@@ -529,7 +530,8 @@ export function aplicarModeloNaFicha(ficha, req = {}) {
     const aplicarAdaptacao = () => {
         if (temCrescimento) {
             if (!ficha.combate || typeof ficha.combate !== 'object') ficha.combate = {};
-            ficha.combate.adaptacaoFracao = fracaoAdaptacao;
+            // O valor padrão deixa a fração por conta da categoria da origem (Infinity e Singularidade ganham mais).
+            definirFracaoManual(ficha, fracaoAdaptacao === ADAPTACAO_FRACAO_PADRAO ? null : fracaoAdaptacao);
             ficha.combate.adaptacaoLigada = true;
         } else if (ligouAntes && ficha.combate && typeof ficha.combate === 'object') {
             ficha.combate.adaptacaoLigada = false;

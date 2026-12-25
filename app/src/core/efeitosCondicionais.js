@@ -105,6 +105,8 @@ export const OPCOES_QUANDO = [
     { id: 'alvo_nao_agiu', rotulo: 'Alvo que ainda não agiu no combate' },
     // Do portador: o token dele não saiu do lugar neste turno (core/movimentoNoTurno.js; só em combate).
     { id: 'nao_me_movi', rotulo: 'Eu não me movi neste turno' },
+    // Do portador, quando é ELE o atacado: só o efeito desvantagem_atacante conhece quem ataca (core/sentirPresenca.js > motivoDeNaoPerceber).
+    { id: 'ataque_surpresa', rotulo: 'Sou atacado de surpresa (só para Desvantagem do atacante)' },
     // Aliados do portador na CENA ATIVA (core/aliadosEmCampo.js), conscientes ou não, com filtro opcional por afiliação/Raça/Classe.
     { id: 'aliados_em_campo', rotulo: 'Ao menos… aliados em campo (cena ativa)', argumento: 'quantos aliados' },
     // Alguém (de qualquer lado) com o estado, na CENA ATIVA (core/estadoEmCampo.js): ex.: a Presa de um portador.
@@ -135,7 +137,7 @@ export function normalizarQuando(valor) {
         const f = normalizarFiltroAliado(textoFiltro);
         return f ? `aliados_em_campo:${n}:${filtroAliadoParaTexto(f)}` : null;
     }
-    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'nao_me_movi', 'golpe_corpo_a_corpo', 'golpe_a_distancia'].includes(base)) return base;
+    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'nao_me_movi', 'ataque_surpresa', 'golpe_corpo_a_corpo', 'golpe_a_distancia'].includes(base)) return base;
     if (base === 'golpe_energia') return ENERGIAS_DO_GOLPE.includes(semAcento(arg)) ? `golpe_energia:${semAcento(arg)}` : null;
     if (base === 'combos_finalizados') {
         const n = /^\d{1,3}$/.test(arg) ? parseInt(arg, 10) : NaN;
@@ -168,8 +170,9 @@ export function ehPropriedadeMultiplicador(propriedade) {
 }
 
 // Opções do seletor "Quando" para a propriedade: as de multiplicador são só as permitidas acima.
-export function opcoesQuandoPara(propriedade) {
-    if (!ehPropriedadeMultiplicador(propriedade)) return OPCOES_QUANDO;
+// ataque_surpresa só é avaliada em desvantagem_atacante: nos outros atributos não aparece (a não ser que já seja a `atual`).
+export function opcoesQuandoPara(propriedade, atributo = '', atual = '') {
+    if (!ehPropriedadeMultiplicador(propriedade)) return OPCOES_QUANDO.filter(o => o.id !== 'ataque_surpresa' || atributo === 'desvantagem_atacante' || atual === o.id);
     return OPCOES_QUANDO.filter(o => o.id === 'sempre' || QUANDO_EM_MULTIPLICADOR.includes(o.id));
 }
 
@@ -227,6 +230,7 @@ export function passaQuando(efeito, contexto = {}) {
         case 'primeiro_ataque_do_turno': return ctx.primeiroAtaqueDoTurno === true;
         case 'ataque_com_vantagem': return ctx.ataqueComVantagem === true;
         case 'nao_me_movi': return ctx.naoMeMovi === true;
+        case 'ataque_surpresa': return typeof ctx.atacadoDeSurpresa === 'function' && ctx.atacadoDeSurpresa() === true;
         case 'sneak_attack':
             if (typeof ctx.alvoSemSneak === 'function' && ctx.alvoSemSneak()) return false;
             // Alvo Decifrado (Lutador Perspicaz): dispensa a vantagem, mas não vale num golpe com desvantagem.
@@ -449,9 +453,10 @@ const somaPositivos = (valores) => valores.filter(v => Number.isFinite(v) && v >
 // 🛡️ `desvantagem_atacante`: quantos dados de desvantagem a ficha DEFENSORA impõe a quem a ataca (2 = "dupla desvantagem").
 // Vem dos efeitos da própria ficha defensora (Poder ativo/passivo, Item equipado, Forma, Pacto...).
 // A condição "quando" é checada do ponto de vista do defensor; o "alvo" do contexto é o atacante (se informado).
-export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null) {
+// `atacadoDeSurpresa` (função, opcional) = o defensor não percebe este golpe? (condição `ataque_surpresa`).
+export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null, { atacadoDeSurpresa = null } = {}) {
     if (!fichaDefensor || typeof fichaDefensor !== 'object') return 0;
-    const contexto = { ...montarContextoDeCombate(fichaDefensor, fichaAtacante), ...(fichaAtacante ? condicoesDoGolpe(fichaAtacante) : {}) };
+    const contexto = { ...montarContextoDeCombate(fichaDefensor, fichaAtacante), ...(fichaAtacante ? condicoesDoGolpe(fichaAtacante) : {}), atacadoDeSurpresa };
     const total = Math.floor(somaPositivos(valoresDeEfeitos(fichaDefensor, 'desvantagem_atacante', { contexto })));
     return Math.min(LIMITE_DESVANTAGEM_IMPOSTA, total);
 }

@@ -9,11 +9,10 @@ import { getVidaMaxExibidaFicha } from './danoProporcional.js';
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { modificadorDezena } from './utils.js';
 import { getNivelDominio } from './dominios.js';
-import { assassinOcultando } from './classesMecanicas.js';
 import { agarrePor, DIFICULDADE_AGARRADO, STACKS_AGARRE_FIRME } from './agarrao.js';
 import { ROTULO_ATRIBUTO } from './estadosGolpe.js';
 import { stacksDe } from './condicoes.js';
-import { sentePresenca } from './sentirPresenca.js';
+import { motivoDeNaoPerceber } from './sentirPresenca.js';
 import { ALTURA_MAXIMA } from './obstaculos.js';
 import { EMPURRAO_MAXIMO, normalizarEmpurrao, normalizarTecnica, descreverRequisito, DIFICULDADE_DE_TECNICA } from './empurrao.js';
 
@@ -97,17 +96,8 @@ const d20 = () => Math.floor(Math.random() * 20) + 1;
 const modDe = (ficha, atributo) => modificadorDezena(getRawBase(ficha, atributo));
 const rotulo = (a) => ROTULO_ATRIBUTO[a] || a;
 
-// Por que o alvo não percebeu o golpe ('' = percebeu).
-export function motivoDeNaoPerceber(fichaAtacante, fichaAlvo) {
-    const tem = (ficha, id) => stacksDe(ficha, id) > 0;
-    if (tem(fichaAlvo, 'surpreso')) return 'Surpreso';
-    // 📡 Quem sente a presença do atacante (Sentido Cego, En) não depende de enxergar.
-    if (sentePresenca(fichaAlvo, fichaAtacante)) return '';
-    if (tem(fichaAlvo, 'cego') || tem(fichaAlvo, 'cegosurdo')) return 'Cego';
-    if (tem(fichaAtacante, 'invisivel')) return 'Atacante invisível';
-    if (tem(fichaAtacante, 'escondido') || (fichaAtacante && assassinOcultando(fichaAtacante))) return 'Atacante escondido';
-    return '';
-}
+// Por que o alvo não percebeu o golpe ('' = percebeu): core/sentirPresenca.js.
+export { motivoDeNaoPerceber };
 
 function contexto({ fichaAtacante, fichaAlvo, vantagem = 0, tecnica = null, deTecnica = false, nomeAtacante = '' }) {
     const agarre = nomeAtacante ? agarrePor(fichaAlvo, nomeAtacante) : 0; // agarrado por quem arremessa

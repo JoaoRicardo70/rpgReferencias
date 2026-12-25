@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import useStore from '../../stores/useStore';
 import { getMaximo } from '../../core/attributes.js';
-import { fatorAdaptacao, getFracaoAdaptacao, getTurnosAdaptacao, mediaAdaptacao, limitarFracaoAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
+import { fracaoDaAdaptacao } from '../../core/origemAdaptacao';
+import { fatorAdaptacao, getTurnosAdaptacao, mediaAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
 import AdaptacaoPorTipo from './AdaptacaoPorTipo';
 import AdaptacaoOrigem from './AdaptacaoOrigem';
+import AdaptacaoFracao from './AdaptacaoFracao';
 import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '../../core/zenkai';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
@@ -440,7 +442,7 @@ function PaginaMarcadores() {
     // 🧬 ADAPTAÇÃO (por diferença de Poder) — regra em core/adaptacao.js: no início do turno do portador mede a diferença de Poder para o
     // oponente mais forte da cena e compõe o ganho num fator de combate; ao fim da luta a média das % vira ganho permanente.
     const adaptacaoLigada = minhaFicha?.combate?.adaptacaoLigada === true;
-    const adaptacaoFracao = getFracaoAdaptacao(minhaFicha);
+    const adaptacaoFracao = fracaoDaAdaptacao(minhaFicha).valor;
     const adaptacaoTurnos = getTurnosAdaptacao(minhaFicha);
     const adaptacaoFatorAtual = fatorAdaptacao(minhaFicha);
     const adaptacaoMedia = mediaAdaptacao(minhaFicha);
@@ -672,11 +674,7 @@ function PaginaMarcadores() {
                 <AdaptacaoOrigem ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
 
                 <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', flexWrap: 'wrap' }}>
-                    <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', padding: '15px', border: '1px dashed #aa00ff' }}>
-                        <span style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase', opacity: 0.7, color: '#aa00ff' }}>Fração da diferença (%)</span>
-                        <CampoMagico valor={adaptacaoFracao} onChange={v => { const n = Number(v); if (isNaN(n)) return; updateFicha(f => { if (!f.combate) f.combate = {}; f.combate.adaptacaoFracao = limitarFracaoAdaptacao(n); }); callSave(); }} type="number" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', borderBottomColor: '#aa00ff', color: '#aa00ff' }} />
-                        <span style={{ fontSize: '0.75em', opacity: 0.7 }}>Entre 0 e 100 (padrão 50).</span>
-                    </div>
+                    <AdaptacaoFracao ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
 
                     <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', padding: '15px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #aa00ff' }}>
                         <span style={{ fontSize: '0.8em', fontWeight: 'bold', textTransform: 'uppercase', opacity: 0.7, color: '#aa00ff' }}>Turnos registrados</span>

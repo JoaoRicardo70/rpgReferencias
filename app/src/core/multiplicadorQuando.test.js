@@ -21,7 +21,8 @@ describe('helpers de multiplicador com quando', () => {
     });
     it('opcoes: multiplicador so oferece Sempre, Em combate, Empunhando e Eu com estado; as demais ficam inteiras', () => {
         expect(opcoesQuandoPara('mgeral').map(o => o.id)).toEqual(['sempre', 'em_combate', 'empunhando_arma', 'eu_com_estado', 'aliados_em_campo']);
-        expect(opcoesQuandoPara('base')).toBe(OPCOES_QUANDO);
+        expect(opcoesQuandoPara('base', 'desvantagem_atacante')).toEqual(OPCOES_QUANDO);
+        expect(opcoesQuandoPara('base')).toEqual(OPCOES_QUANDO.filter(o => o.id !== 'ataque_surpresa'));
     });
     it('normalizacao: aceita as permitidas e rejeita as de alvo', () => {
         expect(normalizarQuandoMultiplicador('')).toBe('');

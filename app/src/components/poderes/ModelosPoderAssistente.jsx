@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
 import { useFichaAtiva, useSalvarImediatoAtivo } from '../Ficha Def/FichaAlvoContext';
 import { confirmarExcecaoRaca } from '../shared/ConfirmarExcecaoRaca';
+import { ADAPTACAO_FRACAO_PADRAO } from '../../core/adaptacao';
 import {
     MODELOS, MODOS_GANHO, ORIGENS_PODER, obterModelo, selecaoPadrao, paramsPadrao, normalizarSelecao, normalizarParams, normalizarOrigem,
     acharPoderDoModelo, temGanhoLegado, planejarModelo, aplicarModeloNaFicha,
@@ -186,7 +187,7 @@ export default function ModelosPoderAssistente() {
                                 <li>{plano.poderes} poder novo, {plano.efeitos} efeito(s) de status</li>
                                 <li>{plano.contadores} contador(es) novo(s){plano.contadoresAtualizados > 0 ? `, ${plano.contadoresAtualizados} ajustado(s) (nome/limites)` : ''}{plano.contadoresRemovidos > 0 ? `, ${plano.contadoresRemovidos} removido(s)` : ''}</li>
                                 <li>{plano.gatilhos} gatilho(s) {criarOpcionais ? 'opcionais e desarmados' : 'automáticos e armados'}</li>
-                                {plano.adaptacao && <li>Liga a Adaptação: {String(plano.adaptacao.fracao).replace('.', ',')}% da diferença de Poder para o oponente mais forte, por turno</li>}
+                                {plano.adaptacao && <li>Liga a Adaptação: {String(plano.adaptacao.fracao).replace('.', ',')}%{plano.adaptacao.fracao === ADAPTACAO_FRACAO_PADRAO ? ' (automática: 65% em Infinity, 80% em Singularidade)' : ''} da diferença de Poder para o oponente mais forte, por turno</li>}
                                 {plano.zenkai && <li>Liga o Zenkai: teto de {String(plano.zenkai.teto).replace('.', ',')}% por combate (pontuação {String(plano.zenkai.pontuacaoRef).replace('.', ',')} enche o teto); o Mestre ajusta o valor ao encerrar o combate. Pesos: {Object.entries(plano.zenkai.pesos).map(([k, v]) => `${k} ${String(v).replace('.', ',')}`).join(', ')}. Pontuação = soma de peso × fator (dano, energia, fadiga, duração, quase morte, Formas) e Zenkai % = teto × pontuação ÷ referência × fator do oponente (padrões são suposições a revisar).</li>}
                                 {modelo.temOrigem && <li>Origem: {origem.tipo === 'independente' ? 'independente' : `herdada${origem.fonte ? ` de ${origem.fonte}` : ' de um ser'}`}</li>}
                             </ul>
