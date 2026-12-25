@@ -11,6 +11,7 @@ import { efeitosAtivosDoItem } from './efeitosItem.js';
 import { calcularFatorMultiplicadorForca } from './poder.js';
 import { modificadoresDeEstados } from './condicoes.js';
 import { menorFatorCuraReduzida } from './suporte.js';
+import { motivoDeNaoPerceber } from './sentirPresenca.js';
 import { somarEfeitosBase, valoresDeEfeitos, montarContextoDeCombate, condicoesDoGolpe, desvantagemImpostaAoAtacante, temAcertoAutomatico, multiplicadoresCriticoExtra, dadosBonusDeDano } from './efeitosCondicionais.js';
 import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
@@ -545,7 +546,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const vantagemEfeitos = somaEfeitos('vantagem', 'ataque');
     // 🛡️ Alvo-personagem com o efeito DESVANTAGEM_ATACANTE impõe dados de desvantagem a quem o ataca.
     const fichaDoAlvo = alvo && typeof alvo === 'object' ? (alvo.isPersonagem && alvo.ficha ? alvo.ficha : null) : null;
-    const desvantagemDoAlvo = aplicarDesvantagemDoAlvo ? desvantagemImpostaAoAtacante(fichaDoAlvo, minhaFicha) : 0;
+    const desvantagemDoAlvo = aplicarDesvantagemDoAlvo ? desvantagemImpostaAoAtacante(fichaDoAlvo, minhaFicha, { atacadoDeSurpresa: () => !!motivoDeNaoPerceber(minhaFicha, fichaDoAlvo) }) : 0;
     const desvantagemEfeitos = somaEfeitos('desvantagem', 'ataque') + desvantagemDoAlvo;
     const pisoD20 = Math.max(0, ...valoresDeEfeitos(minhaFicha, 'piso_d20', { contexto, rolagem: rolagemAtaque, escopoPadrao: 'teste' }).map(v => Math.floor(v)));
     // 🤝 Aliados que me ajudam contra este alvo (core/ajudar.js): +1 vantagem cada. Só em golpe de alvo único.

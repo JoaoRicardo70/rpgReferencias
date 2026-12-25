@@ -12,6 +12,7 @@ import { BASE_CA } from './utils.js';
 import { getPoderParaDisputa } from './disputaPoder.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, TEXTO_DANO_VERDADEIRO, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
+import { rotuloAlvoDano } from './alvoDano.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { passosSobDominioSimples } from './dominioSimples.js';
 import { motivoOutroPlano, chavesDePlanosAbertos } from './planoExpansao.js';
@@ -123,11 +124,12 @@ export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, niv
     if (!alvo || !alvo.isPersonagem) return { final: inicial, detalhe: [], texto: '' };
     let passos = getPassosReducaoDano(alvo.ficha, elemento, undefined, tipoGolpe, tiposDano);
     if (elemento) {
+        const elementoDaDefesa = passos.convertido ? rotuloAlvoDano(passos.convertido) : elemento;
         const nivelDefensor = nivelDefensorOverride !== null && nivelDefensorOverride !== undefined && nivelDefensorOverride !== ''
             ? Number(nivelDefensorOverride) || 0
-            : getNivelDominio(alvo.ficha, elemento);
+            : getNivelDominio(alvo.ficha, elementoDaDefesa);
         const reducaoDominio = calcularReducaoDanoElemental(nivelDefensor, Number(nivelAtacante) || 0);
-        acrescentarPassoDominio(passos, `Domínio (${elemento})`, reducaoDominio * 100, tiposDano);
+        acrescentarPassoDominio(passos, `Domínio (${elementoDaDefesa})`, reducaoDominio * 100, tiposDano);
     }
     if (dominioSimples) passos = passosSobDominioSimples(passos);
     passos.push(...passosDoCenario(cenario, { elemento, tipoGolpe, tiposDano, ajuste }));

@@ -9,7 +9,7 @@
 //     mais forte), ele MANTÉM O GANHO DO TURNO ANTERIOR (repete o último g, de novo composto) até o oponente voltar a ultrapassá-lo; aí a
 //     conta pela diferença volta. Se nunca houve ganho (o oponente já começou mais fraco), o ganho é 0 até o oponente passar o portador.
 //     Dados inválidos: nada é registrado.
-//  2. Ganho do turno  g = fração/100 × d  (fração padrão 50, editável 0–100). Ex.: oponente 10% mais forte -> g = 5%.
+//  2. Ganho do turno  g = fração/100 × d  (fração padrão 50; Infinity 65, Singularidade 80, pela origem: core/origemAdaptacao.js; editável 0–100). Ex.: oponente 10% mais forte -> g = 5%.
 //  3. Durante o combate o ganho é COMPOSTO sobre o Poder Calculado: fator F = Π(1 + g_i/100).
 //     Turno 1 +5% -> ×1,05; turno 2 +25% -> ×1,05 × 1,25. A diferença de cada turno é medida com o Poder ATUAL do portador (já com o F
 //     acumulado), então ela encolhe sozinha conforme ele se adapta. O F entra em core/poder.js > calcularPoderAtual (e na réplica de
@@ -22,7 +22,7 @@
 //     O botão "Zerar" do painel só ZERA, sem converter.
 //  5. O turno só conta na média se houve um oponente válido (com Poder definido); sem oponente nada é registrado.
 //
-// Campos em ficha.combate: adaptacaoLigada (bool), adaptacaoFracao (padrão 50), adaptacaoFator (padrão 1), adaptacaoSoma (soma dos g em %),
+// Campos em ficha.combate: adaptacaoLigada (bool), adaptacaoFracao e adaptacaoFracaoManual (ajuste à mão; sem ele, pela origem), adaptacaoFator (padrão 1), adaptacaoSoma (soma dos g em %),
 // adaptacaoTurnos (contagem), adaptacaoUltimo ({ gain, diferenca, poderOponente, poderPortador, oponenteNome, repetido }; `gain` também é a base do ganho repetido no turno seguinte).
 // Os campos legados municoAuto/municoTurnos/municoPorTurno das fichas antigas são IGNORADOS.
 //
@@ -52,6 +52,29 @@ export function limitarFracaoAdaptacao(v) {
     const n = Number(v);
     if (!Number.isFinite(n)) return ADAPTACAO_FRACAO_PADRAO;
     return Math.min(ADAPTACAO_FRACAO_MAX, Math.max(ADAPTACAO_FRACAO_MIN, n));
+}
+
+// Há uma fração ajustada à mão? Sem ela, quem decide é a categoria da origem (core/origemAdaptacao.js > fracaoDaAdaptacao).
+// Toda ficha nasce com 50 gravado (useStore > fichaPadrao), então 50 só é ajuste manual com a marca adaptacaoFracaoManual; outro valor
+// sem a marca vem de antes dela existir e foi digitado.
+export function temFracaoManual(ficha) {
+    const c = ficha && ficha.combate;
+    const bruta = c ? c.adaptacaoFracao : undefined;
+    if (bruta === undefined || bruta === null || bruta === '' || !Number.isFinite(Number(bruta))) return false;
+    return c.adaptacaoFracaoManual === true || Number(bruta) !== ADAPTACAO_FRACAO_PADRAO;
+}
+
+// Grava no RASCUNHO o ajuste manual; null ou vazio = volta à automática (o 50 fica, sem a marca).
+export function definirFracaoManual(ficha, valor) {
+    if (!ficha) return;
+    if (!ficha.combate || typeof ficha.combate !== 'object') ficha.combate = {};
+    if (valor === null || valor === undefined || valor === '') {
+        ficha.combate.adaptacaoFracao = ADAPTACAO_FRACAO_PADRAO;
+        delete ficha.combate.adaptacaoFracaoManual;
+        return;
+    }
+    ficha.combate.adaptacaoFracao = limitarFracaoAdaptacao(valor);
+    ficha.combate.adaptacaoFracaoManual = true;
 }
 
 // Fração configurada da ficha (0–100; ausente/inválida -> 50).
@@ -110,7 +133,7 @@ export function escolherOponente(candidatos) {
 const fmtPerc = (n) => (Number(n) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 const fmtFator = (n) => (Number(n) || 1).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 
-// Registra o turno no RASCUNHO. `medida` = { poderPortador, poderOponente, nomeOponente }. Devolve { gain, texto } ou null (nada registrado:
+// Registra o turno no RASCUNHO. `medida` = { poderPortador, poderOponente, nomeOponente, fracao? (sem ela, a da ficha) }. Devolve { gain, texto } ou null (nada registrado:
 // Adaptação desligada, sem oponente válido, Poder do portador desconhecido ou teto de turnos). Nunca lança.
 export function registrarTurnoAdaptacao(ficha, medida) {
     const c = ficha && ficha.combate;
@@ -120,7 +143,7 @@ export function registrarTurnoAdaptacao(ficha, medida) {
     if (!Number.isFinite(po) || po < 0 || !Number.isFinite(pp) || pp <= 0) return null;
     const turnos = getTurnosAdaptacao(ficha);
     if (turnos >= LIMITE_ADAPTACAO_TURNOS) return null;
-    const { diferenca, ganho } = calcularGanhoAdaptacao(pp, po, getFracaoAdaptacao(ficha));
+    const { diferenca, ganho } = calcularGanhoAdaptacao(pp, po, medida.fracao ?? getFracaoAdaptacao(ficha));
     // Portador igual/mais forte (diferença <= 0): repete o ganho do turno anterior (0 se nunca houve ganho).
     const repete = !(diferenca > 0);
     const anterior = numero(c.adaptacaoUltimo && c.adaptacaoUltimo.gain);

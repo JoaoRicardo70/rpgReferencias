@@ -39,7 +39,7 @@ export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora 
         const fatorVida = fatorDaFicha(ficha);
         const vidaEmPontos = vidaMaxEmPontos(getVidaMaxExibidaFicha(ficha) || 0, fatorVida);
         if (s.cura) {
-            const cura = calcularCuraSuporte(s, { vidaMaxExibida: vidaEmPontos, eficacia: calcularEficaciaCura(ficha), rolar });
+            const cura = calcularCuraSuporte(s, { vidaMaxExibida: vidaEmPontos, eficacia: calcularEficaciaCura(ficha), rolar, fichaDeQuemUsa: fichas[meuNome] });
             const maxBruto = getVidaMaxBrutaNpc(ficha);
             const atual = Number(ficha.vida && ficha.vida.atual);
             if (Number.isFinite(atual) && maxBruto > 0) {

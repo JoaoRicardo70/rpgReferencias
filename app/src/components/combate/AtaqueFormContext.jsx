@@ -7,6 +7,8 @@ import { poderBloqueado } from '../../core/racas';
 import { getEfeitosDeClasse } from '../../core/attributes';
 import { getVitalMxDisplay, getVidaTotalMaxDisplay, danoExibidoParaBruto, FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
 import { calcularDano } from '../../core/engine';
+import { imbuirArma } from '../../core/imbuirArma';
+import { somarBuffTemporario } from '../../core/suporte';
 import { montarHabilidadesDoGolpe, temFatores } from '../../core/configGolpe';
 import { escalarEfeitosPorEstagio } from '../../core/estagios';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
@@ -776,6 +778,14 @@ export function AtaqueFormProvider({ children }) {
         if (!ehReuso) {
             // 🥋 O custo reduzido de um Follow Up oferecido vale só para este golpe: já entrou na conta (só no calcularDano), agora sai.
             if (minhaFicha.combate && minhaFicha.combate.reducaoCustoFollowUp !== undefined) updateFicha(ficha => { limparReducaoCusto(ficha); });
+            // ⚔️ Afinidade Elemental: a técnica elemental usada deixa parte dos dados na arma, para os PRÓXIMOS golpes.
+            // Só o que foi USADO neste golpe: um Poder que fica ligado não imbui a arma de novo a cada ataque.
+            const usadas = new Set([...magiasDoGolpe, ...poderesDoGolpe.filter(p => p && (p.uso === 'ataque' || p.uso === 'infusao'))].map(x => String(x.id)));
+            const imbuida = imbuirArma(minhaFicha, todasHabilidades.filter(h => usadas.has(String(h.id))));
+            if (imbuida) {
+                updateFicha(ficha => { ficha.buffsTemporarios = somarBuffTemporario(ficha.buffsTemporarios, imbuida.buff); });
+                useStore.getState().adicionarAviso?.(imbuida.texto, 'info');
+            }
             salvarFichaSilencioso();
             setForcarCritNormal(false); setForcarCritFatal(false); setIgnorarTravaAcerto(false);
         }

@@ -42,7 +42,7 @@ describe('EfeitosHabilidadeCampos anula/invoca', () => {
         render(<Caixa ver={{}} com={false} />);
         abrir();
         expect(screen.queryByText(/Anula no alvo/)).toBeNull();
-        expect(screen.queryByLabelText(/Invoca cópias/)).toBeNull();
+        expect(screen.queryByLabelText(/Invoca/)).toBeNull();
     });
     it('marca as duas anulações', () => {
         const ver = {};
@@ -56,14 +56,14 @@ describe('EfeitosHabilidadeCampos anula/invoca', () => {
         const ver = {};
         render(<Caixa ver={ver} />);
         abrir();
-        fireEvent.click(screen.getByLabelText(/Invoca cópias/));
+        fireEvent.click(screen.getByLabelText(/Invoca/));
         expect(ver.f.invoca).toEqual({ quantidade: '1d4', nome: 'Sombra', imunidade: 'nenhuma' });
         fireEvent.change(screen.getByLabelText('Quantas cópias'), { target: { value: '3' } });
         fireEvent.change(screen.getByLabelText('Nome das cópias'), { target: { value: 'Clone' } });
         fireEvent.click(screen.getByLabelText('invisíveis'));
         fireEvent.change(screen.getByLabelText('Imunidade das cópias'), { target: { value: 'exceto_selo' } });
         expect(ver.f.invoca).toEqual({ quantidade: '3', nome: 'Clone', invisivel: true, imunidade: 'exceto_selo' });
-        fireEvent.click(screen.getByLabelText(/Invoca cópias/));
+        fireEvent.click(screen.getByLabelText(/Invoca/));
         expect(ver.f.invoca).toBeNull();
     });
     it('já configurado abre sozinho', () => {

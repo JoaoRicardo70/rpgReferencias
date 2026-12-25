@@ -118,7 +118,7 @@ describe('fluxo em 3 etapas', () => {
         expect(screen.getByText(/1 poder novo, 0 efeito/)).toBeTruthy();
         expect(screen.getByText(/1 contador\(es\) novo\(s\)/)).toBeTruthy();
         expect(screen.getByText(/2 gatilho\(s\) automáticos e armados/)).toBeTruthy();
-        expect(screen.getByText(/Liga a Adaptação: 50% da diferença de Poder/)).toBeTruthy();
+        expect(screen.getByText(/Liga a Adaptação: 50% .*da diferença de Poder/)).toBeTruthy();
         expect(screen.getByText(/Origem: herdada de Reid/)).toBeTruthy();
         expect(screen.getAllByText(/não existe no app/).length).toBe(4);
         expect(screen.getByRole('button', { name: 'Aplicar' })).toBeTruthy();

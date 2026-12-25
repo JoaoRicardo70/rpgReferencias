@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
@@ -10,7 +11,7 @@ function montar(ficha) {
     const state = { minhaFicha: ficha, updateFicha: vi.fn((cb) => cb(ficha)), isMestre: true };
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
     render(<ClassificacaoPanel />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'acumulativo' } });
+    irParaCapitulo('acumulativo');
 }
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);

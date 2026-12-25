@@ -8,6 +8,7 @@ import { calcularDisputaPoder, getPoderDeEntidade, aplicarDisputaAoDano, descrev
 import { escalarDanoPelaVida, getVidaMaxExibidaFicha } from './danoProporcional.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
+import { rotuloAlvoDano } from './alvoDano.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from './dominioSimples.js';
 import { FATOR_EXIBICAO_VITAIS, danoExibidoParaBruto } from './vitals.js';
@@ -48,9 +49,10 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     const ehVerdadeiro = ehDanoVerdadeiro(verdadeiro);
     let passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento, undefined, '', tiposDano);
     if (elemento && !ehVerdadeiro) {
-        const nivelDefensor = nivelOverride !== null ? nivelOverride : getNivelDominio(fichaReducao, elemento);
+        const elementoDaDefesa = passos.convertido ? rotuloAlvoDano(passos.convertido) : elemento;
+        const nivelDefensor = nivelOverride !== null ? nivelOverride : getNivelDominio(fichaReducao, elementoDaDefesa);
         const reducaoDominio = calcularReducaoDanoElemental(nivelDefensor, nivelAtacante);
-        acrescentarPassoDominio(passos, `Domínio (${elemento})`, reducaoDominio * 100, tiposDano);
+        acrescentarPassoDominio(passos, `Domínio (${elementoDaDefesa})`, reducaoDominio * 100, tiposDano);
     }
     // 🛡️ Domínio Simples de quem golpeia alcançando o alvo: Resistências ignoradas, Imunidade vira Resistência (core/dominioSimples.js).
     if (!ehVerdadeiro && atacante && atacante.ficha && dominioSimplesAlcanca(atacante.ficha, fichaReducao, cenario)) passos = passosSobDominioSimples(passos);

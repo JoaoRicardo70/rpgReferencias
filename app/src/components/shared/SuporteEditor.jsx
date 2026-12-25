@@ -2,6 +2,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import useStore from '../../stores/useStore';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import EditorBuffs from '../combos/EditorBuffs';
+import EscalaCura from './EscalaCura';
 import { lerAlvoDeEditor, acharAlvoParaGravar } from './alvoDeEditor';
 import { normalizarSuporte, suporteDoItem, ehConsumivel, quantidadeDoConsumivel, TIPOS_ESCUDO_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE, MODOS_ALVO_SUPORTE, MODOS_SUPORTE, DURACOES_SUPORTE, ACOES_SUPORTE, LIMITES_SUPORTE } from '../../core/suporte';
 import { usarSuporte, ROTULO_ENERGIA_SUPORTE } from '../../services/suporte';
@@ -97,6 +98,7 @@ export default function SuporteEditor({ colecao, itemId, estado = 'base' }) {
                         <label className="estados-golpe-check">+ <input className="input-neon estados-golpe-num" type="number" min="0" aria-label="Cura fixa" value={form.cura.fixo} onChange={e => alterarCura({ fixo: parseFloat(e.target.value) || 0 })} /></label>
                         <label className="estados-golpe-check">+ <input className="input-neon estados-golpe-num" type="number" min="0" max="1000" aria-label="Cura em porcentagem da Vida" value={form.cura.percVida} onChange={e => alterarCura({ percVida: parseFloat(e.target.value) || 0 })} />% da Vida</label>
                     </div>
+                    <EscalaCura escala={form.cura.escala} onChange={escala => alterarCura({ escala })} />
                     {passivo && <div className="estados-golpe-linha">
                         <span className="estados-golpe-check">Regenera energias (% do máximo por turno):</span>
                         {[['mana', 'Mana'], ['aura', 'Aura'], ['chakra', 'Chakra'], ['corpo', 'Corpo']].map(([k, rotulo]) => (

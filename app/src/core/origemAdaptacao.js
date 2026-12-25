@@ -1,6 +1,7 @@
 // ==========================================
 // 🧬 ORIGEM DA ADAPTAÇÃO — de onde vem a Adaptação (core/adaptacao.js) deste personagem: um item do Grimório dele (Poder, Infinity,
-// Singularidade, Forma, Habilidade...) ou um texto livre. Lógica pura. A conta da Adaptação é a mesma para todos; a origem diz quem a dá.
+// Singularidade, Forma, Habilidade...) ou um texto livre. Lógica pura. A conta da Adaptação é a mesma para todos; a CATEGORIA da origem
+// muda a fração da diferença de Poder ganha por turno (FRACAO_POR_CATEGORIA), e a fração digitada na ficha sempre vence a da categoria.
 //   ficha.combate.adaptacaoOrigem = { tipo: 'poder', id, nome, exige?: true, como? } | { tipo: 'livre', nome, como? }
 //     exige = Adaptação ATIVA: só ganha no turno enquanto o item estiver ligado (e não anulado). Sem ele, é PASSIVA (padrão): sempre age.
 //     como = como ela funciona neste personagem (texto)
@@ -10,6 +11,11 @@
 import { categoriaDoPoderFicha, infoCategoriaPoder } from './categoriasPoder.js';
 import { itemAnulado } from './anulacao.js';
 import { habilidadeEhSecreta } from './habilidadesPoder.js';
+import { ADAPTACAO_FRACAO_PADRAO, getFracaoAdaptacao, temFracaoManual } from './adaptacao.js';
+
+// Fração (%) de cada categoria; as outras (e sem origem) usam o padrão, 50. Nenhuma chega a 100: com 100% o portador ALCANÇA o oponente
+// no primeiro turno e, por regra, quem alcançou repete o último ganho a cada turno: o Poder dispararia.
+export const FRACAO_POR_CATEGORIA = { infinity: 65, singularidade: 80 };
 
 export const LIMITE_NOME_ORIGEM = 60;
 export const LIMITE_COMO_ORIGEM = 300;
@@ -54,7 +60,7 @@ export function origemDaAdaptacao(ficha) {
         automatica = true;
         o = { tipo: 'poder', id: String(doModelo.id), nome: texto(doModelo.nome, LIMITE_NOME_ORIGEM) };
     }
-    const base = { tipo: o.tipo, nome: o.nome, categoria: '', icone: '🧬', como: o.como || '', exige: o.exige === true, podeExigir: o.tipo === 'poder', ligado: true, falta: false, secreta: false, automatica, item: null };
+    const base = { tipo: o.tipo, nome: o.nome, categoria: '', categoriaId: '', icone: '🧬', como: o.como || '', exige: o.exige === true, podeExigir: o.tipo === 'poder', ligado: true, falta: false, secreta: false, automatica, item: null };
     if (o.tipo === 'livre') return base;
     const item = acharItem(ficha, o);
     if (!item) return { ...base, ligado: false, falta: true };
@@ -63,6 +69,7 @@ export function origemDaAdaptacao(ficha) {
         ...base, item,
         nome: texto(item.nome, LIMITE_NOME_ORIGEM) || o.nome,
         categoria: (info && info.singular) || '',
+        categoriaId: (info && info.id) || '',
         icone: (info && info.icone) || '🧬',
         // Uso direto (core/usoDireto.js) nunca fica ligado: não há como exigir, então a Adaptação é sempre passiva.
         podeExigir: item.uso !== 'direto',
@@ -70,6 +77,14 @@ export function origemDaAdaptacao(ficha) {
         ligado: !!item.ativa && !itemAnulado(ficha, 'poderes', item.id),
         secreta: categoriaDoPoderFicha(item) === 'habilidadeRaca' || !!item.genjutsu || habilidadeEhSecreta(item) || habilidadeEhSecreta(item.direto),
     };
+}
+
+// A fração em vigor: { valor, manual, daCategoria, categoria }. daCategoria = a que valeria sem o ajuste manual.
+export function fracaoDaAdaptacao(ficha) {
+    const o = origemDaAdaptacao(ficha);
+    const daCategoria = (o && FRACAO_POR_CATEGORIA[o.categoriaId]) || ADAPTACAO_FRACAO_PADRAO;
+    const manual = temFracaoManual(ficha);
+    return { valor: manual ? getFracaoAdaptacao(ficha) : daCategoria, manual, daCategoria, categoria: (o && o.categoria) || '' };
 }
 
 // "Conversão (Poder)"; '' sem origem ou sem nome.
@@ -92,7 +107,10 @@ export function motivoAdaptacaoParada(ficha) {
 export function textoComOrigem(ficha, frase) {
     const o = origemDaAdaptacao(ficha);
     const rotulo = o && !o.secreta && !o.automatica && !o.falta ? rotuloOrigemAdaptacao(ficha) : '';
-    return rotulo ? String(frase || '').replace(/^Adaptação:/, () => `Adaptação de ${rotulo}:`) : String(frase || '');
+    if (rotulo) return String(frase || '').replace(/^Adaptação:/, () => `Adaptação de ${rotulo}:`);
+    // Ganho ÷ diferença = fração, que diria a categoria da origem escondida: a diferença sai do texto (o dono a vê no painel dele).
+    const f = fracaoDaAdaptacao(ficha);
+    return !f.manual && f.valor !== ADAPTACAO_FRACAO_PADRAO ? String(frase || '').replace(/^([\s\S]*) \+[\d.,]+% mais forte\) —/, '$1 mais forte) —') : String(frase || '');
 }
 
 // Itens do Grimório que podem ser a origem, por categoria: [{ categoria, rotulo, itens: [{ id, nome }] }].

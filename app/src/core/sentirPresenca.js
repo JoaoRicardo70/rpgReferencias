@@ -48,3 +48,15 @@ export function presencasSentidas(sensores, fichas, cenario, tokensOcultos = [])
         .flatMap(quemSente => candidatos.filter(n => n !== quemSente && sentePresenca(fichas[quemSente], fichas[n], cenario, planos))
             .map(sentido => ({ quemSente, sentido, soMestre: ocultos.has(sentido) })));
 }
+
+// Por que o alvo não percebeu o golpe ('' = percebeu).
+export function motivoDeNaoPerceber(fichaAtacante, fichaAlvo) {
+    const tem = (ficha, id) => stacksDe(ficha, id) > 0;
+    if (tem(fichaAlvo, 'surpreso')) return 'Surpreso';
+    // 📡 Quem sente a presença do atacante (Sentido Cego, En) não depende de enxergar.
+    if (sentePresenca(fichaAlvo, fichaAtacante)) return '';
+    if (tem(fichaAlvo, 'cego') || tem(fichaAlvo, 'cegosurdo')) return 'Cego';
+    if (tem(fichaAtacante, 'invisivel')) return 'Atacante invisível';
+    if (tem(fichaAtacante, 'escondido') || (fichaAtacante && assassinOcultando(fichaAtacante))) return 'Atacante escondido';
+    return '';
+}

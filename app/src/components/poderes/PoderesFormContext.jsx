@@ -255,6 +255,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         // 🛡️ Redução de dano: contra qual dano vale (vazio = todo dano; sobra do escopo de outro atributo também, como o campo mostra).
         if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) {
             esc = normalizarEscopo(escopo, atributo) || '';
+            if (atributo === 'converter_elemento' && !esc) { alert('Escolha em qual elemento o golpe recebido se converte.'); return null; }
             if (atributo === 'reducao_dano_fixa' && !(parseFloat(valor) > 0)) { alert('Redução fixa: use um valor maior que 0 (quantos pontos de dano são negados por golpe).'); return null; }
         }
         // 🔢 Escalas (core/efeitos-resolver.js): por contador e/ou por aliado em campo; fator numérico diferente de 0 (até 1.000.000); dado de dano não escala.

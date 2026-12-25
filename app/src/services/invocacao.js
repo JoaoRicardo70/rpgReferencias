@@ -50,6 +50,9 @@ export async function invocarCopias({ dono, fichaDono, poder, invoca, alvo = '',
     const inv = normalizarInvoca(invoca);
     if (!inv || !fichaDono) return { erro: 'Invocação sem dados.' };
     const estado = useStore.getState();
+    // 👻 Espírito com ficha própria: a base é a ficha do NPC, que continua intacta na mesa.
+    const fichaBase = inv.quem ? (estado.personagens || {})[inv.quem] : null;
+    if (inv.quem && !fichaBase) return { erro: `${inv.quem} não está na mesa: peça ao Mestre para conferir a ficha.` };
     const cenaId = (estado.cenario && estado.cenario.ativa) || 'default';
     const dispensadas = await dispensarInvocacoes(dono, poder && poder.id);
     const quantidade = rolarQuantidade(inv.quantidade, rolar);
@@ -57,7 +60,7 @@ export async function invocarCopias({ dono, fichaDono, poder, invoca, alvo = '',
     const posicaoDono = getPosicaoEntidade(fichaDono, cenaId);
     const ocupadas = Object.entries(personagens).filter(([n]) => !dispensadas.includes(n)).map(([, f]) => getPosicaoEntidade(f, cenaId)).filter(Boolean);
     const nomesUsados = Object.keys(personagens).filter(n => !dispensadas.includes(n));
-    const copias = montarInvocacoes({ fichaDono, dono, fonte: { id: poder && poder.id, nome: poder && poder.nome }, invoca: inv, quantidade, alvo, cenaId, posicaoDono, ocupadas, encher: encherVitais, nomesUsados });
+    const copias = montarInvocacoes({ fichaDono, fichaBase, dono, fonte: { id: poder && poder.id, nome: poder && poder.nome }, invoca: inv, quantidade, alvo, cenaId, posicaoDono, ocupadas, encher: encherVitais, nomesUsados });
     if (!copias.length) return { erro: 'Não sobrou nome livre para as cópias.' };
     // Invisíveis: o nome entra na lista de ocultos ANTES da ficha, para ninguém ver a cópia nem por um instante.
     if (inv.invisivel) await mudarOcultos(mesaId, copias.map(c => c.nome), []);

@@ -29,7 +29,7 @@ describe('Verg: etapa de partes e Resumo', () => {
     });
     it('Resumo padrao: "Liga a Adaptação: 50% da diferença de Poder..."', () => {
         render(<ModelosPoderAssistente />); abrir(); escolher('Verg Avesta'); proximo();
-        expect(screen.getByText('Liga a Adaptação: 50% da diferença de Poder para o oponente mais forte, por turno')).toBeTruthy();
+        expect(screen.getByText('Liga a Adaptação: 50% (automática: 65% em Infinity, 80% em Singularidade) da diferença de Poder para o oponente mais forte, por turno')).toBeTruthy();
     });
     it('taxa decimal aparece com virgula no Resumo', () => {
         render(<ModelosPoderAssistente />); abrir(); escolher('Verg Avesta');

@@ -53,16 +53,27 @@ export function rotuloAlvoDano(alvo) {
 }
 
 // Atributos de efeito cujo escopo (opcional) é um alvo de dano; vazio = todo dano.
-export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa'];
+// O converter_elemento (core/converterElemento.js) usa o mesmo campo, mas só aceita um elemento: aquele em que o golpe recebido se transforma.
+export const ATRIBUTO_CONVERTER_ELEMENTO = 'converter_elemento';
+export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa', ATRIBUTO_CONVERTER_ELEMENTO];
+
+const ehElementoDeDestino = (id) => id !== 'fisico' && ELEMENTOS_SISTEMA.some(e => e.id === id);
+
+// Como normalizarAlvoDano, mas pela regra do atributo (null = inválido para ele).
+export function normalizarAlvoDoEfeito(atributo, valor) {
+    const alvo = normalizarAlvoDano(valor);
+    if (atributo !== ATRIBUTO_CONVERTER_ELEMENTO) return alvo;
+    return alvo && ehElementoDeDestino(alvo) ? alvo : null;
+}
 
 // Para os formulários: { escopo } canônico do efeito de redução, ou {} (outro atributo, "todo dano" ou sobra de outro campo).
 export function campoEscopoDaReducao(atributo, escopo) {
-    const alvo = ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo) ? normalizarAlvoDano(escopo) : '';
+    const alvo = ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo) ? normalizarAlvoDoEfeito(atributo, escopo) : '';
     return alvo ? { escopo: alvo } : {};
 }
 
-// " contra Elementos Avançados" ('' nos outros efeitos).
-export const textoContraDoEfeito = (e) => (e && e.escopo && ATRIBUTOS_COM_ESCOPO_DANO.includes(e.atributo) ? ` contra ${rotuloAlvoDano(e.escopo)}` : '');
+// " contra Elementos Avançados", " em Água" ('' nos outros efeitos). Conversão sem elemento não faz nada: o texto avisa.
+export const textoContraDoEfeito = (e) => (e && e.atributo === ATRIBUTO_CONVERTER_ELEMENTO && !e.escopo ? ' (falta escolher o elemento)' : e && e.escopo && ATRIBUTOS_COM_ESCOPO_DANO.includes(e.atributo) ? ` ${e.atributo === ATRIBUTO_CONVERTER_ELEMENTO ? 'em' : 'contra'} ${rotuloAlvoDano(e.escopo)}` : '');
 
 // Grupos para os seletores (`Todo dano` fica por conta de quem usa).
 export const GRUPOS_ALVO_DANO = [
@@ -72,3 +83,5 @@ export const GRUPOS_ALVO_DANO = [
     { titulo: 'Polaridade do elemento', itens: Object.values(POLARIDADES).map(p => ({ id: `pol:${p.id}`, rotulo: `${p.icone} Elemento ${p.nome}` })) },
     ...CATEGORIAS_ELEMENTO.map(c => ({ titulo: c, itens: ELEMENTOS_SISTEMA.filter(e => e.categoria === c).map(e => ({ id: e.id, rotulo: `${e.icone} ${e.nome}` })) })),
 ];
+// Só os elementos em que um golpe pode ser convertido.
+export const GRUPOS_ELEMENTO_DESTINO = GRUPOS_ALVO_DANO.map(g => ({ ...g, itens: g.itens.filter(i => ehElementoDeDestino(i.id)) })).filter(g => g.itens.length > 0);

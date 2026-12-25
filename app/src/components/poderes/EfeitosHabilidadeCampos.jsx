@@ -1,6 +1,8 @@
 import { IMUNIDADES_INVOCACAO } from '../../core/invocacao';
 import React, { useState } from 'react';
 import EditorBuffs from '../combos/EditorBuffs';
+import EscalaCura from '../shared/EscalaCura';
+import EspiritoInvocado from './EspiritoInvocado';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
 import { DURACOES_SUPORTE, TIPOS_ESCUDO_SUPORTE, LIMITES_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE, normalizarRestauraSuporte } from '../../core/suporte';
@@ -82,12 +84,13 @@ export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = fal
                     )}
                     {comAnulaInvoca && (
                         <div className="hab-efeitos-linha">
-                            <label title="Cria cópias de quem usa no Mapa, ao lado dele; o alvo escolhido é o alvo delas.">
-                                <input type="checkbox" checked={!!f.invoca} onChange={e => mudar('invoca', e.target.checked ? { quantidade: '1d4', nome: 'Sombra', imunidade: 'nenhuma' } : null)} /> 👥 Invoca cópias
+                            <label title="Põe no Mapa, ao lado de quem usa, cópias dele ou um espírito com ficha própria; o alvo escolhido é o alvo deles.">
+                                <input type="checkbox" checked={!!f.invoca} onChange={e => mudar('invoca', e.target.checked ? { quantidade: '1d4', nome: 'Sombra', imunidade: 'nenhuma' } : null)} /> 👥 Invoca
                             </label>
                             {f.invoca && (
                                 <>
-                                    <input className="input-neon hab-form-curto" aria-label="Quantas cópias" placeholder="1d4 ou 3" value={f.invoca.quantidade} onChange={e => mudar('invoca', { ...f.invoca, quantidade: e.target.value })} />
+                                    <EspiritoInvocado invoca={f.invoca} onChange={v => mudar('invoca', v)} />
+                                    {!f.invoca.quem && <input className="input-neon hab-form-curto" aria-label="Quantas cópias" placeholder="1d4 ou 3" value={f.invoca.quantidade} onChange={e => mudar('invoca', { ...f.invoca, quantidade: e.target.value })} />}
                                     <input className="input-neon" aria-label="Nome das cópias" placeholder="Sombra" maxLength={30} value={f.invoca.nome} onChange={e => mudar('invoca', { ...f.invoca, nome: e.target.value })} />
                                     <label><input type="checkbox" checked={!!f.invoca.invisivel} onChange={e => mudar('invoca', { ...f.invoca, invisivel: e.target.checked })} /> invisíveis</label>
                                     <select className="input-neon" aria-label="Imunidade das cópias" value={f.invoca.imunidade} onChange={e => mudar('invoca', { ...f.invoca, imunidade: e.target.value })}>
@@ -102,6 +105,7 @@ export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = fal
                         <label>+ {numero('Cura fixa', s.cura.fixo, v => cura({ fixo: v }))}</label>
                         <label>+ {numero('Cura em % da Vida', s.cura.percVida, v => cura({ percVida: v }))}% da Vida</label>
                     </div>
+                    <EscalaCura escala={s.cura.escala} onChange={escala => cura({ escala })} />
                     <div className="hab-efeitos-linha" role="group" aria-label="Energia que devolve">
                         <label>🔋 Energia {numero('Quantidade de dados da energia', s.restaura.dadosQtd, v => restaura({ dadosQtd: v }))}d{numero('Faces dos dados da energia', s.restaura.dadosFaces, v => restaura({ dadosFaces: v }))}</label>
                         <label>+ {numero('Energia fixa', s.restaura.fixo, v => restaura({ fixo: v }))}</label>

@@ -22,7 +22,7 @@ import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, filtroAliadoParaTex
 import { efeitosDeInimigosDaMesa } from './efeitosDeInimigos.js';
 import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
 import { alvoAindaNaoAgiuNaMesa } from './alvoNaoAgiu.js';
-import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDano } from './alvoDano.js';
+import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDoEfeito } from './alvoDano.js';
 import { getClasseAtivaId } from './classesMecanicas.js';
 import { tipoDoGolpeDaFicha } from './tipoGolpe.js';
 import { energiasDeclaradas, ENERGIAS_DO_GOLPE } from './energiasDaFicha.js';
@@ -105,6 +105,8 @@ export const OPCOES_QUANDO = [
     { id: 'alvo_nao_agiu', rotulo: 'Alvo que ainda não agiu no combate' },
     // Do portador: o token dele não saiu do lugar neste turno (core/movimentoNoTurno.js; só em combate).
     { id: 'nao_me_movi', rotulo: 'Eu não me movi neste turno' },
+    // Do portador, quando é ELE o atacado: só o efeito desvantagem_atacante conhece quem ataca (core/sentirPresenca.js > motivoDeNaoPerceber).
+    { id: 'ataque_surpresa', rotulo: 'Sou atacado de surpresa (só para Desvantagem do atacante)' },
     // Aliados do portador na CENA ATIVA (core/aliadosEmCampo.js), conscientes ou não, com filtro opcional por afiliação/Raça/Classe.
     { id: 'aliados_em_campo', rotulo: 'Ao menos… aliados em campo (cena ativa)', argumento: 'quantos aliados' },
     // Alguém (de qualquer lado) com o estado, na CENA ATIVA (core/estadoEmCampo.js): ex.: a Presa de um portador.
@@ -135,7 +137,7 @@ export function normalizarQuando(valor) {
         const f = normalizarFiltroAliado(textoFiltro);
         return f ? `aliados_em_campo:${n}:${filtroAliadoParaTexto(f)}` : null;
     }
-    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'nao_me_movi', 'golpe_corpo_a_corpo', 'golpe_a_distancia'].includes(base)) return base;
+    if (['primeiro_ataque_do_turno', 'ataque_com_vantagem', 'sneak_attack', 'alvo_nao_agiu', 'nao_me_movi', 'ataque_surpresa', 'golpe_corpo_a_corpo', 'golpe_a_distancia'].includes(base)) return base;
     if (base === 'golpe_energia') return ENERGIAS_DO_GOLPE.includes(semAcento(arg)) ? `golpe_energia:${semAcento(arg)}` : null;
     if (base === 'combos_finalizados') {
         const n = /^\d{1,3}$/.test(arg) ? parseInt(arg, 10) : NaN;
@@ -153,7 +155,7 @@ export function normalizarQuando(valor) {
 // um efeito "dano +10 quando empunhando espada" valeria sempre. Condição nesses atributos descarta o efeito (falha fechada).
 export const ATRIBUTOS_COM_QUANDO = [
     'acerto', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'desvantagem', 'piso_d20',
-    'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'sentir_presenca', 'ignora_contrato',
+    'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'sentir_presenca', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos',
 ];
 // ---------- ✖️ Multiplicadores com condição ----------
 // Os multiplicadores (mbase, mgeral, mformas, mabs, munico) são somados em core/attributes.js > getBuffs e core/poder.js >
@@ -168,8 +170,9 @@ export function ehPropriedadeMultiplicador(propriedade) {
 }
 
 // Opções do seletor "Quando" para a propriedade: as de multiplicador são só as permitidas acima.
-export function opcoesQuandoPara(propriedade) {
-    if (!ehPropriedadeMultiplicador(propriedade)) return OPCOES_QUANDO;
+// ataque_surpresa só é avaliada em desvantagem_atacante: nos outros atributos não aparece (a não ser que já seja a `atual`).
+export function opcoesQuandoPara(propriedade, atributo = '', atual = '') {
+    if (!ehPropriedadeMultiplicador(propriedade)) return OPCOES_QUANDO.filter(o => o.id !== 'ataque_surpresa' || atributo === 'desvantagem_atacante' || atual === o.id);
     return OPCOES_QUANDO.filter(o => o.id === 'sempre' || QUANDO_EM_MULTIPLICADOR.includes(o.id));
 }
 
@@ -227,6 +230,7 @@ export function passaQuando(efeito, contexto = {}) {
         case 'primeiro_ataque_do_turno': return ctx.primeiroAtaqueDoTurno === true;
         case 'ataque_com_vantagem': return ctx.ataqueComVantagem === true;
         case 'nao_me_movi': return ctx.naoMeMovi === true;
+        case 'ataque_surpresa': return typeof ctx.atacadoDeSurpresa === 'function' && ctx.atacadoDeSurpresa() === true;
         case 'sneak_attack':
             if (typeof ctx.alvoSemSneak === 'function' && ctx.alvoSemSneak()) return false;
             // Alvo Decifrado (Lutador Perspicaz): dispensa a vantagem, mas não vale num golpe com desvantagem.
@@ -333,7 +337,7 @@ export const OPCOES_ESCOPO = [
 
 // Devolve o escopo em forma canônica ('' = padrão) ou null se for inválido.
 export function normalizarEscopo(valor, atributo) {
-    if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return normalizarAlvoDano(valor);
+    if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return normalizarAlvoDoEfeito(atributo, valor);
     if (ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo)) {
         const id = semAcento(valor);
         return id === ESCOPO_TODOS_OS_ESTADOS || ehEstadoValido(id) ? id : null;
@@ -449,9 +453,10 @@ const somaPositivos = (valores) => valores.filter(v => Number.isFinite(v) && v >
 // 🛡️ `desvantagem_atacante`: quantos dados de desvantagem a ficha DEFENSORA impõe a quem a ataca (2 = "dupla desvantagem").
 // Vem dos efeitos da própria ficha defensora (Poder ativo/passivo, Item equipado, Forma, Pacto...).
 // A condição "quando" é checada do ponto de vista do defensor; o "alvo" do contexto é o atacante (se informado).
-export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null) {
+// `atacadoDeSurpresa` (função, opcional) = o defensor não percebe este golpe? (condição `ataque_surpresa`).
+export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null, { atacadoDeSurpresa = null } = {}) {
     if (!fichaDefensor || typeof fichaDefensor !== 'object') return 0;
-    const contexto = { ...montarContextoDeCombate(fichaDefensor, fichaAtacante), ...(fichaAtacante ? condicoesDoGolpe(fichaAtacante) : {}) };
+    const contexto = { ...montarContextoDeCombate(fichaDefensor, fichaAtacante), ...(fichaAtacante ? condicoesDoGolpe(fichaAtacante) : {}), atacadoDeSurpresa };
     const total = Math.floor(somaPositivos(valoresDeEfeitos(fichaDefensor, 'desvantagem_atacante', { contexto })));
     return Math.min(LIMITE_DESVANTAGEM_IMPOSTA, total);
 }
