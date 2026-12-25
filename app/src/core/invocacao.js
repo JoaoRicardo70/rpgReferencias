@@ -3,11 +3,14 @@
 // usada, N cópias de quem usa como figuras no Mapa (NPCs da mesa), ao lado dele.
 //
 //   habilidade.invoca = { quantidade: '1d4' | 3, nome: 'Sombra', invisivel?: true, imunidade: 'nenhuma'|'total'|'exceto_selo' }
+//   habilidade.invoca.quem = nome de um NPC da mesa: em vez de cópias de quem usa, entra UM com a ficha desse NPC (espírito, familiar).
 //   ficha da cópia    = a ficha de quem usou (atributos, vitais cheios, Grimório…), como NPC, com
 //                       invocacao = { dono, fonte: { id, nome }, alvo?, em } e, se imune, combate.imuneExceto (core/marcas.js).
 // Invisível = o token entra em cenario.tokensOcultos (o Mestre vê) e o DONO também vê as dele (ocultoPara). As cópias atacam o
 // alvo designado pela ficha delas (o Mestre conduz, como os outros NPCs) e somem pelo botão Dispensar do dono ou do Mestre.
 // ==========================================
+import { equipeDe, ladoEstaOculto, EQUIPE_INIMIGOS } from './lados.js';
+
 // "1d4", "2D6+1" → "1d4", "2d6+1" ('' se não for dado). Local: core/habilidadesPoder.js importa daqui.
 function normalizarDados(v) {
     const m = String(v ?? '').replace(/\s+/g, '').toLowerCase().match(/^(\d{0,2})d(\d{1,3})(\+\d{1,2})?$/);
@@ -34,7 +37,7 @@ const CHAVES_SEM_COPIA = ['posicao', 'posicoes', 'iniciativa', 'anulacoes', 'con
 const chaveSegura = (v) => String(v ?? '').replace(/[.#$[\]/]/g, '_').trim();
 const lista = (v) => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []));
 
-// { quantidade, nome, invisivel?, imunidade } ou null.
+// { quantidade, nome, quem?, invisivel?, imunidade } ou null.
 export function normalizarInvoca(bruto) {
     if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
     let quantidade = normalizarDados(bruto.quantidade);
@@ -42,9 +45,11 @@ export function normalizarInvoca(bruto) {
         const n = Math.floor(Number(bruto.quantidade));
         quantidade = Number.isFinite(n) && n >= 1 ? Math.min(MAX_INVOCACOES, n) : 1;
     }
-    const nome = String(bruto.nome ?? '').trim().slice(0, LIMITE_NOME_INVOCACAO) || NOME_INVOCACAO_PADRAO;
+    const quem = typeof bruto.quem === 'string' ? bruto.quem.trim().slice(0, MAX_NOME_PERSONAGEM) : '';
+    if (quem) quantidade = 1;
+    const nome = String(bruto.nome ?? '').trim().slice(0, LIMITE_NOME_INVOCACAO) || quem.slice(0, LIMITE_NOME_INVOCACAO) || NOME_INVOCACAO_PADRAO;
     const imunidade = IMUNIDADES_INVOCACAO.some(i => i.id === bruto.imunidade) ? bruto.imunidade : 'nenhuma';
-    return { quantidade, nome, ...(bruto.invisivel === true ? { invisivel: true } : {}), imunidade };
+    return { quantidade, nome, ...(quem ? { quem } : {}), ...(bruto.invisivel === true ? { invisivel: true } : {}), imunidade };
 }
 
 // Quantas cópias saem: o número fixo, ou a rolagem do dado (1 a MAX_INVOCACOES). `rolar(faces)` → 1..faces.
@@ -57,9 +62,9 @@ export function rolarQuantidade(quantidade, rolar = (f) => Math.floor(Math.rando
     return Math.max(1, Math.min(MAX_INVOCACOES, total));
 }
 
-// "Sombra 2 de Natsu" (cabe no limite do banco e não tem caracteres que quebram caminhos).
+// "Sombra 2 de Natsu", ou "Espírito de Fulano" com `i` vazio (cabe no limite do banco e não tem caracteres que quebram caminhos).
 export function nomeDaInvocacao(nomeBase, i, dono) {
-    const base = chaveSegura(`${nomeBase || NOME_INVOCACAO_PADRAO} ${i}`);
+    const base = chaveSegura(`${nomeBase || NOME_INVOCACAO_PADRAO} ${i ?? ''}`);
     const sufixo = ` de ${chaveSegura(dono)}`;
     return `${base}${sufixo}`.slice(0, MAX_NOME_PERSONAGEM).trim();
 }
@@ -112,18 +117,20 @@ function tirarInvoca(v, nivel = 0) {
 // As fichas das cópias: [{ nome, ficha }]. `posicaoDono` = { x, y, z? } na cena (sem posição, elas entram sem lugar no Mapa).
 // `encher(ficha)` enche Vida e energias pela conta da ficha (services/invocacao.js usa core/vitals.js, com Prestígio e teto).
 // `nomesUsados` = nomes que já existem na mesa: a cópia pula para o próximo número livre em vez de sobrescrever alguém.
-export function montarInvocacoes({ fichaDono, dono, fonte, invoca, quantidade, alvo = '', cenaId = 'default', posicaoDono = null, ocupadas = [], agora = Date.now(), encher = null, nomesUsados = [] }) {
+// `fichaBase` = a ficha do NPC invocado (inv.quem); sem ela, quem entra é cópia do dono. O lado é sempre o do dono.
+export function montarInvocacoes({ fichaDono, fichaBase = null, dono, fonte, invoca, quantidade, alvo = '', cenaId = 'default', posicaoDono = null, ocupadas = [], agora = Date.now(), encher = null, nomesUsados = [] }) {
     const inv = normalizarInvoca(invoca);
-    if (!fichaDono || !dono || !inv) return [];
+    if (!fichaDono || !dono || !inv || (inv.quem && !fichaBase)) return [];
     const n = Math.max(1, Math.min(MAX_INVOCACOES, Math.floor(Number(quantidade)) || 1));
     const casas = posicaoDono ? casasLivresAoRedor(posicaoDono, ocupadas, n) : [];
-    const base = JSON.parse(JSON.stringify(fichaDono));
+    const base = JSON.parse(JSON.stringify(inv.quem ? fichaBase : fichaDono));
+    const equipe = equipeDe(fichaDono);
     CHAVES_SEM_COPIA.forEach(k => { delete base[k]; });
     tirarInvoca(base.poderes); // a cópia não invoca outras cópias
     const usados = new Set(lista(nomesUsados));
     const saida = [];
     for (let i = 1, tentativa = 1; i <= n && tentativa <= n + 50; tentativa++) {
-        const nome = nomeDaInvocacao(inv.nome, tentativa, dono);
+        const nome = nomeDaInvocacao(inv.nome, inv.quem && tentativa === 1 ? null : tentativa, dono);
         if (!nome || usados.has(nome)) continue;
         usados.add(nome);
         const ficha = JSON.parse(JSON.stringify(base));
@@ -132,7 +139,9 @@ export function montarInvocacoes({ fichaDono, dono, fonte, invoca, quantidade, a
         if (typeof encher === 'function') encher(ficha);
         else RECURSOS_CHEIOS.forEach((k) => { if (ficha[k] && Number(ficha[k].max) > 0) ficha[k] = { ...ficha[k], atual: Number(ficha[k].max) }; });
         ficha.invocacao = { dono, fonte: { id: fonte && fonte.id !== undefined ? fonte.id : '', nome: String((fonte && fonte.nome) || '').slice(0, 80) }, ...(alvo ? { alvo: String(alvo).slice(0, 50) } : {}), em: agora };
-        ficha.combate = {};
+        // NPC sem lado gravado é inimigo: quem luta por um jogador precisa do lado dele.
+        // Lado oculto do dono continua oculto nas invocações.
+        ficha.combate = { ...(equipe === EQUIPE_INIMIGOS ? {} : { equipe }), ...(ladoEstaOculto(fichaDono) ? { ladoOculto: true } : {}) };
         if (inv.imunidade !== 'nenhuma') ficha.combate.imuneExceto = { marcas: inv.imunidade === 'exceto_selo' ? ['selo'] : [], origem: `${inv.nome} (${(fonte && fonte.nome) || 'invocação'})` };
         if (inv.invisivel) ficha.condicoes = [{ id: 'invisivel', stacks: 1, fonte: dono }];
         const casa = casas[i - 1];
@@ -148,6 +157,7 @@ export function montarInvocacoes({ fichaDono, dono, fonte, invoca, quantidade, a
 export function descreverInvocacao(inv, n, alvo = '') {
     const i = normalizarInvoca(inv);
     if (!i) return '';
+    if (i.quem) return `👻 ${i.nome}${i.invisivel ? ' (invisível)' : ''} entra em campo${alvo ? ` e ataca ${alvo}` : ''}`;
     const extras = [i.invisivel ? 'invisíveis' : '', i.imunidade === 'exceto_selo' ? 'imunes exceto a Selo' : (i.imunidade === 'total' ? 'imunes a tudo' : '')].filter(Boolean);
     return `👥 ${n} ${i.nome}${n === 1 ? '' : 's'}${extras.length ? ` (${extras.join(', ')})` : ''}${alvo ? ` atacam ${alvo}` : ' no campo'}`;
 }

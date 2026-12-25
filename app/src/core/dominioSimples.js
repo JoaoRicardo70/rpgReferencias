@@ -100,6 +100,7 @@ export function passosSobDominioSimples(passos) {
         if (pct <= 0) { saida.push(p); return; }
         if (pct >= 100) saida.push({ ...p, nome: `${p.nome || 'Imunidade'} → Resistência (${NOME_PASSO_DOMINIO_SIMPLES})`, percentual: RESISTENCIA_NO_LUGAR_DA_IMUNIDADE });
     });
+    if (lista.convertido) Object.defineProperty(saida, 'convertido', { value: lista.convertido, enumerable: false });
     Object.defineProperty(saida, 'atravessadas', { value: [...(lista.atravessadas || [])], enumerable: false, writable: true });
     return saida;
 }

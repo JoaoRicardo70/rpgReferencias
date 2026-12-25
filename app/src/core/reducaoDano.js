@@ -26,7 +26,8 @@ import { getPolaridadeElemento } from './polaridade.js';
 import { chaveElemento } from './elementos.js';
 import { resistenciaAdaptada } from './adaptacaoTipo.js';
 import { normalizarTipoGolpe } from './tipoGolpe.js';
-import { PREFIXO_CATEGORIA, elementoNaCategoria, normalizarAlvoDano } from './alvoDano.js';
+import { PREFIXO_CATEGORIA, elementoNaCategoria, normalizarAlvoDano, rotuloAlvoDano } from './alvoDano.js';
+import { elementoConvertido } from './converterElemento.js';
 import {
     PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, NATUREZA_OUTRA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
 } from './tiposDano.js';
@@ -150,10 +151,15 @@ function comListaDeAtravessadas(passos) {
 // Lista ORDENADA de passos que valem contra um golpe do `elemento` (vazio/'fisico' = sem elemento).
 // `tipoGolpe` (opcional): 'projetil' | 'golpe' (core/tipoGolpe.js), para as reduções com alvo `tipo:...`.
 // `tiposDano` (opcional, core/tiposDano.js): reduções com alvo `dano:...` e os tipos que ATRAVESSAM defesas (Lacerante/Necrótico).
-// A lista devolvida tem a propriedade `atravessadas` (nomes das defesas que o golpe ignorou).
-export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = '', tiposDano = []) {
+// A lista devolvida tem a propriedade `atravessadas` (nomes das defesas que o golpe ignorou) e, se o portador converte o elemento
+// (core/converterElemento.js), `convertido` = o elemento em que o golpe virou.
+export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGolpe = '', tiposDano = []) {
     const passos = comListaDeAtravessadas([]);
-    if (!ficha || ehDanoVerdadeiro(elemento)) return passos;
+    if (!ficha || ehDanoVerdadeiro(elementoDoGolpe)) return passos;
+    const convertido = elementoConvertido(ficha, elementoDoGolpe);
+    if (convertido) Object.defineProperty(passos, 'convertido', { value: convertido, enumerable: false });
+    const elemento = convertido || elementoDoGolpe;
+    const nomeElemento = convertido ? undefined : nomeDoGolpe;
     // Golpe sem elemento (o Mapa manda null) é dano Físico.
     const el = chaveElemento(elemento) || 'fisico';
     const tipo = normalizarTipoGolpe(tipoGolpe);
@@ -191,7 +197,7 @@ export function getPassosReducaoDano(ficha, elemento, nomeElemento, tipoGolpe = 
         empurrar({ nome, ...(fixo ? { fixo } : { percentual }), origem: 'efeito' }, naturezaDaReducaoDeEfeito(ficha, e));
     });
 
-    const adaptada = resistenciaAdaptada(ficha, elemento, tipos);
+    const adaptada = resistenciaAdaptada(ficha, elementoDoGolpe, tipos);
     if (adaptada) empurrar({ nome: adaptada.nome, percentual: adaptada.percentual, origem: 'adaptacao' }, naturezaDaReducaoDeEfeito(ficha, { nome: adaptada.fonte, alvo: adaptada.tipo }));
 
     const af = ficha.afinidades;
@@ -236,9 +242,10 @@ export function passosDoCenario(cenario, { elemento, nomeElemento, tipoGolpe = '
 // Frase das defesas atravessadas ('' quando nada foi ignorado).
 export function textoAtravessadas(passos, tiposDano) {
     const nomes = (passos && passos.atravessadas) || [];
-    if (nomes.length === 0) return '';
+    const conversao = passos && passos.convertido ? `convertido em ${rotuloAlvoDano(passos.convertido)}` : '';
+    if (nomes.length === 0) return conversao;
     const quem = normalizarTiposDano(tiposDano).filter(id => naturezasAtravessadas([id]).size > 0).map(rotuloTipoDano).join(' e ');
-    return `${quem} atravessou: ${nomes.join(', ')}`;
+    return [conversao, `${quem} atravessou: ${nomes.join(', ')}`].filter(Boolean).join(' · ');
 }
 
 // Aplica os passos em sequência. Guarda o valor fracionado entre os passos e só arredonda

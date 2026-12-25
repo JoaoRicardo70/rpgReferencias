@@ -136,7 +136,7 @@ describe('Invocação - bordas', () => {
         const [c] = montar();
         expect(c.ficha.vida.atual).toBe(30);
         expect(c.ficha.posicoes).toBeUndefined();
-        expect(c.ficha.combate).toEqual({});
+        expect(c.ficha.combate).toEqual({ equipe: 'aliados' });
         expect(c.ficha.condicoes).toBeUndefined();
         expect(c.ficha.invocacao.fonte).toEqual({ id: '', nome: '' });
     });

@@ -58,20 +58,22 @@ export const ATRIBUTOS_AGRUPADOS = [
     // 🛡️ Redução de Dano (core/reducaoDano.js): use a propriedade BASE; o valor é a % de redução
     // (20 = -20% do dano; 100 = imune). Cada redução é aplicada em sequência, uma de cada vez.
     //   reducao_dano_fixa — nega N pontos de cada golpe, depois das porcentagens.
+    //   converter_elemento (valor 1) — o golpe elemental recebido conta como o elemento do escopo na defesa. core/converterElemento.js
     // O escopo (opcional, core/alvoDano.js) diz contra qual dano vale: um elemento, uma categoria inteira, um Tipo de Dano...
     {
         label: '🛡️ REDUÇÃO DE DANO',
-        options: ['reducao_dano', 'reducao_dano_fixa']
+        options: ['reducao_dano', 'reducao_dano_fixa', 'converter_elemento']
     },
     // 🗡️ Táticas (propriedade BASE):
     //   evasao — num golpe em ÁREA, quem escolheu Esquiva e foi atingido perde só o resto do dano; o valor é a % que some (50 = metade). core/evasao.js
     //   poder_do_golpe — % que o Poder ganha só no golpe, na Disputa de Poder; use com o Quando (golpe de Aura, corpo a corpo...). core/poderDoGolpe.js
     //   golpe_repetido — quem repete contra o portador um golpe que já tentou rola com N desvantagens. core/golpeRepetido.js
     //   ignora_contrato (valor 1) — suspende o contrato da Arma Espiritual. core/contratoArma.js
+    //   imbuir_arma — % dos dados da Técnica elemental usada que fica na arma; imbuir_arma_turnos = por quantos turnos. core/imbuirArma.js
     //   ajudar_bonus — Ajudar um aliado custa Ação Bônus; o valor é o alcance em quadrados (6 = 9 m). core/ajudar.js
     {
         label: '🗡️ TÁTICAS (Evasão e Poder do golpe em %, Ajudar em quadrados)',
-        options: ['evasao', 'ajudar_bonus', 'poder_do_golpe', 'golpe_repetido', 'ignora_contrato']
+        options: ['evasao', 'ajudar_bonus', 'poder_do_golpe', 'golpe_repetido', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos']
     },
     // 🥷 Perícias e ocultação (propriedade BASE):
     //   expertise — nível de proficiência nos testes do escopo: 1 = proficiente, 2 = expertise. core/testesFicha.js
@@ -159,7 +161,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar', 'contra_cancelar', 'contra_cancelar_livre'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['sentir_presenca', 'ignora_contrato', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
+const SO_BASE = new Set(['sentir_presenca', 'ignora_contrato', 'converter_elemento', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

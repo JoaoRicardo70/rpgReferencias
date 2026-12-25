@@ -22,7 +22,7 @@ import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, filtroAliadoParaTex
 import { efeitosDeInimigosDaMesa } from './efeitosDeInimigos.js';
 import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
 import { alvoAindaNaoAgiuNaMesa } from './alvoNaoAgiu.js';
-import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDano } from './alvoDano.js';
+import { ATRIBUTOS_COM_ESCOPO_DANO, normalizarAlvoDoEfeito } from './alvoDano.js';
 import { getClasseAtivaId } from './classesMecanicas.js';
 import { tipoDoGolpeDaFicha } from './tipoGolpe.js';
 import { energiasDeclaradas, ENERGIAS_DO_GOLPE } from './energiasDaFicha.js';
@@ -153,7 +153,7 @@ export function normalizarQuando(valor) {
 // um efeito "dano +10 quando empunhando espada" valeria sempre. Condição nesses atributos descarta o efeito (falha fechada).
 export const ATRIBUTOS_COM_QUANDO = [
     'acerto', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'desvantagem', 'piso_d20',
-    'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'sentir_presenca', 'ignora_contrato',
+    'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'sentir_presenca', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos',
 ];
 // ---------- ✖️ Multiplicadores com condição ----------
 // Os multiplicadores (mbase, mgeral, mformas, mabs, munico) são somados em core/attributes.js > getBuffs e core/poder.js >
@@ -333,7 +333,7 @@ export const OPCOES_ESCOPO = [
 
 // Devolve o escopo em forma canônica ('' = padrão) ou null se for inválido.
 export function normalizarEscopo(valor, atributo) {
-    if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return normalizarAlvoDano(valor);
+    if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return normalizarAlvoDoEfeito(atributo, valor);
     if (ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo)) {
         const id = semAcento(valor);
         return id === ESCOPO_TODOS_OS_ESTADOS || ehEstadoValido(id) ? id : null;

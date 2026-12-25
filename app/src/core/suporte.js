@@ -1,7 +1,7 @@
 // ==========================================
 // ✨ SUPORTE — Cura e Buffs que um Poder, Habilidade, Técnica ou Item dá a quem usa e/ou a vários aliados (mesmo desenho dos
 // estados que o golpe aplica, core/estadosGolpe.js, só que para o lado bom). Lógica pura; as escritas ficam em services/suporte.js.
-//   suporte: { cura?: { dadosQtd, dadosFaces, fixo, percVida, energias?: { mana, aura, chakra, corpo } (% do máx. por turno, só passivo) }, buffs: [{ atributo, propriedade, valor }], duracao,
+//   suporte: { cura?: { dadosQtd, dadosFaces, fixo, percVida, escala?: { contadorId, perc }, energias?: { mana, aura, chakra, corpo } (% do máx. por turno, só passivo) }, buffs: [{ atributo, propriedade, valor }], duracao,
 //              alvos: 'si' | 'aliados' | 'ambos', maxAlvos, custoPercentual, energia, acao }
 // Escudo (opcional, só no uso ativo): `escudo: { valor, percVida, tipo: 'escudo'|'vidaTemporaria' }` dá a cada destinatário um escudo/Vida temporária de
 // `valor` + `percVida`% da Vida máxima DELE (escala exibida; teto de core/escudos.js). Segue as regras de ficha.escudos (limite de 12, absorve antes da Vida).
@@ -35,6 +35,20 @@ export const ENERGIAS_REGENERAVEIS_SUPORTE = ['mana', 'aura', 'chakra', 'corpo']
 
 const inteiro = (v, min, max, padrao = 0) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : padrao; };
 const numero = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+
+// 🔢 cura.escala = { contadorId, perc }: a cura ganha `perc`% por ponto do contador de quem usa (100 = dobra com 1 ponto, triplica com 2).
+export const LIMITE_PERC_ESCALA_CURA = 10000;
+function normalizarEscalaCura(e) {
+    const contadorId = e && typeof e === 'object' ? String(e.contadorId ?? '').trim() : '';
+    const perc = Math.min(LIMITE_PERC_ESCALA_CURA, numero(e && e.perc));
+    return contadorId && perc > 0 ? { contadorId, perc } : null;
+}
+// { perc, nome } (perc = 100 sem aumento) da escala na ficha de quem usa; contador que não existe = sem aumento.
+function percDaEscalaCura(escala, ficha) {
+    const contador = escala && ficha && Array.isArray(ficha.contadores) ? ficha.contadores.find(c => c && String(c.id) === escala.contadorId) : null;
+    const pontos = contador ? Math.max(0, numero(contador.valor)) : 0;
+    return { perc: 100 + pontos * (escala ? escala.perc : 0), nome: contador ? String(contador.nome || 'contador') : '' };
+}
 
 // Mesma regra de atributo/propriedade do Editor de Efeitos (efeitos-constants.js).
 const ATRIBUTOS_VALIDOS = new Set(ATRIBUTOS_AGRUPADOS.flatMap(g => g.options));
@@ -103,6 +117,8 @@ export function normalizarSuporte(s) {
         dadosQtd: inteiro(s.cura.dadosQtd, 0, LIMITES_SUPORTE.dadosQtd), dadosFaces: inteiro(s.cura.dadosFaces, 2, LIMITES_SUPORTE.dadosFaces, 20),
         fixo: Math.max(0, numero(s.cura.fixo)), percVida: Math.max(0, Math.min(1000, numero(s.cura.percVida)))
     } : null;
+    const escalaCura = cura && normalizarEscalaCura(s.cura.escala);
+    if (escalaCura) cura.escala = escalaCura;
     // Energias (% do máximo por turno) só valem no passivo; zeros e valores inválidos saem.
     if (cura && s.modo === 'passivo' && s.cura.energias && typeof s.cura.energias === 'object') {
         const energias = {};
@@ -160,21 +176,25 @@ export function destinatariosPermitidos(suporte, aliadosEscolhidos = []) {
 }
 
 // Cura (escala EXIBIDA) para um alvo. `vidaMaxExibida` do alvo, `eficacia` = calcularEficaciaCura(alvo) (1 = sem cortes).
-export function calcularCuraSuporte(suporte, { vidaMaxExibida = 0, eficacia = 1, rolar = (f) => Math.floor(Math.random() * f) + 1 } = {}) {
+// `fichaDeQuemUsa` = de onde sai o contador que aumenta a cura (cura.escala).
+export function calcularCuraSuporte(suporte, { vidaMaxExibida = 0, eficacia = 1, rolar = (f) => Math.floor(Math.random() * f) + 1, fichaDeQuemUsa = null } = {}) {
     const s = normalizarSuporte(suporte);
     if (!s || !s.cura) return { total: 0, base: 0, detalhe: '' };
     const { dadosQtd, dadosFaces, fixo, percVida } = s.cura;
     let dados = 0;
     for (let i = 0; i < dadosQtd; i++) dados += rolar(dadosFaces);
     const porVida = Math.floor(Math.max(0, Number(vidaMaxExibida) || 0) * (percVida / 100));
-    const base = dados + fixo + porVida;
+    const escala = percDaEscalaCura(s.cura.escala, fichaDeQuemUsa);
+    const semEscala = dados + fixo + porVida;
+    // Multiplica antes de dividir: 100 × 1,15 em ponto flutuante dá 114,99… e perderia 1 no piso.
+    const base = escala.perc === 100 ? semEscala : semEscala * escala.perc / 100;
     const f = Math.max(0, Number(eficacia));
     const total = Math.floor(base * (Number.isFinite(f) ? f : 1));
     const partes = [];
     if (dadosQtd > 0) partes.push(`${dadosQtd}d${dadosFaces} = ${dados}`);
     if (fixo > 0) partes.push(`+${fixo}`);
     if (percVida > 0) partes.push(`${percVida}% da Vida = ${porVida}`);
-    return { total, base, detalhe: `${partes.join(' ')}${f !== 1 ? ` × cura ${Math.round(f * 1000) / 10}%` : ''}` };
+    return { total, base, detalhe: `${partes.join(' ')}${escala.perc !== 100 ? ` × ${Math.round(escala.perc) / 100} (${escala.nome})` : ''}${f !== 1 ? ` × cura ${Math.round(f * 1000) / 10}%` : ''}` };
 }
 
 // ---------- Buffs temporários na ficha ----------
@@ -248,7 +268,7 @@ export function efeitosDeSuportePassivo(ficha) {
 // Cura passiva no começo do turno do dono (escala EXIBIDA, antes da Eficácia de Cura): [{ nome, valor, detalhe }] e o total.
 export function curaPassivaDoTurno(ficha, { vidaMaxExibida = 0, rolar } = {}) {
     const partes = suportesPassivos(ficha).filter(f => f.suporte.cura).map((f) => {
-        const c = calcularCuraSuporte(f.suporte, { vidaMaxExibida, eficacia: 1, rolar });
+        const c = calcularCuraSuporte(f.suporte, { vidaMaxExibida, eficacia: 1, rolar, fichaDeQuemUsa: ficha });
         return { nome: f.nome, valor: c.total, detalhe: c.detalhe };
     }).filter(p => p.valor > 0);
     return { total: partes.reduce((s, p) => s + p.valor, 0), partes };

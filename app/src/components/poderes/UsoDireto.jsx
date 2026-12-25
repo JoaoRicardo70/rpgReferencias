@@ -171,7 +171,7 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
         try {
             const nomes = await dispensarInvocacoes(nome, p.id);
             // Invisíveis: o Feed público não conta quantas eram.
-            if (nomes.length) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: h.invoca && h.invoca.invisivel ? `👥 ${nome} dispensou as cópias de ${p.nome}.` : `👥 ${nome} dispensou ${nomes.length} cópia(s) de ${p.nome}.` });
+            if (nomes.length) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: h.invoca && h.invoca.invisivel ? `👥 ${nome} dispensou as cópias de ${p.nome}.` : (h.invoca && h.invoca.quem ? `👻 ${nome} dispensou ${h.invoca.nome}.` : `👥 ${nome} dispensou ${nomes.length} cópia(s) de ${p.nome}.`) });
             setAviso(nomes.length ? `✔ ${nomes.length} cópia(s) dispensada(s)` : 'Nenhuma cópia no campo.');
         } catch (e) {
             console.error('Dispensar falhou', e);
