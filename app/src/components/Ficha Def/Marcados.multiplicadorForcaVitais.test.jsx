@@ -79,8 +79,11 @@ function irParaPaginaAnalise() {
     proximaPagina();
 }
 
+// A Análise de Poder é uma tabela só: a pílula de Poder segue a visão escolhida nos botões
+// (indice 0 = "Base" / isAtual=false, 1 = "Atual (c/ Formas)" / isAtual=true).
 function lerPoderBadge(labelText, indice) {
-    const input = screen.getAllByDisplayValue(labelText)[indice];
+    fireEvent.click(screen.getByRole('button', { name: indice === 0 ? 'Base' : 'Atual (c/ Formas)' }));
+    const input = screen.getAllByDisplayValue(labelText)[0];
     const labelDiv = input.parentElement;
     const span = Array.from(labelDiv.querySelectorAll('span')).find(s => s.textContent.startsWith('Poder:'));
     return span.textContent;

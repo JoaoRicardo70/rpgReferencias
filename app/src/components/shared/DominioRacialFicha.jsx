@@ -25,10 +25,18 @@ export default function DominioRacialFicha() {
     const linhaPrincipal = textoLivre || principalForaDaComposicao;
     const chavePrincipal = principal.cadastrada ? principal.id : '_principal';
     if (!isMestre && composicao.length === 0 && desconhecidas.length === 0 && !(linhaPrincipal && principalVisivel.texto)) return null;
+    // Resumo do título (recolhido): as Raças que este leitor pode ver, com o Domínio.
+    const resumo = composicao.length > 0
+        ? composicao.map(e => `${e.icone ? `${e.icone} ` : ''}${e.nome} ${e.percentual}%`).join(' · ')
+        : (principalVisivel.texto || '');
 
+    // Começa recolhida (a ficha fica limpa); abrir mostra tudo como antes, inclusive o editor do Mestre.
     return (
-        <section className="composicao-ficha dominio-racial-ficha" aria-label="Composição Racial e Domínio">
-            <h4 className="composicao-ficha-titulo">🧬 Composição Racial e Domínio</h4>
+        <details className="composicao-ficha dominio-racial-ficha" aria-label="Composição Racial e Domínio">
+            <summary className="composicao-ficha-cabecalho">
+                <h4 className="composicao-ficha-titulo">🧬 Composição Racial e Domínio</h4>
+                {resumo && <span className="composicao-ficha-resumo">{resumo}</span>}
+            </summary>
             {linhaPrincipal && (principalVisivel.texto || isMestre) && (
                 <p className="composicao-principal composicao-principal--livre">
                     Raça principal: <strong>{principalVisivel.texto}</strong>{' '}
@@ -60,6 +68,6 @@ export default function DominioRacialFicha() {
                     )}
                 </>
             )}
-        </section>
+        </details>
     );
 }

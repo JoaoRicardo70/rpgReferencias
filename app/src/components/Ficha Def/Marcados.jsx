@@ -430,15 +430,31 @@ const LabelMagico = ({ valor, onChange, fallback }) => {
 // não pode mudar, senão o Poder mudaria junto.
 const FATOR_EXIBICAO_STATUS = 1000;
 
-const LinhaAtributoCru = ({ labelKey, fallbackLabel, attrKey, isAtual, ficha, getLabel, setLabel, salvar, fator, attrBaseFocado, setAttrBaseFocado, poolDisponivel = 0, onAlocarPool, poolGastoDisponivel = 0, onDevolverPool }) => {
+// Os 8 atributos da Análise de Poder (rótulo editável pela chave labelKey).
+const ATRIBUTOS_ANALISE = [
+    { labelKey: 'lblFor', rotulo: 'Força', attrKey: 'forca' },
+    { labelKey: 'lblDes', rotulo: 'Destreza', attrKey: 'destreza' },
+    { labelKey: 'lblInt', rotulo: 'Inteligência', attrKey: 'inteligencia' },
+    { labelKey: 'lblSab', rotulo: 'Sabedoria', attrKey: 'sabedoria' },
+    { labelKey: 'lblEsp', rotulo: 'Energia Espiritual', attrKey: 'energiaEsp' },
+    { labelKey: 'lblCar', rotulo: 'Carisma', attrKey: 'carisma' },
+    { labelKey: 'lblSta', rotulo: 'Stamina', attrKey: 'stamina' },
+    { labelKey: 'lblCon', rotulo: 'Constituição', attrKey: 'constituicao' },
+];
+
+// 📊 Uma linha da tabela da Análise de Poder: Base (editável, com Pool) e Atual (c/ Formas) lado a lado. A pílula de
+// Poder segue a visão escolhida (isAtual). fatorBase/fatorAtual: os mesmos fatores que as duas listas antigas usavam.
+const LinhaAtributoCru = ({ labelKey, fallbackLabel, attrKey, isAtual, ficha, getLabel, setLabel, salvar, fatorBase, fatorAtual, attrBaseFocado, setAttrBaseFocado, poolDisponivel = 0, onAlocarPool, poolGastoDisponivel = 0, onDevolverPool }) => {
     const [qtdAlocar, setQtdAlocar] = useState(1);
     const [qtdDevolver, setQtdDevolver] = useState(1);
     const baseValRaw = ficha[attrKey]?.base;
     const rawBase = parseFloat(baseValRaw) || 0;
     let maxVal = parseFloat(safeGetMaximo(ficha, attrKey)) || 0;
-    const fatorSeguro = parseFloat(fator) || 1;
+    const fatorSeguro = parseFloat(fatorBase) || 1;
+    const fatorAtualSeguro = parseFloat(fatorAtual) || 1;
     const baseExibido = (baseValRaw === undefined || baseValRaw === null || baseValRaw === '') ? '' : Math.floor((rawBase * fatorSeguro) / FATOR_EXIBICAO_STATUS);
-    const valorAtual = Math.floor((maxVal * fatorSeguro) / FATOR_EXIBICAO_STATUS);
+    const valorAtual = Math.floor((maxVal * fatorAtualSeguro) / FATOR_EXIBICAO_STATUS);
+    const subiu = valorAtual > (Number(baseExibido) || 0);
     const editandoBase = attrBaseFocado === attrKey;
     const baseEditavel = (baseValRaw === undefined || baseValRaw === null || baseValRaw === '') ? '' : (rawBase / FATOR_EXIBICAO_STATUS);
     const valorCampoBase = editandoBase ? baseEditavel : baseExibido;
@@ -453,15 +469,14 @@ const LinhaAtributoCru = ({ labelKey, fallbackLabel, attrKey, isAtual, ficha, ge
     const poderVerdadeiro = getPoderVerdadeiro(attrKey, ficha, isAtual, supressao);
 
     return (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px dotted currentColor', padding: '6px 0', fontSize: '1.1em', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="analise-linha">
+            <div className="analise-nome">
                 <LabelMagico valor={getLabel(labelKey, fallbackLabel)} onChange={(v) => setLabel(labelKey, v)} />
                 <span className="ficha-poder-pilula" style={{ fontSize: '0.7em', color: '#fff', border: `1px solid ${tema.cor}`, padding: '2px 6px', borderRadius: '10px', background: 'rgba(0,0,0,0.5)', whiteSpace: 'nowrap', fontWeight: 'bold', textShadow: `0 0 5px ${tema.glow}`, boxShadow: `inset 0 0 5px ${tema.cor}80` }}>
                     Poder: {formatarPoderCosmico(Number(poderVerdadeiro) || 0)}
                 </span>
             </div>
-            {isAtual ? <span style={{ fontWeight: 'bold' }}>{Number(valorAtual).toLocaleString('pt-BR')}</span> : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <div className="analise-base">
                     <CampoMagico valor={valorCampoBase} onChange={(v) => salvar(`${attrKey}.base`, v === '' ? '' : (parseFloat(v) || 0) * FATOR_EXIBICAO_STATUS)} onFocusChange={(focado) => setAttrBaseFocado(focado ? attrKey : null)} styleExtra={{ width: '100px', textAlign: 'right', fontWeight: 'bold' }} type="number" isNumber={true} />
                     {onAlocarPool && poolDisponivel > 0 && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.7em', opacity: 0.85 }} title={`Pool de Status disponível: ${poolDisponivel}`}>
@@ -489,7 +504,7 @@ const LinhaAtributoCru = ({ labelKey, fallbackLabel, attrKey, isAtual, ficha, ge
                         </span>
                     )}
                 </div>
-            )}
+            <span className={`analise-atual${subiu ? ' analise-atual--subiu' : ''}`} title={subiu ? 'Acima da Base: Formas, efeitos e bônus ativos' : 'Atual (c/ Formas)'}>{Number(valorAtual).toLocaleString('pt-BR')}</span>
         </div>
     );
 };
@@ -972,6 +987,9 @@ export default function MarcadosPanel() {
     const [estadoSalvar, setEstadoSalvar] = useState('idle'); // 'idle' | 'salvando' | 'salvo' | 'erro'
     const tentativaSalvarRef = useRef(0); // evita que o timeout de uma tentativa antiga reverta pra "idle" por cima de uma tentativa mais nova em andamento
     const [attrBaseFocado, setAttrBaseFocado] = useState(null);
+    // 📊 Visão do radar na Análise de Poder ('base' | 'atual'), lembrada neste aparelho.
+    const [visaoAnalise, setVisaoAnalise] = useState(() => { try { return localStorage.getItem('rpg_ficha_analise_visao') === 'base' ? 'base' : 'atual'; } catch { return 'atual'; } });
+    const mudarVisaoAnalise = useCallback((v) => { setVisaoAnalise(v); try { localStorage.setItem('rpg_ficha_analise_visao', v); } catch { /* sem localStorage */ } }, []);
     const [animDirection, setAnimDirection] = useState('next');
     
     const [localCorFundo, setLocalCorFundo] = useState('#bba9d8');
@@ -2282,8 +2300,19 @@ export default function MarcadosPanel() {
                             </h1>
                         </div>
 
-                        <div style={{ flex: '1 1 400px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(0,0,0,0.03)', padding: '20px', borderRadius: '15px', border: '1px dashed currentColor' }}>
-                            <h2 style={{ fontSize: '2em', fontStyle: 'italic', fontWeight: 'bold', margin: '0 0 20px 0' }}><LabelMagico valor={getLabel('tituloAnaliseBase', 'Status (Rank Base)')} onChange={(v) => setLabel('tituloAnaliseBase', v)} /></h2>
+                        {/* 📊 Atributos: um radar (Base ou Atual c/ Formas, escolhido nos botões) e uma tabela com Base e Atual lado a lado. */}
+                        <div className="analise-painel">
+                            <div className="analise-cabecalho">
+                                <h2 className="analise-titulo">
+                                    {visaoAnalise === 'atual'
+                                        ? <LabelMagico valor={getLabel('tituloAnaliseAtual', 'Poder Atual (c/ Formas)')} onChange={(v) => setLabel('tituloAnaliseAtual', v)} />
+                                        : <LabelMagico valor={getLabel('tituloAnaliseBase', 'Status (Rank Base)')} onChange={(v) => setLabel('tituloAnaliseBase', v)} />}
+                                </h2>
+                                <div className="analise-visao" role="group" aria-label="Visão do radar">
+                                    <button type="button" aria-pressed={visaoAnalise === 'base'} onClick={() => mudarVisaoAnalise('base')}>Base</button>
+                                    <button type="button" aria-pressed={visaoAnalise === 'atual'} onClick={() => mudarVisaoAnalise('atual')}>Atual (c/ Formas)</button>
+                                </div>
+                            </div>
                             {((minhaFicha.statusPool || 0) > 0 || totalPontosAlocadosStatus > 0) && (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '15px' }}>
                                     {(minhaFicha.statusPool || 0) > 0 && (
@@ -2302,33 +2331,17 @@ export default function MarcadosPanel() {
                                     )}
                                 </div>
                             )}
-                            <RadarDesenhado ficha={minhaFicha} isAtual={false} corTinta={noGrimorio ? TINTA_GRIMORIO : localCorTinta} fator={fatorAtributosBase} />
+                            <RadarDesenhado key={visaoAnalise} ficha={minhaFicha} isAtual={visaoAnalise === 'atual'} corTinta={noGrimorio ? TINTA_GRIMORIO : localCorTinta} fator={visaoAnalise === 'atual' ? fatorAtributosAtual : fatorAtributosBase} />
 
-                            <div style={{ width: '100%', maxWidth: '300px', marginTop: '30px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <LinhaAtributoCru labelKey="lblFor" fallbackLabel="Força" attrKey="forca" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('forca')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblDes" fallbackLabel="Destreza" attrKey="destreza" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('destreza')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblInt" fallbackLabel="Inteligência" attrKey="inteligencia" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('inteligencia')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblSab" fallbackLabel="Sabedoria" attrKey="sabedoria" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('sabedoria')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblEsp" fallbackLabel="Energia Espiritual" attrKey="energiaEsp" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('energiaEsp')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblCar" fallbackLabel="Carisma" attrKey="carisma" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('carisma')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblSta" fallbackLabel="Stamina" attrKey="stamina" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('stamina')} onDevolverPool={devolverPontoStatus} />
-                                <LinhaAtributoCru labelKey="lblCon" fallbackLabel="Constituição" attrKey="constituicao" isAtual={false} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosBase} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus('constituicao')} onDevolverPool={devolverPontoStatus} />
-                            </div>
-                        </div>
-
-                        <div style={{ flex: '1 1 400px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(0,0,0,0.05)', padding: '20px', borderRadius: '15px', border: '2px solid currentColor' }}>
-                            <h2 style={{ fontSize: '2em', fontStyle: 'italic', fontWeight: 'bold', margin: '0 0 20px 0' }}><LabelMagico valor={getLabel('tituloAnaliseAtual', 'Poder Atual (c/ Formas)')} onChange={(v) => setLabel('tituloAnaliseAtual', v)} /></h2>
-                            <RadarDesenhado ficha={minhaFicha} isAtual={true} corTinta={noGrimorio ? TINTA_GRIMORIO : localCorTinta} fator={fatorAtributosAtual} />
-                            
-                            <div style={{ width: '100%', maxWidth: '300px', marginTop: '30px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                <LinhaAtributoCru labelKey="lblFor" fallbackLabel="Força" attrKey="forca" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblDes" fallbackLabel="Destreza" attrKey="destreza" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblInt" fallbackLabel="Inteligência" attrKey="inteligencia" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblSab" fallbackLabel="Sabedoria" attrKey="sabedoria" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblEsp" fallbackLabel="Energia Espiritual" attrKey="energiaEsp" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblCar" fallbackLabel="Carisma" attrKey="carisma" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblSta" fallbackLabel="Stamina" attrKey="stamina" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
-                                <LinhaAtributoCru labelKey="lblCon" fallbackLabel="Constituição" attrKey="constituicao" isAtual={true} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar} fator={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado} />
+                            <div className="analise-tabela">
+                                <div className="analise-linha analise-linha--cabecalho" aria-hidden="true">
+                                    <span>Atributo · Poder ({visaoAnalise === 'atual' ? 'Atual' : 'Base'})</span><span>Base</span><span>Atual</span>
+                                </div>
+                                {ATRIBUTOS_ANALISE.map(a => (
+                                    <LinhaAtributoCru key={a.attrKey} labelKey={a.labelKey} fallbackLabel={a.rotulo} attrKey={a.attrKey} isAtual={visaoAnalise === 'atual'} ficha={minhaFicha} getLabel={getLabel} setLabel={setLabel} salvar={salvar}
+                                        fatorBase={fatorAtributosBase} fatorAtual={fatorAtributosAtual} attrBaseFocado={attrBaseFocado} setAttrBaseFocado={setAttrBaseFocado}
+                                        poolDisponivel={minhaFicha.statusPool || 0} onAlocarPool={alocarPontoStatus} poolGastoDisponivel={pontosAlocadosStatus(a.attrKey)} onDevolverPool={devolverPontoStatus} />
+                                ))}
                             </div>
                         </div>
 
@@ -2443,6 +2456,12 @@ export default function MarcadosPanel() {
                                             <div style={{ width: '100%', background: 'rgba(0,0,0,0.85)', borderRadius: '6px', padding: '5px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.3)' }}>
                                                 <span style={{ color: rankInfo.c || '#fff', fontWeight: 'bold', fontSize: '0.9em' }}>Rank {rankInfo.l || 'F'} [A{Math.floor(rankInfo.ascensaoFinal || 1)}]</span>
                                                 <span style={{ color: '#fff', fontWeight: 'bold', fontSize: '1.1em' }}>{Number(Math.floor(rankInfo.prestigioFinal || 0)).toLocaleString('pt-BR')}</span>
+                                            </div>
+                                            {/* Progresso até o ASCENDER (todas as categorias em PRESTIGIO_PARA_ASCENDER) */}
+                                            <div className={`prestigio-progresso${Math.floor(displayP) >= PRESTIGIO_PARA_ASCENDER ? ' prestigio-progresso--cheio' : ''}`} role="progressbar" aria-label={`Prestígio de ${k} até Ascender`}
+                                                aria-valuemin={0} aria-valuemax={PRESTIGIO_PARA_ASCENDER} aria-valuenow={Math.min(PRESTIGIO_PARA_ASCENDER, Math.max(0, Math.floor(displayP)))}
+                                                style={{ '--progresso': `${Math.min(100, Math.max(0, (Math.floor(displayP) / PRESTIGIO_PARA_ASCENDER) * 100))}%` }}>
+                                                <span />
                                             </div>
                                         </div>
                                     );

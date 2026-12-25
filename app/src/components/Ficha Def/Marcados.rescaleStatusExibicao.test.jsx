@@ -77,9 +77,10 @@ function inputBaseForca() {
     return valueContainer.querySelector('input');
 }
 
+// A Análise de Poder agora é uma tabela só: o Atual fica na mesma linha da Base (.analise-atual).
 function spanAtualForca() {
-    const labelInput = screen.getAllByDisplayValue('Força')[1];
-    return labelInput.parentElement.nextElementSibling;
+    const labelInput = screen.getAllByDisplayValue('Força')[0];
+    return labelInput.closest('.analise-linha').querySelector('.analise-atual');
 }
 
 describe('Marcados — LinhaAtributoCru: reformulação de exibição de Status (/ FATOR_EXIBICAO_STATUS = 1000)', () => {

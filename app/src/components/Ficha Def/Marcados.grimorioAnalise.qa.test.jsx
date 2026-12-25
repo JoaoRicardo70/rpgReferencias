@@ -45,7 +45,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); document.
 
 const TITULO = 'Mecânicas de Ascensão e Divisores';
 // Linha de atributo = div com a borda pontilhada (contada sem depender da classe nova).
-const linhas = (c) => [...c.querySelectorAll('div')].filter(d => (d.getAttribute('style') || '').includes('border-bottom: 1px dotted'));
+// Tabela única da Análise de Poder: uma linha por atributo (Base e Atual juntos), sem contar o cabeçalho.
+const linhas = (c) => [...c.querySelectorAll('.analise-linha:not(.analise-linha--cabecalho)')];
 
 describe.each([['com Grimório', 'theme-grimorio'], ['sem Grimório', 'theme-cyber']])('página 2 %s', (_, tema) => {
     beforeEach(() => { document.body.className = tema; });
@@ -54,7 +55,7 @@ describe.each([['com Grimório', 'theme-grimorio'], ['sem Grimório', 'theme-cyb
         const { container } = montar({ isMestre });
         const rows = linhas(container);
         const pilulas = [...container.querySelectorAll('.ficha-poder-pilula')];
-        expect(rows).toHaveLength(16); // 8 na Base + 8 no Poder Atual
+        expect(rows).toHaveLength(8); // 8 atributos, Base e Atual na mesma linha
         expect(pilulas).toHaveLength(rows.length);
         rows.forEach(r => expect(r.querySelectorAll('.ficha-poder-pilula')).toHaveLength(1));
         pilulas.forEach(p => expect(p.textContent).toMatch(/^Poder: \S/));

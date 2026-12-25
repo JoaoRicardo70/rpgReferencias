@@ -365,8 +365,8 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         irParaPaginaAnalise();
 
         const inputsForca = screen.getAllByDisplayValue('Força');
-        expect(inputsForca[0].parentElement.children[1].value).toBe((30000).toLocaleString('pt-BR'));
-        expect(inputsForca[1].parentElement.children[1].textContent).toBe((30000).toLocaleString('pt-BR'));
+        expect(lerBaseDaLinha(inputsForca[0])).toBe((30000).toLocaleString('pt-BR'));
+        expect(lerAtualDaLinha(inputsForca[0])).toBe((30000).toLocaleString('pt-BR'));
     });
 
     it('multiplicadorForcaAscensao > 1 sem overflow escala a lista de atributos exatamente pelo próprio multA (fator = ascensaoBase*multA/ascensaoBase = multA)', () => {
@@ -385,8 +385,8 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         irParaPaginaAnalise();
 
         const inputsForca = screen.getAllByDisplayValue('Força');
-        expect(inputsForca[0].parentElement.children[1].value).toBe((120).toLocaleString('pt-BR'));
-        expect(inputsForca[1].parentElement.children[1].textContent).toBe((120).toLocaleString('pt-BR'));
+        expect(lerBaseDaLinha(inputsForca[0])).toBe((120).toLocaleString('pt-BR'));
+        expect(lerAtualDaLinha(inputsForca[0])).toBe((120).toLocaleString('pt-BR'));
     });
 
     it('multiplicadorForcaPrestigio alto SEM causar overflow em nenhuma categoria NÃO altera a lista de atributos (sem double-dipping: só overflow real conta)', () => {
@@ -405,8 +405,8 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         irParaPaginaAnalise();
 
         const inputsForca = screen.getAllByDisplayValue('Força');
-        expect(inputsForca[0].parentElement.children[1].value).toBe('40');
-        expect(inputsForca[1].parentElement.children[1].textContent).toBe('40');
+        expect(lerBaseDaLinha(inputsForca[0])).toBe('40');
+        expect(lerAtualDaLinha(inputsForca[0])).toBe('40');
     });
 
     it('overflow uniforme nas 6 categorias (100 Prestígios = 1 Ascensão) eleva nivelCompletos e escala a lista de atributos proporcionalmente', () => {
@@ -441,8 +441,8 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         irParaPaginaAnalise();
 
         const inputsForca = screen.getAllByDisplayValue('Força');
-        expect(inputsForca[0].parentElement.children[1].value).toBe((4800000).toLocaleString('pt-BR'));
-        expect(inputsForca[1].parentElement.children[1].textContent).toBe((4800000).toLocaleString('pt-BR'));
+        expect(lerBaseDaLinha(inputsForca[0])).toBe((4800000).toLocaleString('pt-BR'));
+        expect(lerAtualDaLinha(inputsForca[0])).toBe((4800000).toLocaleString('pt-BR'));
     });
 
     it('atributo com Forma/Passiva ativa (buff real via getBuffs/getMaximo) é escalado pelo fatorCrescimentoAtributos junto com a Base', () => {
@@ -467,10 +467,10 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         irParaPaginaAnalise();
 
         const inputsConstituicao = screen.getAllByDisplayValue('Constituição');
-        expect(inputsConstituicao).toHaveLength(2);
+        expect(inputsConstituicao).toHaveLength(1); // tabela única: Base e Atual na mesma linha
 
-        expect(inputsConstituicao[0].parentElement.children[1].value).toBe((200).toLocaleString('pt-BR'));
-        expect(inputsConstituicao[1].parentElement.children[1].textContent).toBe((300).toLocaleString('pt-BR'));
+        expect(lerBaseDaLinha(inputsConstituicao[0])).toBe((200).toLocaleString('pt-BR'));
+        expect(lerAtualDaLinha(inputsConstituicao[0])).toBe((300).toLocaleString('pt-BR'));
     });
 
     it('campo Base revela o valor puro do banco ao ganhar foco e grava exatamente o que o jogador digitar, sem nenhuma divisão pelo fator', () => {
@@ -486,7 +486,7 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         render(<MarcadosPanel />);
         irParaPaginaAnalise();
 
-        const inputValorBase = screen.getAllByDisplayValue('Força')[0].parentElement.children[1];
+        const inputValorBase = screen.getAllByDisplayValue('Força')[0].closest('.analise-linha').querySelector('.analise-base input');
         // fator=3 (mesma conta do teste de multA isolado acima) -> preview desfocado = 120.
         expect(inputValorBase.value).toBe((120).toLocaleString('pt-BR'));
 
@@ -540,9 +540,9 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
         const inputsForca = screen.getAllByDisplayValue('Força');
 
         // Base (fatorBase=3): 4.400.000 * 3 = 13.200.000.
-        expect(inputsForca[0].parentElement.children[1].value).toBe((13200000).toLocaleString('pt-BR'));
+        expect(lerBaseDaLinha(inputsForca[0])).toBe((13200000).toLocaleString('pt-BR'));
         // Atual (fatorAtual=6, maxVal=4.400.000 sem buffs próprios): 4.400.000 * 6 = 26.400.000.
-        expect(inputsForca[1].parentElement.children[1].textContent).toBe((26400000).toLocaleString('pt-BR'));
+        expect(lerAtualDaLinha(inputsForca[0])).toBe((26400000).toLocaleString('pt-BR'));
 
         // O indicador "Ascensão Geral Efetiva" mostra a leitura COM Formas (nível=6).
         expect(screen.getByText('6')).toBeTruthy();
@@ -561,10 +561,23 @@ describe('Marcados — LinhaAtributoCru escala pelo fatorCrescimentoAtributos (m
 // original (getRank aplicado direto sobre Prestígio/Ascensão crus).
 // ---------------------------------------------------------------------------
 
+// A Análise de Poder mostra um radar por vez (botões Base / Atual): lê os dois, Base primeiro.
 function lerTextosRadar(container, label) {
-    return Array.from(container.querySelectorAll('text'))
+    const ler = () => Array.from(container.querySelectorAll('text'))
         .filter(t => t.textContent.includes(label))
         .map(t => t.textContent);
+    fireEvent.click(screen.getByRole('button', { name: 'Base' }));
+    const base = ler();
+    fireEvent.click(screen.getByRole('button', { name: 'Atual (c/ Formas)' }));
+    return [...base, ...ler()];
+}
+
+// Tabela única da Análise de Poder: Base (input) e Atual (.analise-atual) na mesma linha do rótulo.
+function lerBaseDaLinha(inputRotulo) {
+    return inputRotulo.closest('.analise-linha').querySelector('.analise-base input').value;
+}
+function lerAtualDaLinha(inputRotulo) {
+    return inputRotulo.closest('.analise-linha').querySelector('.analise-atual').textContent;
 }
 
 describe('Marcados — Gráficos de Radar reagem ao Multiplicador de Força (Prestígio/Ascensão efetivos)', () => {
@@ -837,7 +850,7 @@ describe('Marcados — Indicador "Ascensão Geral Efetiva": leitura direta, comp
 
         // fator=1 (sem overflow, ascensaoBase efetivo=1) -> lista de atributos permanece crua.
         const inputsForca = screen.getAllByDisplayValue('Força');
-        expect(inputsForca[0].parentElement.children[1].value).toBe('40');
-        expect(inputsForca[1].parentElement.children[1].textContent).toBe('40');
+        expect(lerBaseDaLinha(inputsForca[0])).toBe('40');
+        expect(lerAtualDaLinha(inputsForca[0])).toBe('40');
     });
 });
