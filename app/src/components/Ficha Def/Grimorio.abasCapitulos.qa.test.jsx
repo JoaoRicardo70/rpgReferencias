@@ -23,7 +23,6 @@ beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { cleanup(); document.body.className = ''; localStorage.removeItem('rpgRelicarioParte'); });
 
 describe.each([
-    ['Classificação', ClassificacaoPanel, 'Capítulos da Classificação', 'Hierarquia da Alma', 'Matriz Utilitária', 6],
     ['Relicário', RelicarioPanel, 'Capítulos: Arma Espiritual', 'Altar da Relíquia', 'Formas Verdadeiras', 4],
 ])('%s no Grimório', (_n, Painel, rotulo, primeiro, ultimo, total) => {
     it('fora do Grimório também há abas (no lugar de folhear)', () => {
@@ -53,6 +52,39 @@ describe.each([
         expect(pressionada()).toContain(ultimo);
         await act(async () => { document.body.className = 'theme-grimorio'; });
         expect(pressionada()).toContain(ultimo);
+    });
+});
+
+// A Classificação está em partes (Poder, Infinity, Singularidade e Marcadores & Adaptação), cada uma com as suas abas.
+describe('Classificação no Grimório', () => {
+    const abrirComum = () => fireEvent.click(screen.getByRole('button', { name: /Marcadores & Adaptação/ }));
+    it('fora do Grimório também há partes e abas (no lugar de folhear)', () => {
+        document.body.className = 'theme-cyber';
+        montarStore();
+        render(<ClassificacaoPanel />);
+        expect(screen.getByRole('group', { name: 'Partes da Classificação' }).querySelectorAll('button')).toHaveLength(4);
+        abrirComum();
+        expect(screen.getByRole('group', { name: 'Capítulos: Marcadores & Adaptação' }).querySelectorAll('button')).toHaveLength(5);
+        expect(screen.queryByText(/FOLHEAR/)).toBeNull();
+    });
+    it('troca de capítulo com um clique e mantém ao trocar o tema', async () => {
+        document.body.className = 'theme-grimorio';
+        montarStore();
+        render(<ClassificacaoPanel />);
+        expect(pressionada()).toContain('Poder');
+        abrirComum();
+        expect(pressionada()).toContain('Marcadores & Adaptação');
+        fireEvent.click(screen.getByRole('button', { name: 'Matriz Utilitária' }));
+        expect(pressionada()).toContain('Matriz Utilitária');
+        await act(async () => { document.body.className = 'theme-cyber'; });
+        expect(pressionada()).toContain('Matriz Utilitária');
+    });
+    it('jogador sem selos só vê Marcadores & Adaptação', () => {
+        document.body.className = 'theme-grimorio';
+        montarStore(false);
+        render(<ClassificacaoPanel />);
+        expect(screen.queryByRole('group', { name: 'Partes da Classificação' })).toBeNull();
+        expect(screen.getByRole('group', { name: 'Capítulos: Marcadores & Adaptação' }).querySelectorAll('button')).toHaveLength(1);
     });
 });
 

@@ -128,7 +128,7 @@ describe('Seções — escolha do jogador', () => {
         alternar(secao('cofre'), false);
         await esperarToggle();
         expect(localStorage.getItem(chave('cofre'))).toBe('0');
-        irParaCapitulo('registros');
+        irParaCapitulo('poder');
         irParaCapitulo('acumulativo');
         expect(secao('cofre').open).toBe(false);
         expect(secao('balanca').open).toBe(true);

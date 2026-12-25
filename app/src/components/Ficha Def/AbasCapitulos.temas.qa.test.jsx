@@ -39,14 +39,17 @@ describe.each(['', 'theme-cyber', 'theme-grimorio'])('capítulos em abas no tema
             expect(pressionadas()).toEqual([id]);
         }
     });
-    it.each([['Classificação', ClassificacaoPanel]])('%s: cada aba abre o seu capítulo, sem seletor antigo', (_n, Painel) => {
+    it('Classificação: quatro partes e cada capítulo abre na sua parte, sem seletor antigo', () => {
         montar();
-        render(<Painel />);
-        const ids = Array.from(document.querySelectorAll('[data-capitulo]')).map(b => b.dataset.capitulo);
-        expect(ids).toHaveLength(6);
+        render(<ClassificacaoPanel />);
+        expect(partesVisiveis()).toEqual(['poder', 'infinity', 'singularidade', 'comum']);
         expect(screen.queryByText(/FOLHEAR|CAPÍTULO 1 DE/)).toBeNull();
-        for (const id of ids) {
+        const parteAtiva = () => document.querySelector('[data-parte][aria-pressed="true"]').dataset.parte;
+        // Sem Vertente escolhida, os capítulos de Vertente ficam (para o Mestre) em Marcadores & Adaptação.
+        for (const [id, parte] of [['poder', 'poder'], ['infinity', 'infinity'], ['singularidade', 'singularidade'],
+            ['acumulativo', 'comum'], ['forja', 'comum'], ['elemental', 'comum'], ['conceitual', 'comum'], ['utilitario', 'comum']]) {
             irParaCapitulo(id);
+            expect(parteAtiva()).toBe(parte);
             expect(pressionadas()).toEqual([id]);
         }
     });

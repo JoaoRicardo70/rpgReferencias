@@ -17,6 +17,7 @@ import BibliotecaRacialMestre from './BibliotecaRacialMestre';
 import MestreSegurarAcao from './MestreSegurarAcao';
 import PrestigioLotePainel from './PrestigioLotePainel';
 import PainelSelosRelicario from './PainelSelosRelicario';
+import PainelHierarquia from './PainelHierarquia';
 import SubAbasMestre, { SecaoMestreAncora } from './SubAbasMestre';
 import { MestreNotificacoesPedidos } from './MestrePedidosSexta';
 
@@ -60,6 +61,8 @@ function MestreConteudoSeguro() {
                     <SecaoMestreAncora id="prestigio"><PrestigioLotePainel /></SecaoMestreAncora>
                     {/* ⚜️ Quem tem Arma Espiritual, Forma Verdadeira e Fantasma Nobre */}
                     <SecaoMestreAncora id="relicarios"><PainelSelosRelicario /></SecaoMestreAncora>
+                    {/* 📖 Quem tem Poder, Infinity, Singularidade (e o Acesso de A Singularidade) */}
+                    <SecaoMestreAncora id="hierarquia"><PainelHierarquia /></SecaoMestreAncora>
                 </div>
             </div>
         ),

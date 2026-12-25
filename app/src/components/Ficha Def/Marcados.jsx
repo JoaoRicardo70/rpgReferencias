@@ -59,6 +59,7 @@ import BarrasVida from '../shared/BarrasVida';
 import { FONTES_GANHO, ROTULO_FONTE, detalharGanhos, lerHistorico, removerGanhoDeFonte } from '../../core/ganhosFonte';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import { propsDeBotao } from '../shared/propsDeBotao';
+import { divisorIndividualDaFicha } from '../../core/singularidadeAcesso.js';
 
 // { nome: { compendioOverrides } } com as MESMAS referências do store (useShallow compara cada uma): muda só quando
 // os overrides de alguém mudam. Serve de entrada para mesclarOverridesCompendio.
@@ -1298,7 +1299,8 @@ export default function MarcadosPanel() {
         power = power * (1 - fadigaAtualParaPoder / 100);
         power = clampFinito(power);
 
-        const divisorIndividual = parseFloat(minhaFicha.divisorPoder);
+        // 🌌 A Singularidade com redução automática: o divisor segue o acesso (core/singularidadeAcesso.js); sem ela, o de sempre.
+        const divisorIndividual = divisorIndividualDaFicha(minhaFicha, divisorPoderMesa);
         const divisorMesaSeguro = parseFloat(divisorPoderMesa);
         const divisorEfetivo = (!isNaN(divisorIndividual) && divisorIndividual > 0)
             ? divisorIndividual
@@ -2229,6 +2231,9 @@ export default function MarcadosPanel() {
                                             style={{ width: '110px', background: 'rgba(0,0,0,0.8)', color: '#ff003c', border: '1px solid #ff003c', padding: '4px', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold', outline: 'none' }}
                                         />
                                         <span style={{ color: '#ff003c', opacity: 0.6, fontSize: '0.75em' }}>(vazio = usa o padrão da mesa)</span>
+                                        {minhaFicha?.hierarquia?.singularidadeReducao?.ligada === true && String(minhaFicha?.hierarquia?.singularidade) === '0' && (
+                                            <span className="divisor-singularidade-aviso">🌌 Redução automática da Singularidade ligada: o Scouter usa ÷{Math.round(divisorIndividualDaFicha(minhaFicha, divisorPoderMesa)).toLocaleString('pt-BR')} (Classificação › Singularidade).</span>
+                                        )}
                                     </div>
                                 )}
 

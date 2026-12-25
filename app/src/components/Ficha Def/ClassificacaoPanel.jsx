@@ -10,6 +10,19 @@ import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import AbasCapitulos from './AbasCapitulos';
+import { CATEGORIAS_PODER } from '../../core/categoriasPoder';
+import {
+    SELOS_HIERARQUIA, GRAUS_HIERARQUIA, GRAU_PADRAO_SINGULARIDADE, CAPITULO_DA_VERTENTE, LABEL_CAPITULO_CLASSIFICACAO,
+    lerSelosHierarquia, grauDaSingularidade, grauParaReligar, valorDoSelo, partesVisiveisClassificacao, parteSeladaParaJogador,
+} from '../../core/partesClassificacao';
+import {
+    PASSO_ACESSO, MARCO_SALTO, MARCO_EXTRA, MARCOS_SINGULARIDADE, acessoDaSingularidade, normalizarAcesso, resumoDespertares,
+    proximoDegrau, divisorIndividualDaFicha, ligarReducaoAutomatica, desligarReducaoAutomatica,
+} from '../../core/singularidadeAcesso';
+import {
+    arquivoDaSingularidade, resolverItemDaEntrada, podeDesbloquear, desbloquearEntrada, entradaJaDesbloqueada,
+    confirmarEntrada, descartarEntrada, adicionarEntradaLivre, rotuloCategoriaEntrada,
+} from '../../core/singularidade';
 
 // ==========================================
 // 🌌 CONSTANTES DE ELEMENTOS
@@ -29,18 +42,6 @@ const ELEMENTOS_OPCOES = [
 ];
 
 // ==========================================
-// 📖 OS CAPÍTULOS DA CLASSIFICAÇÃO
-// ==========================================
-const CAPITULOS = [
-    { id: 'registros', label: 'Hierarquia da Alma', icon: '📖' },
-    { id: 'acumulativo', label: 'Marcadores & Adaptação', icon: '⚖️' },
-    { id: 'forja', label: 'Forja de Calamidade', icon: '🌌' },
-    { id: 'elemental', label: 'Reator de Ressonância', icon: '🌪️' },
-    { id: 'conceitual', label: 'Distorção Conceitual', icon: '🧩' },
-    { id: 'utilitario', label: 'Matriz Utilitária', icon: '🛠️' }
-];
-
-// ==========================================
 // 🧠 CONTEXTO ISOLADO DA CLASSIFICAÇÃO
 // ==========================================
 const ClassificacaoContext = createContext(null);
@@ -56,7 +57,15 @@ export function ClassificacaoProvider({ children }) {
     // PainelMestreSandbox.jsx), passa a ler/gravar nela -- ver Marcados.jsx > MarcadosPanel.
     const { ficha: minhaFicha, updateFicha } = useFichaAtiva();
     const isMestre = useStore(s => s.isMestre);
-    const [abaAtual, setAbaAtual] = useState('registros');
+    // 📖 Partes (Poder, Infinity, Singularidade e Comum) e, em cada uma, os capítulos dela (core/partesClassificacao.js).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const partes = useMemo(() => partesVisiveisClassificacao(minhaFicha, isMestre), [minhaFicha, minhaFicha?.hierarquia, minhaFicha?.combate, isMestre]);
+    const [parteId, setParteId] = useState(null);
+    const parteAtual = partes.find(p => p.id === parteId) || partes[0];
+    const capitulos = useMemo(() => parteAtual.capitulos.map(id => ({ id, ...LABEL_CAPITULO_CLASSIFICACAO[id] })), [parteAtual]);
+    const [abaEscolhida, setAbaAtual] = useState(null);
+    const abaAtual = capitulos.some(c => c.id === abaEscolhida) ? abaEscolhida : capitulos[0].id;
+    const escolherParte = useCallback((id) => { setParteId(id); setAbaAtual(null); }, []);
 
     // Funções de Save
     const callSave = useCallSaveAtivo();
@@ -75,7 +84,7 @@ export function ClassificacaoProvider({ children }) {
     const [novaCopiaEfeito, setNovaCopiaEfeito] = useState('');
 
     const value = {
-        minhaFicha, updateFicha, isMestre, abaAtual, setAbaAtual, callSave,
+        minhaFicha, updateFicha, isMestre, abaAtual, setAbaAtual, callSave, partes, parteAtual, escolherParte, capitulos,
         novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor,
         forja, setForja, forjaValor, setForjaValor,
         novaLeiNome, setNovaLeiNome, novaCopiaNome, setNovaCopiaNome, novaCopiaEfeito, setNovaCopiaEfeito
@@ -110,296 +119,361 @@ const AreaMagica = ({ valor, onChange, placeholder, styleExtra = {}, disabled = 
 };
 
 // 📚 O NAVEGADOR DE CAPÍTULOS
+// Partes no topo (as seladas só o Mestre vê, com 🔒) e, embaixo, os capítulos da parte em abas.
 function ClassificacaoNavegacao() {
-    const { abaAtual, setAbaAtual } = useClassificacao();
-    // Capítulos em abas em qualquer estilo (no lugar de folhear um por um).
-    return <AbasCapitulos capitulos={CAPITULOS} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo="Capítulos da Classificação" />;
+    const { abaAtual, setAbaAtual, partes, parteAtual, escolherParte, capitulos, isMestre, minhaFicha } = useClassificacao();
+    return (
+        <>
+            {partes.length > 1 && (
+                <div className="relicario-partes classif-partes" role="group" aria-label="Partes da Classificação">
+                    {partes.map(p => {
+                        const ativa = p.id === parteAtual.id;
+                        const selada = isMestre && parteSeladaParaJogador(p, minhaFicha);
+                        return (
+                            <button key={p.id} type="button" data-parte={p.id} data-parte-capitulos={p.capitulos.join(' ')} aria-pressed={ativa}
+                                className={`relicario-parte classif-parte classif-parte--${p.id}${ativa ? ' ativa' : ''}${selada ? ' relicario-parte--selada' : ''}`}
+                                onClick={() => escolherParte(p.id)}
+                                title={selada ? 'Selada: o jogador ainda não vê esta parte (libere nos Selos acima).' : undefined}>
+                                <span aria-hidden="true">{p.icon}</span> {p.label}
+                                {selada && <span className="relicario-parte-selo"><span aria-hidden="true">🔒</span><span className="relicario-sr"> (selada para o jogador)</span></span>}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+            <AbasCapitulos capitulos={capitulos} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo={`Capítulos: ${parteAtual.label}`} />
+        </>
+    );
 }
 
 // ==========================================
-// 📖 CAPÍTULO 1: HIERARQUIA DA ALMA
+// 📖 HIERARQUIA DA ALMA EM PARTES: ✨ Poder, ♾️ Infinity e 🌌 Singularidade (core/partesClassificacao.js)
 // ==========================================
-function PaginaRegistros() {
+const VERTENTES_OPCOES = [
+    { valor: 'Acumulativo', rotulo: '📈 Acumulativo (Requer Marcadores e Forja)' },
+    { valor: 'Elemental', rotulo: '🌪️ Elemental (Domínio absoluto de forças e natureza)' },
+    { valor: 'Conceitual', rotulo: '🧩 Conceitual (Quebra de regras absolutas e espaço/tempo)' },
+    { valor: 'Utilitario', rotulo: '🛠️ Utilitário (Hackers da realidade, Mimetismo, Anulação)' },
+];
+
+// Textos da Hierarquia: cada edição do Mestre já entra na ficha (o onBlur salva); o jogador só lê.
+function useTextosHierarquia() {
     const { minhaFicha, updateFicha, callSave, isMestre } = useClassificacao();
-
-    const hierarquia = minhaFicha?.hierarquia || {};
-    const hPoder = hierarquia.poder || false;
-    const hInfinity = hierarquia.infinity || false;
-    const hSingularidade = hierarquia.singularidade || '';
-    const hOcular = hierarquia.ocular === true;
-
-    const [hTextos, setHTextos] = useState({
-        poderNome: '', poderDesc: '', poderVertente: '', poderElemento: '', poderAfeta: '',
-        infinityNome: '', infinityDesc: '', infinityVertente: '', infinityElemento: '', infinityAfeta: '',
-        singularidadeNome: '', singularidadeDesc: ''
-    });
-    const [salvandoClassificacao, setSalvandoClassificacao] = useState(false);
-
-    useEffect(() => {
-        const h = minhaFicha?.hierarquia || {};
-        setHTextos({
-            poderNome: h.poderNome || '', poderDesc: h.poderDesc || '', poderVertente: h.poderVertente || '',
-            poderElemento: h.poderElemento || '', poderAfeta: h.poderAfeta || '',
-            infinityNome: h.infinityNome || '', infinityDesc: h.infinityDesc || '', infinityVertente: h.infinityVertente || '',
-            infinityElemento: h.infinityElemento || '', infinityAfeta: h.infinityAfeta || '',
-            singularidadeNome: h.singularidadeNome || '', singularidadeDesc: h.singularidadeDesc || ''
-        });
-    }, [minhaFicha?.hierarquia]);
-
-    // 🔥 Antes, os campos de texto/select desta página (poderNome, poderDesc, etc.) só
-    // atualizavam hTextos (useState local) — nunca chegavam a minhaFicha.hierarquia até o
-    // usuário clicar no botão "SALVAR CLASSIFICAÇÃO NA ALMA". Como o "onBlur" de
-    // CampoMagico/AreaMagica chama callSave() (salvarFichaSilencioso, que salva a ficha
-    // JÁ EXISTENTE no store), sair do campo sem clicar nesse botão específico dava a
-    // impressão de "nunca salva" — o valor digitado nunca tinha entrado na ficha pra
-    // começar. Agora cada edição já propaga pra minhaFicha.hierarquia na hora (mesmo
-    // padrão usado por salvar() no resto da Ficha), então tanto o onBlur quanto o botão
-    // "💾 Guardar Ficha" da tela principal persistem corretamente.
-    const atualizarTextoHierarquia = (campo, valor) => {
-        setHTextos(prev => ({ ...prev, [campo]: valor }));
+    const h = minhaFicha?.hierarquia || {};
+    const valor = (campo) => h[campo] || '';
+    const atualizar = (campo, v) => {
         if (!isMestre) return;
         updateFicha(f => {
             if (!f.hierarquia) f.hierarquia = {};
-            f.hierarquia[campo] = valor;
+            f.hierarquia[campo] = v;
         });
     };
+    return { valor, atualizar, callSave, isMestre };
+}
 
-    const salvarHierarquia = (p, i, s) => {
-        if (!isMestre) return;
-        updateFicha(f => {
-            if (!f.hierarquia) f.hierarquia = {};
-            f.hierarquia.poder = p;
-            f.hierarquia.infinity = i;
-            f.hierarquia.singularidade = s;
-        });
-        callSave();
-    };
-
-    // 👁️ Libera/bloqueia a aba "Poderes Oculares" do Grimório (só o Mestre marca).
-    const salvarOcular = (ligado) => {
-        if (!isMestre) return;
-        updateFicha(f => {
-            if (!f.hierarquia) f.hierarquia = {};
-            f.hierarquia.ocular = !!ligado;
-        });
-        callSave();
-    };
-
-    const salvarTextosHierarquia = () => {
-        if (!isMestre) return;
-        updateFicha(f => {
-            if (!f.hierarquia) f.hierarquia = {};
-            f.hierarquia.poderNome = hTextos.poderNome;
-            f.hierarquia.poderDesc = hTextos.poderDesc;
-            f.hierarquia.poderVertente = hTextos.poderVertente;
-            f.hierarquia.poderElemento = hTextos.poderElemento;
-            f.hierarquia.poderAfeta = hTextos.poderAfeta;
-            f.hierarquia.infinityNome = hTextos.infinityNome;
-            f.hierarquia.infinityDesc = hTextos.infinityDesc;
-            f.hierarquia.infinityVertente = hTextos.infinityVertente;
-            f.hierarquia.infinityElemento = hTextos.infinityElemento;
-            f.hierarquia.infinityAfeta = hTextos.infinityAfeta;
-            f.hierarquia.singularidadeNome = hTextos.singularidadeNome;
-            f.hierarquia.singularidadeDesc = hTextos.singularidadeDesc;
-        });
-        callSave();
-        setSalvandoClassificacao(true);
-        setTimeout(() => setSalvandoClassificacao(false), 2000);
-    };
-
-    let tituloSupremo = 'MUNDANO';
-    let corSuprema = minhaFicha?.estetica?.corTintaRadar || '#000000';
-    let nomeHabilidadeDestaque = '';
-    let vertenteDestaque = '';
-    let elementoDestaque = ''; 
-    let afetaDestaque = '';
-
-    if (hSingularidade === '0') {
-        tituloSupremo = 'SINGULARIDADE GRAU 0 (MARCADO)'; corSuprema = '#ff00ff'; nomeHabilidadeDestaque = hTextos.singularidadeNome;
-    } else if (hSingularidade === '1') {
-        tituloSupremo = 'SINGULARIDADE GRAU 1 (NASCIDA)'; corSuprema = '#ff003c'; nomeHabilidadeDestaque = hTextos.singularidadeNome;
-    } else if (hSingularidade === '2') {
-        tituloSupremo = 'SINGULARIDADE GRAU 2 (DESENVOLVIDA)'; corSuprema = '#ff8800'; nomeHabilidadeDestaque = hTextos.singularidadeNome;
-    } else if (hSingularidade === '3') {
-        tituloSupremo = 'SINGULARIDADE GRAU 3 (HERDADA)'; corSuprema = '#ffcc00'; nomeHabilidadeDestaque = hTextos.singularidadeNome;
-    } else if (hInfinity) {
-        tituloSupremo = 'INFINITY (MANIPULAÇÃO ABSOLUTA)'; corSuprema = '#00ccff'; nomeHabilidadeDestaque = hTextos.infinityNome; vertenteDestaque = hTextos.infinityVertente;
-        elementoDestaque = hTextos.infinityElemento; afetaDestaque = hTextos.infinityAfeta;
-    } else if (hPoder) {
-        tituloSupremo = 'PODER (RESSONÂNCIA NATURAL)'; corSuprema = '#00ffcc'; nomeHabilidadeDestaque = hTextos.poderNome; vertenteDestaque = hTextos.poderVertente;
-        elementoDestaque = hTextos.poderElemento; afetaDestaque = hTextos.poderAfeta;
-    }
-
+// Banner do Grau de Calamidade (o mais alto que a ficha tem).
+function BannerCalamidade() {
+    const { minhaFicha } = useClassificacao();
+    const h = minhaFicha?.hierarquia || {};
+    const grau = grauDaSingularidade(minhaFicha);
+    let titulo = 'MUNDANO', classe = 'mundano', nome = '', vertente = '', elemento = '', afeta = '';
+    const nomeGrau = { '0': 'GRAU 0 (MARCADO)', '1': 'GRAU 1 (NASCIDA)', '2': 'GRAU 2 (DESENVOLVIDA)', '3': 'GRAU 3 (HERDADA)' };
+    if (grau) { titulo = `SINGULARIDADE ${nomeGrau[grau]}`; classe = `grau${grau}`; nome = h.singularidadeNome; }
+    else if (h.infinity === true) { titulo = 'INFINITY (MANIPULAÇÃO ABSOLUTA)'; classe = 'infinity'; nome = h.infinityNome; vertente = h.infinityVertente; elemento = h.infinityElemento; afeta = h.infinityAfeta; }
+    else if (h.poder === true) { titulo = 'PODER (RESSONÂNCIA NATURAL)'; classe = 'poder'; nome = h.poderNome; vertente = h.poderVertente; elemento = h.poderElemento; afeta = h.poderAfeta; }
+    // Mundano usa a tinta do Radar que o jogador escolheu (valor dinâmico).
+    const tinta = classe === 'mundano' && minhaFicha?.estetica?.corTintaRadar ? { '--classif-cor': minhaFicha.estetica.corTintaRadar } : undefined;
+    const acesso = grau === '0' ? acessoDaSingularidade(minhaFicha) : null;
     return (
-        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {!isMestre && (
-                <div style={{ border: '2px dashed #f00', padding: '10px', textAlign: 'center', fontWeight: 'bold', color: '#f00', borderRadius: '4px' }}>
-                    🔒 MODO LEITURA: Apenas o Mestre pode forjar e alterar a Classificação.
+        <div className={`classif-banner classif-banner--${classe}`} style={tinta}>
+            <h2 className="classif-banner-rotulo">Grau de Calamidade Atual</h2>
+            <div className="classif-banner-titulo">{titulo}</div>
+            {nome && <div className="classif-banner-nome">"{nome}"</div>}
+            <div className="classif-banner-chips">
+                {acesso !== null && <span className="classif-banner-chip">🌌 Acesso {acesso}%</span>}
+                {vertente && <span className="classif-banner-chip">🎯 Vertente: {vertente}</span>}
+                {elemento && vertente === 'Elemental' && <span className="classif-banner-chip">🌪️ Elemento: {elemento}</span>}
+                {afeta && vertente === 'Elemental' && <span className="classif-banner-chip">🌊 Consome: {afeta}</span>}
+            </div>
+        </div>
+    );
+}
+
+// 🔓 Só o Mestre/Co-Mestre: os selos da Hierarquia desta ficha. Selada, a parte some para o jogador.
+// Os mesmos selos estão no Painel do Mestre > Entidades > Hierarquia da Alma.
+function SelosHierarquia() {
+    const { isMestre, minhaFicha, updateFicha, callSave } = useClassificacao();
+    if (!isMestre) return null;
+    const selos = lerSelosHierarquia(minhaFicha);
+    const grau = grauDaSingularidade(minhaFicha);
+    const alternar = (seloId, liberar) => {
+        updateFicha(f => {
+            if (!f.hierarquia) f.hierarquia = {};
+            const selo = SELOS_HIERARQUIA.find(s => s.id === seloId);
+            if (seloId === 'singularidade' && !liberar && grau) f.hierarquia.singularidadeGrauAnterior = grau; // religar volta no mesmo Grau
+            f.hierarquia[selo.campo] = valorDoSelo(seloId, liberar, seloId === 'singularidade' ? (grau || grauParaReligar(f)) : undefined);
+        });
+        callSave();
+    };
+    return (
+        <div className="relicario-selos classif-selos" role="group" aria-label="Selos da Hierarquia (só Mestre e Co-Mestre)">
+            <span className="relicario-selos-titulo">🔓 Selos</span>
+            {SELOS_HIERARQUIA.map(s => (
+                <label key={s.id} className={`relicario-selo${selos[s.id] ? ' relicario-selo--liberado' : ''}`}
+                    title={selos[s.id] ? 'Liberado para o jogador.' : 'Selado: o jogador não tem.'}>
+                    <input type="checkbox" checked={selos[s.id]} onChange={e => alternar(s.id, e.target.checked)} />
+                    <span aria-hidden="true">{s.icon}</span> {s.label}
+                    <span className="relicario-selo-estado">{selos[s.id] ? (s.id === 'singularidade' ? `grau ${grau}` : 'liberado') : 'selado'}</span>
+                </label>
+            ))}
+        </div>
+    );
+}
+
+// 💾 Redundante (cada edição já entra na ficha e o onBlur salva), mas o Mestre continua tendo o botão de salvar na hora.
+function BotaoSalvarClassificacao() {
+    const { isMestre, callSave, updateFicha } = useClassificacao();
+    const [salvo, setSalvo] = useState(false);
+    useEffect(() => { if (!salvo) return undefined; const t = setTimeout(() => setSalvo(false), 2000); return () => clearTimeout(t); }, [salvo]);
+    if (!isMestre) return null;
+    return (
+        <button type="button" className="classif-salvar" onClick={() => { updateFicha(f => { if (!f.hierarquia) f.hierarquia = {}; }); callSave(); setSalvo(true); }}>
+            {salvo ? '✅ REGISTROS MÍSTICOS SALVOS!' : '💾 SALVAR CLASSIFICAÇÃO NA ALMA'}
+        </button>
+    );
+}
+
+function AvisoSomenteLeitura() {
+    const { isMestre } = useClassificacao();
+    if (isMestre) return null;
+    return <div className="classif-aviso-leitura">🔒 Somente leitura: só o Mestre forja e altera a Classificação.</div>;
+}
+
+// ✨ Poder e ♾️ Infinity: a mesma página, com o prefixo dos campos.
+function PaginaCategoria({ prefixo }) {
+    const { valor, atualizar, callSave, isMestre } = useTextosHierarquia();
+    const ehPoder = prefixo === 'poder';
+    const vertente = valor(`${prefixo}Vertente`);
+    const capVertente = CAPITULO_DA_VERTENTE[vertente];
+    return (
+        <div className={`fade-in classif-pagina classif-pagina--${prefixo}`}>
+            <AvisoSomenteLeitura />
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">{ehPoder ? '✨ Poder (Ressonância Natural)' : '♾️ Infinity (Manipulação Absoluta)'}</div>
+                <div className="classif-cat-regra">{ehPoder
+                    ? 'Habilidade inata que usa as 3 energias para escalar, mas não gasta nenhuma (Custo Zero).'
+                    : <>Controle infinito e conceitual. <strong>⚠️ Permite Cópia (Mimetismo).</strong> Libera a aba Infinities no Grimório.</>}</div>
+            </div>
+            <label className="classif-rotulo" htmlFor={`classif-vertente-${prefixo}`}>Vertente {ehPoder ? 'do Poder' : 'do Infinity'}:</label>
+            <select id={`classif-vertente-${prefixo}`} className="classif-select" value={vertente} disabled={!isMestre}
+                onChange={e => { atualizar(`${prefixo}Vertente`, e.target.value); callSave(); }}>
+                <option value="">Selecione a Vertente...</option>
+                {VERTENTES_OPCOES.map(v => <option key={v.valor} value={v.valor}>{v.rotulo}</option>)}
+            </select>
+            {capVertente && <p className="classif-dica">A Vertente abre o capítulo <strong>{LABEL_CAPITULO_CLASSIFICACAO[capVertente].icon} {LABEL_CAPITULO_CLASSIFICACAO[capVertente].label}</strong> nas abas acima.</p>}
+            {vertente === 'Elemental' && (
+                <div className="fade-in classif-grade-2">
+                    <div>
+                        <label className="classif-rotulo" htmlFor={`classif-elemento-${prefixo}`}>Elemento Oficial:</label>
+                        <select id={`classif-elemento-${prefixo}`} className="classif-select" value={valor(`${prefixo}Elemento`)} disabled={!isMestre}
+                            onChange={e => { atualizar(`${prefixo}Elemento`, e.target.value); callSave(); }}>
+                            <option value="">Selecione a raiz elemental...</option>
+                            {ELEMENTOS_OPCOES.map(grupo => (
+                                <optgroup key={grupo.label} label={grupo.label}>
+                                    {grupo.opcoes.map(el => <option key={el} value={el}>{rotuloComPolaridade(el)}</option>)}
+                                </optgroup>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <span className="classif-rotulo">Afeta/Consome:</span>
+                        <CampoMagico disabled={!isMestre} valor={valor(`${prefixo}Afeta`)} onChange={v => atualizar(`${prefixo}Afeta`, v)} placeholder={ehPoder ? 'Ex: Gelo, Vento' : 'Ex: Fogo, Gelo'} />
+                    </div>
                 </div>
             )}
+            <CampoMagico disabled={!isMestre} valor={valor(`${prefixo}Nome`)} onChange={v => atualizar(`${prefixo}Nome`, v)}
+                placeholder={ehPoder ? 'Nome do seu Poder (Ex: Chamas do Purgatório)' : 'Nome do seu Infinity (Ex: Frio Zero Absoluto)'} styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
+            <AreaMagica disabled={!isMestre} valor={valor(`${prefixo}Desc`)} onChange={v => atualizar(`${prefixo}Desc`, v)}
+                placeholder={ehPoder ? 'Descreva como a ressonância da sua habilidade se manifesta na realidade...' : 'Descreva as leis conceituais e limites dessa manipulação infinita...'} />
+            <BotaoSalvarClassificacao />
+        </div>
+    );
+}
 
-            {/* 👑 BANNER DO GRAU DE CALAMIDADE */}
-            <div style={{ textAlign: 'center', padding: '30px', border: `3px double ${corSuprema}`, background: 'rgba(0,0,0,0.03)', borderRadius: '8px', position: 'relative' }}>
-                <h2 style={{ fontSize: '1.2em', margin: '0 0 10px 0', letterSpacing: '2px', textTransform: 'uppercase', opacity: 0.8 }}>Grau de Calamidade Atual</h2>
-                <div style={{ fontSize: '2.5em', fontWeight: '900', color: corSuprema, textTransform: 'uppercase', letterSpacing: '2px' }}>{tituloSupremo}</div>
-                {nomeHabilidadeDestaque && <div style={{ fontSize: '1.8em', fontWeight: 'bold', fontStyle: 'italic', marginTop: '10px' }}>"{nomeHabilidadeDestaque}"</div>}
-                
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '12px' }}>
-                    {vertenteDestaque && <div style={{ padding: '4px 15px', border: `1px dashed ${corSuprema}`, color: corSuprema, borderRadius: '20px', fontSize: '0.85em', fontWeight: 'bold', textTransform: 'uppercase' }}>🎯 Vertente: {vertenteDestaque}</div>}
-                    {elementoDestaque && vertenteDestaque === 'Elemental' && <div style={{ padding: '4px 15px', border: `1px dashed ${corSuprema}`, color: corSuprema, borderRadius: '20px', fontSize: '0.85em', fontWeight: 'bold', textTransform: 'uppercase' }}>🌪️ Elemento: {elementoDestaque}</div>}
-                    {afetaDestaque && vertenteDestaque === 'Elemental' && <div style={{ padding: '4px 15px', border: `1px dashed ${corSuprema}`, color: corSuprema, borderRadius: '20px', fontSize: '0.85em', fontWeight: 'bold', textTransform: 'uppercase' }}>🌊 Consome: {afetaDestaque}</div>}
-                </div>
+// 🌌 Singularidade: Grau, nome e descrição; no Grau 0 (A Singularidade), o Acesso, os Despertares e a redução automática.
+function PaginaSingularidade() {
+    const { minhaFicha, updateFicha } = useClassificacao();
+    const { valor, atualizar, callSave, isMestre } = useTextosHierarquia();
+    const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
+    const grau = grauDaSingularidade(minhaFicha);
+    const ehGrau0 = grau === '0';
+    const desp = ehGrau0 ? resumoDespertares(minhaFicha) : null;
+    const prox = ehGrau0 ? proximoDegrau(desp.acesso) : null;
+    const reducao = minhaFicha?.hierarquia?.singularidadeReducao;
+    const reducaoLigada = ehGrau0 && reducao?.ligada === true;
+    const divisorAgora = ehGrau0 ? divisorIndividualDaFicha(minhaFicha, divisorPoderMesa) : NaN;
+    const fmt = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString('pt-BR') : '—');
+
+    const mudarGrau = (g) => { if (!isMestre) return; updateFicha(f => { if (!f.hierarquia) f.hierarquia = {}; f.hierarquia.singularidade = valorDoSelo('singularidade', true, g); }); callSave(); };
+    const mudarAcesso = (a) => { if (!isMestre) return; updateFicha(f => { if (!f.hierarquia) f.hierarquia = {}; f.hierarquia.singularidadeAcesso = normalizarAcesso(a); }); callSave(); };
+    const alternarReducao = (ligar) => {
+        if (!isMestre) return;
+        updateFicha(f => { if (ligar) ligarReducaoAutomatica(f, divisorPoderMesa); else desligarReducaoAutomatica(f); });
+        callSave();
+    };
+
+    return (
+        <div className="fade-in classif-pagina classif-pagina--singularidade">
+            <AvisoSomenteLeitura />
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">🌌 Singularidade (Anomalia Máxima)</div>
+                <div className="classif-cat-regra">Uma falha na própria realidade. <strong>🚫 REGRA ABSOLUTA: Impossível ser copiada.</strong> Libera a aba Singularidades no Grimório.</div>
             </div>
+            <label className="classif-rotulo" htmlFor="classif-grau-singularidade">Grau da Singularidade:</label>
+            <select id="classif-grau-singularidade" className="classif-select" value={grau || GRAU_PADRAO_SINGULARIDADE} disabled={!isMestre} onChange={e => mudarGrau(e.target.value)}>
+                {GRAUS_HIERARQUIA.map(g => <option key={g.valor} value={g.valor}>{g.rotulo}</option>)}
+            </select>
+            <CampoMagico disabled={!isMestre} valor={valor('singularidadeNome')} onChange={v => atualizar('singularidadeNome', v)} placeholder="Nome da Singularidade (Ex: All For One)" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
+            <AreaMagica disabled={!isMestre} valor={valor('singularidadeDesc')} onChange={v => atualizar('singularidadeDesc', v)} placeholder="Descreva como essa anomalia cósmica quebra as regras do universo..." />
 
-            {/* ✨ CATEGORIA 1: PODER */}
-            <div style={{ border: `1px solid ${hPoder ? '#00ffcc' : 'currentColor'}`, padding: '15px', borderRadius: '8px', background: hPoder ? 'rgba(0,255,204,0.05)' : 'transparent', transition: 'all 0.3s' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '15px', cursor: isMestre ? 'pointer' : 'not-allowed' }}>
-                    <input type="checkbox" checked={hPoder} onChange={e => salvarHierarquia(e.target.checked, hInfinity, hSingularidade)} disabled={!isMestre} style={{ transform: 'scale(1.5)', margin: '5px' }} />
-                    <div>
-                        <div style={{ color: hPoder ? '#00ffcc' : 'inherit', fontWeight: 'bold', fontSize: '1.1em' }}>✨ Categoria 1: Poder (Ressonância Natural)</div>
-                        <div style={{ fontSize: '0.85em', marginTop: '4px', opacity: 0.8 }}>Habilidade inata que usa as 3 energias para escalar, mas não gasta nenhuma (Custo Zero).</div>
+            {ehGrau0 && (
+                <div className="singular-acesso" data-testid="singularidade-acesso">
+                    <div className="singular-acesso-topo">
+                        <span className="singular-acesso-rotulo">Acesso à Singularidade</span>
+                        <span className="singular-acesso-controle">
+                            {isMestre && <button type="button" className="singular-passo" aria-label="Diminuir o acesso em 5%" disabled={desp.acesso <= 0} onClick={() => mudarAcesso(desp.acesso - PASSO_ACESSO)}>−</button>}
+                            <strong className="singular-acesso-valor">{desp.acesso}%</strong>
+                            {isMestre && <button type="button" className="singular-passo" aria-label="Aumentar o acesso em 5%" disabled={desp.acesso >= 100} onClick={() => mudarAcesso(desp.acesso + PASSO_ACESSO)}>+</button>}
+                        </span>
                     </div>
-                </label>
-                {hPoder && (
-                    <div className="fade-in" style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px dashed currentColor' }}>
-                        <label style={{ fontSize: '0.85em', fontWeight: 'bold', display: 'block', marginBottom: '5px', opacity: 0.8 }}>Vertente do Poder:</label>
-                        <select 
-                            value={hTextos.poderVertente} 
-                            onChange={e => atualizarTextoHierarquia('poderVertente', e.target.value)}
-                            disabled={!isMestre} 
-                            style={{ width: '100%', marginBottom: '10px', background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', padding: '8px', outline: 'none', fontFamily: 'inherit' }}
-                        >
-                            <option value="" style={{ color: '#000' }}>Selecione a Vertente...</option>
-                            <option value="Acumulativo" style={{ color: '#000' }}>📈 Acumulativo (Requer Marcadores e Forja)</option>
-                            <option value="Elemental" style={{ color: '#000' }}>🌪️ Elemental (Domínio absoluto de forças e natureza)</option>
-                            <option value="Conceitual" style={{ color: '#000' }}>🧩 Conceitual (Quebra de regras absolutas e espaço/tempo)</option>
-                            <option value="Utilitario" style={{ color: '#000' }}>🛠️ Utilitário (Hackers da realidade, Mimetismo, Anulação)</option>
-                        </select>
-
-                        {hTextos.poderVertente === 'Elemental' && (
-                            <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                                <div>
-                                    <label style={{ fontSize: '0.85em', fontWeight: 'bold', opacity: 0.8 }}>Elemento Oficial:</label>
-                                    <select value={hTextos.poderElemento} onChange={e => atualizarTextoHierarquia('poderElemento', e.target.value)} disabled={!isMestre} style={{ width: '100%', background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', padding: '8px', outline: 'none', fontFamily: 'inherit' }}>
-                                        <option value="" style={{ color: '#000' }}>Selecione a raiz elemental...</option>
-                                        {ELEMENTOS_OPCOES.map(grupo => (
-                                            <optgroup key={grupo.label} label={grupo.label} style={{ color: '#000' }}>
-                                                {grupo.opcoes.map(el => <option key={el} value={el}>{rotuloComPolaridade(el)}</option>)}
-                                            </optgroup>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style={{ fontSize: '0.85em', fontWeight: 'bold', opacity: 0.8 }}>Afeta/Consome:</label>
-                                    <CampoMagico disabled={!isMestre} valor={hTextos.poderAfeta} onChange={v => atualizarTextoHierarquia('poderAfeta', v)} placeholder="Ex: Gelo, Vento" />
-                                </div>
-                            </div>
-                        )}
-
-                        <CampoMagico disabled={!isMestre} valor={hTextos.poderNome} onChange={v => atualizarTextoHierarquia('poderNome', v)} placeholder="Nome do seu Poder (Ex: Chamas do Purgatório)" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
-                        <AreaMagica disabled={!isMestre} valor={hTextos.poderDesc} onChange={v => atualizarTextoHierarquia('poderDesc', v)} placeholder="Descreva como a ressonância da sua habilidade se manifesta na realidade..." />
+                    <div className="singular-barra" role="meter" aria-label="Acesso à Singularidade" aria-valuemin={0} aria-valuemax={100} aria-valuenow={desp.acesso}>
+                        <div className="singular-barra-cheio" style={{ width: `${desp.acesso}%` }} />
+                        {MARCOS_SINGULARIDADE.filter((m, i, l) => l.findIndex(x => x.acesso === m.acesso) === i).map(m => (
+                            <span key={m.acesso} className={`singular-barra-marco${desp.acesso >= m.acesso ? ' singular-barra-marco--ok' : ''}`} style={{ left: `${m.acesso}%` }} aria-hidden="true" />
+                        ))}
                     </div>
-                )}
-            </div>
-
-            {/* 🌌 CATEGORIA 2: INFINITY */}
-            <div style={{ border: `1px solid ${hInfinity ? '#00ccff' : 'currentColor'}`, padding: '15px', borderRadius: '8px', background: hInfinity ? 'rgba(0,204,255,0.05)' : 'transparent', transition: 'all 0.3s' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '15px', cursor: isMestre ? 'pointer' : 'not-allowed' }}>
-                    <input type="checkbox" checked={hInfinity} onChange={e => salvarHierarquia(hPoder, e.target.checked, hSingularidade)} disabled={!isMestre} style={{ transform: 'scale(1.5)', margin: '5px' }} />
-                    <div>
-                        <div style={{ color: hInfinity ? '#00ccff' : 'inherit', fontWeight: 'bold', fontSize: '1.1em' }}>🌌 Categoria 2: Infinity (Manipulação Absoluta)</div>
-                        <div style={{ fontSize: '0.85em', marginTop: '4px', opacity: 0.8 }}>Controle infinito e conceitual. <strong style={{color: hInfinity ? '#00ccff' : 'inherit'}}>⚠️ Permite Cópia (Mimetismo).</strong> Libera a aba Infinities no Grimório.</div>
+                    <div className="singular-numeros">
+                        <span>✨ <strong>{desp.livres}</strong> Despertar{desp.livres === 1 ? '' : 'es'} livre{desp.livres === 1 ? '' : 's'}</span>
+                        <span>{desp.usados}/{desp.total} usados</span>
+                        {desp.acesso > MARCO_SALTO && <span>Acesso efetivo {desp.efetivo}%</span>}
                     </div>
-                </label>
-                {hInfinity && (
-                    <div className="fade-in" style={{ marginTop: '15px', paddingTop: '15px', borderTop: '1px dashed currentColor' }}>
-                        <label style={{ fontSize: '0.85em', fontWeight: 'bold', display: 'block', marginBottom: '5px', opacity: 0.8 }}>Vertente do Infinity:</label>
-                        <select 
-                            value={hTextos.infinityVertente} 
-                            onChange={e => atualizarTextoHierarquia('infinityVertente', e.target.value)}
-                            disabled={!isMestre} 
-                            style={{ width: '100%', marginBottom: '10px', background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', padding: '8px', outline: 'none', fontFamily: 'inherit' }}
-                        >
-                            <option value="" style={{ color: '#000' }}>Selecione a Vertente...</option>
-                            <option value="Acumulativo" style={{ color: '#000' }}>📈 Acumulativo (Requer Marcadores e Forja)</option>
-                            <option value="Elemental" style={{ color: '#000' }}>🌪️ Elemental (Domínio absoluto de forças e natureza)</option>
-                            <option value="Conceitual" style={{ color: '#000' }}>🧩 Conceitual (Quebra de regras absolutas e espaço/tempo)</option>
-                            <option value="Utilitario" style={{ color: '#000' }}>🛠️ Utilitário (Hackers da realidade, Mimetismo, Anulação)</option>
-                        </select>
+                    <ul className="singular-marcos">
+                        <li className="singular-marco singular-marco--ok">A cada {PASSO_ACESSO}%: 1 Despertar (um desbloqueio novo, de vez)</li>
+                        {MARCOS_SINGULARIDADE.map(m => (
+                            <li key={`${m.acesso}-${m.rotulo}`} className={`singular-marco${desp.acesso >= m.acesso ? ' singular-marco--ok' : ''}`}>
+                                <span aria-hidden="true">{desp.acesso >= m.acesso ? '🔓' : '🔒'}</span> {m.acesso}%: {m.rotulo}
+                            </li>
+                        ))}
+                    </ul>
+                    {prox && <p className="classif-dica">Próximo degrau: <strong>{prox.acesso}%</strong> → +{prox.despertares} Despertar{prox.despertares === 1 ? '' : 'es'}{prox.marco ? `, e abre ${prox.marco}` : ''}.</p>}
 
-                        {hTextos.infinityVertente === 'Elemental' && (
-                            <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                                <div>
-                                    <label style={{ fontSize: '0.85em', fontWeight: 'bold', opacity: 0.8 }}>Elemento Oficial:</label>
-                                    <select value={hTextos.infinityElemento} onChange={e => atualizarTextoHierarquia('infinityElemento', e.target.value)} disabled={!isMestre} style={{ width: '100%', background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', padding: '8px', outline: 'none', fontFamily: 'inherit' }}>
-                                        <option value="" style={{ color: '#000' }}>Selecione a raiz elemental...</option>
-                                        {ELEMENTOS_OPCOES.map(grupo => (
-                                            <optgroup key={grupo.label} label={grupo.label} style={{ color: '#000' }}>
-                                                {grupo.opcoes.map(el => <option key={el} value={el}>{rotuloComPolaridade(el)}</option>)}
-                                            </optgroup>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style={{ fontSize: '0.85em', fontWeight: 'bold', opacity: 0.8 }}>Afeta/Consome:</label>
-                                    <CampoMagico disabled={!isMestre} valor={hTextos.infinityAfeta} onChange={v => atualizarTextoHierarquia('infinityAfeta', v)} placeholder="Ex: Fogo, Gelo" />
-                                </div>
-                            </div>
-                        )}
-
-                        <CampoMagico disabled={!isMestre} valor={hTextos.infinityNome} onChange={v => atualizarTextoHierarquia('infinityNome', v)} placeholder="Nome do seu Infinity (Ex: Frio Zero Absoluto)" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
-                        <AreaMagica disabled={!isMestre} valor={hTextos.infinityDesc} onChange={v => atualizarTextoHierarquia('infinityDesc', v)} placeholder="Descreva as leis conceituais e limites dessa manipulação infinita..." />
-                    </div>
-                )}
-            </div>
-
-            {/* 👑 CATEGORIA 3: SINGULARIDADE */}
-            <div style={{ border: `1px solid ${hSingularidade ? '#ff00ff' : 'currentColor'}`, padding: '15px', borderRadius: '8px', background: hSingularidade ? 'rgba(255,0,255,0.05)' : 'transparent', transition: 'all 0.3s' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '15px', cursor: isMestre ? 'pointer' : 'not-allowed' }}>
-                    <input type="checkbox" checked={!!hSingularidade} onChange={e => { const val = e.target.checked ? '3' : ''; salvarHierarquia(hPoder, hInfinity, val); }} disabled={!isMestre} style={{ transform: 'scale(1.5)', margin: '5px' }} />
-                    <div>
-                        <div style={{ color: hSingularidade ? '#ff00ff' : 'inherit', fontWeight: 'bold', fontSize: '1.1em' }}>👑 Categoria 3: Singularidade (Anomalia Máxima)</div>
-                        <div style={{ fontSize: '0.85em', marginTop: '4px', opacity: 0.8 }}>Uma falha na própria realidade. <strong style={{color: hSingularidade ? '#ff00ff' : 'inherit'}}>🚫 REGRA ABSOLUTA: Impossível ser copiada.</strong> Libera a aba Singularidades no Grimório.</div>
-                    </div>
-                </label>
-                {hSingularidade && (
-                    <div className="fade-in" style={{ marginTop: '15px', paddingLeft: '20px', borderLeft: '2px dashed currentColor' }}>
-                        <label style={{ fontSize: '0.9em', fontWeight: 'bold', opacity: 0.8 }}>Selecione o Grau da sua Singularidade:</label>
-                        <select 
-                            value={hSingularidade} 
-                            onChange={e => salvarHierarquia(hPoder, hInfinity, e.target.value)} 
-                            disabled={!isMestre}
-                            style={{ width: '100%', marginTop: '8px', marginBottom: '15px', background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', padding: '8px', outline: 'none', fontFamily: 'inherit' }}
-                        >
-                            <option value="3" style={{ color: '#000' }}>Grau 3: Herdada (Poder transferido ou roubado)</option>
-                            <option value="2" style={{ color: '#000' }}>Grau 2: Desenvolvida (Evoluída além do limite de um Poder/Infinity)</option>
-                            <option value="1" style={{ color: '#000' }}>Grau 1: Nascida (Anomalia inata desde o berço)</option>
-                            <option value="0" style={{ color: '#000' }}>Grau 0: Marcado Nascido (O próprio Marcado já nasce como Singularidade)</option>
-                        </select>
-
-                        <div style={{ paddingTop: '15px', borderTop: '1px dashed currentColor' }}>
-                            <CampoMagico disabled={!isMestre} valor={hTextos.singularidadeNome} onChange={v => atualizarTextoHierarquia('singularidadeNome', v)} placeholder="Nome da Singularidade (Ex: All For One)" styleExtra={{ fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px' }} />
-                            <AreaMagica disabled={!isMestre} valor={hTextos.singularidadeDesc} onChange={v => atualizarTextoHierarquia('singularidadeDesc', v)} placeholder="Descreva como essa anomalia cósmica quebra as regras do universo..." />
+                    <div className={`singular-reducao${reducaoLigada ? ' singular-reducao--ligada' : ''}`}>
+                        <div className="singular-reducao-texto">
+                            <strong>⚖️ Redução automática do Poder</strong>{' '}
+                            {reducaoLigada
+                                ? <>ligada: o Scouter divide o Poder por <strong>÷{fmt(divisorAgora)}</strong> agora ({fmt(Number(reducao.divisorRef))} em {normalizarAcesso(reducao.acessoRef)}%, até o normal da mesa em 100%).</>
+                                : <>desligada: vale o Divisor de Poder do personagem{Number.isFinite(divisorAgora) && divisorAgora > 0 ? <> (÷{fmt(divisorAgora)})</> : ''}.</>}
                         </div>
+                        {isMestre && (
+                            <button type="button" className="singular-botao" onClick={() => alternarReducao(!reducaoLigada)}>
+                                {reducaoLigada ? 'Desligar' : `Ligar (calibra em ${desp.acesso}% com o divisor atual)`}
+                            </button>
+                        )}
                     </div>
-                )}
-            </div>
+                </div>
+            )}
+            <BotaoSalvarClassificacao />
+        </div>
+    );
+}
 
-            {/* 👁️ CATEGORIA: PODERES OCULARES */}
-            <div className={`hierarquia-ocular${hOcular ? ' hierarquia-ocular--ativo' : ''}`}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '15px', cursor: isMestre ? 'pointer' : 'not-allowed' }}>
-                    <input type="checkbox" checked={hOcular} onChange={e => salvarOcular(e.target.checked)} disabled={!isMestre} style={{ transform: 'scale(1.5)', margin: '5px' }} />
-                    <div>
-                        <div className={`hierarquia-ocular-titulo${hOcular ? ' hierarquia-ocular-titulo--ativo' : ''}`}>👁️ Categoria: Poderes Oculares (Olhos)</div>
-                        <div style={{ fontSize: '0.85em', marginTop: '4px', opacity: 0.8 }}>Poderes dos olhos (dojutsu, olhos especiais). Libera a aba Poderes Oculares no Grimório.</div>
-                    </div>
-                </label>
+// 📜 Arquivo de A Singularidade: o que o portador conhece. Visto na luta → o Mestre confirma → um Despertar desbloqueia de vez.
+function PaginaArquivo() {
+    const { minhaFicha, updateFicha, callSave, isMestre } = useClassificacao();
+    const personagens = useStore(s => s.personagens);
+    const adicionarAviso = useStore(s => s.adicionarAviso);
+    const [livre, setLivre] = useState({ nome: '', categoria: 'habilidade', descricao: '', extrauniversal: false });
+    const arquivo = arquivoDaSingularidade(minhaFicha);
+    const desp = resumoDespertares(minhaFicha);
+    const pendentes = arquivo.filter(e => e.estado === 'pendente');
+    const conhecidos = arquivo.filter(e => e.estado === 'conhecido');
+
+    const mexer = (fn) => { updateFicha(f => { fn(f); }); callSave(); };
+    const desbloquear = (entrada) => {
+        const item = resolverItemDaEntrada(entrada, personagens);
+        let novo = null;
+        updateFicha(f => { novo = desbloquearEntrada(f, entrada, item, Date.now() + Math.floor(Math.random() * 1000)); });
+        if (novo) { callSave(); adicionarAviso?.(`🌌 ${entrada.nome} desbloqueado pela Singularidade.`, 'info'); }
+        else adicionarAviso?.(podeDesbloquear(minhaFicha, entrada, item).motivo || 'Não deu para desbloquear.', 'alerta');
+    };
+    const adicionarLivre = () => {
+        if (!livre.nome.trim()) return;
+        mexer(f => { adicionarEntradaLivre(f, livre); });
+        setLivre({ nome: '', categoria: 'habilidade', descricao: '', extrauniversal: false });
+    };
+
+    return (
+        <div className="fade-in classif-pagina classif-pagina--singularidade">
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">📜 Arquivo da Singularidade</div>
+                <div className="classif-cat-regra">Ela contém tudo, mas só se usa o que se conhece. O que alguém usar na luta em que você está entra aqui como <strong>visto</strong>; o Mestre confirma, e cada Despertar desbloqueia um item <strong>de vez</strong> (é técnica sua, não cópia).</div>
             </div>
+            <div className="singular-numeros"><span>✨ <strong>{desp.livres}</strong> Despertar{desp.livres === 1 ? '' : 'es'} livre{desp.livres === 1 ? '' : 's'}</span><span>Acesso {desp.acesso}%</span></div>
+
+            <h3 className="singular-subtitulo">👁️ Vistos, a confirmar ({pendentes.length})</h3>
+            {pendentes.length === 0 ? <p className="classif-vazio">Nada novo. Entra aqui o que os outros usarem na luta em que você estiver.</p> : (
+                <ul className="singular-lista">
+                    {pendentes.map(e => (
+                        <li key={e.id} className="singular-item singular-item--pendente">
+                            <span className="singular-item-nome">{e.nome}</span>
+                            <span className="singular-item-meta">{rotuloCategoriaEntrada(e)} · de {e.dono}</span>
+                            {isMestre ? (
+                                <span className="singular-item-acoes">
+                                    <button type="button" className="singular-botao" aria-label={`Confirmar que conhece ${e.nome}`} onClick={() => mexer(f => { confirmarEntrada(f, e.id); })}>✔ Conhece</button>
+                                    <button type="button" className="singular-botao singular-botao--fraco" aria-label={`Descartar ${e.nome}`} onClick={() => mexer(f => { descartarEntrada(f, e.id); })}>Descartar</button>
+                                </span>
+                            ) : <span className="singular-item-estado">aguardando o Mestre</span>}
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            <h3 className="singular-subtitulo">📖 Conhecido ({conhecidos.length})</h3>
+            {conhecidos.length === 0 ? <p className="classif-vazio">O Arquivo ainda está vazio.</p> : (
+                <ul className="singular-lista">
+                    {conhecidos.map(e => {
+                        const item = resolverItemDaEntrada(e, personagens);
+                        const feito = entradaJaDesbloqueada(minhaFicha, e.id);
+                        const pode = feito ? { ok: false, motivo: '' } : podeDesbloquear(minhaFicha, e, item);
+                        return (
+                            <li key={e.id} className={`singular-item${feito ? ' singular-item--feito' : ''}`}>
+                                <span className="singular-item-nome">{e.nome}{e.extrauniversal ? ' 🌠' : ''}</span>
+                                <span className="singular-item-meta">{rotuloCategoriaEntrada(e)} · {e.origem === 'livre' ? (e.extrauniversal ? 'extrauniversal' : 'escrito pelo Mestre') : `visto em ${e.dono}`}</span>
+                                {feito ? <span className="singular-item-estado">🔓 desbloqueado</span> : (
+                                    <span className="singular-item-acoes">
+                                        <button type="button" className="singular-botao" disabled={!pode.ok} title={pode.motivo || undefined} aria-label={`Desbloquear ${e.nome}`} onClick={() => desbloquear(e)}>🌌 Desbloquear</button>
+                                        {!pode.ok && pode.motivo && <span className="singular-item-motivo">{pode.motivo}</span>}
+                                        {isMestre && <button type="button" className="singular-botao singular-botao--fraco" aria-label={`Tirar ${e.nome} do Arquivo`} onClick={() => mexer(f => { descartarEntrada(f, e.id); })}>Tirar</button>}
+                                    </span>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
 
             {isMestre && (
-                <button onClick={salvarTextosHierarquia} style={{ marginTop: '10px', width: '100%', padding: '12px', fontSize: '1.1em', fontWeight: 'bold', background: 'transparent', border: '2px solid currentColor', color: 'inherit', cursor: 'pointer' }}>
-                    {salvandoClassificacao ? '✅ REGISTROS MÍSTICOS SALVOS!' : '💾 SALVAR CLASSIFICAÇÃO NA ALMA'}
-                </button>
+                <div className="singular-livre">
+                    <h3 className="singular-subtitulo">✍️ Escrever no Arquivo (Mestre)</h3>
+                    <p className="classif-dica">Para o que não está em nenhuma ficha: coisas de fora do universo ou que nunca apareceram.</p>
+                    <CampoMagico valor={livre.nome} onChange={v => setLivre(l => ({ ...l, nome: v }))} placeholder="Nome (Ex: Lei da Inexistência)" />
+                    <select className="classif-select" aria-label="Categoria da entrada" value={livre.categoria} onChange={e => setLivre(l => ({ ...l, categoria: e.target.value }))}>
+                        {CATEGORIAS_PODER.map(c => <option key={c.id} value={c.id}>{c.icone} {c.singular}</option>)}
+                    </select>
+                    <AreaMagica valor={livre.descricao} onChange={v => setLivre(l => ({ ...l, descricao: v }))} placeholder="O que ela faz..." />
+                    <label className="singular-check"><input type="checkbox" checked={livre.extrauniversal} onChange={e => setLivre(l => ({ ...l, extrauniversal: e.target.checked }))} /> 🌠 Extrauniversal (só a partir de {MARCO_EXTRA}%)</label>
+                    <button type="button" className="singular-botao" disabled={!livre.nome.trim()} onClick={adicionarLivre}>+ Adicionar ao Arquivo</button>
+                </div>
             )}
         </div>
     );
@@ -918,6 +992,8 @@ export default function ClassificacaoPanel() {
     return (
         <ClassificacaoProvider>
             <div className="ficha-papel" style={{ width: '100%' }}>
+                <SelosHierarquia />
+                <BannerCalamidade />
                 <ClassificacaoNavegacao />
                 <ConteudoDinamico />
             </div>
@@ -927,7 +1003,10 @@ export default function ClassificacaoPanel() {
 
 function ConteudoDinamico() {
     const { abaAtual } = useClassificacao();
-    if (abaAtual === 'registros') return <PaginaRegistros />;
+    if (abaAtual === 'poder') return <PaginaCategoria key="poder" prefixo="poder" />;
+    if (abaAtual === 'infinity') return <PaginaCategoria key="infinity" prefixo="infinity" />;
+    if (abaAtual === 'singularidade') return <PaginaSingularidade />;
+    if (abaAtual === 'arquivo') return <PaginaArquivo />;
     if (abaAtual === 'acumulativo') return <PaginaMarcadores />;
     if (abaAtual === 'forja') return <PaginaForja />;
     if (abaAtual === 'elemental') return <PaginaReator />;

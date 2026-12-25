@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
@@ -11,7 +12,9 @@ function montar(ficha, isMestre = true) {
     useStore.mockImplementation((sel) => (sel ? sel(estado) : estado));
     return estado;
 }
-const caixaOcular = () => screen.getByText(/Categoria: Poderes Oculares/).closest('label').querySelector('input[type="checkbox"]');
+// Poderes Oculares é um dos Selos da Hierarquia (faixa do topo, só Mestre/Co-Mestre).
+const faixaSelos = () => document.querySelector('.classif-selos');
+const caixaOcular = () => [...faixaSelos().querySelectorAll('label')].find(l => /Poderes Oculares/.test(l.textContent)).querySelector('input[type="checkbox"]');
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
@@ -44,17 +47,16 @@ describe('ClassificacaoPanel - Poderes Oculares', () => {
         expect(() => fireEvent.click(caixaOcular())).not.toThrow();
         expect(ficha.hierarquia.ocular).toBe(true);
     });
-    it('jogador: checkbox desabilitado e clique nao grava', () => {
+    it('jogador: não vê os selos (nem o de Oculares) e nada grava', () => {
         const ficha = { hierarquia: { ocular: false } };
         const e = montar(ficha, false);
         render(<ClassificacaoPanel />);
-        expect(caixaOcular().disabled).toBe(true);
-        fireEvent.click(caixaOcular());
+        expect(faixaSelos()).toBeNull();
         expect(ficha.hierarquia.ocular).toBe(false);
         expect(e.updateFicha).not.toHaveBeenCalled();
     });
-    it('jogador com ocular liberado ve marcado', () => {
-        montar({ hierarquia: { ocular: true } }, false);
+    it('Mestre vê o selo de Oculares marcado quando liberado', () => {
+        montar({ hierarquia: { ocular: true } });
         render(<ClassificacaoPanel />);
         expect(caixaOcular().checked).toBe(true);
     });
@@ -66,7 +68,9 @@ describe('ClassificacaoPanel - Poderes Oculares', () => {
     it('textos de Infinity/Singularidade mencionam a liberacao da aba', () => {
         montar({ hierarquia: {} });
         render(<ClassificacaoPanel />);
+        irParaCapitulo('infinity');
         expect(screen.getByText(/Libera a aba Infinities/)).toBeTruthy();
+        irParaCapitulo('singularidade');
         expect(screen.getByText(/Libera a aba Singularidades/)).toBeTruthy();
     });
 });

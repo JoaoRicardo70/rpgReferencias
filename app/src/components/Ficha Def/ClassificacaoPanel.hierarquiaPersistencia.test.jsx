@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Regressão: os campos de texto da "Hierarquia da Alma" (Nome/Descrição de
@@ -47,6 +48,7 @@ describe('ClassificacaoPanel — persistência dos textos de Hierarquia (Poder/I
         const ficha = { hierarquia: { singularidade: '3' } };
         const mockState = montarMockUseStore(ficha);
         render(<ClassificacaoPanel />);
+        irParaCapitulo('singularidade');
 
         const inputNome = screen.getByPlaceholderText('Nome da Singularidade (Ex: All For One)');
         fireEvent.change(inputNome, { target: { value: 'Domínio das Sombras' } });
@@ -59,6 +61,7 @@ describe('ClassificacaoPanel — persistência dos textos de Hierarquia (Poder/I
         const ficha = { hierarquia: { singularidade: '3' } };
         montarMockUseStore(ficha);
         render(<ClassificacaoPanel />);
+        irParaCapitulo('singularidade');
 
         const textarea = screen.getByPlaceholderText('Descreva como essa anomalia cósmica quebra as regras do universo...');
         fireEvent.change(textarea, { target: { value: 'Consome a luz de tudo ao redor.' } });
@@ -81,6 +84,7 @@ describe('ClassificacaoPanel — persistência dos textos de Hierarquia (Poder/I
         const ficha = { hierarquia: { infinity: true } };
         montarMockUseStore(ficha);
         render(<ClassificacaoPanel />);
+        irParaCapitulo('infinity');
 
         const inputNome = screen.getByPlaceholderText('Nome do seu Infinity (Ex: Frio Zero Absoluto)');
         fireEvent.change(inputNome, { target: { value: 'Vazio Eterno' } });
@@ -108,54 +112,46 @@ describe('ClassificacaoPanel — persistência dos textos de Hierarquia (Poder/I
         const ficha = { hierarquia: { singularidade: '3', singularidadeNome: 'Original' } };
         montarMockUseStore(ficha, { isMestre: false });
         render(<ClassificacaoPanel />);
+        irParaCapitulo('singularidade');
 
         const inputNome = screen.getByPlaceholderText('Nome da Singularidade (Ex: All For One)');
         expect(inputNome.disabled).toBe(true);
     });
 
-    // Cobertura extra de QA: o requisito implícito de atualizarTextoHierarquia é que
-    // desmarcar uma categoria (Poder/Infinity/Singularidade) apenas ESCONDE seus campos —
-    // não deve apagar o que já foi digitado em minhaFicha.hierarquia, já que
-    // salvarHierarquia() só grava as flags poder/infinity/singularidade, nunca mexe nos
-    // campos de texto. Ao marcar a categoria de novo, o texto deve reaparecer — validando
-    // o round-trip hTextos <-> ficha.hierarquia feito pelo useEffect que observa
-    // minhaFicha?.hierarquia.
-    it('desmarcar "Poder" esconde o campo mas preserva o texto na ficha; marcar de novo reexibe o texto (round-trip hTextos/ficha)', () => {
+    // Selar uma parte só esconde a parte do jogador: o texto já digitado continua na ficha e volta ao liberar de novo.
+    it('selar "Poder" esconde a parte do jogador mas preserva o texto na ficha; liberar de novo reexibe o texto', () => {
         const ficha = { hierarquia: { poder: true } };
         montarMockUseStore(ficha);
         const { rerender } = render(<ClassificacaoPanel />);
 
         const descPlaceholder = 'Descreva como a ressonância da sua habilidade se manifesta na realidade...';
-        const textarea = screen.getByPlaceholderText(descPlaceholder);
-        fireEvent.change(textarea, { target: { value: 'Chamas Eternas' } });
+        fireEvent.change(screen.getByPlaceholderText(descPlaceholder), { target: { value: 'Chamas Eternas' } });
         expect(ficha.hierarquia.poderDesc).toBe('Chamas Eternas');
 
-        // Desmarca a Categoria 1 (Poder) — primeiro checkbox da página.
-        const checkboxPoder = screen.getAllByRole('checkbox')[0];
-        fireEvent.click(checkboxPoder);
-
+        // Sela o Poder pelo selo da faixa do topo.
+        const seloPoder = [...document.querySelectorAll('.classif-selos label')].find(l => /Poder$|Poder\s*(liberado|selado)/.test(l.textContent.trim()) && !/Oculares/.test(l.textContent)).querySelector('input');
+        fireEvent.click(seloPoder);
         expect(ficha.hierarquia.poder).toBe(false);
-        // O texto digitado sobrevive na ficha mesmo com o campo agora oculto.
         expect(ficha.hierarquia.poderDesc).toBe('Chamas Eternas');
 
+        // O jogador não vê mais a parte.
+        montarMockUseStore(ficha, { isMestre: false });
         rerender(<ClassificacaoPanel />);
         expect(screen.queryByPlaceholderText(descPlaceholder)).toBeNull();
 
-        // Marca "Poder" de novo, simulando uma NOVA referência de objeto para
-        // minhaFicha.hierarquia (como aconteceria de verdade via Immer/sincronização do
-        // Firebase), para exercitar de fato o useEffect que resincroniza hTextos a partir
-        // de minhaFicha?.hierarquia — não só o estado local já em memória.
+        // Liberado de novo (nova referência, como via Immer/Firebase): o texto volta.
         ficha.hierarquia = { ...ficha.hierarquia, poder: true };
+        montarMockUseStore(ficha, { isMestre: false });
         rerender(<ClassificacaoPanel />);
-
-        const textareaDeVolta = screen.getByPlaceholderText(descPlaceholder);
-        expect(textareaDeVolta.value).toBe('Chamas Eternas');
+        irParaCapitulo('poder');
+        expect(screen.getByPlaceholderText(descPlaceholder).value).toBe('Chamas Eternas');
     });
 
     it('o botão dedicado "SALVAR CLASSIFICAÇÃO NA ALMA" continua funcionando normalmente (redundante, mas não quebra)', () => {
         const ficha = { hierarquia: { singularidade: '3' } };
         const mockState = montarMockUseStore(ficha);
         render(<ClassificacaoPanel />);
+        irParaCapitulo('singularidade');
 
         const botao = screen.getByText(/SALVAR CLASSIFICAÇÃO NA ALMA/i);
         fireEvent.click(botao);

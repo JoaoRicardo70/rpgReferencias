@@ -63,6 +63,7 @@ import { consumirNoFimDoGolpe, fontesComTipoEscolhido, fontesComEscolha } from '
 import { dominioSimplesAlcanca } from '../../core/dominioSimples';
 import { absorverGastoDoGolpe } from '../../services/absorverGasto';
 import { avaliarRequisitos } from '../../core/requisitosHabilidade';
+import { capacidadesDoGolpe } from '../../core/singularidade';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
 function golpearCloneMirado(dano) {
@@ -985,6 +986,8 @@ export function AtaqueFormProvider({ children }) {
             golpeNivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'),
             ...(!ehReuso && result.custoCheioTotal > 0 ? { custoGolpeTotal: Math.floor(result.custoCheioTotal) } : {}),
             ...(narrativa ? { narrativa: narrativa.texto, narrativaComplemento: narrativa.complemento } : {}),
+            // 🌌 O que o golpe usou (core/singularidade.js): quem tem A Singularidade na luta passa a "ter visto" (o Mestre confirma).
+            ...(!ehReuso && (poderesDoGolpe.length > 0 || magiasDoGolpe.length > 0) ? { capacidadesUsadas: capacidadesDoGolpe(poderesDoGolpe, magiasDoGolpe) } : {}),
             ...extraFeed
         };
 

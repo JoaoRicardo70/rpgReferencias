@@ -21,6 +21,7 @@ export const SECOES_MESTRE = [
     { id: 'jogadores', dom: 'mestre-sec-jogadores', rotulo: '👥 Jogadores', sub: 'entidades' },
     { id: 'prestigio', dom: 'mestre-sec-prestigio', rotulo: '🎖️ Pontos de Prestígio', sub: 'entidades' },
     { id: 'relicarios', dom: 'mestre-sec-relicarios', rotulo: '⚜️ Relicários', sub: 'entidades' },
+    { id: 'hierarquia', dom: 'mestre-sec-hierarquia', rotulo: '📖 Hierarquia da Alma', sub: 'entidades' },
     { id: 'forja', dom: 'mestre-sec-forja', rotulo: '💀 Forja de Entidades', sub: 'forja' },
 ];
 

@@ -13,6 +13,7 @@ import { fatorAdaptacao } from './adaptacao.js';
 import { chaveReliquiaEmUso } from './acessoArmaEspiritual.js';
 import { efeitosDaEntropia } from './entropia.js';
 import { ehPropriedadeMultiplicador, passaQuandoMultiplicador, montarContextoDeCombate } from './efeitosCondicionais.js';
+import { divisorIndividualDaFicha } from './singularidadeAcesso.js';
 
 // Limites do fator composto dos ganhos permanentes (ficha.ganhosPermanentes.fatorPoder): evita overflow e zero.
 export const FATOR_PODER_MAX = 1e12;
@@ -554,7 +555,8 @@ export function calcularPoderAtual(ficha, divisorPoderMesa) {
     power = power * (1 - fadigaAtual / 100);
     power = clampFinito(power);
 
-    const divisorIndividual = parseFloat(ficha.divisorPoder);
+    // 🌌 A Singularidade com redução automática: o divisor segue o acesso (core/singularidadeAcesso.js); sem ela, o de sempre.
+    const divisorIndividual = divisorIndividualDaFicha(ficha, divisorPoderMesa);
     const divisorMesaSeguro = parseFloat(divisorPoderMesa);
     const divisorEfetivo = (!isNaN(divisorIndividual) && divisorIndividual > 0)
         ? divisorIndividual

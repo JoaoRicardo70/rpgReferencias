@@ -45,7 +45,7 @@ function montarMockUseStore(ficha, extra = {}) {
 }
 
 // A "Balança de Adaptação" vive no Capítulo 2 ("Marcadores & Adaptação"), que
-// não é a aba inicial (abaAtual começa em 'registros') — navega até lá pelo
+// não é a aba inicial (a Classificação abre na parte Poder) — navega até lá pelo
 // aba do capítulo, igual a um jogador real.
 function irParaMarcadoresEAdaptacao() {
     irParaCapitulo('acumulativo');

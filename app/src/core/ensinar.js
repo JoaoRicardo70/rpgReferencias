@@ -28,6 +28,8 @@ export function prepararItemEnsinado(item) {
     // Marcas do Mestre (bloqueio de Habilidade de Raça, manipulação de DNA) nunca viajam numa cópia.
     delete copia.bloqueio;
     delete copia.manipulaDNA;
+    // 🌌 O desbloqueio pela Singularidade é do portador: a cópia não leva a marca (nem gasta Despertar de quem recebe).
+    delete copia.despertarSingularidade;
     // Estado de INSTÂNCIA do dono (Forma/Config ligada, recarga, estágio, usos gastos) não viaja: o aluno começa do zero.
     ['concedidoEm', 'formaAtivaId', 'configAtivaId', 'recargaRestante', 'estagioAtual', 'usosRestantes', 'armado', 'mestreDesligou', 'auraNoChao', 'auraAlvo', 'expansaoAtiva'].forEach(k => { delete copia[k]; });
     // Gatilhos: o consentimento (armado) e o desligar do Mestre são da ficha de origem (também nos gatilhos das Formas).
