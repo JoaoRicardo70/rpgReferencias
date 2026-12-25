@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
 import { getRank } from '../../core/prestige.js';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Multiplicador de Força (aplicarMultiplicadorForca) em Marcados.jsx
@@ -76,8 +77,7 @@ function montarMockUseStore(minhaFicha) {
 }
 
 function irParaPaginaAnalise() {
-    const botaoProxima = screen.getByRole('button', { name: /Próxima/ });
-    fireEvent.click(botaoProxima);
+    proximaPagina();
 }
 
 // Localiza a caixa de rank (badge + número) do vital pela sua sigla exibida

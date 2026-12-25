@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
 import { aplicarModeloNaFicha } from '../../core/modelosPoder';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // QA - ClassificacaoPanel (Marcadores & Adaptacao): linha "Verg Avesta controla o crescimento" so com poder Verg que LIGOU o mUnico automatico.
 vi.mock('../../stores/useStore');
@@ -13,7 +14,7 @@ function montar(ficha) {
     useStore.mockImplementation((sel) => (sel ? sel(estado) : estado));
     return estado;
 }
-const irParaAdaptacao = () => fireEvent.change(screen.getByRole('combobox'), { target: { value: 'acumulativo' } });
+const irParaAdaptacao = () => irParaCapitulo('acumulativo');
 const verg = (adaptacao, origem, extra = {}) => ({ id: 'v1', nome: 'Verg Avesta', modelo: { id: 'vergAvesta', partes: ['acumuloDeDano', 'crescimentoAdaptacao'], params: {}, ...(adaptacao ? { adaptacao } : {}) }, ...(origem ? { origem } : {}), ...extra });
 const nota = () => screen.queryByText(/Verg Avesta \(origem/);
 const abrir = (ficha) => { montar(ficha); render(<ClassificacaoPanel />); irParaAdaptacao(); };

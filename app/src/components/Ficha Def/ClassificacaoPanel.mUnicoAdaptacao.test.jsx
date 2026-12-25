@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — pedido do mestre da mesa sobre "Marcadores & Adaptação" (Capítulo 2):
@@ -45,11 +46,9 @@ function montarMockUseStore(ficha, extra = {}) {
 
 // A "Balança de Adaptação" vive no Capítulo 2 ("Marcadores & Adaptação"), que
 // não é a aba inicial (abaAtual começa em 'registros') — navega até lá pelo
-// seletor de capítulos, igual a um jogador real usando "FOLHEAR PARA FRENTE"/o
-// dropdown.
+// aba do capítulo, igual a um jogador real.
 function irParaMarcadoresEAdaptacao() {
-    const seletor = screen.getByRole('combobox');
-    fireEvent.change(seletor, { target: { value: 'acumulativo' } });
+    irParaCapitulo('acumulativo');
 }
 
 describe('ClassificacaoPanel — Balança de Adaptação: separador de múltiplas injeções de mUnico', () => {

@@ -2,6 +2,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Pontos de Prestígio concedidos pelo Mestre + ASCENDER (core/prestigioDistribuicao.js),
@@ -65,7 +66,7 @@ function montarMockUseStore(minhaFicha, isMestre = false) {
 }
 
 function irParaPaginaAnalise() {
-    fireEvent.click(screen.getByRole('button', { name: /Próxima/ }));
+    proximaPagina();
 }
 
 // Localiza o "card" de uma categoria (VIDA/MANA/AURA/CHAKRA/CORPO/STATUS) no grid "Mecânicas de

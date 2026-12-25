@@ -3,6 +3,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RelicarioPanel from './RelicarioPanel';
 import useStore from '../../stores/useStore';
+import { capitulosVisiveis } from './testeNavegacaoFicha';
 
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
@@ -25,7 +26,7 @@ function montarStore({ isMestre, acessoArma, semFlag = false, conteudo = false }
     };
     useStore.mockImplementation((sel) => (typeof sel === 'function' ? sel(mockState) : mockState));
 }
-const opcoes = (c) => Array.from(c.querySelectorAll('select')[0].querySelectorAll('option')).map(o => o.textContent);
+const opcoes = (c) => capitulosVisiveis(c).map(t => t.toUpperCase());
 const checkbox = (c) => c.querySelector('input[type="checkbox"]');
 
 beforeEach(() => vi.clearAllMocks());

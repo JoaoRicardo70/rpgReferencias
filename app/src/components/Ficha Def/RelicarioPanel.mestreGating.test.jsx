@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RelicarioPanel from './RelicarioPanel';
 import useStore from '../../stores/useStore';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — RelicarioPanel.jsx > gating Mestre/Co-Mestre nos Capítulos 1-4 (Altar,
@@ -22,10 +23,7 @@ import { salvarFichaSilencioso } from '../../services/firebase-sync';
 // `.disabled` do DOM (`expect(input.disabled).toBe(true)`), exatamente como já
 // é feito em MapaMundi.uploadCenario.test.jsx, em vez de `toBeDisabled()`.
 //
-// Navegação entre capítulos: o <select> de RelicarioNavegacao é sempre o
-// PRIMEIRO <select> do DOM (RelicarioNavegacao é renderizado antes de
-// ConteudoDinamico), mesmo nas páginas 5/6 que têm <select>s próprios
-// (tipo/raridade por item) — por isso `container.querySelectorAll('select')[0]`.
+// Navegação entre capítulos: pela aba do capítulo (AbasCapitulos, data-capitulo).
 // ---------------------------------------------------------------------------
 
 vi.mock('../../stores/useStore');
@@ -69,8 +67,7 @@ function criarFichaCompleta() {
 }
 
 function irParaAba(container, abaId) {
-    const selects = container.querySelectorAll('select');
-    fireEvent.change(selects[0], { target: { value: abaId } });
+    irParaCapitulo(abaId, container);
 }
 
 function inputsDeTexto(container) {

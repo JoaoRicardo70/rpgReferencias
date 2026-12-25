@@ -2,6 +2,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Reformulação de Status: LinhaAtributoCru (Marcados.jsx) agora divide o
@@ -62,8 +63,7 @@ function montarMockUseStore(minhaFicha) {
 }
 
 function irParaPaginaAnalise() {
-    const botaoProxima = screen.getByRole('button', { name: /Próxima/ });
-    fireEvent.click(botaoProxima);
+    proximaPagina();
 }
 
 // Estrutura real de LinhaAtributoCru: <div outer> [ <div inner>[LabelMagico, span

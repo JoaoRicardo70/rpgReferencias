@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { irParaPagina, paginaAnterior, paginaAtualDaFicha, proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA - Marcados.jsx: a pagina 8 (Combate) renderiza o CombateFichaPanel; a pagina inicial pode vir do
@@ -47,65 +48,59 @@ function montar(extra = {}) {
 beforeEach(() => { vi.clearAllMocks(); window.alert = vi.fn(); window.confirm = vi.fn(() => true); });
 afterEach(() => cleanup());
 
-const proxima = () => screen.getByText('Próxima ⮞');
-const anterior = () => screen.getByText('⮜ Anterior');
 
 describe('MarcadosPanel - pagina 8 (Combate)', () => {
-    it('7 x Proxima chega na pagina 8, que renderiza o CombateFichaPanel', () => {
+    it('o item VIII do Sumário chega na pagina 8, que renderiza o CombateFichaPanel', () => {
         montar();
         render(<MarcadosPanel />);
         expect(screen.queryByTestId('combate-ficha-mock')).toBeNull();
-        for (let i = 1; i < 8; i++) fireEvent.click(proxima());
-        expect(screen.getByText('Página 8 de 8')).toBeDefined();
+        irParaPagina(8);
+        expect(paginaAtualDaFicha()).toBe(8);
         expect(screen.getByTestId('combate-ficha-mock')).toBeDefined();
     });
 
-    it('na pagina 8 "Proxima" fica desabilitada e nao passa de 8; "Anterior" volta a 7 e some o painel de combate', () => {
+    it('na pagina 8 avancar nao passa de 8; voltar para a 7 some o painel de combate', () => {
         montar({ fichaPaginaPedida: { pagina: 8, capitulo: null } });
         render(<MarcadosPanel />);
-        expect(proxima().disabled).toBe(true);
-        fireEvent.click(proxima());
-        expect(screen.getByText('Página 8 de 8')).toBeDefined();
-        expect(anterior().disabled).toBe(false);
-        fireEvent.click(anterior());
-        expect(screen.getByText('Página 7 de 8')).toBeDefined();
-        expect(proxima().disabled).toBe(false);
+        proximaPagina();
+        expect(paginaAtualDaFicha()).toBe(8);
+        paginaAnterior();
+        expect(paginaAtualDaFicha()).toBe(7);
         expect(screen.queryByTestId('combate-ficha-mock')).toBeNull();
     });
 
     it('sem pedido no store a Ficha abre na pagina 1', () => {
         montar({ fichaPaginaPedida: null });
         render(<MarcadosPanel />);
-        expect(screen.getByText('Página 1 de 8')).toBeDefined();
-        expect(anterior().disabled).toBe(true);
+        expect(paginaAtualDaFicha()).toBe(1);
     });
 
     it('estado inicial vem de fichaPaginaPedida (pagina 8 -> abre ja no Combate)', () => {
         montar({ fichaPaginaPedida: { pagina: 8, capitulo: 'ataque' } });
         render(<MarcadosPanel />);
-        expect(screen.getByText('Página 8 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(8);
         expect(screen.getByTestId('combate-ficha-mock')).toBeDefined();
     });
 
     it('fichaPaginaPedida com outra pagina valida (3) tambem e respeitada', () => {
         montar({ fichaPaginaPedida: { pagina: 3, capitulo: null } });
         render(<MarcadosPanel />);
-        expect(screen.getByText('Página 3 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(3);
     });
 
     it.each([0, 9, -1, 99])('pedido com pagina fora do intervalo (%s) e ignorado: abre na pagina 1', (pagina) => {
         montar({ fichaPaginaPedida: { pagina, capitulo: null } });
         render(<MarcadosPanel />);
-        expect(screen.getByText('Página 1 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(1);
     });
 
     it('um pedido que chega DEPOIS da montagem tambem leva a pagina pedida', () => {
         const mockState = montar({ fichaPaginaPedida: null });
         const { rerender } = render(<MarcadosPanel />);
-        expect(screen.getByText('Página 1 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(1);
         mockState.fichaPaginaPedida = { pagina: 8, capitulo: 'defesa' };
         rerender(<MarcadosPanel />);
-        expect(screen.getByText('Página 8 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(8);
         expect(screen.getByTestId('combate-ficha-mock')).toBeDefined();
     });
 });

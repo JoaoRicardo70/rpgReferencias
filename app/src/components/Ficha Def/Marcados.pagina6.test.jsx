@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { proximaPagina, paginaAnterior, paginaAtualDaFicha } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Marcados.jsx: navegação até a página 6 ("Reino Interior" / PactosPanel),
@@ -64,7 +65,7 @@ function montarMockUseStore(minhaFicha) {
 
 function irParaPagina(destino) {
     for (let i = 1; i < destino; i++) {
-        fireEvent.click(screen.getByText('Próxima ⮞'));
+        proximaPagina();
     }
 }
 
@@ -79,13 +80,12 @@ afterEach(() => {
 });
 
 describe('MarcadosPanel — paginação até a página 6 (PactosPanel / "Reino Interior")', () => {
-    it('a página inicial (1) mostra "Página 1 de 8" com "Anterior" desabilitado', () => {
+    it('a página inicial é a 1 e o Sumário lista as 8 páginas', () => {
         montarMockUseStore(fichaParaMarcados());
         render(<MarcadosPanel />);
 
-        expect(screen.getByText('Página 1 de 8')).toBeDefined();
-        expect(screen.getByText('⮜ Anterior').disabled).toBe(true);
-        expect(screen.getByText('Próxima ⮞').disabled).toBe(false);
+        expect(paginaAtualDaFicha()).toBe(1);
+        expect(document.querySelectorAll('.grim-sumario-ficha-item').length).toBe(8);
     });
 
     it('navegar 5x em "Próxima" chega na página 6 e renderiza o conteúdo do PactosPanel ("Reino Interior")', () => {
@@ -94,28 +94,30 @@ describe('MarcadosPanel — paginação até a página 6 (PactosPanel / "Reino I
 
         irParaPagina(6);
 
-        expect(screen.getByText('Página 6 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(6);
         expect(screen.getByText(/Reino Interior/)).toBeDefined();
         expect(screen.getByText(/Vincular Nova Entidade/)).toBeDefined();
     });
 
-    it('na página 8 (Combate, última), o botão "Próxima" fica desabilitado e "Anterior" fica habilitado', () => {
+    it('na página 8 (Combate, última) avançar não passa dela e voltar leva à 7', () => {
         montarMockUseStore(fichaParaMarcados());
         render(<MarcadosPanel />);
 
         irParaPagina(8);
-
-        expect(screen.getByText('Próxima ⮞').disabled).toBe(true);
-        expect(screen.getByText('⮜ Anterior').disabled).toBe(false);
+        proximaPagina();
+        expect(paginaAtualDaFicha()).toBe(8);
+        paginaAnterior();
+        expect(paginaAtualDaFicha()).toBe(7);
     });
 
-    it('"Próxima" NÃO fica desabilitada antes da página 6 (ex: página 5)', () => {
+    it('avançar da página 5 chega na 6', () => {
         montarMockUseStore(fichaParaMarcados());
         render(<MarcadosPanel />);
 
         irParaPagina(5);
 
-        expect(screen.getByText('Página 5 de 8')).toBeDefined();
-        expect(screen.getByText('Próxima ⮞').disabled).toBe(false);
+        expect(paginaAtualDaFicha()).toBe(5);
+        proximaPagina();
+        expect(paginaAtualDaFicha()).toBe(6);
     });
 });

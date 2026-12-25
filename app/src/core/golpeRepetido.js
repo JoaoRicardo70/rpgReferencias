@@ -5,6 +5,7 @@
 // Feed como um código, sem revelar nomes; a memória é o próprio Feed, então um golpe que já saiu dele deixa de contar.
 // ==========================================
 import { fontesDoGolpe } from './fontesDoGolpe.js';
+import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { montarContextoDeCombate, condicoesDoGolpe, valoresDeEfeitos } from './efeitosCondicionais.js';
 
 export const ATRIBUTO_GOLPE_REPETIDO = 'golpe_repetido';
@@ -27,6 +28,8 @@ export function assinaturaDoGolpe(ficha) {
         ...poderes.filter(p => (p.uso === 'ataque' || p.uso === 'infusao')).map(p => `p${p.id}`),
         ...tecnicas.map(m => `t${m.id}`),
         ...lista(ficha.inventario).filter(i => i && i.equipado && i.tipo === 'arma').map(i => `a${i.id}`),
+        // ⚔️ A Arma Espiritual equipada também muda o golpe (equipar/desequipar = golpe novo para quem já defendeu).
+        ...(armaVirtualDaArmaEspiritual(ficha) ? ['aarma_espiritual'] : []),
     ].sort();
     return codigo(partes.join('|') || 'desarmado');
 }

@@ -26,10 +26,12 @@ describe.each([
     ['Classificação', ClassificacaoPanel, 'Capítulos da Classificação', 'Hierarquia da Alma', 'Matriz Utilitária', 6],
     ['Relicário', RelicarioPanel, 'Capítulos do Relicário', 'Altar da Relíquia', 'Suprimentos & Notas', 6],
 ])('%s no Grimório', (_n, Painel, rotulo, primeiro, ultimo, total) => {
-    it('fora do Grimório não há abas', () => {
+    it('fora do Grimório também há abas (no lugar de folhear)', () => {
+        document.body.className = 'theme-cyber';
         montarStore();
         render(<Painel />);
-        expect(screen.queryByRole('group', { name: rotulo })).toBeNull();
+        expect(screen.getByRole('group', { name: rotulo }).querySelectorAll('button')).toHaveLength(total);
+        expect(screen.queryByText(/FOLHEAR/)).toBeNull();
     });
     it('mostra abas e troca de capítulo com um clique', () => {
         document.body.className = 'theme-grimorio';
@@ -47,7 +49,7 @@ describe.each([
         render(<Painel />);
         fireEvent.click(screen.getByRole('button', { name: ultimo }));
         await act(async () => { document.body.className = 'theme-cyber'; });
-        expect(screen.queryByRole('group', { name: rotulo })).toBeNull();
+        expect(pressionada()).toContain(ultimo);
         await act(async () => { document.body.className = 'theme-grimorio'; });
         expect(pressionada()).toContain(ultimo);
     });

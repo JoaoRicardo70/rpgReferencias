@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
 import { novaTelemetriaZenkai } from '../../core/zenkai';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // Bloco "Zenkai (esta luta)" na pagina Marcadores & Adaptação: somente leitura + "Zerar (sem aplicar)".
 vi.mock('../../stores/useStore');
@@ -13,7 +14,7 @@ function montar(ficha) {
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
     return state;
 }
-const irParaMarcadores = () => fireEvent.change(screen.getByRole('combobox'), { target: { value: 'acumulativo' } });
+const irParaMarcadores = () => irParaCapitulo('acumulativo');
 const luta = { ...novaTelemetriaZenkai(), vidaMax: 100000, danoRecebido: 50000, turnos: 10, fadigaPico: 60, razaoSoma: 10, razaoTurnos: 10 };
 
 beforeEach(() => { vi.clearAllMocks(); });

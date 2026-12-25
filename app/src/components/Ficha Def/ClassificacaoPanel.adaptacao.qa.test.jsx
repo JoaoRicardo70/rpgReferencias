@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // QA — bloco "🧬 Adaptação (por diferença de Poder)" da página Marcadores & Adaptação.
 
@@ -13,7 +14,7 @@ function montar(ficha) {
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
     return state;
 }
-const irParaMarcadores = () => fireEvent.change(screen.getByRole('combobox'), { target: { value: 'acumulativo' } });
+const irParaMarcadores = () => irParaCapitulo('acumulativo');
 const interruptor = () => screen.getByLabelText('Ligar Adaptação');
 const estado = () => document.querySelector('.adaptacao-estado');
 

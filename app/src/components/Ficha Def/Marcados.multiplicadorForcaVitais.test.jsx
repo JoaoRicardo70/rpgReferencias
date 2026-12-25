@@ -2,6 +2,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Multiplicador de Força aplicado às Vitais (Vida/Mana/Aura/Chakra/Corpo/
@@ -75,7 +76,7 @@ function montarMockUseStoreReativo(fichaInicial) {
 }
 
 function irParaPaginaAnalise() {
-    fireEvent.click(screen.getByRole('button', { name: /Próxima/ }));
+    proximaPagina();
 }
 
 function lerPoderBadge(labelText, indice) {

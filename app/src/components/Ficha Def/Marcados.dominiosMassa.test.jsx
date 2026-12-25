@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Marcados.jsx > QuadranteCategoria ("A Hierarquia de Domínios", página 3
@@ -72,8 +73,8 @@ function montarMockUseStore(minhaFicha) {
 
 // Página 1 -> 3 = Hierarquia de Domínios (ver Marcados.jsx, paginaAtual === 3).
 function irParaPaginaDominios() {
-    fireEvent.click(screen.getByText('Próxima ⮞'));
-    fireEvent.click(screen.getByText('Próxima ⮞'));
+    proximaPagina();
+    proximaPagina();
 }
 
 function getQuadranteCura() {

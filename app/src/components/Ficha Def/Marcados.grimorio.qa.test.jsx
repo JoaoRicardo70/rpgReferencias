@@ -30,17 +30,21 @@ function montar(estetica = {}) {
 const estilo = () => fireEvent.click(screen.getByText('🎨 Estilo'));
 const avancar = (ms) => act(() => { vi.advanceTimersByTime(ms); });
 const sumario = () => screen.queryByRole('navigation', { name: 'Sumário da ficha' });
+// As cores da carta e das barras ficam no painel Aparência (embaixo do Sumário), em qualquer estilo.
+const aparencia = () => fireEvent.click(within(screen.getByRole('region', { name: 'Aparência' })).getByRole('button', { name: /Aparência/ }));
 
-beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
+beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); localStorage.clear(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); document.body.className = ''; });
 
 describe('Marcados: Sumário do Grimório', () => {
-    it('fora do Grimório mantém Anterior/Próxima e não tem Sumário', () => {
+    it('fora do Grimório também tem Sumário (sem Anterior/Próxima), mas sem o visual de livro', () => {
         document.body.className = 'theme-cyber';
         const { container } = montar();
-        expect(sumario()).toBeNull();
-        expect(screen.getByText(`Página 1 de ${TOTAL_PAGINAS_FICHA}`)).toBeTruthy();
+        expect(within(sumario()).getAllByRole('button')).toHaveLength(TOTAL_PAGINAS_FICHA);
+        expect(screen.queryByText(/Próxima ⮞/)).toBeNull();
         expect(container.querySelector('.ficha-grimorio')).toBeNull();
+        expect(container.querySelector('.grim-cabecalho-livro')).toBeNull();
+        expect(container.querySelector('.ficha-layout-tema')).toBeTruthy();
     });
     it('no Grimório mostra um botão por página, sem o rodapé antigo, e troca com um clique', () => {
         document.body.className = 'theme-grimorio';
@@ -76,7 +80,7 @@ describe('Marcados: carta e barras', () => {
     });
     it('escolher metal mostra as camadas na hora e grava após o debounce', () => {
         const { ficha, container } = montar({ ...carta });
-        estilo();
+        aparencia();
         fireEvent.click(screen.getByRole('button', { name: 'Bronze' }));
         expect(container.querySelector('.carta-camada-metal')).toBeTruthy();
         expect(ficha.estetica.carta).toBeUndefined();
@@ -85,7 +89,7 @@ describe('Marcados: carta e barras', () => {
     });
     it('cor de barra é gravada e restaurar grava {}', () => {
         const { ficha } = montar();
-        estilo();
+        aparencia();
         fireEvent.change(screen.getByLabelText('Cor da barra de Vida'), { target: { value: '#123456' } });
         avancar(800);
         expect(ficha.estetica.coresBarras).toEqual({ vida: '#123456' });

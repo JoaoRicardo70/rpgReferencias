@@ -2,6 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Regressão: PaginaReator ("Reator de Ressonância", Capítulo 4) chamava
@@ -30,8 +31,7 @@ function montarMockUseStore(ficha, extra = {}) {
 }
 
 function irParaReatorDeRessonancia() {
-    const seletor = screen.getByRole('combobox');
-    fireEvent.change(seletor, { target: { value: 'elemental' } });
+    irParaCapitulo('elemental');
 }
 
 describe('ClassificacaoPanel — Reator de Ressonância não lança ReferenceError ao abrir', () => {

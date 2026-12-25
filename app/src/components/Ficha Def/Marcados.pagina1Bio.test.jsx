@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { paginaAtualDaFicha } from './testeNavegacaoFicha';
 
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({
@@ -118,9 +119,9 @@ describe('MarcadosPanel pagina 1: campos de bio (Fisico, Sangue, Dinheiro, Linha
         expect(ficha.bio.sangue).toBe('A+');
     });
 
-    it('rodape mostra Pagina 1 de 8', () => {
+    it('abre na Pagina 1 (marcada no Sumario)', () => {
         montar(fichaBase());
         render(<MarcadosPanel />);
-        expect(screen.getByText('Página 1 de 8')).toBeDefined();
+        expect(paginaAtualDaFicha()).toBe(1);
     });
 });

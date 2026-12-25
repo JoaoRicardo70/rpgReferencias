@@ -2,6 +2,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — Pool de pontos de Status em Marcados.jsx (3ª iteração de design)
@@ -70,7 +71,7 @@ function montarMockUseStore(minhaFicha) {
 }
 
 function irParaPaginaAnalise() {
-    fireEvent.click(screen.getByRole('button', { name: /Próxima/ }));
+    proximaPagina();
 }
 
 // Localiza o input de Prestígio bruto (campoEditavel) da categoria STATUS na Página 2, dentro

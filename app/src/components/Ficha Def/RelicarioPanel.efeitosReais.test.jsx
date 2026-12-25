@@ -3,6 +3,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RelicarioPanel from './RelicarioPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
@@ -25,7 +26,7 @@ function montar(isMestre) {
 }
 
 function irParaPassivas(container) {
-    fireEvent.change(container.querySelectorAll('select')[0], { target: { value: 'passivas' } });
+    irParaCapitulo('passivas', container);
 }
 
 afterEach(() => cleanup());

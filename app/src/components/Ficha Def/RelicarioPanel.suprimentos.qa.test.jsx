@@ -8,6 +8,7 @@ vi.mock('../../services/firebase-sync', () => ({
 
 import RelicarioPanel from './RelicarioPanel';
 import useStore from '../../stores/useStore';
+import { irParaCapitulo } from './testeNavegacaoFicha';
 
 const vital = (base, atual) => ({ base, nome: 'v', atual, mBase: 1, mGeral: 1, mFormas: 1, mAbsoluto: 1, mUnico: '1.0', reducaoCusto: 0, regeneracao: 0 });
 const montar = (inventario) => {
@@ -20,7 +21,7 @@ const montar = (inventario) => {
         },
     });
 };
-const irParaSuprimentos = (container) => fireEvent.change(container.querySelectorAll('select')[0], { target: { value: 'suprimentos' } });
+const irParaSuprimentos = (container) => irParaCapitulo('suprimentos', container);
 
 afterEach(() => cleanup());
 beforeEach(() => vi.clearAllMocks());

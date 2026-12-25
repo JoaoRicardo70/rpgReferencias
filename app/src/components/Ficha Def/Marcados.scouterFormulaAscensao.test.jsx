@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MarcadosPanel from './Marcados';
 import useStore from '../../stores/useStore';
 import { amortecerPoderBruto, ESCALA_PODER_CALCULADO } from '../../core/poder.js';
+import { proximaPagina } from './testeNavegacaoFicha';
 
 // 🔽 ESCALA (core/poder.js): Poder Calculado é dividido por ESCALA_PODER_CALCULADO no fim do
 // pipeline (aplicarEscalaPoderCalculado) — o valor já mudou de 1 (sem escala) -> 1000 ->
@@ -384,7 +385,7 @@ describe('MarcadosPanel — Página 2: lista de atributos (Força/Destreza/...) 
         montarMockUseStoreReativo(ficha);
         render(<MarcadosPanel />);
 
-        fireEvent.click(screen.getByText('Próxima ⮞'));
+        proximaPagina();
 
         // Valor esperado com o fator NOVO (status-only): floor(400000 * 7 / 1000) = 2.800
         // (dividido por 1000 na exibição — reformulação de Status pedida pelo usuário, ver
