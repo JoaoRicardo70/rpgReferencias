@@ -41,7 +41,8 @@ describe.each([
         expect(pressionada()).toContain(primeiro);
         fireEvent.click(screen.getByRole('button', { name: ultimo }));
         expect(pressionada()).toContain(ultimo);
-        expect(screen.getByText(`Capítulo ${total}`)).toBeTruthy();
+        // A aba ativa já mostra o capítulo: sem "Capítulo N" repetido embaixo.
+        expect(screen.queryByText(`Capítulo ${total}`)).toBeNull();
     });
     it('trocar o tema com o painel aberto mantém o capítulo', async () => {
         document.body.className = 'theme-grimorio';

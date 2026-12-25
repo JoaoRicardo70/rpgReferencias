@@ -7,14 +7,15 @@ const caps = [{ id: 'a', label: 'Um', icon: '1' }, { id: 'b', label: 'Dois', ico
 afterEach(() => { cleanup(); document.body.className = ''; });
 
 describe('AbasCapitulos', () => {
-    it('aria-pressed só na atual, cabeça numerada e onEscolher com o id', () => {
+    it('aria-pressed só na atual, sem título repetido embaixo e onEscolher com o id', () => {
         const fn = vi.fn();
         render(<AbasCapitulos capitulos={caps} abaAtual="b" onEscolher={fn} rotulo="Caps" />);
         expect(screen.getByRole('group', { name: 'Caps' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Um' }).getAttribute('aria-pressed')).toBe('false');
         expect(screen.getByRole('button', { name: 'Dois' }).getAttribute('aria-pressed')).toBe('true');
-        expect(screen.getByText('Capítulo 2')).toBeTruthy();
-        expect(screen.getByRole('heading').textContent).toBe('Dois');
+        // A aba ativa já mostra o capítulo: não há mais "Capítulo N" nem título repetido.
+        expect(screen.queryByText('Capítulo 2')).toBeNull();
+        expect(screen.queryByRole('heading')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Um' }));
         expect(fn).toHaveBeenCalledWith('a');
     });

@@ -2920,9 +2920,6 @@ body.theme-grimorio .painel-gaveta .ficha-diario.ficha-grimorio { padding: 48px 
 .grim-capitulo-aba { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; font: inherit; opacity: 0.7; cursor: pointer; }
 .grim-capitulo-aba:hover { opacity: 1; }
 .grim-capitulo-aba.ativa { opacity: 1; font-weight: 600; box-shadow: inset 0 -3px 0 var(--grim-energia, currentColor); }
-.grim-capitulo-cabeca { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 14px; }
-.grim-capitulo-numero { font-size: 0.8em; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.75; }
-.grim-capitulo-titulo { margin: 2px 0 0; font-family: 'Cormorant Garamond', 'EB Garamond', serif; font-size: 2em; font-weight: 700; }
 
 /* Cores do Grimório (Perfil > Aparência), recolhidas por padrão */
 .grim-personalizar { margin: 10px 0 4px; border: 1px solid var(--border-primary); border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
@@ -5814,3 +5811,20 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .ficha-papel--claro .dominios-busca > input { background: rgba(255, 255, 255, .4); }
 .ficha-papel--claro .dominios-busca > input::placeholder { color: inherit; opacity: .6; }
 @media (max-width: 600px) { .dominios-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .dominios-filtros > button { flex: 0 0 auto; } }
+
+/* ═══ Ficha · Página IV (Classificação), Capítulo 2: seções recolhíveis com resumo ═══ */
+.classif-secao { border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 10px; background: rgba(0, 0, 0, .04); transition: border-color .2s, box-shadow .2s; }
+.classif-secao--ativa { border-color: color-mix(in srgb, currentColor 60%, transparent); box-shadow: 0 0 10px color-mix(in srgb, currentColor 12%, transparent); }
+.classif-secao > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
+.classif-secao > summary::-webkit-details-marker { display: none; }
+.classif-secao > summary::after { content: '▸'; margin-left: 4px; opacity: .6; transition: transform .2s; }
+.classif-secao[open] > summary::after { transform: rotate(90deg); }
+.classif-secao-nome { font-weight: bold; font-size: 1.15em; flex: 1 1 auto; }
+.classif-secao-valor { font-size: .85em; padding: 2px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.classif-secao--ativa .classif-secao-valor { font-weight: bold; border-color: currentColor; }
+.classif-secao-corpo { padding: 0 12px 12px; animation: dominio-abre .2s ease; }
+/* o título continua no corpo para leitores de tela (navegação por títulos), só some da vista: o resumo já mostra */
+.classif-secao-corpo .classif-secao-h2 { position: absolute !important; width: 1px; height: 1px; margin: 0 !important; padding: 0 !important; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0 !important; }
+.classif-secao-corpo > div { position: relative; }
+.classif-secao-corpo > div { border-width: 1px !important; padding: 14px !important; }
+@media (prefers-reduced-motion: reduce) { .classif-secao-corpo { animation: none; } }

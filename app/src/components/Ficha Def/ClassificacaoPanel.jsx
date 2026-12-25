@@ -405,12 +405,41 @@ function PaginaRegistros() {
     );
 }
 
+// 📂 Seção recolhível do Capítulo 2: o resumo mostra o número que importa; enquanto o jogador não escolher,
+// fica aberta quando está em uso (ativa), inclusive se passar a estar depois. A escolha fica salva neste aparelho.
+function SecaoClassificacao({ id, icone, titulo, resumo, ativa, children }) {
+    const chave = `rpgClassifSecao_${id}`;
+    const lerEscolha = () => { try { return localStorage.getItem(chave); } catch { return null; } };
+    const [aberta, setAberta] = useState(() => { const v = lerEscolha(); return v === null ? !!ativa : v === '1'; });
+    useEffect(() => {
+        if (ativa && lerEscolha() === null) setAberta(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ativa]);
+    const aoAlternar = (e) => {
+        if (e.target !== e.currentTarget) return; // o "Como funciona" de dentro não conta
+        const v = e.currentTarget.open;
+        if (v === aberta) return;
+        setAberta(v);
+        try { localStorage.setItem(chave, v ? '1' : '0'); } catch { /* sem localStorage */ }
+    };
+    return (
+        <details className={`classif-secao${ativa ? ' classif-secao--ativa' : ''}`} open={aberta} onToggle={aoAlternar}>
+            <summary className="classif-secao-resumo">
+                <span className="classif-secao-nome"><span aria-hidden="true">{icone}</span> {titulo}</span>
+                {resumo && <span className="classif-secao-valor">{resumo}</span>}
+            </summary>
+            <div className="classif-secao-corpo">{children}</div>
+        </details>
+    );
+}
+
 // ==========================================
 // ⚖️ CAPÍTULO 2: MARCADORES DE CENA E ADAPTAÇÃO
 // ==========================================
 function PaginaMarcadores() {
     const { minhaFicha, updateFicha, callSave, novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor } = useClassificacao();
     const corSuprema = minhaFicha?.estetica?.corTintaRadar || '#000000';
+    const qtdMarcadores = Array.isArray(minhaFicha?.marcadores) ? minhaFicha.marcadores.length : 0;
 
     // Lógica dos Marcadores Padrão
     const addMarcador = () => {
@@ -526,13 +555,14 @@ function PaginaMarcadores() {
     };
 
     return (
-        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+        <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             
             {/* ⚖️ BALANÇA DE ADAPTAÇÃO (TANQUE DA CENA) */}
+            <SecaoClassificacao id="balanca" icone="⚖️" titulo="Balança de Adaptação" resumo={`Tanque ${Number(danoAbsorvido).toLocaleString('pt-BR')} · +${bonusCalculadoMult}%`} ativa={danoAbsorvido > 0}>
             <div style={{ border: '2px double currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.05)', position: 'relative', overflow: 'hidden' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px', position: 'relative', zIndex: 1 }}>
                     <div>
-                        <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#00ffcc' }}>⚖️ Balança de Adaptação (Batalha Atual)</h2>
+                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#00ffcc' }}>⚖️ Balança de Adaptação (Batalha Atual)</h2>
                         <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic' }}>Absorva o dano sofrido na luta e converta a dor num Multiplicador Único do Poder Calculado.</span>
                     </div>
                 </div>
@@ -573,12 +603,14 @@ function PaginaMarcadores() {
                     </div>
                 </div>
             </div>
+            </SecaoClassificacao>
 
             {/* 🩸 COFRE DE FERIMENTOS (PARA UPAR PÓS LUTA) */}
+            <SecaoClassificacao id="cofre" icone="🩸" titulo="Cofre de Evolução" resumo={`Dano ${Number(danoTotalRecebido).toLocaleString('pt-BR')} · Letalidade ${Number(letalidadeTotalRecebida).toLocaleString('pt-BR')}`} ativa={danoTotalRecebido > 0 || letalidadeTotalRecebida > 0}>
             <div style={{ border: '2px solid #ff003c', padding: '20px', borderRadius: '8px', background: 'rgba(255,0,60,0.05)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #ff003c', paddingBottom: '10px' }}>
                     <div>
-                        <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff003c' }}>🩸 Cofre de Evolução (Pós-Combate)</h2>
+                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff003c' }}>🩸 Cofre de Evolução (Pós-Combate)</h2>
                         <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic', color: '#ffaaaa' }}>O dano absorvido acima entra aqui automaticamente. Registe a letalidade manualmente.</span>
                     </div>
                     <button onClick={resetarEvolucao} style={{ padding: '8px 15px', border: '1px solid #ff003c', color: '#ff003c', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Zerar Cofre</button>
@@ -607,12 +639,14 @@ function PaginaMarcadores() {
                     </div>
                 </div>
             </div>
+            </SecaoClassificacao>
 
             {/* ⚔️ MARCADORES DE CENA (BUFFS POR TURNO) */}
+            <SecaoClassificacao id="stacks" icone="⚔️" titulo="Stacks por Turno" resumo={`${qtdMarcadores} marcador${qtdMarcadores === 1 ? '' : 'es'}`} ativa={qtdMarcadores > 0}>
             <div style={{ border: '2px solid currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted currentColor', paddingBottom: '10px' }}>
                     <div>
-                        <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px' }}>⚔️ Stacks por Turno (Marcadores Livres)</h2>
+                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px' }}>⚔️ Stacks por Turno (Marcadores Livres)</h2>
                         <span style={{ fontSize: '0.85em', opacity: 0.7, fontStyle: 'italic' }}>Ex: "A cada turno recebe +8 de Acerto". Valor final para somar nos dados.</span>
                     </div>
                     <button onClick={resetCena} style={{ padding: '8px 15px', border: '1px solid currentColor', color: 'inherit', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Limpar Todos</button>
@@ -646,13 +680,15 @@ function PaginaMarcadores() {
                     )}
                 </div>
             </div>
+            </SecaoClassificacao>
 
             {/* 🧬 ADAPTAÇÃO (POR DIFERENÇA DE PODER) */}
+            <SecaoClassificacao id="adaptacao" icone="🧬" titulo="Adaptação" resumo={`×${fmtFatorAdaptacao(adaptacaoFatorAtual)} · ${adaptacaoLigada ? 'ligada' : 'desligada'}`} ativa={adaptacaoLigada || adaptacaoTurnos > 0}>
             <div style={{ border: '2px solid #aa00ff', padding: '20px', borderRadius: '8px', background: 'rgba(170,0,255,0.05)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #aa00ff', paddingBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
-                        <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#aa00ff' }}>🧬 Adaptação (por diferença de Poder)</h2>
-                        <span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic' }}>No início de cada turno seu, o app compara o seu Poder Calculado com o do oponente mais forte da cena e ganha a "fração" da diferença (ex.: oponente 10% mais forte e fração 50% = +5% neste turno). Durante o combate os ganhos se compõem (×1,05, depois ×1,25...) e a diferença encolhe conforme você se adapta. Se você superar o oponente, repete o ganho do turno anterior até ele voltar a passar você. Ao fim da luta, a média das porcentagens ganhas vira Poder permanente.</span>
+                        <h2 className="classif-secao-h2" style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#aa00ff' }}>🧬 Adaptação (por diferença de Poder)</h2>
+                        <details className="grim-explicacao"><summary>Como funciona</summary><span style={{ fontSize: '0.85em', opacity: 0.8, fontStyle: 'italic' }}>No início de cada turno seu, o app compara o seu Poder Calculado com o do oponente mais forte da cena e ganha a "fração" da diferença (ex.: oponente 10% mais forte e fração 50% = +5% neste turno). Durante o combate os ganhos se compõem (×1,05, depois ×1,25...) e a diferença encolhe conforme você se adapta. Se você superar o oponente, repete o ganho do turno anterior até ele voltar a passar você. Ao fim da luta, a média das porcentagens ganhas vira Poder permanente.</span></details>
                     </div>
                     <button onClick={zerarAdaptacaoManual} style={{ padding: '8px 15px', border: '1px solid #aa00ff', color: '#aa00ff', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Zerar (sem converter)</button>
                 </div>
@@ -694,6 +730,7 @@ function PaginaMarcadores() {
                     </div>
                 </div>
             </div>
+            </SecaoClassificacao>
             <AdaptacaoPorTipo ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
             {/* 💥 ZENKAI (acompanhamento da luta) */}
             <BlocoZenkai />
