@@ -129,7 +129,9 @@ describe('CSS do celular (max-width: 700px)', () => {
     const sel = regrasDe(bloco).flatMap(r => r.seletores).filter(s => s.includes('.ficha-botoes-topo') && /\bbutton\b/.test(s));
 
     it('a regra de botão mira só "> div > button"', () => {
-        expect(sel).toEqual(['body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button']);
+        // Grimório e os outros estilos (ficha-layout-tema): as duas regras só pegam Guardar/Estilo, nunca o modal.
+        expect(sel).toEqual(['body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button', '.ficha-layout-tema .ficha-botoes-topo > div > button']);
+        sel.forEach(s => expect(s.endsWith('.ficha-botoes-topo > div > button')).toBe(true));
     });
 
     it('com o modal Estilo aberto, casa só com Guardar e Estilo', () => {

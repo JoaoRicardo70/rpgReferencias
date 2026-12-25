@@ -7,6 +7,11 @@ import { descreverAtaqueSalvo, formulaDesatualizada } from './ataquesSalvos';
 import { combosDaFicha } from './combos';
 import { CATEGORIAS_PODER } from './categoriasPoder';
 import { corDoElemento, COR_NEUTRA } from './efeitosPoder3D';
+import { temAcessoArmaEspiritual } from './acessoArmaEspiritual';
+import { estadoEfetivoDaArma } from './armaEspiritualEfeitos';
+import { danoDaArmaEspiritual, ID_ARMA_ESPIRITUAL } from './armaEspiritualDano';
+import { nomeDaArmaComForma } from './formasDaArma';
+import { motivoContratoImpede } from './contratoArma';
 
 export const ABAS_HOTBAR = [
     { id: 'ataques', nome: 'Ataques' },
@@ -83,14 +88,46 @@ function corDoElementoOuNada(elemento) {
     return cor === COR_NEUTRA ? '' : cor;
 }
 
+const NOMES_ESTADO_ARMA = { base: 'Base', verdadeira: 'Forma Verdadeira', fantasma: 'Fantasma Nobre' };
+
+// ⚔️ A Arma Espiritual (Relicário > Altar da Relíquia) também é uma arma equipável: entra na aba Armas para quem tem
+// acesso a ela. Equipar/desequipar usa o MESMO flag do Altar (armaEspiritual.equipada); o dano dela soma ao da arma comum.
+function slotArmaEspiritual(ficha) {
+    const arma = ficha && ficha.armaEspiritual;
+    if (!arma || typeof arma !== 'object' || !temAcessoArmaEspiritual(ficha)) return null;
+    const equipada = arma.equipada !== false;
+    // O cartão mostra o estado e o dado que ela teria equipada (as mesmas regras do golpe: core/armaEspiritualDano.js).
+    const comoEquipada = { ...ficha, armaEspiritual: { ...arma, equipada: true } };
+    const estado = estadoEfetivoDaArma(comoEquipada) || 'base';
+    const dado = danoDaArmaEspiritual(comoEquipada);
+    const alcance = numero(arma.alcance);
+    return {
+        chave: 'w:' + ID_ARMA_ESPIRITUAL, tipo: 'arma', espiritual: true, trancada: !!arma.trancadaParaJogador,
+        // Com uma forma de combate em uso (core/formasDaArma.js) o nome mostra qual: "Excalibur (Katana)".
+        rotuloTipo: `Arma Espiritual · ${NOMES_ESTADO_ARMA[estado]}`, nome: nomeDaArmaComForma(comoEquipada), icone: 'espada',
+        ativo: equipada,
+        detalhes: [dado ? `Dano ${dado.qtd}d${dado.faces}` : 'Sem dado de dano', alcance > 0 ? casas(alcance) : '',
+            arma.contrato === true ? 'Contrato: em uso, não deixa empunhar outra arma' : 'Soma ao dano da arma comum'].filter(Boolean),
+        aviso: equipada ? '' : 'Não equipada', item: { id: ID_ARMA_ESPIRITUAL, nome: nomeOu(arma.nome, 'Arma Espiritual') },
+    };
+}
+
 function slotsArmas(ficha) {
+    const espiritual = slotArmaEspiritual(ficha);
+    return [...(espiritual ? [espiritual] : []), ...slotsArmasDoInventario(ficha)];
+}
+
+function slotsArmasDoInventario(ficha) {
     return lista(ficha?.inventario).filter(i => i.tipo === 'arma').map((a, i) => {
         const qtd = numero(a.dadosQtd); const faces = numero(a.dadosFaces); const alcance = numero(a.alcance);
+        const contrato = a.equipado ? '' : motivoContratoImpede(ficha, a);
         return {
             chave: 'w' + (a.id ?? 'i' + i), tipo: 'arma', rotuloTipo: `Arma${a.armaTipo ? ' · ' + a.armaTipo : ''}`, nome: nomeOu(a.nome, 'Arma sem nome'), icone: 'espada',
             ativo: !!a.equipado,
             detalhes: [qtd > 0 && faces > 0 ? `Dano ${qtd}d${faces}` : '', alcance > 0 ? casas(alcance) : '', a.raridade ? `Raridade: ${a.raridade}` : ''].filter(Boolean),
-            aviso: a.equipado ? '' : 'Não equipada', item: a,
+            aviso: a.equipado ? '' : (contrato ? 'Contrato da Arma Espiritual' : 'Não equipada'), item: a,
+            // 📜 Contrato da Arma Espiritual (core/contratoArma.js): com ela em uso, a arma comum não vai para a mão.
+            ...(contrato ? { impedida: contrato } : {}),
         };
     });
 }
@@ -162,7 +199,7 @@ export function paginaDeSlots(slots, pagina = 0) {
 //   poder (forma etc.)     → liga / desliga (cobra a Ação ao ligar).
 //   combo                  → só fixa o cartão (combo não tem execução própria no Mapa).
 // ==========================================
-export function acaoDoSlot(slot, { liberado = false } = {}) {
+export function acaoDoSlot(slot, { liberado = false, ehMestre = false } = {}) {
     if (!slot) return { tipo: 'nada', bloqueado: true, dica: '' };
     if (slot.tipo === 'salvo' || slot.tipo === 'formula') {
         return liberado
@@ -171,7 +208,15 @@ export function acaoDoSlot(slot, { liberado = false } = {}) {
     }
     if (slot.tipo === 'tecnica') return { tipo: 'memorizar', bloqueado: false, dica: slot.ativo ? 'Clique: esquecer a técnica' : 'Clique: memorizar a técnica' };
     if (slot.tipo === 'arma') {
-        if (!slot.ativo) return { tipo: 'equipar', bloqueado: false, dica: 'Clique: equipar esta arma' };
+        // A Arma Espiritual que o Mestre travou: o jogador não equipa nem desequipa (ataca normalmente se já estiver equipada).
+        const travada = !!slot.espiritual && !!slot.trancada && !ehMestre;
+        if (!slot.ativo && slot.impedida) return { tipo: 'equipar', bloqueado: true, dica: slot.impedida };
+        if (!slot.ativo) return travada
+            ? { tipo: 'equipar', bloqueado: true, dica: 'O Mestre travou a Arma Espiritual' }
+            : { tipo: 'equipar', bloqueado: false, dica: 'Clique: equipar esta arma' };
+        if (travada) return liberado
+            ? { tipo: 'atacarArma', bloqueado: false, dica: 'Clique: atacar com a arma · o Mestre travou equipar/desequipar' }
+            : { tipo: 'atacarArma', bloqueado: true, dica: 'Acerte o alvo primeiro (ou marque "Ignorar trava") · o Mestre travou equipar/desequipar' };
         return liberado
             ? { tipo: 'atacarArma', bloqueado: false, dica: 'Clique: atacar com a arma · Shift+clique: desequipar' }
             : { tipo: 'atacarArma', bloqueado: true, dica: 'Acerte o alvo primeiro (ou marque "Ignorar trava") · Shift+clique: desequipar' };

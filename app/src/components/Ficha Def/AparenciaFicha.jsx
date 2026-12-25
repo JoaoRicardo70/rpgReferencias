@@ -12,10 +12,10 @@ function salvarAberto(aberto) {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(CHAVE_ABERTO, aberto ? '1' : '0'); } catch (e) { /* sem espaço */ }
 }
 
-// 📖 Painel "Aparência" da Ficha no estilo Grimório, embaixo do Sumário: junta num lugar só as cores do livro (energia e
-// página, só deste aparelho), as cores da carta e as das barras (salvas na ficha: a mesa toda vê). Começa recolhido, com
-// as cores atuais à mostra; lembra se o jogador deixou aberto.
-export default function AparenciaFicha({ carta, coresBarras, onCarta, onBarras, ehCarta, onUsarCarta }) {
+// 📖 Painel "Aparência" da Ficha, embaixo do Sumário: junta num lugar só as cores do livro (energia e página, só deste
+// aparelho e só no estilo Grimório: `comPaletas`), as cores da carta e as das barras (salvas na ficha: a mesa toda vê).
+// Começa recolhido, com as cores atuais à mostra; lembra se o jogador deixou aberto.
+export default function AparenciaFicha({ carta, coresBarras, onCarta, onBarras, ehCarta, onUsarCarta, comPaletas = true }) {
     const [aberto, setAberto] = useState(lerAberto);
     const [escolha, setEscolha] = useState(lerGrimorio);
     const coresCarta = calcularCoresCarta(carta);
@@ -35,8 +35,8 @@ export default function AparenciaFicha({ carta, coresBarras, onCarta, onBarras, 
             <button type="button" className="grim-aparencia-cabeca" aria-expanded={aberto} onClick={alternar}>
                 <span className="grim-aparencia-titulo">Aparência</span>
                 <span className="grim-aparencia-amostras" aria-hidden="true">
-                    <span className="grim-amostra-redonda" style={{ background: escolha.energia }} />
-                    <span className="grim-amostra-quadrada" style={{ background: escolha.pagina }} />
+                    {comPaletas && <span className="grim-amostra-redonda" style={{ background: escolha.energia }} />}
+                    {comPaletas && <span className="grim-amostra-quadrada" style={{ background: escolha.pagina }} />}
                     <span className="grim-amostra-redonda" style={{ background: coresCarta.metalMeio }} />
                     <span className="grim-amostra-estrela" style={{ color: coresCarta.corEstrela }}>★</span>
                 </span>
@@ -44,7 +44,7 @@ export default function AparenciaFicha({ carta, coresBarras, onCarta, onBarras, 
             </button>
             {aberto && (
                 <div className="grim-aparencia-corpo">
-                    <PaletasDoGrimorio escolha={escolha} onMudar={mudarTema} />
+                    {comPaletas && <PaletasDoGrimorio escolha={escolha} onMudar={mudarTema} />}
                     {ehCarta ? (
                         <EditorCoresCarta carta={carta} onChange={onCarta} />
                     ) : (

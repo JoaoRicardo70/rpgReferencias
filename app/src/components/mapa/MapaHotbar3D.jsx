@@ -118,6 +118,7 @@ export function BarraDeAcoes3D() {
     }, [fixadoValido]);
 
     const liberado = !!ataqueCtx && !!(ataqueCtx.podeRolarDano || ataqueCtx.ignorarTravaAcerto);
+    const ehMestre = useStore(s => !!s.isMestre);
     // Usa o ataque salvo / fórmula como o Livro de Combate (mesmo cálculo, alvo e trava de Acerto).
     const usarAtaque = (slot, opcoes = null) => {
         if (!ataqueCtx || !slot) return;
@@ -125,10 +126,18 @@ export function BarraDeAcoes3D() {
         const f = slot.item;
         ataqueCtx.rolarDanoCustomizado(f.formula, f.letalidade, opcoes ? opcoes.energiaTipo : f.energiaTipo, opcoes ? opcoes.energiaCusto : f.energiaCusto);
     };
+    // Equipar/desequipar: a Arma Espiritual usa o mesmo flag do Altar da Relíquia; as outras, o toggle do Arsenal.
+    const alternarEquipada = (slot) => {
+        if (slot.espiritual) { if (ataqueCtx && ataqueCtx.alternarArmaEspiritual) ataqueCtx.alternarArmaEspiritual(); return; }
+        if (arsenalCtx) arsenalCtx.toggleEquiparItem(slot.item.id);
+    };
     const executar = (slot, direto = false) => {
-        // Shift na arma equipada desequipa (mesmo toggleEquiparItem do Livro), com ou sem Acerto.
-        if (direto && slot && slot.tipo === 'arma' && slot.ativo) { if (arsenalCtx) arsenalCtx.toggleEquiparItem(slot.item.id); return; }
-        const acao = acaoDoSlot(slot, { liberado });
+        // Shift na arma equipada desequipa (mesmo toggle do Livro), com ou sem Acerto — menos a Arma Espiritual travada pelo Mestre.
+        if (direto && slot && slot.tipo === 'arma' && slot.ativo) {
+            if (!(slot.espiritual && slot.trancada && !ehMestre)) alternarEquipada(slot);
+            return;
+        }
+        const acao = acaoDoSlot(slot, { liberado, ehMestre });
         if (acao.bloqueado) return;
         if (acao.tipo === 'opcoes') {
             if (direto) { usarAtaque(slot); return; }
@@ -138,14 +147,14 @@ export function BarraDeAcoes3D() {
             return;
         }
         if (acao.tipo === 'memorizar') { if (elemCtx) elemCtx.toggleEquiparElem(slot.item.id); return; }
-        if (acao.tipo === 'equipar') { if (arsenalCtx) arsenalCtx.toggleEquiparItem(slot.item.id); return; }
+        if (acao.tipo === 'equipar') { alternarEquipada(slot); return; }
         if (acao.tipo === 'atacarArma') { ataqueCtx.rolarDano(); return; }
         if (acao.tipo === 'ligar') { if (alternarTecnica) alternarTecnica(slot.item); return; }
         if (acao.tipo === 'fixar') setFixado(f => (f === slot.chave ? null : slot.chave));
     };
     // As teclas leem sempre o que está na tela agora (sem refazer o ouvinte a cada render).
     const atualRef = useRef(null);
-    atualRef.current = ficha ? { itens, executar, liberado, escolhendo: !!escolhendo } : null;
+    atualRef.current = ficha ? { itens, executar, liberado, ehMestre, escolhendo: !!escolhendo } : null;
 
     // 1-9 e 0 usam o slot da página aberta (ignora digitação, modificadores, repetição e janelas que usam os números).
     useEffect(() => {
@@ -157,7 +166,7 @@ export function BarraDeAcoes3D() {
             if (!atual || atual.escolhendo || !atual.itens[i]) return;
             if (document.querySelector(JANELAS_QUE_USAM_OS_NUMEROS)) return;
             // Slot travado (falta o Acerto): a tecla segue livre, sem fingir que fez algo.
-            if (acaoDoSlot(atual.itens[i], { liberado: atual.liberado }).bloqueado) return;
+            if (acaoDoSlot(atual.itens[i], { liberado: atual.liberado, ehMestre: atual.ehMestre }).bloqueado) return;
             e.preventDefault();
             atual.executar(atual.itens[i]);
         };
@@ -201,7 +210,7 @@ export function BarraDeAcoes3D() {
     const aoTeclaNaBusca = (e) => {
         if (e.key === 'Escape') { e.preventDefault(); if (busca) mudarBusca(''); else e.currentTarget.blur(); return; }
         if (e.key === 'Enter') {
-            const primeiro = slots.find(sl => !acaoDoSlot(sl, { liberado }).bloqueado);
+            const primeiro = slots.find(sl => !acaoDoSlot(sl, { liberado, ehMestre }).bloqueado);
             if (primeiro) { e.preventDefault(); executar(primeiro, e.shiftKey); }
             return;
         }
@@ -264,7 +273,7 @@ export function BarraDeAcoes3D() {
                     {doCartao.detalhes.map((d, i) => <span key={i}>{d}</span>)}
                     {doCartao.aviso && <span className="mapa-3d-hotbar-cartao-aviso">⚠️ {doCartao.aviso}</span>}
                     {usaAlvo && <span className={alvo ? 'mapa-3d-hotbar-cartao-alvo' : 'mapa-3d-hotbar-cartao-sem-alvo'}>{alvo ? `🎯 Alvo: ${nomeNaTela(alvo.nome)}` : 'Sem alvo escolhido'}</span>}
-                    <span className="mapa-3d-hotbar-cartao-dica">{acaoDoSlot(doCartao, { liberado }).dica}</span>
+                    <span className="mapa-3d-hotbar-cartao-dica">{acaoDoSlot(doCartao, { liberado, ehMestre }).dica}</span>
                     <span className="mapa-3d-hotbar-cartao-dica">Botão direito: {fixados.includes(doCartao.chave) ? 'soltar dos ⭐ Fixados' : 'fixar nos ⭐ Fixados'}</span>
                 </div>
             )}
@@ -306,7 +315,7 @@ export function BarraDeAcoes3D() {
                 {total > 1 && <button type="button" className="mapa-3d-hotbar-pagina" onClick={() => irParaPagina(paginaAtual - 1)} disabled={paginaAtual === 0} aria-label="Página anterior">◀</button>}
                 <div className="mapa-3d-hotbar-slots" id="mapa-3d-hotbar-slots" role="tabpanel" aria-labelledby={buscando ? undefined : `mapa-3d-hotbar-aba-${aba}`} aria-label={buscando ? 'Resultados da busca' : undefined} onWheel={aoRodar}>
                     {itens.map((s, i) => s ? (() => {
-                        const acao = acaoDoSlot(s, { liberado });
+                        const acao = acaoDoSlot(s, { liberado, ehMestre });
                         // Liga/desliga (técnica, arma, poder) e o combo fixado são botões de alternar; ataque é botão comum.
                         // (A arma não alterna no clique — a equipada ataca —, então "equipada" vai no nome, não em aria-pressed.)
                         const pressionado = s.tipo === 'combo' ? fixadoValido === s.chave : (s.tipo !== 'arma' && typeof s.ativo === 'boolean' ? s.ativo : undefined);

@@ -49,18 +49,20 @@ beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); useMinhaVidaFalsa.moc
 afterEach(() => { cleanup(); vi.useRealTimers(); document.body.className = ''; });
 
 describe('fora do Grimório', () => {
-    it('renderiza como antes: sem layout, retrato na página 1, rodapé antigo, sem adornos', () => {
+    it('usa o mesmo layout (Sumário | página | carta), mas sem os adornos do livro', () => {
         document.body.className = 'theme-cyber';
         const { container } = montar();
-        for (const s of ['.grim-ficha-layout', '.grim-cabecalho-livro', '.grim-livro-estrelas', '.grim-livro-losango', '.grim-numero-pagina', '.grim-vital']) {
+        expect(q(container, '.grim-ficha-layout.ficha-layout-tema')).toBeTruthy();
+        for (const s of ['.grim-cabecalho-livro', '.grim-livro-estrelas', '.grim-livro-losango', '.ficha-grimorio']) {
             expect(q(container, s)).toBeNull();
         }
         expect(retratos()).toHaveLength(1);
-        expect(q(container, '.ficha-diario .avatar-coluna img[alt="Avatar"]')).toBeTruthy();
-        expect(screen.getByText(/Próxima ⮞/)).toBeTruthy();
+        expect(q(container, '.grim-ficha-carta img[alt="Avatar"]')).toBeTruthy();
+        expect(screen.queryByText(/Próxima ⮞/)).toBeNull();
+        expect(q(container, '.grim-numero-pagina').textContent).toBe('— I —');
         expect(q(container, '.ficha-diario').style.getPropertyValue('--carta-metal')).toBe('');
         fireEvent.click(screen.getByText('🎨 Estilo'));
-        expect(q(container, '.ficha-modal-dica')).toBeNull();
+        expect(q(container, '.ficha-modal-dica').textContent).not.toContain('Grimório');
     });
 });
 
@@ -131,10 +133,12 @@ describe('layout do Grimório', () => {
         const { container } = montar();
         await act(async () => { grimorio(); });
         expect(q(container, '.grim-ficha-layout')).toBeTruthy();
+        expect(q(container, '.ficha-layout-tema')).toBeNull();
         fireEvent.click(botoes()[6]);
         await act(async () => { document.body.className = 'theme-cyber'; });
-        expect(q(container, '.grim-ficha-layout')).toBeNull();
-        expect(screen.getByText('Página 7 de 8')).toBeTruthy();
+        expect(q(container, '.ficha-layout-tema')).toBeTruthy();
+        expect(q(container, '.ficha-grimorio')).toBeNull();
+        expect(botoes()[6].getAttribute('aria-current')).toBe('page');
     });
 });
 
@@ -259,7 +263,7 @@ describe('TINTA_GRIMORIO', () => {
         cleanup();
         document.body.className = 'theme-cyber';
         const b = montar({ estetica });
-        fireEvent.click(screen.getByText(/Próxima ⮞/));
+        fireEvent.click(botoes()[1]);
         expect(pintados(b.container)).toContain('#123456');
         expect([...b.container.querySelectorAll('svg')].map(s => s.outerHTML).join('')).not.toContain(TINTA_GRIMORIO);
     });

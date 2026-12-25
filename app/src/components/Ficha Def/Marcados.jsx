@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import useStore from '../../stores/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import SeletorRaca from '../shared/SeletorRaca';
 import BotaoCatalogoRacas from '../shared/BotaoCatalogoRacas';
 import DominioRacialFicha from '../shared/DominioRacialFicha';
@@ -44,7 +45,7 @@ import { TOTAL_PAGINAS_FICHA, PAGINAS_FICHA } from '../../core/navegacao';
 import { TEMA_GRIMORIO } from '../../core/temasApp';
 import useTemaAtivo from '../../hooks/useTemaAtivo';
 import { estiloDaBarra, cartaPersonalizada, calcularCoresCarta, normalizarCarta, TINTA_GRIMORIO } from '../../core/aparenciaGrimorio';
-import { CamadasCarta, EditorCoresCarta, EditorCoresBarras, ehMolduraCarta, URL_CARTA_PRATA } from './CartaRecolorida';
+import { CamadasCarta, ehMolduraCarta, URL_CARTA_PRATA } from './CartaRecolorida';
 import AparenciaFicha from './AparenciaFicha';
 import AjustesPanel from './AjustesPanel';
 import SegurarAcao from '../combate/SegurarAcao';
@@ -56,6 +57,16 @@ import BarrasVida from '../shared/BarrasVida';
 import { FONTES_GANHO, ROTULO_FONTE, detalharGanhos, lerHistorico, removerGanhoDeFonte } from '../../core/ganhosFonte';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import { propsDeBotao } from '../shared/propsDeBotao';
+
+// { nome: { compendioOverrides } } com as MESMAS referências do store (useShallow compara cada uma): muda só quando
+// os overrides de alguém mudam. Serve de entrada para mesclarOverridesCompendio.
+const SEM_OVERRIDES = {};
+function overridesDosPersonagens(personagens) {
+    if (!personagens || typeof personagens !== 'object') return SEM_OVERRIDES;
+    const saida = {};
+    Object.keys(personagens).forEach(nome => { const o = personagens[nome] && personagens[nome].compendioOverrides; if (o) saida[nome] = o; });
+    return saida;
+}
 
 // ==========================================
 // 🛡️ DADOS DO COMPÊNDIO E FUNÇÕES SEGURAS
@@ -574,7 +585,6 @@ const CSS_PAPEL_GRIMORIO = `
     .ficha-grimorio .ficha-papel input, .ficha-grimorio .ficha-papel textarea, .ficha-grimorio .ficha-papel select { background: transparent !important; border-bottom: 1px solid var(--grim-tinta-suave) !important; }
     .ficha-grimorio .ficha-papel input:focus, .ficha-grimorio .ficha-papel textarea:focus { border-bottom: 1px solid var(--grim-energia-texto) !important; }
     .ficha-grimorio .ficha-papel option { background: var(--grim-pagina); color: var(--grim-tinta); }
-    .ficha-grimorio .combate-ficha-folhear { display: none !important; }
     .ficha-grimorio :is([style^="color: rgb(0, 0, 0)"], [style*="; color: rgb(0, 0, 0)"], [style^="color: black"], [style*="; color: black"], [style^="color: rgb(17, 17, 17)"], [style*="; color: rgb(17, 17, 17)"], [style^="color: rgb(34, 34, 34)"], [style*="; color: rgb(34, 34, 34)"], [style^="color: rgb(51, 51, 51)"], [style*="; color: rgb(51, 51, 51)"], [style^="color: rgb(68, 68, 68)"], [style*="; color: rgb(68, 68, 68)"], [style^="color: rgb(85, 85, 85)"], [style*="; color: rgb(85, 85, 85)"], [style^="color: rgb(102, 102, 102)"], [style*="; color: rgb(102, 102, 102)"]):not(.ficha-modal-estilo, .ficha-modal-estilo *, .ficha-botoes-topo, .ficha-botoes-topo *) { color: var(--grim-tinta) !important; }
     .ficha-grimorio :is([style*="border: 3px double rgb(0, 0, 0)"], [style*="border: 2px solid rgb(0, 0, 0)"], [style*="border: 1px solid rgb(0, 0, 0)"]):not(.ficha-modal-estilo, .ficha-modal-estilo *, .ficha-botoes-topo, .ficha-botoes-topo *) { border-color: var(--grim-linha) !important; }
 `;
@@ -1169,8 +1179,13 @@ export default function MarcadosPanel() {
     }, [minhaFicha, divisorPoderMesa, ascensaoGeralEfetivaParaPoder]);
 
     // 🛡️ Moldura/ícone da classe: ícones do Compêndio de toda a mesa + imagem de reserva (link quebrado cai pro símbolo padrão, nunca fica vazio).
-    const personagensDaMesa = useStore(s => s.personagens);
-    const classesGlobais = useMemo(() => mesclarOverridesCompendio(personagensDaMesa, minhaFicha).classes, [personagensDaMesa, minhaFicha]);
+    // ⚡ Só os overrides do Compêndio de cada um (não a mesa inteira): a ficha não redesenha a cada mudança de outro jogador.
+    const overridesDaMesa = useStore(useShallow(s => overridesDosPersonagens(s.personagens)));
+    const classesGlobais = useMemo(() => {
+        const comoFichas = {};
+        Object.keys(overridesDaMesa).forEach(nome => { comoFichas[nome] = { compendioOverrides: overridesDaMesa[nome] }; });
+        return mesclarOverridesCompendio(comoFichas, minhaFicha).classes;
+    }, [overridesDaMesa, minhaFicha]);
     const classeInfo = classeDaFicha(minhaFicha, classesGlobais);
     const candidatasIconeClasse = [localIconeClasse, classeInfo?.iconeUrl].filter(u => typeof u === 'string' && u.trim() !== '');
     const iconeFinal = useImagemQueCarrega(candidatasIconeClasse);
@@ -1713,6 +1728,7 @@ export default function MarcadosPanel() {
                 .ficha-papel button:hover { background: var(--tinta) !important; color: var(--fundo) !important; border-style: solid !important; transform: scale(1.02) rotate(-1deg) !important; }
                 .ficha-papel input, .ficha-papel textarea, .ficha-papel select { background: rgba(0,0,0,0.03) !important; border: none !important; border-bottom: 2px dotted var(--tinta) !important; color: var(--tinta) !important; border-radius: 0 !important; outline: none !important; }
                 .ficha-papel input:focus, .ficha-papel textarea:focus { background: rgba(0,0,0,0.06) !important; border-bottom: 2px solid var(--tinta) !important; }
+                .ficha-diario .combate-ficha-folhear { display: none !important; }
                 .ficha-papel input::placeholder, .ficha-papel textarea::placeholder { color: var(--tinta) !important; opacity: 0.5 !important; font-style: italic !important; }
                 ${noGrimorio ? CSS_PAPEL_GRIMORIO : ''}
             `}</style>
@@ -1727,7 +1743,9 @@ export default function MarcadosPanel() {
                     <button onClick={() => setModalEstilo(!modalEstilo)} style={{ background: '#ff94c2', color: '#000', border: '1px solid #333', borderBottom: '3px solid #222', padding: '10px 20px', fontFamily: 'inherit', fontWeight: 'bold', fontSize: '1.1em', cursor: 'pointer', borderRadius: '4px', boxShadow: '2px 4px 8px rgba(0,0,0,0.4)', transform: 'rotate(-2deg)' }}>🎨 Estilo</button>
                     {modalEstilo && (
                         <div className="fade-in ficha-modal-estilo" style={{ position: 'absolute', top: '55px', right: '0', background: '#ffe4f0', padding: '15px', border: '1px solid #ccc', boxShadow: '5px 5px 15px rgba(0,0,0,0.3)', width: '320px', zIndex: 20, borderRadius: '6px', color: '#000', maxHeight: '75vh', overflowY: 'auto' }}>
-                            {noGrimorio && <p className="ficha-modal-dica">📖 No estilo Grimório, a cor do texto, o papel, a imagem de fundo e a tinta dos radares seguem o livro (voltam a valer nos outros estilos). As cores da carta e das barras ficam no painel Aparência, embaixo do Sumário.</p>}
+                            <p className="ficha-modal-dica">{noGrimorio
+                                ? '📖 No estilo Grimório, a cor do texto, o papel, a imagem de fundo e a tinta dos radares seguem o livro (voltam a valer nos outros estilos). As cores da carta e das barras ficam no painel Aparência, embaixo do Sumário.'
+                                : '🎨 As cores da carta e das barras ficam no painel Aparência, embaixo do Sumário.'}</p>
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>Cor do Texto da Ficha:</label>
                             <input type="color" value={localCorTexto} onChange={(e) => handleStyleChange('corTexto', e.target.value)} style={{ width: '100%', height: '40px', border: 'none', cursor: 'pointer', marginBottom: '15px', background: 'transparent' }} />
                             <label style={{ display: 'block', fontSize: '0.9em', marginBottom: '5px', fontWeight: 'bold' }}>Cor do Papel (Fundo Base):</label>
@@ -1781,10 +1799,6 @@ export default function MarcadosPanel() {
                                     <span>🖼️ Foto dentro da moldura (recortar pela janela)</span>
                                 </label>
                             )}
-                            {!noGrimorio && ehMolduraCarta(localMolduraAvatar) && localModoMoldura === 'normal' && (
-                                <EditorCoresCarta carta={localCarta} onChange={(v) => handleStyleChange('carta', v)} />
-                            )}
-                            {!noGrimorio && <EditorCoresBarras coresBarras={localCoresBarras} onChange={(v) => handleStyleChange('coresBarras', v)} />}
                             
                             {/* 🔥 NOVA PALETA PREMIUM NAS BORDAS 🔥 */}
                             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9em', color: '#555', marginTop: '10px', fontWeight: 'bold' }}>
@@ -2095,7 +2109,7 @@ export default function MarcadosPanel() {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', borderBottom: '1px dotted #ff8800', paddingBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
                                     <div>
                                         <h2 style={{ margin: 0, fontSize: '1.4em', display: 'flex', alignItems: 'center', gap: '10px', color: '#ff8800' }}>😮‍💨 Fadiga de Combate</h2>
-                                        {noGrimorio ? <details className="grim-explicacao"><summary>Como funciona</summary>{textoFadiga}</details> : textoFadiga}
+                                        <details className="grim-explicacao"><summary>Como funciona</summary>{textoFadiga}</details>
                                     </div>
                                     <button onClick={zerarFadiga} style={{ padding: '8px 15px', border: '1px solid #ff8800', color: '#ff8800', background: 'transparent', cursor: 'pointer', opacity: 0.8, borderRadius: '4px' }}>🧹 Zerar Fadiga</button>
                                 </div>
@@ -2168,11 +2182,6 @@ export default function MarcadosPanel() {
 
                             {/* 🛡️ Foto + painel da Classe lado a lado (ClasseMecanicaPainel) */}
                             <div className="avatar-com-classe">
-                            {!noGrimorio && (
-                            <div className="avatar-coluna">
-                                {blocoRetrato}
-                            </div>
-                            )}
                             <ClasseMecanicaPainel ficha={minhaFicha} salvar={salvar} meuNome={meuNome} opcoesClasses={CLASSE_SELECT_OPTIONS} />
                             {/* 🌀 Entropia da Entidade ligada nesta ficha (o Mestre vê todas; o dono só as não secretas) */}
                             <EntropiaSelo ficha={minhaFicha} isMestre={isMestre} />
@@ -2461,34 +2470,26 @@ export default function MarcadosPanel() {
 
             </div>
 
-            {noGrimorio ? (
-                <div className="grim-numero-pagina" aria-hidden="true">— {PAGINAS_FICHA[paginaAtual - 1]?.numeral} —</div>
-            ) : (
-                <div style={{ position: 'absolute', bottom: '20px', left: '0', width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px', fontFamily: 'inherit' }}>
-                    <button onClick={() => mudarPagina(Math.max(1, paginaAtual - 1))} disabled={paginaAtual === 1} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === 1 ? 'default' : 'pointer', opacity: paginaAtual === 1 ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>⮜ Anterior</button>
-                    <span style={{ fontSize: '1.1em', fontWeight: 'bold', borderBottom: '2px solid currentColor', padding: '0 10px' }}>Página {paginaAtual} de {TOTAL_PAGINAS_FICHA}</span>
-                    <button onClick={() => mudarPagina(Math.min(TOTAL_PAGINAS_FICHA, paginaAtual + 1))} disabled={paginaAtual === TOTAL_PAGINAS_FICHA} style={{ background: 'transparent', border: 'none', fontSize: '1.2em', fontWeight: 'bold', cursor: paginaAtual === TOTAL_PAGINAS_FICHA ? 'default' : 'pointer', opacity: paginaAtual === TOTAL_PAGINAS_FICHA ? 0.3 : 1, fontFamily: 'inherit', color: 'inherit' }}>Próxima ⮞</button>
-                </div>
-            )}
+            <div className="grim-numero-pagina" aria-hidden="true">— {PAGINAS_FICHA[paginaAtual - 1]?.numeral} —</div>
         </div>
     );
 
-    if (!noGrimorio) return paginaFicha;
-
-    // 📖 Estilo Grimório: Sumário fixo à esquerda, a página no meio e, à direita, a carta, o Poder e os vitais.
+    // 📖 Em qualquer estilo: Sumário fixo à esquerda (com o painel Aparência), a página no meio e, à direita, a carta, o
+    // Poder e os vitais. Fora do Grimório o layout pega as cores do tema (ficha-layout-tema, em styles.css).
     return (
-        <div className="grim-ficha-layout">
+        <div className={`grim-ficha-layout${noGrimorio ? '' : ' ficha-layout-tema'}`}>
             <div className="grim-ficha-esquerda">
                 <nav className="grim-sumario-ficha" aria-label="Sumário da ficha">
                     <span className="grim-sumario-ficha-titulo">Sumário</span>
                     {PAGINAS_FICHA.map(p => (
                         <button key={p.pagina} type="button" className={`grim-sumario-ficha-item${paginaAtual === p.pagina ? ' ativa' : ''}`}
-                            aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => setPaginaAtual(p.pagina)}>
+                            aria-current={paginaAtual === p.pagina ? 'page' : undefined} onClick={() => mudarPagina(p.pagina)}>
                             <span className="grim-sumario-ficha-numeral">{p.numeral}</span>{p.nome}
                         </button>
                     ))}
                 </nav>
                 <AparenciaFicha
+                    comPaletas={noGrimorio}
                     carta={localCarta}
                     coresBarras={localCoresBarras}
                     onCarta={(v) => handleStyleChange('carta', v)}

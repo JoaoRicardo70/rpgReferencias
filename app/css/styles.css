@@ -2859,6 +2859,38 @@ body.theme-grimorio .glass-panel[id="aba-Ficha Def"]:not(.painel-gaveta) { backg
 body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button { transform: none !important; border-radius: 6px !important; border-width: 1px !important; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important; font-family: 'Inter', system-ui, sans-serif !important; font-size: 0.95em !important; }
 body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button[style*="rgb(255, 148, 194)"] { background: var(--grim-pagina) !important; color: var(--grim-energia-texto) !important; border: 1px solid var(--grim-energia-texto) !important; }
 
+/* 🎨 O mesmo layout da Ficha (Sumário | página | carta e vitais) nos outros estilos: as variáveis do livro viram as cores
+   do tema atual (neon, etc.), a letra é a do tema e a página continua o diário com as cores do Estilo. */
+.grim-ficha-layout.ficha-layout-tema {
+    --grim-pagina: var(--bg-panel, rgba(25, 25, 40, 0.6)); --grim-tinta: #e8ecf4; --grim-tinta-fundo: #e8ecf4; --grim-tinta-suave: rgba(232, 236, 244, 0.68);
+    --grim-linha: var(--border-primary, rgba(0, 255, 255, 0.2)); --grim-energia: var(--cor-primaria, #0ff); --grim-energia-fundo: var(--cor-primaria, #0ff);
+    --grim-energia-texto: var(--cor-primaria, #0ff); --grim-sobre-energia: #05060a;
+}
+.ficha-layout-tema .grim-sumario-ficha, .ficha-layout-tema .grim-caixa, .ficha-layout-tema .grim-aparencia { font-family: var(--font-family); }
+.ficha-layout-tema .grim-sumario-ficha-titulo, .ficha-layout-tema .grim-aparencia-titulo { font-family: var(--font-family); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 1.15em; color: var(--cor-primaria); }
+.ficha-layout-tema .grim-sumario-ficha-item.ativa { background: rgba(var(--cor-primaria-rgb, 0, 255, 255), 0.08); }
+.ficha-layout-tema .grim-caixa { background: var(--bg-panel); backdrop-filter: blur(8px); border-color: var(--border-primary); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.ficha-layout-tema .grim-caixa-poder, .ficha-layout-tema .grim-caixa-linha strong { font-family: var(--font-family); text-shadow: 0 0 14px var(--shadow-primary, transparent); }
+.ficha-layout-tema .grim-aparencia { background: var(--bg-panel); backdrop-filter: blur(8px); }
+.ficha-layout-tema .ficha-diario { width: 100% !important; max-width: none !important; }
+.ficha-layout-tema .grim-numero-pagina { font-family: inherit; }
+/* Sem moldura dentro de moldura: a caixa da aba some em volta do layout da Ficha (como no Grimório). */
+.glass-panel[id="aba-Ficha Def"]:not(.painel-gaveta):has(.grim-ficha-layout.ficha-layout-tema) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; backdrop-filter: none !important; }
+
+/* Na gaveta lateral do modo Mesa (380px a 66vw) não cabem três colunas: empilha como nas telas menores, em qualquer estilo. */
+.painel-gaveta .grim-ficha-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0 4px 20px; }
+.painel-gaveta .grim-ficha-esquerda { position: static; max-height: none; overflow: visible; padding-top: 8px; gap: 10px; }
+.painel-gaveta .grim-sumario-ficha { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.painel-gaveta .grim-sumario-ficha-item { flex: 0 0 auto; white-space: nowrap; }
+.painel-gaveta .grim-sumario-ficha-item.ativa { box-shadow: inset 0 -3px 0 var(--grim-energia-fundo, currentColor); }
+.painel-gaveta .grim-ficha-centro { padding-top: 10px; }
+.painel-gaveta .ficha-layout-tema .ficha-diario { padding: 36px 22px 70px !important; }
+body.theme-grimorio .painel-gaveta .ficha-diario.ficha-grimorio { padding: 48px 26px 74px 32px !important; }
+.ficha-layout-tema .swoop-container > *, .ficha-layout-tema .ficha-diario-coluna { min-width: 0; max-width: 100%; }
+.ficha-layout-tema .ficha-diario-nome-linha { width: auto !important; max-width: 100%; }
+.ficha-layout-tema .ficha-diario-nome { min-width: 0 !important; width: 100% !important; }
+.painel-gaveta .grim-ficha-lado { position: static; max-height: none; overflow: visible; padding: 0 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+
 /* Telas menores: Sumário vira faixa no topo e a coluna da carta desce para depois da página. */
 @media (max-width: 1180px) {
     .grim-ficha-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -2878,6 +2910,9 @@ body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button[style*="rg
     .grim-sumario-ficha-item { flex: 0 0 auto; white-space: nowrap; }
     body.theme-grimorio .ficha-grimorio .ficha-botoes-topo { position: static !important; justify-content: flex-end; flex-wrap: wrap; gap: 8px !important; margin: -24px 0 14px; }
     body.theme-grimorio .ficha-grimorio .ficha-botoes-topo > div > button { padding: 6px 12px !important; font-size: 0.85em !important; }
+    .ficha-layout-tema .ficha-diario { padding: 24px 16px 70px !important; }
+    .ficha-layout-tema .ficha-botoes-topo { position: static !important; justify-content: flex-end; flex-wrap: wrap; gap: 8px !important; margin: 0 0 14px; }
+    .ficha-layout-tema .ficha-botoes-topo > div > button { padding: 6px 12px !important; font-size: 0.9em !important; transform: none !important; }
     body.theme-grimorio .ficha-grimorio h1 { font-size: 2.1em !important; overflow-wrap: anywhere; }
     body.theme-grimorio .ficha-grimorio .swoop-container > * { min-width: 0; max-width: 100%; }
     body.theme-grimorio .ficha-grimorio .swoop-container h2 { font-size: 1.45em !important; overflow-wrap: anywhere; }
@@ -3953,6 +3988,10 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .adaptacao-interruptor { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: bold; color: var(--cor-destaque); cursor: pointer; }
 .adaptacao-verg { margin-bottom: 6px; font-size: 0.85em; color: var(--cor-destaque); opacity: 0.9; }
 .adaptacao-estado { margin-bottom: 12px; font-size: 0.85em; opacity: 0.85; }
+.adaptacao-origem { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; margin-bottom: 14px; }
+.adaptacao-origem-campo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; font-size: 0.85em; color: var(--cor-destaque); }
+.adaptacao-origem-selo, .adaptacao-origem-parada { flex: 1 1 100%; margin: 0; font-size: 0.9em; }
+.adaptacao-origem-parada { opacity: 0.85; font-style: italic; }
 .adaptacao-tipo { border: 1px dashed var(--cor-destaque); border-radius: 8px; padding: 12px 16px; }
 .adaptacao-tipo-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 6px; color: var(--cor-destaque); }
 .adaptacao-tipo-topo .btn-neon { width: auto; margin: 0; }
@@ -4581,6 +4620,13 @@ button.hab-titulo { background: none; border: 0; padding: 0; cursor: pointer; fo
 .hab-form textarea.input-neon { min-height: 60px; }
 .hab-form-largo { flex-basis: 100%; }
 .hab-form .hab-acoes { margin-left: 0; }
+
+/* 🔁 Formas de combate e contrato da Arma Espiritual */
+.arma-formas { margin-top: 12px; padding-top: 10px; border-top: 1px dotted rgba(0, 255, 204, 0.4); }
+.arma-formas-contrato { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85em; color: #ffcc66; margin-bottom: 8px; }
+.arma-forma { padding: 8px; border: 1px solid rgba(0, 255, 204, 0.2); border-radius: 6px; margin-bottom: 8px; }
+.seletor-forma-arma { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85em; color: #00ffcc; margin: 8px 0; }
+.seletor-forma-arma .input-neon { width: auto; max-width: 100%; margin: 0; padding: 4px 8px; }
 
 /* ⚡ Efeitos automáticos e alvos das Habilidades */
 .hab-alvos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }

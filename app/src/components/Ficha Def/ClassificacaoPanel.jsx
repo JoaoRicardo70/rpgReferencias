@@ -3,12 +3,11 @@ import useStore from '../../stores/useStore';
 import { getMaximo } from '../../core/attributes.js';
 import { fatorAdaptacao, getFracaoAdaptacao, getTurnosAdaptacao, mediaAdaptacao, limitarFracaoAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
 import AdaptacaoPorTipo from './AdaptacaoPorTipo';
+import AdaptacaoOrigem from './AdaptacaoOrigem';
 import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '../../core/zenkai';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import AbasCapitulos from './AbasCapitulos';
-import useTemaAtivo from '../../hooks/useTemaAtivo';
-import { TEMA_GRIMORIO } from '../../core/temasApp';
 
 // ==========================================
 // 🌌 CONSTANTES DE ELEMENTOS
@@ -111,45 +110,8 @@ const AreaMagica = ({ valor, onChange, placeholder, styleExtra = {}, disabled = 
 // 📚 O NAVEGADOR DE CAPÍTULOS
 function ClassificacaoNavegacao() {
     const { abaAtual, setAbaAtual } = useClassificacao();
-    const tema = useTemaAtivo();
-    if (tema === TEMA_GRIMORIO) return <AbasCapitulos capitulos={CAPITULOS} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo="Capítulos da Classificação" />;
-    const indexAtual = CAPITULOS.findIndex(c => c.id === abaAtual);
-    const total = CAPITULOS.length;
-    const dadosAba = CAPITULOS[indexAtual];
-
-    const irPara = (novoIndex) => {
-        if (novoIndex >= 0 && novoIndex < total) setAbaAtual(CAPITULOS[novoIndex].id);
-    };
-
-    return (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px dashed currentColor', paddingBottom: '15px', marginBottom: '20px' }}>
-            <button onClick={() => irPara(indexAtual - 1)} disabled={indexAtual === 0} style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: '1.2em', cursor: indexAtual === 0 ? 'default' : 'pointer', opacity: indexAtual === 0 ? 0.3 : 1, fontWeight: 'bold' }}>
-                ⮜ FOLHEAR PARA TRÁS
-            </button>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <select 
-                    value={abaAtual} 
-                    onChange={(e) => setAbaAtual(e.target.value)}
-                    style={{ background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dotted currentColor', fontSize: '0.9em', textTransform: 'uppercase', letterSpacing: '1px', outline: 'none', cursor: 'pointer', textAlign: 'center', opacity: 0.8 }}
-                >
-                    {CAPITULOS.map((c, i) => (
-                        <option key={c.id} value={c.id} style={{ background: '#1e1423', color: '#e6d5b8' }}>
-                            CAPÍTULO {i + 1} DE {total}: {c.label.toUpperCase()}
-                        </option>
-                    ))}
-                </select>
-                
-                <h2 style={{ margin: '5px 0 0 0', fontSize: '1.8em', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span>{dadosAba.icon}</span> {dadosAba.label}
-                </h2>
-            </div>
-
-            <button onClick={() => irPara(indexAtual + 1)} disabled={indexAtual === total - 1} style={{ background: 'transparent', border: 'none', color: 'inherit', fontSize: '1.2em', cursor: indexAtual === total - 1 ? 'default' : 'pointer', opacity: indexAtual === total - 1 ? 0.3 : 1, fontWeight: 'bold' }}>
-                FOLHEAR PARA FRENTE ⮞
-            </button>
-        </div>
-    );
+    // Capítulos em abas em qualquer estilo (no lugar de folhear um por um).
+    return <AbasCapitulos capitulos={CAPITULOS} abaAtual={abaAtual} onEscolher={setAbaAtual} rotulo="Capítulos da Classificação" />;
 }
 
 // ==========================================
@@ -707,6 +669,7 @@ function PaginaMarcadores() {
                         ? (adaptacaoFracao > 0 ? `Ligada: ganha ${String(adaptacaoFracao).replace('.', ',')}% da diferença de Poder para o oponente mais forte, no início do seu turno; ao fim da luta ou no descanso a média vira permanente.` : 'Ligada, mas a fração está em 0%: nada é ganho.')
                         : 'Desligada: nenhum turno novo é registrado (o que já foi acumulado continua até o fim da luta).'}
                 </div>
+                <AdaptacaoOrigem ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
 
                 <div style={{ display: 'flex', gap: '20px', alignItems: 'stretch', flexWrap: 'wrap' }}>
                     <div style={{ flex: '1 1 200px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px', padding: '15px', border: '1px dashed #aa00ff' }}>

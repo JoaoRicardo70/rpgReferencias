@@ -51,15 +51,20 @@ const abrir = () => fireEvent.click(within(painel()).getByRole('button', { name:
 const avancar = (ms) => act(() => { vi.advanceTimersByTime(ms); });
 
 describe('painel Aparência na Ficha', () => {
-    it('só existe no Grimório, embaixo do Sumário', () => {
-        tema('theme-cyber');
-        montar();
-        expect(painel()).toBeNull();
-        cleanup();
-        tema('theme-grimorio');
+    it.each(['theme-grimorio', 'theme-cyber'])('em %s fica embaixo do Sumário', (t) => {
+        tema(t);
         const { container } = montar();
         const col = q(container, '.grim-ficha-esquerda');
         expect([...col.children].map(e => e.tagName)).toEqual(['NAV', 'SECTION']);
+        expect(painel()).toBeTruthy();
+    });
+    it('as cores do livro (energia/página) só aparecem no Grimório; carta e barras em qualquer estilo', () => {
+        tema('theme-cyber');
+        montar({ estetica: { molduraAvatar: URL_CARTA_PRATA, modoMoldura: 'normal' } });
+        abrir();
+        expect(within(painel()).getByRole('group', { name: 'Cores das barras' })).toBeTruthy();
+        expect(within(painel()).getByRole('group', { name: 'Cores da carta' })).toBeTruthy();
+        expect(painel().querySelector('.grim-paleta')).toBeNull();
     });
     it('"Usar a moldura Carta" grava moldura, modo e foto depois do debounce de 800 ms', () => {
         tema('theme-grimorio');
@@ -112,31 +117,29 @@ describe('modal Estilo', () => {
         expect(modal.queryByRole('group', { name: 'Cores das barras' })).toBeNull();
         expect(modal.queryByRole('group', { name: 'Cores da carta' })).toBeNull();
     });
-    it('fora do Grimório continua com os dois', () => {
+    it('fora do Grimório também não repete (os dois ficam no painel Aparência)', () => {
         tema('theme-cyber');
         const { container } = montar({ estetica });
         abrirEstilo();
         const modal = within(q(container, '.ficha-modal-estilo'));
-        expect(modal.getByRole('group', { name: 'Cores das barras' })).toBeTruthy();
-        expect(modal.getByRole('group', { name: 'Cores da carta' })).toBeTruthy();
+        expect(modal.queryByRole('group', { name: 'Cores das barras' })).toBeNull();
+        expect(modal.queryByRole('group', { name: 'Cores da carta' })).toBeNull();
     });
 });
 
 describe('explicação da Fadiga', () => {
-    it.each([['theme-grimorio', true], ['theme-cyber', false]])('em %s o texto aparece uma única vez', (t, recolhido) => {
+    it.each([['theme-grimorio'], ['theme-cyber']])('em %s o texto aparece uma única vez, recolhido em "Como funciona"', (t) => {
         tema(t);
         const { container } = montar();
         let achou = false;
         for (let i = 0; i < 8 && !achou; i++) {
             if (screen.queryByText(/Fadiga de Combate/)) achou = true;
-            else fireEvent.click(t === 'theme-grimorio' ? botoes()[i + 1] : screen.getByText(/Próxima ⮞/));
+            else fireEvent.click(botoes()[i + 1]);
         }
         expect(achou).toBe(true);
         expect(screen.getAllByText(/A cada turno \(ou grande gasto\)/)).toHaveLength(1);
         const d = q(container, 'details.grim-explicacao');
-        if (recolhido) {
-            expect(d.open).toBe(false);
-            expect(d.textContent).toContain('A cada turno');
-        } else expect(d).toBeNull();
+        expect(d.open).toBe(false);
+        expect(d.textContent).toContain('A cada turno');
     });
 });
