@@ -5092,6 +5092,19 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .prestigio-lote-linha.marcada { border-left-color: #ffcc00; background: rgba(255, 204, 0, 0.08); }
 .prestigio-lote-nome { font-weight: bold; color: #fff; overflow-wrap: anywhere; }
 .prestigio-lote-pontos { font-size: 0.8em; color: #ffcc00; white-space: nowrap; }
+.prestigio-motivo { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.prestigio-motivo .prestigio-lote-campo .input-neon { width: 100%; min-width: 130px; box-sizing: border-box; }
+.prestigio-motivo-detalhe { flex: 1 1 200px; }
+.prestigio-hist { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 204, 0, 0.3); }
+.prestigio-hist-total { font-size: 0.85em; color: #ffcc00; margin: 6px 0; }
+.prestigio-hist-lista { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 5px; max-height: 380px; overflow-y: auto; }
+.prestigio-hist-linha { padding: 6px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.4); border-left: 3px solid #ffcc00; }
+.prestigio-hist-linha--menos { border-left-color: #ff4d6d; }
+.prestigio-hist-topo, .prestigio-hist-motivo { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.prestigio-hist-motivo { font-size: 0.85em; color: #ddd; overflow-wrap: anywhere; }
+.prestigio-hist-delta { color: #ffcc00; }
+.prestigio-hist-linha--menos .prestigio-hist-delta { color: #ff4d6d; }
+.prestigio-hist-meta { font-size: 0.8em; color: #aaa; }
 
 /* 🌀 Expansão de Domínio: área no Mapa 2D e editor no Grimório */
 .expansao-area { position: absolute; pointer-events: none; z-index: 2; border-radius: 10px; display: flex; align-items: flex-start; justify-content: center; background: rgba(140, 0, 255, 0.12); border: 3px solid rgba(190, 80, 255, 0.9); box-shadow: inset 0 0 40px rgba(170, 60, 255, 0.45), 0 0 18px rgba(170, 60, 255, 0.5); }

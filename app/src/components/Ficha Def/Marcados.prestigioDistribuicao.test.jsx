@@ -22,6 +22,8 @@ import { proximaPagina } from './testeNavegacaoFicha';
 // ---------------------------------------------------------------------------
 
 vi.mock('../../stores/useStore');
+// O histórico de Prestígio tem testes próprios (Marcados.prestigioHistorico.qa.test.jsx).
+vi.mock('../../services/prestigioHistorico', () => ({ registrarPrestigio: vi.fn(() => Promise.resolve(true)) }));
 vi.mock('../../services/firebase-sync', () => ({
     uploadImagem: vi.fn(),
     salvarFichaSilencioso: vi.fn(),

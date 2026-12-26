@@ -5,6 +5,7 @@ import { ehNomeFantasma } from '../../core/ilusoes';
 import { getPontosPrestigioDisponiveis, lerQuantidadePrestigio } from '../../core/prestigioDistribuicao';
 import { concederPrestigioEmLote } from '../../services/prestigioMestre';
 import { enviarParaFeed } from '../../services/firebase-sync';
+import PrestigioHistorico, { MotivoPrestigioCampos } from './PrestigioHistorico';
 
 const fmt = (v) => (Number(v) || 0).toLocaleString('pt-BR');
 
@@ -20,7 +21,10 @@ export default function PrestigioLotePainel() {
     const [marcados, setMarcados] = useState(() => new Set());
     const [mostrarNpcs, setMostrarNpcs] = useState(false);
     const [anunciar, setAnunciar] = useState(false);
+    const [motivo, setMotivo] = useState('');
+    const [detalhe, setDetalhe] = useState('');
     const [enviando, setEnviando] = useState(false);
+    const [aberto, setAberto] = useState(false);
 
     const todas = useMemo(() => ({ ...(personagens || {}), ...(meuNome && minhaFicha ? { [sanitizarNome(meuNome)]: minhaFicha } : {}) }), [personagens, meuNome, minhaFicha]);
     const linhas = useMemo(() => Object.keys(todas)
@@ -45,11 +49,12 @@ export default function PrestigioLotePainel() {
         if (!window.confirm(`${verbo} ${fmt(qtd)} Ponto(s) de Prestígio ${prep} ${escolhidos.length} personagem(ns)?\n\n${escolhidos.join(', ')}`)) return;
         setEnviando(true);
         try {
-            const { feitos, falhas } = await concederPrestigioEmLote(escolhidos, sinal * qtd);
+            const { feitos, falhas } = await concederPrestigioEmLote(escolhidos, sinal * qtd, { motivo, detalhe });
             if (feitos.length > 0) {
                 adicionarAviso?.(`🎖️ ${sinal > 0 ? '+' : '−'}${fmt(qtd)} Prestígio: ${feitos.join(', ')}.`, 'info');
                 if (anunciar && sinal > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🎖️ ${feitos.join(', ')} recebeu(ram) ${fmt(qtd)} Ponto(s) de Prestígio para distribuir.` });
                 setMarcados(new Set());
+                setDetalhe('');
             }
             if (falhas.length > 0) adicionarAviso?.(`Não foi possível gravar o Prestígio de: ${falhas.join(', ')}.`, 'alerta');
         } catch (e) {
@@ -57,12 +62,12 @@ export default function PrestigioLotePainel() {
         } finally {
             setEnviando(false);
         }
-    }, [enviando, qtd, escolhidos, anunciar, adicionarAviso]);
+    }, [enviando, qtd, escolhidos, anunciar, motivo, detalhe, adicionarAviso]);
 
     if (!isMestre) return null;
 
     return (
-        <details className="glass-panel ativo prestigio-lote">
+        <details className="glass-panel ativo prestigio-lote" onToggle={e => { if (e.target === e.currentTarget) setAberto(e.currentTarget.open); }}>
             <summary>🎖️ Pontos de Prestígio em lote</summary>
             <p className="prestigio-lote-nota">Escolha a quantidade e marque quem recebe. Os pontos somam aos que cada personagem já tem para distribuir; o jogador distribui na própria ficha.</p>
             <div className="prestigio-lote-topo">
@@ -75,6 +80,7 @@ export default function PrestigioLotePainel() {
                 </button>
                 <button type="button" className="btn-neon btn-red" disabled={enviando || !qtd || escolhidos.length === 0} onClick={() => aplicar(-1)}>Tirar</button>
             </div>
+            <MotivoPrestigioCampos motivo={motivo} detalhe={detalhe} onMotivo={setMotivo} onDetalhe={setDetalhe} />
             <div className="prestigio-lote-opcoes">
                 <button type="button" className="btn-neon prestigio-lote-mini" onClick={marcarTodos}>Marcar todos</button>
                 <button type="button" className="btn-neon prestigio-lote-mini" onClick={limpar}>Desmarcar</button>
@@ -91,6 +97,7 @@ export default function PrestigioLotePainel() {
                     </label>
                 ))}
             </div>
+            {aberto && <PrestigioHistorico />}
         </details>
     );
 }

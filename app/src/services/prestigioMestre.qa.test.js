@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const h = vi.hoisted(() => ({ runTransaction: vi.fn(), ref: vi.fn((db, path) => ({ path })) }));
-vi.mock('firebase/database', () => ({ ref: h.ref, runTransaction: h.runTransaction }));
-vi.mock('./firebase-config', () => ({ db: { fake: true } }));
+const h = vi.hoisted(() => ({ runTransaction: vi.fn(), ref: vi.fn((db, path) => ({ path })), push: vi.fn(() => Promise.resolve()) }));
+vi.mock('firebase/database', () => ({ ref: h.ref, runTransaction: h.runTransaction, push: h.push }));
+vi.mock('./firebase-config', () => ({ db: { fake: true }, auth: null }));
 vi.mock('./firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
 
 import useStore from '../stores/useStore';
