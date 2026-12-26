@@ -1,27 +1,46 @@
 // ==========================================
 // 🌌 A FORÇA — regras puras (catálogo em core/forcaCatalogo.js).
 // - A barra é ficha.energiaForca (atual na escala gravada; o máximo vem da ficha, ver maximoForca).
-// - Só o Mestre libera o acesso, define o Lado e ensina técnicas (ficha.forcaConexao).
-// - Custo em % da barra. Faixa (10-50): quem usa escolhe quanto gastar. Técnica do Lado oposto (Luz x Sombrio) custa 1,5x.
-// - Técnicas sem número ("–"): o custo cai com a maestria e, na maestria máxima, viram passivas (0%).
+// - Só o Mestre libera o acesso, ensina técnicas e ajusta as barras (ficha.forcaConexao).
+// - Afinidade: uma barra de 0 a 100% para cada Lado (Luz, Sombrio, Neutro); dá para ter os três altos. Ela muda o custo:
+//   100% de afinidade com o Lado da técnica = custo normal; 0% = 1,5x (no meio, proporcional).
+// - Custo em % da barra de Força. Faixa (10-50): quem usa escolhe quanto gastar.
+// - Maestria de 0 a 100% em cada técnica (faixas com nome). Técnicas sem número ("–"): o custo cai com a maestria e, em 100%, viram passivas (0%).
 // - A barra volta inteira no descanso completo e no fim da luta (core/vitals.js e core/gatilhosAplicar.js).
 // ==========================================
 import { tecnicaDaForca } from './forcaCatalogo.js';
 
 export const MAESTRIAS_FORCA = ['Iniciante', 'Aprendiz', 'Adepto', 'Perito', 'Mestre', 'Grão-Mestre'];
-export const MAESTRIA_MAXIMA = MAESTRIAS_FORCA.length - 1;
-export const CUSTO_INICIAL_MAESTRIA = 25; // % das técnicas sem número na maestria 0; cai 5 por nível até 0
-export const FATOR_LADO_OPOSTO = 1.5;
-export const OPOSTOS = { luz: 'sombrio', sombrio: 'luz' };
+export const MAESTRIA_MAXIMA = 100; // % (Grão-Mestre)
+export const CUSTO_INICIAL_MAESTRIA = 25; // % das técnicas sem número com maestria 0; cai até 0 em 100% de maestria
+export const FATOR_SEM_AFINIDADE = 1.5; // custo com 0% de afinidade com o Lado da técnica
+export const LADOS_AFINIDADE = ['luz', 'sombrio', 'neutro'];
+// Nome da faixa de maestria: 0-19 Iniciante, 20-39 Aprendiz, 40-59 Adepto, 60-79 Perito, 80-99 Mestre, 100 Grão-Mestre.
+export const nomeMaestria = (pct) => MAESTRIAS_FORCA[pct >= MAESTRIA_MAXIMA ? 5 : Math.max(0, Math.min(4, Math.floor((Number(pct) || 0) / 20)))];
 
 const num = (v, padrao = 0) => (Number.isFinite(Number(v)) ? Number(v) : padrao);
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
+
+// Afinidades { luz, sombrio, neutro } em %. Fichas da primeira versão (um Lado só) mantêm o que pagavam: o próprio Lado e as
+// Neutras a 100% e o Lado oposto a 0%; quem era Neutro (ou não tinha Lado) pagava o normal em tudo, então fica 100% nos três.
+// Quem conecta já na versão nova começa com as três barras em 0% (definirAcessoForca).
+const OPOSTO_V1 = { luz: 'sombrio', sombrio: 'luz' };
+export function afinidadesDaForca(ficha) {
+    const c = (ficha && ficha.forcaConexao) || {};
+    const a = (c.afinidades && typeof c.afinidades === 'object') ? c.afinidades : null;
+    const daV1 = !a && (c.acesso === true || c.jaConectado === true || LADOS_AFINIDADE.includes(c.lado)); // conectado na primeira versão, antes das barras
+    return Object.fromEntries(LADOS_AFINIDADE.map(l => {
+        if (a) return [l, limitar(num(a[l]), 0, 100)];
+        if (!daV1) return [l, 0];
+        return [l, OPOSTO_V1[c.lado] === l ? 0 : 100];
+    }));
+}
 
 export function conexaoDaForca(ficha) {
     const c = (ficha && ficha.forcaConexao) || {};
     return {
         acesso: c.acesso === true,
-        lado: ['luz', 'sombrio', 'neutro'].includes(c.lado) ? c.lado : 'neutro',
+        afinidades: afinidadesDaForca(ficha),
         tecnicas: (c.tecnicas && typeof c.tecnicas === 'object') ? c.tecnicas : {},
         custos: (c.custos && typeof c.custos === 'object') ? c.custos : {},
     };
@@ -44,37 +63,43 @@ export function atualForca(ficha) {
     return max > 0 ? limitar(num(bruto), 0, max) : Math.max(0, num(bruto)); // o teto caiu (perdeu Ascensão/bases): nunca acima do máximo
 }
 
-export const maestriaDe = (ficha, id) => limitar(Math.floor(num(conexaoDaForca(ficha).tecnicas[id] && conexaoDaForca(ficha).tecnicas[id].maestria)), 0, MAESTRIA_MAXIMA);
+// Maestria em % (0-100). Fichas da primeira versão guardavam o nível 0-5 em `maestria`: vira nível x 20.
+export function maestriaDe(ficha, id) {
+    const reg = conexaoDaForca(ficha).tecnicas[id];
+    if (!reg) return 0;
+    if (reg.maestriaPct !== undefined && reg.maestriaPct !== null && reg.maestriaPct !== '') return limitar(num(reg.maestriaPct), 0, MAESTRIA_MAXIMA);
+    return limitar(Math.floor(num(reg.maestria)) * 20, 0, MAESTRIA_MAXIMA);
+}
 export const conheceTecnica = (ficha, id) => Object.prototype.hasOwnProperty.call(conexaoDaForca(ficha).tecnicas, id);
 
-// Lado da técnica em relação ao personagem: 'oposto' custa mais; neutras e personagens neutros pagam o normal.
-export function relacaoDeLado(ficha, tecnica) {
-    const lado = conexaoDaForca(ficha).lado;
-    if (!tecnica || tecnica.lado === 'neutro' || lado === 'neutro') return 'normal';
-    return OPOSTOS[lado] === tecnica.lado ? 'oposto' : 'proprio';
+// Fator de custo pela afinidade com o Lado da técnica: 100% = 1x, 0% = 1,5x, proporcional no meio.
+export function fatorDeAfinidade(ficha, tecnica) {
+    if (!tecnica) return 1;
+    const afinidade = afinidadesDaForca(ficha)[tecnica.lado] ?? 0;
+    return 1 + (FATOR_SEM_AFINIDADE - 1) * (1 - afinidade / 100);
 }
 
-// { min, max, passiva, deMaestria, oposto } em % da barra (já com o 1,5x do Lado oposto).
+// { min, max, passiva, deMaestria, afinidade, fator } em % da barra (já com o fator da afinidade).
 export function custoDaTecnica(ficha, id) {
     const t = tecnicaDaForca(id);
     if (!t) return null;
     const { custos } = conexaoDaForca(ficha);
-    const oposto = relacaoDeLado(ficha, t) === 'oposto';
-    const fator = oposto ? FATOR_LADO_OPOSTO : 1;
+    const fator = fatorDeAfinidade(ficha, t);
+    const afinidade = afinidadesDaForca(ficha)[t.lado] ?? 0;
     const ajuste = Number(custos[id]);
     let min; let max; let deMaestria = false;
     if (Number.isFinite(ajuste) && ajuste >= 0) { min = ajuste; max = ajuste; } // o Mestre fixou o custo desta técnica nesta ficha
     else if (t.custo) { min = t.custo.min; max = t.custo.max; }
     else {
         deMaestria = true;
-        const pct = Math.max(0, CUSTO_INICIAL_MAESTRIA - (CUSTO_INICIAL_MAESTRIA / MAESTRIA_MAXIMA) * maestriaDe(ficha, id));
+        const pct = Math.max(0, CUSTO_INICIAL_MAESTRIA * (1 - maestriaDe(ficha, id) / MAESTRIA_MAXIMA));
         min = pct; max = pct;
     }
     // Técnica de maestria ("–") vira passiva no nível máximo mesmo com custo fixado pelo Mestre.
     const passiva = !t.custo && maestriaDe(ficha, id) >= MAESTRIA_MAXIMA;
-    // O 1,5x do Lado oposto nunca passa de 100% da barra (senão a técnica ficaria impossível de usar).
+    // O fator da afinidade nunca leva o custo acima de 100% da barra (senão a técnica ficaria impossível de usar).
     const r = (v) => Math.min(100, Math.round(v * fator * 100) / 100);
-    return { min: passiva ? 0 : r(min), max: passiva ? 0 : r(max), passiva, deMaestria, oposto };
+    return { min: passiva ? 0 : r(min), max: passiva ? 0 : r(max), passiva, deMaestria, afinidade, fator };
 }
 
 // Por que não dá para usar ('' = pode). pct = quanto quer gastar (dentro da faixa).
@@ -107,7 +132,8 @@ export function usarTecnicaDaForca(ficha, id, pct) {
     ficha.energiaForca.atual = sobra < Math.max(1e-6, maximoForca(ficha) * 1e-9) ? 0 : sobra;
     const reg = ficha.forcaConexao.tecnicas[id] || {};
     ficha.forcaConexao.tecnicas[id] = { ...reg, usos: num(reg.usos) + 1 };
-    const extra = custo.oposto ? ' (Lado oposto, 1,5x)' : '';
+    const travado = custo.max >= 100 && t.custo && t.custo.max * custo.fator > 100;
+    const extra = custo.fator > 1.0001 ? ` (afinidade ${Math.round(custo.afinidade)}%, ${travado ? 'custo travado em 100%' : `custo x${custo.fator.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`})` : '';
     const pctTexto = Number(p).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
     return { ok: true, motivo: '', gasto, pct: p, texto: `🌌 usou ${t.nome} gastando ${pctTexto}% da Força${extra}.` };
 }
@@ -124,22 +150,33 @@ export function definirAcessoForca(ficha, acesso) {
     c.acesso = !!acesso;
     if (c.acesso && !c.jaConectado) {
         c.jaConectado = true;
+        if (!c.afinidades && !c.lado) c.afinidades = { luz: 0, sombrio: 0, neutro: 0 }; // conexão nova: afinidade evolui aos poucos
         if (!ficha.energiaForca) ficha.energiaForca = {};
         ficha.energiaForca.atual = ''; // vazio = cheia (atualForca e a barra da ficha); '' sobrevive à carga da ficha, delete não
     }
 }
-export function definirLadoForca(ficha, lado) { if (['luz', 'sombrio', 'neutro'].includes(lado)) garantir(ficha).lado = lado; }
+// Barra de afinidade de um Lado (0-100%). Na primeira mudança, as barras da primeira versão (um Lado só) são preservadas.
+export function definirAfinidade(ficha, lado, pct) {
+    if (!LADOS_AFINIDADE.includes(lado)) return false;
+    const c = garantir(ficha);
+    if (!c.afinidades || typeof c.afinidades !== 'object') c.afinidades = afinidadesDaForca(ficha);
+    c.afinidades[lado] = limitar(Math.round(num(pct)), 0, 100);
+    delete c.lado;
+    return true;
+}
 export function ensinarTecnica(ficha, id) {
     if (!tecnicaDaForca(id)) return false;
     const c = garantir(ficha);
-    if (!c.tecnicas[id]) c.tecnicas[id] = { maestria: 0, usos: 0 };
+    if (!c.tecnicas[id]) c.tecnicas[id] = { maestriaPct: 0, usos: 0 };
     return true;
 }
 export function esquecerTecnica(ficha, id) { const c = garantir(ficha); delete c.tecnicas[id]; if (c.custos) delete c.custos[id]; }
-export function definirMaestria(ficha, id, nivel) {
+// Maestria em % (0-100); grava em maestriaPct e tira o nível antigo.
+export function definirMaestria(ficha, id, pct) {
     const c = garantir(ficha);
     if (!c.tecnicas[id]) return false;
-    c.tecnicas[id] = { ...c.tecnicas[id], maestria: limitar(Math.floor(num(nivel)), 0, MAESTRIA_MAXIMA) };
+    const { maestria, ...resto } = c.tecnicas[id]; // eslint-disable-line no-unused-vars
+    c.tecnicas[id] = { ...resto, maestriaPct: limitar(Math.round(num(pct)), 0, MAESTRIA_MAXIMA) };
     return true;
 }
 // Custo fixo desta técnica nesta ficha (vazio/negativo = volta ao do catálogo).

@@ -6295,3 +6295,17 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
     .forca-faixa input { width: 100px; }
     .forca-catalogo-item { flex-direction: column; }
 }
+/* 🌌 Força v2: afinidade por Lado e maestria em barras de % */
+.forca-afinidades { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; }
+.forca-afinidade { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; }
+.forca-afinidade-nome { font-size: 0.85em; font-weight: bold; }
+.forca-afinidade .forca-mini-barra { grid-column: 1 / -1; grid-row: 2; }
+.forca-afinidade .combate-input-curto, .forca-afinidade-pct { grid-column: 2; grid-row: 1; font-size: 0.85em; }
+.forca-mini-barra { height: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.28); overflow: hidden; }
+.forca-mini-barra > span { display: block; height: 100%; background: var(--fl-cor, var(--cor-primaria, #0ff)); transition: width 0.3s; }
+.forca-afinidade--luz { --fl-cor: var(--cor-destaque, #ffcc00); }
+.forca-afinidade--sombrio { --fl-cor: var(--cor-secundaria, #ff003c); }
+.forca-afinidade--neutro { --fl-cor: color-mix(in srgb, currentColor 70%, transparent); }
+.forca-ajuste-linha { display: flex; align-items: center; gap: 6px; }
+.forca-ajuste-linha input[type="range"] { width: 120px; margin: 0; }
+.elementos-panel .forca-painel { width: 100%; }

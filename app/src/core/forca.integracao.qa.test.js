@@ -34,13 +34,10 @@ describe('QA integração da Força', () => {
         expect(camposDeGatilhosAlterados(antes, ficha({ max: 500, atual: 500 }))).toEqual({ 'energiaForca/atual': 500 });
         expect(camposDeGatilhosAlterados(antes, ficha({ max: 500, atual: 3 }))).toEqual({});
     });
-    it('"forca" no fim da parte comum para Mestre e para quem tem acesso', () => {
-        const com = { hierarquia: {}, forcaConexao: { acesso: true } };
-        expect(capitulosDaParte('comum', com).at(-1)).toBe('forca');
-        expect(capitulosDaParte('comum', { hierarquia: {} }, true).at(-1)).toBe('forca');
-        expect(capitulosDaParte('comum', { hierarquia: { realidadeTecnica: 1 }, forcaConexao: { acesso: true } }).slice(-2)).toEqual(['realidade', 'forca']);
-        expect(capitulosDaParte('comum', { hierarquia: {} })).not.toContain('forca');
-        expect(capitulosDaParte('comum', { hierarquia: {}, forcaConexao: { acesso: false, tecnicas: { x: {} } } })).not.toContain('forca');
-        expect(LABEL_CAPITULO_CLASSIFICACAO.forca).toEqual({ label: 'A Força', icon: '🌌' });
+    it('"forca" não é mais capítulo da Classificação (foi para Grimório > Elementos)', () => {
+        const com = { hierarquia: { realidadeTecnica: 1 }, forcaConexao: { acesso: true } };
+        expect(capitulosDaParte('comum', com, true)).not.toContain('forca');
+        expect(capitulosDaParte('comum', com)).not.toContain('forca');
+        expect(LABEL_CAPITULO_CLASSIFICACAO.forca).toBeUndefined();
     });
 });

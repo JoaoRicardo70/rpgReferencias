@@ -9,6 +9,7 @@ import useStore from '../../stores/useStore';
 import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
+import { conexaoDaForca } from '../../core/forca';
 import { modificadorDezena } from '../../core/utils';
 import { getRawBase } from '../../core/attributes';
 import { custoSugeridoDaCategoria } from '../../core/elementos';
@@ -161,7 +162,7 @@ export function ElementosFormProvider({ children }) {
     const elemEditandoId = souEuMesmo ? elemEditandoIdGlobal : elemEditandoIdLocal;
     const setElemEditandoId = souEuMesmo ? setElemEditandoIdGlobal : setElemEditandoIdLocal;
 
-    const [abaAtual, setAbaAtual] = useState('basicos'); 
+    const [abaAtualBruta, setAbaAtual] = useState('basicos'); 
     const [elemSelecionado, setElemSelecionado] = useState('Neutro');
     // 🛠️ A Sexta-Feira montou uma Técnica Elemental na MINHA ficha: abre o capítulo do elemento dela (core/destaqueSexta.js).
     // Uma vez por destaque (id@em): depois disso o capítulo escolhido à mão não é desfeito por uma atualização da ficha.
@@ -248,6 +249,12 @@ export function ElementosFormProvider({ children }) {
         const extraFinal = [...new Set([...magiasSobressalentes, ...elementosNasMagias])]
             .filter(k => !itensJáCategorizados.includes(k) && k !== 'Neutro');
 
+        // 🌌 Capítulo 14: A Força (components/forca/ForcaPainel.jsx), só para quem o Mestre conectou (e sempre para o Mestre).
+        // Sem categorias de elemento: o painel da Força ocupa a página (ElementosPanel).
+        if (isMestreElem || conexaoDaForca(minhaFicha).acesso) {
+            base['forca'] = { label: 'A Força', icon: '🌌', categorias: [], especial: 'forca' };
+        }
+
         if (extraFinal.length > 0) {
             base['extras'] = {
                 label: 'Pergaminhos Perdidos', icon: '📜',
@@ -256,7 +263,11 @@ export function ElementosFormProvider({ children }) {
         }
 
         return base;
-    }, [minhaFicha?.elementosCustomizados, minhaFicha?.ataquesElementais]);
+    }, [minhaFicha?.elementosCustomizados, minhaFicha?.ataquesElementais, minhaFicha?.forcaConexao?.acesso, isMestreElem]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Capítulo que deixou de existir (ex.: o Mestre tirou a conexão com a Força com o capítulo aberto): volta aos Básicos no mesmo render.
+    const abaAtual = abasDinamicas[abaAtualBruta] ? abaAtualBruta : 'basicos';
+    // ...e grava a volta, para o capítulo não reabrir sozinho se o acesso voltar depois.
+    useEffect(() => { if (abaAtualBruta !== abaAtual) setAbaAtual(abaAtual); }, [abaAtualBruta, abaAtual]);
 
     // 🔥 CRIAR NOVO ELEMENTO E SALVAR NO FIREBASE 🔥
     const criarElementoCustomizado = useCallback((nome) => {

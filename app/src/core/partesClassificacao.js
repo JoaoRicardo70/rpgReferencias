@@ -6,7 +6,6 @@
 import { ehASingularidade } from './singularidadeAcesso.js';
 import { idVertente } from './vertentes.js';
 import { manipulaRealidade } from './realidade.js';
-import { conexaoDaForca } from './forca.js';
 
 // Selos (campo em ficha.hierarquia). A Singularidade guarda o Grau ('0'..'3'); '' = selada.
 export const SELOS_HIERARQUIA = [
@@ -85,8 +84,7 @@ export function capitulosDaParte(parteId, ficha, isMestre = false) {
     const usados = new Set(PARTES_CLASSIFICACAO.filter(p => p.vertente).map(daParte).filter(Boolean));
     const soltos = CAPITULOS_DE_VERTENTE.filter(c => !usados.has(c) && (isMestre || capituloTemDados(ficha, c)));
     // 🌀 Manipulação de Realidade (core/realidade.js): para quem manipula ou tem Autoridade sobre ela, e sempre para o Mestre.
-    // 🌌 A Força (core/forca.js): para quem o Mestre conectou, e sempre para o Mestre.
-    return ['acumulativo', ...soltos, ...(isMestre || manipulaRealidade(ficha) ? ['realidade'] : []), ...(isMestre || conexaoDaForca(ficha).acesso ? ['forca'] : [])];
+    return ['acumulativo', ...soltos, ...(isMestre || manipulaRealidade(ficha) ? ['realidade'] : [])];
 }
 
 export const parteSeladaParaJogador = (parte, ficha) => !!parte.selo && !lerSelosHierarquia(ficha)[parte.selo];
@@ -108,5 +106,4 @@ export const LABEL_CAPITULO_CLASSIFICACAO = {
     conceitual: { label: 'Distorção Conceitual', icon: '🧩' },
     utilitario: { label: 'Matriz Utilitária', icon: '🛠️' },
     realidade: { label: 'Manipulação de Realidade', icon: '🌀' },
-    forca: { label: 'A Força', icon: '🌌' },
 };

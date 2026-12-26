@@ -47,7 +47,7 @@ describe.each(['', 'theme-cyber', 'theme-grimorio'])('capítulos em abas no tema
         const parteAtiva = () => document.querySelector('[data-parte][aria-pressed="true"]').dataset.parte;
         // Sem Vertente escolhida, os capítulos de Vertente ficam (para o Mestre) em Marcadores & Adaptação.
         for (const [id, parte] of [['poder', 'poder'], ['infinity', 'infinity'], ['singularidade', 'singularidade'],
-            ['acumulativo', 'comum'], ['elemental', 'comum'], ['conceitual', 'comum'], ['utilitario', 'comum'], ['realidade', 'comum'], ['forca', 'comum']]) {
+            ['acumulativo', 'comum'], ['elemental', 'comum'], ['conceitual', 'comum'], ['utilitario', 'comum'], ['realidade', 'comum']]) {
             irParaCapitulo(id);
             expect(parteAtiva()).toBe(parte);
             expect(pressionadas()).toEqual([id]);

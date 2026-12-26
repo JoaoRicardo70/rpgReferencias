@@ -35,6 +35,8 @@ export const FAMILIAS_FORCA = [
     { id: 'corrosao', rotulo: 'Corrosão', lado: 'sombrio', icone: '☣️', tema: 'A Entropia' },
 ];
 
+// Ids fixos para nomes que mudaram depois que a técnica já podia estar ensinada (o id não muda, quem conhece não perde).
+const IDS_FIXOS = { 'Ruptura/Corte da Força': 'luz-ruptura-da-forca', 'Turbilhão/Maelstrom da Força': 'sombrio-turbilhao-da-forca', 'Doppelgänger / Duplicata': 'neutro-duplicata' };
 const slug = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const faixa = (min, max = min) => ({ min, max });
 
@@ -60,7 +62,7 @@ const LADO_LUZ = [
     ['Surto em Plantas', 'Plant Surge', 30, 'Acelera o crescimento das plantas para capturar e enredar alvos.'],
     ['Sono-Restaurador-no-Perigo', 'Restful-Sleep-in-Danger', null, 'Sono restaurador sem perder a noção dos arredores.'],
     ['Revitalizar', 'Revitalize', 25, 'Revitaliza um alvo cansado, ferido ou inconsciente com a energia da Força.'],
-    ['Ruptura da Força', 'Sever Force', 60, 'Parede de luz que corta a ligação do alvo com a Força; um dos ataques Jedi mais poderosos.'],
+    ['Ruptura/Corte da Força', 'Sever Force', 60, 'Parede de luz que corta a ligação do alvo com a Força; um dos ataques Jedi mais poderosos.'],
     ['Senso da Verdade', 'Truth-Sense', null, 'Sente pela Força se o alvo está dizendo a verdade.'],
     ['Palavras de Banimento', 'Words of Banishment', 100, 'Aprisiona para sempre um oponente formidável, muitas vezes ao custo da vida do usuário.'],
 ];
@@ -80,7 +82,7 @@ const LADO_SOMBRIO = [
     ['Estrangulamento da Força', 'Force Choke', 15, 'Telecinese que agarra a garganta do alvo e corta o ar.'],
     ['Destruição da Força', 'Force Destruction', 60, 'Campo de energia massivo arremessado em qualquer direção, vaporizando o caminho.'],
     ['Drenagem da Força', 'Force Drain', null, 'Sifona a energia vital de um ser orgânico; dominada, exaure a vítima quase na hora.'],
-    ['Turbilhão da Força', 'Force Maelstrom', 65, 'Bolha de proteção, telecinese e relâmpago juntos: protege o usuário enquanto devasta ao redor.'],
+    ['Turbilhão/Maelstrom da Força', 'Force Maelstrom', 65, 'Bolha de proteção, telecinese e relâmpago juntos: protege o usuário enquanto devasta ao redor.'],
     ['Tempestade da Força', 'Force Storm', 90, 'Abre fendas no hiperespaço que deslocam objetos e despedaçam a superfície de planetas.'],
     ['Caminhada da Força', 'Force Walk', [10, 50], 'Prende fantasmas Sith inquietos a si e sifona poder deles.'],
     ['Vento da Força', 'Force Wind', 60, 'Torce correntes de ar em tornados destrutivos.'],
@@ -88,12 +90,13 @@ const LADO_SOMBRIO = [
     ['Bomba de Pensamento', 'Thought Bomb', 50, 'Ritual de Lordes Sith unidos: explosão que aniquila corpo e espírito de todo sensível à Força no raio.'],
     ['Transferência de Essência', 'Transfer Essence', 100, 'Transfere a consciência para outro corpo ou objeto, escapando da morte.'],
     ['Relâmpago da Força', 'Force Lightning', 60, 'Descarga elétrica das pontas dos dedos que causa dor severa.'],
+    ['Relâmpago da Força Vermelho', 'Force Lightning (Red)', 60, 'A variante vermelha do Relâmpago da Força: descarga elétrica das pontas dos dedos, dor severa e possível desfiguração.'],
 ];
 
 const LADO_NEUTRO = [
     ['Meditação de Batalha', 'Battle Meditation', null, 'Aumenta resistência, moral e destreza dos aliados e corrói a vontade de lutar da oposição.'],
     ['Desintoxicar Veneno', 'Detoxify Poison', null, 'Expurga venenos (e álcool) do corpo muito mais rápido.'],
-    ['Duplicata', 'Doppelgänger', null, 'Cria duplicatas breves de si e sente tudo o que elas sentem.'],
+    ['Doppelgänger / Duplicata', 'Doppelgänger', null, 'Cria duplicatas breves de si e sente tudo o que elas sentem.'],
     ['Empatia da Força', 'Force Empathy', null, 'Sente pensamentos, motivações, emoções e segredos do alvo.'],
     ['Cura da Força', 'Force Healing', null, 'Acelera a cura natural, unindo ossos e carne.'],
     ['Salto da Força', 'Force Jump', null, 'Aumenta o salto natural do usuário.'],
@@ -214,7 +217,7 @@ const FAMILIAS = {
         ],
         ultimate: [
             ['Amparo da Aurora', 'Cúpula imutável que blinda o time e dá o buff defensivo mais forte a quem atravessa.'],
-            ['Âncora Sombria', 'Flechas gravitacionais que prendem inimigos num campo e cortam a ligação com a Força Viva (Ruptura da Força).'],
+            ['Âncora Sombria', 'Flechas gravitacionais que prendem inimigos num campo e cortam a ligação com a Força Viva (Ruptura/Corte da Força).'],
             ['Lâminas Espectrais', 'Duas adagas e invisibilidade contínua para rasgar linhas inimigas.'],
             ['Distorção Nova', 'Teleportes curtos seguidos, com pulsos roxos devastadores a cada salto.'],
             ['Escudo Sentinela', 'Escudo imenso para avançar, bloquear (aumenta o dano dos aliados que atiram através) ou arremessar quicando.'],
@@ -472,7 +475,7 @@ function montarCatalogo() {
         lista.push({ ...t, id });
     };
     [['luz', LADO_LUZ], ['sombrio', LADO_SOMBRIO], ['neutro', LADO_NEUTRO]].forEach(([lado, itens]) => {
-        itens.forEach(([nome, original, custo, descricao]) => adicionar({ id: `${lado}-${slug(nome)}`, nome, original, lado, familia: null, categoria: 'tecnica', custo: normalizarCusto(custo), descricao }));
+        itens.forEach(([nome, original, custo, descricao]) => adicionar({ id: IDS_FIXOS[nome] || `${lado}-${slug(nome)}`, nome, original, lado, familia: null, categoria: 'tecnica', custo: normalizarCusto(custo), descricao }));
     });
     FAMILIAS_FORCA.forEach((fam) => {
         const grupos = FAMILIAS[fam.id] || {};

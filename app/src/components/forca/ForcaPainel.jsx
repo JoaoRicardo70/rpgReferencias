@@ -7,12 +7,12 @@ import {
     CATALOGO_FORCA, LADOS_FORCA, FAMILIAS_FORCA, CATEGORIAS_FORCA, tecnicaDaForca, familiaDaForca, ladoDaForca, categoriaDaForca,
 } from '../../core/forcaCatalogo';
 import {
-    MAESTRIAS_FORCA, MAESTRIA_MAXIMA, conexaoDaForca, maximoForca, atualForca, custoDaTecnica, motivoSemUsar, usarTecnicaDaForca,
-    definirAcessoForca, definirLadoForca, ensinarTecnica, esquecerTecnica, definirMaestria, ajustarCustoTecnica, maestriaDe,
+    MAESTRIA_MAXIMA, nomeMaestria, conexaoDaForca, maximoForca, atualForca, custoDaTecnica, motivoSemUsar, usarTecnicaDaForca,
+    definirAcessoForca, definirAfinidade, ensinarTecnica, esquecerTecnica, definirMaestria, ajustarCustoTecnica, maestriaDe,
 } from '../../core/forca';
 
-// 🌌 A Força: barra, Lado, técnicas conhecidas (com maestria e Usar) e o catálogo para o Mestre ensinar.
-// modo 'completo' (Classificação, pág. IV) mostra tudo; modo 'combate' (pág. VIII) só a barra e as técnicas para usar.
+// 🌌 A Força: barra, afinidade com cada Lado, técnicas conhecidas (com maestria e Usar) e o catálogo para o Mestre ensinar.
+// modo 'completo' (Grimório > Elementos, Capítulo 14) mostra tudo; modo 'combate' (Ficha, pág. VIII) só o necessário para usar.
 const normalizar = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const fmtPct = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 const textoCusto = (c) => (!c ? '—' : c.passiva ? 'Passiva (0%)' : c.min === c.max ? fmtPct(c.min) : `${fmtPct(c.min)} a ${fmtPct(c.max)}`);
@@ -28,25 +28,26 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
     const familia = familiaDaForca(t.familia);
     const categoria = categoriaDaForca(t.categoria);
     const faixa = custo.max > custo.min;
-    const valorPct = Math.min(custo.max, Math.max(custo.min, Number(pct) || custo.min));
+    const valorPct = Math.round(Math.min(custo.max, Math.max(custo.min, Number(pct) || custo.min)) * 100) / 100; // step livre: o máximo da faixa é alcançável
     const motivo = motivoSemUsar(ficha, id, valorPct);
     return (
         <li className={`forca-tecnica forca-tecnica--${t.lado}${custo.passiva ? ' forca-tecnica--passiva' : ''}`}>
             <div className="forca-tecnica-cabeca">
                 <span className="forca-tecnica-nome">{categoria?.icone} {t.nome}</span>
-                <span className="forca-tecnica-custo">{textoCusto(custo)}{custo.oposto && !custo.passiva ? ' · Lado oposto ×1,5' : ''}</span>
+                <span className="forca-tecnica-custo">{textoCusto(custo)}{!custo.passiva && custo.fator > 1.0001 ? ` · afinidade ${Math.round(custo.afinidade)}% (×${custo.fator.toLocaleString('pt-BR', { maximumFractionDigits: 2 })})` : ''}</span>
             </div>
             <p className="forca-tecnica-desc">{t.descricao}</p>
             <div className="forca-tecnica-meta">
                 <span>{ladoDaForca(t.lado)?.icone} {familia ? `${familia.icone} ${familia.rotulo}` : ladoDaForca(t.lado)?.rotulo}</span>
-                <span>Maestria: <b>{MAESTRIAS_FORCA[maestria]}</b>{custo.deMaestria && !custo.passiva ? ` (vira passiva em ${MAESTRIAS_FORCA[MAESTRIA_MAXIMA]})` : ''}</span>
+                <span>Maestria: <b>{nomeMaestria(maestria)} · {maestria}%</b>{custo.deMaestria && !custo.passiva ? ' (vira passiva em 100%)' : ''}</span>
                 <span>Usos: {Number(reg.usos) || 0}</span>
             </div>
+            <div className="forca-mini-barra" role="meter" aria-label={`Maestria de ${t.nome}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={maestria}><span style={{ width: `${maestria}%` }} /></div>
             <div className="forca-tecnica-acoes">
                 {!custo.passiva && faixa && (
                     <label className="forca-faixa">
                         <span>Gastar</span>
-                        <input type="range" min={custo.min} max={custo.max} step="0.5" value={valorPct} onChange={e => setPct(e.target.value)} aria-label={`Quanto gastar em ${t.nome} (%)`} />
+                        <input type="range" min={custo.min} max={custo.max} step="any" value={valorPct} onChange={e => setPct(e.target.value)} aria-label={`Quanto gastar em ${t.nome} (%)`} />
                         <b>{fmtPct(valorPct)}</b>
                     </label>
                 )}
@@ -57,14 +58,15 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
             </div>
             {isMestre && (
                 <div className="forca-mestre-linha">
-                    <label className="combate-mini-campo">
-                        <span>Maestria</span>
-                        <select className="input-neon" value={maestria} onChange={e => atualizar(f => definirMaestria(f, id, e.target.value))} aria-label={`Maestria de ${t.nome}`}>
-                            {MAESTRIAS_FORCA.map((m, i) => <option key={m} value={i}>{i} · {m}</option>)}
-                        </select>
+                    <label className="combate-mini-campo forca-ajuste">
+                        <span>Maestria (%)</span>
+                        <span className="forca-ajuste-linha">
+                            <input type="range" min="0" max={MAESTRIA_MAXIMA} step="1" value={maestria} onChange={e => atualizar(f => definirMaestria(f, id, e.target.value))} aria-label={`Ajustar maestria de ${t.nome}`} />
+                            <input className="input-neon combate-input-curto" type="number" min="0" max={MAESTRIA_MAXIMA} value={maestria} onChange={e => { if (e.target.value !== '') atualizar(f => definirMaestria(f, id, e.target.value)); }} aria-label={`Maestria de ${t.nome} (%)`} />
+                        </span>
                     </label>
                     <label className="combate-mini-campo">
-                        <span>Custo fixo (%){custo.oposto ? ' · antes do 1,5×' : ''}</span>
+                        <span>Custo fixo (%){custo.fator > 1.0001 ? ' · antes da afinidade' : ''}</span>
                         <input className="input-neon combate-input-curto" type="number" min="0" max="100" placeholder="catálogo" value={conexaoDaForca(ficha).custos[id] ?? ''} onChange={e => atualizar(f => ajustarCustoTecnica(f, id, e.target.value))} aria-label={`Custo fixo de ${t.nome}`} />
                     </label>
                     <button type="button" className="btn-neon combate-btn-mini forca-esquecer" aria-label={`Esquecer ${t.nome}`} onClick={() => { if (window.confirm(`Esquecer ${t.nome}? A maestria, os usos e o custo fixo desta técnica serão apagados.`)) atualizar(f => esquecerTecnica(f, id)); }}>Esquecer</button>
@@ -154,7 +156,6 @@ export default function ForcaPainel({ modo = 'completo' }) {
     const atual = atualForca(ficha);
     const pctBarra = max > 0 ? Math.max(0, Math.min(100, (atual / max) * 100)) : 0;
     const conhecidas = Object.keys(conexao.tecnicas).filter(id => tecnicaDaForca(id));
-    const lado = ladoDaForca(conexao.lado);
 
     if (!conexao.acesso && !isMestre) {
         return <p className="combate-nota combate-nota--centro forca-sem-acesso">Sem conexão com a Força. Só o Mestre libera.</p>;
@@ -163,25 +164,32 @@ export default function ForcaPainel({ modo = 'completo' }) {
     return (
         <div className={`forca-painel forca-painel--${modo}`}>
             <section className="def-box combate-cartao forca-topo">
-                <div className="combate-cartao-cabeca">
-                    <h3 className="combate-cartao-titulo">🌌 Conexão com a Força</h3>
-                    <span className={`forca-lado forca-lado--${conexao.lado}`}>{lado?.icone} {lado?.rotulo}</span>
-                </div>
+                <h3 className="combate-cartao-titulo">🌌 Conexão com a Força</h3>
                 <div className="forca-barra" role="meter" aria-label="Força" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pctBarra)}>
                     <div className="forca-barra-cheio" style={{ width: `${pctBarra}%` }} />
                     <span className="forca-barra-texto">{fmtPct(Math.round(pctBarra * 10) / 10)} da Força</span>
                 </div>
-                <p className="combate-nota">Volta inteira no descanso e no fim da luta. Técnica do Lado oposto custa 1,5×; as Neutras custam o normal para todos.</p>
+                {/* ☯️ Afinidade com cada Lado: dá para ter os três altos. Muda o custo (100% = normal, 0% = 1,5×); só o Mestre ajusta. */}
+                <div className="forca-afinidades">
+                    {LADOS_FORCA.map(l => {
+                        const pct = conexao.afinidades[l.id];
+                        const editar = isMestre && modo === 'completo';
+                        return (
+                            <div key={l.id} className={`forca-afinidade forca-afinidade--${l.id}`}>
+                                <span className="forca-afinidade-nome">{l.icone} {l.rotulo}</span>
+                                <div className="forca-mini-barra" role="meter" aria-label={`Afinidade com ${l.rotulo}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
+                                {editar
+                                    ? <input className="input-neon combate-input-curto" type="number" min="0" max="100" value={pct} onChange={e => { if (e.target.value !== '') atualizar(f => definirAfinidade(f, l.id, e.target.value)); }} aria-label={`Afinidade com ${l.rotulo} (%)`} />
+                                    : <b className="forca-afinidade-pct">{pct}%</b>}
+                            </div>
+                        );
+                    })}
+                </div>
+                <p className="combate-nota">Volta inteira no descanso e no fim da luta. A afinidade com o Lado da técnica muda o custo: 100% = normal, 0% = 1,5×.</p>
                 {isMestre && modo === 'completo' && (
                     <div className="forca-mestre-linha">
                         <label className="combate-check">
                             <input type="checkbox" checked={conexao.acesso} onChange={e => atualizar(f => definirAcessoForca(f, e.target.checked))} /> Conexão com a Força liberada
-                        </label>
-                        <label className="combate-mini-campo">
-                            <span>Lado</span>
-                            <select className="input-neon" value={conexao.lado} onChange={e => atualizar(f => definirLadoForca(f, e.target.value))} aria-label="Lado da Força">
-                                {LADOS_FORCA.map(l => <option key={l.id} value={l.id}>{l.icone} {l.rotulo}</option>)}
-                            </select>
                         </label>
                     </div>
                 )}
@@ -191,7 +199,7 @@ export default function ForcaPainel({ modo = 'completo' }) {
             <section className="def-box combate-cartao forca-conhecidas">
                 <h3 className="combate-cartao-titulo">✨ Técnicas conhecidas ({conhecidas.length})</h3>
                 {conhecidas.length === 0
-                    ? <p className="combate-nota">{isMestre ? 'Ensine técnicas pelo Catálogo abaixo.' : 'Nenhuma técnica ainda: o Mestre ensina pelo Catálogo.'}</p>
+                    ? <p className="combate-nota">{isMestre ? (modo === 'combate' ? 'Ensine técnicas no Grimório › Elementos, Capítulo 14 (A Força).' : 'Ensine técnicas pelo Catálogo abaixo.') : 'Nenhuma técnica ainda: o Mestre ensina pelo Catálogo.'}</p>
                     : <ul className="forca-lista">{conhecidas.map(id => <CartaoTecnica key={id} id={id} ficha={ficha} isMestre={isMestre && modo === 'completo'} atualizar={atualizar} usar={usar} />)}</ul>}
             </section>
 

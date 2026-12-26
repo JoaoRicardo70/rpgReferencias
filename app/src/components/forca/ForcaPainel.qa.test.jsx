@@ -17,7 +17,11 @@ import { CATALOGO_FORCA } from '../../core/forcaCatalogo';
 const FAIXA = 'luz-limpar-a-mente';
 const MAE = 'neutro-telecinese';
 const base = (extra = {}) => ({ energiaForca: { max: 200 }, ...extra });
-const comAcesso = (ids = [], lado = 'luz') => base({ forcaConexao: { acesso: true, lado, tecnicas: Object.fromEntries(ids.map(i => [i, { maestria: 0, usos: 0 }])) } });
+const TUDO = { luz: 100, sombrio: 100, neutro: 100 };
+const comAcesso = (ids = [], afinidades = TUDO) => base({ forcaConexao: { acesso: true, afinidades: { ...afinidades }, tecnicas: Object.fromEntries(ids.map(i => [i, { maestriaPct: 0, usos: 0 }])) } });
+const barraForca = () => screen.getByRole('meter', { name: 'Força' });
+const LADOS = ['Lado da Luz', 'Lado Sombrio', 'Neutro'];
+const custoNaTela = () => document.querySelector('.forca-tecnica-custo').textContent;
 const montar = (ficha, { isMestre = false, modo = 'completo' } = {}) => {
     useStore.setState({ meuNome: 'Ana', minhaFicha: ficha, isMestre, personagens: {} });
     return render(<ForcaPainel modo={modo} />);
@@ -40,12 +44,12 @@ describe('QA ForcaPainel', () => {
         const { container } = montar(null);
         expect(container.firstChild).toBeNull();
     });
-    it('Mestre liga acesso, escolhe Lado, abre o Catálogo, filtra e ensina', () => {
+    it('Mestre liga acesso, ajusta afinidade, abre o Catálogo, filtra e ensina', () => {
         montar(base(), { isMestre: true });
         fireEvent.click(screen.getByRole('checkbox'));
         expect(ficha().forcaConexao.acesso).toBe(true);
-        filtrar('Lado da Força', 'sombrio');
-        expect(ficha().forcaConexao.lado).toBe('sombrio');
+        filtrar('Afinidade com Lado Sombrio (%)', '70');
+        expect(ficha().forcaConexao.afinidades).toEqual({ luz: 0, sombrio: 70, neutro: 0 });
         expect(sync.salvarFichaSilencioso).toHaveBeenCalledTimes(2);
 
         fireEvent.click(screen.getByText(/Catálogo da Força/));
@@ -60,7 +64,7 @@ describe('QA ForcaPainel', () => {
         filtrar('Buscar técnica da Força', 'tiro dourado');
         expect(itens()).toHaveLength(1);
         fireEvent.click(within(itens()[0]).getByText('Ensinar'));
-        expect(ficha().forcaConexao.tecnicas['solar-tiro-dourado']).toEqual({ maestria: 0, usos: 0 });
+        expect(ficha().forcaConexao.tecnicas['solar-tiro-dourado']).toEqual({ maestriaPct: 0, usos: 0 });
         expect(within(itens()[0]).getByText(/Conhecida/)).toBeTruthy();
         expect(screen.getByText(/Técnicas conhecidas \(1\)/)).toBeTruthy();
     });
@@ -84,7 +88,7 @@ describe('QA ForcaPainel', () => {
         fireEvent.click(screen.getByRole('button', { name: /Usar/ }));
         expect(ficha().energiaForca.atual).toBe(140);
         expect(ficha().forcaConexao.tecnicas[FAIXA].usos).toBe(1);
-        expect(screen.getByRole('meter').getAttribute('aria-valuenow')).toBe('70');
+        expect(barraForca().getAttribute('aria-valuenow')).toBe('70');
         expect(sync.salvarFichaSilencioso).toHaveBeenCalled();
         expect(sync.enviarParaFeed).toHaveBeenCalledTimes(1);
         expect(sync.enviarParaFeed.mock.calls[0][0]).toMatchObject({ tipo: 'sistema' });
@@ -102,21 +106,54 @@ describe('QA ForcaPainel', () => {
         fireEvent.click(screen.getByRole('button', { name: /Usar/ }));
         expect(ficha().energiaForca.atual).toBe(180);
     });
-    it('Mestre sobe a maestria até virar Passiva sem botão Usar; custo fixo; Esquecer', () => {
+    it('três barras de afinidade; o jogador vê só o %', () => {
+        montar(comAcesso([], { luz: 80, sombrio: 30, neutro: 0 }));
+        LADOS.forEach((l, i) => expect(screen.getByRole('meter', { name: `Afinidade com ${l}` }).getAttribute('aria-valuenow')).toBe(['80', '30', '0'][i]));
+        expect(screen.getByText('80%')).toBeTruthy();
+        expect(screen.getByText('30%')).toBeTruthy();
+        LADOS.forEach(l => expect(screen.queryByLabelText(`Afinidade com ${l} (%)`)).toBeNull());
+    });
+    it('Mestre edita as três afinidades, com limite, e a barra acompanha', () => {
+        montar(comAcesso(), { isMestre: true });
+        filtrar('Afinidade com Lado da Luz (%)', '250');
+        filtrar('Afinidade com Neutro (%)', '45');
+        expect(ficha().forcaConexao.afinidades).toEqual({ luz: 100, sombrio: 100, neutro: 45 });
+        expect(screen.getByRole('meter', { name: 'Afinidade com Neutro' }).getAttribute('aria-valuenow')).toBe('45');
+        expect(sync.salvarFichaSilencioso).toHaveBeenCalled();
+    });
+    it('custo mostra "afinidade N% (×F)" só quando F > 1, e Usar gasta o valor com o fator', () => {
+        montar(comAcesso([FAIXA], { luz: 0, sombrio: 100, neutro: 100 }));
+        expect(custoNaTela()).toBe('15% a 75% · afinidade 0% (×1,5)');
+        fireEvent.click(screen.getByRole('button', { name: /Usar/ }));
+        expect(ficha().energiaForca.atual).toBe(170);
+        expect(sync.enviarParaFeed.mock.calls[0][0].texto).toContain('afinidade 0%');
+        cleanup();
+        montar(comAcesso([FAIXA]));
+        expect(custoNaTela()).toBe('10% a 50%');
+    });
+    it('Mestre ajusta a maestria (número e range) até virar Passiva; custo fixo', () => {
         montar(comAcesso([MAE]), { isMestre: true });
-        filtrar('Maestria de Telecinese', '2');
-        expect(document.querySelector('.forca-tecnica-custo').textContent).toBe('15%');
+        filtrar('Maestria de Telecinese (%)', '40');
+        expect(custoNaTela()).toBe('15%');
+        expect(screen.getByRole('meter', { name: 'Maestria de Telecinese' }).getAttribute('aria-valuenow')).toBe('40');
+        expect(screen.getByText('Adepto · 40%')).toBeTruthy();
+        filtrar('Ajustar maestria de Telecinese', '60');
+        expect(ficha().forcaConexao.tecnicas[MAE].maestriaPct).toBe(60);
+        expect(custoNaTela()).toBe('10%');
         filtrar('Custo fixo de Telecinese', '12');
-        expect(document.querySelector('.forca-tecnica-custo').textContent).toBe('12%');
-        // Na maestria máxima, técnica de maestria vira passiva mesmo com custo fixado pelo Mestre.
-        filtrar('Maestria de Telecinese', '5');
-        expect(document.querySelector('.forca-tecnica-custo').textContent).toBe('Passiva (0%)');
+        expect(custoNaTela()).toBe('12%');
+        filtrar('Maestria de Telecinese (%)', '100');
+        expect(custoNaTela()).toBe('Passiva (0%)');
+        expect(screen.getByText('Grão-Mestre · 100%')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Usar/ })).toBeNull();
-        filtrar('Custo fixo de Telecinese', '');
-        // Esquecer pede confirmação (apaga maestria, usos e custo fixo).
-        const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    });
+    it('Esquecer pede confirmação: cancelar mantém, confirmar apaga', () => {
+        montar(comAcesso([MAE]), { isMestre: true });
+        const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
         fireEvent.click(screen.getByRole('button', { name: /^Esquecer/ }));
-        expect(confirmar).toHaveBeenCalled();
+        expect(ficha().forcaConexao.tecnicas[MAE]).toBeTruthy();
+        confirmar.mockReturnValue(true);
+        fireEvent.click(screen.getByRole('button', { name: /^Esquecer/ }));
         confirmar.mockRestore();
         expect(ficha().forcaConexao.tecnicas[MAE]).toBeUndefined();
         expect(screen.getByText(/Técnicas conhecidas \(0\)/)).toBeTruthy();
@@ -126,8 +163,8 @@ describe('QA ForcaPainel', () => {
         expect(screen.getByText(/Catálogo da Força/)).toBeTruthy();
         expect(screen.queryByText('Ensinar')).toBeNull();
         expect(screen.queryByRole('checkbox')).toBeNull();
-        expect(screen.queryByLabelText('Lado da Força')).toBeNull();
-        expect(screen.queryByLabelText(/Maestria de/)).toBeNull();
+        expect(screen.queryByLabelText(/Afinidade com .* \(%\)/)).toBeNull();
+        expect(screen.queryByLabelText(/Maestria de .* \(%\)|Ajustar maestria/)).toBeNull();
         expect(screen.queryByLabelText(/Custo fixo de/)).toBeNull();
         expect(screen.queryByText('Esquecer')).toBeNull();
     });
@@ -135,8 +172,8 @@ describe('QA ForcaPainel', () => {
         montar(comAcesso([FAIXA]), { isMestre: true, modo: 'combate' });
         expect(screen.queryByText(/Catálogo da Força/)).toBeNull();
         expect(screen.queryByRole('checkbox')).toBeNull();
-        expect(screen.queryByLabelText('Lado da Força')).toBeNull();
-        expect(screen.queryByLabelText(/Maestria de/)).toBeNull();
+        expect(screen.queryByLabelText(/Afinidade com .* \(%\)/)).toBeNull();
+        expect(screen.queryByLabelText(/Maestria de .* \(%\)|Ajustar maestria/)).toBeNull();
         expect(screen.queryByText('Esquecer')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: /Usar/ }));
         expect(ficha().energiaForca.atual).toBe(180);
