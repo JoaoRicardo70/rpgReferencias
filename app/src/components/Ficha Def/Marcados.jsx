@@ -58,6 +58,7 @@ import { zerarRecargas } from '../../core/recargaPoder';
 import BarrasVida from '../shared/BarrasVida';
 import { FONTES_GANHO, ROTULO_FONTE, detalharGanhos, lerHistorico, removerGanhoDeFonte } from '../../core/ganhosFonte';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
+import { registrarPrestigio } from '../../services/prestigioHistorico';
 import { propsDeBotao } from '../shared/propsDeBotao';
 import { divisorIndividualDaFicha } from '../../core/singularidadeAcesso.js';
 
@@ -1585,8 +1586,11 @@ export default function MarcadosPanel() {
     const salvarPontosPrestigioDisponiveis = (valor) => {
         if (!isMestre) return;
         const pontos = Math.max(0, Math.floor(Number(valor) || 0));
+        const antes = getPontosPrestigioDisponiveis(minhaFicha);
         updateFicha(f => { f.prestigioPontosDisponiveis = pontos; });
         callSave();
+        // 📜 Entra no histórico sem motivo; o Mestre completa no painel (Entidades > Pontos de Prestígio em lote).
+        registrarPrestigio({ personagem: nomeFichaAtiva, antes, depois: pontos }, { origem: 'ficha' });
     };
 
     const prestigiosPorCategoria = () => {

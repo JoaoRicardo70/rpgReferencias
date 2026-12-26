@@ -89,7 +89,7 @@ describe('PrestigioLotePainel', () => {
         fireEvent.change(qtd(), { target: { value: '5' } });
         await act(async () => { fireEvent.click(dar()); });
         expect(window.confirm).toHaveBeenCalledTimes(1);
-        expect(h.conceder).toHaveBeenCalledWith(['Aliado', 'Vilao'], 5);
+        expect(h.conceder).toHaveBeenCalledWith(['Aliado', 'Vilao'], 5, { motivo: '', detalhe: '' });
         await waitFor(() => expect(avisos().length).toBe(1));
         expect(avisos()[0].texto).toMatch(/\+5 Prestígio: Aliado, Vilao/);
         expect(cb('Vilao').checked).toBe(false);
@@ -101,7 +101,7 @@ describe('PrestigioLotePainel', () => {
         fireEvent.click(cb('Vilao'));
         fireEvent.change(qtd(), { target: { value: '2' } });
         await act(async () => { fireEvent.click(tirar()); });
-        expect(h.conceder).toHaveBeenCalledWith(['Vilao'], -2);
+        expect(h.conceder).toHaveBeenCalledWith(['Vilao'], -2, { motivo: '', detalhe: '' });
         expect(h.feed).not.toHaveBeenCalled();
     });
     it('Dar com Anunciar no Feed envia mensagem de sistema', async () => {
@@ -128,14 +128,14 @@ describe('PrestigioLotePainel', () => {
         fireEvent.click(cb('Vilao'));
         fireEvent.change(qtd(), { target: { value: '999999999' } });
         await act(async () => { fireEvent.click(dar()); });
-        expect(h.conceder).toHaveBeenCalledWith(['Vilao'], 100000);
+        expect(h.conceder).toHaveBeenCalledWith(['Vilao'], 100000, { motivo: '', detalhe: '' });
     });
     it('quantidade decimal é truncada (input number do jsdom rejeita vírgula)', async () => {
         render(<PrestigioLotePainel />);
         fireEvent.click(cb('Vilao'));
         fireEvent.change(qtd(), { target: { value: '4.5' } });
         await act(async () => { fireEvent.click(dar()); });
-        expect(h.conceder).toHaveBeenCalledWith(['Vilao'], 4);
+        expect(h.conceder).toHaveBeenCalledWith(['Vilao'], 4, { motivo: '', detalhe: '' });
     });
     it('falhas geram alerta e mantêm seleção quando ninguém foi feito', async () => {
         h.conceder.mockResolvedValue({ feitos: [], falhas: ['Vilao'] });
