@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
+import ForcaPainel from '../forca/ForcaPainel';
 import useStore from '../../stores/useStore';
 import { fracaoDaAdaptacao } from '../../core/origemAdaptacao';
 import { fatorAdaptacao, getTurnosAdaptacao, mediaAdaptacao, zerarAdaptacao } from '../../core/adaptacao';
@@ -971,5 +972,6 @@ function ConteudoDinamico() {
     if (abaAtual === 'conceitual') return <PaginaConceitual />;
     if (abaAtual === 'utilitario') return <PaginaUtilitaria />;
     if (abaAtual === 'realidade') return <PaginaRealidade />;
+    if (abaAtual === 'forca') return <ForcaPainel modo="completo" />;
     return null;
 }

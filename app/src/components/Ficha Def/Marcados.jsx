@@ -1240,6 +1240,21 @@ export default function MarcadosPanel() {
         };
     }, [minhaFicha]);
 
+    // 🌌 Guarda o máximo real da barra de Força (com os fatores de Ascensão, igual a getSupremas) em energiaForca.max: as técnicas
+    // da Força (core/forca.js) cobram em % dele fora daqui. Só para quem tem a conexão com a Força, só o dono ou o Mestre gravam,
+    // e só quando o valor muda (fichas sem a Força ficam intocadas).
+    const isMestreForca = useStore(s => s.isMestre);
+    const temConexaoForca = minhaFicha?.forcaConexao?.acesso === true;
+    useEffect(() => {
+        if (!minhaFicha || !temConexaoForca || !(souEuMesmo || isMestreForca)) return;
+        const fator = ((fatoresVitaisAtual?.mana || 1) + (fatoresVitaisAtual?.aura || 1) + (fatoresVitaisAtual?.chakra || 1) + (fatoresVitaisAtual?.corpo || 1)) / 4;
+        const bases = ['mana', 'aura', 'chakra', 'corpo'].reduce((t, k) => t + (Number(minhaFicha?.[k]?.base) || 0), 0);
+        const max = Math.floor((bases / 4) * fator);
+        if (!(max > 0) || Number(minhaFicha.energiaForca?.max) === max) return;
+        updateFicha(f => { f.energiaForca = { ...(f.energiaForca || {}), max }; });
+        callSave();
+    }, [minhaFicha?.mana?.base, minhaFicha?.aura?.base, minhaFicha?.chakra?.base, minhaFicha?.corpo?.base, minhaFicha?.energiaForca?.max, fatoresVitaisAtual, souEuMesmo, isMestreForca, temConexaoForca]); // eslint-disable-line react-hooks/exhaustive-deps
+
     const { poderGlobal, vitalidadeGlobal, supressao, limiteSupressao, temaScouter } = useMemo(() => {
         if (!minhaFicha) return { poderGlobal: 0, vitalidadeGlobal: 0, supressao: 100, limiteSupressao: 1, temaScouter: getTemaScouter(100, 1) };
         

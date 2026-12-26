@@ -32,6 +32,7 @@ import { danosAdiados, CAMINHO_DANOS_ADIADOS } from './danoAdiado.js';
 import { zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from './movimentoNoTurno.js';
 import { chaveDoGatilhoDoPoder, chaveDoGatilhoDeForma, achaGatilhoDoPoder, normalizarGatilhos, LIMITE_TOTAL_GANHO_PERMANENTE, LIMITE_GANHO_PERC_MIN, LIMITE_GANHO_PERMANENTE } from './gatilhos.js';
 import { FATOR_PODER_MAX, FATOR_PODER_MIN, zerarGanhosCombate } from './poder.js';
+import { restaurarForca } from './forca.js';
 import { CAMINHOS_ADAPTACAO } from './adaptacao.js';
 import { CAMINHOS_ZENKAI } from './zenkai.js';
 import { somarPorFonte, CAMINHOS_RASTRO } from './ganhosFonte.js';
@@ -562,6 +563,8 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
     if (evento.tipo === 'fimDeLuta' && zerarDanoDaLuta(ficha)) caminhos.add(CAMINHO_DANO_DA_LUTA); // 🩹 só depois de os gatilhos curarem com ele
     // ⚔️ Ganhos de Poder 'durante o combate' zeram DEPOIS dos gatilhos de fimDeLuta (que podem converter contadores em ganho permanente).
     if (evento.tipo === 'fimDeLuta' && zerarGanhosCombate(ficha)) { caminhos.add('ganhosCombate/poderCalculado'); caminhos.add('ganhosCombate/fatorPoder'); }
+    // 🌌 A barra de Força volta inteira no fim da luta (core/forca.js).
+    if (evento.tipo === 'fimDeLuta' && restaurarForca(ficha)) caminhos.add('energiaForca/atual');
     // ✅ Por fim: a recusa do Mestre devolve os ganhos permanentes à foto de antes do combate (desfaz também o que os gatilhos de fimDeLuta ganharam) e a foto some.
     if (evento.tipo === 'fimDeLuta') {
         try {
@@ -617,7 +620,7 @@ export function camposParaGravar(ficha, caminhos) {
 
 // Campos de gatilhos/condições que mudaram entre duas versões da ficha (para gravar só eles no Firebase de OUTRO jogador).
 // Formato { caminho: valor | null }. Usado no início do turno (estados que tiram Vida, Imunidade total que passa).
-const CAMINHOS_GATILHOS = ['ganhosPermanentes/poderCalculado', 'ganhosPermanentes/fatorPoder', ...CAMINHOS_RASTRO, ...CAMINHOS_ADAPTACAO, 'combate/ganhosAntesDoCombate', ...CAMINHOS_ZENKAI, 'ganhosCombate/poderCalculado', 'ganhosCombate/fatorPoder', 'condicoes', 'duracaoEstados', 'combate/imunidadeTotal', 'combate/gatilhos', 'combate/usosPoderes', ...TIPOS_ACAO.map(t => `acoes/${t}/atual`), CAMINHO_DANO_DA_LUTA, CAMINHO_OFERTAS, CAMINHO_SEM_ENCADEIO, CAMINHO_REDUCAO_CUSTO, 'marcadores'];
+const CAMINHOS_GATILHOS = ['ganhosPermanentes/poderCalculado', 'ganhosPermanentes/fatorPoder', ...CAMINHOS_RASTRO, ...CAMINHOS_ADAPTACAO, 'combate/ganhosAntesDoCombate', ...CAMINHOS_ZENKAI, 'ganhosCombate/poderCalculado', 'ganhosCombate/fatorPoder', 'condicoes', 'duracaoEstados', 'combate/imunidadeTotal', 'combate/gatilhos', 'combate/usosPoderes', ...TIPOS_ACAO.map(t => `acoes/${t}/atual`), CAMINHO_DANO_DA_LUTA, CAMINHO_OFERTAS, CAMINHO_SEM_ENCADEIO, CAMINHO_REDUCAO_CUSTO, 'marcadores', 'energiaForca/atual'];
 export function camposDeGatilhosAlterados(antes, depois) {
     const lido = (f, caminho) => caminho.split('/').reduce((v, p) => (v === undefined || v === null ? undefined : v[p]), f);
     const mudados = CAMINHOS_GATILHOS.filter(c => JSON.stringify(lido(antes, c)) !== JSON.stringify(lido(depois, c)));

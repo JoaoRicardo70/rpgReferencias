@@ -6259,3 +6259,39 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .ficha-grimorio .ficha-papel .testes-pericia .testes-pericia-prof { border-left: 1px solid var(--grim-linha) !important; }
 .ficha-grimorio .ficha-papel .combate-chip[aria-pressed="true"], .ficha-grimorio .ficha-papel .combate-chip--check.ativo, .ficha-grimorio .ficha-papel .seletor-elemento-opcao[aria-pressed="true"] { background: var(--grim-energia) !important; color: var(--grim-sobre-energia) !important; }
 .ficha-grimorio .ficha-papel .combate-formula .combate-formula-editar, .ficha-grimorio .ficha-papel .combate-formula .combate-formula-apagar { border-left: 1px solid var(--grim-linha) !important; }
+
+/* 🌌 A Força (components/forca/ForcaPainel.jsx): barra, Lado, técnicas conhecidas e catálogo */
+.forca-painel { display: flex; flex-direction: column; }
+.forca-lado { padding: 3px 12px; border-radius: 14px; border: 1px solid currentColor; font-weight: bold; font-size: 0.85em; }
+.forca-lado--luz { color: var(--cor-destaque, #ffcc00); }
+.forca-lado--sombrio { color: var(--cor-secundaria, #ff003c); }
+.forca-barra { position: relative; height: 26px; border-radius: 6px; border: 1px solid currentColor; overflow: hidden; background: rgba(127, 127, 127, 0.28); }
+.forca-barra-cheio { position: absolute; inset: 0 auto 0 0; background: #FFD700; transition: width 0.3s; }
+.forca-barra-texto { position: relative; display: block; text-align: center; line-height: 24px; font-weight: bold; color: #000; text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff; }
+.forca-mestre-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, currentColor 40%, transparent); }
+.forca-lista, .forca-catalogo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.forca-tecnica { --fl-cor: color-mix(in srgb, currentColor 60%, transparent); padding: 10px 12px; border-left: 3px solid var(--fl-cor); border-radius: 6px; background: rgba(0, 0, 0, 0.08); display: flex; flex-direction: column; gap: 6px; }
+.forca-tecnica--luz { --fl-cor: var(--cor-destaque, #ffcc00); }
+.forca-tecnica--sombrio { --fl-cor: var(--cor-secundaria, #ff003c); }
+.forca-tecnica--passiva { border-left-style: dashed; }
+.forca-tecnica-cabeca { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.forca-tecnica-nome { font-weight: bold; }
+.forca-tecnica-custo { font-size: 0.85em; font-weight: bold; color: var(--fl-cor); }
+.forca-tecnica-desc, .forca-catalogo-texto p { margin: 0; font-size: 0.85em; opacity: 0.85; }
+.forca-tecnica-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78em; opacity: 0.85; }
+.forca-tecnica-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.forca-faixa { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85em; }
+.forca-faixa input { width: 140px; margin: 0; }
+.forca-motivo { font-size: 0.78em; opacity: 0.75; font-style: italic; }
+.btn-neon.forca-esquecer { border-color: var(--cor-secundaria, #ff003c); color: var(--cor-secundaria, #ff003c); }
+.forca-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.forca-filtros .input-neon { margin: 0; }
+.forca-catalogo-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px; border-left: 3px solid var(--fl-cor, currentColor); border-radius: 4px; background: rgba(0, 0, 0, 0.05); }
+.forca-catalogo-item .forca-catalogo-texto { flex: 1; min-width: 0; }
+.forca-catalogo-info { font-size: 0.78em; opacity: 0.8; }
+.forca-selo { flex: none; font-size: 0.78em; font-weight: bold; color: var(--cor-sucesso, #0f0); }
+.forca-sem-acesso { padding: 20px; }
+@media screen and (max-width: 600px) {
+    .forca-faixa input { width: 100px; }
+    .forca-catalogo-item { flex-direction: column; }
+}

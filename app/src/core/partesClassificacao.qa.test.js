@@ -73,9 +73,9 @@ describe('capitulosDaParte', () => {
         expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo' }))).toEqual(['acumulativo']);
     });
     it('Comum (Mestre): todas as Vertentes sem dono aparecem', () => {
-        expect(capitulosDaParte('comum', ficha({}), true)).toEqual(['acumulativo', 'elemental', 'conceitual', 'utilitario', 'realidade']);
+        expect(capitulosDaParte('comum', ficha({}), true)).toEqual(['acumulativo', 'elemental', 'conceitual', 'utilitario', 'realidade', 'forca']);
         // Mestre: Vertente da parte (mesmo selada) fica na parte
-        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }), true)).toEqual(['acumulativo', 'conceitual', 'utilitario', 'realidade']);
+        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }), true)).toEqual(['acumulativo', 'conceitual', 'utilitario', 'realidade', 'forca']);
     });
     it('capituloTemDados', () => {
         expect(capituloTemDados(ficha({}, { leis: [1] }), 'conceitual')).toBe(true);

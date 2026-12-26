@@ -12,6 +12,7 @@ import { calcularFatorMultiplicadorForca, zerarGanhosCombate } from './poder.js'
 import { restaurarUsos } from './usosPoder.js';
 import { zerarRecargas } from './recargaPoder.js';
 import { limparEscudosNoDescanso } from './escudos.js';
+import { restaurarForca } from './forca.js';
 import { menorFatorCuraReduzida } from './suporte.js';
 
 const STATUS_FISICOS = ['forca', 'destreza', 'inteligencia', 'sabedoria', 'energiaEsp', 'carisma', 'stamina', 'constituicao'];
@@ -478,4 +479,6 @@ export function descansarCompleto(ficha) {
     delete ficha.combate.imunidadeTotal;
     // ⚔️ Ganhos de Poder só de combate (ficha.ganhosCombate) somem no descanso (idempotente com fimDeLuta).
     zerarGanhosCombate(ficha);
+    // 🌌 A barra de Força volta inteira no descanso (core/forca.js).
+    restaurarForca(ficha);
 }
