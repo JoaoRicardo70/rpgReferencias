@@ -5,7 +5,8 @@ import { montarInstrucaoSistema } from './sextaFeira';
 
 const RE_CUSTO = /^Custo .*% passa de 100%/;
 const avisosCusto = (lista) => (lista || []).filter(a => RE_CUSTO.test(a));
-const tec = (extra) => ({ nome: 'Brasa', elemento: 'Fogo', dadosExtraQtd: 5, dadosExtraFaces: 10, ...extra });
+// Neutro: sem faixa de custo padrão (core/custoPadrao.js), então o custo mandado é o que vale e o teto de 100% é testado.
+const tec = (extra) => ({ nome: 'Brasa', elemento: 'Neutro', dadosExtraQtd: 5, dadosExtraFaces: 10, ...extra });
 
 const estado = (ataquesElementais = []) => ({
     meuNome: 'Ana', isMestre: true, minhaFicha: { poderes: [], inventario: [], ataquesElementais }, personagens: {},

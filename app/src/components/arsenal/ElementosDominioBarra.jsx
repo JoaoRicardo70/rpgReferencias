@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useElementosForm, emogis, cores, NIVEIS_DOMINIO } from './ElementosFormContext';
+import { faixaCustoDoElemento, textoFaixa } from '../../core/custoPadrao';
 import { getNivelDominio, getNivelDominioTreinado, pctDoNivelDominio, fatorCustoDominio } from '../../core/dominios';
 
 // 🎚️ DOMÍNIO DO ELEMENTO (topo do capítulo, no estilo da barra da Força).
@@ -8,9 +9,20 @@ import { getNivelDominio, getNivelDominioTreinado, pctDoNivelDominio, fatorCusto
 //   Só o Mestre ajusta (passos de 10%); o jogador só vê.
 export default function ElementosDominioBarra() {
     const ctx = useElementosForm();
+    const aplicarCustoPadraoFicha = ctx && ctx.aplicarCustoPadraoFicha;
+    const [avisoPadrao, setAvisoPadrao] = useState('');
+    const padronizar = useCallback(() => {
+        if (typeof aplicarCustoPadraoFicha !== 'function') return;
+        const n = aplicarCustoPadraoFicha();
+        if (n === null) return; // o Mestre cancelou
+        setAvisoPadrao(n ? `✅ ${n} técnica${n === 1 ? ' passou' : 's passaram'} para o custo padrão.` : 'Nada para mudar: tudo já está no padrão.');
+    }, [aplicarCustoPadraoFicha]);
+    const elemAtual = ctx && ctx.elemSelecionado;
+    useEffect(() => { setAvisoPadrao(''); }, [elemAtual]);
     if (!ctx) return null;
-    const { elemSelecionado, minhaFicha, isMestreElem, definirDominioElem, elementosInatos, magiasDoGrupo } = ctx;
+    const { elemSelecionado, minhaFicha, isMestreElem, definirDominioElem, elementosInatos, magiasDoGrupo, custosForaDoPadrao } = ctx;
     if (!elemSelecionado) return null;
+    const faixa = faixaCustoDoElemento(elemSelecionado);
 
     const nivel = getNivelDominio(minhaFicha, elemSelecionado);
     const treinado = getNivelDominioTreinado(minhaFicha, elemSelecionado);
@@ -39,6 +51,13 @@ export default function ElementosDominioBarra() {
             <p className="combate-nota">
                 {qtd > 0 ? `As ${qtd} magia${qtd === 1 ? '' : 's'} de ${elemSelecionado} seguem esta %` : `As magias de ${elemSelecionado} seguem esta %`}: maestria {pct}% e {textoCusto}.
             </p>
+            {faixa && <p className="combate-nota dominio-custo-padrao">💠 Custo padrão de {faixa.rotulo}: {textoFaixa(faixa)}{faixa.min === faixa.max ? '' : faixa.porCiclo ? ', pelo Ciclo' : ', pelo dano dos dados'} (antes do desconto do Domínio).</p>}
+            {isMestreElem && (custosForaDoPadrao > 0 || avisoPadrao) && (
+                <p className="combate-nota dominio-custo-padrao">
+                    {custosForaDoPadrao > 0 && <button type="button" className="btn-neon btn-pequeno" onClick={padronizar}>♻️ Aplicar o custo padrão em {custosForaDoPadrao} técnica{custosForaDoPadrao === 1 ? '' : 's'} da ficha</button>}
+                    {avisoPadrao && <span role="status"> {avisoPadrao}</span>}
+                </p>
+            )}
             {nivel > treinado && <p className="combate-nota">A Hierarquia garante pelo menos Nv. {nivel} neste elemento (treinado: Nv. {treinado}).</p>}
             {isMestreElem ? (
                 <label className="combate-mini-campo forca-ajuste dominio-elemento-ajuste">

@@ -4,6 +4,7 @@
 // com as listas REAIS do sistema (elementos, energias, mecânicas, estados), lê a resposta, valida cada técnica e prepara a PRÉVIA
 // que o jogador revisa antes de gravar em ficha.ataquesElementais. Nada vem direto da IA para a ficha sem passar por aqui.
 // ==========================================
+import { custoPadraoDaTecnica, textoFaixa, textoFaixasCusto, maxComMargem } from './custoPadrao.js';
 import { lerDadoDeDano, normalizarDadoPorCusto } from './danoDados';
 import { ESTADOS } from './condicoes.js';
 import { lerRespostaDaIA, juntarNotas } from './importadorIA.js';
@@ -14,6 +15,8 @@ import { normalizarSeBloqueado } from './bloqueioParcial.js';
 import { normalizarUsos } from './usosPoder.js';
 import { normalizarTipoAcao, TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
+
+const avisoCustoPadrao = (padrao) => `Custo ajustado ao padrão de ${padrao.faixa.rotulo} (${textoFaixa(padrao.faixa)}): ${padrao.custo}%.`;
 
 export const MECANICAS_TECNICA = ['ataque', 'saving', 'infusao', 'suporte'];
 export const ATRIBUTOS_SAVING = ['forca', 'destreza', 'constituicao', 'sabedoria', 'inteligencia', 'stamina', 'carisma', 'energiaEsp'];
@@ -51,7 +54,7 @@ CAMPOS DE CADA ITEM
 - "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
 - "seBloqueado" (opcional): golpe que ainda machuca quem o BLOQUEIA ("se bloqueado, causa metade do dano e efeitos reduzidos" = {"dano":50,"efeitos":"reduzidos"}). "dano" = % que passa; "efeitos": "reduzidos" | "nenhum" | "inteiros".
 - "dadoPorCusto" (opcional): dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.
-- "custoPercentual": custo em % da energia, se o texto disser (senão 0). "custoPercentualMax": só se o texto der uma faixa (ex.: "10% a 30%" = 10 e 30), senão 0.
+- "custoPercentual": custo em % da energia, se o texto disser (senão 0). Elementos com faixa de custo têm o custo calculado pelo app pelo dano dos dados (${textoFaixasCusto()}); mesmo assim mande o que o texto disser. "custoPercentualMax": só se o texto der uma faixa (ex.: "10% a 30%" = 10 e 30), senão 0.
 - "energiaCombustao": "mana", "aura", "chakra", "corpo", "pontosVitais", "pontosMortais", "livre" (sem custo) ou "flexivel" (se não estiver claro).
 - "tipoMecanica": "ataque" (rola Acerto contra a CA), "saving" (o alvo faz teste de resistência), "infusao" (buff/infusão) ou "suporte" (cura/apoio). Na dúvida, "ataque".
 - "savingAttr" (só se "saving"): ${ATRIBUTOS_SAVING.join(', ')}.
@@ -115,8 +118,16 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
     if (mecanica === 'saving' && !ATRIBUTOS_SAVING.some(a => chave(a) === chave(p.savingAttr))) avisos.push('Teste de resistência sem atributo válido; usei Destreza.');
     const alvos = FILTROS_ALVO.find(a => a === chave(p.alvosAfetados)) || 'todos';
 
-    const custo = Math.max(0, Math.min(LIMITE_CUSTO, num(p.custoPercentual ?? p.custoValor)));
+    let custo = Math.max(0, Math.min(LIMITE_CUSTO, num(p.custoPercentual ?? p.custoValor)));
     let custoMax = Math.max(0, Math.min(LIMITE_CUSTO, num(p.custoPercentualMax ?? p.custoValorMax)));
+    // 💠 Custo padrão da categoria (core/custoPadrao.js): substitui o custo mandado quando o elemento tem faixa;
+    // o Custo Máx. acompanha mantendo a margem mandada (o dado por energia continua valendo).
+    const padrao = energia === 'livre' ? null : custoPadraoDaTecnica({ elemento, dadosExtraQtd: facesBrutas > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces });
+    if (padrao) {
+        if (custo !== padrao.custo && (p.custoPercentual ?? p.custoValor) !== undefined) avisos.push(avisoCustoPadrao(padrao));
+        custoMax = maxComMargem(padrao.custo, custo, custoMax) || (custoMax > padrao.custo ? custoMax : 0);
+        custo = padrao.custo;
+    }
     if (custoMax > 0 && custoMax < custo) { avisos.push('Custo máximo menor que o custo; ignorei o máximo.'); custoMax = 0; }
 
     if (p.dadoPorCusto && !normalizarDadoPorCusto(p.dadoPorCusto)) avisos.push('Dado por energia inválido (use {"dado":"1d10","cada":1}); foi ignorado.');
@@ -175,7 +186,10 @@ export function prepararImportacaoTecnicas(itens, opcoes = {}, chaveInicial = 1)
         // `pedido` = os dados que a IA pediu (antes do corte), para recalcular o limite se o jogador trocar o elemento na prévia.
         const q = Math.max(0, Math.min(LIMITE_DADOS, Math.floor(num(bruto && (bruto.danoQtd ?? bruto.dadosQtd)))));
         const f = Math.max(0, Math.min(LIMITE_DADOS, Math.floor(num(bruto && (bruto.danoFaces ?? bruto.dadosFaces)))));
-        return { chave: chaveInicial + i, marcado: r.valido, objeto: r.objeto, avisos: r.avisos, naoAplicado: r.naoAplicado, valido: r.valido, pedido: { qtd: q, faces: f } };
+        // ...e o custo mandado, para recalcular o custo padrão (core/custoPadrao.js) se o elemento mudar.
+        const c = Math.max(0, Math.min(LIMITE_CUSTO, num(bruto && (bruto.custoPercentual ?? bruto.custoValor))));
+        const cm = Math.max(0, Math.min(LIMITE_CUSTO, num(bruto && (bruto.custoPercentualMax ?? bruto.custoValorMax))));
+        return { chave: chaveInicial + i, marcado: r.valido, objeto: r.objeto, avisos: r.avisos, naoAplicado: r.naoAplicado, valido: r.valido, pedido: { qtd: q, faces: f, custo: c, custoMax: cm } };
     });
 }
 
@@ -187,8 +201,23 @@ export function trocarElementoDaPrevia(item, elemento) {
     const dados = dadosLimitadosDaTecnica({ elemento }, pedido.qtd, pedido.faces);
     const objeto = { ...item.objeto, elemento, dadosExtraQtd: pedido.faces > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces || 20 };
     if (String(elemento).includes('Truque')) objeto.energiaCombustao = 'livre';
-    const avisos = (item.avisos || []).filter(a => !/^Elemento ".*" não existe/.test(a) && !/^Limite de dados do elemento/.test(a));
+    const avisos = (item.avisos || []).filter(a => !/^Elemento ".*" não existe/.test(a) && !/^Limite de dados do elemento/.test(a) && !/^Custo ajustado ao padrão/.test(a));
+    // 💠 Custo: o padrão do elemento novo, ou o que a IA mandou quando o elemento novo não tem faixa.
+    let avisoCusto = '';
+    if (pedido.custo !== undefined) {
+        const padrao = objeto.energiaCombustao === 'livre' ? null : custoPadraoDaTecnica(objeto);
+        const maxMandado = pedido.custoMax > pedido.custo ? pedido.custoMax : 0;
+        if (padrao) {
+            if (padrao.custo !== pedido.custo) avisoCusto = avisoCustoPadrao(padrao);
+            objeto.custoValor = padrao.custo;
+            objeto.custoValorMax = maxComMargem(padrao.custo, pedido.custo, maxMandado) || (maxMandado > padrao.custo ? maxMandado : 0);
+        } else {
+            objeto.custoValor = pedido.custo;
+            objeto.custoValorMax = maxMandado;
+        }
+    }
     if (dados.limitado) avisos.push(`Limite de dados do elemento: ${dados.limite} de dano (${dados.qtd}d${dados.faces}). A IA pediu ${pedido.qtd}d${pedido.faces}.`);
+    if (avisoCusto) avisos.push(avisoCusto);
     return { ...item, objeto, avisos };
 }
 

@@ -6359,3 +6359,7 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .forca-alvos-acoes { width: 100%; display: flex; gap: 8px; margin-top: 4px; }
 .forca-estados-editor { width: 100%; margin-top: 6px; }
 .forca-estados-editor > summary, .estados-form-tecnica > summary { cursor: pointer; font-weight: bold; }
+
+/* 💠 Custo padrão das Técnicas Elementais (core/custoPadrao.js) */
+.custo-manual-toggle { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 0.75em; opacity: 0.85; cursor: pointer; }
+.dominio-custo-padrao .btn-pequeno { font-size: 0.85em; padding: 3px 8px; }

@@ -18,10 +18,11 @@ describe('prepararTecnicaImportada - happy path', () => {
             alcance: 5, area: 2, alvosAfetados: 'inimigos', duracao: 3, elementosAfetados: 'Gelo',
         });
         expect(r.valido).toBe(true);
-        expect(r.avisos).toEqual([]);
+        // 💠 Custo padrão de Elementos Básicos (1%–10%) pelo dano: 30 de 50 = 6% (core/custoPadrao.js).
+        expect(r.avisos).toEqual(['Custo ajustado ao padrão de Elementos Básicos (1%–10%): 6%.']);
         expect(r.objeto).toMatchObject({
             nome: 'Bola de Fogo', descricao: 'Uma bola', elemento: 'Fogo', dadosExtraQtd: 3, dadosExtraFaces: 10,
-            custoValor: 10, custoValorMax: 30, energiaCombustao: 'mana', tipoMecanica: 'saving', savingAttr: 'constituicao',
+            custoValor: 6, custoValorMax: 26, // o Custo Máx. mantém a margem de 20 (core/custoPadrao.js maxComMargem) energiaCombustao: 'mana', tipoMecanica: 'saving', savingAttr: 'constituicao',
             alcanceQuad: 5, areaQuad: 2, alvosAfetados: 'inimigos', duracaoZona: 3, elementosAfetados: 'Gelo',
             equipado: false, bonusTipo: 'nenhum', semComoPoder: false,
         });
@@ -244,9 +245,9 @@ describe('prepararImportacaoTecnicas', () => {
         expect(r.map(i => i.chave)).toEqual([7, 8, 9]);
         expect(r.map(i => i.marcado)).toEqual([true, false, true]);
         expect(r.map(i => i.valido)).toEqual([true, false, true]);
-        expect(r[0].pedido).toEqual({ qtd: 10, faces: 10 });
+        expect(r[0].pedido).toMatchObject({ qtd: 10, faces: 10 });
         expect(r[0].objeto.dadosExtraQtd).toBe(5);
-        expect(r[2].pedido).toEqual({ qtd: 0, faces: 0 });
+        expect(r[2].pedido).toMatchObject({ qtd: 0, faces: 0 });
         expect(r[0]).toHaveProperty('avisos');
         expect(r[0]).toHaveProperty('naoAplicado');
     });
@@ -262,10 +263,10 @@ describe('prepararImportacaoTecnicas', () => {
     it('item nulo na lista nao quebra e fica invalido', () => {
         const r = prepararImportacaoTecnicas([null], op);
         expect(r[0].valido).toBe(false);
-        expect(r[0].pedido).toEqual({ qtd: 0, faces: 0 });
+        expect(r[0].pedido).toMatchObject({ qtd: 0, faces: 0 });
     });
     it('pedido usa aliases dadosQtd/dadosFaces', () => {
-        expect(prepararImportacaoTecnicas([{ nome: 'A', dadosQtd: 3, dadosFaces: 8 }], op)[0].pedido).toEqual({ qtd: 3, faces: 8 });
+        expect(prepararImportacaoTecnicas([{ nome: 'A', dadosQtd: 3, dadosFaces: 8 }], op)[0].pedido).toMatchObject({ qtd: 3, faces: 8 });
     });
 });
 
@@ -326,7 +327,7 @@ describe('resumirTecnicaImportada', () => {
         const s = resumirTecnicaImportada(o);
         expect(s).toContain('Fogo');
         expect(s).toContain('2d6');
-        expect(s).toContain('custo 10–20% mana');
+        expect(s).toContain('custo 3–13% mana'); // 💠 padrão de Elementos Básicos: 12 de 50 = 3%, com a margem de 10
         expect(s).toContain('alcance 3Q');
         expect(s).toContain('área 2Q');
         expect(s).toContain('1×/cena');

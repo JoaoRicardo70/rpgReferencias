@@ -18,6 +18,7 @@ import { comSubstitui } from './revisaoProposta.js';
 import { comEditar } from './edicaoSexta.js';
 import { IDS_AMEACAS_NPC, AMEACA_PADRAO, ATRIBUTOS_NPC, VITAIS_NPC, MAX_LISTA_NPC, MAX_NOME_NPC, FATOR_VITAIS_NPC, numerosDoNpc, resumirNpc } from './npcSexta.js';
 import { dadosLimitadosDaTecnica, getNivelLimiteDados, textoLimitesDados } from './limiteDados.js';
+import { custoPadraoDaTecnica, faixaCustoDoElemento, textoFaixa, textoFaixasCusto, maxComMargem } from './custoPadrao.js';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, PROPRIEDADES_REACAO, GRUPO_PODER_DIRETO } from './efeitos-constants.js';
 import { normalizarPasta } from './pastas.js';
 import { normalizarTipoAcao } from './acoesTecnica.js';
@@ -732,7 +733,9 @@ export function normalizarMagia(dados) {
         equipado: false,
     };
     // Custo é % da energia: acima de 100% quase sempre é o custo em pontos copiado da ficha (ex.: 58320 de Mana).
-    if (objeto.custoValor > 100) {
+    // Com custo padrão (core/custoPadrao.js, mais abaixo) o número mandado é trocado de qualquer jeito: sem esse aviso.
+    const temFaixaCusto = !d.custoManual && objeto.energiaCombustao !== 'livre' && !!faixaCustoDoElemento(objeto.elemento);
+    if (objeto.custoValor > 100 && !temFaixaCusto) {
         // Fica num custo comum (não 100%: aprovado sem ajuste, gastaria toda a energia).
         avisos.push(`Custo ${objeto.custoValor}% passa de 100%: o custo é porcentagem da energia, não pontos. Ficou ${CUSTO_PADRAO_TECNICA}% até ser ajustado.`);
         objeto.custoValor = CUSTO_PADRAO_TECNICA;
@@ -751,9 +754,25 @@ export function normalizarMagia(dados) {
         objeto.dadosExtraQtd = qtd;
         objeto.dadosExtraFaces = faces;
     }
+    // 💠 Custo padrão da categoria (core/custoPadrao.js): pelo dano dos dados (já no teto) ou pelo Ciclo, dentro da faixa.
+    // Não mexe no custo manual do Mestre (custoManual). O Custo Máx. acompanha mantendo a margem mandada (dado por energia).
+    const padraoCusto = temFaixaCusto ? custoPadraoDaTecnica(objeto) : null;
+    if (d.custoManual && objeto.energiaCombustao !== 'livre' && faixaCustoDoElemento(objeto.elemento)) {
+        objeto.custoManual = true; // custo manual do Mestre: fica marcado (e visível no cartão), fora do padrão
+        avisos.push('Custo manual (fora do custo padrão da categoria): só o Mestre aprova assim.');
+    }
+    let dCusto = d;
+    if (padraoCusto) {
+        const mandado = numero(d.custoValor, 0, 0, 1e15);
+        if (mandado !== padraoCusto.custo && d.custoValor !== undefined && d.custoValor !== null && d.custoValor !== '') avisos.push(`Custo ajustado ao padrão de ${padraoCusto.faixa.rotulo} (${textoFaixa(padraoCusto.faixa)}): ${padraoCusto.custo}%.`);
+        objeto.custoValor = padraoCusto.custo;
+        const maxMandado = numero(d.custoValorMax, 0, 0, 100);
+        const max = mandado <= 100 ? maxComMargem(padraoCusto.custo, mandado, maxMandado) : 0;
+        if (max) dCusto = { ...d, custoValorMax: max };
+    }
     anexarDadoPorAlvo(objeto, d, avisos);
     anexarSeBloqueado(objeto, d, avisos);
-    anexarCustoEscalavel(objeto, d, avisos, 'custoValor');
+    anexarCustoEscalavel(objeto, dCusto, avisos, 'custoValor');
     // Técnica de dano sem dados, num elemento com teto: avisa o teto para ela preencher (o cartão mostra "0 de 50").
     const nivelDados = getNivelLimiteDados(objeto.elemento);
     if (!objeto.dadosExtraQtd && dadosLimitados.limite && (tipoMecanica === 'ataque' || tipoMecanica === 'saving')) {
@@ -1184,7 +1203,7 @@ export const DECLARACOES_CRIACAO = [
     },
     {
         name: 'propor_magia',
-        description: `Prepara uma Técnica Elemental (magia): vai para a aba do elemento dela nas Técnicas Elementais. Toda técnica de elemento (Fogo, Água, Raio, Gelo, Luz…), inclusive as de uma parte da ficha como "Elementos Básicos", é Técnica Elemental, nunca habilidade/poder. NÃO grava: vira um cartão de confirmação. DADOS: o dano dos dados (dadosExtraQtd × dadosExtraFaces) tem teto pelo nível do elemento; use até esse teto conforme a força da técnica (ex.: Fogo 50 → até 5d10; Fogo Verdadeiro 150 → até 15d10). Tetos: ${textoLimitesDados()}. Outros elementos: sem teto.`,
+        description: `Prepara uma Técnica Elemental (magia): vai para a aba do elemento dela nas Técnicas Elementais. Toda técnica de elemento (Fogo, Água, Raio, Gelo, Luz…), inclusive as de uma parte da ficha como "Elementos Básicos", é Técnica Elemental, nunca habilidade/poder. NÃO grava: vira um cartão de confirmação. DADOS: o dano dos dados (dadosExtraQtd × dadosExtraFaces) tem teto pelo nível do elemento; use até esse teto conforme a força da técnica (ex.: Fogo 50 → até 5d10; Fogo Verdadeiro 150 → até 15d10). Tetos: ${textoLimitesDados()}. Outros elementos: sem teto. CUSTO: nas categorias com faixa o app calcula sozinho pelo dano dos dados dentro da faixa (dados no teto = custo máximo; Magias de Ciclo/Arcanas pelo Ciclo) e ignora o custoValor mandado; Astrais gastam Pontos Vitais ou Pontos Mortais (energiaCombustao pontosVitais/pontosMortais). Faixas: ${textoFaixasCusto()}.`,
         parameters: {
             type: 'OBJECT',
             properties: {
@@ -1196,7 +1215,7 @@ export const DECLARACOES_CRIACAO = [
                 tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA },
                 savingAttr: { type: 'STRING', enum: ATRIBUTOS_SAVING },
                 bonusTipo: { type: 'STRING', enum: BONUS_MAGIA }, bonusValor: { type: 'NUMBER' },
-                custoValor: { type: 'NUMBER', description: 'Custo em PORCENTAGEM (%) da energia escolhida em energiaCombustao, não em pontos. Comum: 5–30% (as mais fortes até ~50%; 100% = toda a energia). Se a ficha der o custo em pontos (ex.: "58.320 de Mana"), converta para % pela força da técnica; nunca mande o número em pontos.' },
+                custoValor: { type: 'NUMBER', description: 'Custo em PORCENTAGEM (%) da energia escolhida em energiaCombustao, não em pontos. Nas categorias com faixa (Básicos, Avançados, Primordiais, Astrais, Kekkei, Ciclos, Ancestrais, Ki, Nen, Respiração…) o app troca pelo custo padrão; nas outras: comum 5–30% (as mais fortes até ~50%; 100% = toda a energia). Se a ficha der o custo em pontos (ex.: "58.320 de Mana"), converta para % pela força da técnica; nunca mande o número em pontos.' },
                 custoValorMax: { type: 'NUMBER', description: 'Opcional: custo máximo em %, quando a técnica tem uma faixa.' },
                 dadoPorCusto: { type: 'OBJECT', description: 'Opcional: dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.', properties: { dado: { type: 'STRING' }, cada: { type: 'NUMBER' } }, required: ['dado'] },
                 energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
@@ -1253,7 +1272,7 @@ export const DECLARACOES_CRIACAO = [
                 },
                 magias: {
                     type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} Técnicas Elementais.`,
-                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, dadoPorAlvo: { type: 'STRING' }, seBloqueado: SE_BLOQUEADO_SCHEMA, custoValor: { type: 'NUMBER', description: '% da energia (5–30% comum), não pontos.' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
+                    items: { type: 'OBJECT', properties: { nome: { type: 'STRING' }, elemento: { type: 'STRING' }, descricao: { type: 'STRING' }, tipoMecanica: { type: 'STRING', enum: TIPOS_MECANICA_MAGIA }, dadosExtraQtd: { type: 'INTEGER' }, dadosExtraFaces: { type: 'INTEGER' }, dadoPorAlvo: { type: 'STRING' }, seBloqueado: SE_BLOQUEADO_SCHEMA, custoValor: { type: 'NUMBER', description: '% da energia, não pontos. Categorias com faixa: o app troca pelo custo padrão; sem faixa: 5–30% comum.' }, alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' } }, required: ['nome', 'elemento'] },
                 },
                 itens: {
                     type: 'ARRAY', description: `Até ${MAX_LISTA_NPC} itens.`,

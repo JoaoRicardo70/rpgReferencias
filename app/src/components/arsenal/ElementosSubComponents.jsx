@@ -1,4 +1,5 @@
 import { getLimiteDadosTecnica, danoMaximoDosDados } from '../../core/limiteDados';
+import { textoFaixa } from '../../core/custoPadrao';
 import useStore from '../../stores/useStore';
 import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import RascunhoSexta from '../ia/RascunhoSexta';
@@ -35,6 +36,13 @@ import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDaTecnica, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import { SeletorBlocosCampo } from '../shared/SeletorBlocosTexto';
+
+// De onde saiu o custo padrão (core/custoPadrao.js), para a dica do campo Custo.
+function textoBaseCusto(p) {
+    if (p.base === 'dados') return ` · dano ${p.dano} de ${p.limite}`;
+    if (p.base === 'ciclo') return ` · ${p.ciclo}º`;
+    return '';
+}
 
 const FALLBACK = <div style={{ opacity: 0.5, padding: 10 }}>Elementos provider não encontrado...</div>;
 
@@ -239,13 +247,16 @@ export function ElementosFormMagia() {
         tipoMecanica, setTipoMecanica, savingAttr, setSavingAttr,
         energiaCombustao, setEnergiaCombustao, allowedEnergies, alcanceQuad, setAlcanceQuad, 
         areaQuad, setAreaQuad, alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
-        bonusTipo, setBonusTipo, bonusValor, setBonusValor, custoValor, setCustoValor, custoSugerido, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, dadosQtd, setDadosQtd,
+        bonusTipo, setBonusTipo, bonusValor, setBonusValor, custoValor, setCustoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, isMestreElem, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, dadosQtd, setDadosQtd,
         dadosFaces, setDadosFaces, salvarNovoElem, cancelarEdicaoElem, formRef, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, elemSelecionado,
         nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, minhaFicha, usoElem, setUsoElem, estadosElem, setEstadosElem
     } = ctx;
     // 🎲 Limite de dados do nível do elemento (core/limiteDados.js).
-    const limiteAtual = getLimiteDadosTecnica({ elemento: elemSelecionado, limiteDados });
+    const limiteVisto = limiteDoCusto !== undefined ? limiteDoCusto : limiteDados; // o que vale de fato (core/custoPadrao.js)
+    const limiteAtual = getLimiteDadosTecnica({ elemento: elemSelecionado, limiteDados: limiteVisto });
     const dadosAtuais = danoMaximoDosDados(dadosQtd, dadosFaces);
+    // 💠 Sem teto de nível (Ancestrais, Ki, Nen, Respiração, Portões): o Limite de Dados é a régua do custo padrão, então só o Mestre mexe.
+    const limiteDefineCusto = !!custoSugerido && !custoSugerido.faixa.nivel && !custoSugerido.faixa.porCiclo && custoSugerido.faixa.min !== custoSugerido.faixa.max;
 
     return (
         <div ref={formRef} style={{ border: '1px dashed currentColor', padding: '20px', borderRadius: '8px', background: 'rgba(0,0,0,0.03)' }}>
@@ -313,7 +324,9 @@ export function ElementosFormMagia() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 15, marginTop: 15, borderTop: '1px dotted currentColor', paddingTop: 15 }}>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Atributo Bônus</label><select value={bonusTipo} onChange={e => setBonusTipo(e.target.value)} style={{width:'100%'}}>{BONUS_OPTIONS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</select></div>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Valor Numérico</label><input type="text" value={bonusValor} onChange={e => setBonusValor(e.target.value)} disabled={bonusTipo === 'nenhum'} style={{width:'100%', textAlign:'center'}} /></div>
-                <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Custo (%)</label><input type="number" value={custoValor} onChange={e => setCustoValor(e.target.value)} disabled={energiaCombustao === 'livre'} style={{width:'100%', textAlign:'center'}} />{custoSugerido !== null && <small className="custo-sugerido-dica">Custo sugerido para esta categoria: {custoSugerido}%</small>}</div>
+                <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Custo (%)</label><input type="number" value={custoValor} onChange={e => setCustoValor(e.target.value)} disabled={energiaCombustao === 'livre' || !!custoAutomatico || (!!custoSugerido && !isMestreElem)} aria-label="Custo (%)" style={{width:'100%', textAlign:'center'}} />
+                    {custoSugerido && energiaCombustao !== 'livre' && <small className="custo-sugerido-dica">{custoManual ? `✋ Custo manual (padrão: ${custoSugerido.custo}%)` : `💠 Automático · ${custoSugerido.faixa.rotulo} ${textoFaixa(custoSugerido.faixa)}${textoBaseCusto(custoSugerido)}`}</small>}
+                    {custoSugerido && isMestreElem && energiaCombustao !== 'livre' && setCustoManual && <label className="custo-manual-toggle"><input type="checkbox" checked={!!custoManual} onChange={e => setCustoManual(e.target.checked)} /> ✋ Custo manual (Mestre)</label>}</div>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Custo Máx (%)</label><input type="number" min="0" value={custoValorMax} onChange={e => setCustoValorMax(e.target.value)} disabled={energiaCombustao === 'livre'} title="Margem de Custo: do Custo (%) até este máximo. Vale ao conjurar como Poder." style={{width:'100%', textAlign:'center'}} /></div>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Como Poder</label><label style={{ fontSize: '0.8em' }}><input type="checkbox" checked={!!semComoPoder} onChange={e => setSemComoPoder(e.target.checked)} /> Vetar</label></div>
                 {setUsoElem && <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Como se usa</label><select value={normalizarUsoTecnica(usoElem)} onChange={e => setUsoElem(e.target.value)} title={(USOS_TECNICA.find(u => u.id === normalizarUsoTecnica(usoElem)) || USOS_TECNICA[0]).dica} style={{ width: '100%' }}>{USOS_TECNICA.map(u => <option key={u.id} value={u.id}>{u.rotulo}</option>)}</select></div>}
@@ -325,7 +338,7 @@ export function ElementosFormMagia() {
                 </>)}
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Extra (Qtd Dados)</label><input type="number" value={dadosQtd} onChange={e => setDadosQtd(e.target.value)} style={{width:'100%', textAlign:'center'}} /></div>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Extra (Faces)</label><input type="number" value={dadosFaces} onChange={e => setDadosFaces(e.target.value)} style={{width:'100%', textAlign:'center'}} /></div>
-                <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Limite de Dados (dano)</label><input type="number" min="0" value={limiteDados} onChange={e => setLimiteDados(e.target.value)} placeholder={limiteAtual ? String(limiteAtual) : 'sem limite'} title="Dano máximo vindo só dos dados (qtd x faces). Vazio usa o padrão do nível do elemento." style={{width:'100%', textAlign:'center'}} /></div>
+                <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Limite de Dados (dano)</label><input type="number" min="0" value={limiteDefineCusto && !isMestreElem ? limiteVisto : limiteDados} onChange={e => setLimiteDados(e.target.value)} disabled={limiteDefineCusto && !isMestreElem} placeholder={limiteAtual ? String(limiteAtual) : 'sem limite'} title="Dano máximo vindo só dos dados (qtd x faces). Vazio usa o padrão do nível do elemento." style={{width:'100%', textAlign:'center'}} /></div>
 
             </div>
             

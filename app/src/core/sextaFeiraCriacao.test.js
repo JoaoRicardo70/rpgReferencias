@@ -113,7 +113,7 @@ describe('normalizarMagia', () => {
         const r = normalizarMagia({ nome: 'Bola de Fogo', elemento: 'Fogo' });
         expect(r.valido).toBe(true);
         expect(r.objeto).toEqual({
-            nome: 'Bola de Fogo', descricao: '', elemento: 'Fogo', elementosAfetados: '', bonusTipo: 'nenhum', bonusValor: '0', custoValor: 0,
+            nome: 'Bola de Fogo', descricao: '', elemento: 'Fogo', elementosAfetados: '', bonusTipo: 'nenhum', bonusValor: '0', custoValor: 1, // 💠 mínimo de Elementos Básicos sem dados
             dadosExtraQtd: 0, dadosExtraFaces: 20, energiaCombustao: 'flexivel', tipoMecanica: 'ataque', savingAttr: 'destreza',
             alcanceQuad: 1, areaQuad: 0, alvosAfetados: 'todos', duracaoZona: 0, equipado: false,
         });
@@ -328,8 +328,8 @@ describe('resumirProposta', () => {
         expect(resumirProposta('poder', normalizarPoder({ nome: 'X' }).objeto)).toContain('sem dano');
     });
     it('magia', () => {
-        const { objeto } = normalizarMagia({ nome: 'X', elemento: 'Fogo', dadosExtraQtd: 3, dadosExtraFaces: 6, custoValor: 50 });
-        expect(resumirProposta('magia', objeto)).toBe('Fogo · ataque · 3d6 · custo 50');
+        const { objeto } = normalizarMagia({ nome: 'X', elemento: 'Neutro', dadosExtraQtd: 3, dadosExtraFaces: 6, custoValor: 50 });
+        expect(resumirProposta('magia', objeto)).toBe('Neutro · ataque · 3d6 · custo 50');
         expect(resumirProposta('magia', normalizarMagia({ nome: 'X' }).objeto)).toContain('sem dados extras');
     });
     it('item', () => {

@@ -14,7 +14,7 @@ import { definirNivelDominio, categoriaDominioDoCapitulo } from '../../core/domi
 import { normalizarAplicaEstados } from '../../core/estadosGolpe';
 import { modificadorDezena } from '../../core/utils';
 import { getRawBase } from '../../core/attributes';
-import { custoSugeridoDaCategoria } from '../../core/elementos';
+import { custoPadraoDaTecnica, faixaCustoDoElemento, aplicarCustoPadraoNaLista, contarForaDoPadrao, maxComMargem } from '../../core/custoPadrao';
 import { aplicarConfigNaTecnica } from '../../core/opcoesGolpe';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { normalizarUsoTecnica } from '../../core/usoHabilidade';
@@ -196,7 +196,9 @@ export function ElementosFormProvider({ children }) {
     const [bonusValor, setBonusValor] = useState('');
     const [custoValor, setCustoValor] = useState(0);
     const [custoValorMax, setCustoValorMax] = useState(0);
-    const ultimoSugeridoRef = useRef(null); // último Custo pré-preenchido pelo app
+    const ultimoSugeridoRef = useRef(null); // último Custo preenchido sozinho pelo padrão da categoria
+    // ✋ Custo fora do padrão da categoria (core/custoPadrao.js): só o Mestre marca.
+    const [custoManual, setCustoManualBruto] = useState(false);
     const custoValorRef = useRef(0);
     custoValorRef.current = custoValor;
     const [semComoPoder, setSemComoPoder] = useState(false);
@@ -403,35 +405,8 @@ export function ElementosFormProvider({ children }) {
         return opts;
     }, [abaAtual, elemSelecionado, elemEditandoId, energiaCombustao]);
 
-    // Grupo do Grimório (título) onde um elemento/categoria está, para achar o custo sugerido.
-    const tituloDoGrupo = useCallback((nome) => {
-        for (const aba of Object.values(abasDinamicas)) {
-            const grupo = (aba.categorias || []).find(c => (c.itens || []).includes(nome));
-            if (grupo) return grupo.titulo;
-        }
-        return '';
-    }, [abasDinamicas]);
-    const custoSugerido = useMemo(() => custoSugeridoDaCategoria(elemSelecionado, tituloDoGrupo(elemSelecionado)), [elemSelecionado, tituloDoGrupo]);
-
     const selecionarElemento = useCallback((nome) => {
         setElemSelecionado(nome);
-        // Pré-preenche o Custo (%) com o sugerido da categoria (sempre editável); ao editar uma técnica já salva, não mexe.
-        const sugerido = custoSugeridoDaCategoria(nome, tituloDoGrupo(nome));
-        if (!elemEditandoId) {
-            if (sugerido !== null) {
-                // Só pré-preenche se o Custo está vazio/0 ou ainda é o que o app pré-preencheu; valor digitado pelo usuário é preservado.
-                const atual = String(custoValorRef.current ?? '').trim();
-                const vazio = atual === '' || Number(atual) === 0;
-                const ehPrePreenchido = ultimoSugeridoRef.current !== null && atual === String(ultimoSugeridoRef.current);
-                if (vazio || ehPrePreenchido) { setCustoValor(sugerido); ultimoSugeridoRef.current = sugerido; }
-                else ultimoSugeridoRef.current = null;
-            }
-            else if (ultimoSugeridoRef.current !== null) {
-                // Sem sugestão nesta categoria: só limpa se o Custo ainda for o que o app pré-preencheu (nunca apaga o que o usuário digitou).
-                if (String(custoValorRef.current) === String(ultimoSugeridoRef.current)) setCustoValor(0);
-                ultimoSugeridoRef.current = null;
-            }
-        }
         if (nome.includes('Truque')) setEnergiaCombustao('livre');
         else if (nome.includes('Arcanas/Negra')) setEnergiaCombustao('flexivel'); 
         else if (abaAtual === 'chakra') setEnergiaCombustao('chakra');
@@ -440,7 +415,46 @@ export function ElementosFormProvider({ children }) {
         else if (abaAtual === 'corpo') setEnergiaCombustao('corpo');
         else if (abaAtual === 'astrais') setEnergiaCombustao('pontosVitais');
         else setEnergiaCombustao('flexivel'); 
-    }, [abaAtual, tituloDoGrupo, elemEditandoId]);
+    }, [abaAtual]);
+
+    // 💠 Custo padrão da categoria (core/custoPadrao.js): sai sozinho pelo dano dos dados (ou pelo Ciclo) dentro da faixa.
+    // Automático enquanto não for custo manual do Mestre nem energia Livre; o campo segue o valor calculado.
+    // Nas categorias sem teto de nível (Ancestrais, Ki, Nen…) o Limite de Dados é a régua do custo: para o jogador vale só o que
+    // a técnica guardada já tem (mesmo elemento), nunca um valor digitado (nem trazido de outra categoria).
+    const limiteDoCusto = useMemo(() => {
+        const faixa = faixaCustoDoElemento(elemSelecionado);
+        const reguaPropria = !!faixa && !faixa.nivel && !faixa.porCiclo && faixa.min !== faixa.max;
+        if (!reguaPropria || isMestreElem === true) return limiteDados;
+        const guardada = elemEditandoId ? (minhaFicha.ataquesElementais || []).find(i => i.id === elemEditandoId) : null;
+        return guardada && (guardada.elemento || 'Neutro') === elemSelecionado ? (guardada.limiteDados || '') : '';
+    }, [elemSelecionado, limiteDados, isMestreElem, elemEditandoId, minhaFicha.ataquesElementais]);
+    const custoSugerido = useMemo(
+        () => custoPadraoDaTecnica({ elemento: elemSelecionado, dadosQtd, dadosFaces, limiteDados: limiteDoCusto }),
+        [elemSelecionado, dadosQtd, dadosFaces, limiteDoCusto]
+    );
+    const custoAutomatico = !!custoSugerido && !custoManual && energiaCombustao !== 'livre';
+    const custoCalculado = custoSugerido ? custoSugerido.custo : null;
+    useEffect(() => {
+        if (custoAutomatico) {
+            if (String(custoValor) !== String(custoCalculado)) setCustoValor(custoCalculado);
+            ultimoSugeridoRef.current = custoCalculado;
+        } else if ((custoCalculado === null || energiaCombustao === 'livre') && ultimoSugeridoRef.current !== null) {
+            // Saiu para uma categoria sem faixa (ou energia Livre): limpa só se o Custo ainda é o que o padrão preencheu.
+            if (String(custoValor) === String(ultimoSugeridoRef.current)) setCustoValor(0);
+            ultimoSugeridoRef.current = null;
+        }
+    }, [custoAutomatico, custoCalculado, custoValor, energiaCombustao]);
+    const setCustoManual = useCallback((v) => { if (isMestreElem === true) setCustoManualBruto(!!v); }, [isMestreElem]);
+    // ♻️ Mestre: passa as Técnicas antigas da ficha para o custo padrão (pula as de custo manual e as de energia Livre).
+    const custosForaDoPadrao = useMemo(() => contarForaDoPadrao(minhaFicha.ataquesElementais), [minhaFicha.ataquesElementais]);
+    const aplicarCustoPadraoFicha = useCallback(() => {
+        if (isMestreElem !== true) return 0;
+        if (!window.confirm('Passar as técnicas da ficha para o custo padrão da categoria? As de custo manual e as de energia Livre ficam como estão. O Custo Máx. acompanha, mantendo a margem.')) return null;
+        let mudou = 0;
+        updateFicha((ficha) => { mudou = aplicarCustoPadraoNaLista(ficha.ataquesElementais); });
+        if (mudou) salvarFichaSilencioso();
+        return mudou;
+    }, [isMestreElem, updateFicha, salvarFichaSilencioso]);
 
     const cancelarEdicaoElem = useCallback(() => {
         setElemEditandoId(null); setNomeElem(''); setDescricaoElem(''); 
@@ -449,7 +463,7 @@ export function ElementosFormProvider({ children }) {
         setEnergiaCombustao(abasFlexiveis.includes(abaAtual) ? 'flexivel' : 'mana');
         setTipoMecanica('ataque'); setAlcanceQuad(1); setAreaQuad(0);
         setAlvosAfetados('todos'); setDuracaoZona(0);
-        setCustoValorMax(0); setSemComoPoder(false); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
+        setCustoValorMax(0); setCustoManualBruto(false); ultimoSugeridoRef.current = null; setSemComoPoder(false); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
         setNasceDeElem(null); setRequisitosElem([]); setUsoElem(''); setEstadosElem([]); estadosCarregadosRef.current = '[]';
     }, [setElemEditandoId, abaAtual]);
 
@@ -457,18 +471,37 @@ export function ElementosFormProvider({ children }) {
         const n = nomeElem.trim();
         if (!n) { alert('Sua magia precisa de um nome, Arcano!'); return; }
         // 🎲 Limite de dados do nível do elemento (core/limiteDados.js): o excedente é cortado ao gravar.
-        const dadosFinais = dadosLimitadosDaTecnica({ elemento: elemSelecionado, limiteDados }, parseInt(dadosQtd) || 0, parseInt(dadosFaces) || 20);
+        const dadosFinais = dadosLimitadosDaTecnica({ elemento: elemSelecionado, limiteDados: limiteDoCusto }, parseInt(dadosQtd) || 0, parseInt(dadosFaces) || 20);
+        // 💠 Custo: o padrão da categoria (com os dados já cortados no limite), salvo se for manual do Mestre ou energia Livre.
+        const padraoFinal = custoPadraoDaTecnica({ elemento: elemSelecionado, dadosQtd: dadosFinais.qtd, dadosFaces: dadosFinais.faces, limiteDados: limiteDoCusto });
+        // Jogador revisando uma técnica de custo manual: o manual só fica se o elemento e os dados não mudaram.
+        const guardada = elemEditandoId ? (minhaFicha.ataquesElementais || []).find(i => i.id === elemEditandoId) : null;
+        const manualDoMestreIntacto = !!guardada && !!guardada.custoManual && (guardada.elemento || 'Neutro') === elemSelecionado
+            && (Number(guardada.dadosExtraQtd) || 0) === dadosFinais.qtd && (Number(guardada.dadosExtraFaces) || 20) === (dadosFinais.faces || 20);
+        const manualFinal = !!padraoFinal && custoManual && energiaCombustao !== 'livre' && (isMestreElem === true || manualDoMestreIntacto);
+        if (padraoFinal && custoManual && !manualFinal && energiaCombustao !== 'livre') alert(`O custo manual do Mestre vale para o elemento e os dados que ele aprovou. Como mudaram, o custo voltou ao padrão: ${padraoFinal.custo}%.`);
+        const custoFinal = padraoFinal && !manualFinal && energiaCombustao !== 'livre' ? padraoFinal.custo : (parseFloat(custoValor) || 0);
+        // Custo Máx.: o digitado, se ficar acima do custo. Revisando sem mexer no máximo, ele acompanha o custo novo mantendo a
+        // margem que tinha (o dado por energia e a margem de "como Poder" continuam valendo).
+        const maxDigitado = parseFloat(custoValorMax) || 0;
+        const maxIntacto = !!guardada && maxDigitado === (Number(guardada.custoValorMax) || 0);
+        let maxFinal = maxIntacto && maxDigitado > 0
+            ? maxComMargem(custoFinal, guardada.custoValor, guardada.custoValorMax)
+            : (maxDigitado > custoFinal ? maxDigitado : 0);
+        if (maxFinal <= custoFinal) maxFinal = 0;
+        if (maxDigitado > 0 && !maxFinal) alert(`O Custo Máx. (${maxDigitado}%) ficou igual ou abaixo do custo (${custoFinal}%) e foi ignorado. Para ter margem, ponha um Custo Máx. acima do custo.`);
         if (dadosFinais.limitado) alert(`O limite de dados deste elemento é ${dadosFinais.limite} de dano (${dadosFinais.qtd}d${dadosFinais.faces}). A quantidade de dados foi reduzida de ${parseInt(dadosQtd) || 0} para ${dadosFinais.qtd}.`);
         updateFicha((ficha) => {
             if (!ficha.ataquesElementais) ficha.ataquesElementais = [];
             const novaMagia = {
                 nome: n, descricao: descricaoElem, elemento: elemSelecionado, elementosAfetados, 
-                bonusTipo, bonusValor, custoValor: parseFloat(custoValor) || 0, custoValorMax: parseFloat(custoValorMax) || 0, semComoPoder: !!semComoPoder, tipoAcao: normalizarTipoAcao(tipoAcao), reacaoGatilho: normalizarGatilho(reacaoGatilho), reacaoEfeito: normalizarEfeito(reacaoEfeito), reacaoValor: normalizarValorReacao(reacaoEfeito, reacaoValor), 
-                dadosExtraQtd: dadosFinais.qtd, dadosExtraFaces: dadosFinais.faces || 20, limiteDados: parseFloat(limiteDados) > 0 ? parseFloat(limiteDados) : undefined,
+                bonusTipo, bonusValor, custoValor: custoFinal, custoValorMax: maxFinal, semComoPoder: !!semComoPoder, tipoAcao: normalizarTipoAcao(tipoAcao), reacaoGatilho: normalizarGatilho(reacaoGatilho), reacaoEfeito: normalizarEfeito(reacaoEfeito), reacaoValor: normalizarValorReacao(reacaoEfeito, reacaoValor), 
+                dadosExtraQtd: dadosFinais.qtd, dadosExtraFaces: dadosFinais.faces || 20, limiteDados: parseFloat(limiteDoCusto) > 0 ? parseFloat(limiteDoCusto) : undefined,
                 energiaCombustao, tipoMecanica, savingAttr, alcanceQuad: parseFloat(alcanceQuad) || 1, 
                 areaQuad: parseFloat(areaQuad) || 0, alvosAfetados, duracaoZona: parseInt(duracaoZona) || 0,
                 equipado: false
             };
+            if (manualFinal) novaMagia.custoManual = true;
             // ⚔️ Infusão: gasta Ação Bônus e desequipa no fim do golpe.
             if (normalizarUsoTecnica(usoElem) === 'infusao') { novaMagia.uso = 'infusao'; novaMagia.tipoAcao = 'bonus'; }
             // 🌳 Origem e Requisitos: nunca a si mesma.
@@ -523,7 +556,7 @@ export function ElementosFormProvider({ children }) {
         });
         cancelarEdicaoElem();
         salvarFichaSilencioso();
-    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, usoElem, estadosElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
+    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, custoManual, isMestreElem, minhaFicha, semComoPoder, limiteDados, limiteDoCusto, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, usoElem, estadosElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
 
     const editarElem = useCallback((id) => {
         const p = (minhaFicha.ataquesElementais || []).find(i => i.id === id);
@@ -548,7 +581,7 @@ export function ElementosFormProvider({ children }) {
         }
         setAbaAtual(foundAba);
         setElemEditandoId(p.id); setNomeElem(p.nome); setDescricaoElem(p.descricao || ''); setElementosAfetados(p.elementosAfetados || ''); 
-        setBonusTipo(p.bonusTipo || 'nenhum'); setBonusValor(p.bonusValor || ''); setCustoValor(p.custoValor || 0); setCustoValorMax(p.custoValorMax || 0); setSemComoPoder(!!p.semComoPoder); setLimiteDados(p.limiteDados || ''); setTipoAcao(normalizarTipoAcao(p.tipoAcao)); setReacaoGatilho(normalizarGatilho(p.reacaoGatilho)); setReacaoEfeito(normalizarEfeito(p.reacaoEfeito)); setReacaoValor(p.reacaoValor || ''); 
+        setBonusTipo(p.bonusTipo || 'nenhum'); setBonusValor(p.bonusValor || ''); ultimoSugeridoRef.current = null; setCustoValor(p.custoValor || 0); setCustoValorMax(p.custoValorMax || 0); setCustoManualBruto(!!p.custoManual); setSemComoPoder(!!p.semComoPoder); setLimiteDados(p.limiteDados || ''); setTipoAcao(normalizarTipoAcao(p.tipoAcao)); setReacaoGatilho(normalizarGatilho(p.reacaoGatilho)); setReacaoEfeito(normalizarEfeito(p.reacaoEfeito)); setReacaoValor(p.reacaoValor || ''); 
         setDadosQtd(p.dadosExtraQtd || 0); setDadosFaces(p.dadosExtraFaces || 20); 
         setEnergiaCombustao(p.energiaCombustao || 'mana'); setTipoMecanica(p.tipoMecanica || 'ataque'); 
         setSavingAttr(p.savingAttr || 'destreza'); setAlcanceQuad(p.alcanceQuad || 1); 
@@ -666,7 +699,7 @@ export function ElementosFormProvider({ children }) {
         abaAtual, setAbaAtual, elemSelecionado, setElemSelecionado,
         nomeElem, setNomeElem, descricaoElem, setDescricaoElem, elementosAfetados, setElementosAfetados, 
         bonusTipo, setBonusTipo, bonusValor, setBonusValor,
-        custoValor, setCustoValor, custoSugerido, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
+        custoValor, setCustoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, aplicarCustoPadraoFicha, custosForaDoPadrao, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         energiaCombustao, setEnergiaCombustao, tipoMecanica, setTipoMecanica,
         savingAttr, setSavingAttr, alcanceQuad, setAlcanceQuad, areaQuad, setAreaQuad,
         alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
@@ -677,7 +710,7 @@ export function ElementosFormProvider({ children }) {
         elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, abasDinamicas, criarElementoCustomizado,
         isMestreElem: isMestreElem === true, definirDominioElem
     }), [
-        abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
+        abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, aplicarCustoPadraoFicha, custosForaDoPadrao, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
         energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, liberarRequisitosElem, usoElem, estadosElem, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado, isMestreElem, definirDominioElem
     ]);

@@ -100,6 +100,8 @@ export function agruparElementosPorCategoria(elementos) {
 }
 
 // ---------- Custo sugerido por categoria de magia ----------
+// ⚠️ Substituído pelo custo padrão automático (core/custoPadrao.js), que é o que o Grimório e a Sexta-Feira usam.
+// Estas tabelas antigas ficam só para referência e para os testes (Kekkei 10/20 aqui está desatualizado: hoje 25%–35% / 45%–55%).
 // Custo POR NÍVEL (cada nível/ciclo com o seu): a sugestão pré-preenche o campo Custo (%) do formulário de Técnica Elemental e é
 // sempre editável. Não há espaços de magia nem recurso x/y.
 // Magia de Ciclo comum (as 'Magias Arcanas/Negra de Nº Ciclo' e os Truques NÃO têm sugestão).
