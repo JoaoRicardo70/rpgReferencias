@@ -532,7 +532,7 @@ export function AtaqueFormProvider({ children }) {
             const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), vantagemLiquida: Number((acertoDoLivre || {}).vantagemLiquida) || 0, alvo: acertoDoLivre && acertoDoLivre.areaEf > 0 ? null : alvoAtaque, energias: tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0 ? [tipoAtiva] : [] });
             let arremessoLivre = null; // o que este golpe conta ao arremesso (core/arremessoAutomatico.js)
             const marcasLivre = marcasDasFontes(armaEquipada ? [armaEquipada] : []); // 🔏 a arma equipada dá a marca (ex.: Selo) ao golpe livre
-            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe, fichaAtacante: minhaFicha }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre, tiposDano: tiposLivres, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha) });
+            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe, fichaAtacante: minhaFicha }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre, tiposDano: tiposLivres, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), elemento: elementoAtivo });
             if (alvoAtaque && alvoSelecionado) {
                 const disputa = calcularDisputaPoder(meuPoderDisputa, getPoderDoAlvo(alvoAtaque));
                 // 🎲 Dano de dado proporcional à Vida do alvo (core/danoProporcional.js), depois a Disputa de Poder.
@@ -804,7 +804,7 @@ export function AtaqueFormProvider({ children }) {
         // Só o que ATACA: Poderes e Técnicas em uso e a arma equipada (armadura/acessório não curam em todo golpe).
         const aoAcertarDoGolpe = coletarAoAcertar({ fontes: [...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])] });
         const marcasDoGolpe = marcasDasFontes([...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])]); // 🔏 core/marcas.js
-        const posGolpe = criarPosGolpe({ estados: estadosParaDefensor, critico: isCriticoNormal || isCriticoFatal, danoOriginal: result.dano, nomeAtacante: nomeNoFeed, custoGolpeTotal: ehReuso ? 0 : (result.custoCheioTotal || 0), aoAcertar: aoAcertarDoGolpe, nivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'), marcas: marcasDoGolpe, tiposDano: tiposDoGolpe, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha) });
+        const posGolpe = criarPosGolpe({ estados: estadosParaDefensor, critico: isCriticoNormal || isCriticoFatal, danoOriginal: result.dano, nomeAtacante: nomeNoFeed, custoGolpeTotal: ehReuso ? 0 : (result.custoCheioTotal || 0), aoAcertar: aoAcertarDoGolpe, nivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'), marcas: marcasDoGolpe, tiposDano: tiposDoGolpe, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), elemento: elementoAtivo });
         const meuUltimoAcerto = [...feedCombate].reverse().find(f => f.nome === nomeNoFeed && f.tipo === 'acerto');
         let extraFeed = {};
         let textoAlvos = "";
@@ -823,6 +823,7 @@ export function AtaqueFormProvider({ children }) {
             const efetividadeAlvos = [];
             // Personagens que já tiveram o dano gravado direto na ficha: a aba Defesa deles não deve oferecer o golpe de novo.
             const alvosAplicados = [];
+            const alvosSemDano = []; // o golpe não tirou nada deles (imunes, anulado pelo Poder): core/sistemaNervoso.js
             meuUltimoAcerto.alvosArea.forEach(alvoHit => {
                 if (alvoHit.acertou) {
                     atingidos++;
@@ -856,6 +857,7 @@ export function AtaqueFormProvider({ children }) {
                         if (Array.isArray(alvoGravado.escudosNovos)) rastroEsc[idD] = alvoGravado.escudosNovos;
                         if (alvoGravado.estadosNovos) rastroEst[idD] = alvoGravado.estadosNovos;
                         alvosAplicados.push(dData.personagemNome);
+                        if (!(danoNoAlvo > 0)) alvosSemDano.push(dData.personagemNome);
                         if (disputa.ativa || danoNoAlvo !== Math.floor(result.dano)) {
                             linhasDisputa.push(`${dData.nome}: ${danoNoAlvo.toLocaleString('pt-BR')}`);
                             if (disputa.ativa) efetividadeAlvos.push({ nome: dData.nome, efetividade: classificarEfetividade(disputa) });
@@ -865,7 +867,7 @@ export function AtaqueFormProvider({ children }) {
             });
             textoAlvos = `<br/><span style="color:#0f0; font-weight:bold;">💥 Dano em Área aplicado a ${atingidos} alvo(s) que falharam na defesa!</span>`;
             // O dano recalculado por alvo é só do Mestre (detalheDisputa); os jogadores só veem a efetividade.
-            if (alvosAplicados.length > 0) extraFeed = { ...extraFeed, alvosAplicados };
+            if (alvosAplicados.length > 0) extraFeed = { ...extraFeed, alvosAplicados, ...(alvosSemDano.length > 0 ? { alvosSemDano } : {}) };
             if (golpeVerdadeiro.nomePoder) extraFeed = { ...extraFeed, textoReducao: textoDanoVerdadeiroDoPoder(golpeVerdadeiro.nomePoder) };
             if (linhasDisputa.length > 0) extraFeed = { ...extraFeed, detalheDisputa: `⚖️ Disputa de Poder (dano em cada alvo): ${linhasDisputa.join(' · ')}`, efetividadeAlvos };
         } else if (alvoAtaqueBruto) {

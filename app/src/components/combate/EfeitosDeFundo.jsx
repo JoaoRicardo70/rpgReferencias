@@ -6,6 +6,7 @@ import useArremessoAutomatico from '../mapa/useArremessoAutomatico';
 import useExpansoesDeDominio from '../../hooks/useExpansoesDeDominio';
 import useAdaptacaoPorTipo from '../../hooks/useAdaptacaoPorTipo';
 import useGolpesNaLuta from '../../hooks/useGolpesNaLuta';
+import useSistemaNervoso from '../../hooks/useSistemaNervoso';
 import useAurasNoChao from '../../hooks/useAurasNoChao';
 import useSentirPresenca from '../../hooks/useSentirPresenca';
 import useArquivoSingularidade from '../../hooks/useArquivoSingularidade';
@@ -23,6 +24,7 @@ export default function EfeitosDeFundo() {
     useArremessoAutomatico(); // só age no app do Mestre
     useGolpesNaLuta(); // ⚔️ gatilho "quando qualquer um acertar um golpe na luta"
     useAdaptacaoPorTipo(); // 🧬 resistência que cresce com golpes do mesmo tipo
+    useSistemaNervoso(); // 🧠 cria, solta e cobra os Nervos do Sistema Nervoso
     useAurasNoChao(); // 📍 áreas fixas no chão: abre, conta as rodadas e desfaz
     useSentirPresenca(); // 📡 avisa quem sente presenças escondidas
     useArquivoSingularidade(); // 🌌 A Singularidade registra o que vê sendo usado na luta (o Mestre confirma)

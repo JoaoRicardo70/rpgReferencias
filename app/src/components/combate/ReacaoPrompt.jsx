@@ -15,6 +15,7 @@ import { getPoderParaDisputa } from '../../core/disputaPoder';
 import { mascararNomesAgora } from '../shared/useCegueira';
 import { dominioSimplesAtivo, dominioSimplesAlcanca, movimentosNoDominio } from '../../core/dominioSimples';
 import { getRodada } from '../../core/combateEstado';
+import { fichaSemInstintoContra } from '../../core/nervos';
 
 // ↩️ Aviso de Reação: quando um ataque (Acerto no feed) tem VOCÊ como alvo — ou um aliado, se você tem técnica de ajuda —
 // pergunta se quer usar suas Reações (core/reacoes.js). Reagir gasta 1 Reação por opção escolhida, avisa no feed e guarda
@@ -75,7 +76,7 @@ export default function ReacaoPrompt() {
             // A Deflexão fica só para jogadores: o aviso dela é processado na ficha própria (efeito abaixo).
             // ⚡ Reação padrão: ajustar o Poder Calculado antes de levar o Dano (só o próprio defensor, quando o ataque acerta e ainda não há ajuste em andamento).
             const opcoes = [
-                ...opcoesDeReacao(minhaFicha, contexto).filter(o => !(ehAtor && o.efeito === 'rerolar_ataque')),
+                ...opcoesDeReacao(fichaSemInstintoContra(minhaFicha, fichaAtacante), contexto).filter(o => !(ehAtor && o.efeito === 'rerolar_ataque')),
                 ...(contexto.acertou && !contexto.alvoEhAliado && !ajusteEmAndamento(minhaFicha) ? [{ ...OPCAO_AJUSTAR_PODER }] : []),
             ];
             if (opcoes.length === 0) continue;

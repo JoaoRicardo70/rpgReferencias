@@ -7,6 +7,7 @@ import { salvarCenarioCompleto, enviarParaFeed } from './firebase-sync';
 import { getPoderParaDisputa } from '../core/disputaPoder';
 import { acoesEmFalta } from '../core/acoesTecnica';
 import { custoDeConcentrar } from '../core/concentrar';
+import { fichaSemInstintoContra } from '../core/nervos';
 import { getDeteccoesIlusao, aoSeConcentrar, avisosDoAlvo, criarEfeitoMapa, ilusaoDoFantasma, textoGolpeNoClone, resolverGolpeClone, criarEntradaFeedFalsa, listarFeedFalso, aoAlvoLevarDano, normalizarMapaIlusoes, ilusaoAcabou, ilusaoMantida, LIMITE_ILUSOES, LIMITE_EFEITOS_MAPA, LIMITE_MENSAGENS_ILUSAO, LIMITE_FEED_FALSO } from '../core/ilusoes';
 
 // Os alvos vão como MAPA por nome (e não lista): o diff do cenário trata lista como um bloco só, e duas gravações quase juntas
@@ -92,7 +93,9 @@ export async function concentrarSentidos({ nome, ficha, gastar }) {
     const personagens = st.personagens || {};
     const poderAlvo = getPoderParaDisputa(ficha, st.divisorPoderMesa);
     const enganam = (mapa) => Object.values(mapa).filter(il => ilusaoMantida(il, personagens[il.usuario]) && (il.alvos || []).some(a => a.nome === nome && a.estado === 'oculta'));
-    const tentar = (il) => aoSeConcentrar(il, nome, { poderUsuario: getPoderParaDisputa(personagens[il.usuario], st.divisorPoderMesa), poderAlvo, deteccoes });
+    // 🧠 O Instinto não percebe a ilusão de quem o faz falhar pelos Nervos (core/nervos.js).
+    const deteccoesContra = (il) => { const f = fichaSemInstintoContra(ficha, personagens[il.usuario]); return f === ficha ? deteccoes : getDeteccoesIlusao(f); };
+    const tentar = (il) => aoSeConcentrar(il, nome, { poderUsuario: getPoderParaDisputa(personagens[il.usuario], st.divisorPoderMesa), poderAlvo, deteccoes: deteccoesContra(il) });
     const ativas = enganam(normalizarMapaIlusoes((st.cenario || {}).ilusoes));
     const percebidas = ativas.filter(il => tentar(il) !== il);
     if (percebidas.length > 0) {

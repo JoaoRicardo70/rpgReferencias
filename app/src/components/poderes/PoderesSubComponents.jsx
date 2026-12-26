@@ -17,6 +17,8 @@ import ExpansaoDominioEditor from './ExpansaoDominioEditor';
 import DominioSimplesEditor from './DominioSimplesEditor';
 import AuraTurnoEditor from './AuraTurnoEditor';
 import GrupoExclusivoEditor from './GrupoExclusivoEditor';
+import InstintoEditor from './InstintoEditor';
+import { nomeDoInstinto, normalizarTipoInstinto } from '../../core/nervos';
 import { normalizarGrupoExclusivo } from '../../core/grupoExclusivo';
 import { descreverAura } from '../../core/auraTurno';
 import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
@@ -961,6 +963,7 @@ export function PoderesLista() {
                         descreverReutilizacao(p.reutilizacao) && { k: 'reuso', cls: 'custo-turno-selo', t: `🔁 ${descreverReutilizacao(p.reutilizacao)}`, title: 'Depois do golpe, ele é rolado de novo sem custo' },
                         descreverRecarga(p) && { k: 'recarga', cls: `recarga-poder-selo${p.recargaRestante > 0 ? ' em-recarga' : ''}`, t: descreverRecarga(p), title: 'Recarga em turnos antes de ligar de novo' },
                         descreverAura(p) && { k: 'aura', cls: 'grimorio-selo', t: `🌩️ ${descreverAura(p)}`, title: 'Ligada, age em quem começar o turno dentro da área' },
+                        normalizarTipoInstinto(p.tipoInstinto) && { k: 'tipoInstinto', cls: 'grimorio-selo', t: `🌌 Instinto ${nomeDoInstinto(p.tipoInstinto)}`, title: 'O app reconhece este item como um Instinto' },
                         normalizarGrupoExclusivo(p.grupoExclusivo) && p.uso !== 'direto' && { k: 'grupoExclusivo', cls: 'grimorio-selo', t: `🔀 ${normalizarGrupoExclusivo(p.grupoExclusivo)}`, title: 'Só um deste grupo fica ligado por vez' },
                         descreverTesteAtivar(p) && { k: 'testeAtivar', cls: 'grimorio-selo', t: `🎲 ${descreverTesteAtivar(p)}`, title: 'Rolagem feita ao clicar em Ligar; se falhar, não liga' },
                         descreverBloqueioDepois(p) && { k: 'bloqueio', cls: 'grimorio-selo', t: `⛔ ${descreverBloqueioDepois(p)}`, title: 'O que fica bloqueado quando esta habilidade desliga' },
@@ -1245,6 +1248,7 @@ export function PoderesLista() {
                                 <AuraTurnoEditor poder={p} />
                                 {/* 🔀 Itens do mesmo grupo não ficam ligados juntos (Espíritos, Posturas) */}
                                 <GrupoExclusivoEditor poder={p} />
+                                <InstintoEditor poder={p} />
                                 {/* O editor de formas também mora no Grimório e herda os tokens do tema. */}
                                 <FormasEditor
                                     comGenjutsu

@@ -1,4 +1,5 @@
 import { ocultoPara } from '../../core/invocacao';
+import { inicioDeTurnoDosNervos, ligacoesDoDono } from '../../core/sistemaNervoso';
 import { expirarAnulacoesNoTurno, itemAnulado } from '../../core/anulacao';
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { vooNaMesmaCasa } from '../../core/altitudeNoMapa';
@@ -68,7 +69,7 @@ import { assinaturaDoGolpe, desvantagemPorRepetir } from '../../core/golpeRepeti
 import { registrarMovimento, zerarQuadradosNoTurno, CAMINHO_QUADRADOS_NO_TURNO } from '../../core/movimentoNoTurno';
 import { dispararEventoMeu, dispararEventoEmPersonagem, dispararResultadoDoAcerto } from '../../services/gatilhosEventos';
 import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
-import { gastarAjudas } from '../../services/ajudar';
+import { gastarAjudas, gastarBracoMorto } from '../../services/ajudar';
 import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo, chavesDePlanosAbertosDaMesa } from '../../core/alvoCombate';
 import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
@@ -176,6 +177,11 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
         juntar(dispararEventoNaFicha(ficha, { tipo: 'turnoInicio' }, { cenaId, nome }));
         (custos.ids || []).forEach(id => juntar(dispararEventoNaFicha(ficha, { tipo: 'poderDesligou', poderId: String(id) }, { cenaId, nome })));
     } catch (e) { console.error('Gatilhos do início do turno falharam', e); }
+    // 🧠 Sistema Nervoso (core/sistemaNervoso.js): Ações travadas, Aura dos Nervos e o preço de quem copiou a Forma sem controle.
+    try {
+        const ligacoes = ficha.combate.sistemaNervoso ? ligacoesDoDono(useStore.getState().personagens, nome).filter(l => l.n > 0) : [];
+        juntar(inicioDeTurnoDosNervos(ficha, { ligacoes, causarDano: (f, bruto) => aplicarDanoNaVidaDaFicha(f, Math.floor(bruto / FATOR_EXIBICAO_VITAIS / (fatorDaFicha(f) || 1)), { nome, nomeEscudo: 'Escudo', autoInfligido: true }).caminhos }));
+    } catch (e) { console.error('Sistema Nervoso: o início do turno falhou', e); }
     // 📜 Acabou neste turno o que suspendia o contrato da Arma Espiritual (core/contratoArma.js): a arma comum sai da mão.
     try {
         cobrarContrato(ficha);
@@ -1765,6 +1771,7 @@ export function MapaFormProvider({ children }) {
             if (!verificacao.ok) { alert(verificacao.motivo); return; }
             if (!(maxArea > 0)) gastarAjudas(nomeFichaAcerto, fichaAcerto, alvoMapa.personagemNome);
         }
+        gastarBracoMorto(nomeFichaAcerto, fichaAcerto);
 
         if (alvoMapa) {
             // ⚖️ A diferença de Poder soma ao Acerto por último (core/disputaPoder.js); mesmo Poder do dano, sem o custo do golpe.

@@ -8,6 +8,7 @@ import {
     SENTIDOS, rotuloSentido, listarEfeitosMapa, MARCA_FANTASMA, listarMensagensIlusao, criarEfeitoMapa, criarMensagemIlusao, listarFeedFalso, criarEntradaFeedFalsa,
     REACOES_CLONE, AGUENTA_PADRAO
 } from '../../core/ilusoes';
+import { fichaSemInstintoContra } from '../../core/nervos';
 import { adicionarIlusao, atualizarIlusao, removerIlusao, adicionarEfeitoMapa, removerEfeitoMapa, adicionarMensagemIlusao, removerMensagemIlusao, adicionarFeedFalso, removerFeedFalso } from '../../services/ilusoes';
 
 const ROTULO_ESTADO = {
@@ -172,7 +173,7 @@ export default function IlusoesPainel() {
     const aplicar = async () => {
         if (!fichaUsuario || !poder) { adicionarAviso?.('Escolha quem usa e qual Genjutsu.', 'alerta'); return; }
         const alvos = Object.keys(escolhidos).filter(n => n !== usuario).map(nome => ({
-            nome, ciente: escolhidos[nome].ciente, poder: getPoderParaDisputa((personagens || {})[nome], divisorPoderMesa), deteccoes: getDeteccoesIlusao((personagens || {})[nome])
+            nome, ciente: escolhidos[nome].ciente, poder: getPoderParaDisputa((personagens || {})[nome], divisorPoderMesa), deteccoes: getDeteccoesIlusao(fichaSemInstintoContra((personagens || {})[nome], fichaUsuario))
         }));
         const il = criarIlusao({ usuario, poder, poderUsuario: getPoderParaDisputa(fichaUsuario, divisorPoderMesa), alvos });
         if (!il) { adicionarAviso?.('Escolha ao menos um alvo (que não seja quem usa).', 'alerta'); return; }

@@ -6,6 +6,7 @@ import { DEFESAS, mesmoNome } from '../../core/escolhaDefesa';
 import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa, opcaoDeRedirecionar, redirecionarDefesa, opcaoDeContraAtaque, contraAtacarDefesa } from '../../services/escolhaDefesa';
 import { escolhaDoAlvo, escolheuContra, situacaoDoContra } from '../../core/contraAtaque';
 import { useNomeNaTela } from '../shared/useCegueira';
+import DesvioNervoso, { temDesvioNervoso } from './DesvioNervoso';
 import useVisiveisNoMapa from '../shared/useVisiveisNoMapa';
 
 // 🛡️ Quem é atacado escolhe aqui Esquiva ou Bloqueio, SEM ver o Acerto (core/escolhaDefesa.js). O Mestre escolhe pelos NPCs e pode
@@ -117,8 +118,9 @@ export default function DefesaEscolhaBarra() {
         const minhas = faltam.filter(a => mesmoNome(a, meuNome) || (isMestre && ehNpc((personagens || {})[a])));
         const dosOutros = faltam.filter(a => !minhas.includes(a));
         const acompanho = (isMestre || souAtacanteAqui) && dosOutros.length > 0;
-        if (minhas.length === 0 && !acompanho && !(souAtacanteAqui || (isMestre && faltam.length === 0))) return null;
-        if (faltam.length === 0 && !isMestre && !souAtacanteAqui) return null;
+        const comNervos = temDesvioNervoso(pedido, faltam);
+        if (minhas.length === 0 && !acompanho && !comNervos && !(souAtacanteAqui || (isMestre && faltam.length === 0))) return null;
+        if (faltam.length === 0 && !isMestre && !souAtacanteAqui && !comNervos) return null;
         return (
             <div key={pedido.id} className="defesa-escolha-cartao">
                 {minhas.map((alvo) => {
@@ -150,6 +152,7 @@ export default function DefesaEscolhaBarra() {
                         {podeResolver && resolvendoPor === `${pedido.id}|${alvo}` && <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, true)} />}
                     </div>);
                 })}
+                {comNervos && <DesvioNervoso pedido={pedido} faltam={faltam} visivel={visivel} />}
                 {(souAtacanteAqui || isMestre) && (
                     <div className="defesa-escolha-linha">
                         <span>{faltam.length === 0 ? `⏳ Ataque de ${nomeNaTela(pedido.atacante)}: escolhas feitas, aguardando o aparelho de quem atacou publicar o resultado.` : ''}</span>

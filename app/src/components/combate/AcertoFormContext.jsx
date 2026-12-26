@@ -25,7 +25,7 @@ import { getPoderParaDisputa, getPoderDoAlvo, resolverAcertoNoAlvo } from '../..
 import { golpeEquipado } from '../../core/classesMecanicas';
 import { poderMuitoSuperior } from '../../core/forcaBruta';
 import { assinaturaDoGolpe, desvantagemPorRepetir } from '../../core/golpeRepetido';
-import { gastarAjudas } from '../../services/ajudar';
+import { gastarAjudas, gastarBracoMorto } from '../../services/ajudar';
 
 import { cores } from '../arsenal/ElementosFormContext';
 
@@ -177,6 +177,7 @@ export function AcertoFormProvider({ children }) {
         const assinaturaGolpe = assinaturaDoGolpe(minhaFicha);
         const repetido = alvoDaCondicao ? desvantagemPorRepetir({ fichaAlvo: alvoDaCondicao.ficha, alvo: alvoDaCondicao.nome, atacante: meuNome, fichaAtacante: minhaFicha, assinatura: assinaturaGolpe, feed: useStore.getState?.()?.feedCombate }) : 0;
         const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d + repetido, alvo: alvoDaCondicao, atacanteMuitoSuperior: () => poderMuitoSuperior(minhaFicha, alvoDaCondicao, divisorPoderMesa) });
+        gastarBracoMorto(meuNome, minhaFicha);
         if (alvoDaCondicao) gastarAjudas(meuNome, minhaFicha, alvoDaCondicao.personagemNome);
 
         let alvosAtingidos = [];

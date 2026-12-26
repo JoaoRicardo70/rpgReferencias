@@ -1,11 +1,12 @@
 // ✊ Quem está segurando alguém arremessa (gasta 1 Ação) ou solta. O jogador vê os próprios agarrões; o Mestre, todos.
-// Para o Mestre, também mostra quem tentou se livrar de um estado (PresosMestre.jsx).
+// Também mostra os Nervos do Sistema Nervoso (SistemaNervoso.jsx). Para o Mestre, também mostra quem tentou se livrar de um estado (PresosMestre.jsx).
 import React, { useEffect, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { listarAgarroes, DIRECOES_DO_AGARRAO } from '../../core/agarrao';
 import { listarPresos } from '../../core/livrar';
 import { limparRestosDePrisao } from '../../services/livrar';
 import PresosMestre from './PresosMestre';
+import SistemaNervoso, { contarNervos } from './SistemaNervoso';
 import { pedirArremessoDoAgarrado, soltar, avisarAgarrao } from '../../services/agarrao';
 
 function Cartao({ par }) {
@@ -38,11 +39,13 @@ export default function BarraAgarrao() {
     const todos = listarAgarroes(fichas);
     const pares = isMestre ? todos : todos.filter(p => p.agarrador === meuNome);
     const presos = isMestre ? listarPresos(fichas) : [];
-    if (pares.length + presos.length === 0) return null;
-    const titulo = [pares.length > 0 && `✊ Agarrões (${pares.length})`, presos.length > 0 && `🔓 Presos (${presos.length})`].filter(Boolean).join(' · ');
+    const nervos = contarNervos(fichas, { meuNome, isMestre });
+    if (pares.length + presos.length + nervos === 0) return null;
+    const titulo = [nervos > 0 && '🧠 Nervos', pares.length > 0 && `✊ Agarrões (${pares.length})`, presos.length > 0 && `🔓 Presos (${presos.length})`].filter(Boolean).join(' · ');
     return (
         <div className="agarrao-barra">
             <button type="button" className="btn-neon agarrao-recolher" aria-expanded={!recolhida} onClick={() => setRecolhida(r => !r)}>{titulo} {recolhida ? '▲' : '▼'}</button>
+            {!recolhida && nervos > 0 && <SistemaNervoso fichas={fichas} meuNome={meuNome} isMestre={isMestre} />}
             {!recolhida && <PresosMestre presos={presos} />}
             {!recolhida && pares.map(p => <Cartao key={`${p.agarrador}>${p.alvo}`} par={p} />)}
         </div>

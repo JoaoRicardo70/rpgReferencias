@@ -4,6 +4,7 @@
 // Devolve { textos, anulado, caminhos }: `caminhos` = campos tocados (formato do Firebase: 'vida/atual', 'escudos'...), para quem grava
 // numa ficha de OUTRO jogador mandar só eles (services/danoAlvo.js). Nada fica `undefined`: o que some vira delete na ficha e null no Firebase.
 // ==========================================
+import { limparNervos } from './sistemaNervoso.js';
 import { zerarAdaptacaoTipos, CAMINHO_ADAPTACAO_TIPOS } from './adaptacaoTipo.js';
 import { danoDaLuta, zerarDanoDaLuta, CAMINHO_DANO_DA_LUTA, MODO_CURA_DANO_DA_LUTA } from './danoDaLuta.js';
 import { FATOR_EXIBICAO_VITAIS, VITAIS_REGENERAVEIS, getTetoExibidoComFator } from './vitals.js';
@@ -523,6 +524,7 @@ export function dispararEventoNaFicha(ficha, evento, ctx = {}) {
     }
     if (evento.tipo === 'fimDeLuta') {
         if (danosAdiados(ficha).length > 0) { ficha.combate.danosAdiados = null; caminhos.add(CAMINHO_DANOS_ADIADOS); } // ⏱️ o que ia voltar no próximo turno
+        limparNervos(ficha).forEach(c => caminhos.add(c)); // 🧠 core/sistemaNervoso.js
         if (zerarAdaptacaoTipos(ficha)) caminhos.add(CAMINHO_ADAPTACAO_TIPOS); // 🧬 resistência por tipo de golpe: só dura a luta
         resetarContadoresDeCena(ficha).forEach(i => caminhosDoContador(ficha, i).forEach(p => caminhos.add(p)));
         // 🧬 Adaptação: por padrão ('converter') a média das % ganhas nos turnos vira Poder PERMANENTE e o fator de combate zera (core/adaptacao.js). Idempotente.

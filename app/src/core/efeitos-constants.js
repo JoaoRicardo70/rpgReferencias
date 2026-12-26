@@ -25,11 +25,15 @@ export const ATRIBUTOS_AGRUPADOS = [
     //   instinto_superior — quem ataca o dono rola com N desvantagens, a não ser que tenha o dobro do Poder, também tenha o Instinto ou o engane
     //   engana_instinto — valor 1 = o Instinto Superior e o "não pode ser surpreendido" do alvo não valem contra o dono. core/instintoSuperior.js
     //   instinto_incapacitado — valor 1 = o Instinto age mesmo com o dono Imobilizado ou Incapacitado (raríssimo)
+    //   sistema_nervoso — 1 a 3 = quantos Nervos cada inimigo pode ter; precisa do Instinto Superior ligado junto. core/sistemaNervoso.js
+    //   sistema_nervoso_livre — valor 1 = sem limite de Nervos por rodada e com vários inimigos ligados ao mesmo tempo
+    //   sem_nervos — valor 1 = o corpo não tem nervos (golem, espírito...): não pode ser ligado
+    //   nervos_sem_controle — valor 1 = copiou a Forma sem o controle: não cria Nervos e se fere a cada turno
     //   imune_surpresa — valor maior que 0 = não pode ficar Surpreso (golpes não aplicam; marcar à mão pede confirmação) e quem o ataca
     //   escondido ou invisível não ganha a Vantagem da surpresa
     {
         label: '🎲 ROLAGENS E CRÍTICO',
-        options: ['vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'imune_surpresa']
+        options: ['vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'imune_surpresa', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle']
     },
     // 🛡️ Estados (core/efeitosCondicionais.js, core/estadosGolpe.js): propriedade BASE, valor 1, e o ESCOPO é o estado (ou 'todos').
     //   imune_estado — não recebe o estado de golpe/marcação ("imune a Queimado")
@@ -166,7 +170,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar', 'contra_cancelar', 'contra_cancelar_livre'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
+const SO_BASE = new Set(['sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

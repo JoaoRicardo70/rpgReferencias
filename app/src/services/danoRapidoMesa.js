@@ -37,7 +37,7 @@ export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, al
     // ⚖️ Golpe anulado pela Disputa de Poder: só registra no feed — não mexe na Vida, não gera
     // Fadiga nem troca o "último elemento recebido" do alvo.
     if (disputa && disputa.ativa && valorBruto <= 0) {
-        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `⚔️ O golpe${atacante && atacante.nome ? ` de ${atacante.nome}` : ''} em ${alvo.nome} não surtiu efeito!`, textoMestre: `${descreverDisputa(disputa)} (digitado: ${valorDigitado})` });
+        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ...(extras.privado ? { privado: true } : {}), texto: `⚔️ O golpe${atacante && atacante.nome ? ` de ${atacante.nome}` : ''} em ${alvo.nome} não surtiu efeito!`, textoMestre: `${descreverDisputa(disputa)} (digitado: ${valorDigitado})` });
         return;
     }
 
@@ -85,6 +85,15 @@ export function aplicarDanoRapidoNaMesa({ meuNome, minhaFicha, updateFicha }, al
             ...(extras.privado ? { privado: true } : {}),
             texto: `💥 ${alvo.nome} sofreu o impacto!${textoGatilhos ? ` ${textoGatilhos}` : ''}`,
             textoMestre: [`Impacto: ${valor}${textoReducao}`, textoEscudo ? `🛡️ ${textoEscudo}` : '', textoBarra].filter(Boolean).join(' | '),
+        });
+        return { vidaAntes, vidaDepois, escudosDepois };
+    }
+    // Dano que não foi o Mestre que digitou (ex.: Curto-Circuito): a mesa vê o que houve; os números são só do Mestre.
+    if (extras.titulo) {
+        enviarParaFeed({
+            tipo: 'sistema', nome: 'SISTEMA', ...(extras.privado ? { privado: true } : {}),
+            texto: `${extras.titulo}${textoGatilhos ? ` ${textoGatilhos}` : ''}`,
+            textoMestre: [`Dano: ${valor} (de ${valorDigitado})${textoReducao}`, disputa && disputa.ativa ? descreverDisputa(disputa) : '', textoEscudo ? `🛡️ ${textoEscudo}` : '', textoBarra].filter(Boolean).join(' | '),
         });
         return { vidaAntes, vidaDepois, escudosDepois };
     }

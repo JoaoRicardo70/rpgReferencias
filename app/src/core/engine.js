@@ -12,6 +12,7 @@ import { calcularFatorMultiplicadorForca } from './poder.js';
 import { modificadoresDeEstados } from './condicoes.js';
 import { menorFatorCuraReduzida } from './suporte.js';
 import { motivoDeNaoPerceber, motivoDaVantagemDeSurpresa } from './sentirPresenca.js';
+import { bracoMortoContra } from './nervos.js';
 import { instintoContraGolpe } from './instintoSuperior.js';
 import { somarEfeitosBase, valoresDeEfeitos, montarContextoDeCombate, condicoesDoGolpe, desvantagemImpostaAoAtacante, temAcertoAutomatico, multiplicadoresCriticoExtra, dadosBonusDeDano } from './efeitosCondicionais.js';
 import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
@@ -558,7 +559,9 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     // 🤝 Aliados que me ajudam contra este alvo (core/ajudar.js): +1 vantagem cada. Só em golpe de alvo único.
     const ajudas = aplicarDesvantagemDoAlvo && alvo && typeof alvo === 'object' ? ajudasContra(minhaFicha, alvo.personagemNome || alvo.nome) : [];
     const totalVantagens = (parseInt(vantagens) || 0) + vantagemClasse.vantagens + vantagemEfeitos + ajudas.length + vantagemDoEstado + (surpresa ? 1 : 0);
-    const totalDesvantagens = (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos;
+    // 🦾 Braço Morto (core/nervos.js): vale em qualquer golpe, inclusive em área.
+    const bracoMorto = bracoMortoContra(minhaFicha, alvo && typeof alvo === 'object' ? alvo.personagemNome || alvo.nome : '');
+    const totalDesvantagens = (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos + (bracoMorto ? 1 : 0);
     // 🗡️ Saldo do golpe: vai no feed do Acerto e decide "ataque com vantagem"/Sneak Attack no Acerto, no Crítico e no Dano.
     const vantagemLiquida = totalVantagens - totalDesvantagens;
     const contextoDoGolpe = montarContextoDeCombate(minhaFicha, alvo, '', { vantagemLiquida });
@@ -628,6 +631,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
                          (vantagemClasse.vantagens > 0 ? ` | ${vantagemClasse.motivos.join(' + ')}` : '') +
                          (ajudas.length > 0 ? ` | 🤝 Ajuda de ${ajudas.map(a => escaparHtml(a.de)).join(', ')}: +${ajudas.length} vantagem` : '') +
                          (vantagemDoEstado > 0 ? ` | Estado do alvo: +${vantagemDoEstado} vantagem` : '') +
+                         (bracoMorto ? ' | 🦾 Braço Morto: +1 desvantagem' : '') +
                          (surpresa ? ' | 😲 Surpresa: +1 vantagem' : '') +
                          // O feed é público: não diz se veio do Instinto Superior nem por que ele não agiu (exporia o Poder ou um dom raro do outro lado).
                          (desvantagemDoAlvo + instinto.desvantagens > 0 ? ` | ${alvo.nome || 'Alvo'} impõe ${desvantagemDoAlvo + instinto.desvantagens} dado(s) de desvantagem` : '') +

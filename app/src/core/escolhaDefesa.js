@@ -8,6 +8,8 @@
 // 🔀 A escolha pode ser 'redirecionar' com `para` (core/redirecionar.js): o atacante troca o alvo e pede a defesa ao novo.
 // ⚔️ E pode ser 'contra_atacar' (core/contraAtaque.js), que é PROVISÓRIA: se o contra-ataque não cancelar o golpe, o alvo escolhe
 // Esquiva ou Bloqueio depois, e essa vale. O pedido repostado leva em `contra` quem já escolheu contra-atacar.
+// 🧠 `nervos` na escolha = quem moveu o corpo do alvo para fora do golpe (core/sistemaNervoso.js); `nervosDesvio` { id, dono, para } = o golpe de
+// quem está ligado foi cancelado (sem `para`) ou jogado em outro.
 // ==========================================
 import { resolverAcertoNoAlvo } from './disputaPoder';
 import { normalizarSeBloqueado } from './bloqueioParcial.js';
@@ -24,7 +26,7 @@ export const CONTRA_ATACAR = 'contra_atacar';
 // A escolha gravada no Feed em forma limpa, ou null se não vale.
 function lerEscolha(e) {
     if (!e) return null;
-    if (escolhaValida(e.escolha)) return { escolha: e.escolha, porMestre: !!e.porMestre };
+    if (escolhaValida(e.escolha)) return { escolha: e.escolha, porMestre: !!e.porMestre, ...(e.nervos ? { nervos: String(e.nervos) } : {}) };
     if (e.escolha === CONTRA_ATACAR) return { escolha: CONTRA_ATACAR, porMestre: !!e.porMestre };
     return e.escolha === REDIRECIONAR && e.para ? { escolha: REDIRECIONAR, para: String(e.para), porMestre: !!e.porMestre } : null;
 }
@@ -70,6 +72,12 @@ export function escolhasDoFeed(feed, id, alvos, anteriores = {}) {
         if (alvo && podeGravar(escolhas[alvo], lida)) escolhas[alvo] = lida;
     });
     return escolhas;
+}
+
+// O desvio pedido para o golpe `id`: { dono, para } ou null.
+export function desvioNervosoNoFeed(feed, id) {
+    const e = (Array.isArray(feed) ? feed : []).find(f => f && f.nervosDesvio && f.nervosDesvio.id === id);
+    return e ? { dono: String(e.nervosDesvio.dono || ''), para: String(e.nervosDesvio.para || '') } : null;
 }
 
 export const pedidoFechadoNoFeed = (feed, id) => (Array.isArray(feed) ? feed : []).some(f => f && ((f.tipo === 'acerto' && f.defesaPedidoId === id) || (f.defesaCancelada && f.defesaCancelada.id === id)));

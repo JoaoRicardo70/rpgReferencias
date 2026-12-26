@@ -9,10 +9,12 @@
 //   • a habilidade anulada não liga, não é usada nem preparada, e os efeitos dela (se estava ligada) não contam;
 //   • o atributo anulado fica só com o valor BASE: efeitos, Formas, itens, buffs e os multiplicadores dele não valem.
 // Acaba no começo do próximo turno do alvo (core/anulacao.js > expirarAnulacoesNoTurno, chamado no início de turno), ou
-// quando o Mestre/o dono tira na ficha. Só importa core/bloqueioDepois.js (core/attributes.js importa daqui).
+// quando o Mestre/o dono tira na ficha. O Instinto rompido pelos Nervos
+// (core/nervos.js) também conta como anulado. Só importa core/bloqueioDepois.js e core/nervos.js (core/attributes.js importa daqui).
 // ==========================================
 
 import { motivoTecnicasBloqueadas } from './bloqueioDepois.js';
+import { instintoRompidoNoItem } from './nervos.js';
 
 export const ATRIBUTOS_ANULAVEIS = [
     { id: 'forca', rotulo: 'Força' },
@@ -88,6 +90,7 @@ export function atributoAnulado(ficha, statKey) {
 // (core/bloqueioDepois.js) conta aqui: vale para todas elas, nos mesmos lugares.
 export function itemAnulado(ficha, campo, id) {
     if (campo === 'ataquesElementais' && motivoTecnicasBloqueadas(ficha)) return true;
+    if (campo === 'poderes' && instintoRompidoNoItem(ficha, id)) return true;
     if (!ficha || !ficha.anulacoes || id === undefined || id === null) return false;
     return anulacoesDaFicha(ficha).some(a => a.ref && a.ref.campo === campo && String(a.ref.id) === String(id));
 }
@@ -95,6 +98,7 @@ export function itemAnulado(ficha, campo, id) {
 // Por que o item não pode ser ligado/usado agora ('' = pode).
 export function motivoItemAnulado(ficha, campo, item) {
     if (!item || !itemAnulado(ficha, campo, item.id)) return '';
+    if (campo === 'poderes' && instintoRompidoNoItem(ficha, item.id)) return `"${item.nome || 'Este Instinto'}" foi rompido${ficha.combate.instintoRompido.turnos ? ` por ${ficha.combate.instintoRompido.turnos} turno(s)` : ' até o fim do combate'}.`;
     const a = anulacoesDaFicha(ficha).find(x => x.ref && x.ref.campo === campo && String(x.ref.id) === String(item.id));
     if (!a) return motivoTecnicasBloqueadas(ficha);
     return `"${item.nome || 'Esta habilidade'}" está anulada${a && a.fonte ? ` por ${a.fonte}` : ''} até o próximo turno.`;

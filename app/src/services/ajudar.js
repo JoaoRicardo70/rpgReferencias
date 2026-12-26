@@ -59,6 +59,13 @@ export function ajudarAliado({ nome, ficha, aliado, alvo, gastar }) {
     return { ok: true };
 }
 
+// 🦾 `nome` atacou: o Braço Morto (core/nervos.js) já valeu.
+export function gastarBracoMorto(nome, ficha) {
+    if (!ficha?.combate?.bracoMorto) return;
+    const s = estado();
+    if (mesmoPersonagem(nome, s.meuNome)) { s.updateFicha((f) => { delete f.combate.bracoMorto; }); salvarFichaSilencioso(); } else salvarCamposPersonagem(nome, { 'combate/bracoMorto': null });
+}
+
 // O Acerto de `nome` contra `alvo` foi rolado: as ajudas contra ele acabaram.
 export function gastarAjudas(nome, ficha, alvo) {
     if (alvo && ajudasContra(ficha, alvo).length > 0) gravarAjudas(nome, ajudasDepoisDoAtaque(ficha, alvo));

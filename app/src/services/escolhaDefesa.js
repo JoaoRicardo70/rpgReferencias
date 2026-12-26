@@ -19,9 +19,10 @@ import { reacaoDeRedirecionar, redirecionarDisponivel, candidatosAoLado } from '
 import { contraAtaqueDisponivel, escolhaDoAlvo, escolheuContra, resultadoDoContra, situacaoDoContra } from '../core/contraAtaque';
 import { getPosicaoEntidade, getAlcanceMaximo, verificarAlvoNoAlcance } from '../core/alcance';
 import { alternarAcao } from '../core/acoes';
+import { fichaSemInstintoContra } from '../core/nervos';
 import { ehNomeFantasma } from '../core/ilusoes';
 import { acertoDeveFicarOculto, lerAcertoOculto } from '../core/dadosMestre';
-import { lerPedidos, escolhasDoFeed, pedidoFechadoNoFeed, resolverPedido, textoDaRevelacao, mesmoNome, DEFESAS, REDIRECIONAR, CONTRA_ATACAR } from '../core/escolhaDefesa';
+import { lerPedidos, escolhasDoFeed, pedidoFechadoNoFeed, resolverPedido, textoDaRevelacao, desvioNervosoNoFeed, mesmoNome, DEFESAS, REDIRECIONAR, CONTRA_ATACAR } from '../core/escolhaDefesa';
 
 const PREFIXO = 'rpgDefesasPendentes';
 const ouvintes = new Set();
@@ -139,7 +140,7 @@ export function responderDefesa(pedidoId, alvo, escolha, { nome, porMestre = fal
 export function opcaoDeRedirecionar(pedido, alvo, { visivel = () => true } = {}) {
     if (!pedido || pedido.area || pedido.semRedirecionar) return null;
     const ficha = fichaDe(alvo);
-    const reacao = ficha ? redirecionarDisponivel(ficha) : null;
+    const reacao = ficha ? redirecionarDisponivel(fichaSemInstintoContra(ficha, fichaDe(pedido.atacante))) : null;
     if (!reacao) return null;
     const candidatos = quemPodeReceber(pedido.atacante, alvo, reacao.alcance).filter(n => visivel(n, fichaDe(n)));
     return candidatos.length > 0 ? { ...reacao, candidatos } : null;
@@ -158,15 +159,27 @@ function quemPodeReceber(atacante, alvo, alcance) {
     });
 }
 
-function gastarReacao(nome) {
+// 🧠 O golpe de `atacante` que o dono dos Nervos pode desviar (core/sistemaNervoso.js): { candidatos } (em quem ele pode cair; vazio em área, em que
+// só dá para cancelar) ou null se já foi resolvido.
+const CENA_INTEIRA = 100;
+export function opcaoDeDesvioNervoso(pedidoId, atacante, dono, { visivel = () => true } = {}) {
+    const s = estado();
+    const pedido = pedidosVisiveis(s.feedCombate).find(p => p.id === pedidoId && mesmoNome(p.atacante, atacante));
+    if (!pedido || desvioNervosoNoFeed(s.feedCombate, pedidoId)) return null;
+    if (pedido.area || pedido.alvos.length !== 1) return { candidatos: [] };
+    return { candidatos: quemPodeReceber(atacante, pedido.alvos[0], CENA_INTEIRA).filter(n => !mesmoNome(n, dono) && visivel(n, fichaDe(n))) };
+}
+
+// `devolver`: a Reação volta (o que ela pagou não teve como acontecer).
+function gastarReacao(nome, devolver = false) {
     const s = estado();
     if (mesmoNome(nome, s.meuNome)) {
-        s.updateFicha((f) => { alternarAcao(f, 'reacao', true); });
+        s.updateFicha((f) => { alternarAcao(f, 'reacao', !devolver); });
         salvarFichaSilencioso();
         return;
     }
     const copia = JSON.parse(JSON.stringify({ ...fichaDe(nome) }));
-    alternarAcao(copia, 'reacao', true);
+    alternarAcao(copia, 'reacao', !devolver);
     salvarCamposPersonagem(nome, { 'acoes/reacao': copia.acoes.reacao });
 }
 
@@ -189,8 +202,10 @@ export function opcaoDeContraAtaque(pedido, alvo, { visivel = () => true } = {})
     if (!pedido || pedido.contraDe || escolhaDoAlvo(pedido, alvo)) return null;
     const s = estado();
     const ficha = fichaDe(alvo);
-    const contra = ficha ? contraAtaqueDisponivel(ficha) : null;
-    const fichaAtacante = contra ? fichaDe(pedido.atacante) : null;
+    const fichaDeQuemAtacou = ficha ? fichaDe(pedido.atacante) : null;
+    // 🧠 Com o Instinto falhando contra ele, o contra-ataque que vem do Instinto não sai (core/nervos.js).
+    const contra = ficha ? contraAtaqueDisponivel(fichaSemInstintoContra(ficha, fichaDeQuemAtacou)) : null;
+    const fichaAtacante = contra ? fichaDeQuemAtacou : null;
     if (!fichaAtacante || !visivel(pedido.atacante, fichaAtacante)) return null;
     if (motivoBloqueioAlvo({ fichaAtor: ficha, alvo: montarAlvoPersonagem(pedido.atacante, fichaAtacante, s.divisorPoderMesa) })) return null;
     const cenaId = s.cenario?.ativa || 'default';
@@ -243,7 +258,7 @@ function aplicarRedirecionamento(id, alvo) {
     if (!escolha || escolha.escolha !== REDIRECIONAR) return;
     const s = estado();
     const nomeAtacante = pendente.feedBase.nome;
-    const reacao = reacaoDeRedirecionar(fichaDe(alvo));
+    const reacao = reacaoDeRedirecionar(fichaSemInstintoContra(fichaDe(alvo), fichaDe(nomeAtacante)));
     const para = pendente.semRedirecionar || golpeEmArea(pendente) || !reacao ? null : quemPodeReceber(nomeAtacante, alvo, reacao.alcance).find(n => mesmoNome(n, escolha.para));
     const trocar = (novo) => gravarPendentes(lista.map(p => (p.id === id ? novo : p)));
     if (!para) {
@@ -260,17 +275,33 @@ function aplicarRedirecionamento(id, alvo) {
     enviarParaFeed({ tipo: 'sistema', nome: nomeAtacante, ts: Date.now(), texto: `🛡️ O golpe de ${nomeAtacante} agora vai em ${para}: aguardando a escolha de defesa.`, defesaPedido: pedidoParaFeed(novo, [para]) });
 }
 
+// 🧠 Quem está ligado a ele desviou o golpe: vai em outro (que escolhe a própria defesa) ou é cancelado.
+function aplicarDesvioNervoso(id, { dono, para }) {
+    const lista = lerPendentes();
+    const pendente = lista.find(p => p.id === id);
+    if (!pendente || pendente.desviado) return;
+    const nomeAtacante = pendente.feedBase.nome;
+    const alvo = pendente.alvos.length === 1 && !golpeEmArea(pendente) ? pendente.alvos[0].nome : '';
+    const novoAlvo = para && alvo ? quemPodeReceber(nomeAtacante, alvo, CENA_INTEIRA).find(n => mesmoNome(n, para)) : null;
+    if (!novoAlvo) { cancelarPorContra(id, dono, { porNervos: true }); return; }
+    const s = estado();
+    const novo = { ...pendente, desviado: true, semRedirecionar: true, escolhas: {}, alvos: [montarAlvoDoPedido({ nome: novoAlvo, alvoId: idAlvoPersonagem(novoAlvo), nomeAtacante, fichaAtacante: fichaDe(nomeAtacante), principal: true })] };
+    gravarPendentes(lista.map(p => (p.id === id ? novo : p)));
+    if (s.alvoSelecionado === idAlvoPersonagem(alvo)) s.setAlvoSelecionado?.(idAlvoPersonagem(novoAlvo));
+    enviarParaFeed({ tipo: 'sistema', nome: nomeAtacante, ts: Date.now(), texto: `🛡️ O golpe de ${nomeAtacante} agora vai em ${novoAlvo}: aguardando a escolha de defesa.`, defesaPedido: pedidoParaFeed(novo, [novoAlvo]) });
+}
+
 // ⚔️ O contra-ataque de `quem` acertou: o golpe sai no Feed como cancelado, sem atingir ninguém. Continua sendo um Acerto para o Dano de quem
-// atacou não pegar um golpe anterior.
-function cancelarPorContra(id, quem) {
+// atacou não pegar um golpe anterior. `porNervos`: não foi um contra-ataque, e sim o corpo dele que não obedeceu.
+function cancelarPorContra(id, quem, { porNervos = false } = {}) {
     const pendente = lerPendentes().find(p => p.id === id);
     if (!pendente) return;
     esquecer(id);
     const s = estado();
     const { feedBase } = pendente;
     const itens = pendente.alvos.map(a => ({ nome: a.nome, acertou: false, cancelado: true, ...(a.extras || {}) }));
-    enviarParaFeed({ ...feedBase, ts: Date.now(), alvosArea: itens, areaEf: 0, defesaPedidoId: id, golpeCancelado: quem });
-    enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `⚔️ O contra-ataque de ${quem} acertou primeiro: o golpe de ${feedBase.nome} foi cancelado!` });
+    enviarParaFeed({ ...feedBase, ts: Date.now(), alvosArea: itens, areaEf: 0, defesaPedidoId: id, golpeCancelado: quem, ...(porNervos ? { porNervos: true } : {}) });
+    enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: porNervos ? `🧠 O corpo de ${Object.values(s.cenario?.tokensOcultos || {}).includes(feedBase.nome) ? 'quem atacou' : feedBase.nome} não obedeceu: o golpe foi cancelado!` : `⚔️ O contra-ataque de ${quem} acertou primeiro: o golpe de ${feedBase.nome} foi cancelado!` });
     // A Zona que o golpe em área já tinha deixado no Mapa sai junto.
     const zonas = s.cenario?.zonas;
     if (feedBase.zonaIdGerada && Array.isArray(zonas) && zonas.some(z => z && z.id === feedBase.zonaIdGerada)) salvarCenarioCompleto({ ...s.cenario, zonas: zonas.filter(z => !z || z.id !== feedBase.zonaIdGerada) });
@@ -284,16 +315,24 @@ function publicar(id) {
     // Sai da lista ANTES de publicar: o Feed muda a cada envio e não pode publicar duas vezes.
     esquecer(id);
     const s = estado();
-    const { itens, revelacoes } = resolverPedido(pendente, pendente.escolhas, (a, escolha) => {
+    // 🧠 Golpe que a Esquiva não evita: o Nervo não tira ninguém do caminho. O aliado se defende com Bloqueio e a Reação volta para quem tentou.
+    const escolhas = { ...pendente.escolhas };
+    pendente.alvos.filter(a => (escolhas[a.nome] || {}).nervos && a.automatico && a.automatico.evasiva).forEach((a) => {
+        const quem = Object.keys({ ...(s.personagens || {}), [s.meuNome]: s.minhaFicha }).find(n => mesmoNome(n, escolhas[a.nome].nervos));
+        escolhas[a.nome] = { escolha: 'resistencia', porMestre: false };
+        if (quem && fichaDe(quem)) gastarReacao(quem, true);
+        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🧠 Não dá para tirar ${Object.values(s.cenario?.tokensOcultos || {}).includes(a.nome) ? 'o aliado' : a.nome} do caminho deste golpe: vale o Bloqueio, e a Reação de quem tentou voltou.` });
+    });
+    const { itens, revelacoes } = resolverPedido(pendente, escolhas, (a, escolha) => {
         const ficha = fichaDe(a.nome);
         const evasao = golpeEmArea(pendente) && escolha === 'evasiva' ? evasaoDaFicha(ficha) : 0;
-        const desviar = mesmoNome(a.nome, pendente.feedBase.nome) ? null : () => tentarDesviar(ficha, fichaDe(pendente.feedBase.nome));
+        const desviar = (escolhas[a.nome] || {}).nervos ? () => true : mesmoNome(a.nome, pendente.feedBase.nome) ? null : () => tentarDesviar(ficha, fichaDe(pendente.feedBase.nome));
         return { defesa: caDe(ficha, escolha), poderAlvo: getPoderParaDisputa(ficha, s.divisorPoderMesa), evasao, desviar };
     });
     const automatico = itens.length === 1 && !!itens[0].automatico;
     enviarParaFeed({ ...pendente.feedBase, ts: Date.now(), alvosArea: itens, defesaPedidoId: pendente.id, ...(automatico ? { acertoAutomatico: true } : {}) });
     revelacoes.forEach(r => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: textoDaRevelacao(pendente.feedBase.nome, r) }));
-    itens.filter(i => i.desviou).forEach(i => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🏹 ${i.nome} desviou do projétil de ${pendente.feedBase.nome}.` }));
+    itens.filter(i => i.desviou).forEach(i => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: (escolhas[i.nome] || {}).nervos ? `🧠 Um Nervo tirou ${i.nome} do caminho.` : `🏹 ${i.nome} desviou do projétil de ${pendente.feedBase.nome}.` }));
     const textos = dispararResultadoDoAcerto(itens, { atacanteSouEu: pendente.atacanteSouEu, nomeAtacante: pendente.feedBase.nome });
     if (textos && textos.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🔔 ${textos.join(' · ')}` });
 }
@@ -304,6 +343,8 @@ export function resolverPendentes(feed) {
     lerPendentes().forEach((pendente) => {
         const id = pendente.id;
         if (pedidoFechadoNoFeed(feed, id)) { esquecer(id); return; }
+        const desvio = pendente.desviado ? null : desvioNervosoNoFeed(feed, id);
+        if (desvio) { if (fichasProntas(pendente)) comTrava(id, () => aplicarDesvioNervoso(id, desvio)); return; }
         const nomes = pendente.alvos.filter(a => a.escolher).map(a => a.nome);
         const escolhas = escolhasDoFeed(feed, id, nomes, pendente.escolhas);
         // Também quando muda: a defesa escolhida depois do contra-ataque entra no lugar dele.

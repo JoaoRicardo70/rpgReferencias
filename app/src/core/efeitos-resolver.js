@@ -1,6 +1,7 @@
 import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, nomeDoPortador } from './aliadosEmCampo.js';
 import { normalizarEscalaMovimento, quadradosContados } from './movimentoNoTurno.js';
 import { lerDadoDeDano, formatarDadoDeDano, ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS } from './danoDados.js';
+import { enfraquecerInstinto } from './nervos.js';
 import { temEstagios, efeitosDoEstagio, fatorGeralDoEstagio, escalarPorFator } from './estagios.js';
 
 /**
@@ -16,7 +17,7 @@ export function resolverEfeitosEntidade(entidade, fonte, nomePortador = '') {
     // `fonte` = a ficha do portador (usa ficha.contadores e, para "por aliado", a mesa) ou, direto, a lista de contadores.
     const contadores = Array.isArray(fonte) ? fonte : fonte.contadores;
     const ficha = Array.isArray(fonte) ? null : fonte;
-    return escalarResultado(r, contadores, ficha, nomePortador);
+    return enfraquecerInstinto(entidade, ficha, escalarResultado(r, contadores, ficha, nomePortador));
 }
 
 // 🔢 Escala (M8/M9). SOMA, nunca multiplica: valor final = valor + fator x (valor do contador) [+ fator x aliados em campo].

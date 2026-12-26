@@ -8,6 +8,7 @@
 import useStore from '../stores/useStore.js';
 import { valoresDeEfeitos, montarContextoDeCombate, imuneAoEstado } from './efeitosCondicionais.js';
 import { enganaInstinto } from './instintoSuperior.js';
+import { nervosDe } from './nervos.js';
 import { getPosicaoEntidade } from './alcance.js';
 import { escalaDaCena, estaDerrotado, posicaoDentro } from './expansaoDominio.js';
 import { stacksDe } from './condicoes.js';
@@ -66,6 +67,8 @@ export function motivoDeNaoPerceber(fichaAtacante, fichaAlvo, { ignorarImunidade
     if (tem(fichaAlvo, 'surpreso')) return 'Surpreso';
     // 📡 Quem sente a presença do atacante (Sentido Cego, En) não depende de enxergar.
     if (sentePresenca(fichaAlvo, fichaAtacante)) return '';
+    // 🧠 Quem carrega um Nervo do alvo não se esconde dele (core/nervos.js).
+    if (nervosDe(fichaAtacante, fichaAlvo) > 0) return '';
     if (tem(fichaAlvo, 'cego') || tem(fichaAlvo, 'cegosurdo')) return 'Cego';
     return atacanteOculto(fichaAtacante, fichaAlvo, ignorarImunidade);
 }

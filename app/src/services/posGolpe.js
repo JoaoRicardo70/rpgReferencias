@@ -15,6 +15,7 @@ import { estadosNoBloqueio, aoAcertarNoBloqueio } from '../core/bloqueioParcial'
 import { absorverEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
 import { bloqueioPorImunidade } from '../core/marcas';
+import { turnosDoNervo } from '../core/sistemaNervoso';
 import { zenkaiAposGasto } from '../core/zenkaiMedicao';
 
 // Soma os estados já resolvidos na lista de condições do alvo (e na duração deles, core/duracaoEstados.js) sem gravar nada.
@@ -45,9 +46,11 @@ export function gravarEstadosNoAlvo(idAlvo, alvo, aplicados, fonte = '') {
 }
 
 // Resolve (com teste de resistência do alvo, se houver) e grava. Devolve { texto, alvo } (alvo = o alvo a gravar com o Dano).
-export function aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico = false, fonte = '' }) {
+// `turnosExtras`: turnos a mais nos estados com prazo (Nervo 2 de quem bateu, core/sistemaNervoso.js).
+export function aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico = false, fonte = '', turnosExtras = 0 }) {
     if (!alvo || !Array.isArray(estados) || estados.length === 0) return { texto: '', alvo };
     const r = resolverEstadosNoAlvo(estados, alvo.isPersonagem ? alvo.ficha : null, { critico });
+    if (turnosExtras > 0) r.aplicados = (r.aplicados || []).map(a => (Number(a.duracao) > 0 ? { ...a, duracao: Number(a.duracao) + turnosExtras } : a));
     const alvoFinal = gravarEstadosNoAlvo(idAlvo, alvo, r.aplicados, fonte);
     return { texto: descreverResolucao(r, alvo.nome), alvo: alvoFinal, aplicados: r.aplicados };
 }
@@ -107,7 +110,7 @@ const saiComDano = (id) => !!(definicaoEstadoNovo(id) || {}).perdeCargaComDano;
 // para o atacante. `aplicar(idAlvo, alvo, dano)` devolve o Dano que o alvo realmente sofre (0 se o Reflexo devolveu tudo).
 // `aoAcertar` (core/aoAcertar.js): o que o ATACANTE ganha ao acertar; vale uma vez por golpe, só se algum alvo sofreu Dano (resultado()).
 // `marcas` (core/marcas.js): as do golpe (Selo…), para quem só pode ser ferido por elas (ex.: as sombras do Limbo).
-export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [], tiposDano = [], tipoGolpe = '' } = {}) {
+export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [], tiposDano = [], tipoGolpe = '', elemento = '' } = {}) {
     const textos = [];
     const escudosPosAbsorcao = new Map(); // alvo-personagem: lista de escudos gravada após a absorção
     const estadosPosGolpe = new Map(); // alvo-personagem: { condicoes, duracaoEstados } gravados por este golpe (os reusos partem deles)
@@ -152,7 +155,7 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                 if (alvo !== alvoDoGolpe) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, []));
             }
             if (estadosDoAlvo.length > 0 && (devolveu ? dano > 0 : true)) {
-                const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados: estadosDoAlvo, critico, fonte: nomeAtacante });
+                const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados: estadosDoAlvo, critico, fonte: nomeAtacante, turnosExtras: turnosDoNervo(alvo.isPersonagem ? alvo.ficha : null, nomeAtacante, elemento) });
                 if (r.texto) textos.push(r.texto);
                 if (alvo.isPersonagem && r.aplicados && r.aplicados.length > 0) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, r.aplicados, nomeAtacante));
             }
