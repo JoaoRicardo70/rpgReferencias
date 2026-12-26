@@ -9,6 +9,7 @@
 // - A barra volta inteira no descanso completo e no fim da luta (core/vitals.js e core/gatilhosAplicar.js).
 // ==========================================
 import { tecnicaDaForca } from './forcaCatalogo.js';
+import { normalizarAplicaEstados } from './estadosGolpe.js';
 
 export const MAESTRIAS_FORCA = ['Iniciante', 'Aprendiz', 'Adepto', 'Perito', 'Mestre', 'Grão-Mestre'];
 export const MAESTRIA_MAXIMA = 100; // % (Grão-Mestre)
@@ -171,6 +172,22 @@ export function ensinarTecnica(ficha, id) {
     return true;
 }
 export function esquecerTecnica(ficha, id) { const c = garantir(ficha); delete c.tecnicas[id]; if (c.custos) delete c.custos[id]; }
+// 🩸 Estados (debuffs) que uma técnica conhecida aplica em quem ela atinge (core/estadosGolpe.js). O Mestre define, técnica por técnica;
+// ao Usar, quem usa escolhe os alvos e cada um pode resistir com o teste configurado (services/habilidadesEfeitos.js).
+// Técnica da Força não tem crítico: "só em crítico" nunca valeria, então não é guardado.
+const semCritico = (lista) => lista.map(({ apenasCritico, ...e }) => e); // eslint-disable-line no-unused-vars
+export function estadosDaTecnica(ficha, id) {
+    const reg = ficha && ficha.forcaConexao && ficha.forcaConexao.tecnicas && ficha.forcaConexao.tecnicas[id];
+    return semCritico(normalizarAplicaEstados(reg && reg.estados));
+}
+export function definirEstadosTecnica(ficha, id, lista) {
+    const c = garantir(ficha);
+    if (!c.tecnicas[id]) return false;
+    const estados = semCritico(normalizarAplicaEstados(lista));
+    const { estados: _antigos, ...resto } = c.tecnicas[id]; // eslint-disable-line no-unused-vars
+    c.tecnicas[id] = estados.length ? { ...resto, estados } : resto;
+    return true;
+}
 // Maestria em % (0-100); grava em maestriaPct e tira o nível antigo.
 export function definirMaestria(ficha, id, pct) {
     const c = garantir(ficha);

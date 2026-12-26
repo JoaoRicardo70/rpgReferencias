@@ -11,6 +11,7 @@ import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { conexaoDaForca } from '../../core/forca';
 import { definirNivelDominio, categoriaDominioDoCapitulo } from '../../core/dominios';
+import { normalizarAplicaEstados } from '../../core/estadosGolpe';
 import { modificadorDezena } from '../../core/utils';
 import { getRawBase } from '../../core/attributes';
 import { custoSugeridoDaCategoria } from '../../core/elementos';
@@ -218,6 +219,9 @@ export function ElementosFormProvider({ children }) {
     const [usoElem, setUsoElem] = useState(''); // ⚔️ '' memorizada | 'infusao' (core/usoHabilidade.js)
     const [nasceDeElem, setNasceDeElem] = useState(null); // 🌳 de onde nasce (core/requisitosHabilidade.js)
     const [requisitosElem, setRequisitosElem] = useState([]); // 🌳 o que precisa para equipar/usar
+    const [estadosElem, setEstadosElem] = useState([]); // 🩸 debuffs que a magia aplica (core/estadosGolpe.js), já na criação
+    // Os estados como estavam ao abrir a revisão: se o formulário não mexeu neles, vale o que está na ficha (o cartão também edita).
+    const estadosCarregadosRef = useRef('[]');
 
     const formRef = useRef(null);
     const profGlobal = parseInt(minhaFicha?.proficienciaBase) || 2;
@@ -446,7 +450,7 @@ export function ElementosFormProvider({ children }) {
         setTipoMecanica('ataque'); setAlcanceQuad(1); setAreaQuad(0);
         setAlvosAfetados('todos'); setDuracaoZona(0);
         setCustoValorMax(0); setSemComoPoder(false); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
-        setNasceDeElem(null); setRequisitosElem([]); setUsoElem('');
+        setNasceDeElem(null); setRequisitosElem([]); setUsoElem(''); setEstadosElem([]); estadosCarregadosRef.current = '[]';
     }, [setElemEditandoId, abaAtual]);
 
     const salvarNovoElem = useCallback(() => {
@@ -477,6 +481,13 @@ export function ElementosFormProvider({ children }) {
             if (nomeadas.nasceDe) novaMagia.nasceDe = nomeadas.nasceDe;
             const reqsSalvos = nomeadas.requisitos;
             if (reqsSalvos.length) novaMagia.requisitos = reqsSalvos;
+            // 🩸 Estados (debuffs) que a magia aplica: escolhidos no próprio formulário (o cartão continua editando também).
+            let estadosSalvos = normalizarAplicaEstados(estadosElem);
+            if (elemEditandoId && JSON.stringify(estadosSalvos) === estadosCarregadosRef.current) {
+                const atual = (ficha.ataquesElementais || []).find(i => i.id === elemEditandoId);
+                estadosSalvos = normalizarAplicaEstados(atual && atual.aplicaEstados); // o formulário não mexeu: mantém o que o cartão gravou
+            }
+            if (estadosSalvos.length) novaMagia.aplicaEstados = estadosSalvos;
             if (elemEditandoId) {
                 const ix = ficha.ataquesElementais.findIndex(i => i.id === elemEditandoId);
                 if (ix !== -1) {
@@ -486,8 +497,7 @@ export function ElementosFormProvider({ children }) {
                     novaMagia.percComoPoder = ficha.ataquesElementais[ix].percComoPoder;
                     // Descrições do ataque ("Como executo") são editadas na lista, não neste formulário: preserva.
                     if (ficha.ataquesElementais[ix].descricoesAtaque) novaMagia.descricoesAtaque = ficha.ataquesElementais[ix].descricoesAtaque;
-                    // Estados e Reflexo também são editados na lista (EstadosGolpeEditor): preserva.
-                    if (ficha.ataquesElementais[ix].aplicaEstados) novaMagia.aplicaEstados = ficha.ataquesElementais[ix].aplicaEstados;
+                    // Os Estados vêm do formulário (carregados ao abrir a revisão); o Reflexo é editado na lista: preserva.
                     if (ficha.ataquesElementais[ix].reflexo) novaMagia.reflexo = ficha.ataquesElementais[ix].reflexo;
                     if (ficha.ataquesElementais[ix].suporte) novaMagia.suporte = ficha.ataquesElementais[ix].suporte;
                     if (ficha.ataquesElementais[ix].tiposDano) novaMagia.tiposDano = ficha.ataquesElementais[ix].tiposDano;
@@ -513,7 +523,7 @@ export function ElementosFormProvider({ children }) {
         });
         cancelarEdicaoElem();
         salvarFichaSilencioso();
-    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, usoElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
+    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, usoElem, estadosElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
 
     const editarElem = useCallback((id) => {
         const p = (minhaFicha.ataquesElementais || []).find(i => i.id === id);
@@ -544,6 +554,8 @@ export function ElementosFormProvider({ children }) {
         setSavingAttr(p.savingAttr || 'destreza'); setAlcanceQuad(p.alcanceQuad || 1); 
         setAreaQuad(p.areaQuad || 0); setAlvosAfetados(p.alvosAfetados || 'todos'); setDuracaoZona(p.duracaoZona || 0);
         setNasceDeElem(p.nasceDe || null); setRequisitosElem(normalizarRequisitos(p.requisitos)); setUsoElem(normalizarUsoTecnica(p.uso));
+        const estadosDaMagia = normalizarAplicaEstados(p.aplicaEstados);
+        setEstadosElem(estadosDaMagia); estadosCarregadosRef.current = JSON.stringify(estadosDaMagia);
 
         if (formRef.current) formRef.current.scrollIntoView({ behavior: 'smooth' });
     }, [minhaFicha.ataquesElementais, setElemEditandoId, updateFicha, abasDinamicas, salvarFichaSilencioso]);
@@ -658,7 +670,7 @@ export function ElementosFormProvider({ children }) {
         energiaCombustao, setEnergiaCombustao, tipoMecanica, setTipoMecanica,
         savingAttr, setSavingAttr, alcanceQuad, setAlcanceQuad, areaQuad, setAreaQuad,
         alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
-        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, liberarRequisitosElem, usoElem, setUsoElem,
+        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, liberarRequisitosElem, usoElem, setUsoElem, estadosElem, setEstadosElem,
         formRef, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem,
         deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha,
@@ -666,7 +678,7 @@ export function ElementosFormProvider({ children }) {
         isMestreElem: isMestreElem === true, definirDominioElem
     }), [
         abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
-        energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, liberarRequisitosElem, usoElem, profGlobal, getModificadorDoisDigitos, allowedEnergies,
+        energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, liberarRequisitosElem, usoElem, estadosElem, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado, isMestreElem, definirDominioElem
     ]);
 

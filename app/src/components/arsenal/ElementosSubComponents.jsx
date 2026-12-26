@@ -16,7 +16,7 @@ import DadoPorCustoEditor from '../shared/DadoPorCustoEditor';
 import GenjutsuEditor from '../shared/GenjutsuEditor';
 import EnsinarBotao from '../shared/EnsinarBotao';
 import EnsinamentosRecebidos from '../shared/EnsinamentosRecebidos';
-import EstadosGolpeEditor from '../shared/EstadosGolpeEditor';
+import EstadosGolpeEditor, { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
 import AoAcertarEditor from '../shared/AoAcertarEditor';
 import SuporteEditor from '../shared/SuporteEditor';
 import { TIPOS_ACAO_TECNICA } from '../../core/acoesTecnica';
@@ -241,7 +241,7 @@ export function ElementosFormMagia() {
         areaQuad, setAreaQuad, alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
         bonusTipo, setBonusTipo, bonusValor, setBonusValor, custoValor, setCustoValor, custoSugerido, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, dadosQtd, setDadosQtd,
         dadosFaces, setDadosFaces, salvarNovoElem, cancelarEdicaoElem, formRef, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, elemSelecionado,
-        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, minhaFicha, usoElem, setUsoElem
+        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, minhaFicha, usoElem, setUsoElem, estadosElem, setEstadosElem
     } = ctx;
     // 🎲 Limite de dados do nível do elemento (core/limiteDados.js).
     const limiteAtual = getLimiteDadosTecnica({ elemento: elemSelecionado, limiteDados });
@@ -336,6 +336,15 @@ export function ElementosFormMagia() {
                 <details className="origem-req-tecnica">
                     <summary>🌳 Origem e Requisitos{(nasceDeElem || (requisitosElem || []).length) ? ' ●' : ''}</summary>
                     <OrigemRequisitosCampos ficha={minhaFicha} chaveAtual={elemEditandoId !== null && elemEditandoId !== undefined ? `tecnica:${elemEditandoId}` : ''} origem={nasceDeElem} setOrigem={setNasceDeElem} requisitos={requisitosElem} setRequisitos={setRequisitosElem} />
+                </details>
+            )}
+
+            {/* 🩸 Estados (debuffs) que a magia aplica em quem for atingido (core/estadosGolpe.js) — o mesmo editor do cartão. */}
+            {setEstadosElem && (
+                <details className="origem-req-tecnica estados-form-tecnica">
+                    <summary>🩸 Estados (debuffs){(estadosElem || []).length ? ` (${estadosElem.length})` : ''}</summary>
+                    <p className="descricoes-ataque-dica">Estados negativos que esta magia aplica em quem for atingido. O alvo pode resistir com um teste, contra uma CD ou contra o seu teste. Reflexo, Suporte e Ao acertar ficam no cartão, aba ⚔️ Combate.</p>
+                    <ListaAplicaEstados lista={estadosElem} onChange={setEstadosElem} />
                 </details>
             )}
 

@@ -9,7 +9,16 @@ import {
 import {
     MAESTRIA_MAXIMA, nomeMaestria, conexaoDaForca, maximoForca, atualForca, custoDaTecnica, motivoSemUsar, usarTecnicaDaForca,
     definirAcessoForca, definirAfinidade, ensinarTecnica, esquecerTecnica, definirMaestria, ajustarCustoTecnica, maestriaDe,
+    estadosDaTecnica, definirEstadosTecnica,
 } from '../../core/forca';
+import { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
+import { aplicarEfeitosDaHabilidade } from '../../services/habilidadesEfeitos';
+import { nomeDoEstado, iconeDoEstado } from '../../core/condicoes';
+import { rotuloDoTeste } from '../../core/listaDeTestes';
+import { aplicarVisaoEnganada, ehNomeFantasma } from '../../core/ilusoes';
+import { ocultoPara } from '../../core/invocacao';
+import { idAlvoPersonagem } from '../../core/alvoCombate';
+import useCegueira, { useNomeNaTela } from '../shared/useCegueira';
 
 // 🌌 A Força: barra, afinidade com cada Lado, técnicas conhecidas (com maestria e Usar) e o catálogo para o Mestre ensinar.
 // modo 'completo' (Grimório > Elementos, Capítulo 14) mostra tudo; modo 'combate' (Ficha, pág. VIII) só o necessário para usar.
@@ -18,10 +27,41 @@ const fmtPct = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigi
 const textoCusto = (c) => (!c ? '—' : c.passiva ? 'Passiva (0%)' : c.min === c.max ? fmtPct(c.min) : `${fmtPct(c.min)} a ${fmtPct(c.max)}`);
 const POR_PAGINA = 30;
 
-function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
+// 🩸 Resumo de um estado da técnica: "🩸 Sangrando ×2 · ⏳ 3 turnos · teste de Constituição CD 15".
+function textoEstado(e) {
+    const partes = [`${iconeDoEstado(e.id)} ${nomeDoEstado(e.id)}${e.stacks > 1 ? ` ×${e.stacks}` : ''}`];
+    if (e.duracao !== undefined && e.duracao !== null && e.duracao !== '') partes.push(`⏳ ${e.duracao}${/^\d+$/.test(String(e.duracao)) ? (Number(e.duracao) === 1 ? ' turno' : ' turnos') : ''}`);
+    if (e.teste) partes.push(`teste de ${rotuloDoTeste(e.teste.atributo)} ${e.teste.contra ? `contra ${rotuloDoTeste(e.teste.contra)}` : `CD ${e.teste.cd}`}`);
+    return partes.join(' · ');
+}
+
+// Quem pode ser alvo de uma técnica com estados: as mesmas regras do Usar das Habilidades (components/poderes/UsoDireto.jsx):
+// sem quem está oculto no Mapa, sem quem uma ilusão escondeu e, cego, só o vulto mirado.
+function useAlvosDaForca(nome) {
+    const personagens = useStore(s => s.personagens);
+    const cenario = useStore(s => s.cenario);
+    const isMestre = useStore(s => s.isMestre);
+    const meuNome = useStore(s => s.meuNome);
+    const alvoSelecionado = useStore(s => s.alvoSelecionado);
+    const cegueira = useCegueira();
+    return useMemo(() => {
+        const cenaId = (cenario && cenario.ativa) || 'default';
+        const visiveis = aplicarVisaoEnganada(personagens || {}, { ilusoes: cenario && cenario.ilusoes, meuNome, cenaId, personagens, isMestre }) || {};
+        const outros = Object.keys(visiveis).filter(n => n && n !== nome && visiveis[n] && !ehNomeFantasma(n)
+            && !ocultoPara({ nome: n, ficha: visiveis[n], tokensOcultos: cenario && cenario.tokensOcultos, isMestre, meuNome }))
+            .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        if (cegueira !== null && cegueira < 2) return outros.filter(n => cegueira === 1 && alvoSelecionado === idAlvoPersonagem(n));
+        return outros;
+    }, [personagens, cenario, isMestre, meuNome, alvoSelecionado, cegueira, nome]);
+}
+
+function CartaoTecnica({ id, ficha, isMestre, atualizar, usar, alvosPossiveis = [] }) {
     const t = tecnicaDaForca(id);
     const custo = custoDaTecnica(ficha, id);
     const [pct, setPct] = useState(() => (custo ? custo.min : 0));
+    const [mirando, setMirando] = useState(false); // escolhendo os alvos dos estados
+    const [escolhidos, setEscolhidos] = useState([]);
+    const nomeNaTela = useNomeNaTela(); // cego: "vulto" em vez do nome (como no Usar das Habilidades)
     if (!t || !custo) return null;
     const maestria = maestriaDe(ficha, id);
     const reg = conexaoDaForca(ficha).tecnicas[id] || {};
@@ -30,6 +70,15 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
     const faixa = custo.max > custo.min;
     const valorPct = Math.round(Math.min(custo.max, Math.max(custo.min, Number(pct) || custo.min)) * 100) / 100; // step livre: o máximo da faixa é alcançável
     const motivo = motivoSemUsar(ficha, id, valorPct);
+    const estados = estadosDaTecnica(ficha, id);
+    const alternarAlvo = (n) => setEscolhidos(l => (l.includes(n) ? l.filter(x => x !== n) : [...l, n]));
+    const clicarUsar = () => {
+        if (estados.length === 0) { usar(id, valorPct, []); return; }
+        setEscolhidos(l => l.filter(n => alvosPossiveis.includes(n)));
+        setMirando(true);
+    };
+    const validos = escolhidos.filter(n => alvosPossiveis.includes(n)); // quem sumiu da vista com o seletor aberto não recebe
+    const confirmar = (alvos) => { usar(id, valorPct, alvos); setMirando(false); setEscolhidos([]); };
     return (
         <li className={`forca-tecnica forca-tecnica--${t.lado}${custo.passiva ? ' forca-tecnica--passiva' : ''}`}>
             <div className="forca-tecnica-cabeca">
@@ -43,6 +92,11 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
                 <span>Usos: {Number(reg.usos) || 0}</span>
             </div>
             <div className="forca-mini-barra" role="meter" aria-label={`Maestria de ${t.nome}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={maestria}><span style={{ width: `${maestria}%` }} /></div>
+            {estados.length > 0 && (
+                <ul className="forca-tecnica-estados" aria-label={`Estados de ${t.nome}`}>
+                    {estados.map((e, i) => <li key={i}>{textoEstado(e)}</li>)}
+                </ul>
+            )}
             <div className="forca-tecnica-acoes">
                 {!custo.passiva && faixa && (
                     <label className="forca-faixa">
@@ -52,10 +106,25 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
                     </label>
                 )}
                 {!custo.passiva && (
-                    <button type="button" className="btn-neon combate-btn-mini forca-usar" disabled={!!motivo} title={motivo || `Gastar ${fmtPct(valorPct)} da Força`} aria-label={`Usar ${t.nome}`} onClick={() => usar(id, valorPct)}>🌌 Usar</button>
+                    <button type="button" className="btn-neon combate-btn-mini forca-usar" disabled={!!motivo || mirando} title={motivo || `Gastar ${fmtPct(valorPct)} da Força`} aria-label={`Usar ${t.nome}`} onClick={clicarUsar}>🌌 Usar</button>
                 )}
                 {motivo && !custo.passiva && <span className="forca-motivo">{motivo}</span>}
             </div>
+            {mirando && (
+                <fieldset className="forca-alvos">
+                    <legend>🎯 Em quem {t.nome} acerta?</legend>
+                    {alvosPossiveis.length === 0
+                        ? <p className="combate-nota">Ninguém à vista para receber os estados.</p>
+                        : alvosPossiveis.map(n => (
+                            <label key={n} className="combate-check"><input type="checkbox" checked={escolhidos.includes(n)} onChange={() => alternarAlvo(n)} /> {nomeNaTela(n)}</label>
+                        ))}
+                    <div className="forca-alvos-acoes">
+                        <button type="button" className="btn-neon combate-btn-mini" disabled={validos.length === 0 || !!motivo} onClick={() => confirmar(validos)} aria-label={`Confirmar ${t.nome}`}>Confirmar ({validos.length})</button>
+                        <button type="button" className="btn-neon combate-btn-mini" disabled={!!motivo} onClick={() => confirmar([])} title="Gasta a Força sem aplicar os estados (errou, ou o alvo não está na lista)">Usar sem alvo</button>
+                        <button type="button" className="btn-neon combate-btn-mini" onClick={() => { setMirando(false); setEscolhidos([]); }}>Cancelar</button>
+                    </div>
+                </fieldset>
+            )}
             {isMestre && (
                 <div className="forca-mestre-linha">
                     <label className="combate-mini-campo forca-ajuste">
@@ -69,6 +138,11 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar }) {
                         <span>Custo fixo (%){custo.fator > 1.0001 ? ' · antes da afinidade' : ''}</span>
                         <input className="input-neon combate-input-curto" type="number" min="0" max="100" placeholder="catálogo" value={conexaoDaForca(ficha).custos[id] ?? ''} onChange={e => atualizar(f => ajustarCustoTecnica(f, id, e.target.value))} aria-label={`Custo fixo de ${t.nome}`} />
                     </label>
+                    <details className="forca-estados-editor">
+                        <summary>🩸 Estados (debuffs){estados.length ? ` (${estados.length})` : ''}</summary>
+                        <p className="combate-nota">O que {t.nome} aplica em quem ela atinge. Ao Usar, o jogador escolhe os alvos e cada um pode resistir com o teste.</p>
+                        <ListaAplicaEstados lista={estados} semCritico onChange={(l) => atualizar(f => definirEstadosTecnica(f, id, l))} />
+                    </details>
                     <button type="button" className="btn-neon combate-btn-mini forca-esquecer" aria-label={`Esquecer ${t.nome}`} onClick={() => { if (window.confirm(`Esquecer ${t.nome}? A maestria, os usos e o custo fixo desta técnica serão apagados.`)) atualizar(f => esquecerTecnica(f, id)); }}>Esquecer</button>
                 </div>
             )}
@@ -141,13 +215,29 @@ export default function ForcaPainel({ modo = 'completo' }) {
     const callSave = useCallSaveAtivo();
     const isMestre = useStore(s => s.isMestre);
     const atualizar = useCallback((fn) => { updateFicha(fn); callSave(); }, [updateFicha, callSave]);
-    const usar = useCallback((id, pct) => {
+    const alvosPossiveis = useAlvosDaForca(nome);
+    // Gasta a Força e, se a técnica tem estados e alguém foi escolhido, aplica neles (teste de resistência, imunidade e regra de PvP
+    // iguais às Habilidades: services/habilidadesEfeitos.js).
+    const usar = useCallback((id, pct, alvos = []) => {
         let resultado = null;
-        updateFicha(f => { resultado = usarTecnicaDaForca(f, id, pct); });
+        let estados = [];
+        updateFicha(f => { resultado = usarTecnicaDaForca(f, id, pct); estados = estadosDaTecnica(f, id); });
         callSave();
-        if (resultado && resultado.ok) {
-            try { enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `${nome || 'Alguém'} ${resultado.texto}` }); } catch (e) { /* sem Feed: o gasto vale mesmo assim */ }
+        if (!resultado || !resultado.ok) return;
+        const partes = [`${nome || 'Alguém'} ${resultado.texto}`];
+        let textoMestre = '';
+        if (estados.length > 0 && alvos.length > 0) {
+            try {
+                const t = tecnicaDaForca(id);
+                const efeitos = aplicarEfeitosDaHabilidade({ hab: { nome: t ? t.nome : id, tipo: 'ativa', estados }, poder: null, alvos, usuario: { nome, updateFicha, salvar: callSave } });
+                partes.push(...efeitos.textos);
+                textoMestre = (efeitos.textosMestre || []).join(' · ');
+            } catch (e) {
+                console.error('Estados da técnica da Força falharam', e);
+                partes.push('⚠️ Não consegui aplicar os estados: aplique à mão.');
+            }
         }
+        try { enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: partes.join(' · '), ...(textoMestre ? { textoMestre } : {}) }); } catch (e) { /* sem Feed: o gasto vale mesmo assim */ }
     }, [updateFicha, callSave, nome]);
 
     if (!ficha) return null;
@@ -200,7 +290,7 @@ export default function ForcaPainel({ modo = 'completo' }) {
                 <h3 className="combate-cartao-titulo">✨ Técnicas conhecidas ({conhecidas.length})</h3>
                 {conhecidas.length === 0
                     ? <p className="combate-nota">{isMestre ? (modo === 'combate' ? 'Ensine técnicas no Grimório › Elementos, Capítulo 14 (A Força).' : 'Ensine técnicas pelo Catálogo abaixo.') : 'Nenhuma técnica ainda: o Mestre ensina pelo Catálogo.'}</p>
-                    : <ul className="forca-lista">{conhecidas.map(id => <CartaoTecnica key={id} id={id} ficha={ficha} isMestre={isMestre && modo === 'completo'} atualizar={atualizar} usar={usar} />)}</ul>}
+                    : <ul className="forca-lista">{conhecidas.map(id => <CartaoTecnica key={id} id={id} ficha={ficha} isMestre={isMestre && modo === 'completo'} atualizar={atualizar} usar={usar} alvosPossiveis={alvosPossiveis} />)}</ul>}
             </section>
 
             {modo === 'completo' && <Catalogo ficha={ficha} isMestre={isMestre} atualizar={atualizar} />}

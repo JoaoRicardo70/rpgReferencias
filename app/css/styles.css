@@ -6318,3 +6318,12 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .gp-dominio-barra { margin: 4px 0; }
 .gp-dominio-barra > span { background: var(--cor-dominio, var(--cor-elemento, currentColor)); }
 .dominios-so-mestre { margin: 6px 0 0; font-size: 0.85em; opacity: 0.8; }
+
+/* 🩸 Estados (debuffs) nas técnicas da Força e no formulário de nova magia */
+.forca-tecnica-estados { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.85em; }
+.forca-tecnica-estados li { padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; opacity: 0.9; }
+.forca-alvos { margin: 8px 0 0; padding: 8px 10px; border: 1px dashed currentColor; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.forca-alvos legend { font-weight: bold; padding: 0 4px; }
+.forca-alvos-acoes { width: 100%; display: flex; gap: 8px; margin-top: 4px; }
+.forca-estados-editor { width: 100%; margin-top: 6px; }
+.forca-estados-editor > summary, .estados-form-tecnica > summary { cursor: pointer; font-weight: bold; }
