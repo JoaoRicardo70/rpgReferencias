@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useElementosForm, emogis, cores, NIVEIS_DOMINIO } from './ElementosFormContext';
 import { faixaCustoDoElemento, textoFaixa } from '../../core/custoPadrao';
-import { getNivelDominio, getNivelDominioTreinado, pctDoNivelDominio, fatorCustoDominio } from '../../core/dominios';
+import { getNivelDominio, getNivelDominioSemEfeitos, getNivelDominioTreinado, pctDoNivelDominio, fatorCustoDominio } from '../../core/dominios';
 
 // 🎚️ DOMÍNIO DO ELEMENTO (topo do capítulo, no estilo da barra da Força).
 //   O Domínio continua em níveis na Hierarquia (página 3); aqui ele aparece como % (nível × 10).
@@ -26,6 +26,7 @@ export default function ElementosDominioBarra() {
 
     const nivel = getNivelDominio(minhaFicha, elemSelecionado);
     const treinado = getNivelDominioTreinado(minhaFicha, elemSelecionado);
+    const semEfeitos = getNivelDominioSemEfeitos(minhaFicha, elemSelecionado);
     const pct = pctDoNivelDominio(nivel);
     const pctTreinado = pctDoNivelDominio(treinado);
     const info = NIVEIS_DOMINIO[nivel];
@@ -58,7 +59,8 @@ export default function ElementosDominioBarra() {
                     {avisoPadrao && <span role="status"> {avisoPadrao}</span>}
                 </p>
             )}
-            {nivel > treinado && <p className="combate-nota">A Hierarquia garante pelo menos Nv. {nivel} neste elemento (treinado: Nv. {treinado}).</p>}
+            {nivel > semEfeitos && <p className="combate-nota">🌪️ +{nivel - semEfeitos} Nv. pelos efeitos ligados agora (Formas, itens...).</p>}
+            {semEfeitos > treinado && <p className="combate-nota">A Hierarquia garante pelo menos Nv. {semEfeitos} neste elemento (treinado: Nv. {treinado}).</p>}
             {isMestreElem ? (
                 <label className="combate-mini-campo forca-ajuste dominio-elemento-ajuste">
                     <span>Domínio treinado (Mestre)</span>

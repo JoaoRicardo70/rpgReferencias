@@ -55,14 +55,18 @@ export function rotuloAlvoDano(alvo) {
 // Atributos de efeito cujo escopo (opcional) é um alvo de dano; vazio = todo dano.
 // O converter_elemento (core/converterElemento.js) usa o mesmo campo, mas só aceita um elemento: aquele em que o golpe recebido se transforma.
 export const ATRIBUTO_CONVERTER_ELEMENTO = 'converter_elemento';
-export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa', ATRIBUTO_CONVERTER_ELEMENTO];
+// O dominio_elemental (core/dominioDosEfeitos.js) também: o elemento cujo Domínio sobe.
+export const ATRIBUTO_DOMINIO_ELEMENTAL = 'dominio_elemental';
+export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa', ATRIBUTO_CONVERTER_ELEMENTO, ATRIBUTO_DOMINIO_ELEMENTAL];
+// Estes exigem UM elemento no escopo.
+export const pedeElemento = (atributo) => atributo === ATRIBUTO_CONVERTER_ELEMENTO || atributo === ATRIBUTO_DOMINIO_ELEMENTAL;
 
 const ehElementoDeDestino = (id) => id !== 'fisico' && ELEMENTOS_SISTEMA.some(e => e.id === id);
 
 // Como normalizarAlvoDano, mas pela regra do atributo (null = inválido para ele).
 export function normalizarAlvoDoEfeito(atributo, valor) {
     const alvo = normalizarAlvoDano(valor);
-    if (atributo !== ATRIBUTO_CONVERTER_ELEMENTO) return alvo;
+    if (!pedeElemento(atributo)) return alvo;
     return alvo && ehElementoDeDestino(alvo) ? alvo : null;
 }
 
@@ -72,8 +76,8 @@ export function campoEscopoDaReducao(atributo, escopo) {
     return alvo ? { escopo: alvo } : {};
 }
 
-// " contra Elementos Avançados", " em Água" ('' nos outros efeitos). Conversão sem elemento não faz nada: o texto avisa.
-export const textoContraDoEfeito = (e) => (e && e.atributo === ATRIBUTO_CONVERTER_ELEMENTO && !e.escopo ? ' (falta escolher o elemento)' : e && e.escopo && ATRIBUTOS_COM_ESCOPO_DANO.includes(e.atributo) ? ` ${e.atributo === ATRIBUTO_CONVERTER_ELEMENTO ? 'em' : 'contra'} ${rotuloAlvoDano(e.escopo)}` : '');
+// " contra Elementos Avançados", " em Água" ('' nos outros efeitos). Quem pede elemento não faz nada sem ele: o texto avisa.
+export const textoContraDoEfeito = (e) => (e && pedeElemento(e.atributo) && !e.escopo ? ' (falta escolher o elemento)' : e && e.escopo && ATRIBUTOS_COM_ESCOPO_DANO.includes(e.atributo) ? ` ${pedeElemento(e.atributo) ? 'em' : 'contra'} ${rotuloAlvoDano(e.escopo)}` : '');
 
 // Grupos para os seletores (`Todo dano` fica por conta de quem usa).
 export const GRUPOS_ALVO_DANO = [
@@ -83,5 +87,5 @@ export const GRUPOS_ALVO_DANO = [
     { titulo: 'Polaridade do elemento', itens: Object.values(POLARIDADES).map(p => ({ id: `pol:${p.id}`, rotulo: `${p.icone} Elemento ${p.nome}` })) },
     ...CATEGORIAS_ELEMENTO.map(c => ({ titulo: c, itens: ELEMENTOS_SISTEMA.filter(e => e.categoria === c).map(e => ({ id: e.id, rotulo: `${e.icone} ${e.nome}` })) })),
 ];
-// Só os elementos em que um golpe pode ser convertido.
+// Só elementos (converter_elemento e dominio_elemental).
 export const GRUPOS_ELEMENTO_DESTINO = GRUPOS_ALVO_DANO.map(g => ({ ...g, itens: g.itens.filter(i => ehElementoDeDestino(i.id)) })).filter(g => g.itens.length > 0);

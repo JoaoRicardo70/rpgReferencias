@@ -33,7 +33,7 @@ import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDoPoder, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriasNaoLiberadas, idCategoriaPoder, usaMaestriaRequerida, textoGrauSingularidade, DICA_LIBERAR_CATEGORIAS } from '../../core/categoriasPoder';
 import { SECOES_FORM, resumirSecoes, rascunhoTemConteudo } from '../../core/rascunhoPoder';
-import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import FormasEditor from '../shared/FormasEditor';
 import BotaoCatalogoRacas from '../shared/BotaoCatalogoRacas';
 import EstagioControle from './EstagioControle';
@@ -124,6 +124,7 @@ const FALLBACK = <div style={{ opacity: 0.5, padding: 10 }}>Poderes provider nã
 // não teria efeito nenhum. Efeitos antigos com DANO continuam salvos, só não aparecem pra escolha.
 const ATRIBUTOS_PODERES = [
     ...ATRIBUTOS_AGRUPADOS.map(g => ({ ...g, options: g.options.filter(o => o !== 'dano') })).filter(g => g.options.length > 0),
+    GRUPO_DOMINIO_ELEMENTAL,
     { label: '⚡ POTÊNCIA DO SCOUTER', options: ['poder_direto'] },
     GRUPO_REACOES,
     GRUPO_IDENTIFICACAO

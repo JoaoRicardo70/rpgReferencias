@@ -7,6 +7,7 @@
 // ==========================================
 
 import { pisoDominioElemental } from './vertentes.js';
+import { bonusDominioDosEfeitos } from './dominioDosEfeitos.js';
 
 const NIVEL_MAX_DOMINIO = 10;
 
@@ -94,8 +95,18 @@ function normalizarNome(nome) {
 // definido). Ignoramos qualquer chave sem .nivel pra nunca deixar esse resíduo "roubar" a busca
 // de um Domínio real que o jogador tenha criado com um nome parecido.
 // 🌪️ O elemento oficial de um nível Elemental da Hierarquia (Poder/Infinity/Singularidade) nunca fica abaixo do piso do nível
-// (core/vertentes.js > pisoDominioElemental): vale o maior entre o treinado e o piso.
+// (core/vertentes.js > pisoDominioElemental): vale o maior entre o treinado e o piso. Em cima disso entram os níveis dos efeitos
+// `dominio_elemental` que valem agora (Forma ligada...), até o teto.
 export function getNivelDominio(ficha, nomeDominio) {
+    if (!ficha || !nomeDominio) return 0;
+    const base = getNivelDominioSemEfeitos(ficha, nomeDominio);
+    // O bônus de Raio também vale em Raio Verdadeiro, mas só para quem já domina a forma Verdadeira: não a cria do zero.
+    if (base === 0 && /\sverdadeir[oa]$/i.test(nomeDoDominio(nomeDominio).trim())) return 0;
+    return Math.min(NIVEL_MAX_DOMINIO, base + bonusDominioDosEfeitos(ficha, nomeDominio));
+}
+
+// Treinado ou piso da Hierarquia, sem os efeitos.
+export function getNivelDominioSemEfeitos(ficha, nomeDominio) {
     if (!ficha || !nomeDominio) return 0;
     return Math.min(NIVEL_MAX_DOMINIO, Math.max(getNivelDominioTreinado(ficha, nomeDominio), pisoDominioElemental(ficha, nomeDominio)));
 }
@@ -200,7 +211,7 @@ export function pctDoNivelDominio(nivel) {
     return Math.round(limitarNivel(nivel) * (100 / NIVEL_MAX_DOMINIO));
 }
 
-// % do Domínio efetivo (treinado ou piso da Hierarquia) de um elemento.
+// % do Domínio efetivo (treinado ou piso da Hierarquia, mais os efeitos) de um elemento.
 export function getPctDominio(ficha, nomeDominio) {
     return pctDoNivelDominio(getNivelDominio(ficha, nomeDominio));
 }
