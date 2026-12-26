@@ -6,13 +6,15 @@
 //   • Leis com efeito: Peso (Evasiva), Fragilidade (Resistência), Hesitação (Acerto) e Lentidão (Iniciativa). A força é a do nível
 //     de quem decretou (3 / 6 / 10), gravada na aprovação. Lei livre = só a regra escrita (o Mestre arbitra).
 //   • Quem obedece: todos na cena ativa, menos quem decretou (ou só os inimigos dele, se a Lei disser). Autoridade: quem está
-//     ACIMA na Hierarquia da Alma do que o nível da Lei não se curva a ela (uma Lei de Poder não prende um Infinity).
+//     ACIMA na Hierarquia da Alma do que o nível da Lei não se curva a ela (uma Lei de Poder não prende um Infinity), nem quem tem
+//     mais Autoridade de Realidade que o autor (core/realidade.js: Comum < Filho da Realidade < A Singularidade < Divindade).
 //   • Leis do mesmo tipo não somam: vale a mais forte. O total por atributo não passa de -LIMITE_LEIS.
 // ==========================================
 import { relacaoEntre } from './lados.js';
 import { naCena } from './aliadosEmCampo.js';
 import useStore from '../stores/useStore.js';
 import { maximoDeLeis, nivelDaVertente, nivelHierarquico, POTENCIA_LEI, NIVEIS_HIERARQUIA } from './vertentes.js';
+import { nivelAutoridadeRealidade } from './realidade.js';
 
 export const TIPOS_LEI = [
     { id: 'livre', rotulo: '📜 Lei livre', dica: 'Só a regra escrita; o Mestre arbitra.', atributo: '' },
@@ -112,6 +114,8 @@ export function coletarEfeitosDasLeis({ alvo, personagens, cenario, cenaId }) {
             const atributo = infoTipoLei(lei.tipo).atributo;
             if (!atributo) return;
             if (lei.nivel > 0 && autoridadeAlvo > lei.nivel) return; // acima na Hierarquia: não se curva
+            // Mais Autoridade de Realidade que o autor (core/realidade.js) também livra. A Lei do próprio Mestre (nível 0, ficha sem a Vertente) vale para todos; decretada pelo Mestre numa ficha com a Vertente, ela usa o nível do dono.
+            if (lei.nivel > 0 && nivelAutoridadeRealidade(alvo.dados) > nivelAutoridadeRealidade(autor)) return;
             if (lei.alcance === 'inimigos' && relacaoEntre(cenario, alvo.dados, autor) !== 'hostil') return;
             const valor = -potenciaDaLei(lei.nivel);
             if (porAtributo[atributo] === undefined || valor < porAtributo[atributo]) porAtributo[atributo] = valor;

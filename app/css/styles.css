@@ -5971,3 +5971,69 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .leis-cena-texto { font-weight: bold; font-style: italic; }
 .leis-cena-meta, .leis-cena-nota { font-size: 0.78em; opacity: 0.75; }
 .leis-cena-nota { margin: 6px 0 0; }
+/* 🌀 Manipulação de Realidade (pág. IV) */
+.classif-pagina--realidade { --classif-cor: #4fc3ff; }
+.realidade-escada { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 0.88em; }
+.realidade-degrau { opacity: 0.6; }
+.realidade-degrau--atual { opacity: 1; color: var(--classif-cor); }
+.realidade-resultado { margin: 0; padding: 8px 10px; border-left: 3px solid var(--classif-cor); background: color-mix(in srgb, var(--classif-cor) 8%, transparent); font-weight: bold; }
+.realidade-resultado--disputa { border-left-color: #ffcc00; }
+
+/* 👁️ Reino Interior (pág. VI): Pactos, Espíritos e Entidades Seladas */
+.pactos-pagina { --pacto-cor: #8a2be2; --pacto-sync: #00aa88; width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.pactos-cabeca { text-align: center; padding-bottom: 10px; border-bottom: 2px solid currentColor; }
+.pactos-titulo { margin: 0; font-size: 2em; font-style: italic; color: var(--pacto-cor); }
+.pactos-subtitulo { margin: 5px 0 0; font-size: 0.9em; opacity: 0.8; }
+.pactos-resumo { margin: 6px 0 0; font-size: 0.8em; font-weight: bold; opacity: 0.85; }
+.pactos-lista { display: flex; flex-direction: column; gap: 10px; }
+.pacto-cartao { border-left: 4px solid #999; border-radius: 6px; background: rgba(0, 0, 0, 0.04); }
+.pacto-cartao--ativo { border-left-color: var(--pacto-sync); }
+.pacto-cartao-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; cursor: pointer; }
+.pacto-cartao-nome { font-weight: bold; font-size: 1.15em; }
+.pacto-cartao--ativo .pacto-cartao-nome { color: var(--pacto-sync); }
+.pacto-cartao-meta { flex: 1 1 auto; font-size: 0.8em; opacity: 0.75; }
+.pacto-estado { font-size: 0.75em; font-weight: bold; padding: 2px 10px; border-radius: 20px; border: 1px solid #999; }
+.pacto-estado--ativo { border-color: var(--pacto-sync); background: var(--pacto-sync); color: #fff; }
+.pacto-cartao-corpo { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+.pacto-acoes, .pacto-form-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.pacto-botao { width: auto; padding: 6px 12px; font: inherit; font-size: 0.85em; font-weight: bold; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.pacto-botao--sync.ativo { border-color: var(--pacto-sync); background: var(--pacto-sync); color: #fff; }
+.pacto-botao--perigo { border-color: #ff003c; color: #ff003c; }
+.pacto-botao--principal { flex: 1 1 200px; padding: 10px; border: 2px solid var(--pacto-cor); color: var(--pacto-cor); }
+.pacto-botao--novo { align-self: stretch; padding: 12px; border: 2px dashed var(--pacto-cor); color: var(--pacto-cor); font-size: 1em; }
+.pacto-descricao { margin: 0; font-size: 0.85em; font-style: italic; white-space: pre-wrap; line-height: 1.4; opacity: 0.85; }
+.pacto-buffs { padding-top: 8px; border-top: 1px dashed currentColor; }
+.pacto-dica { margin: 4px 0 0; font-size: 0.75em; font-style: italic; opacity: 0.65; }
+.pacto-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.pacto-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 4px; font-size: 0.75em; }
+.pacto-chip--ativo { color: #0088aa; background: rgba(0, 136, 170, 0.1); border: 1px solid rgba(0, 136, 170, 0.5); }
+.pacto-chip--passivo { color: #aa0088; background: rgba(170, 0, 136, 0.1); border: 1px solid rgba(170, 0, 136, 0.5); }
+.pacto-chip-remover { background: none; border: none; color: #ff003c; cursor: pointer; font-weight: bold; padding: 0; }
+.pacto-formas { padding-top: 8px; border-top: 1px solid currentColor; }
+.pacto-formas-resumo { cursor: pointer; font-size: 0.85em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; margin-bottom: 8px; }
+.pacto-form { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 2px dashed var(--pacto-cor); border-radius: 8px; background: rgba(0, 0, 0, 0.03); }
+.pacto-form-titulo { margin: 0; color: var(--pacto-cor); font-size: 1.3em; }
+.pacto-form-linha { display: flex; flex-wrap: wrap; gap: 12px; }
+.pacto-campo { flex: 1 1 150px; display: flex; flex-direction: column; }
+.pacto-campo--largo { flex: 2 1 200px; }
+.pacto-rotulo { font-size: 0.8em; opacity: 0.7; }
+.pacto-select { width: 100%; padding: 5px; background: transparent; color: inherit; border: none; border-bottom: 1px dashed currentColor; outline: none; font-family: inherit; font-size: 0.9em; }
+.pacto-select option, .pacto-select optgroup { color: #000; }
+.pacto-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85em; cursor: pointer; }
+.pacto-efeitos { margin: 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
+.pacto-efeitos--ativo .pacto-efeitos-titulo { color: #0088aa; }
+.pacto-efeitos--passivo .pacto-efeitos-titulo { color: #aa0088; }
+.pacto-efeitos-titulo { font-size: 0.85em; font-weight: bold; padding: 0 4px; }
+.pacto-efeitos-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr 80px auto; gap: 6px; align-items: end; font-size: 0.85em; }
+@media screen and (max-width: 600px) {
+    .pacto-efeitos-form { grid-template-columns: 1fr 1fr; }
+    .pacto-efeitos-form > :first-child { grid-column: 1 / -1; }
+    .pactos-titulo { font-size: 1.6em; }
+}
+.pacto-cartao-resumo, .pacto-formas-resumo { list-style: none; }
+.pacto-cartao-resumo::-webkit-details-marker, .pacto-formas-resumo::-webkit-details-marker { display: none; }
+.pacto-cartao-resumo::before, .pacto-formas-resumo::before { content: '▸'; display: inline-block; transition: transform .15s; opacity: 0.7; }
+.pacto-cartao[open] > .pacto-cartao-resumo::before, .pacto-formas[open] > .pacto-formas-resumo::before { transform: rotate(90deg); }
+.pacto-cartao-nome { margin: 0; font-size: 1.15em; }
+.pacto-chip-remover { padding: 2px 6px; min-width: 24px; min-height: 24px; }
+.pacto-efeitos { min-width: 0; }

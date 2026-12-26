@@ -159,7 +159,8 @@ describe('coletarEfeitosDasLeis', () => {
         expect(rodar(naC1({ h: { infinity: true } }), autor)).toEqual([]);
         expect(rodar(naC1({ h: { poder: true } }), autor)).toHaveLength(1); // igual: obedece
         expect(rodar(naC1({ h: {} }), autor)[0].valor).toBe(-3);
-        expect(rodar(naC1({ h: { singularidade: '0' } }), { A: naC1({ leis: [lei({ nivel: 3 })] }) })[0].valor).toBe(-10);
+        // Singularidade Grau 1 (sem Autoridade de Realidade própria) obedece a uma Lei de nível 3; a Grau 0 tem a Autoridade da Singularidade (core/realidade.js).
+        expect(rodar(naC1({ h: { singularidade: '1' } }), { A: naC1({ leis: [lei({ nivel: 3 })] }) })[0].valor).toBe(-10);
     });
     it('Lei de nível 0 (Mestre) vale para todos, até Singularidade', () => {
         const r = rodar(naC1({ h: { singularidade: '0' } }), { NPC: naC1({ leis: [lei({ nivel: 0 })] }) });

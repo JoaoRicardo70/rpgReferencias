@@ -283,8 +283,12 @@ describe('PactosPanel — editar Pacto (⚙️) bloqueado enquanto .ativo === tr
         fireEvent.click(screen.getByText('⚙️'));
 
         expect(window.alert).toHaveBeenCalledWith('Desative a sincronização do Pacto antes de editá-lo!');
-        // O formulário continua no modo "Vincular Nova Entidade" (não entrou em modo edição)
+        // Não entra em modo edição: o formulário segue recolhido atrás do botão "Vincular Nova Entidade" (com Pactos na lista ele começa fechado).
+        expect(screen.queryByText(/Editar Entidade/)).toBeNull();
         expect(screen.getByText(/Vincular Nova Entidade/)).toBeDefined();
+        expect(screen.queryByPlaceholderText('Ex: Kurama, Sukuna, Sylphie')).toBeNull();
+        // Ao abrir o formulário, ele vem vazio (nada do Pacto ativo foi carregado).
+        fireEvent.click(screen.getByText(/Vincular Nova Entidade/));
         expect(screen.getByPlaceholderText('Ex: Kurama, Sukuna, Sylphie').value).toBe('');
     });
 

@@ -87,7 +87,7 @@ export function textoInfluencia(vertente, nivel, elemento = '') {
     if (!id || !n) return '';
     if (id === 'Acumulativo') return `Stacks por Turno ganham +${1 + n} por turno; a Adaptação rende mais a cada nível.`;
     if (id === 'Elemental') return `O Domínio de ${elemento || 'seu elemento'} nunca fica abaixo do nível ${PISO_DOMINIO_ELEMENTAL[n]}.`;
-    if (id === 'Conceitual') return `Até ${n} Lei${n === 1 ? '' : 's'} da Cena ao mesmo tempo, força ${POTENCIA_LEI[n]}; ${n >= 3 ? 'ninguém está acima: toda a cena obedece.' : `quem está acima de ${POR_NIVEL_ID[NIVEIS_HIERARQUIA[n - 1].id].rotulo} na Hierarquia não obedece.`}`;
+    if (id === 'Conceitual') return `Até ${n} Lei${n === 1 ? '' : 's'} da Cena ao mesmo tempo, força ${POTENCIA_LEI[n]}; ${n >= 3 ? 'ninguém está acima na Hierarquia; só não obedece quem tem mais Autoridade de Realidade que você.' : `quem está acima de ${POR_NIVEL_ID[NIVEIS_HIERARQUIA[n - 1].id].rotulo} na Hierarquia não obedece, nem quem tem mais Autoridade de Realidade que você.`}`;
     if (id === 'Utilitario') return `A Matriz guarda até ${CAPACIDADE_MATRIZ[n]} cópias com efeito.`;
     return '';
 }

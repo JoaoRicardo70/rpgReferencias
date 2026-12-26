@@ -16,6 +16,8 @@ import { TIPOS_LEI, ALCANCES_LEI, leisDaFicha, podeDecretar, decretarLei, aprova
 import { ALVOS_COPIA, LIMITE_VALOR_COPIA, copiasDaFicha, copiasEmEfeito, registrarCopia, aprovarCopia, removerCopia, aprendidasDeOutros, rotuloAlvoCopia } from '../../core/matrizCopias';
 import { getNivelDominioTreinado } from '../../core/dominios';
 import { enviarParaFeed } from '../../services/firebase-sync';
+import { ehNpc } from '../../core/tipoPersonagem';
+import { TECNICAS_REALIDADE, AUTORIDADES_REALIDADE, tecnicaDeRealidade, autoridadeDeRealidade, infoTecnica, infoAutoridade, compararRealidade } from '../../core/realidade';
 import {
     SELOS_HIERARQUIA, GRAUS_HIERARQUIA, GRAU_PADRAO_SINGULARIDADE, CAPITULO_DA_VERTENTE, LABEL_CAPITULO_CLASSIFICACAO,
     lerSelosHierarquia, grauDaSingularidade, grauParaReligar, valorDoSelo, partesVisiveisClassificacao, parteSeladaParaJogador,
@@ -788,7 +790,7 @@ function PaginaConceitual() {
         <div className="fade-in classif-pagina classif-pagina--vertente">
             <div className="classif-cat-cabeca">
                 <div className="classif-cat-titulo">🧩 Leis da Cena</div>
-                <div className="classif-cat-regra">Anomalias conceituais reescrevem a realidade. Aprovada pelo Mestre, a Lei é anunciada no Feed e aparece no Mapa para a mesa toda. Quem está acima do nível da Lei na Hierarquia da Alma não é obrigado a obedecer.</div>
+                <div className="classif-cat-regra">Anomalias conceituais reescrevem a realidade. Aprovada pelo Mestre, a Lei é anunciada no Feed e aparece no Mapa para a mesa toda. Não obedece quem está acima do nível da Lei na Hierarquia da Alma ou tem mais Autoridade de Realidade que você; a Lei do próprio Mestre (decretada numa ficha sem a Vertente) vale para todos.</div>
             </div>
             <div className="singular-numeros">
                 <span>{nivel > 0 ? `${rotuloNivel(nivel)}: até ${max} Lei${max === 1 ? '' : 's'}, força ${potenciaDaLei(nivel)}` : 'Sem a Vertente Conceitual'}</span>
@@ -897,6 +899,51 @@ function PaginaUtilitaria() {
     );
 }
 
+// 🌀 MANIPULAÇÃO DE REALIDADE (core/realidade.js): Técnica (o que reescreve) e Autoridade (quem prevalece). Só o Mestre marca.
+function PaginaRealidade() {
+    const { minhaFicha, updateFicha, callSave, isMestre, nomeFicha } = useClassificacao();
+    const personagens = useStore(s => s.personagens);
+    const [oponente, setOponente] = useState('');
+    const tecnica = tecnicaDeRealidade(minhaFicha);
+    const autoridade = autoridadeDeRealidade(minhaFicha);
+    const autoridadeMarcada = String(minhaFicha?.hierarquia?.realidadeAutoridade ?? '');
+    // Jogador só compara com outros jogadores (a Autoridade/Técnica de NPC é segredo do Mestre).
+    const outros = Object.keys(personagens || {}).filter(n => n !== nomeFicha && personagens[n] && typeof personagens[n] === 'object' && (isMestre || !ehNpc(personagens[n]))).sort((a, b) => a.localeCompare(b));
+    const choque = oponente && outros.includes(oponente) ? compararRealidade(minhaFicha, personagens[oponente], { a: nomeFicha || 'Você', b: oponente }) : null;
+    const gravar = (campo, valor) => { if (!isMestre) return; updateFicha(f => { if (!f.hierarquia) f.hierarquia = {}; f.hierarquia[campo] = valor; }); callSave(); };
+    return (
+        <div className="fade-in classif-pagina classif-pagina--realidade">
+            <div className="classif-cat-cabeca">
+                <div className="classif-cat-titulo">🌀 Manipulação de Realidade</div>
+                <div className="classif-cat-regra">A Técnica diz o que você reescreve; a Autoridade diz quem prevalece quando duas manipulações se chocam. Num choque vale a Autoridade, depois a Técnica e, empatadas, a Disputa de Poder. Quem tem mais Autoridade que o autor de uma Lei da Cena não obedece a ela.</div>
+            </div>
+            <label className="classif-rotulo" htmlFor="classif-realidade-tecnica">Técnica:</label>
+            <select id="classif-realidade-tecnica" className="classif-select" value={tecnica} disabled={!isMestre} onChange={e => gravar('realidadeTecnica', Number(e.target.value))}>
+                {TECNICAS_REALIDADE.map(t => <option key={t.nivel} value={t.nivel}>{t.rotulo}</option>)}
+            </select>
+            <p className="classif-dica">{infoTecnica(tecnica).alcance}</p>
+            <label className="classif-rotulo" htmlFor="classif-realidade-autoridade">Autoridade:</label>
+            <select id="classif-realidade-autoridade" className="classif-select" value={autoridadeMarcada} disabled={!isMestre} onChange={e => gravar('realidadeAutoridade', e.target.value)}>
+                <option value="">Automática ({infoAutoridade(autoridadeDeRealidade({ hierarquia: { ...(minhaFicha?.hierarquia || {}), realidadeAutoridade: '' } })).rotulo})</option>
+                {AUTORIDADES_REALIDADE.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
+            </select>
+            <ol className="realidade-escada" aria-label="Escada de Autoridade">
+                {AUTORIDADES_REALIDADE.map(a => (
+                    <li key={a.id} className={`realidade-degrau${a.id === autoridade ? ' realidade-degrau--atual' : ''}`} aria-current={a.id === autoridade ? 'true' : undefined}>
+                        <strong>{a.rotulo}</strong> <span className="classif-dica">{a.dica}</span>
+                    </li>
+                ))}
+            </ol>
+            <h3 className="singular-subtitulo">⚔️ Confronto de Realidade</h3>
+            <select className="classif-select" aria-label="Confrontar com" value={oponente} onChange={e => setOponente(e.target.value)}>
+                <option value="">Escolha com quem comparar...</option>
+                {outros.map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {choque && <p className={`realidade-resultado realidade-resultado--${choque.vencedor}`} role="status">{choque.texto}</p>}
+        </div>
+    );
+}
+
 // ==========================================
 // 🚀 O RENDERIZADOR PRINCIPAL DO LIVRO
 // ==========================================
@@ -923,5 +970,6 @@ function ConteudoDinamico() {
     if (abaAtual === 'elemental') return <PaginaReator />;
     if (abaAtual === 'conceitual') return <PaginaConceitual />;
     if (abaAtual === 'utilitario') return <PaginaUtilitaria />;
+    if (abaAtual === 'realidade') return <PaginaRealidade />;
     return null;
 }

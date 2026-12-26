@@ -32,7 +32,7 @@ export default function LeisDaCenaPainel() {
                     );
                 })}
             </ul>
-            <p className="leis-cena-nota">Quem está acima do nível da Lei na Hierarquia da Alma não obedece.</p>
+            <p className="leis-cena-nota">Não obedece quem está acima do nível da Lei na Hierarquia da Alma ou tem mais Autoridade de Realidade que o autor. A Lei do próprio Mestre (decretada numa ficha sem a Vertente Conceitual) vale para todos.</p>
         </section>
     );
 }

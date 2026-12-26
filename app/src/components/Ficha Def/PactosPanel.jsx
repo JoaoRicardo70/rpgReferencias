@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { capturarMaximosAtuais, rescalarVitaisProporcional } from '../../core/vitals';
 import { ATRIBUTOS_AGRUPADOS_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import { CLASSES_OPTIONS } from '../ficha/FichaFormContext';
@@ -27,17 +27,17 @@ const ATRIBUTOS_PACTOS = [
     { label: '⚡ POTÊNCIA DO SCOUTER', options: ['poder_direto'] }
 ];
 
-const CampoMagico = ({ valor, onChange, onBlur, placeholder, styleExtra = {}, type = "text" }) => (
+const CampoMagico = ({ valor, onChange, onBlur, placeholder, styleExtra = {}, type = "text", ariaLabel }) => (
     <input
         type={type} value={valor || ''} onChange={e => onChange(e.target.value)}
-        onBlur={onBlur} placeholder={placeholder}
+        onBlur={onBlur} placeholder={placeholder} aria-label={ariaLabel || placeholder}
         style={{ background: 'transparent', border: 'none', borderBottom: '1px dashed currentColor', fontFamily: 'inherit', fontSize: 'inherit', color: 'inherit', fontWeight: 'inherit', fontStyle: 'inherit', outline: 'none', padding: '5px', width: '100%', ...styleExtra }}
     />
 );
 
-const AreaMagica = ({ valor, onChange, onBlur, placeholder, styleExtra = {} }) => (
+const AreaMagica = ({ valor, onChange, onBlur, placeholder, styleExtra = {}, ariaLabel }) => (
     <textarea
-        value={valor || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+        value={valor || ''} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={ariaLabel || placeholder}
         onBlur={onBlur}
         style={{ width: '100%', minHeight: '60px', background: 'transparent', border: 'none', borderBottom: '2px dotted currentColor', color: 'inherit', fontFamily: 'inherit', padding: '8px', outline: 'none', resize: 'vertical', whiteSpace: 'pre-wrap', ...styleExtra }}
     />
@@ -45,34 +45,55 @@ const AreaMagica = ({ valor, onChange, onBlur, placeholder, styleExtra = {} }) =
 
 const estadoInicialDraft = { nome: '', descricao: '', elemento: '', classe: '', zeraCusto: false, efeitos: [], efeitosPassivos: [] };
 
+const textoEfeito = (e) => {
+    const v = String(e.valor ?? '');
+    const sinal = /^[-+]/.test(v) ? '' : '+';
+    return `${e.nome}: ${String(e.atributo || '').replace(/_/g, ' ')} ${e.propriedade || ''} ${sinal}${v}`.replace(/\s+/g, ' ').trim();
+};
+
 // 🔥 Definido FORA do PactosPanel de propósito: um componente redefinido a cada
 // render (dentro do corpo de outro componente) faz o React desmontar e remontar
 // toda a subárvore a cada tecla digitada, derrubando o foco do campo de texto e
 // embaralhando a digitação — por isso recebe addEfeito/removeEfeito por prop.
-const EditorEfeitos = ({ titulo, cor, isAtivo, draftBuffs, novo, setNovo, addEfeito, removeEfeito }) => (
-    <div style={{ marginBottom: 15 }}>
-        <h5 style={{ color: cor, margin: '0 0 5px 0', fontSize: '0.85em' }}>{titulo}</h5>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 70px auto', gap: 5, marginBottom: 8 }}>
-            <CampoMagico valor={novo.nome} onChange={v => setNovo(n => ({ ...n, nome: v }))} placeholder="Nome do Efeito" styleExtra={{ fontSize: '0.85em' }} />
-            <select value={novo.atributo} onChange={e => setNovo(n => ({ ...n, atributo: e.target.value, propriedade: ajustarPropriedade(e.target.value, n.propriedade) }))} style={{ background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', outline: 'none', fontFamily: 'inherit', fontSize: '0.85em' }}>
-                {ATRIBUTOS_PACTOS.map(g => <optgroup key={g.label} label={g.label} style={{ color: '#000' }}>{g.options.map(a => <option key={a} value={a} style={{ color: '#000' }}>{a.replace('_', ' ').toUpperCase()}</option>)}</optgroup>)}
+const EditorEfeitos = ({ titulo, tipo, isAtivo, draftBuffs, novo, setNovo, addEfeito, removeEfeito }) => (
+    <fieldset className={`pacto-efeitos pacto-efeitos--${tipo}`}>
+        <legend className="pacto-efeitos-titulo">{titulo}</legend>
+        <div className="pacto-efeitos-form">
+            <CampoMagico valor={novo.nome} onChange={v => setNovo(n => ({ ...n, nome: v }))} placeholder="Nome do Efeito" ariaLabel={`Nome do efeito (${tipo})`} />
+            <select className="pacto-select" aria-label={`Atributo do efeito (${tipo})`} value={novo.atributo} onChange={e => setNovo(n => ({ ...n, atributo: e.target.value, propriedade: ajustarPropriedade(e.target.value, n.propriedade) }))}>
+                {ATRIBUTOS_PACTOS.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}</optgroup>)}
             </select>
-            <select value={novo.propriedade} onChange={e => setNovo(n => ({ ...n, propriedade: e.target.value }))} style={{ background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', outline: 'none', fontFamily: 'inherit', fontSize: '0.85em' }}>
-                {getPropriedadesDoAtributo(novo.atributo).map(p => <option key={p} value={p} style={{ color: '#000' }}>{p.toUpperCase()}</option>)}
+            <select className="pacto-select" aria-label={`Propriedade do efeito (${tipo})`} value={novo.propriedade} onChange={e => setNovo(n => ({ ...n, propriedade: e.target.value }))}>
+                {getPropriedadesDoAtributo(novo.atributo).map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
             </select>
-            <CampoMagico valor={novo.valor} onChange={v => setNovo(n => ({ ...n, valor: v }))} placeholder="Valor" styleExtra={{ fontSize: '0.85em', textAlign: 'center' }} />
-            <button onClick={() => addEfeito(isAtivo)} style={{ background: 'transparent', border: `1px solid ${cor}`, color: cor, cursor: 'pointer', fontWeight: 'bold', borderRadius: 4 }}>+</button>
+            <CampoMagico valor={novo.valor} onChange={v => setNovo(n => ({ ...n, valor: v }))} placeholder="Valor" ariaLabel={`Valor do efeito (${tipo})`} />
+            <button type="button" className="pacto-botao" aria-label={`Adicionar efeito ${tipo}`} onClick={() => addEfeito(isAtivo)}>+</button>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-            {draftBuffs.map((e, i) => (
-                <div key={i} style={{ fontSize: '0.75em', color: cor, background: 'rgba(0,0,0,0.06)', padding: '4px 8px', borderRadius: 4, border: `1px solid ${cor}`, display: 'flex', gap: 5, alignItems: 'center' }}>
-                    <span>{e.nome}: [{e.atributo}] {e.propriedade}: +{e.valor}</span>
-                    <button onClick={() => removeEfeito(isAtivo, i)} style={{ background: 'none', border: 'none', color: '#ff003c', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
-                </div>
-            ))}
-        </div>
-    </div>
+        {draftBuffs.length > 0 && (
+            <ul className="pacto-chips">
+                {draftBuffs.map((e, i) => (
+                    <li key={i} className={`pacto-chip pacto-chip--${tipo}`}>
+                        <span>{textoEfeito(e)}</span>
+                        <button type="button" className="pacto-chip-remover" aria-label={`Remover ${e.nome}`} onClick={() => removeEfeito(isAtivo, i)}>X</button>
+                    </li>
+                ))}
+            </ul>
+        )}
+    </fieldset>
 );
+
+// 📂 <details> que guarda o aberto/fechado em estado próprio: `abrir` (ex.: o Pacto foi sincronizado) só ABRE, nunca fecha
+// na cara de quem está usando (um `open` controlado pelo React fecharia o cartão ao adormecer o Pacto ou ao forjar outro).
+function Recolhivel({ className, abrir, children, resumo, resumoClassName }) {
+    const [aberto, setAberto] = useState(!!abrir);
+    useEffect(() => { if (abrir) setAberto(true); }, [abrir]);
+    return (
+        <details className={className} open={aberto} onToggle={e => { if (e.target === e.currentTarget) setAberto(e.currentTarget.open); }}>
+            <summary className={resumoClassName}>{resumo}</summary>
+            {children}
+        </details>
+    );
+}
 
 export default function PactosPanel() {
     // 🔥 GRIMÓRIO DA ENTIDADE: ver o mesmo comentário em Marcados.jsx > MarcadosPanel.
@@ -84,10 +105,15 @@ export default function PactosPanel() {
     const [draft, setDraft] = useState(estadoInicialDraft);
     const [novoAtivo, setNovoAtivo] = useState({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' });
     const [novoPassivo, setNovoPassivo] = useState({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' });
+    // O formulário fica recolhido atrás de um botão (abre sozinho ao editar e quando ainda não há nenhum Pacto).
+    const [formAberto, setFormAberto] = useState(false);
+    const formRef = useRef(null);
+    const mostrarForm = formAberto || !!editandoId || seresSelados.length === 0;
+    const sincronizados = seresSelados.filter(x => x.ativo).length;
 
     const setCampoDraft = (campo, valor) => setDraft(d => ({ ...d, [campo]: valor }));
 
-    const cancelarEdicao = () => { setEditandoId(null); setDraft(estadoInicialDraft); setNovoAtivo({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' }); setNovoPassivo({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' }); };
+    const cancelarEdicao = () => { setFormAberto(false); setEditandoId(null); setDraft(estadoInicialDraft); setNovoAtivo({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' }); setNovoPassivo({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' }); };
 
     const addEfeito = (isAtivo) => {
         const rascunho = isAtivo ? novoAtivo : novoPassivo;
@@ -107,6 +133,8 @@ export default function PactosPanel() {
 
     const salvarPacto = () => {
         if (!draft.nome.trim()) { alert('Dê um nome à entidade/pacto!'); return; }
+        // Sincronizado enquanto estava aberto na edição: a mesma trava do ⚙️ (editar um Pacto ativo mudaria os buffs sem reescalar os vitais).
+        if (editandoId && seresSelados.find(x => x.id === editandoId)?.ativo) { alert('Desative a sincronização do Pacto antes de salvar as mudanças!'); return; }
         updateFicha(f => {
             if (!f.seresSelados) f.seresSelados = [];
             if (editandoId) {
@@ -131,6 +159,7 @@ export default function PactosPanel() {
         if (!s) return;
         if (s.ativo) { alert('Desative a sincronização do Pacto antes de editá-lo!'); return; }
         setEditandoId(s.id);
+        setTimeout(() => { try { formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* sem rolagem suave */ } }, 0);
         setDraft({ nome: s.nome, descricao: s.descricao || '', elemento: s.elemento || '', classe: s.classe || '', zeraCusto: s.zeraCusto || false, efeitos: [...(s.efeitos || [])], efeitosPassivos: [...(s.efeitosPassivos || [])] });
     };
 
@@ -144,6 +173,7 @@ export default function PactosPanel() {
             rescalarVitaisProporcional(f, oldM);
         });
         callSave();
+        if (id === editandoId) cancelarEdicao(); // o Pacto em edição deixou de existir
     };
 
     const toggleSincronizado = (id) => {
@@ -198,95 +228,101 @@ export default function PactosPanel() {
     };
 
     return (
-        <div className="ficha-papel fade-in" style={{ width: '100%' }}>
-            <div style={{ textAlign: 'center', borderBottom: '2px solid currentColor', paddingBottom: 10, marginBottom: 20 }}>
-                <h1 style={{ fontSize: '2.2em', fontStyle: 'italic', fontWeight: 'bold', margin: 0, color: '#8a2be2' }}>👁️ Reino Interior</h1>
-                <p style={{ opacity: 0.8, fontSize: '0.9em', margin: '5px 0 0 0' }}>Entidades Seladas, Pactos e Espíritos — sincronize um Pacto para injetar os seus Buffs e Formas no seu Poder Calculado do Scouter.</p>
-            </div>
+        <div className="ficha-papel fade-in pactos-pagina">
+            <header className="pactos-cabeca">
+                <h1 className="pactos-titulo">👁️ Reino Interior</h1>
+                <p className="pactos-subtitulo">Entidades Seladas, Pactos e Espíritos: sincronize um Pacto para os Buffs e as Formas dele entrarem no seu Poder Calculado.</p>
+                {seresSelados.length > 0 && <p className="pactos-resumo" role="status">{seresSelados.length} entidade{seresSelados.length === 1 ? '' : 's'} · {sincronizados} sincronizada{sincronizados === 1 ? '' : 's'}</p>}
+            </header>
 
             {seresSelados.length > 0 && (
-                <div style={{ display: 'grid', gap: 15, marginBottom: 25 }}>
-                    {seresSelados.map(ser => (
-                        <div key={ser.id} style={{ background: 'rgba(0,0,0,0.04)', borderLeft: `4px solid ${ser.ativo ? '#00aa88' : '#999'}`, padding: 15, borderRadius: 6 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
-                                <div style={{ flex: 1 }}>
-                                    <h3 style={{ margin: 0, color: ser.ativo ? '#00aa88' : 'inherit', fontSize: '1.3em' }}>{ser.nome}</h3>
-                                    <div style={{ color: '#8a2be2', fontSize: '0.85em', fontWeight: 'bold', marginTop: 4 }}>Domínio: {ser.elemento || 'Nenhum'} {ser.zeraCusto && <span>(Zera Custo)</span>}</div>
-                                    {ser.classe && <div style={{ color: '#00aa88', fontSize: '0.85em', fontWeight: 'bold', marginTop: 2 }}>Classe Herdada: {CLASSES_OPTIONS.find(o => o.value === ser.classe)?.label || ser.classe}</div>}
+                <div className="pactos-lista">
+                    {seresSelados.map(ser => {
+                        const qtdAtivos = (ser.efeitos || []).length;
+                        const qtdPassivos = (ser.efeitosPassivos || []).length;
+                        const qtdFormas = (ser.formas || []).length;
+                        const formaAtiva = (ser.formas || []).find(f => f && f.id === ser.formaAtivaId);
+                        return (
+                            <Recolhivel key={ser.id} className={`pacto-cartao${ser.ativo ? ' pacto-cartao--ativo' : ''}`} abrir={!!ser.ativo || seresSelados.length === 1} resumoClassName="pacto-cartao-resumo" resumo={<>
+                                    <h3 className="pacto-cartao-nome">{ser.nome}</h3>
+                                    <span className="pacto-cartao-meta">
+                                        {ser.elemento ? `Domínio: ${ser.elemento}` : 'Sem domínio'}{ser.zeraCusto ? ' · zera custo' : ''}
+                                        {ser.classe ? ` · ${CLASSES_OPTIONS.find(o => o.value === ser.classe)?.label || ser.classe}` : ''}
+                                        {formaAtiva ? ` · 🎭 ${formaAtiva.nome || 'Forma'}` : ''}
+                                    </span>
+                                    <span className={`pacto-estado${ser.ativo ? ' pacto-estado--ativo' : ''}`}>{ser.ativo ? '🌀 Sincronizado' : 'Adormecido'}</span>
+                                </>}>
+                                <div className="pacto-cartao-corpo">
+                                    <div className="pacto-acoes">
+                                        <button type="button" className={`pacto-botao pacto-botao--sync${ser.ativo ? ' ativo' : ''}`} aria-pressed={!!ser.ativo}
+                                            title={ser.ativo ? 'Sincronizado: clique para adormecer' : 'Adormecido: clique para sincronizar'} onClick={() => toggleSincronizado(ser.id)}>
+                                            {ser.ativo ? '🌀 SINCRONIZADO' : 'ADORMECIDO'}
+                                        </button>
+                                        <button type="button" className="pacto-botao" aria-label={`Editar ${ser.nome}`} title="Editar" onClick={() => editarPacto(ser.id)}>⚙️</button>
+                                        <button type="button" className="pacto-botao pacto-botao--perigo" aria-label={`Quebrar o pacto com ${ser.nome}`} title="Quebrar o pacto" onClick={() => removerPacto(ser.id)}>X</button>
+                                    </div>
+                                    {ser.descricao && <p className="pacto-descricao">{ser.descricao}</p>}
+                                    {(qtdAtivos > 0 || qtdPassivos > 0) && (
+                                        <div className="pacto-buffs">
+                                            <ul className="pacto-chips">
+                                                {(ser.efeitos || []).map((e, idx) => <li key={`a-${idx}`} className="pacto-chip pacto-chip--ativo">{textoEfeito(e)}</li>)}
+                                                {(ser.efeitosPassivos || []).map((e, idx) => <li key={`p-${idx}`} className="pacto-chip pacto-chip--passivo">Passivo · {textoEfeito(e)}</li>)}
+                                            </ul>
+                                            {!ser.ativo && <p className="pacto-dica">Sincronize o Pacto para estes buffs entrarem no Poder Calculado.</p>}
+                                        </div>
+                                    )}
+                                    <Recolhivel className="pacto-formas" abrir={!!ser.formaAtivaId} resumoClassName="pacto-formas-resumo" resumo={<>🎭 Formas / Modos de Sincronização <span className="pacto-cartao-meta">{qtdFormas}{formaAtiva ? ' · uma ativa' : ''}</span></>}>
+                                        <FormasEditor
+                                            formas={ser.formas || []}
+                                            formaAtivaId={ser.formaAtivaId || null}
+                                            configAtivaId={ser.configAtivaId || null}
+                                            onSalvarForma={(forma) => salvarFormaSer(ser.id, forma)}
+                                            onDeletarForma={(formaId) => deletarFormaSer(ser.id, formaId)}
+                                            onAtivarForma={(formaId, configId) => ativarFormaSer(ser.id, formaId, configId)}
+                                        />
+                                    </Recolhivel>
                                 </div>
-                                <div style={{ display: 'flex', gap: 6 }}>
-                                    <button onClick={() => toggleSincronizado(ser.id)} style={{ padding: '6px 12px', borderRadius: 4, border: `1px solid ${ser.ativo ? '#00aa88' : '#999'}`, background: ser.ativo ? '#00aa88' : 'transparent', color: ser.ativo ? '#fff' : 'inherit', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.85em' }}>
-                                        {ser.ativo ? '🌀 SINCRONIZADO' : 'ADORMECIDO'}
-                                    </button>
-                                    <button onClick={() => editarPacto(ser.id)} style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid currentColor', background: 'transparent', color: 'inherit', cursor: 'pointer' }}>⚙️</button>
-                                    <button onClick={() => removerPacto(ser.id)} style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ff003c', background: 'transparent', color: '#ff003c', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
-                                </div>
-                            </div>
-
-                            {ser.descricao && <p style={{ fontSize: '0.85em', marginTop: 10, fontStyle: 'italic', whiteSpace: 'pre-wrap', lineHeight: 1.4, opacity: 0.85 }}>{ser.descricao}</p>}
-
-                            {((ser.efeitos && ser.efeitos.length > 0) || (ser.efeitosPassivos && ser.efeitosPassivos.length > 0)) && (
-                                <div style={{ marginTop: 10, borderTop: '1px dashed currentColor', paddingTop: 8 }}>
-                                    {ser.efeitos?.map((e, idx) => <span key={`a-${idx}`} style={{ display: 'inline-block', fontSize: '0.7em', color: '#0088aa', background: 'rgba(0,136,170,0.1)', padding: '2px 6px', borderRadius: 4, marginRight: 4, marginBottom: 4 }}>{e.nome}: +{e.valor}</span>)}
-                                    {ser.efeitosPassivos?.map((e, idx) => <span key={`p-${idx}`} style={{ display: 'inline-block', fontSize: '0.7em', color: '#aa0088', background: 'rgba(170,0,136,0.1)', padding: '2px 6px', borderRadius: 4, marginRight: 4, marginBottom: 4 }}>[Pass] {e.nome}: +{e.valor}</span>)}
-                                    {!ser.ativo && <div style={{ fontSize: '0.7em', opacity: 0.6, fontStyle: 'italic', marginTop: 4 }}>Sincronize o Pacto pra estes buffs entrarem no Poder Calculado.</div>}
-                                </div>
-                            )}
-
-                            <div style={{ marginTop: 15, paddingTop: 10, borderTop: '1px solid currentColor' }}>
-                                <h5 style={{ margin: '0 0 10px 0', textTransform: 'uppercase', letterSpacing: 1, fontSize: '0.85em', opacity: 0.8 }}>🎭 Formas / Modos de Sincronização</h5>
-                                <FormasEditor
-                                    formas={ser.formas || []}
-                                    formaAtivaId={ser.formaAtivaId || null}
-                                    configAtivaId={ser.configAtivaId || null}
-                                    onSalvarForma={(forma) => salvarFormaSer(ser.id, forma)}
-                                    onDeletarForma={(formaId) => deletarFormaSer(ser.id, formaId)}
-                                    onAtivarForma={(formaId, configId) => ativarFormaSer(ser.id, formaId, configId)}
-                                />
-                            </div>
-                        </div>
-                    ))}
+                            </Recolhivel>
+                        );
+                    })}
                 </div>
             )}
 
-            <div style={{ background: 'rgba(0,0,0,0.03)', padding: 20, borderRadius: 8, border: '2px dashed #8a2be2' }}>
-                <h2 style={{ color: '#8a2be2', margin: '0 0 15px 0', fontSize: '1.4em' }}>{editandoId ? '⚙️ Editar Entidade' : '🔗 Vincular Nova Entidade'}</h2>
-
-                <div style={{ display: 'flex', gap: 15, flexWrap: 'wrap', marginBottom: 10 }}>
-                    <div style={{ flex: '2 1 200px' }}>
-                        <label style={{ fontSize: '0.8em', opacity: 0.7 }}>Nome da Entidade</label>
-                        <CampoMagico valor={draft.nome} onChange={v => setCampoDraft('nome', v)} placeholder="Ex: Kurama, Sukuna, Sylphie" />
+            {!mostrarForm ? (
+                <button type="button" className="pacto-botao pacto-botao--novo" onClick={() => setFormAberto(true)}>🔗 Vincular Nova Entidade</button>
+            ) : (
+                <section ref={formRef} className="pacto-form" aria-label={editandoId ? 'Editar entidade' : 'Vincular nova entidade'}>
+                    <h2 className="pacto-form-titulo">{editandoId ? '⚙️ Editar Entidade' : '🔗 Vincular Nova Entidade'}</h2>
+                    <div className="pacto-form-linha">
+                        <label className="pacto-campo pacto-campo--largo">
+                            <span className="pacto-rotulo">Nome da Entidade</span>
+                            <CampoMagico valor={draft.nome} onChange={v => setCampoDraft('nome', v)} placeholder="Ex: Kurama, Sukuna, Sylphie" ariaLabel="Nome da Entidade" />
+                        </label>
+                        <label className="pacto-campo">
+                            <span className="pacto-rotulo">Elemento / Essência</span>
+                            <CampoMagico valor={draft.elemento} onChange={v => setCampoDraft('elemento', v)} placeholder="Ex: Vento" ariaLabel="Elemento / Essência" />
+                        </label>
+                        <label className="pacto-campo">
+                            <span className="pacto-rotulo">Classe (Opcional)</span>
+                            <select className="pacto-select" value={draft.classe} onChange={e => setCampoDraft('classe', e.target.value)}>
+                                <option value="">Classe (Opcional)</option>
+                                {CLASSES_OPTIONS.filter(o => o.value !== '').map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            </select>
+                        </label>
                     </div>
-                    <div style={{ flex: '1 1 150px' }}>
-                        <label style={{ fontSize: '0.8em', opacity: 0.7 }}>Elemento / Essência</label>
-                        <CampoMagico valor={draft.elemento} onChange={v => setCampoDraft('elemento', v)} placeholder="Ex: Vento" />
+                    <label className="pacto-check">
+                        <input type="checkbox" checked={draft.zeraCusto} onChange={e => setCampoDraft('zeraCusto', e.target.checked)} />
+                        Zera custo do Elemento Base passivamente?
+                    </label>
+                    <AreaMagica valor={draft.descricao} onChange={v => setCampoDraft('descricao', v)} placeholder="História, condições do pacto, e narrativas do que acontece quando o poder dele transborda..." ariaLabel="Descrição do pacto" />
+                    <EditorEfeitos titulo="💥 Buffs Ativos (injetados ao sincronizar)" tipo="ativo" isAtivo={true} draftBuffs={draft.efeitos} novo={novoAtivo} setNovo={setNovoAtivo} addEfeito={addEfeito} removeEfeito={removeEfeito} />
+                    <EditorEfeitos titulo="🛡️ Buffs Passivos (passados para a hospedeira ao sincronizar)" tipo="passivo" isAtivo={false} draftBuffs={draft.efeitosPassivos} novo={novoPassivo} setNovo={setNovoPassivo} addEfeito={addEfeito} removeEfeito={removeEfeito} />
+                    <div className="pacto-form-acoes">
+                        <button type="button" className="pacto-botao pacto-botao--principal" onClick={salvarPacto}>{editandoId ? '💾 SALVAR MUDANÇAS' : '+ FORJAR PACTO'}</button>
+                        {(editandoId || seresSelados.length > 0) && <button type="button" className="pacto-botao pacto-botao--perigo" onClick={cancelarEdicao}>CANCELAR</button>}
                     </div>
-                    <div style={{ flex: '1 1 150px' }}>
-                        <label style={{ fontSize: '0.8em', opacity: 0.7 }}>Classe (Opcional)</label>
-                        <select value={draft.classe} onChange={e => setCampoDraft('classe', e.target.value)} style={{ width: '100%', background: 'transparent', color: 'inherit', border: 'none', borderBottom: '1px dashed currentColor', outline: 'none', fontFamily: 'inherit', padding: '5px' }}>
-                            <option value="" style={{ color: '#000' }}>Classe (Opcional)</option>
-                            {CLASSES_OPTIONS.filter(o => o.value !== '').map(o => <option key={o.value} value={o.value} style={{ color: '#000' }}>{o.label}</option>)}
-                        </select>
-                    </div>
-                </div>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85em', cursor: 'pointer', marginBottom: 10 }}>
-                    <input type="checkbox" checked={draft.zeraCusto} onChange={e => setCampoDraft('zeraCusto', e.target.checked)} />
-                    Zera custo do Elemento Base passivamente?
-                </label>
-
-                <AreaMagica valor={draft.descricao} onChange={v => setCampoDraft('descricao', v)} placeholder="História, condições do pacto, e narrativas do que acontece quando o poder dele transborda..." styleExtra={{ marginBottom: 15 }} />
-
-                <EditorEfeitos titulo="💥 Buffs Ativos (Injetados ao Sincronizar)" cor="#0088aa" isAtivo={true} draftBuffs={draft.efeitos} novo={novoAtivo} setNovo={setNovoAtivo} addEfeito={addEfeito} removeEfeito={removeEfeito} />
-                <EditorEfeitos titulo="🛡️ Buffs Passivos (Passados para a Hospedeira ao Sincronizar)" cor="#aa0088" isAtivo={false} draftBuffs={draft.efeitosPassivos} novo={novoPassivo} setNovo={setNovoPassivo} addEfeito={addEfeito} removeEfeito={removeEfeito} />
-
-                <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-                    <button onClick={salvarPacto} style={{ flex: 1, padding: 10, borderRadius: 4, border: '2px solid #8a2be2', background: 'transparent', color: '#8a2be2', fontWeight: 'bold', cursor: 'pointer', fontSize: '1em' }}>
-                        {editandoId ? '💾 SALVAR MUDANÇAS' : '+ FORJAR PACTO'}
-                    </button>
-                    {editandoId && <button onClick={cancelarEdicao} style={{ flex: 1, padding: 10, borderRadius: 4, border: '2px solid #ff003c', background: 'transparent', color: '#ff003c', fontWeight: 'bold', cursor: 'pointer' }}>CANCELAR</button>}
-                </div>
-            </div>
+                </section>
+            )}
         </div>
     );
 }
