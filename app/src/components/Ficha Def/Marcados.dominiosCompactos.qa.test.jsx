@@ -33,7 +33,7 @@ function ficha({ dominios = {}, estetica = {}, avatar } = {}) {
 }
 
 function montar(minhaFicha) {
-    const state = { minhaFicha, updateFicha: vi.fn(cb => cb(minhaFicha)), meuNome: 'Testador', importarDaAbaStatus: vi.fn() };
+    const state = { minhaFicha, updateFicha: vi.fn(cb => cb(minhaFicha)), meuNome: 'Testador', importarDaAbaStatus: vi.fn(), isMestre: true }; // só o Mestre edita os Domínios
     useStore.mockImplementation(sel => (sel ? sel(state) : state));
     return state;
 }

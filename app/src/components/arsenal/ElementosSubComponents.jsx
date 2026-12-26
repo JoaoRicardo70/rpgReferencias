@@ -27,7 +27,7 @@ import LerDeImagemIA from '../shared/LerDeImagemIA';
 import { TEXTO_DAS_IMAGENS } from '../../core/imagemIA';
 import { montarPromptTecnicas, resumirTecnicaImportada } from '../../core/importadorTecnicas';
 import { useElementosForm, emogis, cores, BONUS_OPTIONS, NIVEIS_DOMINIO } from './ElementosFormContext';
-import { getNivelDominio, getFracaoDominio, calcularReducaoDanoElemental } from '../../core/dominios';
+import { getNivelDominio, getFracaoDominio, calcularReducaoDanoElemental, custoMagiaComDominio } from '../../core/dominios';
 import { getInfoPolaridade } from '../../core/polaridade';
 import { bonusBuffTemporario } from '../../core/aoAcertar';
 import FichaTecnica from '../shared/FichaTecnica';
@@ -377,12 +377,10 @@ export function ElementosMagiaCard({ magia }) {
     const resistenciaPct = Math.round(getFracaoDominio(minhaFicha, elemText) * 100);
     const reducaoDanoMaxPct = Math.round(calcularReducaoDanoElemental(nivelDom, 0) * 100);
 
-    let redCustoMult = 1;
-    if (nivelDom >= 9) redCustoMult = 0;
-    else if (nivelDom >= 8) redCustoMult = 0.50; 
-    else if (nivelDom >= 5) redCustoMult = 0.75; 
-    else if (nivelDom >= 3) redCustoMult = 0.90; 
-    else if (nivelDom >= 2) redCustoMult = 0.95; 
+    // 🎚️ As magias seguem o Domínio do elemento (core/dominios.js > custoMagiaComDominio): maestria = % do Domínio
+    // e o custo cai junto (custo × (1 − %)); Domínio Absoluto (nível 9+) segue com Custo ZERO. É o MESMO custo que o combate cobra.
+    const custoDom = custoMagiaComDominio(minhaFicha, magia, isInato);
+    const pctDom = custoDom.pct;
 
     const isEquipped = magia.equipado;
     const corPura = cores[elemText] || 'currentColor';
@@ -391,11 +389,11 @@ export function ElementosMagiaCard({ magia }) {
     const propText = bTipo === 'nenhum' ? 'Básico' : bTipo.replace('_', ' ').toUpperCase();
     const bValorStr = bTipo === 'nenhum' ? '' : `: ${bTipo.includes('mult_') ? 'x' : '+'}${magia.bonusValor || 0}`;
     
-    const custoFinal = isInato ? 0 : (magia.custoValor * redCustoMult);
-    let txtCusto = `${custoFinal}% (${energiaAtiva?.toUpperCase()})`;
+    const descontoDom = custoDom.base > 0 && custoDom.fator < 1 ? ` · −${Math.round((1 - custoDom.fator) * 100)}% pelo Domínio` : '';
+    let txtCusto = `${custoDom.custo}% (${energiaAtiva?.toUpperCase()})${descontoDom}`;
     if (isInato) txtCusto = `Livre (Ressonância Inata)`;
-    else if (nivelDom >= 9) txtCusto = `Livre (Domínio Absoluto)`;
-    else if (magia.custoValor === 0 || isNaN(magia.custoValor)) txtCusto = `Livre`;
+    else if (custoDom.base <= 0) txtCusto = `Livre`;
+    else if (custoDom.absoluto) txtCusto = `Livre (Domínio Absoluto)`;
 
     const mec = magia.tipoMecanica || 'ataque';
     const alvoStr = magia.alvosAfetados === 'inimigos' ? 'Inimigos' : magia.alvosAfetados === 'aliados' ? 'Aliados' : 'Todos';
@@ -475,19 +473,22 @@ export function ElementosMagiaCard({ magia }) {
                     <span> · <strong>Bônus:</strong> {propText}{bValorStr}</span>
                 </div>
 
-                {infoDom && (
-                    // A cor do nível de Domínio é dado (NIVEIS_DOMINIO): entra como variável CSS.
-                    <div className="gp-dominio" style={{ '--cor-dominio': infoDom.cor }}>
-                        <span className="gp-dominio-titulo">Mestre (Nv. {nivelDom} - {infoDom.nome})</span>
-                        <span className="gp-dominio-desc">{infoDom.desc}</span>
-                        {nivelDom > 0 && (
-                            <span className="gp-dominio-desc">
-                                🛡️ Resistência a {elemText}: <strong>{resistenciaPct}%</strong>
-                                {' '}| Redução de Dano (máx., vs. Domínio 0): <strong>{reducaoDanoMaxPct}%</strong>
-                            </span>
-                        )}
+                {/* 🎚️ Maestria desta magia = % do Domínio do elemento (página 3; só o Mestre ajusta). */}
+                <div className="gp-dominio" style={{ '--cor-dominio': infoDom ? infoDom.cor : 'currentColor' }}>
+                    <span className="gp-dominio-titulo">
+                        Maestria {pctDom}% · segue o Domínio de {elemText}{infoDom ? ` (Nv. ${nivelDom} - ${infoDom.nome})` : ' (sem Domínio)'}
+                    </span>
+                    <div className="forca-mini-barra gp-dominio-barra" role="progressbar" aria-label={`Maestria de ${magia.nome || 'Magia'}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctDom}>
+                        <span style={{ width: `${pctDom}%` }} />
                     </div>
-                )}
+                    {infoDom && <span className="gp-dominio-desc">{infoDom.desc}</span>}
+                    {nivelDom > 0 && (
+                        <span className="gp-dominio-desc">
+                            🛡️ Resistência a {elemText}: <strong>{resistenciaPct}%</strong>
+                            {' '}| Redução de Dano (máx., vs. Domínio 0): <strong>{reducaoDanoMaxPct}%</strong>
+                        </span>
+                    )}
+                </div>
             </section>
 
             <section className={painel('combate')} aria-label="Combate">
@@ -525,7 +526,7 @@ export function ElementosMagiaLista() {
             {magiasDoGrupo.length > 0 ? (
                 <>
                     <h3 className="el-lista-titulo">
-                        {emogis[elemSelecionado] || '\u2728'} Pergaminhos de {elemSelecionado} <span className="grimorio-pasta-total">{magiasDoGrupo.length}</span>
+                        {emogis[elemSelecionado] || '\u2728'} Pergaminhos de {elemSelecionado} <span className="grimorio-pasta-total">({magiasDoGrupo.length})</span>
                     </h3>
                     {magiasDoGrupo.map(p => <ElementosMagiaCard key={p.id} magia={p} />)}
                 </>

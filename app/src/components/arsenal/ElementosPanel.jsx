@@ -1,6 +1,7 @@
 import React from 'react';
 import { ElementosFormProvider, useElementosForm } from './ElementosFormContext';
 import ForcaPainel from '../forca/ForcaPainel';
+import ElementosDominioBarra from './ElementosDominioBarra';
 import EnsinamentosRecebidos from '../shared/EnsinamentosRecebidos';
 import { ElementosNavegacaoLivro, ElementosGrimorio, ElementosFormRecolhivel, ElementosMagiaLista, ElementosImportadorIA } from './ElementosSubComponents';
 
@@ -10,13 +11,14 @@ function ImportadorForaDaForca() {
     return ctx && ctx.abaAtual === 'forca' ? null : <ElementosImportadorIA />;
 }
 
-// O Capítulo da Força (14) tem a página própria; os outros mostram os elementos, o formulário e as magias.
+// O Capítulo da Força (14) tem a página própria; os outros mostram os elementos, o Domínio do elemento escolhido, o formulário e as magias.
 function ConteudoDoCapitulo() {
     const ctx = useElementosForm();
     if (ctx && ctx.abaAtual === 'forca') return <ForcaPainel modo="completo" />;
     return (
         <>
             <ElementosGrimorio />
+            <ElementosDominioBarra />
             <ElementosFormRecolhivel />
             <ElementosMagiaLista />
         </>

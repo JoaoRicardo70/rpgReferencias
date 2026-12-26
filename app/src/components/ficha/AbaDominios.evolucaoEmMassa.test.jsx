@@ -47,6 +47,7 @@ function montarStore(overrides = {}) {
     mockState = {
         minhaFicha: { dominios: {} },
         updateFicha: vi.fn((callback) => callback(mockState.minhaFicha)),
+        isMestre: true, // só o Mestre edita os Domínios
         ...overrides,
     };
     useStore.mockImplementation((selector) => (typeof selector === 'function' ? selector(mockState) : mockState));

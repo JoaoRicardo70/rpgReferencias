@@ -7,6 +7,8 @@ import { descreverAtaqueSalvo, formulaDesatualizada } from './ataquesSalvos';
 import { combosDaFicha } from './combos';
 import { CATEGORIAS_PODER } from './categoriasPoder';
 import { corDoElemento, COR_NEUTRA } from './efeitosPoder3D';
+import { custoMagiaComDominio } from './dominios';
+import { elementosInatosDaFicha } from './energiasDaFicha';
 import { chaveReliquiaEmUso, temAcessoReliquia, reliquiaEstaEquipada } from './acessoArmaEspiritual';
 import { estadoEfetivoDaArma } from './armaEspiritualEfeitos';
 import { danoDaArmaEspiritual, ID_ARMA_ESPIRITUAL } from './armaEspiritualDano';
@@ -69,8 +71,10 @@ function slotsAtaques(ficha, contexto) {
 }
 
 function slotsGrimorio(ficha) {
+    const inatos = elementosInatosDaFicha(ficha);
     return lista(ficha?.ataquesElementais).map((m, i) => {
-        const custo = numero(m.custoValor);
+        // 🎚️ Custo já com o desconto do Domínio do elemento (o mesmo que o golpe drena).
+        const custo = custoMagiaComDominio(ficha, m, inatos.includes(String(m.elemento || 'Neutro').toLowerCase().trim())).custo;
         const alcance = numero(m.alcanceQuad);
         return {
             chave: 'm' + (m.id ?? 'i' + i), tipo: 'tecnica', rotuloTipo: `Técnica elemental${m.elemento ? ' · ' + m.elemento : ''}`, nome: nomeOu(m.nome, 'Técnica sem nome'),

@@ -10,6 +10,7 @@ import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { conexaoDaForca } from '../../core/forca';
+import { definirNivelDominio, categoriaDominioDoCapitulo } from '../../core/dominios';
 import { modificadorDezena } from '../../core/utils';
 import { getRawBase } from '../../core/attributes';
 import { custoSugeridoDaCategoria } from '../../core/elementos';
@@ -126,13 +127,13 @@ export const BONUS_OPTIONS = [
 
 export const NIVEIS_DOMINIO = {
     1: { nome: "Básico", cor: "#44ff44", desc: "+10% Dano" },
-    2: { nome: "Intermediário", cor: "#44ff44", desc: "+25% Dano | -5% Custo" },
-    3: { nome: "Avançado", cor: "#44ff44", desc: "+50% Dano | -10% Custo" },
+    2: { nome: "Intermediário", cor: "#44ff44", desc: "+25% Dano | −20% Custo" },
+    3: { nome: "Avançado", cor: "#44ff44", desc: "+50% Dano | −30% Custo" },
     4: { nome: "Virtuoso", cor: "#0088ff", desc: "Dano x2 | Ignora Resistências Menores" },
-    5: { nome: "Maestria", cor: "#0088ff", desc: "Dano x3.5 | -25% Custo | -50% Dano Sofrido" },
+    5: { nome: "Maestria", cor: "#0088ff", desc: "Dano x3.5 | −50% Custo | -50% Dano Sofrido" },
     6: { nome: "Perfeito", cor: "#0088ff", desc: "Dano x6 | Imunidade Total | Incancelável" },
     7: { nome: "Molecular", cor: "#aa00ff", desc: "Dano x10 | Ignora Imunidades | Dano Persistente" },
-    8: { nome: "Atômico", cor: "#aa00ff", desc: "Dano x50 | -50% Custo | Desintegração de Armadura" },
+    8: { nome: "Atômico", cor: "#aa00ff", desc: "Dano x50 | −80% Custo | Desintegração de Armadura" },
     9: { nome: "Absoluto", cor: "#ff003c", desc: "Dano x100 | Custo ZERO | Silenciamento de Elemento" },
     10: { nome: "Eterno", cor: "#ffcc00", desc: "Dano Incalculável | Apagamento Conceitual" }
 };
@@ -596,6 +597,14 @@ export function ElementosFormProvider({ children }) {
         salvarFichaSilencioso();
     }, [isMestreElem, updateFicha, salvarFichaSilencioso]);
 
+    // 🎚️ Só o Mestre ajusta o Domínio do elemento (passos de 10% = 1 nível); grava na Hierarquia de Domínios (página 3).
+    const definirDominioElem = useCallback((elemento, pct) => {
+        if (isMestreElem !== true || !elemento) return;
+        const nivel = Math.round((parseFloat(pct) || 0) / 10);
+        updateFicha((ficha) => { definirNivelDominio(ficha, elemento, nivel, categoriaDominioDoCapitulo(abaAtual, elemento)); });
+        salvarFichaSilencioso();
+    }, [isMestreElem, abaAtual, updateFicha, salvarFichaSilencioso]);
+
     const conjurarMagia = useCallback((magia, energiaOverride = null) => {
         // Vendo o Grimório de outro personagem (livro do Mestre): não fala no feed em nome dele nem
         // troca a aba de quem está olhando.
@@ -653,11 +662,12 @@ export function ElementosFormProvider({ children }) {
         formRef, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem,
         deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha,
-        elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, abasDinamicas, criarElementoCustomizado
+        elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, abasDinamicas, criarElementoCustomizado,
+        isMestreElem: isMestreElem === true, definirDominioElem
     }), [
         abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
         energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, liberarRequisitosElem, usoElem, profGlobal, getModificadorDoisDigitos, allowedEnergies,
-        selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado
+        selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado, isMestreElem, definirDominioElem
     ]);
 
     return <ElementosFormContext.Provider value={value}>{children}</ElementosFormContext.Provider>;

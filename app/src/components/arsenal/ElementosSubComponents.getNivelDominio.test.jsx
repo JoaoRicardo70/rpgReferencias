@@ -81,30 +81,30 @@ describe('ElementosMagiaCard — redCustoMult (curva de desconto de custo) e inf
         return render(<ElementosMagiaCard magia={magia} />);
     }
 
-    it('nível de Domínio 0 (ou ausente) NÃO aplica desconto nenhum (custo final = custoValor cheio) e não mostra o card infoDom', () => {
+    it('nível de Domínio 0 (ou ausente) NÃO aplica desconto nenhum (custo final = custoValor cheio) e a maestria fica em 0% (sem Domínio)', () => {
         montar({ dominios: {} });
         expect(screen.getByText(/20% \(MANA\)/)).toBeDefined();
-        expect(screen.queryByText(/Mestre \(Nv\./)).toBeNull();
+        expect(screen.getByText(/Maestria 0% · segue o Domínio de Fogo \(sem Domínio\)/)).toBeDefined();
     });
 
-    it('nível 2 (limiar >= 2) aplica desconto de 5% (0.95x): 20 * 0.95 = 19', () => {
+    it('nível 2 = Domínio 20%: custo × 0.8 = 16', () => {
         montar({ dominios: { Fogo: { nivel: 2 } } });
-        expect(screen.getByText(/19% \(MANA\)/)).toBeDefined();
+        expect(screen.getByText(/16% \(MANA\) · −20% pelo Domínio/)).toBeDefined();
     });
 
-    it('nível 3 (limiar >= 3) aplica desconto de 10% (0.90x): 20 * 0.90 = 18', () => {
+    it('nível 3 = Domínio 30%: custo × 0.7 = 14', () => {
         montar({ dominios: { Fogo: { nivel: 3 } } });
-        expect(screen.getByText(/18% \(MANA\)/)).toBeDefined();
+        expect(screen.getByText(/14% \(MANA\)/)).toBeDefined();
     });
 
-    it('nível 5 (limiar >= 5) aplica desconto de 25% (0.75x): 20 * 0.75 = 15', () => {
+    it('nível 5 = Domínio 50%: custo × 0.5 = 10', () => {
         montar({ dominios: { Fogo: { nivel: 5 } } });
-        expect(screen.getByText(/15% \(MANA\)/)).toBeDefined();
+        expect(screen.getByText(/10% \(MANA\) · −50% pelo Domínio/)).toBeDefined();
     });
 
-    it('nível 8 (limiar >= 8) aplica desconto de 50% (0.50x): 20 * 0.50 = 10', () => {
+    it('nível 8 = Domínio 80%: custo × 0.2 = 4', () => {
         montar({ dominios: { Fogo: { nivel: 8 } } });
-        expect(screen.getByText(/10% \(MANA\)/)).toBeDefined();
+        expect(screen.getByText(/4% \(MANA\) · −80% pelo Domínio/)).toBeDefined();
     });
 
     it('nível 9 (limiar >= 9) zera o custo por completo — texto "Livre (Domínio Absoluto)"', () => {
@@ -117,14 +117,14 @@ describe('ElementosMagiaCard — redCustoMult (curva de desconto de custo) e inf
         expect(screen.getByText(/Livre \(Domínio Absoluto\)/)).toBeDefined();
     });
 
-    it('nível 1 (abaixo do 1º limiar de 2) NÃO aplica desconto nenhum', () => {
+    it('nível 1 = Domínio 10%: custo × 0.9 = 18', () => {
         montar({ dominios: { Fogo: { nivel: 1 } } });
-        expect(screen.getByText(/20% \(MANA\)/)).toBeDefined();
+        expect(screen.getByText(/18% \(MANA\) · −10% pelo Domínio/)).toBeDefined();
     });
 
-    it('card informativo "Mestre (Nv. X - Nome)" (infoDom/NIVEIS_DOMINIO) aparece com o nível e nome corretos quando nivelDom > 0', () => {
+    it('card "Maestria X% · segue o Domínio" (NIVEIS_DOMINIO) aparece com a %, o nível e o nome corretos quando nivelDom > 0', () => {
         montar({ dominios: { Fogo: { nivel: 5 } } });
-        expect(screen.getByText(/Mestre \(Nv\. 5 - Maestria\)/)).toBeDefined();
+        expect(screen.getByText(/Maestria 50% · segue o Domínio de Fogo \(Nv\. 5 - Maestria\)/)).toBeDefined();
     });
 
     // 🛡️ Pedido do usuário: ver o quanto de Resistência/Redução de Dano o Domínio dá — mostrado
@@ -152,12 +152,12 @@ describe('ElementosMagiaCard — redCustoMult (curva de desconto de custo) e inf
     it('a curva de desconto/infoDom usa o Domínio do ELEMENTO DA MAGIA, não de um elemento qualquer (Gelo alto não afeta uma magia de Fogo)', () => {
         montar({ dominios: { Gelo: { nivel: 10 } } }, { elemento: 'Fogo' });
         expect(screen.getByText(/20% \(MANA\)/)).toBeDefined(); // sem desconto, pois o Domínio é de Gelo, não Fogo
-        expect(screen.queryByText(/Mestre \(Nv\./)).toBeNull();
+        expect(screen.getByText(/Maestria 0% · segue o Domínio de Fogo \(sem Domínio\)/)).toBeDefined();
     });
 
     it('REGRESSÃO do bugfix: o caminho MORTO ficha.dominios.elementais[elemento].nivel nunca é lido — mesmo com um valor alto lá, nenhum desconto é aplicado', () => {
         montar({ dominios: { elementais: { Fogo: { nivel: 10 } } } });
         expect(screen.getByText(/20% \(MANA\)/)).toBeDefined();
-        expect(screen.queryByText(/Mestre \(Nv\./)).toBeNull();
+        expect(screen.getByText(/Maestria 0% · segue o Domínio de Fogo \(sem Domínio\)/)).toBeDefined();
     });
 });

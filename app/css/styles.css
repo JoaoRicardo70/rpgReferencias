@@ -6309,3 +6309,12 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .forca-ajuste-linha { display: flex; align-items: center; gap: 6px; }
 .forca-ajuste-linha input[type="range"] { width: 120px; margin: 0; }
 .elementos-panel .forca-painel { width: 100%; }
+
+/* 🎚️ Domínio do elemento no Grimório › Elementos (topo do capítulo, no estilo da barra da Força) */
+.dominio-elemento { display: flex; flex-direction: column; gap: 8px; border-left: 3px solid var(--cor-elemento, currentColor); }
+.dominio-elemento-barra .forca-barra-cheio { background: var(--cor-elemento, #FFD700); }
+.dominio-elemento-efeito { font-weight: bold; }
+.dominio-elemento-ajuste .forca-ajuste-linha input[type="range"] { width: min(260px, 60vw); }
+.gp-dominio-barra { margin: 4px 0; }
+.gp-dominio-barra > span { background: var(--cor-dominio, var(--cor-elemento, currentColor)); }
+.dominios-so-mestre { margin: 6px 0 0; font-size: 0.85em; opacity: 0.8; }

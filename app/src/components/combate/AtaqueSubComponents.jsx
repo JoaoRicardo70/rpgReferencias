@@ -14,6 +14,8 @@ import { custoDoGolpe } from '../../core/configGolpe';
 import CampoPercCusto from '../shared/CampoPercCusto';
 import SeletorElemento from '../shared/SeletorElemento';
 import Recolhivel from '../shared/Recolhivel';
+import { custoMagiaComDominio } from '../../core/dominios';
+import { elementosInatosDaFicha } from '../../core/energiasDaFicha';
 
 const PROVIDER_FALLBACK = (
     <div style={{ color: '#888', padding: 10 }}>Ataque provider nao encontrado</div>
@@ -268,6 +270,14 @@ export function AtaqueHabilidadesAtivas() {
     );
 }
 
+// 🎚️ Custo da Técnica com o desconto do Domínio do elemento (o mesmo que o golpe drena: core/configGolpe.js + core/engine.js).
+function textoCustoComDominio(ficha, mag) {
+    const inato = elementosInatosDaFicha(ficha).includes(String(mag.elemento || 'Neutro').toLowerCase().trim());
+    const c = custoMagiaComDominio(ficha, mag, inato);
+    if (inato) return `${c.base}% · inato`;
+    return c.fator < 1 && c.base > 0 ? `${c.custo}% · era ${c.base}%, Domínio ${c.pct}%` : `${c.base}%`;
+}
+
 export function AtaqueMagiasPreparadas() {
     const ctx = useAtaqueForm();
     if (!ctx) return PROVIDER_FALLBACK;
@@ -292,7 +302,7 @@ export function AtaqueMagiasPreparadas() {
                                 ))}
                             </div>
                             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                                <span style={{ color: '#aaa', fontSize: '0.8em' }}>Combustão Base ({mag.custoValor || 0}%):</span>
+                                <span style={{ color: '#aaa', fontSize: '0.8em' }}>Combustão Base ({textoCustoComDominio(minhaFicha, mag)}):</span>
                                 <select className="input-neon" value={cfg.energiaCombustao} onChange={e => updateSkillConfig(mag.id, 'energiaCombustao', e.target.value)} style={{ width: 120, padding: 2, fontSize: '0.8em' }}>
                                     <option value="mana">Mana</option>
                                     <option value="aura">Aura</option>

@@ -183,3 +183,83 @@ export function calcularReducaoDanoElemental(nivelDefensor, nivelAtacante) {
     const vantagem = Math.max(0, (defensor - atacante) / NIVEL_MAX_DOMINIO);
     return vantagem * REDUCAO_DANO_MAXIMA;
 }
+
+// ==========================================
+// 🎚️ DOMÍNIO EM % (Grimório › Elementos, pedido do usuário)
+//   O Domínio continua em níveis (0-10, página 3), mas o Grimório mostra cada um como uma % (nível × 10).
+//   As magias do elemento SEGUEM essa %: a maestria delas é a % do Domínio, sem ajuste uma por uma.
+//   O custo cai junto: custo × (1 − %). O Domínio Absoluto (nível 9+) continua com Custo ZERO.
+// ==========================================
+export const NIVEL_CUSTO_ZERO_DOMINIO = 9;
+
+const limitarNivel = (nivel) => Math.min(NIVEL_MAX_DOMINIO, Math.max(0, parseFloat(nivel) || 0));
+const duasCasas = (v) => Math.round(v * 100) / 100;
+
+// Nível (0-10) → % (0-100).
+export function pctDoNivelDominio(nivel) {
+    return Math.round(limitarNivel(nivel) * (100 / NIVEL_MAX_DOMINIO));
+}
+
+// % do Domínio efetivo (treinado ou piso da Hierarquia) de um elemento.
+export function getPctDominio(ficha, nomeDominio) {
+    return pctDoNivelDominio(getNivelDominio(ficha, nomeDominio));
+}
+
+// Quanto do custo sobra com esse nível. Linear: 1 − nível/10 (nível 4 = 0,6; nível 8 = 0,2);
+// do nível 9 em diante, 0 (Custo ZERO do Domínio Absoluto).
+export function fatorCustoDominio(nivel) {
+    const n = limitarNivel(nivel);
+    if (n >= NIVEL_CUSTO_ZERO_DOMINIO) return 0;
+    return duasCasas(1 - n / NIVEL_MAX_DOMINIO);
+}
+
+// Custo de uma magia do Grimório (ficha.ataquesElementais) com o desconto do Domínio do elemento dela.
+// `inato`: elemento de nascença (Ressonância Inata) — já é livre, o Domínio não muda nada.
+// Devolve { base, baseMax, custo, custoMax, fator, nivel, pct, inato, absoluto }.
+export function custoMagiaComDominio(ficha, magia, inato = false) {
+    const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.max(0, n) : 0; };
+    const base = num(magia && magia.custoValor);
+    const baseMax = Math.max(base, num(magia && magia.custoValorMax));
+    const nivel = getNivelDominio(ficha, (magia && magia.elemento) || 'Neutro');
+    const fator = inato ? 0 : fatorCustoDominio(nivel);
+    return {
+        base, baseMax, fator, nivel, pct: pctDoNivelDominio(nivel), inato: !!inato,
+        absoluto: !inato && nivel >= NIVEL_CUSTO_ZERO_DOMINIO,
+        custo: duasCasas(base * fator), custoMax: duasCasas(baseMax * fator)
+    };
+}
+
+// ✏️ Muda o nível TREINADO de um Domínio (rascunho Immer da ficha). Acha a entrada pelo nome (sem acento/maiúscula);
+// se não existir, cria com a `categoria` dada. Nível 0 apaga a entrada treinada (o piso da Hierarquia continua valendo).
+// Devolve o nível gravado (0-10, inteiro).
+export function definirNivelDominio(ficha, nomeDominio, nivel, categoria = 'elementos_basicos') {
+    if (!ficha || !nomeDominio) return 0;
+    const n = Math.round(limitarNivel(nivel));
+    if (!ficha.dominios || typeof ficha.dominios !== 'object') ficha.dominios = {};
+    const alvo = normalizarNome(nomeDominio);
+    const chave = Object.keys(ficha.dominios).find(k => {
+        const entrada = ficha.dominios[k];
+        return normalizarNome(k) === alvo && entrada && typeof entrada === 'object' && 'nivel' in entrada;
+    });
+    if (n === 0) {
+        if (chave) delete ficha.dominios[chave];
+        return 0;
+    }
+    if (chave) ficha.dominios[chave].nivel = n;
+    else ficha.dominios[chaveDominio(nomeDominio)] = { nivel: n, categoria: categoria || 'elementos_basicos' };
+    return n;
+}
+
+// Capítulo do Grimório › Elementos → categoria da Hierarquia de Domínios (página 3), para quando o Mestre
+// dá Domínio a um elemento que ainda não estava lá. Capítulo desconhecido (criado/extras): Elementos Básicos.
+const CATEGORIA_DO_CAPITULO = {
+    basicos: 'elementos_basicos', basicos_verdadeiros: 'elementos_basicos_verdadeiros',
+    avancados: 'elementos_avancados', avancados_verdadeiros: 'elementos_avancados_verdadeiros',
+    primordiais: 'primordiais', primordiais_verdadeiros: 'primordiais', absolutos: 'primordiais',
+    astrais: 'astral', chakra: 'chakra', mana: 'mana', aura: 'aura', corpo: 'marciais', compostos: 'aura'
+};
+// O Neutro mora nas Artes Astrais na Lore da página 3 (senão apareceria em dois quadrantes).
+export function categoriaDominioDoCapitulo(capitulo, elemento = '') {
+    if (normalizarNome(elemento) === 'neutro') return 'astral';
+    return Object.prototype.hasOwnProperty.call(CATEGORIA_DO_CAPITULO, capitulo) ? CATEGORIA_DO_CAPITULO[capitulo] : 'elementos_basicos';
+}

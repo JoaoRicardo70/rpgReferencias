@@ -37,6 +37,8 @@ export function energiasDeclaradas(ficha) {
     const fontes = fontesDoGolpe(ficha);
     fontes.poderes.forEach(p => juntar(p, num(p.custoPercentual), num(p.custoPercentualMax), ehElemental(p.vertente)));
     const inatos = elementosInatosDaFicha(ficha);
+    // 🎚️ O Domínio do elemento só barateia o que é drenado: a energia continua no golpe (o Poder conta o Custo cheio, core/engine.js),
+    // então ela continua declarada aqui — Acerto e Dano batem.
     fontes.tecnicas.forEach(m => juntar(m, num(m.custoValor), num(m.custoValorMax), inatos.includes(minusculo(m.elemento || 'Neutro'))));
     const cfg = ficha.ataqueConfig || {};
     if (num(cfg.armaPercEnergia) > 0 && lista(ficha.inventario).some(i => i && i.equipado && i.tipo === 'arma')) energias.add(cfg.armaEnergiaCombustao || 'mana');

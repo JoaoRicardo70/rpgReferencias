@@ -222,13 +222,13 @@ const CLASSE_SELECT_OPTIONS = [
 
 const NIVEIS_DOMINIO = {
     1: { nome: "Básico", cor: "#44ff44", desc: "+10% Dano Mágico" },
-    2: { nome: "Intermediário", cor: "#44ff44", desc: "+25% Dano | -5% Custo" },
-    3: { nome: "Avançado", cor: "#44ff44", desc: "+50% Dano | -10% Custo" },
+    2: { nome: "Intermediário", cor: "#44ff44", desc: "+25% Dano | −20% Custo" },
+    3: { nome: "Avançado", cor: "#44ff44", desc: "+50% Dano | −30% Custo" },
     4: { nome: "Virtuoso", cor: "#0088ff", desc: "Dano x2 | Ignora Resistências Menores" },
-    5: { nome: "Maestria", cor: "#0088ff", desc: "Dano x3.5 | -25% Custo | -50% Dano Sofrido" },
+    5: { nome: "Maestria", cor: "#0088ff", desc: "Dano x3.5 | −50% Custo | -50% Dano Sofrido" },
     6: { nome: "Perfeito", cor: "#0088ff", desc: "Dano x6 | Imunidade Total | Incancelável" },
     7: { nome: "Molecular", cor: "#aa00ff", desc: "Dano x10 | Ignora Imunidades | Dano Persistente" },
-    8: { nome: "Atômico", cor: "#aa00ff", desc: "Dano x50 | -50% Custo | Desintegração de Armadura" },
+    8: { nome: "Atômico", cor: "#aa00ff", desc: "Dano x50 | −80% Custo | Desintegração de Armadura" },
     9: { nome: "Absoluto", cor: "#ff003c", desc: "Dano x100 | Custo ZERO | Silenciamento de Elemento" },
     10: { nome: "Eterno", cor: "#ffcc00", desc: "Dano Incalculável | Apagamento Conceitual" }
 };
@@ -778,7 +778,8 @@ const LinhaVital = ({ labelKey, fallbackLabel, vitalKey, subItens, corBarra, cor
 // ==========================================
 // 📜 O COMPONENTE: HIERARQUIA DE DOMÍNIOS
 // ==========================================
-function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, callSave, busca = '' }) {
+// `podeEditar`: só o Mestre muda os Domínios (nível, adicionar, riscar, mover); o jogador só vê. O Grimório mostra o nível como % (nível × 10).
+function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, callSave, busca = '', podeEditar = true }) {
     const [selectValue, setSelectValue] = useState('');
     const [inputValue, setInputValue] = useState('');
     // 🔥 EVOLUÇÃO EM MASSA (pedido do usuário): marca vários domínios deste quadrante e sobe todos
@@ -835,6 +836,7 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
     };
 
     const handleChangeNivel = (nome, nivel) => {
+        if (!podeEditar) return;
         updateFicha(f => { if (f.dominios && f.dominios[nome]) f.dominios[nome].nivel = parseInt(nivel); });
         callSave();
     };
@@ -877,10 +879,10 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
                 <span>{catData.icone}</span> {catData.titulo}
             </h3>
             <span className="dominio-quadrante-contagem" role="img" aria-label={`${total} domínio${total === 1 ? '' : 's'}`}>{total}</span>
-            <button type="button" className="dominio-quadrante-mais" aria-expanded={adicionando} onClick={() => setAdicionando(v => !v)}
-                aria-label={`${adicionando ? 'Fechar' : 'Adicionar em'} ${catData.titulo}`} title={adicionando ? 'Fechar' : 'Adicionar da Lore ou criar'}>{adicionando ? '−' : '＋'}</button>
+            {podeEditar && <button type="button" className="dominio-quadrante-mais" aria-expanded={adicionando} onClick={() => setAdicionando(v => !v)}
+                aria-label={`${adicionando ? 'Fechar' : 'Adicionar em'} ${catData.titulo}`} title={adicionando ? 'Fechar' : 'Adicionar da Lore ou criar'}>{adicionando ? '−' : '＋'}</button>}
 
-            {adicionando && (
+            {podeEditar && adicionando && (
                 <div className="dominio-adicionar">
                     <div className="dominio-adicionar-linha">
                     <select value={selectValue} onChange={e => setSelectValue(e.target.value)} style={{ flex: 1, background: '#0a0a0f', border: `1px solid ${corTema}`, color: '#fff', padding: '10px', borderRadius: '4px', outline: 'none', fontFamily: 'inherit', fontSize: '0.95em' }}>
@@ -908,7 +910,7 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
                 !adicionando && <div className="dominio-vazio">Vazio...</div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '5px' }}>
-                    {dominiosFiltrados.length > 1 && (
+                    {podeEditar && dominiosFiltrados.length > 1 && (
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', padding: '10px', border: `1px dashed ${corTema}`, borderRadius: '6px', background: `${corTema}0d` }}>
                             <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8em', color: '#ccc', cursor: 'pointer', flex: '1 0 auto' }}>
                                 <input type="checkbox" checked={dominiosFiltrados.every(([nome]) => marcados.has(nome))} onChange={e => selecionarTodosMassa(e.target.checked)} />
@@ -929,13 +931,13 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
                             <div key={nomeDom} className={`dominio-item${marcados.has(nomeDom) ? ' dominio-item--marcado' : ''}`} style={{ '--nivel-cor': infoNivel.cor }}>
                                 <div className="dominio-item-topo">
                                     <label className="dominio-item-nome">
-                                        <input type="checkbox" checked={marcados.has(nomeDom)} onChange={() => toggleMarcado(nomeDom)} />
+                                        {podeEditar && <input type="checkbox" checked={marcados.has(nomeDom)} onChange={() => toggleMarcado(nomeDom)} />}
                                         <strong>{nomeDom}</strong>
                                     </label>
-                                    <select value={nivel} onChange={e => handleChangeNivel(nomeDom, e.target.value)} className="dominio-item-nivel" aria-label={`Nível de ${nomeDom}`}>
+                                    <select value={nivel} onChange={e => handleChangeNivel(nomeDom, e.target.value)} disabled={!podeEditar} title={podeEditar ? undefined : 'Só o Mestre ajusta o Domínio'} className="dominio-item-nivel" aria-label={`Nível de ${nomeDom}`}>
                                             {Object.entries(NIVEIS_DOMINIO).map(([n, d]) => (<option key={n} value={n}>Lv {n}</option>))}
                                         </select>
-                                    <button type="button" className="dominio-item-remover" onClick={() => handleRemove(nomeDom)} title={`Riscar ${nomeDom}`}>✖</button>
+                                    {podeEditar && <button type="button" className="dominio-item-remover" onClick={() => handleRemove(nomeDom)} title={`Riscar ${nomeDom}`}>✖</button>}
                                 </div>
                                 <div className="dominio-item-desc"><span className="dominio-item-raio">⚡</span> {infoNivel.desc}</div>
                                 {nivel > 0 && (
@@ -944,7 +946,7 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
                                         {' '}| Redução de Dano (máx., vs. Domínio 0): <strong>{Math.round(calcularReducaoDanoElemental(nivel, 0) * 100)}%</strong>
                                     </div>
                                 )}
-                                {!encontrarCategoriaPorLore(nomeDom) && (
+                                {podeEditar && !encontrarCategoriaPorLore(nomeDom) && (
                                             <select value={dadosDom.categoria || catKey} onChange={e => handleMove(nomeDom, e.target.value)} className="dominio-item-mover" aria-label={`Mover ${nomeDom} para outra categoria`} title="Mover para outro quadrante">
                                                 {Object.entries(CATEGORIAS_DOMINIO).map(([k, c]) => (
                                                     <option key={k} value={k}>➔ {c.titulo.split(' ')[0]}</option>
@@ -961,6 +963,8 @@ function QuadranteCategoria({ catKey, catData, dominiosSalvos, updateFicha, call
 }
 
 function DominiosPanel({ ficha, updateFicha, callSave }) {
+    // 🎚️ Só o Mestre ajusta os Domínios (pedido do usuário): o jogador vê a Hierarquia, mas não muda nível nem a lista.
+    const podeEditarDominios = useStore(s => s.isMestre) === true;
     const salvos = ficha?.dominios || {};
     const chaves = Object.keys(CATEGORIAS_DOMINIO);
     const contagens = useMemo(() => Object.fromEntries(chaves.map(k => [k, dominiosDaCategoria(salvos, k).length])), [salvos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1020,13 +1024,14 @@ function DominiosPanel({ ficha, updateFicha, callSave }) {
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
                 <h1 style={{ fontSize: '3em', fontStyle: 'italic', fontWeight: 'bold', margin: '0', paddingBottom: '10px', borderBottom: `2px dashed currentColor` }}>A Hierarquia de Domínios</h1>
                 <p style={{ opacity: 0.7, fontStyle: 'italic', marginTop: '5px' }}>O Conhecimento Absoluto das Artes Místicas e Marciais</p>
+                {!podeEditarDominios && <p className="dominios-so-mestre">🔒 Só o Mestre ajusta os Domínios. No Grimório cada nível vale 10% e as magias do elemento seguem essa %.</p>}
             </div>
 
             {/* 🧭 Barra de navegação: busca (filtra os seus e sugere da Lore), filtros por grupo e um resumo. */}
             <div className="dominios-barra">
                 <div className="dominios-busca">
-                    <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder="🔎 Buscar ou adicionar domínio…" aria-label="Buscar ou adicionar domínio" />
-                    {sugestoes.length > 0 && (
+                    <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder={podeEditarDominios ? '🔎 Buscar ou adicionar domínio…' : '🔎 Buscar domínio…'} aria-label={podeEditarDominios ? 'Buscar ou adicionar domínio' : 'Buscar domínio'} />
+                    {podeEditarDominios && sugestoes.length > 0 && (
                         <div className="dominios-sugestoes" role="group" aria-label="Adicionar da Lore">
                             {sugestoes.map(sg => (
                                 <button type="button" key={`${sg.catKey}-${sg.nome}`} className="dominios-sugestao" style={{ '--dom-cor': CATEGORIAS_DOMINIO[sg.catKey].cor }}
@@ -1053,7 +1058,7 @@ function DominiosPanel({ ficha, updateFicha, callSave }) {
                 <p className="dominios-nada">Nada encontrado{busca ? ` para “${texto.trim()}”` : ''}{sugestoes.length > 0 ? ': adicione uma das sugestões acima.' : '.'}</p>
             ) : (
                 <div className="dominios-grade">
-                    {visiveis.map(catKey => (<QuadranteCategoria key={catKey} catKey={catKey} catData={CATEGORIAS_DOMINIO[catKey]} dominiosSalvos={salvos} updateFicha={updateFicha} callSave={callSave} busca={busca} />))}
+                    {visiveis.map(catKey => (<QuadranteCategoria key={catKey} catKey={catKey} catData={CATEGORIAS_DOMINIO[catKey]} dominiosSalvos={salvos} updateFicha={updateFicha} callSave={callSave} busca={busca} podeEditar={podeEditarDominios} />))}
                 </div>
             )}
         </div>

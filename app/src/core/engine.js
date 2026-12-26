@@ -318,14 +318,19 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
             let perc = limitarPercComoPoder(hab, hab.percComoPoder);
             ENERGIAS_COMO_PODER.forEach(e => registrarCustoPoder(e, perc, false));
             comoPoderNames.push(escaparHtml(`${hab.nome} ${perc}%`));
-            if (hab.custoPercentual > 0 && !isElemental) custoCheioExtra += calcularDreno(hab.energiaCombustao, hab.custoPercentual).dreno;
+            // O Reflexo "igual" cobra o que o golpe custaria: com o desconto do Domínio da Técnica, como no caminho normal.
+            let fatorDomCheio = Number.isFinite(hab.fatorCustoDominio) ? Math.min(1, Math.max(0, hab.fatorCustoDominio)) : 1;
+            if (hab.custoPercentual > 0 && !isElemental) custoCheioExtra += calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDomCheio).dreno;
         } else if (hab.custoPercentual > 0) {
             if (isElemental) {
                 // Ressonância Natural (Elemental inato): sem custo, e as três energias entram no Poder do golpe.
                 ENERGIAS_COMO_PODER.forEach(e => registrarCustoPoder(e, hab.custoPercentual, false));
                 innateNames.push(escaparHtml(hab.nome));
             } else {
-                let { dreno } = calcularDreno(hab.energiaCombustao, hab.custoPercentual);
+                // 🎚️ Técnica do Grimório: o Domínio do elemento barateia o que é DRENADO (core/dominios.js > fatorCustoDominio);
+                // o Poder do golpe continua contando o Custo cheio.
+                let fatorDom = Number.isFinite(hab.fatorCustoDominio) ? Math.min(1, Math.max(0, hab.fatorCustoDominio)) : 1;
+                let { dreno } = calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDom);
                 registrarCustoPoder(hab.energiaCombustao, hab.custoPercentual, true);
                 if (dreno > 0) {
                     if (!drenosPorEnergia[hab.energiaCombustao]) drenosPorEnergia[hab.energiaCombustao] = 0;

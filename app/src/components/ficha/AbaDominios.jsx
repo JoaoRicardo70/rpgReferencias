@@ -7,13 +7,13 @@ import { chaveDominio } from '../../core/dominios';
 // 📜 REFERÊNCIA DE NÍVEIS
 const NIVEIS_INFO = {
     1: { nome: "Básico", cor: "#44ff44", desc: "+10% Dano" },
-    2: { nome: "Intermediário", cor: "#44ff44", desc: "+25% Dano | -5% Custo" },
-    3: { nome: "Avançado", cor: "#44ff44", desc: "+50% Dano | -10% Custo" },
+    2: { nome: "Intermediário", cor: "#44ff44", desc: "+25% Dano | −20% Custo" },
+    3: { nome: "Avançado", cor: "#44ff44", desc: "+50% Dano | −30% Custo" },
     4: { nome: "Virtuoso", cor: "#0088ff", desc: "Dano x2 | Ignora Resistências Menores" },
-    5: { nome: "Maestria", cor: "#0088ff", desc: "Dano x3.5 | -25% Custo | -50% Dano Sofrido" },
+    5: { nome: "Maestria", cor: "#0088ff", desc: "Dano x3.5 | −50% Custo | -50% Dano Sofrido" },
     6: { nome: "Perfeito", cor: "#0088ff", desc: "Dano x6 | Imunidade Total | Incancelável" },
     7: { nome: "Molecular", cor: "#aa00ff", desc: "Dano x10 | Ignora Imunidades | Dano Persistente" },
-    8: { nome: "Atômico", cor: "#aa00ff", desc: "Dano x50 | -50% Custo | Desintegração de Armadura" },
+    8: { nome: "Atômico", cor: "#aa00ff", desc: "Dano x50 | −80% Custo | Desintegração de Armadura" },
     9: { nome: "Absoluto", cor: "#ff003c", desc: "Dano x100 | Custo ZERO | Silenciamento de Elemento" },
     10: { nome: "Eterno", cor: "#ffcc00", desc: "Dano Incalculável | Apagamento Conceitual" }
 };
@@ -75,6 +75,8 @@ export default function AbaDominios() {
     // nivelAlvoMassa[chave] guarda o nível escolhido pro botão "Aplicar" daquela categoria.
     const [marcados, setMarcados] = useState({});
     const [nivelAlvoMassa, setNivelAlvoMassa] = useState({});
+    // 🎚️ Só o Mestre ajusta os Domínios (pedido do usuário); o jogador só vê.
+    const podeEditar = useStore(s => s.isMestre) === true;
 
     if (!minhaFicha) return <div style={{ color: '#888', padding: 20 }}>Carregando ficha...</div>;
     const dominios = minhaFicha.dominios || {};
@@ -96,6 +98,7 @@ export default function AbaDominios() {
     // redução de dano elemental (calcularReducaoDanoElemental) e pro selo de resistência do
     // Arsenal -- zero efeito mecânico. Agora grava no mesmo formato plano.
     const atualizarDominio = (categoria, item, nivel) => {
+        if (!podeEditar) return;
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
             if (nivel === 0) delete f.dominios[chaveDominio(item)];
@@ -117,7 +120,7 @@ export default function AbaDominios() {
     };
 
     const aplicarNivelEmMassa = (categoria, nomes, nivel) => {
-        if (nomes.length === 0) return;
+        if (!podeEditar || nomes.length === 0) return;
         updateFicha(f => {
             if (!f.dominios) f.dominios = {};
             nomes.forEach(item => {
@@ -146,6 +149,7 @@ export default function AbaDominios() {
         return (
             <div className="def-box" style={{ borderLeft: `4px solid ${corBase}`, marginBottom: '20px' }}>
                 <h3 style={{ color: corBase, margin: '0 0 10px 0', fontSize: '1em' }}>{titulo}</h3>
+                {podeEditar && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '15px' }}>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         <select className="input-neon" value={selecionados[chave] || ""} onChange={(e) => setSelecionados(prev => ({ ...prev, [chave]: e.target.value }))}
@@ -168,6 +172,7 @@ export default function AbaDominios() {
                             style={{ flex: '0 0 auto', width: 'auto', borderColor: '#ffcc00', color: '#ffcc00', margin: 0, padding: '8px 15px', fontWeight: 'bold' }}>➕ CRIAR</button>
                     </div>
                 </div>
+                )}
 
                 {(() => {
                     // 🔥 CORREÇÃO: `dominios` agora é um objeto PLANO único (nome do Domínio -> {nivel,
@@ -197,7 +202,7 @@ export default function AbaDominios() {
 
                     return (
                         <>
-                            {itensFiltrados.length > 1 && (
+                            {podeEditar && itensFiltrados.length > 1 && (
                                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '10px', padding: '8px', background: 'rgba(255,255,255,0.03)', borderRadius: '5px', flexWrap: 'wrap' }}>
                                     <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75em', color: '#ccc', cursor: 'pointer', flex: '1 0 auto' }}>
                                         <input type="checkbox" checked={todosMarcados} onChange={(e) => selecionarTodos(chave, nomesFiltrados, e.target.checked)} />
@@ -217,10 +222,10 @@ export default function AbaDominios() {
                                     <div key={nome} style={{ background: 'rgba(0,0,0,0.4)', padding: '10px', borderRadius: '5px', border: marcadosSet.has(nome) ? `1px solid ${corBase}` : '1px solid #333' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                                             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', minWidth: 0 }}>
-                                                <input type="checkbox" checked={marcadosSet.has(nome)} onChange={() => toggleMarcado(chave, nome)} />
+                                                {podeEditar && <input type="checkbox" checked={marcadosSet.has(nome)} onChange={() => toggleMarcado(chave, nome)} />}
                                                 <strong style={{ color: '#fff', fontSize: '0.9em' }}>{nome.toUpperCase()}</strong>
                                             </label>
-                                            <select className="input-neon" value={dados.nivel} onChange={(e) => atualizarDominio(chave, nome, Number(e.target.value))} style={{ borderColor: NIVEIS_INFO[dados.nivel].cor, color: NIVEIS_INFO[dados.nivel].cor, width: '120px', fontSize: '0.8em', flex: '0 0 auto' }}>
+                                            <select className="input-neon" value={dados.nivel} disabled={!podeEditar} onChange={(e) => atualizarDominio(chave, nome, Number(e.target.value))} style={{ borderColor: NIVEIS_INFO[dados.nivel].cor, color: NIVEIS_INFO[dados.nivel].cor, width: '120px', fontSize: '0.8em', flex: '0 0 auto' }}>
                                                 {[...Array(11).keys()].map(n => <option key={n} value={n}>{n === 0 ? "❌ Apagar" : `Lv ${n} - ${NIVEIS_INFO[n].nome}`}</option>)}
                                             </select>
                                         </div>

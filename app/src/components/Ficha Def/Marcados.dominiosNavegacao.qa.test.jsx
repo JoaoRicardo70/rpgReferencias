@@ -28,7 +28,7 @@ function abrir(dominios = {}) {
     STATS.forEach(s => { ficha[s] = { base: 1000000, mBase: 1, mGeral: 1, mFormas: 1, mUnico: '1.0', mAbsoluto: 1, reducaoCusto: 0, regeneracao: 0 }; });
     const ouvintes = new Set();
     store = {
-        minhaFicha: ficha, meuNome: 'Testador', importarDaAbaStatus: vi.fn(),
+        minhaFicha: ficha, meuNome: 'Testador', importarDaAbaStatus: vi.fn(), isMestre: true, // só o Mestre edita os Domínios
         updateFicha: vi.fn(cb => {
             const nova = structuredClone(store.minhaFicha);
             cb(nova);

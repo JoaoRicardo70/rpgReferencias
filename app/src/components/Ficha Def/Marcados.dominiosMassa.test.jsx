@@ -66,6 +66,7 @@ function montarMockUseStore(minhaFicha) {
         updateFicha: vi.fn((callback) => callback(minhaFicha)),
         meuNome: 'Testador',
         importarDaAbaStatus: vi.fn(),
+        isMestre: true, // só o Mestre edita os Domínios
     };
     useStore.mockImplementation((selector) => (selector ? selector(mockState) : mockState));
     return mockState;

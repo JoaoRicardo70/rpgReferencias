@@ -7,6 +7,7 @@ import { escalarEfeitosPorEstagio } from './estagios';
 import { dadosLimitadosDaTecnica } from './limiteDados';
 import { dadosPorAlvosAtingidos, dadosPorCustoExtra, dadosExtraDaFonte } from './danoDados';
 import { getMargemCusto, limitarPercComoPoder, limitarPercCusto, podeConjurarComoPoder } from './custoPoder';
+import { getNivelDominio, fatorCustoDominio } from './dominios';
 
 export const temFatores = (p) => !!p && !!p.statusFatores && typeof p.statusFatores === 'object' && Object.keys(p.statusFatores).length > 0;
 
@@ -62,6 +63,7 @@ export function montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDo
         const efs = [];
         if (m.bonusTipo && m.bonusTipo !== 'nenhum') efs.push({ atributo: 'todos_status', propriedade: m.bonusTipo, valor: m.bonusValor });
         const isInato = elementosInatos.includes((m.elemento || 'Neutro').toLowerCase().trim());
+        const fatorDom = isInato ? 1 : fatorCustoDominio(getNivelDominio(minhaFicha, m.elemento || 'Neutro'));
         // 🎲 Limite de dados do nível do elemento (core/limiteDados.js): passou do limite, os dados excedentes não rolam.
         const dadosM = dadosLimitadosDaTecnica(m, m.dadosExtraQtd, m.dadosExtraFaces || 20);
         
@@ -70,6 +72,8 @@ export function montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDo
         return {
             ...(extrasM.length > 0 ? { dadosExtra: extrasM } : {}),
             ...(custo.pago > 0 ? { custoExtra: custo.pago } : {}),
+            // 🎚️ Domínio do elemento: o golpe drena só custo × fator (core/engine.js); o Custo cheio continua valendo para o Poder do golpe.
+            ...(fatorDom < 1 ? { fatorCustoDominio: fatorDom } : {}),
             id: m.id, nome: m.nome, dadosQtd: dadosM.qtd, dadosFaces: dadosM.faces || 20, custoPercentual: m.custoValor || 0,
             custoPercentualMax: m.custoValorMax, semComoPoder: !!m.semComoPoder,
             comoPoder: !!skillCfg[m.id]?.comoPoder, percComoPoder: skillCfg[m.id]?.percComoPoder,
