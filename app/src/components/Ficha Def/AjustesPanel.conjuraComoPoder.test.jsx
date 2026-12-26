@@ -23,7 +23,8 @@ const caixa = () => screen.getByLabelText(/Liberado para este personagem/);
 
 beforeEach(() => {
     salvarFichaSilencioso.mockClear();
-    useStore.setState({ meuNome: 'Ana', minhaFicha: fichaBase(), personagens: {} });
+    // Só o Mestre libera a capacidade: estes testes agem como Mestre (o caso do jogador fica no fim).
+    useStore.setState({ meuNome: 'Ana', minhaFicha: fichaBase(), personagens: {}, isMestre: true });
 });
 afterEach(() => cleanup());
 
@@ -56,5 +57,14 @@ describe('AjustesPanel > Conjurar como Poder', () => {
         expect(c.conjuraComoPoder).toBe(false);
         expect(c.outro).toBe(7);
         expect(salvarFichaSilencioso).toHaveBeenCalled();
+    });
+
+    it('jogador vê o estado, mas não consegue liberar sozinho', () => {
+        useStore.setState({ isMestre: false });
+        render(<AjustesPanel />);
+        expect(caixa().disabled).toBe(true);
+        fireEvent.click(caixa());
+        expect(useStore.getState().minhaFicha.combate?.conjuraComoPoder).toBeFalsy();
+        expect(screen.getByText(/Só o Mestre pode liberar/)).toBeTruthy();
     });
 });

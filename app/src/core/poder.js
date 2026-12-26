@@ -124,7 +124,7 @@ function aplicarMultiplicadorForca(prestigioBase, ascensaoBase, multiplicadorFor
     return { ...rankInfo, prestigioFinal, ascensaoFinal };
 }
 
-function calcularAscensaoParaPoder(ficha) {
+export function calcularAscensaoParaPoder(ficha) {
     if (!ficha) return 1;
     const ascensaoBase = parseInt(ficha.ascensaoBase) || 1;
     const multP = ficha.multiplicadorForcaPrestigio ?? 1;
@@ -176,6 +176,9 @@ export function getGlobalMultipliers(ficha) {
 
         let grupos = { MBASE: {}, MGERAL: {}, MFORMAS: {}, MABS: {} };
         let unicos = [];
+        // Só para exibir de onde vem cada Mult Único (Ajustes, pág. VII); o produto continua sendo de `unicos`.
+        const fontesUnico = [];
+        const addUnico = (n, nome) => { unicos.push(n); fontesUnico.push({ nome, valor: n }); };
 
         const addManual = (val, type, sourceName) => {
             let v = parseFloat(val);
@@ -194,7 +197,7 @@ export function getGlobalMultipliers(ficha) {
         if (d.mUnico) {
             String(d.mUnico).split(',').forEach(v => {
                 let n = parseFloat(v.trim());
-                if (!isNaN(n) && n > 0) unicos.push(n);
+                if (!isNaN(n) && n > 0) addUnico(n, 'Ficha_Manual');
             });
         }
         const potencial = parseFloat(d.mPotencial);
@@ -205,12 +208,12 @@ export function getGlobalMultipliers(ficha) {
             if (!item || !item.equipado || item.bonusTipo !== 'mult_dano') return;
             const v = parseFloat(item.bonusValor);
             // 🛡️ Saber/Lancer/Archer: o "Mult Poder" da arma do tipo da classe vale o DOBRO (10x vira 20x).
-            if (!isNaN(v) && v > 0) unicos.push(v * getMultiplicadorBonusArma(ficha, item));
+            if (!isNaN(v) && v > 0) addUnico(v * getMultiplicadorBonusArma(ficha, item), `Item: ${item.nome || 'sem nome'}`);
         });
         (ficha.ataquesElementais || []).forEach(atk => {
             if (!atk || !atk.equipado || atk.bonusTipo !== 'mult_dano') return;
             const v = parseFloat(atk.bonusValor);
-            if (!isNaN(v) && v > 0) unicos.push(v);
+            if (!isNaN(v) && v > 0) addUnico(v, `Técnica: ${atk.nome || 'sem nome'}`);
         });
 
         ['vida', 'mana', 'aura', 'chakra', 'corpo', 'status'].forEach(k => {
@@ -229,7 +232,7 @@ export function getGlobalMultipliers(ficha) {
             addBuff(b._hasBuff.mgeral, b.mgeral, 'MGERAL');
             addBuff(b._hasBuff.mabs, b.mabs, 'MABS');
             if (b.munico && Array.isArray(b.munico)) {
-                b.munico.forEach(n => { if (!isNaN(n) && n > 0) unicos.push(n); });
+                b.munico.forEach(n => { if (!isNaN(n) && n > 0) addUnico(n, 'Buff_Sistema'); });
             }
         }
 
@@ -248,7 +251,7 @@ export function getGlobalMultipliers(ficha) {
                             if (isNaN(val)) continue;
 
                             if (tipo === 'MUNICO') {
-                                if (val > 0) unicos.push(val);
+                                if (val > 0) addUnico(val, nomeSkill);
                             } else if (grupos[tipo]) {
                                 grupos[tipo][nomeSkill] = (grupos[tipo][nomeSkill] || 0) + val;
                             }
@@ -301,7 +304,7 @@ export function getGlobalMultipliers(ficha) {
                         const tipo = match[1].toUpperCase();
                         const val = parseFloat(match[2].replace(',', '.'));
                         if (isNaN(val)) continue;
-                        if (tipo === 'MUNICO') { if (val > 0) unicos.push(val); }
+                        if (tipo === 'MUNICO') { if (val > 0) addUnico(val, nomeItem); }
                         else if (grupos[tipo]) grupos[tipo][nomeItem] = (grupos[tipo][nomeItem] || 0) + val;
                     }
                 });
@@ -341,7 +344,9 @@ export function getGlobalMultipliers(ficha) {
         // separadamente em calcularPoderAtual, no MESMO estágio (pós-injeção de
         // Ascensão) que multiplicadorPoderDireto e multiplicadorAdaptacao.
         // Ver o mesmo comentário/motivo em Ficha Def/Marcados.jsx > poderGlobal.
-        return { finalB, finalG, finalF, finalA, finalP, finalUni, fatorGanhoComposto, fatorGanhoCombate: fatorCombate, fatorGanhoTotal: fatorGanhoComposto * fatorCombate, totalDano: finalB * finalG * finalA * finalP * fatorGanhoComposto * fatorCombate };
+        return { finalB, finalG, finalF, finalA, finalP, finalUni, fatorGanhoComposto, fatorGanhoCombate: fatorCombate, fatorGanhoTotal: fatorGanhoComposto * fatorCombate, totalDano: finalB * finalG * finalA * finalP * fatorGanhoComposto * fatorCombate,
+            // Só exibição: as parcelas de cada grupo aditivo (total = 1 + Σ) e de cada Mult Único (total = produto).
+            fontes: { MBASE: { ...grupos.MBASE }, MGERAL: { ...grupos.MGERAL }, MFORMAS: { ...grupos.MFORMAS }, MABS: { ...grupos.MABS } }, fontesUnico };
     } catch (e) {
         return { finalB: 1, finalG: 1, finalF: 1, finalA: 1, finalP: 1, finalUni: 1, totalDano: 1, fatorGanhoComposto: 1, fatorGanhoCombate: 1, fatorGanhoTotal: 1 };
     }
@@ -350,7 +355,8 @@ export function getGlobalMultipliers(ficha) {
 // Multiplicador do "PODER (Direto)": Poderes (com a Config da Forma ativa), Pactos sincronizados e
 // Itens equipados (ativos só com o toggle ligado, passivos sempre, e a Forma/Config ativa do item).
 // Única cópia: Ficha Def/Marcados.jsx importa esta.
-export function getPoderDiretoMultiplier(ficha) {
+// `fontes` (opcional, só exibição): recebe { nome, propriedade, valor } de cada efeito que entrou. Não muda o número.
+export function getPoderDiretoMultiplier(ficha, fontes = null) {
     if (!ficha) return 1;
     try {
         let grupos = { mbase: 0, mgeral: 0, mformas: 0, mabs: 0 };
@@ -358,7 +364,7 @@ export function getPoderDiretoMultiplier(ficha) {
         // Multiplicador com "quando": o contexto de combate (sem alvo) só é montado se aparecer um.
         let contextoMult = null;
 
-        const processar = (efeitos) => {
+        const processar = (efeitos, nome = '') => {
             if (!efeitos) return;
             efeitos.forEach(e => {
                 if (!e || (e.atributo || '').toLowerCase() !== 'poder_direto') return;
@@ -369,18 +375,19 @@ export function getPoderDiretoMultiplier(ficha) {
                 }
                 const val = parseFloat(e.valor);
                 if (isNaN(val)) return;
-                if (prop === 'munico') { if (val > 0) unicos.push(val); }
-                else if (grupos.hasOwnProperty(prop)) grupos[prop] += val;
+                if (prop === 'munico') { if (val > 0) { unicos.push(val); if (fontes) fontes.push({ nome, propriedade: prop, valor: val }); } }
+                else if (grupos.hasOwnProperty(prop)) { grupos[prop] += val; if (fontes) fontes.push({ nome, propriedade: prop, valor: val }); }
             });
         };
 
         (ficha.poderes || []).forEach(p => {
             if (!p) return;
             const resolved = resolverEfeitosEntidade(p, ficha);
-            if (p.ativa) processar(resolved.efeitos);
-            processar(resolved.efeitosPassivos);
+            const nome = `Poder: ${p.nome || 'sem nome'}`;
+            if (p.ativa) processar(resolved.efeitos, nome);
+            processar(resolved.efeitosPassivos, nome);
             const cfg = efeitosDaConfigAtiva(p);
-            if (cfg) { processar(cfg.efeitos); processar(cfg.efeitosPassivos); }
+            if (cfg) { processar(cfg.efeitos, nome); processar(cfg.efeitosPassivos, nome); }
         });
 
         // 🔥 Pactos/Entidades Seladas (ficha.seresSelados) também podem carregar um
@@ -389,27 +396,29 @@ export function getPoderDiretoMultiplier(ficha) {
         (ficha.seresSelados || []).forEach(ser => {
             if (!ser || !ser.ativo) return;
             const resolved = resolverEfeitosEntidade(ser, ficha);
-            processar(resolved.efeitos);
-            processar(resolved.efeitosPassivos);
+            const nome = `Pacto: ${ser.nome || 'sem nome'}`;
+            processar(resolved.efeitos, nome);
+            processar(resolved.efeitosPassivos, nome);
             const cfg = efeitosDaConfigAtiva(ser);
-            if (cfg) { processar(cfg.efeitos); processar(cfg.efeitosPassivos); }
+            if (cfg) { processar(cfg.efeitos, nome); processar(cfg.efeitosPassivos, nome); }
         });
 
         // 🌀 Entropia da Entidade (core/entropia.js): as ativas com efeito de Poder Direto.
-        processar(efeitosDaEntropia(ficha));
+        processar(efeitosDaEntropia(ficha), 'Entropia');
 
         // 🎒 Itens equipados: mesma regra do getBuffs (core/attributes.js).
         (ficha.inventario || []).forEach(item => {
             if (!item || !item.equipado) return;
             const forma = item.formaAtivaId && Array.isArray(item.formas) ? item.formas.find(f => f && f.id === item.formaAtivaId) : null;
+            const nome = `Item: ${item.nome || 'sem nome'}`;
             if (!(forma && forma.acumulaFormaBase === false)) {
-                processar(efeitosAtivosDoItem(item));
-                processar(efeitosPassivosDoItem(item));
+                processar(efeitosAtivosDoItem(item), nome);
+                processar(efeitosPassivosDoItem(item), nome);
             }
             if (forma) {
                 const cfg = efeitosDaConfigAtiva(item);
-                if (cfg) { processar(cfg.efeitos); processar(cfg.efeitosPassivos); }
-                else { processar(forma.efeitos); processar(forma.efeitosPassivos); }
+                if (cfg) { processar(cfg.efeitos, nome); processar(cfg.efeitosPassivos, nome); }
+                else { processar(forma.efeitos, nome); processar(forma.efeitosPassivos, nome); }
             }
         });
 

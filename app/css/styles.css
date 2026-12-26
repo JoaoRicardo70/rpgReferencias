@@ -6037,3 +6037,52 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .pacto-cartao-nome { margin: 0; font-size: 1.15em; }
 .pacto-chip-remover { padding: 2px 6px; min-width: 24px; min-height: 24px; }
 .pacto-efeitos { min-width: 0; }
+
+/* ⚙️ Página VII (Ajustes) polida: cartões, aviso de mudança não salva e destaque do que foge do neutro */
+.ajustes-painel { --ajustes-cor: #ff7ac0; --ajustes-ok: #3ddc84; --ajustes-fundo: rgba(255, 255, 255, 0.04); gap: 18px; }
+.ficha-papel--claro .ajustes-painel { --ajustes-cor: #b0006d; --ajustes-ok: #1a8f3c; --ajustes-fundo: rgba(0, 0, 0, 0.04); }
+.ajustes-cabecalho { flex: 1 1 100%; text-align: center; padding-bottom: 10px; border-bottom: 2px solid currentColor; }
+.ajustes-titulo-pagina { margin: 0; font-size: 2em; font-style: italic; color: var(--ajustes-cor); }
+.ajustes-subtitulo { margin: 5px 0 0; font-size: 0.9em; opacity: 0.8; }
+.ajustes-cartao { min-width: 0; padding: 14px 16px; border-left: 4px solid var(--ajustes-cor); border-radius: 6px; background: var(--ajustes-fundo); }
+.ajustes-cartao .ajustes-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 1.4em; }
+.ajustes-seletor { font-weight: bold; }
+.ajustes-resumo, .ajustes-nota { margin: 0; font-size: 0.8em; opacity: 0.85; }
+.ajustes-resumo span { opacity: 0.7; }
+.ajustes-campo--mudou .ajustes-input { border-bottom: 2px solid var(--ajustes-cor); background: color-mix(in srgb, var(--ajustes-cor) 8%, transparent); }
+.ajustes-campo--ativo { padding-left: 6px; border-left: 3px solid var(--ajustes-ok); }
+.ajustes-campo-largo.ajustes-campo--ativo { padding-left: 10px; }
+.ajustes-grade .ajustes-campo { justify-content: flex-end; }
+.ajustes-alterado:empty { margin-top: -12px; }
+.ajustes-alterado { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 0.8em; font-weight: bold; color: var(--ajustes-cor); }
+.ajustes-desfazer { min-height: 28px; padding: 4px 12px; background: transparent; border: 1px dashed currentColor; border-radius: 4px; color: inherit; font-family: inherit; font-size: 1em; cursor: pointer; }
+.ajustes-salvar--pendente { border-color: var(--ajustes-cor); color: var(--ajustes-cor); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ajustes-cor) 20%, transparent); }
+.ajustes-ajuda > summary, details.ajustes-origem > summary { cursor: pointer; font-size: 0.85em; font-weight: bold; opacity: 0.85; }
+.ajustes-ajuda .ajustes-explica { margin-top: 6px; }
+.ajustes-estado { font-size: 0.55em; font-style: normal; font-weight: bold; padding: 2px 10px; border-radius: 20px; border: 1px solid #999; }
+.ajustes-estado--ativo { border-color: var(--ajustes-ok); background: var(--ajustes-ok); color: #06210f; }
+.ficha-papel--claro .ajustes-estado--ativo { color: #fff; }
+.como-poder-permissao input:disabled { cursor: not-allowed; }
+@media screen and (max-width: 600px) {
+    .ajustes-bloco { flex-basis: 100%; }
+    .ajustes-cartao { padding: 10px 12px; }
+    .ajustes-titulo-pagina { font-size: 1.5em; }
+    .ajustes-grade { grid-template-columns: 1fr 1fr; }
+    .ajustes-salvar { align-self: stretch; }
+}
+/* 🧮 Página VII: De onde vem o seu Poder (decomposição do Scouter) */
+.ajustes-decomposicao { flex-basis: 100%; }
+.ajustes-etapas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ajustes-etapa { padding: 6px 10px; border-left: 3px solid var(--ajustes-ok); border-radius: 4px; background: var(--ajustes-fundo); }
+.ajustes-etapa--base { border-left-color: currentColor; }
+.ajustes-etapa--div, .ajustes-etapa--menos { border-left-color: var(--ajustes-cor); }
+.ajustes-etapa-linha { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ajustes-etapa-nome { font-weight: bold; }
+.ajustes-etapa-valor { font-family: monospace; font-size: 1.1em; }
+.ajustes-etapa-explica, .ajustes-etapa-fontes > summary { font-size: 0.78em; opacity: 0.8; }
+.ajustes-etapa-fontes > summary { cursor: pointer; }
+.ajustes-etapa-fontes ul { margin: 4px 0 0; padding-left: 18px; font-size: 0.8em; }
+.ajustes-poder-final { margin: 4px 0 0; padding-top: 8px; border-top: 1px dashed currentColor; font-size: 1.05em; }
+.ajustes-poder-final b { font-size: 1.3em; color: var(--ajustes-cor); }
+.ajustes-poder-final span { font-size: 0.75em; opacity: 0.75; }
+.ajustes-painel .ajustes-buff { color: var(--ajustes-ok); }
