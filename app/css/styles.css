@@ -5141,6 +5141,14 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .fusao-previa { display: flex; flex-wrap: wrap; gap: 10px; }
 .fusao-previa-lado { flex: 1 1 220px; font-size: 0.8em; overflow-wrap: anywhere; }
 .fusao-previa-lado ul { margin: 4px 0 0; padding-left: 16px; }
+/* 🏋️ Treinos (components/poderes/TreinosPainel.jsx) */
+.treino-lista, .treino-desbloqueios, .treino-registros ul { list-style: none; margin: 8px 0; padding: 0; }
+.treino-cartao { padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); overflow-wrap: anywhere; }
+.treino-topo { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.treino-barra { height: 8px; margin: 6px 0; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.treino-barra span { display: block; height: 100%; background: linear-gradient(90deg, #00ffcc, #ff00ff); }
+.treino-desbloqueios li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85em; }
+.treino-registros { font-size: 0.8em; color: #aaa; }
 .fusao-cartao { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .dominio-simples-selo-ativo { color: #00ffcc; }
 .expansao-painel-colisao { font-size: 0.85em; color: #ffcc00; margin-top: 4px; }

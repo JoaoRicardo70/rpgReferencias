@@ -183,7 +183,9 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     const [poderArremesso, setPoderArremesso] = useState(null); // como o Empurra funciona (core/empurrao.js > normalizarTecnica)
     const [poderArea, setPoderArea] = useState(0);
     const [armaVinculada, setArmaVinculada] = useState('');
-    const [maestriaPoder, setMaestriaPoder] = useState(0);
+    const [maestriaPoder, setMaestriaPoderBruto] = useState(0);
+    const [maestriaMexida, setMaestriaMexida] = useState(false);
+    const setMaestriaPoder = useCallback((v) => { setMaestriaPoderBruto(v); setMaestriaMexida(true); }, []);
     const [fadigaPorUsoPoder, setFadigaPorUsoPoder] = useState(15);
     const [maestriaRequeridaPoder, setMaestriaRequeridaPoder] = useState(0);
     const [pastaPoder, setPastaPoder] = useState('');
@@ -376,7 +378,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         setRequisitosPoder(Array.isArray(r.requisitos) ? r.requisitos : []);
         setPoderArea(r.area);
         setArmaVinculada(r.arma);
-        setMaestriaPoder(r.maestria);
+        setMaestriaPoderBruto(r.maestria);
+        setMaestriaMexida(r.maestriaMexida === true);
         setFadigaPorUsoPoder(r.fadigaPorUso);
         // Sem isto, a próxima Habilidade criada herdava a Maestria Requerida da última editada.
         setMaestriaRequeridaPoder(r.maestriaRequerida);
@@ -423,7 +426,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         gatilhos: gatilhosPoder, gatilhosDescartados, contadoresRascunho: contadoresPoder,
         alcance: poderAlcance, area: poderArea, arma: armaVinculada, empurrao: poderEmpurrao, arremesso: poderArremesso,
         nasceDe: origemPoder, requisitos: requisitosPoder,
-        maestria: maestriaPoder, fadigaPorUso: fadigaPorUsoPoder, maestriaRequerida: maestriaRequeridaPoder,
+        maestria: maestriaPoder, maestriaMexida, fadigaPorUso: fadigaPorUsoPoder, maestriaRequerida: maestriaRequeridaPoder,
         pasta: pastaPoder, estagios: estagiosEditor, efeitos: efeitosTemp, efeitosPassivos: efeitosTempPassivos,
         nomeEfeito, novoAtr, novoProp, novoVal, novoQuando, novoEscopo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo, novoQuandoPassivo, novoEscopoPassivo,
@@ -433,7 +436,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         poderEditandoId, nomePoder, descricaoPoder, poderVertente, poderElemento, elementosAfetados, imagemUrl,
         dadosQtd, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiroPoder, tipoAcao, usoPoder,
         usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, cobrarAoAtivarPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, gatilhosPoder, gatilhosDescartados, contadoresPoder,
-        poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder,
+        poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, maestriaMexida, fadigaPorUsoPoder, maestriaRequeridaPoder,
         pastaPoder, estagiosEditor, efeitosTemp, efeitosTempPassivos,
         nomeEfeito, novoAtr, novoProp, novoVal, novoQuando, novoEscopo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo, novoQuandoPassivo, novoEscopoPassivo,
@@ -720,8 +723,10 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     acertarDependentes(ficha, desligarNaEdicao);
                     ficha.poderes[ix].area = parseFloat(poderArea) || 0;
                     ficha.poderes[ix].armaVinculada = armaSafe;
+                    // 🏋️ Sem mexer no campo, fica a Maestria de agora: um Treino (core/treino.js) pode ter subido com o formulário aberto.
+                    const maestriaSalva = Math.min(100, Math.max(0, parseFloat(maestriaMexida || ficha.poderes[ix].maestria === undefined ? maestriaPoder : ficha.poderes[ix].maestria) || 0));
                     if (abaAtual === 'forma') {
-                        ficha.poderes[ix].maestria = Math.min(100, Math.max(0, parseFloat(maestriaPoder) || 0));
+                        ficha.poderes[ix].maestria = maestriaSalva;
                         ficha.poderes[ix].fadigaPorUso = Math.max(0, parseFloat(fadigaPorUsoPoder) || 0);
                         delete ficha.poderes[ix].maestriaRequerida;
                     } else if (usaMaestriaRequerida(abaAtual)) {
@@ -729,7 +734,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                         // usuário: paridade entre as 3 categorias) — o quanto o personagem já
                         // domina ESTE Poder específico, comparado contra maestriaRequerida (ver
                         // core/fadiga.js > calcularGanhoFadigaMaestriaInsuficiente).
-                        ficha.poderes[ix].maestria = Math.min(100, Math.max(0, parseFloat(maestriaPoder) || 0));
+                        ficha.poderes[ix].maestria = maestriaSalva;
                         ficha.poderes[ix].maestriaRequerida = Math.min(100, Math.max(0, parseFloat(maestriaRequeridaPoder) || 0));
                         delete ficha.poderes[ix].fadigaPorUso;
                     } else {
@@ -812,7 +817,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         }).catch(() => {
             alert('Erro ao sincronizar no Firebase!');
         });
-    }, [nomePoder, efeitosTemp, efeitosTempPassivos, dadosQtd, descricaoPoder, updateFicha, poderEditandoId, poderVertente, poderElemento, elementosAfetados, abaAtual, imagemUrl, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, tipoAcao, usoPoder, poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, estagiosEditor, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, cobrarAoAtivarPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, gatilhosPoder, contadoresPoder, danoVerdadeiroPoder, cancelarEdicaoPoder, salvarFirebaseImediato, chaveRascunho, abrirPastaDoPoder, isMestre, minhaFicha]);
+    }, [nomePoder, efeitosTemp, efeitosTempPassivos, dadosQtd, descricaoPoder, updateFicha, poderEditandoId, poderVertente, poderElemento, elementosAfetados, abaAtual, imagemUrl, dadosFaces, dadosExtraPoder, statusFatoresPoder, custoPercentual, custoPercentualMax, semComoPoder, tipoAcao, usoPoder, poderAlcance, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, poderArea, armaVinculada, maestriaPoder, maestriaMexida, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, estagiosEditor, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, cobrarAoAtivarPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, gatilhosPoder, contadoresPoder, danoVerdadeiroPoder, cancelarEdicaoPoder, salvarFirebaseImediato, chaveRascunho, abrirPastaDoPoder, isMestre, minhaFicha]);
     const salvarNovoPoder = useCallback(async () => {
         if (salvandoRef.current) return;
         salvandoRef.current = true;
@@ -1505,7 +1510,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         minhaFicha, meuNome, isMestre, abaAtual, trocarAba, secoesAbertas, rascunhoAtual, cancelarEdicaoComConfirmacao,
         nomePoder, descricaoPoder, poderVertente, poderElemento, elementosAfetados,
         imagemUrl, dadosQtd, dadosFaces, dadosExtraPoder, statusFatoresPoder, formulaDanoTexto, formulaDanoAviso, aplicarFormulaDano, custoPercentual, custoPercentualMax, semComoPoder, danoVerdadeiroPoder, tipoAcao, usoPoder, gatilhosPoder, contadoresPoder, contadoresParaGatilhos, contadoresAvulsosDaFicha, limiteContadoresCheio, ctxProgressao, adicionarProgressaoRascunho, podeEditarContadores, adicionarContadorPoder, atualizarContadorPoder, vincularContadorPoder, removerContadorPoder, mudarContadorDoPoder, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, usosMaxPoder, usosPorPoder, custoTurnoPoder, custoTurnoExtrasPoder, recargaTurnosPoder, reutilizacaoPoder, escudoPoder, cenaAtivaId, poderEmpurrao, poderArremesso, origemPoder, requisitosPoder, liberarRequisitosPoder, poderAlcance,
-        poderArea, armaVinculada, maestriaPoder, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, pastasExistentes, renomearPastaForma, pastasAbertas, alternarPasta, definirPastasAbertas,
+        poderArea, armaVinculada, maestriaPoder, maestriaMexida, fadigaPorUsoPoder, maestriaRequeridaPoder, pastaPoder, pastasExistentes, renomearPastaForma, pastasAbertas, alternarPasta, definirPastasAbertas,
         estagiosEditor, setEstagiosEditor, mudarEstagioPoder,
         nomeEfeito, novoAtr, novoProp, novoVal, novoQuando, novoEscopo, novoQuandoPassivo, novoEscopoPassivo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo,

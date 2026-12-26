@@ -19,6 +19,7 @@ import AuraTurnoEditor from './AuraTurnoEditor';
 import GrupoExclusivoEditor from './GrupoExclusivoEditor';
 import InstintoEditor from './InstintoEditor';
 import { FusaoPainel, FusaoNoCartao } from './FusaoPoder';
+import TreinosPainel from './TreinosPainel';
 import { nomeDoInstinto, normalizarTipoInstinto } from '../../core/nervos';
 import { normalizarGrupoExclusivo } from '../../core/grupoExclusivo';
 import { descreverAura } from '../../core/auraTurno';
@@ -1350,6 +1351,8 @@ export function PoderesLista() {
             <RascunhoSexta campo="poderes" />
             {/* 🔀 Juntar Formas e Poderes num só (core/fusao.js) */}
             <FusaoPainel />
+            {/* 🏋️ Treinos ao longo da história (core/treino.js) */}
+            <TreinosPainel />
             {abaAtual === 'habilidadeRaca' && <ResumoDominioRacial cenario={cenarioRacas} ficha={minhaFicha} viewer={viewerRaca} />}
             {abaAtual === 'habilidadeRaca' && <DisponiveisBiblioteca cenario={cenarioRacas} ficha={minhaFicha} entidade={entidadeDono} isMestre={!!isMestre} viewer={viewerRaca} />}
             {itensSoltos.length === 0 ? (

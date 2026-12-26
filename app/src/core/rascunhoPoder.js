@@ -44,6 +44,7 @@ export function rascunhoVazio() {
         alcance: 1, area: 0, arma: '', empurrao: '', arremesso: null,
         nasceDe: null, requisitos: [],
         maestria: 0, fadigaPorUso: 15, maestriaRequerida: 0,
+        maestriaMexida: false, // só grava a Maestria se ela foi mudada aqui: um Treino pode tê-la subido com o formulário aberto
         pasta: '',
         estagios: estagiosVazio(),
         efeitos: [], efeitosPassivos: [],
@@ -201,11 +202,13 @@ export function resumirSecoes(r) {
     };
 }
 
-// true se `atual` tem alguma diferença de CONTEÚDO em relação a `original` (ignora o estado de UI do acordeão).
+// true se `atual` tem alguma diferença de CONTEÚDO em relação a `original` (ignora o estado de UI do acordeão
+// e a Maestria que ninguém mudou no formulário: um Treino pode tê-la subido na ficha enquanto isso).
 export function rascunhoDifere(atual, original) {
     const a = completarRascunho(atual);
     const o = completarRascunho(original);
-    return Object.keys(rascunhoVazio()).some(k => !['abertas', 'poderEditandoId'].includes(k) && JSON.stringify(a[k]) !== JSON.stringify(o[k]));
+    const fora = ['abertas', 'poderEditandoId', 'maestriaMexida', ...(a.maestriaMexida ? [] : ['maestria'])];
+    return Object.keys(rascunhoVazio()).some(k => !fora.includes(k) && JSON.stringify(a[k]) !== JSON.stringify(o[k]));
 }
 
 // true se descartar/sobrescrever o rascunho `r` perderia trabalho: reescrevendo um poder existente, só se mudou

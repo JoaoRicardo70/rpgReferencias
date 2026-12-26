@@ -20,6 +20,7 @@
 import { getMaximo, getBuffs } from './attributes.js';
 import { getFracaoResistenciaElemental } from './dominios.js';
 import { getFadigaEstagiosAtivos } from './estagios.js';
+import { sincroniaDasFormas } from './treino.js';
 
 const ENERGIAS = ['mana', 'aura', 'chakra', 'corpo'];
 const EIXOS_FORMAS = ['vida', 'mana', 'aura', 'chakra', 'corpo', 'status'];
@@ -124,7 +125,7 @@ function getFormasAtivasComMaestria(ficha) {
 // Maestria (0-100%) das Formas ATIVAS no momento — editada junto com o resto da própria Forma
 // (nome, descrição, efeitos) no formulário principal de Poderes, não num painel separado. Média
 // simples entre todas as Formas ativas ao mesmo tempo (o caso comum é UMA só). Sem nenhuma Forma
-// ativa, ou nenhuma delas com maestria definida, retorna 0.
+// ativa, ou nenhuma delas com maestria definida, retorna 0. Formas treinadas juntas (core/treino.js): vale a Sincronia, se for maior.
 function getMaestriaMediaFormasAtivas(ficha) {
     const formas = getFormasAtivasComMaestria(ficha);
     if (formas.length === 0) return 0;
@@ -132,7 +133,7 @@ function getMaestriaMediaFormasAtivas(ficha) {
         const m = parseFloat(p.maestria);
         return isNaN(m) ? 0 : Math.min(100, Math.max(0, m));
     });
-    return maestrias.reduce((a, b) => a + b, 0) / maestrias.length;
+    return Math.max(maestrias.reduce((a, b) => a + b, 0) / maestrias.length, sincroniaDasFormas(ficha, formas));
 }
 
 // 🥋 Peso de Fadiga por uso ACIMA da Maestria — campo editável POR Forma (fadigaPorUso, em pontos
