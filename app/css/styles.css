@@ -5131,6 +5131,17 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .expansao-painel .btn-neon.expansao-painel-mini { font-size: 0.75em; margin-top: 6px; }
 .expansao-area--simples { border: 2px dotted rgba(0, 200, 255, 0.9); background: rgba(0, 200, 255, 0.08); box-shadow: inset 0 0 14px rgba(0, 200, 255, 0.35); }
 .dominio-simples-editor { margin-top: 6px; }
+
+/* 🔀 Fusão de Poderes (components/poderes/FusaoPoder.jsx) */
+.fusao-painel { padding: 8px 12px; margin-bottom: 10px; border: 1px dashed rgba(0, 255, 204, 0.45); border-radius: 8px; }
+.fusao-itens { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
+.fusao-item { padding: 4px 9px; border: 1px solid #567; border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.fusao-item.marcado { border-color: #00ffcc; background: rgba(0, 255, 204, 0.1); }
+.fusao-motivo { margin: 0; font-size: 0.82em; color: #ffcc00; }
+.fusao-previa { display: flex; flex-wrap: wrap; gap: 10px; }
+.fusao-previa-lado { flex: 1 1 220px; font-size: 0.8em; overflow-wrap: anywhere; }
+.fusao-previa-lado ul { margin: 4px 0 0; padding-left: 16px; }
+.fusao-cartao { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .dominio-simples-selo-ativo { color: #00ffcc; }
 .expansao-painel-colisao { font-size: 0.85em; color: #ffcc00; margin-top: 4px; }
 .expansao-painel-plano { margin-top: 4px; }

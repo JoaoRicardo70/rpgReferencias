@@ -417,6 +417,8 @@ export function renomearNasReferencias(ficha, tipo, id, novoNome, nomeAntigo = '
         lista(item.requisitos).forEach(r => {
             if (r && r.tipo === 'ligado' && r.ref && r.ref.tipo === tipo && aponta(r.ref)) r.ref.nome = n;
         });
+        // 🔀 Origens de uma Fusão (core/fusao.js).
+        if (tipo === 'poder' && item.fusao) lista(item.fusao.origens).forEach(x => { if (x && aponta(x)) x.nome = n; });
     };
     lista(ficha.poderes).forEach(ajustar);
     lista(ficha.ataquesElementais).forEach(ajustar);

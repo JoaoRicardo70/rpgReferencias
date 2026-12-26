@@ -26,6 +26,8 @@
 // mudar no marco. Sem marcos, tudo funciona como antes.
 // ==========================================
 
+import { efeitosDaFusao } from './fusaoConta.js';
+
 // Teto de segurança pra técnicas "sem limite": evita valores infinitos (que quebram o JSON do
 // Firebase e a matemática dos atributos) se alguém digitar um estágio absurdo.
 export const ESTAGIO_MAXIMO_ABSOLUTO = 1000000;
@@ -70,6 +72,7 @@ function normalizarEfeito(e) {
         propriedade: String(e.propriedade ?? ''),
         valor: e.valor ?? '',
         ...(e.fixo ? { fixo: true } : {}),
+        ...(Number(e.origemFusao) >= 1 ? { origemFusao: Number(e.origemFusao) } : {}), // core/fusaoConta.js
         ...(e.bonus ? { bonus: true } : {}), // copiado de um estágio em que já era bônus (escalarPorFator)
         // Condição/escopo do efeito (core/efeitosCondicionais.js) precisam sobreviver ao marco, senão o efeito vira incondicional.
         ...(typeof e.quando === 'string' && e.quando ? { quando: e.quando } : {}),
@@ -217,11 +220,12 @@ export function escalarPorFator(efeitos, fator) {
     });
 }
 
-// Efeitos ativos de verdade no estágio n: os da técnica (ou do marco em vigor) já com o crescimento.
+// Efeitos ativos de verdade no estágio n: os da técnica (ou do marco em vigor) já com o crescimento. Numa Fusão Perfeita, a
+// multiplicação entre as origens vem antes do crescimento (core/fusaoConta.js).
 export function efeitosDoEstagio(efeitosBase, poder, n = getEstagioAtual(poder)) {
-    if (!temEstagios(poder)) return efeitosBase || [];
+    if (!temEstagios(poder)) return efeitosDaFusao(efeitosBase || [], poder);
     const v = marcoVigente(poder, n);
-    return escalarPorFator(v.efeitos || efeitosBase || [], fatorDoEstagio(poder, n));
+    return escalarPorFator(efeitosDaFusao(v.efeitos || efeitosBase || [], poder), fatorDoEstagio(poder, n));
 }
 
 // Atalho usado por quem lê p.efeitos direto (Ataque, Mapa, card do Grimório): estágio atual.

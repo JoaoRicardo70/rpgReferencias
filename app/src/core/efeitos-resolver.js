@@ -89,7 +89,7 @@ function escalarResultado(r, contadores, ficha, nomePortador) {
 
 
 function resolverComEstagio(entidade) {
-    if (!temEstagios(entidade)) return resolverSemEstagio(entidade);
+    if (!temEstagios(entidade)) return resolverSemEstagio(entidade && entidade.fusao ? { ...entidade, efeitos: efeitosDoEstagio(entidade.efeitos, entidade) } : entidade);
     const fator = fatorGeralDoEstagio(entidade);
     const formas = (fator !== 1 && Array.isArray(entidade.formas))
         ? entidade.formas.map(f => (f ? { ...f, efeitos: escalarPorFator(f.efeitos, fator) } : f))

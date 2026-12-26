@@ -4,6 +4,7 @@
 // togglePoder (components/poderes/PoderesFormContext.jsx).
 // ==========================================
 import { acharPoder, acharTecnica, normalizarRequisitos, semAcento } from './requisitosHabilidade.js';
+import { conflitoDeFusao } from './fusao.js';
 
 export const LIMITE_GRUPO_EXCLUSIVO = 40;
 
@@ -36,12 +37,13 @@ function exigidosPor(ficha, poder) {
     return ids;
 }
 
-// Os ligados do mesmo grupo que precisam sair quando `poder` liga. O que ele exige ligado fica: sem ele, o próprio desligaria.
+// Os ligados que precisam sair quando `poder` liga: os do mesmo grupo e, numa Fusão (core/fusao.js), o que tem origem em comum com ela. O que ele exige ligado fica: sem ele, o próprio desligaria.
 export function ligadosDoMesmoGrupo(ficha, poder) {
     const grupo = chaveGrupo(poder);
-    if (!grupo) return [];
+    const rivais = listaPoderes(ficha).filter(p => p.ativa && String(p.id) !== String(poder.id) && ((grupo && chaveGrupo(p) === grupo) || conflitoDeFusao(ficha, poder, p)));
+    if (rivais.length === 0) return [];
     const exigidos = exigidosPor(ficha, poder);
-    return listaPoderes(ficha).filter(p => p.ativa && String(p.id) !== String(poder.id) && chaveGrupo(p) === grupo && !exigidos.has(String(p.id)));
+    return rivais.filter(p => !exigidos.has(String(p.id)));
 }
 
 // Nomes de grupo já usados na ficha, sem repetir.
