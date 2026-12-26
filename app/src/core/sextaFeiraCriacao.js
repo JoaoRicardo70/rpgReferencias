@@ -941,8 +941,7 @@ export function avaliarEquilibrio(tipo, objeto, fichaAlvo) {
             if (novo > maior * 1.5) avisos.push(`Dano médio ${novo.toFixed(1)} vs. o maior atual ${maior.toFixed(1)}: bem mais forte que o que o personagem já tem.`);
         }
         const efeitosGrandes = [...(objeto.efeitos || []), ...(objeto.efeitosPassivos || [])]
-            // Poder Direto em mbase/mgeral/mformas/mabs soma a 1 (valor 1 = x2): o limiar dele é 1.
-            .filter(e => ['mgeral', 'mabs', 'munico', 'mbase', 'mformas'].includes(e.propriedade) && Number(e.valor) >= (e.atributo === ATRIBUTO_PODER_DIRETO && e.propriedade !== 'munico' ? 1 : 2));
+            .filter(e => ['mgeral', 'mabs', 'munico', 'mbase', 'mformas'].includes(e.propriedade) && Number(e.valor) >= 2);
         if (efeitosGrandes.length) avisos.push('Tem multiplicador de 2x ou mais: impacto grande no Poder Calculado.');
     }
     // Categoria especial ainda não liberada na Hierarquia da Alma: grava mesmo assim (o Mestre pode liberar depois), mas avisa.
@@ -1015,7 +1014,7 @@ const EFEITOS_SCHEMA = {
 // Os mesmos efeitos com o ⚡ Poder Direto (só Poderes e Itens; nos buffs de Combo ele não faria nada).
 const EFEITOS_SCHEMA_PODER = {
     ...EFEITOS_SCHEMA,
-    description: `${EFEITOS_SCHEMA.description} poder_direto = multiplica o Poder do Scouter (só com propriedade multiplicadora). Em mbase/mgeral/mformas/mabs o valor SOMA a 1, então xN = N-1 ("x400 no Poder Direto pelo MP de Formas" = {"atributo":"poder_direto","propriedade":"mformas","valor":399}); em munico o valor é o próprio N.`,
+    description: `${EFEITOS_SCHEMA.description} poder_direto = multiplica o Poder do Scouter (só com propriedade multiplicadora). O valor é o próprio N de xN ("x400 no Poder Direto pelo MP de Formas" = {"atributo":"poder_direto","propriedade":"mformas","valor":400}).`,
     items: { ...EFEITOS_SCHEMA.items, properties: { ...EFEITOS_SCHEMA.items.properties, atributo: { type: 'STRING', enum: ATRIBUTOS_EFEITO_PODER } } },
 };
 const SE_BLOQUEADO_SCHEMA = { type: 'OBJECT', description: 'Opcional: golpe que ainda machuca quem o BLOQUEIA; dano = % que passa (metade = 50).', properties: { dano: { type: 'NUMBER' }, efeitos: { type: 'STRING', enum: EFEITOS_SE_BLOQUEADO.map(e => e.id) } }, required: ['dano'] };

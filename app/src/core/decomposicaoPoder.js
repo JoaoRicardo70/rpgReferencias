@@ -48,7 +48,7 @@ export function decomporPoder(ficha, divisorPoderMesa) {
     const bruto = amortecerPoderBruto(num(final.poderBase, 0));
     const fontes = glob.fontes || {};
     const unicos = (glob.fontesUnico || []).filter(f => f.valor !== 1).map(f => ({ nome: rotuloFonte(f.nome), valor: f.valor, modo: 'mult' }));
-    // PODER (Direto): (1+Σmbase)(1+Σmgeral)(1+Σmformas)(1+Σmabs) × produto dos mÚnicos — cada efeito vira uma linha.
+    // PODER (Direto): Σmbase × Σmgeral × Σmformas × Σmabs × produto dos mÚnicos (grupo vazio = 1; valor abaixo de 1 é bônus) — cada efeito vira uma linha.
     const ROT_PROP = { mbase: 'Mult Base', mgeral: 'Mult Geral', mformas: 'Mult Formas', mabs: 'Mult Absoluto', munico: 'Mult Único' };
     const fontesDiretoLista = fontesDireto.map(f => ({ nome: `${f.nome} (${ROT_PROP[f.propriedade] || f.propriedade})`, valor: f.valor, modo: f.propriedade === 'munico' ? 'mult' : 'soma' }));
 
@@ -62,7 +62,7 @@ export function decomporPoder(ficha, divisorPoderMesa) {
         { id: 'mpotencial', rotulo: 'Mult Potencial', valor: glob.finalP, modo: 'mult', explica: 'Só o valor manual desta página.' },
         { id: 'ganhos', rotulo: 'Fator composto dos Ganhos', valor: num(glob.fatorGanhoTotal), modo: 'mult', explica: `Permanente ×${fmtMult(num(glob.fatorGanhoComposto))} e deste combate ×${fmtMult(num(glob.fatorGanhoCombate))} (o Mestre ajusta no Scouter, pág. I).` },
         { id: 'munico', rotulo: 'Mult Único', valor: glob.finalUni, modo: 'mult', explica: 'Cada fonte multiplica as outras.', fontes: unicos },
-        { id: 'direto', rotulo: 'PODER (Direto)', valor: direto, modo: 'mult', explica: 'Efeitos "Poder (Direto)" de Poderes, Pactos sincronizados, Entropia e Itens: cada tipo de Mult soma no seu grupo e os grupos se multiplicam.', fontes: fontesDiretoLista },
+        { id: 'direto', rotulo: 'PODER (Direto)', valor: direto, modo: 'mult', explica: 'Efeitos "Poder (Direto)" de Poderes, Pactos sincronizados, Entropia e Itens: cada tipo de Mult soma no seu grupo (50 e 10 = ×60; abaixo de 1 é bônus: 0,5 = +50%) e os grupos se multiplicam.', fontes: fontesDiretoLista },
         { id: 'adaptacao', rotulo: 'Adaptação', valor: adaptacao, modo: 'mult', explica: 'Fator de combate, composto turno a turno; zera no fim da luta.' },
         { id: 'supressao', rotulo: 'Supressão', valor: supressao, modo: 'pct', explica: 'Quanto do Poder está liberado.' },
         { id: 'fadiga', rotulo: 'Fadiga de Combate', valor: fadiga, modo: 'menos', explica: 'Desgaste acumulado na cena.' },

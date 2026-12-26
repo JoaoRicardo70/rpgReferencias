@@ -30,7 +30,7 @@ describe.each(['poder', 'item'])('normalizarProposta(%s) com poder_direto', (tip
         expect(r.objeto.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: prop, valor: String(v) });
     });
     it('o resultado multiplica o Poder por 400', () => {
-        const r = normalizarProposta(tipo, { ...base[tipo], efeitos: [pd('mformas', 399)] });
+        const r = normalizarProposta(tipo, { ...base[tipo], efeitos: [pd('mformas', 400)] });
         const item = { ...r.objeto, ativa: true, equipado: true, ativo: true };
         const ficha = tipo === 'poder' ? { poderes: [item] } : { inventario: [item] };
         expect(getPoderDiretoMultiplier(ficha)).toBe(400);
@@ -64,13 +64,13 @@ describe('buffs de Combo / Follow Up / Suporte não aceitam poder_direto', () =>
 
 describe('schema', () => {
     const decl = (n) => DECLARACOES_CRIACAO.find(d => d.name === n).parameters.properties;
-    it.each(['propor_habilidade', 'propor_item'])('%s: efeitos e passivos aceitam poder_direto e explicam xN = N-1', (nome) => {
+    it.each(['propor_habilidade', 'propor_item'])('%s: efeitos e passivos aceitam poder_direto e explicam que o valor é o próprio N', (nome) => {
         for (const campo of ['efeitos', 'efeitosPassivos']) {
             const s = decl(nome)[campo];
             expect(s.items.properties.atributo.enum).toContain('poder_direto');
-            expect(s.description).toMatch(/xN = N-1/);
-            expect(s.description).toMatch(/x400[\s\S]*399/);
-            expect(s.description).toMatch(/munico o valor é o próprio N/);
+            expect(s.description).toMatch(/O valor é o próprio N de xN/);
+            expect(s.description).not.toMatch(/N-1/);
+            expect(s.description).toMatch(/x400[\s\S]*"valor":400/);
         }
     });
     it('lotes não levam efeitos (são completados depois, um a um)', () => {
@@ -90,13 +90,14 @@ describe('schema', () => {
 
 describe('avaliarEquilibrio - limiar do poder_direto', () => {
     const avisa = (ef, tipo = 'poder') => avaliarEquilibrio(tipo, { efeitos: [ef], categoria: 'habilidade' }, {}).some(a => /multiplicador de 2x ou mais/.test(a));
-    it.each(['mbase', 'mgeral', 'mformas', 'mabs'])('poder_direto %s 1 (x2) avisa', (p) => {
-        expect(avisa(pd(p, '1'))).toBe(true);
-        expect(avisa(pd(p, '1'), 'item')).toBe(true);
+    it.each(['mbase', 'mgeral', 'mformas', 'mabs'])('poder_direto %s 2 (x2) avisa', (p) => {
+        expect(avisa(pd(p, '2'))).toBe(true);
+        expect(avisa(pd(p, '2'), 'item')).toBe(true);
+        expect(avisa(pd(p, '1'))).toBe(false);
     });
     it('abaixo de x2 não avisa', () => expect(avisa(pd('mformas', '0.9'))).toBe(false));
     it('passivo também conta', () => {
-        expect(avaliarEquilibrio('poder', { efeitosPassivos: [pd('mformas', '1')] }, {}).join(' ')).toMatch(/2x ou mais/);
+        expect(avaliarEquilibrio('poder', { efeitosPassivos: [pd('mformas', '2')] }, {}).join(' ')).toMatch(/2x ou mais/);
     });
     it('não poder_direto mgeral 1 não avisa; 2 avisa', () => {
         expect(avisa({ atributo: 'forca', propriedade: 'mgeral', valor: '1' })).toBe(false);

@@ -10,14 +10,14 @@ const ficha = (inventario = [], extra = {}) => ({ poderes: [], seresSelados: [],
 describe('getPoderDiretoMultiplier - itens: ativos x passivos', () => {
     const base = { efeitos: [pd('mgeral', 2)], efeitosPassivos: [pd('mbase', 4)] };
     it('efeitosAtivos undefined e true contam os ativos', () => {
-        expect(getPoderDiretoMultiplier(ficha([item(base)]))).toBe(3 * 5);
-        expect(getPoderDiretoMultiplier(ficha([item({ ...base, efeitosAtivos: true })]))).toBe(3 * 5);
+        expect(getPoderDiretoMultiplier(ficha([item(base)]))).toBe(2 * 4);
+        expect(getPoderDiretoMultiplier(ficha([item({ ...base, efeitosAtivos: true })]))).toBe(2 * 4);
     });
     it('efeitosAtivos false corta so os ativos', () => {
-        expect(getPoderDiretoMultiplier(ficha([item({ ...base, efeitosAtivos: false })]))).toBe(5);
+        expect(getPoderDiretoMultiplier(ficha([item({ ...base, efeitosAtivos: false })]))).toBe(4);
     });
     it('so passivos sem efeitos ativos', () => {
-        expect(getPoderDiretoMultiplier(ficha([item({ efeitosPassivos: [pd('mgeral', 1)] })]))).toBe(2);
+        expect(getPoderDiretoMultiplier(ficha([item({ efeitosPassivos: [pd('mgeral', 2)] })]))).toBe(2);
     });
     it('efeito de outro atributo e valor invalido nao contam', () => {
         const f = ficha([item({ efeitos: [ef('forca', 'mgeral', 50), pd('mgeral', 'abc'), null, pd('inexistente', 9)] })]);
@@ -25,7 +25,7 @@ describe('getPoderDiretoMultiplier - itens: ativos x passivos', () => {
     });
     it('dois itens equipados somam dentro do mesmo grupo', () => {
         const f = ficha([item({ id: 1, efeitos: [pd('mgeral', 2)] }), item({ id: 2, efeitos: [pd('mgeral', 3)] })]);
-        expect(getPoderDiretoMultiplier(f)).toBe(1 + 2 + 3);
+        expect(getPoderDiretoMultiplier(f)).toBe(2 + 3);
     });
     it('ficha nula ou vazia = 1', () => {
         expect(getPoderDiretoMultiplier(null)).toBe(1);
@@ -35,31 +35,31 @@ describe('getPoderDiretoMultiplier - itens: ativos x passivos', () => {
 
 describe('getPoderDiretoMultiplier - Forma/Config do item', () => {
     const formas = (extra = {}) => [{ id: 'f1', nome: 'F', efeitos: [pd('mformas', 100)], efeitosPassivos: [], configs: [
-        { id: 'c1', nome: 'A', efeitos: [pd('mformas', 9)], efeitosPassivos: [pd('mabs', 1)] },
+        { id: 'c1', nome: 'A', efeitos: [pd('mformas', 9)], efeitosPassivos: [pd('mabs', 2)] },
     ], ...extra }];
 
     it('com Config ativa: conta efeitos e passivos da Config (nao os da Forma)', () => {
         const f = ficha([item({ formas: formas(), formaAtivaId: 'f1', configAtivaId: 'c1' })]);
-        expect(getPoderDiretoMultiplier(f)).toBe(10 * 2);
+        expect(getPoderDiretoMultiplier(f)).toBe(9 * 2);
     });
     it('Forma sem configs: usa efeitos da propria Forma', () => {
         const f = ficha([item({ formas: formas({ configs: [] }), formaAtivaId: 'f1' })]);
-        expect(getPoderDiretoMultiplier(f)).toBe(101);
+        expect(getPoderDiretoMultiplier(f)).toBe(100);
     });
     it('Forma ativa soma com os efeitos base do item (acumula) e desativar remove so a Forma', () => {
         const comBase = { efeitos: [pd('mgeral', 2)], formas: formas() };
-        expect(getPoderDiretoMultiplier(ficha([item({ ...comBase, formaAtivaId: 'f1', configAtivaId: 'c1' })]))).toBe(3 * 10 * 2);
-        expect(getPoderDiretoMultiplier(ficha([item({ ...comBase, formaAtivaId: null, configAtivaId: null })]))).toBe(3);
+        expect(getPoderDiretoMultiplier(ficha([item({ ...comBase, formaAtivaId: 'f1', configAtivaId: 'c1' })]))).toBe(2 * 9 * 2);
+        expect(getPoderDiretoMultiplier(ficha([item({ ...comBase, formaAtivaId: null, configAtivaId: null })]))).toBe(2);
     });
     it('Forma de item NAO equipado nao conta', () => {
         expect(getPoderDiretoMultiplier(ficha([item({ equipado: false, formas: formas(), formaAtivaId: 'f1', configAtivaId: 'c1' })]))).toBe(1);
     });
     it('formaAtivaId que nao existe nas formas = so efeitos base', () => {
-        expect(getPoderDiretoMultiplier(ficha([item({ efeitos: [pd('mgeral', 2)], formas: formas(), formaAtivaId: 'zzz' })]))).toBe(3);
+        expect(getPoderDiretoMultiplier(ficha([item({ efeitos: [pd('mgeral', 2)], formas: formas(), formaAtivaId: 'zzz' })]))).toBe(2);
     });
     it('item com efeitosAtivos=false mantem Config da Forma ativa', () => {
         const f = ficha([item({ efeitos: [pd('mgeral', 50)], efeitosAtivos: false, formas: formas(), formaAtivaId: 'f1', configAtivaId: 'c1' })]);
-        expect(getPoderDiretoMultiplier(f)).toBe(10 * 2);
+        expect(getPoderDiretoMultiplier(f)).toBe(9 * 2);
     });
 });
 
@@ -71,14 +71,14 @@ describe('getPoderDiretoMultiplier - Poder com Forma', () => {
 
     it('Poder ativo com Forma+Config: base, forma e config contam cada um uma vez', () => {
         // mgeral 2, mformas 100 (forma), mbase 1000 (forma passiva), mabs 3 (config)
-        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder()] }))).toBe(3 * 101 * 1001 * 4);
+        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder()] }))).toBe(2 * 100 * 1000 * 3);
     });
     it('desativar a Forma remove forma e config, mantendo o efeito base', () => {
-        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder({ formaAtivaId: null, configAtivaId: null })] }))).toBe(3);
+        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder({ formaAtivaId: null, configAtivaId: null })] }))).toBe(2);
     });
     it('Poder desativado (ativa false): efeitos ativos saem, passivos da Forma e a Config permanecem', () => {
         // passivo da forma (mbase 1000) + config (mabs 3); efeitos ativos (mgeral 2, mformas 100) fora
-        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder({ ativa: false })] }))).toBe(1001 * 4);
+        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder({ ativa: false })] }))).toBe(1000 * 3);
     });
     it('Poder desativado sem Forma nao contribui', () => {
         expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder({ ativa: false, formaAtivaId: null, configAtivaId: null })] }))).toBe(1);

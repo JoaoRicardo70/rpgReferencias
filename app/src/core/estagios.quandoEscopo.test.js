@@ -26,10 +26,10 @@ describe('marcos de estagio preservam quando e escopo', () => {
         const p = (n) => ficha(n, efs, n === 2 ? 0 : 0).poderes[0];
         expect(efeitosDoEstagio([], p(2), 2)[0].quando).toBe('em_combate');
         expect(getPoderDiretoMultiplier(ficha(2, efs, 0))).toBe(1);
-        expect(getPoderDiretoMultiplier(ficha(2, efs, 5))).toBe(4);
+        expect(getPoderDiretoMultiplier(ficha(2, efs, 5))).toBe(3);
     });
     it('marco sem quando = igual ao de antes', () => {
         const efs = normalizarMarcos([{ estagio: 2, efeitos: [mult()] }])[0].efeitos;
-        expect(getPoderDiretoMultiplier(ficha(2, efs, 0))).toBe(4);
+        expect(getPoderDiretoMultiplier(ficha(2, efs, 0))).toBe(3);
     });
 });

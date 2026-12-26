@@ -70,6 +70,7 @@ function normalizarEfeito(e) {
         propriedade: String(e.propriedade ?? ''),
         valor: e.valor ?? '',
         ...(e.fixo ? { fixo: true } : {}),
+        ...(e.bonus ? { bonus: true } : {}), // copiado de um estágio em que já era bônus (escalarPorFator)
         // Condição/escopo do efeito (core/efeitosCondicionais.js) precisam sobreviver ao marco, senão o efeito vira incondicional.
         ...(typeof e.quando === 'string' && e.quando ? { quando: e.quando } : {}),
         ...(typeof e.escopo === 'string' && e.escopo ? { escopo: e.escopo } : {}),
@@ -202,6 +203,9 @@ export function marcoParaRascunho(m) {
 // o valor é um dado em texto e o crescimento do estágio não o altera (os efeitos dele valem com o estágio atual, sem crescimento).
 const ATRIBUTOS_QUE_NAO_ESCALAM = ['sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'ignora_contrato', 'converter_elemento', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'vantagem', 'desvantagem', 'piso_d20', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'imune_estado', 'resiste_estado', 'imune_surpresa', 'dano_dados', 'perceber_sem_visao', 'evasao', 'ajudar_bonus'];
 
+// Poder Direto abaixo de 1 é bônus (0,5 = +50%, core/poder.js; menos no Único): ao crescer continua sendo, mesmo que passe de 1 (`bonus`).
+export const marcaDeBonus = (e, base) => (e.atributo === 'poder_direto' && String(e.propriedade || '').toLowerCase() !== 'munico' && base < 1 ? { bonus: true } : {});
+
 export function escalarPorFator(efeitos, fator) {
     const lista = efeitos || [];
     if (fator === 1) return lista;
@@ -209,7 +213,7 @@ export function escalarPorFator(efeitos, fator) {
         if (!e || e.fixo || ATRIBUTOS_QUE_NAO_ESCALAM.includes(e.atributo)) return e;
         const v = parseFloat(e.valor);
         if (!Number.isFinite(v)) return e;
-        return { ...e, valor: Math.round(v * fator * 10000) / 10000 };
+        return { ...e, valor: Math.round(v * fator * 10000) / 10000, ...marcaDeBonus(e, v) };
     });
 }
 

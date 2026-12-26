@@ -122,7 +122,7 @@ describe('decomporPoder — fontes com nomes legíveis', () => {
     it('direto lista Poder, Pacto e Item', () => {
         expect(nomes(d, 'direto')).toEqual(expect.arrayContaining(['Poder: Ki (Mult Geral)', 'Poder: Ki (Mult Único)', 'Pacto: Kurama (Mult Base)', 'Item: Anel (Mult Absoluto)']));
         expect(nomes(d, 'direto').join()).not.toMatch(/Dormindo/);
-        expect(etapa(d, 'direto').valor).toBe((1 + 2) * (1 + 4) * (1 + 1) * 3);
+        expect(etapa(d, 'direto').valor).toBe(2 * 4 * 1 * 3); // mbase 2, mgeral 4, mabs 1, munico 3
     });
     it('1 + Σ fontes = total em cada grupo aditivo', () => {
         for (const id of ['mbase', 'mgeral', 'mformas', 'mabs']) {

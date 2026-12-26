@@ -355,11 +355,13 @@ export function getGlobalMultipliers(ficha) {
 // Multiplicador do "PODER (Direto)": Poderes (com a Config da Forma ativa), Pactos sincronizados e
 // Itens equipados (ativos só com o toggle ligado, passivos sempre, e a Forma/Config ativa do item).
 // Única cópia: Ficha Def/Marcados.jsx importa esta.
+// O valor é o próprio multiplicador, como nos Status: 50 = ×50, e dois do mesmo grupo se somam (50 e 10 = ×60). Abaixo de 1 é bônus sobre o que já
+// há (0,5 = +50%, ×1,5); `bonus` = já era assim antes de crescer por Estágio/contador (core/estagios.js). Os grupos se multiplicam entre si.
 // `fontes` (opcional, só exibição): recebe { nome, propriedade, valor } de cada efeito que entrou. Não muda o número.
 export function getPoderDiretoMultiplier(ficha, fontes = null) {
     if (!ficha) return 1;
     try {
-        let grupos = { mbase: 0, mgeral: 0, mformas: 0, mabs: 0 };
+        const grupos = { mbase: { fator: 0, bonus: 0 }, mgeral: { fator: 0, bonus: 0 }, mformas: { fator: 0, bonus: 0 }, mabs: { fator: 0, bonus: 0 } };
         let unicos = [];
         // Multiplicador com "quando": o contexto de combate (sem alvo) só é montado se aparecer um.
         let contextoMult = null;
@@ -376,7 +378,7 @@ export function getPoderDiretoMultiplier(ficha, fontes = null) {
                 const val = parseFloat(e.valor);
                 if (isNaN(val)) return;
                 if (prop === 'munico') { if (val > 0) { unicos.push(val); if (fontes) fontes.push({ nome, propriedade: prop, valor: val }); } }
-                else if (grupos.hasOwnProperty(prop)) { grupos[prop] += val; if (fontes) fontes.push({ nome, propriedade: prop, valor: val }); }
+                else if (grupos.hasOwnProperty(prop)) { grupos[prop][val < 1 || e.bonus ? 'bonus' : 'fator'] += val; if (fontes) fontes.push({ nome, propriedade: prop, valor: val }); }
             });
         };
 
@@ -425,7 +427,8 @@ export function getPoderDiretoMultiplier(ficha, fontes = null) {
         let finalUni = 1.0;
         unicos.forEach(n => { finalUni *= n; });
 
-        return (1 + grupos.mbase) * (1 + grupos.mgeral) * (1 + grupos.mformas) * (1 + grupos.mabs) * finalUni;
+        const doGrupo = (g) => (g.fator || 1) + g.bonus;
+        return doGrupo(grupos.mbase) * doGrupo(grupos.mgeral) * doGrupo(grupos.mformas) * doGrupo(grupos.mabs) * finalUni;
     } catch (e) {
         return 1;
     }

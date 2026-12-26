@@ -9,8 +9,8 @@ import { ESCALA_PODER_CALCULADO } from '../../core/poder.js';
 // um efeito com atributo:'poder_direto' multiplica o Poder do Scouter
 // DIRETAMENTE, sem passar por nenhum Status/Energia/Vida (ver
 // getPoderDiretoMultiplier em Marcados.jsx). Usa a MESMA regra de
-// agrupamento já estabelecida para MBASE/MGERAL/MFORMAS/MABS/MUNICO: soma
-// dentro do mesmo tipo (1 + soma), multiplica entre tipos; só MUNICO
+// agrupamento dos Status: o valor é o multiplicador, soma
+// dentro do mesmo tipo (abaixo de 1 é bônus), multiplica entre tipos; só MUNICO
 // continua puramente multiplicativo entre instâncias. Só efeitos Ativos
 // contam quando o Poder/Habilidade/Forma está ativado (ativa:true); os
 // Passivos contam sempre.
@@ -147,7 +147,7 @@ describe('MarcadosPanel — "PODER (Direto)" do Grimório: reage a ativa/inativa
     // multiplicadorPoderDireto é aplicado DEPOIS da injeção de Ascensão (não dentro de
     // poderMultiplicado) — ver comentário em Marcados.jsx sobre por que isso importa para uma
     // relação limpa e exata entre o fator do efeito e a leitura do Scouter. Com mgeral:+8
-    // (multiplicadorPoderDireto=1+8=9): PODER_COM_ASCENSAO_BASE*9.
+    // (multiplicadorPoderDireto=8): PODER_COM_ASCENSAO_BASE*8.
     it('efeito ativo atributo:"poder_direto"/mgeral:+8 AUMENTA o Scouter só quando ativa=true; desativar REVERTE', () => {
         const ficha = fichaMinimaScouter({
             poderes: [{ nome: 'Explosão de Ki Pura', ativa: false, efeitos: [{ atributo: 'poder_direto', propriedade: 'mgeral', valor: 8 }] }],
@@ -161,7 +161,7 @@ describe('MarcadosPanel — "PODER (Direto)" do Grimório: reage a ativa/inativa
         mockState.updateFicha((f) => { f.poderes[0].ativa = true; });
         rerender(<MarcadosPanel />);
         const valorLigado = lerPoderGlobalExibido();
-        expect(valorLigado).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9));
+        expect(valorLigado).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 8));
         expect(valorLigado).toBeGreaterThan(valorDesligado);
 
         mockState.updateFicha((f) => { f.poderes[0].ativa = false; });
@@ -178,12 +178,12 @@ describe('MarcadosPanel — "PODER (Direto)" do Grimório: reage a ativa/inativa
             poderes: [{ nome: 'Instinto Direto', ativa: true, efeitosPassivos: [{ atributo: 'poder_direto', propriedade: 'mgeral', valor: 8 }] }],
         });
 
-        expect(comAtivaFalse).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9));
-        expect(comAtivaTrue).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9));
+        expect(comAtivaFalse).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 8));
+        expect(comAtivaTrue).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 8));
     });
 });
 
-describe('MarcadosPanel — "PODER (Direto)": mesma regra de agrupamento por tipo (1+soma) já estabelecida para MBASE/MGERAL/MFORMAS/MABS', () => {
+describe('MarcadosPanel — "PODER (Direto)": mesma regra de agrupamento por tipo (soma) já estabelecida para MBASE/MGERAL/MFORMAS/MABS', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.confirm = vi.fn(() => true);
@@ -206,10 +206,10 @@ describe('MarcadosPanel — "PODER (Direto)": mesma regra de agrupamento por tip
         });
 
         expect(duasFontes).toBe(umaFonteSomada);
-        expect(duasFontes).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 17));
+        expect(duasFontes).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 16));
     });
 
-    // mbase:+3 (grupo 1+3=4) e mgeral:+8 (grupo 1+8=9) MULTIPLICAM entre si: 4*9=36.
+    // mbase 3 e mgeral 8 MULTIPLICAM entre si: 3*8=24.
     it('tipos diferentes (mbase e mgeral) MULTIPLICAM entre si, não somam', () => {
         const leitura = renderELerPoderGlobal({
             poderes: [{
@@ -222,12 +222,12 @@ describe('MarcadosPanel — "PODER (Direto)": mesma regra de agrupamento por tip
             }],
         });
 
-        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 36));
+        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 24));
     });
 
     // munico continua puramente multiplicativo entre instâncias (3*3=9), não aditivo
-    // (o que daria 1+3+3=7, resultado diferente).
-    it('munico continua multiplicativo entre instâncias (3*3=9), não aditivo (1+3+3=7)', () => {
+    // (o que daria 3+3=6, resultado diferente).
+    it('munico continua multiplicativo entre instâncias (3*3=9), não aditivo (3+3=6)', () => {
         const duasFontesMunico = renderELerPoderGlobal({
             poderes: [{
                 nome: 'Duplo Único',
@@ -243,7 +243,7 @@ describe('MarcadosPanel — "PODER (Direto)": mesma regra de agrupamento por tip
         });
 
         expect(duasFontesMunico).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9));
-        expect(hipoteticoAditivo).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 7));
+        expect(hipoteticoAditivo).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 6));
         expect(duasFontesMunico).not.toBe(hipoteticoAditivo);
     });
 });
@@ -288,7 +288,7 @@ describe('MarcadosPanel — "PODER (Direto)" nunca vaza para Status/Energia/Vida
             }],
         });
 
-        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9));
+        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 8));
     });
 });
 
@@ -303,7 +303,7 @@ describe('MarcadosPanel — "PODER (Direto)": valores negativos e zero', () => {
         cleanup();
     });
 
-    // mgeral:0 é um no-op (grupo fica em 1+0=1, igual a nenhum efeito) — mesma
+    // mgeral:0 é um no-op (grupo fica vazio = 1, igual a nenhum efeito) — mesma
     // leitura base do cenário totalmente sem poder_direto.
     it('efeito "poder_direto"/mgeral:0 é um no-op — mesma leitura de nenhum efeito', () => {
         const leitura = renderELerPoderGlobal({
@@ -313,7 +313,7 @@ describe('MarcadosPanel — "PODER (Direto)": valores negativos e zero', () => {
         expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE));
     });
 
-    // mgeral:-2 produz um multiplicador NEGATIVO ((1-2)=-1), assim como já é
+    // mgeral:-2 produz um multiplicador NEGATIVO (bônus: 1-2=-1), assim como já é
     // permitido pelo resto do sistema para multiplicadores de Status
     // (getMultiplicadorTotal soma buffs negativos livremente). Como
     // multiplicadorPoderDireto é aplicado DEPOIS da injeção de Ascensão (sobre o
@@ -349,7 +349,7 @@ describe('MarcadosPanel — "PODER (Direto)" e substituição de Forma (resolver
     // efeito "poder_direto" (mgeral:+3). Como acumulaFormaBase:false faz
     // resolverEfeitosEntidade() SUBSTITUIR totalmente os efeitos da raiz
     // pelos da Forma (não acumular), getPoderDiretoMultiplier deve enxergar
-    // SÓ o mgeral:+3 da Forma — o mgeral:+8 da raiz é descartado. Multiplicador = 1+3 = 4.
+    // SÓ o mgeral:+3 da Forma — o mgeral:+8 da raiz é descartado. Multiplicador = 3.
     it('Forma ativa com acumulaFormaBase:false SUBSTITUI o poder_direto da raiz pelo da Forma (não soma)', () => {
         const leitura = renderELerPoderGlobal({
             poderes: [{
@@ -365,12 +365,12 @@ describe('MarcadosPanel — "PODER (Direto)" e substituição de Forma (resolver
             }],
         });
 
-        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 4));
+        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 3));
     });
 
     // Mesmo cenário, mas com acumulaFormaBase:true (comportamento padrão) —
     // agora resolverEfeitosEntidade ACUMULA raiz+Forma: mgeral efetivo =
-    // 8+3=11 -> grupo (1+11)=12. Confirma que a exclusão acima é especificamente por causa
+    // 8+3=11. Confirma que a exclusão acima é especificamente por causa
     // de acumulaFormaBase:false, não um bug que ignora a raiz sempre que há uma Forma ativa.
     it('Forma ativa com acumulaFormaBase:true ACUMULA o poder_direto da raiz com o da Forma (soma, não substitui)', () => {
         const leitura = renderELerPoderGlobal({
@@ -387,7 +387,7 @@ describe('MarcadosPanel — "PODER (Direto)" e substituição de Forma (resolver
             }],
         });
 
-        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 12));
+        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 11));
     });
 });
 
@@ -408,14 +408,14 @@ describe('MarcadosPanel — "PODER (Direto)" combinado com Supressão ("Ocultar 
     // e Supressão não deveria importar — mas nenhum teste anterior (neste arquivo ou nos
     // demais do Scouter) exercita supressaoPoder != 100 junto de um efeito poder_direto,
     // então esta é uma combinação sem cobertura própria até aqui. Com mgeral:+8
-    // (multiplicadorPoderDireto=9) e supressaoPoder=50: PODER_COM_ASCENSAO_BASE*9*0.5.
+    // (multiplicadorPoderDireto=8) e supressaoPoder=50: PODER_COM_ASCENSAO_BASE*8*0.5.
     it('Supressão a 50% aplicada por cima de um poder_direto positivo (mgeral:+8)', () => {
         const leitura = renderELerPoderGlobal({
             supressaoPoder: 50,
             poderes: [{ nome: 'Explosão de Ki Pura', ativa: true, efeitos: [{ atributo: 'poder_direto', propriedade: 'mgeral', valor: 8 }] }],
         });
 
-        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9 * 0.5));
+        expect(leitura).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 8 * 0.5));
     });
 
     // Mesma combinação, mas com um poder_direto NEGATIVO (mgeral:-2 -> multiplicador -1) e

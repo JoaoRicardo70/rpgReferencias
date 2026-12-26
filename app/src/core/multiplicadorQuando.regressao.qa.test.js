@@ -41,7 +41,7 @@ describe('REGRESSAO: ficha realista sem "quando" tem os numeros calculados a mao
         expect(getPoderTotalDaAbaPoderes(f, 'forca')).toBeCloseTo(ESPERADO_FORCA.aba, 10);
         expect(isStatBuffed(f, 'forca')).toBe(true);
     });
-    it('getPoderDiretoMultiplier = (1+0.5)(1+1)(1+0)(1+3)x2 = 24', () => {
+    it('getPoderDiretoMultiplier = (bonus 1.5)x2x1x3x2 = 18', () => {
         expect(getPoderDiretoMultiplier(f)).toBeCloseTo(ESPERADO_DIRETO, 10);
     });
     it('getGlobalMultipliers: finalB 3, finalG 3.5, finalA 1, finalP 2, finalUni 7.5', () => {
@@ -103,9 +103,9 @@ describe('em_combate (o app marca combate com iniciativa > 0)', () => {
     });
     it('em_combate em poder_direto: afeta getPoderDiretoMultiplier e o Scouter', () => {
         const mk = (ini) => adicionar(fichaRealista({ iniciativa: ini }), 'poderes.2.efeitos', ef('poder_direto', 'mgeral', 1, { quando: 'em_combate' }));
-        expect(getPoderDiretoMultiplier(mk(0))).toBeCloseTo(24, 10);
-        // mgeral do direto 1 -> 2: (1+2)/(1+1) = 1.5x
-        expect(getPoderDiretoMultiplier(mk(2))).toBeCloseTo(36, 10);
+        expect(getPoderDiretoMultiplier(mk(0))).toBeCloseTo(18, 10);
+        // mgeral do direto 2 -> 3: 1.5x
+        expect(getPoderDiretoMultiplier(mk(2))).toBeCloseTo(27, 10);
         expect(scouter(mk(2))[1]).toBeGreaterThan(scouter(mk(0))[1]);
         expect(scouter(mk(0))).toEqual(scouter(fichaRealista()));
     });
@@ -148,8 +148,8 @@ describe('multiplicador condicional em cada origem (item, forma, estagio, pacto,
         };
         expect(getBuffs(mk(0), 'forca').mgeral).toBe(9);
         expect(getBuffs(mk(1), 'forca').mgeral).toBe(15);
-        expect(getPoderDiretoMultiplier(mk(0))).toBeCloseTo(24, 10);
-        expect(getPoderDiretoMultiplier(mk(1))).toBeCloseTo(48, 10); // mgeral direto 1 -> 3: 1.5 * 4 * 4 * 2
+        expect(getPoderDiretoMultiplier(mk(0))).toBeCloseTo(18, 10);
+        expect(getPoderDiretoMultiplier(mk(1))).toBeCloseTo(36, 10); // mgeral direto 2 -> 4: 1.5 * 4 * 3 * 2
     });
     it('Forma sem acumular base: o item base some, mas a Forma condicional segue a regra', () => {
         const f = fichaRealista({ iniciativa: 0 });
@@ -240,10 +240,10 @@ describe('empunhando_arma com e sem tipo', () => {
         const f = fichaRealista();
         f.poderes[2].efeitos.push(ef('poder_direto', 'mgeral', 1, { quando: 'empunhando_arma:espada' }));
         f.passivas[0].efeitos.push(ef('dano', 'mgeral', 2, { quando: 'empunhando_arma:espada' }));
-        expect(getPoderDiretoMultiplier(f)).toBeCloseTo(36, 10); // espada equipada: mgeral direto 1 -> 2
+        expect(getPoderDiretoMultiplier(f)).toBeCloseTo(27, 10); // espada equipada: mgeral direto 2 -> 3
         expect(getGlobalMultipliers(f).finalG).toBeCloseTo(5.5, 10);
         f.inventario[0].equipado = false;
-        expect(getPoderDiretoMultiplier(f)).toBeCloseTo(8, 10); // sem a espada: (1)(1+1)(1)(1+3)(1)
+        expect(getPoderDiretoMultiplier(f)).toBeCloseTo(6, 10); // sem a espada: 1 x 2 x 1 x 3 x 1
     });
 });
 
@@ -282,8 +282,8 @@ describe('mistura de multiplicadores com e sem condicao + valores estranhos', ()
         expect(getBuffs(mk(0), 'forca').mgeral).toBe(9);
         expect(getBuffs(mk(1), 'forca').mgeral).toBe(10);
         const d = (ini) => adicionar(fichaRealista({ iniciativa: ini }), 'poderes.2.efeitos', ef('poder_direto', 'mgeral', 'abc', { quando: 'em_combate' }));
-        expect(getPoderDiretoMultiplier(d(0))).toBeCloseTo(24, 10);
-        expect(getPoderDiretoMultiplier(d(5))).toBeCloseTo(24, 10);
+        expect(getPoderDiretoMultiplier(d(0))).toBeCloseTo(18, 10);
+        expect(getPoderDiretoMultiplier(d(5))).toBeCloseTo(18, 10);
         const f = d(5);
         expect(Number.isFinite(calcularPoderAtual(f, 1).poderExato)).toBe(true);
     });
@@ -296,9 +296,9 @@ describe('mistura de multiplicadores com e sem condicao + valores estranhos', ()
         expect(getBuffs(m(1), 'forca').munico).toEqual([2, 1.5, -2]);
         // munico negativo no Poder Direto continua ignorado (regra antiga: so val > 0)
         const dn = adicionar(fichaRealista({ iniciativa: 3 }), 'poderes.2.efeitos', ef('poder_direto', 'munico', -2, { quando: 'em_combate' }));
-        expect(getPoderDiretoMultiplier(dn)).toBeCloseTo(24, 10);
+        expect(getPoderDiretoMultiplier(dn)).toBeCloseTo(18, 10);
         const dg = adicionar(fichaRealista({ iniciativa: 3 }), 'poderes.2.efeitos', ef('poder_direto', 'mgeral', -0.5, { quando: 'em_combate' }));
-        expect(getPoderDiretoMultiplier(dg)).toBeCloseTo(24 * (1 + 0.5) / 2, 10);
+        expect(getPoderDiretoMultiplier(dg)).toBeCloseTo(18 * (2 - 0.5) / 2, 10); // bonus -0.5 sobre o mgeral 2
     });
     it('condicao de alvo ou invalida: nunca vale (falha fechada), mesmo em combate e com arma', () => {
         ['alvo_com_estado:surpreso', 'alvo_vida_abaixo:50', 'lixo'].forEach(q => {

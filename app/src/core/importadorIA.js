@@ -564,15 +564,14 @@ function resolverIncertos(alvo) {
     delete alvo.efeitosIncertos;
     const naoAplicados = [];
     incertos.forEach(({ destino, multiplicador, ...bruto }) => {
-        let efeito = bruto;
+        const efeito = bruto;
         if (multiplicador) {
             const rotulo = `${efeito.nome ? `${efeito.nome}: ` : ''}${efeito.atributo} x${efeito.valor}`;
             if (!ehTipoMultiplicador(efeito.propriedade)) { naoAplicados.push(`Multiplicador sem tipo escolhido, não aplicado (${rotulo})`); return; }
-            // Só no Poder Direto Base/Geral/Forma/Absoluto SOMAM a 1 ((1+Σ), core/poder.js): "x800" grava 799.
-            // Nos demais atributos (core/attributes.js getBuffs) e no Único o valor já é o fator: "x800" grava 800.
-            if (efeito.atributo === 'poder_direto' && efeito.propriedade !== 'munico') {
-                if (efeito.valor <= 1) { naoAplicados.push(`Multiplicador x${efeito.valor} não muda nada nesse tipo, não aplicado (${rotulo})`); return; }
-                efeito = { ...efeito, valor: efeito.valor - 1 };
+            // O valor é o próprio fator ("x800" grava 800). No Poder Direto Base/Geral/Forma/Absoluto, abaixo de 1 viraria bônus (core/poder.js).
+            if (efeito.atributo === 'poder_direto' && efeito.propriedade !== 'munico' && efeito.valor <= 1) {
+                naoAplicados.push(`Multiplicador x${efeito.valor} não muda nada nesse tipo, não aplicado (${rotulo})`);
+                return;
             }
         }
         if (destino === 'passivo') alvo.efeitosPassivos = [...(alvo.efeitosPassivos || []), efeito];

@@ -34,7 +34,7 @@ export function fichaRealista(extra = {}) {
             // Forma ativa com Config: efeitos da Config entram, junto com os do Poder.
             {
                 id: 'p3', nome: 'Modo', categoria: 'poder', ativa: true, formaAtivaId: 'f1', configAtivaId: 'c1',
-                efeitos: [ef('poder_direto', 'mgeral', 1)], efeitosPassivos: [],
+                efeitos: [ef('poder_direto', 'mgeral', 2)], efeitosPassivos: [],
                 formas: [{ id: 'f1', nome: 'F1', efeitos: [], efeitosPassivos: [], configs: [{ id: 'c1', nome: 'C1', efeitos: [ef('forca', 'munico', 2)], efeitosPassivos: [] }] }],
             },
         ],
@@ -59,8 +59,8 @@ export function fichaRealista(extra = {}) {
 // Valores a mao da ficha realista SEM "quando":
 //  forca: mgeral = 3 (Kaioken 1x3) + 2 (Espada) + 4 (Kurama) = 9; mbase = 0.5; mformas = 0.1x3 = 0.3; mabs = 0.2 + 0.5 = 0.7; munico = [2, 1.5]
 //  Poder aba Poderes (forca) = 0.5 * 9 * 0.3 * 0.7 * 3 = 0.5*9=4.5; *0.3=1.35; *0.7=0.945; *3=2.835
-//  Poder Direto = (1 + mbase 0.5) * (1 + mgeral 1) * (1 + mformas 0) * (1 + mabs 1x3=3) * munico 2 = 1.5*2*4*2 = 24
+//  Poder Direto = mbase 0.5 (abaixo de 1 = bonus: 1.5) * mgeral 2 * mformas vazio (1) * mabs 1x3=3 * munico 2 = 1.5*2*1*3*2 = 18
 //  Global (dano): finalB = 1+2 = 3; finalG = 1 + 1.5 + 1 (Kurama) = 3.5; finalA = 1; finalP = 2; finalUni = 2*3*1.25 = 7.5
 export const ESPERADO_FORCA = { mgeral: 9, mbase: 0.5, mformas: 0.3, mabs: 0.7, munico: [2, 1.5], aba: 2.835 };
-export const ESPERADO_DIRETO = 24;
+export const ESPERADO_DIRETO = 18;
 export const ESPERADO_GLOBAL = { finalB: 3, finalG: 3.5, finalA: 1, finalP: 2, finalUni: 7.5, totalDano: 3 * 3.5 * 1 * 2 };

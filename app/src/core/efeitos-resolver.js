@@ -2,7 +2,7 @@ import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, nomeDoPortador } fr
 import { normalizarEscalaMovimento, quadradosContados } from './movimentoNoTurno.js';
 import { lerDadoDeDano, formatarDadoDeDano, ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS } from './danoDados.js';
 import { enfraquecerInstinto } from './nervos.js';
-import { temEstagios, efeitosDoEstagio, fatorGeralDoEstagio, escalarPorFator } from './estagios.js';
+import { temEstagios, efeitosDoEstagio, fatorGeralDoEstagio, escalarPorFator, marcaDeBonus } from './estagios.js';
 
 /**
  * Resolve quais efeitos (ativos e passivos) estao realmente ativos
@@ -74,7 +74,8 @@ export function escalarEfeitosPorContador(efeitos, contadores, ficha = null, nom
         }
         if (!Number.isFinite(total) || total === base) return e;
         mudou = true;
-        return { ...e, valor: String(Math.round(total * 1e6) / 1e6) };
+        // Poder Direto que nasce abaixo de 1 é bônus e continua sendo ao crescer (core/estagios.js > escalarPorFator).
+        return { ...e, valor: String(Math.round(total * 1e6) / 1e6), ...marcaDeBonus(e, base) };
     });
     return mudou ? saida : efeitos;
 }

@@ -82,9 +82,9 @@ describe('quando em multiplicador no importador', () => {
         const r = finalComDestino({ nome: 'X', multiplicadores: [mult({ quando: 'alvo_vida_abaixo:30' }), mult({ nome: 'ok', valor: 4, quando: 'em_combate' }), mult({ nome: 'ok2', valor: 5 })] });
         expect(r.efeitos.map(e => e.nome)).toEqual(['ok', 'ok2']);
     });
-    it('Poder Direto: o valor vira (x - 1) e o quando e mantido', () => {
+    it('Poder Direto: o valor e o proprio x e o quando e mantido', () => {
         const r = finalComDestino({ nome: 'X', multiplicadores: [{ nome: 'p', atributo: 'poder_direto', valor: 3, tipo: 'geral', quando: 'em_combate' }] });
-        expect(r.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral', valor: 2, quando: 'em_combate' });
+        expect(r.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral', valor: 3, quando: 'em_combate' });
     });
     it('multiplicador sem tipo continua indo para naoAplicado (nao vira efeito de graca, mesmo condicional)', () => {
         const r = montarPoderFinal(prepararItemImportado({ nome: 'X', multiplicadores: [{ nome: 'p', atributo: 'forca', valor: 3, quando: 'em_combate' }] }, 'poder').objeto, 1);

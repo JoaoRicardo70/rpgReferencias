@@ -21,16 +21,16 @@ describe('opção Poder Direto no Arsenal', () => {
 });
 
 describe('getPoderDiretoMultiplier com itens', () => {
-    it('item equipado: MFORMAS +400 e MGERAL +200 multiplicam (1+400)*(1+200)', () => {
+    it('item equipado: MFORMAS +400 e MGERAL +200 multiplicam 400*200', () => {
         const f = ficha([item({ efeitos: [pd('mformas', 400), pd('mgeral', 200)] })]);
-        expect(getPoderDiretoMultiplier(f)).toBe(401 * 201);
+        expect(getPoderDiretoMultiplier(f)).toBe(400 * 200);
     });
     it('item não equipado não conta', () => {
         expect(getPoderDiretoMultiplier(ficha([item({ equipado: false, efeitos: [pd('mgeral', 5)] })]))).toBe(1);
     });
     it('efeitos ativos respeitam o toggle; passivos sempre valem', () => {
-        const base = { efeitos: [pd('mgeral', 2)], efeitosPassivos: [pd('mbase', 1)] };
-        expect(getPoderDiretoMultiplier(ficha([item({ ...base, efeitosAtivos: false })]))).toBe(2);
+        const base = { efeitos: [pd('mgeral', 2)], efeitosPassivos: [pd('mbase', 3)] };
+        expect(getPoderDiretoMultiplier(ficha([item({ ...base, efeitosAtivos: false })]))).toBe(3);
         expect(getPoderDiretoMultiplier(ficha([item(base)]))).toBe(2 * 3);
     });
     it('munico de item multiplica', () => {
@@ -46,28 +46,28 @@ describe('Forma Mística (Susano\'o): ativar e desativar', () => {
 
     it('Forma de item ativa entra; desativada (null) sai', () => {
         const ligada = ficha([item({ formas, formaAtivaId: 'f1', configAtivaId: 'c1' })]);
-        expect(getPoderDiretoMultiplier(ligada)).toBe(10);
+        expect(getPoderDiretoMultiplier(ligada)).toBe(9);
         const desligada = ficha([item({ formas, formaAtivaId: null, configAtivaId: null })]);
         expect(getPoderDiretoMultiplier(desligada)).toBe(1);
     });
     it('usa a configuração escolhida, ou a primeira se não houver', () => {
-        expect(getPoderDiretoMultiplier(ficha([item({ formas, formaAtivaId: 'f1', configAtivaId: 'c2' })]))).toBe(20);
-        expect(getPoderDiretoMultiplier(ficha([item({ formas, formaAtivaId: 'f1' })]))).toBe(10);
+        expect(getPoderDiretoMultiplier(ficha([item({ formas, formaAtivaId: 'f1', configAtivaId: 'c2' })]))).toBe(19);
+        expect(getPoderDiretoMultiplier(ficha([item({ formas, formaAtivaId: 'f1' })]))).toBe(9);
     });
     it('Forma de Poder: só vale ativa', () => {
         const poder = { id: 'p', nome: "Susano'o", formas, formaAtivaId: 'f1', configAtivaId: 'c1' };
-        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder] }))).toBe(10);
+        expect(getPoderDiretoMultiplier(ficha([], { poderes: [poder] }))).toBe(9);
         expect(getPoderDiretoMultiplier(ficha([], { poderes: [{ ...poder, formaAtivaId: null, configAtivaId: null }] }))).toBe(1);
     });
     it('Forma de Pacto sincronizado conta; Pacto desligado não', () => {
         const ser = { id: 's', nome: 'Pacto', ativo: true, formas, formaAtivaId: 'f1', configAtivaId: 'c1' };
-        expect(getPoderDiretoMultiplier(ficha([], { seresSelados: [ser] }))).toBe(10);
+        expect(getPoderDiretoMultiplier(ficha([], { seresSelados: [ser] }))).toBe(9);
         expect(getPoderDiretoMultiplier(ficha([], { seresSelados: [{ ...ser, ativo: false }] }))).toBe(1);
     });
     it('acumulaFormaBase=false esconde os efeitos base do item', () => {
         const f2 = [{ ...formas[0], acumulaFormaBase: false }];
         const f = ficha([item({ efeitos: [pd('mgeral', 99)], formas: f2, formaAtivaId: 'f1', configAtivaId: 'c1' })]);
-        expect(getPoderDiretoMultiplier(f)).toBe(10);
+        expect(getPoderDiretoMultiplier(f)).toBe(9);
     });
     it('efeitosDaConfigAtiva devolve null sem Forma ativa', () => {
         expect(efeitosDaConfigAtiva({ formas, formaAtivaId: null })).toBeNull();

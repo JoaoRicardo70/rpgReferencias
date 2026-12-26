@@ -183,9 +183,9 @@ describe('multiplicadores - montarPoderFinal', () => {
         return montarPoderFinal(objeto, 7);
     };
 
-    it.each([['mbase'], ['mgeral'], ['mformas'], ['mabs']])('aditivo %s: x800 grava 799', (tipo) => {
+    it.each([['mbase'], ['mgeral'], ['mformas'], ['mabs']])('aditivo %s: x800 grava 800', (tipo) => {
         const f = final({ multiplicadores: [mult()] }, 'ativo', tipo);
-        expect(f.efeitos).toEqual([{ nome: 'Rinnegan', atributo: 'poder_direto', propriedade: tipo, valor: 799 }]);
+        expect(f.efeitos).toEqual([{ nome: 'Rinnegan', atributo: 'poder_direto', propriedade: tipo, valor: 800 }]);
         expect(f).not.toHaveProperty('efeitosIncertos');
     });
 
@@ -204,16 +204,16 @@ describe('multiplicadores - montarPoderFinal', () => {
         expect(f.efeitos[0]).toMatchObject({ atributo: 'forca', propriedade: 'mgeral', valor: 1 });
     });
 
-    it('poder_direto x800 mgeral grava 799', () => {
+    it('poder_direto x800 mgeral grava 800', () => {
         const f = final({ multiplicadores: [mult({ atributo: 'poder_direto' })] }, 'ativo', 'mgeral');
-        expect(f.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral', valor: 799 });
+        expect(f.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral', valor: 800 });
     });
 
-    it("atributo 'geral' vira poder_direto, sugere mgeral e grava 799", () => {
+    it("atributo 'geral' vira poder_direto, sugere mgeral e grava 800", () => {
         const { objeto } = prep({ multiplicadores: [mult({ atributo: 'geral' })] });
         expect(objeto.efeitosIncertos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral' });
         const f = final({ multiplicadores: [mult({ atributo: 'geral' })] }, 'ativo');
-        expect(f.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral', valor: 799 });
+        expect(f.efeitos[0]).toMatchObject({ atributo: 'poder_direto', propriedade: 'mgeral', valor: 800 });
     });
 
     it("tipo explicito 'formas' com atributo 'geral' vence: mformas", () => {
@@ -246,14 +246,14 @@ describe('multiplicadores - montarPoderFinal', () => {
         expect(f.notasIA).toMatch(/não muda nada/);
     });
 
-    it('decimal: x2.5 aditivo grava 1.5', () => {
+    it('decimal: x2.5 aditivo grava 2.5', () => {
         const f = final({ multiplicadores: [mult({ valor: 2.5 })] }, 'ativo', 'mbase');
-        expect(f.efeitos[0].valor).toBeCloseTo(1.5);
+        expect(f.efeitos[0].valor).toBeCloseTo(2.5);
     });
 
     it('destino passivo vai para efeitosPassivos; ativo para efeitos; flags removidas', () => {
         const p = final({ multiplicadores: [mult({ tipo: 'geral' })] }, 'passivo');
-        expect(p.efeitosPassivos).toEqual([{ nome: 'Rinnegan', atributo: 'poder_direto', propriedade: 'mgeral', valor: 799 }]);
+        expect(p.efeitosPassivos).toEqual([{ nome: 'Rinnegan', atributo: 'poder_direto', propriedade: 'mgeral', valor: 800 }]);
         expect(p.efeitos).toEqual([]);
         const a = final({ multiplicadores: [mult({ tipo: 'geral' })] }, 'ativo');
         expect(a.efeitos).toHaveLength(1);
@@ -281,7 +281,7 @@ describe('multiplicadores - montarPoderFinal', () => {
         ] });
         objeto = decidirTodosOsIncertos(objeto, 'passivo');
         const f = montarPoderFinal(objeto, 5);
-        expect(f.formas[0].configs[0].efeitosPassivos).toEqual([{ nome: 'Rinnegan', atributo: 'poder_direto', propriedade: 'mformas', valor: 799 }]);
+        expect(f.formas[0].configs[0].efeitosPassivos).toEqual([{ nome: 'Rinnegan', atributo: 'poder_direto', propriedade: 'mformas', valor: 800 }]);
         expect(f.formas[0].configs[0]).not.toHaveProperty('efeitosIncertos');
         expect(f.formas[1].configs[0].efeitosPassivos ?? []).toEqual([]);
         expect(f.formas[1].descricao).toMatch(/Multiplicador sem tipo escolhido.*X: poder_direto x3/);

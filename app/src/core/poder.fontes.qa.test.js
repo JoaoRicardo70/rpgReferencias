@@ -60,7 +60,7 @@ describe('getPoderDiretoMultiplier — coletor opcional', () => {
         const sem = getPoderDiretoMultiplier(ficha());
         const com = getPoderDiretoMultiplier(ficha(), fontes);
         expect(com).toBe(sem);
-        expect(sem).toBe((1 + 2) * (1 + 4) * (1 + 2) * (1 + 1) * 3);
+        expect(sem).toBe(2 * 4 * 2 * 1 * 3); // mbase 2, mgeral 4, mformas 2, mabs 1, munico 3
         expect(fontes).toEqual([
             { nome: 'Poder: Ki', propriedade: 'mgeral', valor: 4 },
             { nome: 'Poder: Ki', propriedade: 'munico', valor: 3 },
@@ -76,9 +76,9 @@ describe('getPoderDiretoMultiplier — coletor opcional', () => {
     });
     it('Entropia ativa aparece como fonte', () => {
         const fontes = [];
-        const f = { entropias: [{ id: 'a', nome: 'Caos', ativa: true, efeitos: [ef('mgeral', 1)] }] };
+        const f = { entropias: [{ id: 'a', nome: 'Caos', ativa: true, efeitos: [ef('mgeral', 2)] }] };
         expect(getPoderDiretoMultiplier(f, fontes)).toBe(2);
-        expect(fontes[0]).toMatchObject({ propriedade: 'mgeral', valor: 1 });
+        expect(fontes[0]).toMatchObject({ propriedade: 'mgeral', valor: 2 });
     });
     it('ficha null = 1', () => expect(getPoderDiretoMultiplier(null, [])).toBe(1));
 });

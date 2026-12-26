@@ -6,7 +6,7 @@
 //   2 Nervos → nem contra ninguém do lado do dono, e os bônus dos itens de Instinto caem pela metade.
 // Item de Instinto = Habilidade/Poder com `tipoInstinto` ('superior' | 'bestial') ou com o efeito `instinto_superior`.
 // ==========================================
-import { escalarPorFator } from './estagios.js';
+import { escalarPorFator, marcaDeBonus } from './estagios.js';
 import { equipeDe } from './lados.js';
 
 export const NERVOS_MAXIMO = 3;
@@ -83,6 +83,7 @@ function metade(efeitos) {
     return (efeitos || []).map((e) => {
         const v = e ? parseFloat(e.valor) : NaN;
         if (!Number.isFinite(v) || v <= 0 || e.fixo) return e;
+        if (e.bonus || marcaDeBonus(e, v).bonus) return { ...e, valor: v / 2 }; // Poder Direto abaixo de 1 é bônus inteiro (core/estagios.js)
         if (/^m(base|geral|formas|abs|unico)$/i.test(String(e.propriedade || ''))) return v > 1 ? { ...e, valor: 1 + (v - 1) / 2 } : e;
         return escalarPorFator([e], 0.5)[0];
     });

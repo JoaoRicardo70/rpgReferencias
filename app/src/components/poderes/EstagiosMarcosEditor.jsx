@@ -36,7 +36,13 @@ export default function EstagiosMarcosEditor({ estagiosEditor, setEstagiosEditor
         alterarMarco(m.chave, { efeitos: efeitosNoRascunho(efeitosBase, semEste, est - 1) });
     }, [estagiosEditor, marcos, efeitosBase, alterarMarco]);
 
-    const alterarEfeito = useCallback((m, i, parcial) => alterarMarco(m.chave, { efeitos: m.efeitos.map((e, j) => (j === i ? { ...e, ...parcial } : e)) }), [alterarMarco]);
+    // `bonus` (core/estagios.js) só vale para o número que veio copiado: mudou o valor, o atributo ou a propriedade, vale o que foi digitado.
+    const alterarEfeito = useCallback((m, i, parcial) => alterarMarco(m.chave, { efeitos: m.efeitos.map((e, j) => {
+        if (j !== i) return e;
+        const { bonus, ...resto } = e;
+        const outroNumero = ['valor', 'atributo', 'propriedade'].some(c => c in parcial);
+        return { ...resto, ...(bonus && !outroNumero ? { bonus } : {}), ...parcial };
+    }) }), [alterarMarco]);
     const removerEfeito = useCallback((m, i) => alterarMarco(m.chave, { efeitos: m.efeitos.filter((_, j) => j !== i) }), [alterarMarco]);
     const adicionarEfeito = useCallback((m) => alterarMarco(m.chave, { efeitos: [...m.efeitos, { nome: '', atributo: 'geral', propriedade: 'mgeral', valor: '' }] }), [alterarMarco]);
 

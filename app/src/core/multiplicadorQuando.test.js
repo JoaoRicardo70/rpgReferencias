@@ -80,16 +80,16 @@ describe('getBuffs - multiplicador com quando', () => {
 
 describe('getPoderDiretoMultiplier - multiplicador com quando', () => {
     it('REGRESSAO: sem quando = mesmo numero de sempre', () => {
-        const f = fichaCom([direto(), direto({ propriedade: 'mabs', valor: '1' }), direto({ propriedade: 'munico', valor: '2' })]);
-        expect(getPoderDiretoMultiplier(f)).toBe((1 + 3) * (1 + 1) * 2);
-        expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'sempre' })]))).toBe(4);
+        const f = fichaCom([direto(), direto({ propriedade: 'mabs', valor: '2' }), direto({ propriedade: 'munico', valor: '2' })]);
+        expect(getPoderDiretoMultiplier(f)).toBe(3 * 2 * 2);
+        expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'sempre' })]))).toBe(3);
         expect(getPoderDiretoMultiplier({ poderes: [] })).toBe(1);
     });
     it('em_combate e arma', () => {
         expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'em_combate' })], { iniciativa: 0 }))).toBe(1);
-        expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'em_combate' })], { iniciativa: 3 }))).toBe(4);
+        expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'em_combate' })], { iniciativa: 3 }))).toBe(3);
         const arma = { equipado: true, tipo: 'arma', armaTipo: 'espada', nome: 'E' };
-        expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'empunhando_arma:espada' })], { inventario: [arma] }))).toBe(4);
+        expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'empunhando_arma:espada' })], { inventario: [arma] }))).toBe(3);
     });
     it('alvo ja salvo nao aplica', () => {
         expect(getPoderDiretoMultiplier(fichaCom([direto({ quando: 'alvo_com_estado:surpreso' })], { iniciativa: 3 }))).toBe(1);

@@ -3,7 +3,8 @@ import { render, screen, fireEvent, cleanup, within } from '@testing-library/rea
 import { describe, it, expect, afterEach } from 'vitest';
 import EstagiosMarcosEditor from './EstagiosMarcosEditor';
 import EstagioControle from './EstagioControle';
-import { marcoParaRascunho } from '../../core/estagios';
+import { marcoParaRascunho, normalizarEstagios } from '../../core/estagios';
+import { getPoderDiretoMultiplier } from '../../core/poder';
 import { vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -13,7 +14,7 @@ import { vi } from 'vitest';
 
 afterEach(() => cleanup());
 
-const ATRIBUTOS = [{ label: 'Gerais', options: ['geral', 'forca'] }];
+const ATRIBUTOS = [{ label: 'Gerais', options: ['geral', 'forca', 'poder_direto'] }];
 const PROPRIEDADES = ['base', 'mgeral', 'munico'];
 const BASE = [{ nome: '', atributo: 'geral', propriedade: 'mgeral', valor: 10 }];
 
@@ -199,5 +200,57 @@ describe('EstagioControle — marco em vigor', () => {
     it('sem marcos nunca mostra ✦', () => {
         render(<EstagioControle poder={poder(9, undefined)} onMudar={vi.fn()} />);
         expect(screen.queryByText(/✦/)).toBeNull();
+    });
+});
+
+describe('EstagiosMarcosEditor — Poder Direto: copiar mantém o efeito e editar faz valer o digitado', () => {
+    const base = (valor, propriedade = 'mgeral') => [{ nome: '', atributo: 'poder_direto', propriedade, valor }];
+    // Quanto o rascunho atual do editor vale no estágio n.
+    const vale = (efeitos, n) => getPoderDiretoMultiplier({ poderes: [{ ativa: true, estagioAtual: n, estagios: { ...normalizarEstagios(ultimo), habilitado: true }, efeitos }] });
+    function copiar(valor) {
+        const efeitos = base(valor);
+        render(<Harness base={efeitos} inicial={{ marcos: [marcoRasc('4', [])] }} />);
+        fireEvent.click(screen.getByText(/Copiar do estágio anterior/));
+        return efeitos;
+    }
+    // Apaga antes (como na digitação real): repetir o mesmo texto não dispara onChange.
+    const digitar = (valor) => ['', valor].forEach(v => fireEvent.change(screen.getByPlaceholderText('Valor'), { target: { value: v } }));
+
+    it('bônus 0,5: copiado do 3º (1,5) continua x2,5 e segue crescendo como bônus', () => {
+        const efeitos = copiar(0.5);
+        expect(ultimo.marcos[0].efeitos[0]).toMatchObject({ valor: 1.5, bonus: true });
+        expect(vale(efeitos, 3)).toBe(2.5);
+        expect(vale(efeitos, 4)).toBe(2.5);
+        expect(vale(efeitos, 5)).toBe(4); // 1,5 x 2 = 3 de bônus
+    });
+    it('exato 50: copiado do 3º vale x150, sem marca de bônus', () => {
+        const efeitos = copiar(50);
+        expect(ultimo.marcos[0].efeitos[0].bonus).toBeUndefined();
+        expect(vale(efeitos, 4)).toBe(150);
+    });
+    it.each([['50', 50], ['1.5', 1.5], ['1', 1], ['0.5', 1.5], ['-2', -1]])('depois de copiar um bônus, digitar %s vale x%f', (texto, esperado) => {
+        const efeitos = copiar(0.5);
+        digitar(texto);
+        expect(ultimo.marcos[0].efeitos[0].bonus).toBeUndefined();
+        expect(vale(efeitos, 4)).toBe(esperado);
+    });
+    it('mudar o nome ou "fixo" mantém o bônus copiado', () => {
+        const efeitos = copiar(0.5);
+        fireEvent.change(screen.getByPlaceholderText('Nome (opc.)'), { target: { value: 'Aura' } });
+        fireEvent.click(screen.getByRole('checkbox'));
+        expect(ultimo.marcos[0].efeitos[0]).toMatchObject({ nome: 'Aura', fixo: true, bonus: true });
+        expect(vale(efeitos, 6)).toBe(2.5);
+    });
+    it('trocar a propriedade tira a marca: 1,5 passa a valer x1,5', () => {
+        const efeitos = copiar(0.5);
+        fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: 'munico' } });
+        expect(ultimo.marcos[0].efeitos[0].bonus).toBeUndefined();
+        expect(vale(efeitos, 4)).toBe(1.5);
+    });
+    it('"Adicionar mudança" também copia o bônus sem mudar o resultado', () => {
+        const efeitos = base(0.5);
+        render(<Harness base={efeitos} inicial={{ marcos: [marcoRasc('3', base(0.5))] }} />);
+        adicionar(); // nasce no 4º com o que valia no 3º: 0,5 do marco, fator 1
+        expect(vale(efeitos, 4)).toBe(1.5);
     });
 });
