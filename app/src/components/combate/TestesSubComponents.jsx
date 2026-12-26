@@ -4,9 +4,15 @@ import { TIPOS_ACAO, ROTULO_ACAO } from '../../core/acoes';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { ENERGIAS_PROFICIENCIA, rotuloEnergiaProficiencia, atualizarProficienciaPorEnergia } from '../../core/proficienciaEnergia';
 
+const ROTULO_PROF = ['S/ Prof.', 'Proficiente', 'Expertise (x2)'];
+const LETRA_PROF = ['O', 'P', 'E'];
+const TITULO_PROF = ['Sem Proficiencia', 'Proficiente', 'Expertise'];
+const nivelProf = (n) => Math.max(0, Math.min(2, Number(n) || 0));
+const sinal = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
 export function TestesModificadoresGlobais() {
     const ctx = useTestesForm();
-    if (!ctx) return <div className="def-box" style={{ opacity: 0.5 }}>Modificadores Globais (sem contexto)</div>;
+    if (!ctx) return <div className="def-box combate-vazio">Modificadores Globais (sem contexto)</div>;
 
     const { minhaFicha, dadosConfig, setDadosConfig, facesConfig, setFacesConfig, bonusConfig, setBonusConfig, usarModDe, setUsarModDe, acaoGasta, setAcaoGasta, updateFicha, rolarD20Puro } = ctx;
 
@@ -17,62 +23,32 @@ export function TestesModificadoresGlobais() {
         });
         salvarFichaSilencioso();
     };
+    const profBase = minhaFicha.proficienciaBase ?? 2;
+    const porEnergia = ENERGIAS_PROFICIENCIA.filter(en => minhaFicha.proficienciaPorEnergia?.[en] !== undefined && minhaFicha.proficienciaPorEnergia?.[en] !== '');
 
     return (
-        <div className="def-box" style={{ border: '1px solid #00ffcc', background: 'rgba(0, 255, 204, 0.05)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-                <h3 style={{ color: '#00ffcc', margin: 0 }}>Modificadores Globais</h3>
-                <button type="button" className="btn-neon" onClick={rolarD20Puro} title="Rola 1d20 puro, sem atributo, proficiência nem bônus" style={{ margin: 0, padding: '6px 14px', fontWeight: 'bold' }}>
+        <section className="def-box combate-cartao testes-rolagem">
+            <div className="combate-cartao-cabeca">
+                <h3 className="combate-cartao-titulo">Modificadores Globais</h3>
+                <button type="button" className="btn-neon combate-btn-mini" onClick={rolarD20Puro} title="Rola 1d20 puro, sem atributo, proficiência nem bônus">
                     🎲 Rolar d20 Puro
                 </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 15 }}>
-
-                <div style={{ background: 'rgba(255,204,0,0.1)', padding: '5px 10px', borderRadius: 5, borderLeft: '3px solid #ffcc00' }}>
-                    <label style={{ color: '#ffcc00', fontSize: '0.85em', fontWeight: 'bold' }}>Sua Proficiencia (Base)</label>
-                    <input
-                        className="input-neon"
-                        type="number"
-                        min="0"
-                        value={minhaFicha.proficienciaBase ?? 2}
-                        onChange={e => {
-                            updateFicha(f => { f.proficienciaBase = parseInt(e.target.value) || 0; });
-                            salvarFichaSilencioso();
-                        }}
-                        style={{ borderColor: '#ffcc00', color: '#ffcc00', width: '100%' }}
-                    />
-                </div>
-                <div className="prof-energia-campo">
-                    <label>Prof. por energia (vazio = base)</label>
-                    <div className="prof-energia-grade">
-                        {ENERGIAS_PROFICIENCIA.map(en => (
-                            <input
-                                key={en}
-                                className="input-neon"
-                                type="number"
-                                min="0"
-                                placeholder={rotuloEnergiaProficiencia(en)}
-                                aria-label={`Proficiência em ${rotuloEnergiaProficiencia(en)} (vazio = base)`}
-                                value={minhaFicha.proficienciaPorEnergia?.[en] ?? ''}
-                                onChange={e => { definirProfEnergia(en, e.target.value); }}
-                            />
-                        ))}
-                    </div>
-                </div>
-
-                <div>
-                    <label style={{ color: '#aaa', fontSize: '0.85em' }}>Qtd. Dados</label>
-                    <input className="input-neon" type="number" min="1" value={dadosConfig} onChange={e => setDadosConfig(e.target.value)} />
-                </div>
-                <div>
-                    <label style={{ color: '#aaa', fontSize: '0.85em' }}>Faces (d)</label>
-                    <input className="input-neon" type="number" min="2" value={facesConfig} onChange={e => setFacesConfig(e.target.value)} />
-                </div>
-                <div>
-                    <label style={{ color: '#aaa', fontSize: '0.85em' }}>Bonus Fixo Extra (+)</label>
-                    <input className="input-neon" type="number" value={bonusConfig} onChange={e => setBonusConfig(e.target.value)} />
-                </div>
-                <label className="testes-opcao">
+            {/* 🎲 Como os testes rolam: dados, faces, bônus, de qual modificador e que ação gastam */}
+            <div className="testes-rolagem-linha">
+                <label className="combate-mini-campo">
+                    <span>Qtd. Dados</span>
+                    <input className="input-neon combate-input-curto" type="number" min="1" value={dadosConfig} onChange={e => setDadosConfig(e.target.value)} />
+                </label>
+                <label className="combate-mini-campo">
+                    <span>Faces (d)</span>
+                    <input className="input-neon combate-input-curto" type="number" min="2" value={facesConfig} onChange={e => setFacesConfig(e.target.value)} />
+                </label>
+                <label className="combate-mini-campo">
+                    <span>Bonus Fixo Extra (+)</span>
+                    <input className="input-neon combate-input-curto" type="number" value={bonusConfig} onChange={e => setBonusConfig(e.target.value)} />
+                </label>
+                <label className="testes-opcao combate-mini-campo">
                     <span>Usar o modificador de</span>
                     <select className="input-neon" value={usarModDe || ''} onChange={e => setUsarModDe(e.target.value)}>
                         <option value="">o próprio teste</option>
@@ -80,7 +56,7 @@ export function TestesModificadoresGlobais() {
                         <optgroup label="Atributos">{SAVES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</optgroup>
                     </select>
                 </label>
-                <label className="testes-opcao">
+                <label className="testes-opcao combate-mini-campo">
                     <span>O teste gasta</span>
                     <select className="input-neon" value={acaoGasta || ''} onChange={e => setAcaoGasta(e.target.value)}>
                         <option value="">nada</option>
@@ -88,104 +64,107 @@ export function TestesModificadoresGlobais() {
                     </select>
                 </label>
             </div>
-        </div>
+            {/* 🎓 Proficiência: muda pouco, então fica recolhida com o valor no resumo */}
+            <details className="testes-prof">
+                <summary>🎓 Proficiência: <b>+{profBase}</b>{porEnergia.length > 0 ? ` · por energia: ${porEnergia.map(en => `${rotuloEnergiaProficiencia(en)} +${minhaFicha.proficienciaPorEnergia[en]}`).join(', ')}` : ''}</summary>
+                <div className="testes-prof-corpo">
+                    <label className="combate-mini-campo">
+                        <span>Sua Proficiencia (Base)</span>
+                        <input
+                            className="input-neon combate-input-curto"
+                            type="number"
+                            min="0"
+                            value={profBase}
+                            onChange={e => {
+                                updateFicha(f => { f.proficienciaBase = parseInt(e.target.value) || 0; });
+                                salvarFichaSilencioso();
+                            }}
+                        />
+                    </label>
+                    <div className="prof-energia-campo">
+                        <label>Prof. por energia (vazio = base)</label>
+                        <div className="prof-energia-grade">
+                            {ENERGIAS_PROFICIENCIA.map(en => (
+                                <input
+                                    key={en}
+                                    className="input-neon"
+                                    type="number"
+                                    min="0"
+                                    placeholder={rotuloEnergiaProficiencia(en)}
+                                    aria-label={`Proficiência em ${rotuloEnergiaProficiencia(en)} (vazio = base)`}
+                                    value={minhaFicha.proficienciaPorEnergia?.[en] ?? ''}
+                                    onChange={e => { definirProfEnergia(en, e.target.value); }}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </section>
     );
 }
 
 export function TestesSavingThrows() {
     const ctx = useTestesForm();
-    if (!ctx) return <div className="def-box" style={{ opacity: 0.5 }}>Saving Throws (sem contexto)</div>;
+    if (!ctx) return <div className="def-box combate-vazio">Saving Throws (sem contexto)</div>;
 
     const { profGlobal, getModificadorDoisDigitos, getProfLevel, toggleProf, executarRolagem } = ctx;
 
     return (
-        <div className="def-box">
-            <h3 style={{ color: '#ffcc00', marginTop: 0, marginBottom: 15 }}>Saving Throws (Resistencias)</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+        <section className="def-box combate-cartao">
+            <h3 className="combate-cartao-titulo">Saving Throws (Resistencias)</h3>
+            <div className="testes-saves">
                 {SAVES.map(save => {
-                    const pNivel = getProfLevel(save.id);
-                    const valBase = getModificadorDoisDigitos(save.attr);
-                    const totalMod = valBase + (pNivel * profGlobal);
-
+                    const pNivel = nivelProf(getProfLevel(save.id));
+                    const totalMod = getModificadorDoisDigitos(save.attr) + (pNivel * profGlobal);
                     return (
-                        <div key={save.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                            <button
-                                className="btn-neon"
-                                onClick={() => executarRolagem(save.id, save.label, save.attr, true)}
-                                style={{ borderColor: save.cor, color: save.cor, margin: 0, padding: '10px 5px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}
-                            >
-                                <span style={{ fontWeight: 'bold', fontSize: '1.1em' }}>{save.label}</span>
-                                <span style={{ fontSize: '0.8em', color: '#fff', marginTop: 4 }}>Mod Total: +{totalMod}</span>
+                        <div key={save.id} className={`testes-save testes-prof--${pNivel}`} style={save.cor ? { '--save-cor': save.cor } : undefined}>
+                            <button type="button" className="testes-save-rolar" onClick={() => executarRolagem(save.id, save.label, save.attr, true)} title={`Rolar ${save.label}`}>
+                                <span className="testes-save-nome">{save.label}</span>
+                                <span className="testes-save-mod">Mod Total: {sinal(totalMod)}</span>
                             </button>
-                            <button
-                                className="btn-neon"
-                                onClick={() => toggleProf(save.id)}
-                                style={{ padding: '2px', fontSize: '0.8em', borderColor: pNivel === 2 ? '#ffcc00' : pNivel === 1 ? '#00ffcc' : '#444', color: '#fff', margin: 0, background: pNivel > 0 ? 'rgba(0,0,0,0.5)' : 'transparent' }}
-                            >
-                                {pNivel === 2 ? 'Expertise (x2)' : pNivel === 1 ? 'Proficiente' : 'S/ Prof.'}
+                            <button type="button" className="testes-save-prof" onClick={() => toggleProf(save.id)} title="Trocar proficiência">
+                                {ROTULO_PROF[pNivel]}
                             </button>
                         </div>
                     );
                 })}
             </div>
-        </div>
+        </section>
     );
 }
 
 export function TestesHabilidades() {
     const ctx = useTestesForm();
-    if (!ctx) return <div className="def-box" style={{ opacity: 0.5 }}>Testes de Pericia (sem contexto)</div>;
+    if (!ctx) return <div className="def-box combate-vazio">Testes de Pericia (sem contexto)</div>;
 
     const { profGlobal, filtro, setFiltro, getModificadorDoisDigitos, getProfLevel, toggleProf, executarRolagem, skillsFiltradas } = ctx;
 
     return (
-        <div className="def-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 15 }}>
-                <h3 style={{ color: '#0088ff', margin: 0 }}>Testes de Pericia</h3>
-                <input
-                    className="input-neon"
-                    type="text"
-                    placeholder="Buscar Pericia..."
-                    value={filtro}
-                    onChange={e => setFiltro(e.target.value)}
-                    style={{ width: '200px', margin: 0, borderColor: '#0088ff' }}
-                />
+        <section className="def-box combate-cartao">
+            <div className="combate-cartao-cabeca">
+                <h3 className="combate-cartao-titulo">Testes de Pericia</h3>
+                <input className="input-neon testes-busca" type="search" placeholder="Buscar Pericia..." aria-label="Buscar Perícia" value={filtro} onChange={e => setFiltro(e.target.value)} />
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+            <div className="testes-pericias">
                 {skillsFiltradas.length > 0 ? skillsFiltradas.map(skill => {
-                    const pNivel = getProfLevel(skill.id);
-                    const valBase = getModificadorDoisDigitos(skill.attr);
-                    const totalMod = valBase + (pNivel * profGlobal);
-
+                    const pNivel = nivelProf(getProfLevel(skill.id));
+                    const totalMod = getModificadorDoisDigitos(skill.attr) + (pNivel * profGlobal);
                     return (
-                        <div key={skill.id} style={{ display: 'flex', gap: 5, alignItems: 'stretch' }}>
-                            <button
-                                className="btn-neon"
-                                onClick={() => executarRolagem(skill.id, skill.label, skill.attr, false)}
-                                style={{ flex: 1, borderColor: '#444', color: '#fff', margin: 0, padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.4)', transition: 'border-color 0.2s' }}
-                                onMouseOver={e => { e.currentTarget.style.borderColor = '#0088ff'; }}
-                                onMouseOut={e => { e.currentTarget.style.borderColor = '#444'; }}
-                            >
-                                <span style={{ fontWeight: 'bold', textAlign: 'left' }}>{skill.label}</span>
-                                <span style={{ fontSize: '0.7em', color: '#0088ff', background: 'rgba(0,136,255,0.2)', padding: '2px 6px', borderRadius: 4 }}>
-                                    {skill.attr.substring(0, 3).toUpperCase()} (+{totalMod})
-                                </span>
+                        <div key={skill.id} className={`testes-pericia testes-prof--${pNivel}`}>
+                            <button type="button" className="testes-pericia-rolar" onClick={() => executarRolagem(skill.id, skill.label, skill.attr, false)}>
+                                <span className="testes-pericia-nome">{skill.label}</span>
+                                <span className="testes-pericia-mod">{skill.attr.substring(0, 3).toUpperCase()} ({sinal(totalMod)})</span>
                             </button>
-                            <button
-                                className="btn-neon"
-                                onClick={() => toggleProf(skill.id)}
-                                style={{ padding: '0 10px', fontSize: '1.2em', borderColor: pNivel === 2 ? '#ffcc00' : pNivel === 1 ? '#00ffcc' : '#444', margin: 0, background: 'rgba(0,0,0,0.5)' }}
-                                title={pNivel === 2 ? 'Expertise' : pNivel === 1 ? 'Proficiente' : 'Sem Proficiencia'}
-                            >
-                                {pNivel === 2 ? 'E' : pNivel === 1 ? 'P' : 'O'}
+                            <button type="button" className="testes-pericia-prof" onClick={() => toggleProf(skill.id)} title={TITULO_PROF[pNivel]} aria-label={`${skill.label}: ${TITULO_PROF[pNivel]} (trocar)`}>
+                                {LETRA_PROF[pNivel]}
                             </button>
                         </div>
                     );
                 }) : (
-                    <p style={{ color: '#888', gridColumn: '1 / -1', textAlign: 'center' }}>Nenhuma pericia encontrada.</p>
+                    <p className="combate-nota combate-nota--centro">Nenhuma pericia encontrada.</p>
                 )}
             </div>
-        </div>
+        </section>
     );
 }

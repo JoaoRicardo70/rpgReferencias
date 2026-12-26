@@ -12,6 +12,8 @@ import { formulaDesatualizada } from '../../core/ataquesSalvos';
 import { getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder } from '../../core/custoPoder';
 import { custoDoGolpe } from '../../core/configGolpe';
 import CampoPercCusto from '../shared/CampoPercCusto';
+import SeletorElemento from '../shared/SeletorElemento';
+import Recolhivel from '../shared/Recolhivel';
 
 const PROVIDER_FALLBACK = (
     <div style={{ color: '#888', padding: 10 }}>Ataque provider nao encontrado</div>
@@ -20,28 +22,12 @@ const PROVIDER_FALLBACK = (
 export function AtaqueElementoSelector() {
     const ctx = useAtaqueForm();
     if (!ctx) return null;
-    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre, escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo } = ctx;
+    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre, escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo, minhaFicha } = ctx;
 
     return (
-        <div className="def-box fade-in" style={{ marginBottom: 15, borderLeft: '4px solid #00ffcc' }}>
-            <h4 style={{ color: '#00ffcc', margin: '0 0 10px 0', fontSize: '0.85em', textTransform: 'uppercase' }}>⚡ Infusão Elemental do Ataque</h4>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                {elementosDinamicos.map(el => (
-                    <button 
-                        key={el.id}
-                        onClick={() => setElementoAtivo(el.id)}
-                        className={`btn-neon ${elementoAtivo === el.id ? 'btn-green' : ''}`}
-                        style={{ 
-                            flex: '1 1 80px', padding: '6px', fontSize: '0.75em', margin: 0,
-                            borderColor: elementoAtivo === el.id ? (el.cor || '#444') : '#444',
-                            color: elementoAtivo === el.id ? '#fff' : '#888',
-                            background: elementoAtivo === el.id ? `${el.cor || '#00ffcc'}30` : 'transparent'
-                        }}
-                    >
-                        {el.icone} {el.nome}
-                    </button>
-                ))}
-            </div>
+        <section className="def-box combate-cartao combate-cartao--infusao fade-in">
+            <h4 className="combate-cartao-titulo">⚡ Infusão Elemental do Ataque</h4>
+            <SeletorElemento elementos={elementosDinamicos} valor={elementoAtivo} aoEscolher={setElementoAtivo} ficha={minhaFicha} rotulo="Elemento" variante="ataque" idBase="ataque-elemento" />
             {/* 💀 Dano Verdadeiro: ignora Reduções, Resistências, Imunidades e Domínio (core/reducaoDano.js) */}
             <label className="dano-de-dado-check dano-verdadeiro-check" title="Dano Verdadeiro ignora QUAISQUER resistências e imunidades do alvo.">
                 <input type="checkbox" checked={!!danoVerdadeiro} onChange={e => setDanoVerdadeiro(e.target.checked)} /> 💀 Dano Verdadeiro (ignora resistências e imunidades)
@@ -62,7 +48,7 @@ export function AtaqueElementoSelector() {
                     Ajuste de circunstância (%) <input type="number" className="input-neon" value={ajusteGolpe} onChange={e => setAjusteGolpe(e.target.value)} placeholder="0" />
                 </label>
             )}
-        </div>
+        </section>
     );
 }
 
@@ -75,26 +61,42 @@ export function AtaqueFuriaDisplay() {
     if (multiplicadorFuriaClasse <= 0) return null;
 
     return (
-        <div className="def-box fade-in" style={{ marginBottom: 15, background: 'rgba(255, 0, 0, 0.1)', border: '1px solid rgba(255,0,0,0.5)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ color: '#ff0000', margin: 0, textShadow: '0 0 5px #ff0000' }}>🩸 Furia Berserker (Mad Enhancement)</h3>
-                <button className="btn-neon btn-small" onClick={acalmarFuria} style={{ margin: 0, borderColor: furiaAcalmadaMsg ? '#0f0' : '#fff', color: furiaAcalmadaMsg ? '#0f0' : '#fff' }}>{furiaAcalmadaMsg ? '✨ FÚRIA RESETADA!' : 'Acalmar Fúria'}</button>
+        <section className="def-box combate-cartao combate-cartao--perigo fade-in">
+            <div className="combate-cartao-cabeca">
+                <h3 className="combate-cartao-titulo">🩸 Furia Berserker (Mad Enhancement)</h3>
+                <button type="button" className={`btn-neon btn-small combate-btn-mini${furiaAcalmadaMsg ? ' combate-btn-ok' : ''}`} onClick={acalmarFuria}>{furiaAcalmadaMsg ? '✨ FÚRIA RESETADA!' : 'Acalmar Fúria'}</button>
             </div>
-            <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                <div style={{ background: 'rgba(0,0,0,0.5)', padding: '10px', borderRadius: '5px' }}>
-                    <span style={{ color: '#aaa', fontSize: '0.8em', display: 'block' }}>Vida Perdida Atual:</span>
-                    <span style={{ color: '#ffcc00', fontSize: '1.2em', fontWeight: 'bold' }}>{percAtualLostFloor}%</span>
-                </div>
-                <div style={{ background: 'rgba(255,0,0,0.2)', padding: '10px', borderRadius: '5px', borderLeft: '3px solid #ff0000' }}>
-                    <span style={{ color: '#aaa', fontSize: '0.8em', display: 'block' }}>Máximo Atingido (Mantido após Cura):</span>
-                    <span style={{ color: '#ff0000', fontSize: '1.2em', fontWeight: 'bold' }}>{percEfetivoParaDisplay}%</span>
-                </div>
+            <div className="combate-numeros">
+                <div className="combate-numero"><span>Vida Perdida Atual:</span><b>{percAtualLostFloor}%</b></div>
+                <div className="combate-numero combate-numero--destaque"><span>Máximo Atingido (Mantido após Cura):</span><b>{percEfetivoParaDisplay}%</b></div>
             </div>
-            <p style={{ color: '#0f0', fontSize: '0.9em', marginTop: 10, marginBottom: 0 }}>↳ Bônus no Multiplicador Geral do Poder Calculado: <strong style={{ color: '#fff' }}>+{multiplicadorFuriaVisor}x</strong></p>
+            <p className="combate-nota">↳ Bônus no Multiplicador Geral do Poder Calculado: <strong>+{multiplicadorFuriaVisor}x</strong></p>
+        </section>
+    );
+}
+
+function FaixaCritico({ titulo, classe, min, setMin, max, setMax, auto, forcar, setForcar }) {
+    return (
+        <div className={`combate-critico ${classe}`}>
+            <div className="combate-critico-titulo">{titulo}</div>
+            <div className="combate-critico-faixa">
+                <input className="input-neon" type="number" min="1" max="20" value={min} onChange={e => setMin(e.target.value)} aria-label={`${titulo}: de`} />
+                <span>a</span>
+                <input className="input-neon" type="number" min="1" max="20" value={max} onChange={e => setMax(e.target.value)} aria-label={`${titulo}: até`} />
+            </div>
+            <div className="combate-critico-opcoes">
+                {auto && <span className="combate-selo">AUTO ATIVADO</span>}
+                <label className="combate-check">
+                    <input type="checkbox" checked={forcar} onChange={e => setForcar(e.target.checked)} /> Forçar Ativação
+                </label>
+            </div>
         </div>
     );
 }
 
+const faixa = (min, max) => (String(min) === String(max) ? `${min}` : `${min}–${max}`);
+
+// 🎯 Crítico: recolhido com o resumo das faixas no título (abre sozinho quando algo está forçado ou ativo).
 export function AtaqueCriticoConfig() {
     const ctx = useAtaqueForm();
     if (!ctx) return PROVIDER_FALLBACK;
@@ -104,42 +106,18 @@ export function AtaqueCriticoConfig() {
         autoCritNormal, autoCritFatal, forcarCritNormal, setForcarCritNormal,
         forcarCritFatal, setForcarCritFatal
     } = ctx;
+    const destaque = !!(autoCritNormal || autoCritFatal || forcarCritNormal || forcarCritFatal);
 
     return (
-        <div className="def-box" style={{ marginBottom: 15 }}>
-            <h3 style={{ color: '#0ff', margin: '0 0 10px 0' }}>Configuração de Crítico</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 5, borderLeft: '3px solid #ffcc00' }}>
-                    <div style={{ color: '#ffcc00', fontSize: '0.85em', fontWeight: 'bold', marginBottom: 5 }}>⚡ CRÍTICO NORMAL</div>
-                    <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
-                        <input className="input-neon" type="number" min="1" max="20" value={critNormalMin} onChange={e => setCritNormalMin(e.target.value)} style={{ width: 50, padding: 4 }} />
-                        <span style={{ color: '#aaa' }}>a</span>
-                        <input className="input-neon" type="number" min="1" max="20" value={critNormalMax} onChange={e => setCritNormalMax(e.target.value)} style={{ width: 50, padding: 4 }} />
-                    </div>
-                    <div style={{ marginTop: 8, display: 'flex', gap: 10 }}>
-                        {autoCritNormal && <span style={{ background: '#ffcc00', color: '#000', padding: '2px 6px', borderRadius: 4, fontSize: '0.75em', fontWeight: 'bold' }}>AUTO ATIVADO</span>}
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#aaa', fontSize: '0.8em', cursor: 'pointer' }}>
-                            <input type="checkbox" checked={forcarCritNormal} onChange={e => setForcarCritNormal(e.target.checked)} /> Forçar Ativação
-                        </label>
-                    </div>
-                </div>
-
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 5, borderLeft: '3px solid #ff003c' }}>
-                    <div style={{ color: '#ff003c', fontSize: '0.85em', fontWeight: 'bold', marginBottom: 5 }}>🔥 CRÍTICO FATAL</div>
-                    <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
-                        <input className="input-neon" type="number" min="1" max="20" value={critFatalMin} onChange={e => setCritFatalMin(e.target.value)} style={{ width: 50, padding: 4 }} />
-                        <span style={{ color: '#aaa' }}>a</span>
-                        <input className="input-neon" type="number" min="1" max="20" value={critFatalMax} onChange={e => setCritFatalMax(e.target.value)} style={{ width: 50, padding: 4 }} />
-                    </div>
-                    <div style={{ marginTop: 8, display: 'flex', gap: 10 }}>
-                        {autoCritFatal && <span style={{ background: '#ff003c', color: '#fff', padding: '2px 6px', borderRadius: 4, fontSize: '0.75em', fontWeight: 'bold' }}>AUTO ATIVADO</span>}
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#aaa', fontSize: '0.8em', cursor: 'pointer' }}>
-                            <input type="checkbox" checked={forcarCritFatal} onChange={e => setForcarCritFatal(e.target.checked)} /> Forçar Ativação
-                        </label>
-                    </div>
-                </div>
+        <Recolhivel className="def-box combate-cartao combate-recolhivel" abrir={destaque} resumoClassName="combate-recolhivel-resumo" resumo={<>
+                <span className="combate-cartao-titulo">Configuração de Crítico</span>
+                <span className="combate-resumo-info">⚡ {faixa(critNormalMin, critNormalMax)} · 🔥 {faixa(critFatalMin, critFatalMax)}{destaque ? ' · ativo' : ''}</span>
+            </>}>
+            <div className="combate-critico-grade">
+                <FaixaCritico titulo="⚡ CRÍTICO NORMAL" classe="combate-critico--normal" min={critNormalMin} setMin={setCritNormalMin} max={critNormalMax} setMax={setCritNormalMax} auto={autoCritNormal} forcar={forcarCritNormal} setForcar={setForcarCritNormal} />
+                <FaixaCritico titulo="🔥 CRÍTICO FATAL" classe="combate-critico--fatal" min={critFatalMin} setMin={setCritFatalMin} max={critFatalMax} setMax={setCritFatalMax} auto={autoCritFatal} forcar={forcarCritFatal} setForcar={setForcarCritFatal} />
             </div>
-        </div>
+        </Recolhivel>
     );
 }
 
@@ -156,46 +134,47 @@ export function AtaqueArmaEquipada() {
     // A Arma Espiritual tem os atributos e o dado definidos no Relicário (Capítulo 1); aqui só se mostra.
     if (armaEquipada.virtual) {
         return (
-            <div className="def-box" style={{ marginBottom: 15, borderLeft: '3px solid #0f0' }}>
-                <h3 style={{ color: '#0f0', margin: '0 0 10px 0' }}>⚔️ Arma Espiritual Equipada: {armaEquipada.nome}</h3>
-                <div style={{ color: '#aaa', fontSize: '0.85em' }}>
+            <section className="def-box combate-cartao combate-cartao--arma">
+                <h3 className="combate-cartao-titulo">⚔️ Arma Espiritual Equipada: {armaEquipada.nome}</h3>
+                <p className="combate-nota">
                     {armaEquipada.dadosQtd > 0 ? `Dano: ${armaEquipada.dadosQtd}d${armaEquipada.dadosFaces}` : 'Sem dado de dano válido (ex.: 250d8) no Relicário.'}
                     {armaEquipada.danoAtributos.length > 0 && ` + ${armaEquipada.danoAtributos.map(a => `${a.atributo}${a.multiplica ? ' (multiplica)' : ''}`).join(', ')}`}
-                </div>
+                </p>
                 {seletorDeForma}
-            </div>
+            </section>
         );
     }
 
     return (
-        <div className="def-box" style={{ marginBottom: 15, borderLeft: '3px solid #0f0' }}>
-            <h3 style={{ color: '#0f0', margin: '0 0 10px 0' }}>⚔️ Arma Equipada: {armaEquipada.nome}</h3>
+        <section className="def-box combate-cartao combate-cartao--arma">
+            <h3 className="combate-cartao-titulo">⚔️ Arma Equipada: {armaEquipada.nome}</h3>
             {seletorDeForma}
-            <div style={{ display: 'flex', gap: 15, flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: '200px' }}>
-                    <label style={{ color: '#aaa', fontSize: '0.85em' }}>Status Somados ao Multiplicador</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
-                        {STATS_LIST.map(st => (
-                            <button key={st.value} className={`btn-neon ${armaStatusUsados.includes(st.value) ? 'btn-gold' : ''}`} onClick={() => toggleArmaStat(st.value)} style={{ padding: '4px 8px', fontSize: '0.75em', margin: 0 }}>
-                                {st.label}
-                            </button>
-                        ))}
+            <div className="combate-arma-grade">
+                <div className="combate-campo">
+                    <span className="combate-rotulo">Status Somados ao Multiplicador</span>
+                    <div className="combate-chips">
+                        {STATS_LIST.map(st => {
+                            const ligado = armaStatusUsados.includes(st.value);
+                            return (
+                                <button key={st.value} type="button" className={`btn-neon combate-chip${ligado ? ' btn-gold ativo' : ''}`} aria-pressed={ligado} onClick={() => toggleArmaStat(st.value)}>
+                                    {st.label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
-                <div style={{ flex: 1, minWidth: '200px', background: 'rgba(0,255,255,0.05)', padding: 10, borderRadius: 5 }}>
-                    <label style={{ color: '#0ff', fontSize: '0.85em', fontWeight: 'bold' }}>Energia de Combustão da Arma</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 5 }}>
-                        <select className="input-neon" value={armaEnergiaCombustao} onChange={e => setArmaEnergiaCombustao(e.target.value)} style={{ flex: 1, padding: 5 }}>
+                <div className="combate-campo">
+                    <span className="combate-rotulo">Energia de Combustão da Arma</span>
+                    <div className="combate-linha">
+                        <select className="input-neon" value={armaEnergiaCombustao} onChange={e => setArmaEnergiaCombustao(e.target.value)} aria-label="Energia de Combustão da Arma">
                             {ENERGIA_LIST.map(en => <option key={en.value} value={en.value}>{en.label}</option>)}
                         </select>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <input className="input-neon" type="number" min="0" max="100" value={armaPercEnergia} onChange={e => setArmaPercEnergia(e.target.value)} style={{ width: 60, padding: 5 }} />
-                            <span style={{ color: '#aaa' }}>%</span>
-                        </div>
+                        <input className="input-neon combate-input-curto" type="number" min="0" max="100" value={armaPercEnergia} onChange={e => setArmaPercEnergia(e.target.value)} aria-label="Porcentagem de energia da arma" />
+                        <span>%</span>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
     );
 }
 
@@ -204,11 +183,7 @@ export function AtaqueArmaVazia() {
     if (!ctx) return PROVIDER_FALLBACK;
     if (ctx.armaEquipada) return null;
 
-    return (
-        <div style={{ color: '#888', fontStyle: 'italic', marginBottom: 15, textAlign: 'center' }}>
-            Nenhuma arma principal equipada no Inventário.
-        </div>
-    );
+    return <p className="combate-nota combate-nota--centro">Nenhuma arma principal equipada no Inventário.</p>;
 }
 
 // 🔋 "Conjurar como Poder": 0% de energia gasta, benefício de um Custo da margem [mín, máx] da habilidade.
@@ -338,125 +313,78 @@ export function AtaqueMagiasPreparadas() {
 export function AtaqueDanoCustomizado() {
     const ctx = useAtaqueForm();
     if (!ctx) return PROVIDER_FALLBACK;
-    
-    const { 
-        customFormula, setCustomFormula, 
-        customLetalidade, setCustomLetalidade, 
+
+    const {
+        customFormula, setCustomFormula,
+        customLetalidade, setCustomLetalidade,
         customEnergiaTipo, setCustomEnergiaTipo,
         customEnergiaCusto, setCustomEnergiaCusto,
-        rolarDanoCustomizado, salvarFormula, deletarFormula, minhaFicha 
+        rolarDanoCustomizado, salvarFormula, deletarFormula, minhaFicha
     } = ctx;
 
     const formulasSalvas = minhaFicha?.ataqueConfig?.formulasSalvas || [];
 
+    // 🧩 Recolhido: abre sozinho quando já há fórmula digitada ou salva.
     return (
-        <div className="def-box fade-in" style={{ marginBottom: 15, background: 'rgba(255, 0, 255, 0.05)', border: '1px solid #ff00ff' }}>
-            <h3 style={{ color: '#ff00ff', margin: '0 0 5px 0' }}>🧩 Modo Deus (Fórmula Customizada)</h3>
-            <p style={{ color: '#aaa', fontSize: '0.8em', margin: '0 0 10px 0' }}>Enquanto o sistema não automatiza sua ficha inteira, digite a matemática maluca aqui e deixe a engine rolar.</p>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <input 
-                        className="input-neon" 
-                        type="text" 
-                        placeholder="Ex: ((5d10 x 61000) x 2) x 20" 
-                        value={customFormula} 
-                        onChange={e => setCustomFormula(e.target.value)} 
-                        style={{ flex: '1 1 250px', fontSize: '1.1em', borderColor: '#ff00ff', color: '#fff', margin: 0 }}
-                    />
-                    
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#111', padding: '5px', borderRadius: 5, border: '1px solid #ff00ff' }}>
-                        <span style={{ color: '#ffcc00', fontSize: '0.8em', fontWeight: 'bold' }}>+Letalidade:</span>
-                        <input 
-                            className="input-neon" 
-                            type="number" 
-                            value={customLetalidade} 
-                            onChange={e => setCustomLetalidade(e.target.value)} 
-                            style={{ width: 60, margin: 0, padding: 4 }} 
-                        />
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, background: '#111', padding: '5px', borderRadius: 5, border: '1px solid #00ffcc' }}>
-                        <span style={{ color: '#00ffcc', fontSize: '0.8em', fontWeight: 'bold' }}>⚡ Débito:</span>
-                        <select 
-                            className="input-neon" 
-                            value={customEnergiaTipo} 
-                            onChange={e => setCustomEnergiaTipo(e.target.value)} 
-                            style={{ padding: '2px 4px', fontSize: '0.85em', borderColor: '#00ffcc', color: '#00ffcc', margin: 0 }}
-                        >
-                            <option value="nenhum">Nenhum</option>
-                            <option value="mana">Mana</option>
-                            <option value="aura">Aura</option>
-                            <option value="chakra">Chakra</option>
-                            <option value="corpo">Corpo</option>
-                        </select>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                            <input 
-                                className="input-neon" 
-                                type="number" 
-                                placeholder="%"
-                                value={customEnergiaCusto} 
-                                onChange={e => setCustomEnergiaCusto(e.target.value)} 
-                                style={{ width: 55, margin: 0, padding: 4, borderColor: '#00ffcc', textAlign: 'center' }} 
-                            />
-                            <span style={{ color: '#00ffcc', fontSize: '0.85em', fontWeight: 'bold' }}>%</span>
-                        </div>
-                    </div>
-
-                    <button 
-                        className="btn-neon btn-blue" 
-                        onClick={salvarFormula}
-                        title="Salvar esta fórmula na memória"
-                        style={{ padding: '0 15px', fontSize: '1.2em', margin: 0, height: '42px', borderColor: '#00aaff', color: '#00aaff' }}
-                    >
-                        💾
-                    </button>
-
-                    <button 
-                        className="btn-neon" 
-                        onClick={() => rolarDanoCustomizado()}
-                        style={{ flex: '1 1 120px', height: '42px', background: 'rgba(255,0,255,0.2)', borderColor: '#ff00ff', color: '#ff00ff', fontWeight: 'bold', margin: 0 }}
-                    >
-                        🎲 ROLAR
-                    </button>
+        <Recolhivel className="def-box combate-cartao combate-cartao--deus combate-recolhivel fade-in" abrir={!!customFormula || formulasSalvas.length > 0} resumoClassName="combate-recolhivel-resumo" resumo={<>
+                <span className="combate-cartao-titulo">🧩 Modo Deus (Fórmula Customizada)</span>
+                {formulasSalvas.length > 0 && <span className="combate-resumo-info">{formulasSalvas.length} salva{formulasSalvas.length === 1 ? '' : 's'}</span>}
+            </>}>
+            <p className="combate-nota">Enquanto o sistema não automatiza sua ficha inteira, digite a matemática maluca aqui e deixe a engine rolar.</p>
+            <div className="combate-deus-linha">
+                <input className="input-neon combate-deus-formula" type="text" placeholder="Ex: ((5d10 x 61000) x 2) x 20" value={customFormula} onChange={e => setCustomFormula(e.target.value)} aria-label="Fórmula customizada" />
+                <label className="combate-mini-campo">
+                    <span>+Letalidade:</span>
+                    <input className="input-neon combate-input-curto" type="number" value={customLetalidade} onChange={e => setCustomLetalidade(e.target.value)} />
+                </label>
+                <div className="combate-mini-campo" role="group" aria-label="Débito de energia">
+                    <span>⚡ Débito:</span>
+                    <select className="input-neon" value={customEnergiaTipo} onChange={e => setCustomEnergiaTipo(e.target.value)} aria-label="Energia debitada">
+                        <option value="nenhum">Nenhum</option>
+                        <option value="mana">Mana</option>
+                        <option value="aura">Aura</option>
+                        <option value="chakra">Chakra</option>
+                        <option value="corpo">Corpo</option>
+                    </select>
+                    <input className="input-neon combate-input-curto" type="number" placeholder="%" value={customEnergiaCusto} onChange={e => setCustomEnergiaCusto(e.target.value)} aria-label="Custo de energia (%)" />
+                    <span>%</span>
                 </div>
+                <button type="button" className="btn-neon btn-blue combate-btn-icone" onClick={salvarFormula} title="Salvar esta fórmula na memória" aria-label="Salvar esta fórmula">💾</button>
+                <button type="button" className="btn-neon combate-btn-rolar" onClick={() => rolarDanoCustomizado()}>🎲 ROLAR</button>
             </div>
 
             {formulasSalvas.length > 0 && (
-                <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed rgba(255,0,255,0.3)', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="combate-formulas">
                     {formulasSalvas.map(f => (
-                        <div key={f.id} style={{ display: 'flex', alignItems: 'center', background: 'rgba(0,0,0,0.5)', border: '1px solid #ff00ff', borderRadius: '20px', overflow: 'hidden' }}>
-                            <button 
+                        <div key={f.id} className="combate-formula">
+                            <button
+                                type="button"
+                                className="combate-formula-rolar"
                                 onClick={() => rolarDanoCustomizado(f.formula, f.letalidade, f.energiaTipo, f.energiaCusto)}
-                                style={{ background: 'none', border: 'none', color: '#fff', padding: '4px 10px', fontSize: '0.85em', cursor: 'pointer', fontWeight: 'bold' }}
                                 title={`Fórmula: ${f.formula} | Letalidade: +${f.letalidade || 0}${f.energiaTipo && f.energiaTipo !== 'nenhum' && f.energiaCusto ? ` | Custo: ${f.energiaCusto}% ${f.energiaTipo}` : ''}`}
                             >
                                 ▶ {f.nome}{formulaDesatualizada(f) ? <span className="ataque-salvo-aviso" title="Salva antes da mudança de números: a fórmula tem os valores antigos. Refaça com 💾 Salvar Ataque."> ⚠️ antiga</span> : null}
                             </button>
-                            <button 
-                                onClick={() => { 
-                                    setCustomFormula(f.formula); 
-                                    setCustomLetalidade(f.letalidade || 0); 
+                            <button
+                                type="button"
+                                className="combate-formula-editar"
+                                onClick={() => {
+                                    setCustomFormula(f.formula);
+                                    setCustomLetalidade(f.letalidade || 0);
                                     setCustomEnergiaTipo(f.energiaTipo || 'nenhum');
                                     setCustomEnergiaCusto(f.energiaCusto || 0);
                                 }}
-                                style={{ background: 'none', border: 'none', borderLeft: '1px solid #444', color: '#ffcc00', padding: '4px 8px', fontSize: '0.85em', cursor: 'pointer' }}
                                 title="Editar"
+                                aria-label={`Editar ${f.nome}`}
                             >
                                 ✏️
                             </button>
-                            <button 
-                                onClick={() => deletarFormula(f.id)}
-                                style={{ background: 'rgba(255,0,0,0.2)', border: 'none', borderLeft: '1px solid #444', color: '#ff003c', padding: '4px 8px', fontSize: '0.85em', cursor: 'pointer' }}
-                                title="Apagar"
-                            >
-                                ✕
-                            </button>
+                            <button type="button" className="combate-formula-apagar" onClick={() => deletarFormula(f.id)} title="Apagar" aria-label={`Apagar ${f.nome}`}>✕</button>
                         </div>
                     ))}
                 </div>
             )}
-        </div>
+        </Recolhivel>
     );
 }
 
@@ -487,6 +415,7 @@ export function AtaqueBotoesAcao() {
     if (!ctx) return PROVIDER_FALLBACK;
 
     const { podeRolarDano, alvoAtaque, disputaAlvo, ignorarTravaAcerto, setIgnorarTravaAcerto, salvarConfigAtaque, rolarDano, salvarAtaque } = ctx;
+    const liberado = podeRolarDano || ignorarTravaAcerto;
 
     return (
         <>
@@ -498,24 +427,23 @@ export function AtaqueBotoesAcao() {
                     semPoderTexto="Esta entidade não tem Poder definido (o Mestre define no token): o dano entra inteiro (x1)."
                 />
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10, marginBottom: 5 }}>
-                <label style={{ color: '#aaa', fontSize: '0.85em', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <input type="checkbox" checked={ignorarTravaAcerto} onChange={e => setIgnorarTravaAcerto(e.target.checked)} style={{ transform: 'scale(1.2)' }}/>
+            <div className="combate-acoes">
+                <label className="combate-check combate-acoes-trava">
+                    <input type="checkbox" checked={ignorarTravaAcerto} onChange={e => setIgnorarTravaAcerto(e.target.checked)} />
                     Ignorar Trava de Acerto (P/ Saving Throws ou Área)
                 </label>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 5 }}>
-                <button className="btn-neon btn-gold" onClick={salvarConfigAtaque} style={{ flex: 1 }}>Salvar Config</button>
-                <button className="btn-neon btn-blue" onClick={salvarAtaque} title="Salvar este ataque montado (arma, habilidades e magias ativas) para executar rápido" style={{ flex: 1 }}>💾 Salvar Ataque</button>
-                <button
-                    className={`btn-neon ${(podeRolarDano || ignorarTravaAcerto) ? 'btn-red' : ''}`}
-                    onClick={rolarDano}
-                    style={{ flex: 1, opacity: (podeRolarDano || ignorarTravaAcerto) ? 1 : 0.5 }}
-                    disabled={!podeRolarDano && !ignorarTravaAcerto}
-                >
-                    {alvoAtaque ? ((podeRolarDano || ignorarTravaAcerto) ? `ATACAR ${String(nomeNaTela(alvoAtaque.nome) || 'alvo').toUpperCase()}` : 'ACERTO NECESSARIO') : 'ROLAR DANO'}
-                </button>
+                <div className="combate-acoes-botoes">
+                    <button type="button" className="btn-neon btn-gold combate-btn-secundario" onClick={salvarConfigAtaque}>Salvar Config</button>
+                    <button type="button" className="btn-neon btn-blue combate-btn-secundario" onClick={salvarAtaque} title="Salvar este ataque montado (arma, habilidades e magias ativas) para executar rápido">💾 Salvar Ataque</button>
+                    <button
+                        type="button"
+                        className={`btn-neon combate-btn-principal${liberado ? ' btn-red' : ''}`}
+                        onClick={rolarDano}
+                        disabled={!liberado}
+                    >
+                        {alvoAtaque ? (liberado ? `ATACAR ${String(nomeNaTela(alvoAtaque.nome) || 'alvo').toUpperCase()}` : 'ACERTO NECESSARIO') : 'ROLAR DANO'}
+                    </button>
+                </div>
             </div>
             <AtaquesSalvosChips />
         </>

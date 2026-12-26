@@ -16,15 +16,17 @@ export default function AcertoPanel({ className, children }) {
         <AcertoFormProvider>
             <div className={['acerto-panel', className].filter(Boolean).join(' ')}>
                 {hasChildren ? children : (
-                    <div className="def-box">
+                    <section className="def-box combate-cartao acerto-cartao">
                         <AcertoClasseBuffs />
                         <AcertoStatsSelector />
-                        <AcertoDadosConfig />
-                        <AcertoVantagensGrid />
+                        <div className="acerto-numeros">
+                            <AcertoDadosConfig />
+                            <AcertoVantagensGrid />
+                        </div>
                         <AcertoArsenalScanner />
                         <AcertoDistanciaHUD />
                         <AcertoRolarButton />
-                    </div>
+                    </section>
                 )}
             </div>
         </AcertoFormProvider>

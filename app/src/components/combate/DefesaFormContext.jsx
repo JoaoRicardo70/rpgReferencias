@@ -413,13 +413,13 @@ export function DefesaFormProvider({ children }) {
         atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, tiposDanoInc, setTiposDanoInc, danoVerdadeiro, setDanoVerdadeiro,
         reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis,
         caEvasiva, caResistencia,
-        elementosDinamicos, 
+        elementosDinamicos, minhaFicha,
         declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     }), [
         evaDados, evaFaces, evaProf, evaBonus, resDados, resFaces, resProf, resBonus,
         redEnergia, redPerc, redMult, elementoInc, danoRecebidoInc, caEvasiva, caResistencia,
         atacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, tiposDanoInc, danoVerdadeiro, reflexoEscolhido, reflexosUsaveis,
-        elementosDinamicos, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
+        elementosDinamicos, minhaFicha, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     ]);
 
     return (

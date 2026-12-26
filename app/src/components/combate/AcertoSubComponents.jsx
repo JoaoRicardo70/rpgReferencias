@@ -3,7 +3,7 @@ import { useAcertoForm, STATS_LIST } from './AcertoFormContext';
 import { useNomeNaTela } from '../shared/useCegueira';
 
 const PROVIDER_FALLBACK = (
-    <div style={{ color: '#888', padding: 10 }}>Acerto provider não encontrado</div>
+    <div className="combate-vazio">Acerto provider não encontrado</div>
 );
 
 export function AcertoClasseBuffs() {
@@ -12,10 +12,10 @@ export function AcertoClasseBuffs() {
     const { bonusAcertoClasse, bonusMaestriaArma, nomesMaestriaArma } = ctx;
     if (bonusAcertoClasse <= 0 && bonusMaestriaArma <= 0) return null;
     return (
-        <>
-            {bonusAcertoClasse > 0 && <p style={{ color: '#0f0', fontSize: '0.85em', margin: '0 0 10px 0', textShadow: '0 0 5px rgba(0,255,0,0.5)' }}>✨ Instinto de Batalha: a sua classe e/ou Habilidades ativas concedem +{bonusAcertoClasse} de Acerto!</p>}
-            {bonusMaestriaArma > 0 && <p style={{ color: '#00ffcc', fontSize: '0.85em', margin: '0 0 10px 0', textShadow: '0 0 5px rgba(0,255,204,0.5)' }}>⚔️ Mestre de Armas: A sua classe concede +{bonusMaestriaArma} de Acerto ao usar [{nomesMaestriaArma.join(', ')}]!</p>}
-        </>
+        <div className="acerto-buffs">
+            {bonusAcertoClasse > 0 && <p className="combate-nota combate-nota--ok">✨ Instinto de Batalha: a sua classe e/ou Habilidades ativas concedem +{bonusAcertoClasse} de Acerto!</p>}
+            {bonusMaestriaArma > 0 && <p className="combate-nota combate-nota--ok">⚔️ Mestre de Armas: A sua classe concede +{bonusMaestriaArma} de Acerto ao usar [{nomesMaestriaArma.join(', ')}]!</p>}
+        </div>
     );
 }
 
@@ -24,17 +24,20 @@ export function AcertoStatsSelector() {
     if (!ctx) return PROVIDER_FALLBACK;
     const { statsSelecionados, toggleStat } = ctx;
     return (
-        <div style={{ marginBottom: 10 }}>
-            <label style={{ color: '#aaa', fontSize: '0.85em' }}>Atributos de Acerto:</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 5 }}>
-                {STATS_LIST.map(st => (
-                    <label key={st.value} style={{ color: statsSelecionados.includes(st.value) ? '#f90' : '#888', fontSize: '0.9em', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <input type="checkbox" className="chk-stat-act" value={st.value} checked={statsSelecionados.includes(st.value)} onChange={() => toggleStat(st.value)} />
-                        {st.label}
-                    </label>
-                ))}
+        <fieldset className="combate-campo acerto-stats">
+            <legend className="combate-rotulo">Atributos de Acerto:</legend>
+            <div className="combate-chips">
+                {STATS_LIST.map(st => {
+                    const ligado = statsSelecionados.includes(st.value);
+                    return (
+                        <label key={st.value} className={`combate-chip combate-chip--check${ligado ? ' ativo' : ''}`}>
+                            <input type="checkbox" className="chk-stat-act" value={st.value} checked={ligado} onChange={() => toggleStat(st.value)} />
+                            {st.label}
+                        </label>
+                    );
+                })}
             </div>
-        </div>
+        </fieldset>
     );
 }
 
@@ -42,15 +45,19 @@ export function AcertoDadosConfig() {
     const ctx = useAcertoForm();
     if (!ctx) return PROVIDER_FALLBACK;
     const { dados, setDados, faces, setFaces, usarProficiencia, setUsarProficiencia, bonus, setBonus, profGlobal, bonusAcertoClasse, bonusMaestriaArma } = ctx;
+    const buff = bonusAcertoClasse + bonusMaestriaArma;
     return (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10 }}>
-            <div><label style={{ color: '#aaa', fontSize: '0.85em' }}>Dados Base</label><input className="input-neon" type="number" value={dados} onChange={e => setDados(e.target.value)} /></div>
-            <div><label style={{ color: '#aaa', fontSize: '0.85em' }}>Faces</label><input className="input-neon" type="number" value={faces} onChange={e => setFaces(e.target.value)} /></div>
-            <div><label style={{ color: '#00ffcc', fontSize: '0.85em', fontWeight: 'bold' }}>Arma Proficiente?</label><div style={{ display: 'flex', alignItems: 'center', height: '34px' }}><input type="checkbox" checked={usarProficiencia} onChange={e => setUsarProficiencia(e.target.checked)} style={{ transform: 'scale(1.5)', marginLeft: 10 }} />{usarProficiencia && <span style={{ color: '#00ffcc', marginLeft: 8, fontWeight: 'bold' }}>+{profGlobal}</span>}</div></div>
-            <div>
-                <label style={{ color: '#aaa', fontSize: '0.85em', display: 'flex', alignItems: 'center', gap: '5px' }}>Bônus Fixo / Temp.{(bonusAcertoClasse > 0 || bonusMaestriaArma > 0) && <span style={{ color: '#0f0', fontSize: '0.9em', fontWeight: 'bold' }}>(Buff: +{bonusAcertoClasse + bonusMaestriaArma})</span>}</label>
-                <input className="input-neon" type="number" value={bonus} onChange={e => setBonus(e.target.value)} />
-            </div>
+        <div className="acerto-dados">
+            <label className="combate-mini-campo"><span>Dados Base</span><input className="input-neon combate-input-curto" type="number" value={dados} onChange={e => setDados(e.target.value)} /></label>
+            <label className="combate-mini-campo"><span>Faces</span><input className="input-neon combate-input-curto" type="number" value={faces} onChange={e => setFaces(e.target.value)} /></label>
+            <label className="combate-mini-campo">
+                <span>Bônus Fixo / Temp.{buff > 0 && <b className="combate-buff"> (Buff: +{buff})</b>}</span>
+                <input className="input-neon combate-input-curto" type="number" value={bonus} onChange={e => setBonus(e.target.value)} />
+            </label>
+            <label className={`combate-chip combate-chip--check acerto-prof${usarProficiencia ? ' ativo' : ''}`}>
+                <input type="checkbox" checked={usarProficiencia} onChange={e => setUsarProficiencia(e.target.checked)} />
+                Arma Proficiente?{usarProficiencia && <b> +{profGlobal}</b>}
+            </label>
         </div>
     );
 }
@@ -60,9 +67,9 @@ export function AcertoVantagensGrid() {
     if (!ctx) return PROVIDER_FALLBACK;
     const { vantagens, desvantagens, changeVantagem, changeDesvantagem } = ctx;
     return (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10, padding: 10, background: 'rgba(0,0,0,0.3)', borderRadius: 5 }}>
-            <div><label style={{ color: '#0f0', fontSize: '0.85em' }}>+ Vantagens</label><input className="input-neon" type="number" min="0" value={vantagens} onChange={changeVantagem} style={{ borderColor: '#0f0', color: '#0f0' }} /></div>
-            <div><label style={{ color: '#ff003c', fontSize: '0.85em' }}>- Desvantagens</label><input className="input-neon" type="number" min="0" value={desvantagens} onChange={changeDesvantagem} style={{ borderColor: '#ff003c', color: '#ff003c' }} /></div>
+        <div className="acerto-vantagens">
+            <label className="combate-mini-campo acerto-vantagem"><span>+ Vantagens</span><input className="input-neon combate-input-curto" type="number" min="0" value={vantagens} onChange={changeVantagem} /></label>
+            <label className="combate-mini-campo acerto-desvantagem"><span>- Desvantagens</span><input className="input-neon combate-input-curto" type="number" min="0" value={desvantagens} onChange={changeDesvantagem} /></label>
         </div>
     );
 }
@@ -73,70 +80,67 @@ export function AcertoArsenalScanner() {
     const { armasEquipadas } = ctx;
     if (armasEquipadas.length === 0) return null;
     return (
-        <div style={{ marginTop: 15, padding: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px', borderLeft: '2px solid #aaa' }}>
-            <span style={{ color: '#aaa', fontSize: '0.75em', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>🔍 Scanner de Arsenal:</span>
+        <p className="combate-nota acerto-arsenal">
+            <b>🔍 Scanner de Arsenal:</b>{' '}
             {armasEquipadas.map((w, idx) => (
-                <div key={idx} style={{ color: '#ccc', fontSize: '0.8em' }}>• {w.nome} <span style={{ color: '#00ffcc' }}>(Categoria: {w.armaTipo || 'Nenhuma'})</span></div>
+                <span key={idx} className="acerto-arma">{w.nome} <small>(Categoria: {w.armaTipo || 'Nenhuma'})</small>{idx < armasEquipadas.length - 1 ? ' · ' : ''}</span>
             ))}
-        </div>
+        </p>
     );
 }
 
-// 🔥 HUD ATUALIZADO COM OS OPÇÕES DE ORIGEM E FILTRO 🔥
+// 🔥 HUD de distância com as opções de origem e filtro da área
 export function AcertoDistanciaHUD() {
     const ctx = useAcertoForm();
     const nomeNaTela = useNomeNaTela();
     if (!ctx) return PROVIDER_FALLBACK;
 
-    const { 
+    const {
         alvoAcerto, distQuadrados, distReal, maxAlcance, maxArea, isForaDeAlcance, unidadeEscala,
         origemArea, setOrigemArea, coordLivreX, setCoordLivreX, coordLivreY, setCoordLivreY, alvoFiltro, setAlvoFiltro
     } = ctx;
 
+    const semAlvo = origemArea === 'alvo' && !alvoAcerto;
     const alvoTexto = origemArea === 'alvo' ? (nomeNaTela(alvoAcerto?.nome) || 'Nenhum Alvo!') : origemArea === 'self' ? 'Meu Personagem' : `Célula Livre [${coordLivreX}, ${coordLivreY}]`;
+    const fora = isForaDeAlcance && origemArea !== 'self' && !semAlvo;
 
     return (
-        <div style={{ marginTop: 15, padding: '15px', background: isForaDeAlcance ? 'rgba(255,0,0,0.1)' : 'rgba(0,136,255,0.1)', border: `2px solid ${isForaDeAlcance ? '#ff003c' : '#0088ff'}`, borderRadius: '5px' }}>
-            
+        <div className={`acerto-hud${fora ? ' acerto-hud--fora' : ''}${semAlvo ? ' acerto-hud--livre' : ''}`}>
             {maxArea > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 15, marginBottom: 15, paddingBottom: 15, borderBottom: `1px solid ${isForaDeAlcance ? '#ff003c' : '#0088ff'}` }}>
-                    <div style={{ flex: 1 }}>
-                        <label style={{ color: '#fff', fontSize: '0.85em', fontWeight: 'bold' }}>Origem da Explosão / Área:</label>
-                        <select className="input-neon" value={origemArea} onChange={e => setOrigemArea(e.target.value)} style={{ marginTop: 4 }}>
+                <div className="acerto-hud-area">
+                    <label className="combate-mini-campo">
+                        <span>Origem da Explosão / Área:</span>
+                        <select className="input-neon" value={origemArea} onChange={e => setOrigemArea(e.target.value)}>
                             <option value="alvo">Centrado no Alvo Selecionado</option>
                             <option value="self">Centrado em Mim (Emanação)</option>
                             <option value="livre">Coordenada Geográfica Livre</option>
                         </select>
-                        {origemArea === 'livre' && (
-                            <div style={{ display: 'flex', gap: 5, marginTop: 5 }}>
-                                <input className="input-neon" type="number" placeholder="X" value={coordLivreX} onChange={e => setCoordLivreX(e.target.value)} />
-                                <input className="input-neon" type="number" placeholder="Y" value={coordLivreY} onChange={e => setCoordLivreY(e.target.value)} />
-                            </div>
-                        )}
-                    </div>
-                    <div style={{ flex: 1 }}>
-                        <label style={{ color: '#0f0', fontSize: '0.85em', fontWeight: 'bold' }}>Alvos Afetados (Fogo Amigo):</label>
-                        <select className="input-neon" value={alvoFiltro} onChange={e => setAlvoFiltro(e.target.value)} style={{ marginTop: 4, borderColor: '#0f0' }}>
+                    </label>
+                    {origemArea === 'livre' && (
+                        <div className="combate-linha">
+                            <input className="input-neon combate-input-curto" type="number" placeholder="X" aria-label="Coordenada X" value={coordLivreX} onChange={e => setCoordLivreX(e.target.value)} />
+                            <input className="input-neon combate-input-curto" type="number" placeholder="Y" aria-label="Coordenada Y" value={coordLivreY} onChange={e => setCoordLivreY(e.target.value)} />
+                        </div>
+                    )}
+                    <label className="combate-mini-campo">
+                        <span>Alvos Afetados (Fogo Amigo):</span>
+                        <select className="input-neon" value={alvoFiltro} onChange={e => setAlvoFiltro(e.target.value)}>
                             <option value="todos">Todos na Área (Dano Colateral!)</option>
                             <option value="inimigos">Apenas Inimigos (Ignorar Aliados)</option>
                             <option value="aliados">Apenas Aliados (Ignorar Inimigos)</option>
                         </select>
-                    </div>
+                    </label>
                 </div>
             )}
-
-            <div style={{ textAlign: 'center' }}>
-                <span style={{ color: isForaDeAlcance ? '#ff003c' : '#fff', fontWeight: 'bold', fontSize: '1.1em' }}>
-                    🎯 Foco Geométrico: {alvoTexto} <br/> 
-                    Distância de Mim até lá: {distQuadrados}Q ({distReal.toFixed(1)} {unidadeEscala})
-                </span>
-                <br />
-                <span style={{ color: '#aaa', fontSize: '0.85em' }}>
-                    Seu Alcance Máx: <strong style={{color:'#fff'}}>{maxAlcance}Q</strong> 
-                    {maxArea > 0 && <span style={{color: '#ff00ff', fontWeight: 'bold'}}> | Raio da Explosão: {maxArea}Q</span>}
-                </span>
-                {isForaDeAlcance && origemArea !== 'self' && !(origemArea === 'alvo' && !alvoAcerto) && <div style={{ color: '#ff003c', marginTop: 5, fontWeight: 'bold', textShadow: '0 0 5px #ff003c' }}>⚠️ FORA DE ALCANCE! APROXIME-SE!</div>}
-            </div>
+            {semAlvo ? (
+                <p className="acerto-hud-texto">🎯 Sem alvo no mapa: a rolagem é livre. <span className="acerto-hud-alcance">Seu Alcance Máx: <b>{maxAlcance}Q</b>{maxArea > 0 && <> · Raio da Explosão: <b>{maxArea}Q</b></>}</span></p>
+            ) : (
+                <p className="acerto-hud-texto">
+                    🎯 Foco Geométrico: <b>{alvoTexto}</b> · Distância de Mim até lá: <b>{distQuadrados}Q ({distReal.toFixed(1)} {unidadeEscala})</b>
+                    <span className="acerto-hud-alcance">Seu Alcance Máx: <b>{maxAlcance}Q</b>{maxArea > 0 && <> · Raio da Explosão: <b>{maxArea}Q</b></>}</span>
+                </p>
+            )}
+            {fora && <p className="acerto-hud-alerta" role="alert">⚠️ FORA DE ALCANCE! APROXIME-SE!</p>}
         </div>
     );
 }
@@ -144,7 +148,7 @@ export function AcertoDistanciaHUD() {
 export function AcertoRolarButton() {
     const ctx = useAcertoForm();
     if (!ctx) return PROVIDER_FALLBACK;
-    const { alvoSelecionado, alvoAcerto, isForaDeAlcance, maxArea, origemArea, rolarAcerto } = ctx;
+    const { alvoAcerto, isForaDeAlcance, maxArea, origemArea, rolarAcerto } = ctx;
 
     // Sem alvo escolhido (origem "alvo" vazia) é uma rolagem LIVRE: não há distância a checar.
     const rolagemLivre = origemArea === 'alvo' && !alvoAcerto;
@@ -152,12 +156,7 @@ export function AcertoRolarButton() {
     const alvoValido = alvoAcerto || origemArea === 'self' || origemArea === 'livre';
 
     return (
-        <button
-            className="btn-neon btn-gold"
-            onClick={rolarAcerto}
-            disabled={!podeLancar}
-            style={{ marginTop: 15, width: '100%', borderColor: podeLancar ? '#f90' : '#555', color: podeLancar ? '#f90' : '#555', opacity: podeLancar ? 1 : 0.5 }}
-        >
+        <button type="button" className="btn-neon btn-gold combate-btn-principal acerto-rolar" onClick={rolarAcerto} disabled={!podeLancar}>
             {alvoValido
                 ? (!podeLancar ? 'MUITO LONGE PARA LANÇAR' : (maxArea > 0 ? `💥 DISPARAR EM ÁREA / ZONA` : `TENTAR ACERTAR O ALVO`))
                 : 'ROLAR ACERTO LIVRE'}

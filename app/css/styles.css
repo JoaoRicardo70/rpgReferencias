@@ -6090,3 +6090,172 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 .ajustes-poder-final b { font-size: 1.3em; color: var(--ajustes-cor); }
 .ajustes-poder-final span { font-size: 0.75em; opacity: 0.75; }
 .ajustes-painel .ajustes-buff { color: var(--ajustes-ok); }
+
+/* ⚔️ Página VIII (Combate) limpa: cartões com as cores do tema (sem neon fixo), seletor de elemento compacto e campos curtos.
+   Vale para os painéis de Combate onde estiverem (ficha, aba e painel do Mapa). */
+.combate-cartao { --cc-cor: var(--cor-primaria, #0ff); padding: 14px 16px; margin-bottom: 14px; border-left: 4px solid var(--cc-cor); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.combate-cartao--perigo { --cc-cor: var(--cor-secundaria, #ff003c); }
+.combate-cartao--arma { --cc-cor: var(--cor-sucesso, #0f0); }
+.combate-cartao--deus { --cc-cor: var(--cor-destaque, #ffcc00); }
+.combate-cartao--infusao { --cc-cor: var(--cor-info, #0088ff); }
+.combate-cartao-titulo { margin: 0; font-size: 1.1em; color: var(--cc-cor); }
+.combate-cartao-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.combate-nota { margin: 0; font-size: 0.82em; opacity: 0.8; }
+.combate-nota--centro { text-align: center; font-style: italic; }
+.combate-nota--ok { opacity: 1; color: var(--cor-sucesso, #0f0); }
+.combate-vazio { padding: 10px; opacity: 0.6; font-style: italic; }
+.combate-rotulo { display: block; font-size: 0.8em; font-weight: bold; opacity: 0.85; margin-bottom: 4px; }
+.combate-campo { min-width: 0; margin: 0; padding: 0; border: 0; }
+.combate-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.combate-linha select { flex: 1 1 140px; min-width: 0; margin: 0; }
+.combate-mini-campo { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.82em; }
+.combate-mini-campo > span { font-weight: bold; opacity: 0.85; }
+.combate-mini-campo .input-neon, .combate-mini-campo select { margin: 0; font-size: 1.15em; }
+.combate-input-curto { width: 7ch; min-width: 0; margin: 0; }
+.combate-buff { color: var(--cor-sucesso, #0f0); }
+.combate-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85em; cursor: pointer; }
+.combate-check input { width: auto; margin: 0; }
+.combate-selo { padding: 2px 8px; border-radius: 4px; background: var(--cc-cor); color: #000; font-size: 0.72em; font-weight: bold; }
+.combate-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn-neon.combate-chip, .combate-chip { width: auto; margin: 0; padding: 4px 10px; font-size: 0.8em; border-radius: 14px; }
+.combate-chip--check { display: inline-flex; align-items: center; gap: 5px; border: 1px solid currentColor; opacity: 0.65; cursor: pointer; }
+.combate-chip--check input { width: auto; margin: 0; }
+.combate-chip--check.ativo { opacity: 1; font-weight: bold; border-color: var(--cor-destaque, #ffcc00); color: var(--cor-destaque, #ffcc00); }
+.btn-neon.combate-btn-mini { width: auto; margin: 0; padding: 5px 12px; font-size: 0.85em; }
+.btn-neon.combate-btn-ok { border-color: var(--cor-sucesso, #0f0); color: var(--cor-sucesso, #0f0); }
+.btn-neon.combate-btn-icone { width: auto; margin: 0; padding: 6px 12px; }
+.btn-neon.combate-btn-principal { margin: 0; flex: 2 1 200px; font-size: 1.05em; padding: 12px; }
+.btn-neon.combate-btn-secundario { margin: 0; flex: 1 1 130px; font-size: 0.85em; padding: 8px; }
+.btn-neon.combate-btn-principal:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-neon.combate-btn-rolar { width: auto; margin: 0; flex: 1 1 110px; }
+.combate-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.combate-numero { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.12); }
+.combate-numero span { font-size: 0.75em; opacity: 0.8; }
+.combate-numero b { font-size: 1.25em; }
+.combate-numero--destaque b { color: var(--cc-cor); }
+.combate-recolhivel > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.combate-recolhivel > summary::-webkit-details-marker { display: none; }
+.combate-recolhivel > summary::before { content: '▸'; transition: transform 0.15s; opacity: 0.7; }
+.combate-recolhivel[open] > summary::before { transform: rotate(90deg); }
+.combate-resumo-info { font-size: 0.82em; opacity: 0.8; }
+.combate-critico-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.combate-critico { --cc-cor: var(--cor-destaque, #ffcc00); padding: 8px 10px; border-radius: 6px; border-left: 3px solid var(--cc-cor); background: rgba(0, 0, 0, 0.1); display: flex; flex-direction: column; gap: 6px; }
+.combate-critico--fatal { --cc-cor: var(--cor-secundaria, #ff003c); }
+.combate-critico-titulo { font-size: 0.82em; font-weight: bold; color: var(--cc-cor); }
+.combate-critico-faixa { display: flex; align-items: center; gap: 6px; }
+.combate-critico-faixa .input-neon { width: 6ch; margin: 0; padding: 4px; }
+.combate-critico-opcoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.combate-arma-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.combate-deus-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.combate-deus-formula { flex: 3 1 240px; min-width: 0; margin: 0; font-size: 1.05em; }
+.combate-deus-linha .combate-mini-campo { flex-direction: row; align-items: center; gap: 5px; }
+.combate-formulas { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px dashed currentColor; }
+.combate-formula { display: flex; align-items: center; border: 1px solid var(--cc-cor); border-radius: 16px; overflow: hidden; }
+.combate-formula button { background: none; border: none; color: inherit; font: inherit; font-size: 0.85em; padding: 4px 9px; cursor: pointer; }
+.combate-formula-rolar { font-weight: bold; }
+.combate-formula-editar, .combate-formula-apagar { border-left: 1px solid currentColor !important; opacity: 0.8; }
+.combate-formula-apagar { color: var(--cor-secundaria, #ff003c) !important; }
+.combate-acoes { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.combate-acoes-trava { align-self: flex-end; }
+.combate-acoes-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 🌈 Seletor de elemento */
+.seletor-elemento { display: flex; flex-direction: column; gap: 8px; }
+.seletor-elemento-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.seletor-elemento-rotulo { font-size: 0.82em; font-weight: bold; opacity: 0.85; }
+.seletor-elemento-vazio { font-size: 0.8em; font-style: italic; opacity: 0.6; }
+.seletor-elemento-opcao, .seletor-elemento-todos { --el-cor: currentColor; padding: 4px 10px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--el-cor) 70%, transparent); background: transparent; color: inherit; font: inherit; font-size: 0.82em; cursor: pointer; opacity: 0.8; }
+.seletor-elemento-opcao.ativo { opacity: 1; font-weight: bold; border-width: 2px; background: color-mix(in srgb, var(--el-cor) 22%, transparent); }
+.seletor-elemento-todos { border-style: dashed; opacity: 0.75; }
+.seletor-elemento-painel { padding: 8px; border: 1px dashed currentColor; border-radius: 6px; display: flex; flex-direction: column; gap: 8px; }
+.seletor-elemento-busca { margin: 0; max-width: 260px; }
+.seletor-elemento-grade { display: flex; flex-wrap: wrap; gap: 5px; max-height: 220px; overflow: auto; }
+
+/* 🎲 Testes */
+.testes-panel { display: flex; flex-direction: column; gap: 4px; }
+.testes-rolagem-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.testes-rolagem-linha .testes-opcao select { min-width: 140px; }
+.testes-prof > summary { cursor: pointer; font-size: 0.85em; opacity: 0.9; }
+.testes-prof-corpo { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.testes-saves { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.testes-save { --save-cor: var(--cor-destaque, #ffcc00); display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--save-cor) 60%, transparent); border-radius: 8px; overflow: hidden; }
+.testes-save-rolar { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.testes-save-rolar:hover { background: color-mix(in srgb, var(--save-cor) 14%, transparent); }
+.testes-save-nome { font-weight: bold; color: var(--save-cor); overflow-wrap: anywhere; text-align: center; }
+.testes-save-mod { font-size: 0.85em; }
+.testes-save-prof, .testes-pericia-prof { background: transparent; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); color: inherit; font: inherit; font-size: 0.72em; padding: 3px; cursor: pointer; opacity: 0.55; }
+.testes-prof--1 .testes-save-prof, .testes-prof--1 .testes-pericia-prof { opacity: 1; color: var(--cor-primaria, #0ff); font-weight: bold; }
+.testes-prof--2 .testes-save-prof, .testes-prof--2 .testes-pericia-prof { opacity: 1; color: var(--cor-destaque, #ffcc00); font-weight: bold; }
+.testes-busca { width: 200px; max-width: 100%; margin: 0; }
+.testes-pericias { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.testes-pericia { display: flex; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; overflow: hidden; }
+.testes-pericia-rolar { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.testes-pericia-rolar:hover { background: color-mix(in srgb, var(--cor-primaria, #0ff) 12%, transparent); }
+.testes-pericia-nome { font-weight: bold; }
+.testes-pericia-mod { font-size: 0.72em; opacity: 0.85; white-space: nowrap; }
+.testes-pericia-prof { border-top: 0; border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent); font-size: 0.95em; padding: 0 10px; }
+
+/* 🎯 Acerto */
+.acerto-numeros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.acerto-dados, .acerto-vantagens { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.acerto-vantagem > span { color: var(--cor-sucesso, #0f0); }
+.acerto-desvantagem > span { color: var(--cor-secundaria, #ff003c); }
+.acerto-prof { align-self: center; }
+.acerto-buffs { display: flex; flex-direction: column; gap: 4px; }
+.acerto-hud { padding: 10px 12px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--cor-info, #0088ff) 60%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.acerto-hud--livre { border-style: dashed; opacity: 0.85; }
+.acerto-hud--fora { border-color: var(--cor-secundaria, #ff003c); }
+.acerto-hud-area { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 8px; border-bottom: 1px dashed currentColor; }
+.acerto-hud-area .combate-mini-campo { flex: 1 1 200px; }
+.acerto-hud-texto { margin: 0; font-size: 0.9em; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; text-align: center; }
+.acerto-hud-alcance { opacity: 0.8; }
+.acerto-hud-alerta { margin: 0; text-align: center; font-weight: bold; color: var(--cor-secundaria, #ff003c); }
+.btn-neon.acerto-rolar { width: 100%; flex: none; }
+
+/* 🛡️ Defesa */
+.defesa-subtrair .defesa-dano-input { flex: 3 1 200px; min-width: 0; margin: 0; font-size: 1.15em; }
+.defesa-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 14px; align-items: start; }
+.defesa-panel > .combate-cartao--perigo { grid-column: 1 / -1; }
+.defesa-reacao { --cc-cor: var(--cor-info, #0088ff); }
+.defesa-reacao--bloqueio { --cc-cor: color-mix(in srgb, currentColor 70%, transparent); }
+.defesa-reacao--escudo { --cc-cor: var(--cor-destaque, #ffcc00); }
+.defesa-ca { font-size: 1.3em; font-weight: bold; color: var(--cc-cor); }
+.defesa-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; }
+.defesa-campos .input-neon, .defesa-campos select { width: 100%; }
+.btn-neon.defesa-declarar { width: 100%; margin: 0; }
+.btn-neon.defesa-declarar--escudo { border-color: var(--cc-cor); color: var(--cc-cor); }
+
+/* Dentro da ficha: textos auxiliares herdam a cor da página (legíveis em qualquer cor de ficha) */
+.combate-ficha .dano-de-dado-check, .combate-ficha .disputa-atacante label { color: inherit; opacity: 0.9; }
+@media screen and (max-width: 600px) {
+    .combate-cartao { padding: 10px 12px; }
+    .defesa-panel { grid-template-columns: 1fr; }
+    .testes-saves { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); }
+    .testes-pericias { grid-template-columns: 1fr; }
+    .combate-acoes-trava { align-self: flex-start; }
+    .btn-neon.combate-btn-principal { flex-basis: 100%; }
+}
+.testes-pericia-rolar { min-width: 0; }
+.testes-pericia-prof { flex: 0 0 34px; }
+.defesa-campos { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.defesa-campos .combate-mini-campo > span { overflow-wrap: anywhere; }
+.btn-neon.defesa-declarar, .btn-neon.acerto-rolar { font-size: 0.95em; padding: 9px; }
+/* 🥋 Combos: Meus Combos e Follow Ups lado a lado, botões curtos, Importar/Exportar recolhido */
+.combos-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 14px; align-items: start; }
+.combos-painel .combate-cartao h4 { margin: 0; }
+.combos-painel .combate-cartao > h4 { color: var(--cc-cor); font-size: 1.1em; }
+.btn-neon.combo-novo { align-self: flex-start; }
+.combos-io > summary h4 { display: inline; }
+.combos-painel .combo-acoes .btn-neon { width: auto; margin: 0; }
+/* Revisão da pág. VIII: foco visível dentro dos cartões com overflow, espaçamento dentro de <details>, estados ativos nos temas */
+.combate-formula button:focus-visible, .testes-save button:focus-visible, .testes-pericia button:focus-visible { outline: 2px solid var(--cor-destaque, #ffcc00); outline-offset: -2px; }
+.combate-recolhivel > :not(summary) { margin-top: 10px; }
+.combate-chip[aria-pressed="true"], .seletor-elemento-opcao[aria-pressed="true"] { font-weight: bold; }
+.btn-neon.combate-btn-ok.combate-btn-ok { border-color: var(--cor-sucesso, #0f0); color: var(--cor-sucesso, #0f0); }
+.btn-neon.defesa-declarar--escudo.defesa-declarar--escudo { border-color: var(--cc-cor); color: var(--cc-cor); }
+/* Grimório (Marcados.jsx põe borda em todo botão da ficha): botões internos dos cartões sem borda dupla; ativo = cor da energia */
+.ficha-grimorio .ficha-papel .testes-save button, .ficha-grimorio .ficha-papel .testes-pericia button, .ficha-grimorio .ficha-papel .combate-formula button { border: 0 !important; border-radius: 0 !important; }
+.ficha-grimorio .ficha-papel .testes-save .testes-save-prof { border-top: 1px solid var(--grim-linha) !important; }
+.ficha-grimorio .ficha-papel .testes-pericia .testes-pericia-prof { border-left: 1px solid var(--grim-linha) !important; }
+.ficha-grimorio .ficha-papel .combate-chip[aria-pressed="true"], .ficha-grimorio .ficha-papel .combate-chip--check.ativo, .ficha-grimorio .ficha-papel .seletor-elemento-opcao[aria-pressed="true"] { background: var(--grim-energia) !important; color: var(--grim-sobre-energia) !important; }
+.ficha-grimorio .ficha-papel .combate-formula .combate-formula-editar, .ficha-grimorio .ficha-papel .combate-formula .combate-formula-apagar { border-left: 1px solid var(--grim-linha) !important; }

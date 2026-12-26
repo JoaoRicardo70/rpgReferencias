@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import Recolhivel from '../shared/Recolhivel';
 import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
@@ -132,7 +133,7 @@ export default function CombosPanel() {
             {vazio && <p className="combo-vazio">Combos são sequências de golpes que dão buffs cada vez maiores. Crie o seu abaixo, ou importe de um texto. É opcional: sem Combos, nada muda.</p>}
 
             {!vazio && (
-                <section className="combo-status" aria-label="Combo em andamento">
+                <section className="combo-status def-box combate-cartao combate-cartao--perigo" aria-label="Combo em andamento">
                     <h4>Em combate</h4>
                     {comboAtivo ? (
                         <>
@@ -162,7 +163,8 @@ export default function CombosPanel() {
                 </section>
             )}
 
-            <section aria-label="Meus Combos">
+            <div className="combos-colunas">
+            <section className="def-box combate-cartao" aria-label="Meus Combos">
                 <h4>Meus Combos</h4>
                 <RascunhoSexta campo="combos" />
                 {combos.map(c => (
@@ -174,10 +176,10 @@ export default function CombosPanel() {
                         </div>
                     </div>
                 ))}
-                <button type="button" className="btn-neon" disabled={combos.length >= LIMITES.combos} onClick={() => setEdicao({ tipo: 'combo', dados: normalizarCombo({ iniciador: normalizarGolpe({}), passos: [normalizarGolpe({})] }) })}>➕ Novo Combo</button>
+                <button type="button" className="btn-neon combate-btn-mini combo-novo" disabled={combos.length >= LIMITES.combos} onClick={() => setEdicao({ tipo: 'combo', dados: normalizarCombo({ iniciador: normalizarGolpe({}), passos: [normalizarGolpe({})] }) })}>➕ Novo Combo</button>
             </section>
 
-            <section aria-label="Follow Ups">
+            <section className="def-box combate-cartao combate-cartao--infusao" aria-label="Follow Ups">
                 <h4>Follow Ups</h4>
                 <RascunhoSexta campo="followUps" />
                 {followUps.map(fu => {
@@ -204,18 +206,19 @@ export default function CombosPanel() {
                         </div>
                     );
                 })}
-                <button type="button" className="btn-neon" disabled={followUps.length >= LIMITES.followUps} onClick={() => setEdicao({ tipo: 'followUp', dados: normalizarFollowUp({}) })}>➕ Novo Follow Up</button>
+                <button type="button" className="btn-neon combate-btn-mini combo-novo" disabled={followUps.length >= LIMITES.followUps} onClick={() => setEdicao({ tipo: 'followUp', dados: normalizarFollowUp({}) })}>➕ Novo Follow Up</button>
             </section>
+            </div>
 
-            <section aria-label="Importar e exportar">
-                <h4>Importar / Exportar</h4>
+            {/* 📦 Importar/Exportar: raro, fica recolhido (abre sozinho se há aviso da última importação) */}
+            <Recolhivel className="def-box combate-cartao combate-recolhivel combos-io" abrir={avisosImportar.length > 0} aria-label="Importar e exportar" resumo={<h4 className="combate-cartao-titulo">Importar / Exportar</h4>}>
                 <textarea className="input-neon combo-texto" aria-label="Texto dos Combos (JSON)" rows={5} placeholder="Cole aqui os Combos exportados (JSON) para importar." value={textoImportar} onChange={(e) => setTextoImportar(e.target.value)} />
                 <div className="combo-acoes">
-                    <button type="button" className="btn-neon" onClick={importar} disabled={!textoImportar.trim()}>📥 Importar</button>
-                    <button type="button" className="btn-neon" onClick={exportar} disabled={vazio}>📤 Exportar os meus</button>
+                    <button type="button" className="btn-neon combate-btn-mini" onClick={importar} disabled={!textoImportar.trim()}>📥 Importar</button>
+                    <button type="button" className="btn-neon combate-btn-mini" onClick={exportar} disabled={vazio}>📤 Exportar os meus</button>
                 </div>
                 {avisosImportar.map((a, i) => <p key={i} className="combo-aviso">⚠️ {a}</p>)}
-            </section>
+            </Recolhivel>
         </div>
     );
 }
