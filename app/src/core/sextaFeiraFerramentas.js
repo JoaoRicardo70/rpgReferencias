@@ -5,6 +5,7 @@ import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, ite
 import { acharCartaoParaEditar } from './revisaoProposta.js';
 import { casarHabilidadesDaEdicao, planejarFilhas, temMudancaNasFilhas, filhasDoPoder, habilidadeDaFilha, MAX_FILHAS_POR_EDICAO } from './edicaoFilhas.js';
 import { mediasDoGrupo } from './npcSexta.js';
+import { ALVO_SUPREMO, ehAlvoSupremo, fichaDoSupremo, ERRO_SO_MESTRE_SUPREMO, ERRO_TIPO_SUPREMO, TIPO_MODELO_POR_PROPOSTA } from './supremoSexta.js';
 // ==========================================
 // SEXTA-FEIRA — FERRAMENTAS (function calling do Gemini), lógica pura.
 //
@@ -177,13 +178,13 @@ export const DECLARACOES_FERRAMENTAS = [
     },
     {
         name: 'ver_item_da_ficha',
-        description: 'Mostra como está, campo a campo, um poder/habilidade, Técnica Elemental, item, Combo ou Follow Up da ficha. Use antes de editar algo que já existe (propor_* com "editar"). Jogadores só veem a própria ficha.',
+        description: 'Mostra como está, campo a campo, um poder/habilidade, Técnica Elemental, item, Combo ou Follow Up da ficha. Use antes de editar algo que já existe (propor_* com "editar"). Jogadores só veem a própria ficha. Mestre: nome "Supremo" mostra um modelo do Grimório Supremo (habilidade ou magia).',
         parameters: {
             type: 'OBJECT',
             properties: {
                 tipo: { type: 'STRING', enum: ['habilidade', 'magia', 'item', 'combo', 'follow_up'], description: 'O que é: habilidade (poderes/Formas), magia (Técnica Elemental), item, combo ou follow_up.' },
                 item: { type: 'STRING', description: 'Nome (ou id) do item na ficha.' },
-                nome: { type: 'STRING', description: 'Personagem (vazio = quem está perguntando).' },
+                nome: { type: 'STRING', description: 'Personagem (vazio = quem está perguntando). "Supremo" = Grimório Supremo (só Mestre).' },
             },
             required: ['tipo', 'item'],
         },
@@ -204,6 +205,8 @@ const clonar = (obj) => JSON.parse(JSON.stringify(obj || {}));
 
 // Personagem de jogador pelo nome (exato, depois sem maiúsculas, depois parcial único).
 export function resolverPersonagem(estado, nome) {
+    // 📚 Grimório Supremo (core/supremoSexta.js): os modelos como uma ficha, carregados por executarFerramenta (só Mestre).
+    if (ehAlvoSupremo(nome) && estado && estado.supremoFicha) return { nome: ALVO_SUPREMO, ficha: estado.supremoFicha, supremo: true };
     const meuNome = estado.meuNome || '';
     const alvo = normalizar(nome);
     if (!alvo || alvo === normalizar(meuNome)) return estado.minhaFicha ? { nome: meuNome, ficha: estado.minhaFicha } : null;
@@ -331,6 +334,12 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
             if (!podeVerDetalhes(estado, achado.nome)) return { erro: 'Jogadores só podem pedir criações para o próprio personagem.' };
             alvo = achado.nome;
             fichaAlvo = achado.ficha;
+            if (achado.supremo) {
+                if (!TIPO_MODELO_POR_PROPOSTA[tipo]) return { erro: ERRO_TIPO_SUPREMO };
+                if (a.habilidades !== undefined || a.removerHabilidades !== undefined) {
+                    return { erro: 'No Grimório Supremo as habilidades de dentro de um Poder não entram: crie cada uma como um modelo próprio (propor_habilidade com alvo "Supremo"), sem o campo habilidades.' };
+                }
+            }
         }
         const nomesConhecidos = [
             ...(estado.meuNome ? [estado.meuNome] : []),
@@ -370,8 +379,13 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
         if (campoFicha && fichaAlvo && objeto && objeto.nome && lista(fichaAlvo[campoFicha]).some(i => i && normalizar(i.nome) === normalizar(objeto.nome))) {
             avisos.push(`Já existe "${objeto.nome}" na ficha de ${alvo}: se a ideia era mudar o que já existe, refaça com editar = "${objeto.nome}" (este cartão criaria outro).`);
         }
-        const avisosEquilibrio = avaliarEquilibrio(tipo, objeto, fichaAlvo);
-        const registro = await registrarProposta({ tipo, objeto, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: quantidade || 1, substitui: a.substitui ? String(a.substitui) : null });
+        const supremo = !!(fichaAlvo && fichaAlvo.ehSupremo);
+        // O Supremo não tem nível de personagem: sem comparação de equilíbrio com a "ficha" dos modelos.
+        const avisosEquilibrio = supremo ? [] : avaliarEquilibrio(tipo, objeto, fichaAlvo);
+        if (supremo && objeto && objeto.nome && lista(fichaAlvo[campoFicha]).some(i => i && normalizar(i.nome) === normalizar(objeto.nome))) {
+            return { erro: `Já existe o modelo "${objeto.nome}" no Grimório Supremo: para mudar, refaça com editar = "${objeto.nome}" (ver_item_da_ficha com nome "Supremo" mostra como ele está).` };
+        }
+        const registro = await registrarProposta({ tipo, objeto, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: quantidade || 1, substitui: a.substitui ? String(a.substitui) : null, ...(supremo ? { destino: 'supremo' } : {}) });
         // registrarProposta devolve o id (string) ou { id, versao, mudancas } quando é um ajuste de outra proposta.
         const id = typeof registro === 'object' && registro ? registro.id : registro;
         const revisao = typeof registro === 'object' && registro && registro.versao > 1 ? { versao: registro.versao, mudancas: registro.mudancas || [] } : null;
@@ -385,6 +399,8 @@ async function executarProposta(tipo, a, estado, registrarProposta, cartoesDaCon
             revisao: 'Antes de responder, revise o cartão: compare com "referencias" (o que o alvo já tem) e leia "equilibrio" e "ajustes". Se algo destoar do nível do personagem ou do pedido, ajuste o MESMO cartão (substitui = este id) agora.',
             instrucao: tipo === 'npc'
                 ? 'Diga que preparou a ficha do NPC: o cartão mostra os números (com * os calibrados pela ameaça) e o botão para criar o NPC na mesa. Nada foi gravado ainda.'
+                : supremo
+                ? 'Diga que preparou o modelo para o Grimório Supremo: o cartão tem o botão Aplicar, que grava o modelo lá (ninguém recebe ainda: depois o Mestre dá/ensina pelo Supremo ou pede para você preparar o cartão na ficha da pessoa). Nada foi gravado ainda.'
                 : estado.isMestre
                 ? 'Diga que preparou a proposta: ela aparece como um cartão abaixo da sua resposta, com o botão Aplicar. Nada foi gravado ainda.'
                 : 'Diga que preparou a proposta: ela aparece como um cartão abaixo da sua resposta, e o jogador pode enviá-la para o Mestre aprovar. Nada foi gravado ainda.',
@@ -511,10 +527,15 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     if (!edicao.chaves.includes('custoValor')) {
         for (let i = avisos.length - 1; i >= 0; i--) if (/passa de 100%/.test(avisos[i])) avisos.splice(i, 1);
     }
-    const avisosEquilibrio = avaliarEquilibrio(tipo, edicao.final, fichaAlvo);
+    const supremo = !!(fichaAlvo && fichaAlvo.ehSupremo);
+    if (supremo && partesFilhas && temMudancaNasFilhas(partesFilhas.filhas)) {
+        return { erro: 'No Grimório Supremo as habilidades de dentro de um Poder não entram: edite só o próprio modelo (sem habilidades/removerHabilidades).' };
+    }
+    const avisosEquilibrio = supremo ? [] : avaliarEquilibrio(tipo, edicao.final, fichaAlvo);
     const registro = await registrarProposta({
         tipo, objeto: edicao.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: 1,
         substitui: a.substitui ? String(a.substitui) : null,
+        ...(supremo ? { destino: 'supremo' } : {}),
         edicao: {
             id: existente.id, campo, nome: existente.nome || '', chaves: edicao.chaves, antes: edicao.antes, depois: edicao.depois,
             ...(partesFilhas && temMudancaNasFilhas(partesFilhas.filhas) ? partesFilhas : {}),
@@ -590,9 +611,11 @@ async function executarAjusteDeCartao(tipo, a, estado, registrarProposta, contex
     if (tipo === 'poder' && ajuste.final && !enviados.includes('pasta') && base.pasta === pastaDoElemento(base)) {
         ajuste.final = { ...ajuste.final, pasta: pastaDoElemento(ajuste.final) };
     }
-    const avisosEquilibrio = avaliarEquilibrio(tipo, ajuste.final, fichaAlvo);
+    const supremo = !!(fichaAlvo && fichaAlvo.ehSupremo);
+    const avisosEquilibrio = supremo ? [] : avaliarEquilibrio(tipo, ajuste.final, fichaAlvo);
     const registro = await registrarProposta({
         tipo, objeto: ajuste.final, alvo, avisos: [...avisos, ...avisosEquilibrio], quantidade: cartao.quantidade || 1, substitui: cartao.id,
+        ...(supremo ? { destino: 'supremo' } : {}),
     });
     const id = typeof registro === 'object' && registro ? registro.id : registro;
     const versao = typeof registro === 'object' && registro ? registro.versao : undefined;
@@ -670,8 +693,23 @@ function poderDoGrupo(estado) {
 // `memorizar({ texto, soMestre })`: async, grava um fato na memória da mesa (só chamada pro Mestre).
 // `registrarProposta({ tipo, objeto, alvo, avisos, quantidade })`: guarda uma proposta de criação
 //   (vira cartão de confirmação no chat) e devolve o id dela. Nada é gravado na ficha aqui.
-export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia, registrarMecanica, mandarRecado } = {}) {
+export async function executarFerramenta(nomeFerramenta, args, estado, { carregarArvore, carregarTranscricoes, memorizar, registrarProposta, cartoesDaConversa, carregarFichaReferencia, registrarMecanica, mandarRecado, carregarRegistro } = {}) {
     const a = args || {};
+    // 📚 Grimório Supremo como alvo (core/supremoSexta.js): só o Mestre; os modelos são lidos na hora (carregarRegistro).
+    const ehCriacaoOuVer = !!(TIPO_POR_FERRAMENTA[nomeFerramenta] || FERRAMENTA_DO_LOTE[nomeFerramenta] || nomeFerramenta === 'ver_item_da_ficha');
+    // Em ver_item_da_ficha o personagem vem em `nome`; nas propor_* `nome` é o nome da criação (um poder pode se chamar "Supremo").
+    const pedeSupremo = ehCriacaoOuVer && (ehAlvoSupremo(a.alvo) || (nomeFerramenta === 'ver_item_da_ficha' && ehAlvoSupremo(a.nome))
+        || (Array.isArray(a.itens) && a.itens.some(i => i && ehAlvoSupremo(i.alvo))));
+    if (pedeSupremo) {
+        if (!estado.isMestre) return { erro: ERRO_SO_MESTRE_SUPREMO };
+        if (typeof carregarRegistro !== 'function') return { erro: 'O Grimório Supremo não está disponível nesta conversa.' };
+        try {
+            const registro = await carregarRegistro();
+            estado = { ...estado, supremoFicha: fichaDoSupremo(registro && registro.modelos) };
+        } catch (err) {
+            return { erro: 'Não consegui ler o Grimório Supremo agora (sem conexão?).' };
+        }
+    }
     if (TIPO_POR_FERRAMENTA[nomeFerramenta]) return executarProposta(TIPO_POR_FERRAMENTA[nomeFerramenta], a, estado, registrarProposta, cartoesDaConversa);
     if (FERRAMENTA_DO_LOTE[nomeFerramenta]) return executarLote(TIPO_POR_FERRAMENTA[FERRAMENTA_DO_LOTE[nomeFerramenta]], a, estado, registrarProposta, cartoesDaConversa);
     if (nomeFerramenta === 'poder_do_grupo') return poderDoGrupo(estado);

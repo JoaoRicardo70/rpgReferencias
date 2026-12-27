@@ -410,6 +410,9 @@ const useStore = create(
         // 🖥️ Página do Grimório pedida pela Sexta-Feira ({ pagina, em }): vale por alguns segundos (core/telaSexta.js).
         grimorioPaginaPedida: null,
         pedirPaginaGrimorio: (pagina) => set((state) => { state.grimorioPaginaPedida = { pagina: Number(pagina) || 1, em: Date.now() }; }),
+        // 📚 Seção da aba Lore do Mundo pedida pela Sexta-Feira ({ secao, em }: classes, condicoes, registro…), vale por alguns segundos.
+        compendioSecaoPedida: null,
+        pedirSecaoCompendio: (secao) => set((state) => { state.compendioSecaoPedida = { secao: String(secao || ''), em: Date.now() }; }),
         mapaSexta: null,
         setMapaSexta: (visao) => set((state) => { state.mapaSexta = visao || null; }),
         acoesSextaMapa: null,

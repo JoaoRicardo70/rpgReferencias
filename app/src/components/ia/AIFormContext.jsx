@@ -28,6 +28,9 @@ import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/r
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
 import { DECLARACOES_TELA, NOMES_TELA, DESTINOS_TELA, executarAcaoTela } from '../../core/telaSexta';
+import { DECLARACAO_LER_ABA, executarLerAba } from '../../core/abasSexta';
+import { planejarCriacaoNoSupremo, planejarEdicaoNoSupremo, podeApagarModeloCriado } from '../../core/supremoSexta';
+import { salvarModelo, removerModelo } from '../../services/registro-sync';
 import { DECLARACAO_OLHAR_TELA, NOME_OLHAR_TELA, adicionarImagensAoPedido, nomeDaAba } from '../../core/visaoSexta';
 import { capturarTela } from '../../services/capturaTela';
 import { lerChamada } from '../../services/chamadaSexta';
@@ -997,6 +1000,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
         else {
             loja.setAbaAtiva?.(destino.aba);
             if (destino.paginaGrimorio) loja.pedirPaginaGrimorio?.(destino.paginaGrimorio);
+            if (destino.secaoCompendio) loja.pedirSecaoCompendio?.(destino.secaoCompendio);
         }
     }, []);
     const navegarPelaSexta = useCallback((destino) => {
@@ -1051,6 +1055,20 @@ export function AIFormProvider({ children, local = 'aba' }) {
         meuNome, personagens: personagensStore, capitulosPresente, capitulosFuturo, podeVerFuturo,
     }), [meuNome, personagensStore, capitulosPresente, capitulosFuturo, podeVerFuturo]);
 
+    // 📚 Registro da mesa (Grimório Supremo: modelos, liberações e pedidos), lido só quando a Sexta precisa e guardado por
+    // alguns segundos (várias ferramentas na mesma resposta não leem de novo). `fresco` força a leitura (antes de gravar).
+    const registroCacheRef = useRef({ em: 0, valor: null, mesa: null });
+    const carregarRegistroMesa = useCallback(async ({ fresco = false } = {}) => {
+        const cache = registroCacheRef.current;
+        if (!fresco && cache.valor && cache.mesa === mesaId && Date.now() - cache.em < 30000) return cache.valor;
+        if (!db || !mesaId) throw new Error('Sem conexão com a mesa.');
+        const snap = await get(ref(db, `mesas/${mesaId}/registro`));
+        const v = (snap && snap.val()) || {};
+        const valor = { modelos: v.modelos || {}, liberacoes: v.liberacoes || {}, pedidos: v.pedidos || {} };
+        registroCacheRef.current = { em: Date.now(), valor, mesa: mesaId };
+        return valor;
+    }, [mesaId]);
+
     // Monta o pedido (contexto, lore, memória, ferramentas) e fala com o Gemini. A mensagem do
     // usuário já deve estar no histórico; `historicoBase` é a conversa ANTES dela.
     const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false, comTela = false }) => {
@@ -1076,6 +1094,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 // 👹 Modelo de ficha do app: base dos números de um NPC quando não há jogadores para comparar.
                 fichaPadrao,
                 capitulosPresente, capitulosFuturo: podeVerFuturo ? capitulosFuturo : [],
+                // 👑 Fila de pedidos dos jogadores (ler_aba "mestre"): só o Mestre lê.
+                sextaFeiraPendentes: isMestre ? loja.sextaFeiraPendentes : null,
             };
             const carregarArvore = async () => {
                 try {
@@ -1134,6 +1154,8 @@ export function AIFormProvider({ children, local = 'aba' }) {
                     ...propostasDoTurno,
                 ],
                 carregarArvore,
+                // 📚 Grimório Supremo (ver/criar/editar modelos e ler_aba "supremo"/"mestre").
+                carregarRegistro: () => carregarRegistroMesa(),
                 carregarTranscricoes: (desde) => carregarTranscricoesDesde(mesaId, desde),
                 // 📄 Ficha de referência guardada (core/fichaReferencia.js): só é lida quando ela pede.
                 carregarFichaReferencia: (nome) => referenciaComCache(nome),
@@ -1194,7 +1216,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
             const soMestre = ['propor_tier_list', 'propor_npc', 'poder_do_grupo', ...ACOES_SO_MESTRE];
-            const declaracoes = [...DECLARACOES_FERRAMENTAS, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA, ...declaracoesVisao].filter(d => !(
+            const declaracoes = [...DECLARACOES_FERRAMENTAS, DECLARACAO_LER_ABA, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA, ...declaracoesVisao].filter(d => !(
                 (!preferencias.lore && d.name === 'buscar_lore') || (!preferencias.memoria && d.name === 'memorizar_fato')
                 || (!isMestre && soMestre.includes(d.name))
             ));
@@ -1222,7 +1244,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             const ferramentasBase = preferencias.mesa ? {
                     declaracoes,
                     // Pedido de uma ferramenta de fonte desligada é recusado.
-                    executar: (nome, args) => (nome === NOME_OLHAR_TELA ? olharTela() : NOMES_TELA.includes(nome) ? executarTela(nome, args, true) : NOMES_ACOES.includes(nome)
+                    executar: (nome, args) => (nome === NOME_OLHAR_TELA ? olharTela() : NOMES_TELA.includes(nome) ? executarTela(nome, args, true)
+                        // 📖 Qualquer aba (core/abasSexta.js): lê a ficha NA HORA (o que mudou durante a resposta já aparece).
+                        : nome === DECLARACAO_LER_ABA.name ? executarLerAba(args, { ...estadoMesa, minhaFicha: useStore.getState().minhaFicha, personagens: useStore.getState().personagens }, { carregarRegistro: opcoesFerramentas.carregarRegistro })
+                        : NOMES_ACOES.includes(nome)
                         // 🤖 Mapa (core/sextaFeiraAcoes.js): lê a visão do Mapa NA HORA do pedido; o clima pede o OK do Mestre.
                         ? executarAcaoMapa(nome, args, { ...estadoMesa, mapa: useStore.getState().mapaSexta }, {
                             ...(useStore.getState().acoesSextaMapa || {}),
@@ -1321,7 +1346,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 else if (loja.rascunhoSexta && loja.rascunhoSexta.id === id) loja.setRascunhoSexta?.(null);
             });
             console.error('[Sexta-Feira]', err);
-            setHistorico(prev => [...prev, { role: 'erro', texto: err?.message || 'Erro ao contactar a IA.' }]);
+            // ✂️ A conexão caiu com parte da resposta na tela (services/sextaFeiraIA.js já tentou retomar): o que chegou fica na
+            // conversa, marcado como cortado, e o ↻ Tentar de novo do erro logo abaixo refaz a resposta inteira.
+            const parcial = String(err?.textoParcial || '').trim();
+            setHistorico(prev => [
+                ...prev,
+                ...(parcial ? [{ role: 'ai', texto: `${parcial}\n\n✂️ (A conexão caiu e a resposta parou aqui.)`, persona, cortada: true }] : []),
+                { role: 'erro', texto: `${err?.message || 'Erro ao contactar a IA.'}${parcial ? ' O que chegou ficou acima; ↻ Tentar de novo refaz a resposta inteira.' : ''}` },
+            ]);
             return false;
         } finally {
             setRespostaParcial(null);
@@ -1329,7 +1361,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona, carregarRegistroMesa]);
 
     // A chave fica guardada só no aparelho (navegador) onde foi colada: a do PC não vale no celular, e no iPhone o app
     // instalado não enxerga a do Safari. O aviso diz isso e traz um botão que leva direto para onde colar (core/chavesSexta.js).
@@ -1511,6 +1543,26 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         throw new Error('Tipo de criação desconhecido.');
     }, [gravarNaFicha, loreFoco, capituloAtivoId, capFuturoAtivoId, poolPersonagens, isMestre, mesaId, dialogos]);
 
+    // 📚 Cartão do Grimório Supremo (core/supremoSexta.js): cria ou edita um modelo, lendo o Registro de novo na hora.
+    // Devolve o `gravado` do cartão ({ supremo, modeloId, criadoEm? , edicao? }) ou false (o modelo editado sumiu).
+    const gravarNoSupremo = useCallback(async (proposta, { desfazer = false } = {}) => {
+        if (!isMestre) throw new Error('só o Mestre mexe no Grimório Supremo');
+        const { modelos } = await carregarRegistroMesa({ fresco: true });
+        if (proposta.edicao) {
+            const r = planejarEdicaoNoSupremo({ campo: proposta.edicao.campo, id: proposta.edicao.id, valores: desfazer ? proposta.edicao.antes : proposta.edicao.depois, chaves: proposta.edicao.chaves, modelos });
+            if (!r) return false;
+            if (!r.ok) throw new Error(r.erro);
+            if (!(await salvarModelo(r.modelo))) throw new Error('o servidor recusou gravar o modelo');
+            registroCacheRef.current.em = 0;
+            return { supremo: true, edicao: true, modeloId: r.modelo.id };
+        }
+        const r = planejarCriacaoNoSupremo({ tipo: proposta.tipo, objeto: proposta.objeto, modelos });
+        if (!r.ok) throw new Error(r.erro);
+        if (!(await salvarModelo(r.modelo))) throw new Error('o servidor recusou gravar o modelo');
+        registroCacheRef.current.em = 0;
+        return { supremo: true, modeloId: r.modelo.id, criadoEm: r.modelo.criadoEm };
+    }, [isMestre, carregarRegistroMesa]);
+
     // Propostas sendo aplicadas agora: impede gravar duas vezes (duplo clique / chamadas paralelas),
     // já que o estado 'aplicada' só chega ao histórico depois da gravação.
     const aplicandoRef = useRef(new Set());
@@ -1524,19 +1576,24 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         aplicandoRef.current.add(propostaId);
         try {
             // ✏️ Edição de algo que já existe (core/edicaoSexta.js): só os campos que mudam, por cima do item atual.
-            const gravado = proposta.edicao
+            const noSupremo = proposta.destino === 'supremo';
+            const gravado = noSupremo
+                ? await gravarNoSupremo(proposta)
+                : proposta.edicao
                 ? await editarNaFicha({ campo: proposta.edicao.campo, id: proposta.edicao.id, alvo: proposta.alvo, valores: proposta.edicao.depois, chaves: proposta.edicao.chaves, filhas: proposta.edicao.filhas || null })
                 : await gravarCriacao(proposta);
-            if (proposta.edicao && !gravado) throw new Error(`"${proposta.edicao.nome || 'o item'}" não está mais na ficha`);
+            if (proposta.edicao && !gravado) throw new Error(`"${proposta.edicao.nome || 'o item'}" não está mais ${noSupremo ? 'no Grimório Supremo' : 'na ficha'}`);
             // 🛠️ Na ficha: guarda onde ficou, para o ↩️ Desfazer do cartão.
-            atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && (gravado.campo || gravado.npc) ? { gravado } : {}) });
+            atualizarProposta(msgIdx, propostaId, { estado: 'aplicada', ...(gravado && (gravado.campo || gravado.npc || gravado.supremo) ? { gravado } : {}) });
             // 🛠️ Na MINHA ficha: o app vai sozinho até onde ficou e o item pisca (core/destaqueSexta.js).
             // Na aba Oráculo a conversa passa para a gaveta (navegarPelaSexta), para o cartão montado não se perder.
             const destino = gravado && gravado.propria ? destinoDoDestaque(gravado.campo) : null;
             // Durante o "Aprovar todos" a ida até a ficha fica para o fim (na aba Oráculo ela troca a conversa de lugar).
             if (destino && aprovandoTodasRef.current) ultimoDestinoRef.current = { ...destino, destaque: { campo: gravado.campo, id: gravado.id } };
             else if (destino) navegarPelaSexta({ ...destino, destaque: { campo: gravado.campo, id: gravado.id } });
-            dialogos.avisar(gravado && gravado.npc
+            dialogos.avisar(gravado && gravado.supremo
+                ? `📚 ${proposta.objeto?.nome || 'Modelo'} ${proposta.edicao ? 'editado' : 'gravado'} no Grimório Supremo (Lore do Mundo).`
+                : gravado && gravado.npc
                 ? `👹 ${proposta.objeto?.nome || 'NPC'} criado na mesa (Visor de Entidades e Gaveta de Tokens).`
                 : proposta.edicao
                 ? `✏️ ${proposta.objeto?.nome || 'Item'} editado na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}.`
@@ -1548,7 +1605,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         } finally {
             aplicandoRef.current.delete(propostaId);
         }
-    }, [isMestre, meuNome, gravarCriacao, editarNaFicha, atualizarProposta, dialogos, navegarPelaSexta]);
+    }, [isMestre, meuNome, gravarCriacao, editarNaFicha, atualizarProposta, dialogos, navegarPelaSexta, gravarNoSupremo]);
 
     // ⚡ Protocolo total: aplica os cartões marcados na resposta que acabou de chegar (um de cada vez, na ordem).
     useEffect(() => {
@@ -1583,6 +1640,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
         if (!proposta || proposta.estado !== 'nova' || !mesaId || enviandoRef.current.has(propostaId)) return false;
         if (!TIPOS_PEDIDO_JOGADOR.includes(proposta.tipo)) return false;
+        // 📚 Cartão do Grimório Supremo não vira pedido de ficha (só o Mestre aplica direto).
+        if (proposta.destino === 'supremo') return false;
         enviandoRef.current.add(propostaId);
         try {
             await enviarPendente(mesaId, { tipo: proposta.tipo, alvo: proposta.alvo, objeto: proposta.objeto, avisos: proposta.avisos, solicitante: meuNome, edicao: proposta.edicao || null });
@@ -1602,6 +1661,36 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const proposta = historicoRef.current[msgIdx]?.propostas?.find(p => p.id === propostaId);
         if (!podeAplicarDireto(proposta, { meuNome, isMestre, nickLogin: nickDaConta() }) || proposta.estado !== 'aplicada' || !proposta.gravado) return false;
         const ehEdicao = !!(proposta.gravado.edicao && proposta.edicao);
+        // 📚 Grimório Supremo: a edição volta ao "antes"; a criação apaga o modelo, se ainda for o que este cartão gravou.
+        if (proposta.gravado.supremo) {
+            const nomeModelo = proposta.edicao?.nome || proposta.objeto?.nome || 'o modelo';
+            const confirmou = await dialogos.confirmar({
+                titulo: '↩️ Desfazer no Grimório Supremo?',
+                mensagem: ehEdicao
+                    ? `Devolve "${nomeModelo}" no Grimório Supremo ao que era antes da edição, nos campos que a edição mudou.`
+                    : `Tira o modelo "${nomeModelo}" do Grimório Supremo (quem já recebeu uma cópia continua com a dela).`,
+                textoConfirmar: 'Desfazer', perigo: !ehEdicao,
+            });
+            if (!confirmou) return false;
+            try {
+                if (ehEdicao) {
+                    const voltou = await gravarNoSupremo(proposta, { desfazer: true });
+                    atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });
+                    dialogos.avisar(voltou ? `↩️ ${nomeModelo} voltou a ser como era no Grimório Supremo.` : `"${nomeModelo}" já não estava no Grimório Supremo: o cartão voltou a ficar aberto.`);
+                    return true;
+                }
+                const { modelos } = await carregarRegistroMesa({ fresco: true });
+                const aindaEle = podeApagarModeloCriado(modelos, proposta.gravado);
+                if (aindaEle && !(await removerModelo(proposta.gravado.modeloId))) throw new Error('o servidor recusou apagar o modelo');
+                registroCacheRef.current.em = 0;
+                atualizarProposta(msgIdx, propostaId, { estado: 'nova', gravado: null });
+                dialogos.avisar(aindaEle ? `↩️ ${nomeModelo} saiu do Grimório Supremo.` : `"${nomeModelo}" já não era o modelo gravado por este cartão: nada foi apagado e o cartão voltou a ficar aberto.`);
+                return true;
+            } catch (err) {
+                dialogos.avisar(`Não foi possível desfazer: ${err?.message || 'erro desconhecido'}.`, 'erro');
+                return false;
+            }
+        }
         // 👹 NPC: apaga a ficha da mesa, mas só se ainda for a que este cartão criou (mesmo carimbo de criação).
         if (proposta.gravado.npc) {
             const chave = proposta.gravado.npc;
@@ -1648,7 +1737,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             dialogos.avisar(`Não foi possível desfazer: ${err?.message || 'erro desconhecido'}.`, 'erro');
             return false;
         }
-    }, [isMestre, meuNome, mesaId, removerDaFichaGravada, editarNaFicha, atualizarProposta, dialogos]);
+    }, [isMestre, meuNome, mesaId, removerDaFichaGravada, editarNaFicha, atualizarProposta, dialogos, gravarNoSupremo, carregarRegistroMesa]);
 
     // 📝 Tira do cartão aberto uma regra que não virou mecânica (ela sairia como nota de texto no Grimório).
     const tirarRegraDaProposta = useCallback((msgIdx, propostaId, regra) => {

@@ -11,6 +11,9 @@ import { destinoDoDestaque } from './destaqueSexta.js';
 // Páginas do Grimório (components/Ficha Def/Grimorio.jsx) e da Ficha Definitiva (Marcados.jsx).
 export const PAGINAS_GRIMORIO = { poderes: 1, elementos: 2, estados: 3 };
 export const PAGINAS_FICHA = { identidade: 1, analise: 2, dominios: 3, classificacao: 4, arsenal: 5, relicario: 5, pactos: 6, ajustes: 7, combate: 8 };
+// Seções da aba Lore do Mundo (components/compendio/CompendioPanel.jsx); "supremo" = Grimório Supremo (seção registro).
+export const SECOES_LORE = { classes: 'classes', grands: 'grands', condicoes: 'condicoes', elementos: 'elementos', regras: 'regras', supremo: 'registro', registro: 'registro' };
+const NOMES_SECOES_LORE = { classes: 'Classes', grands: 'Grands', condicoes: 'Condições', elementos: 'Elementos', regras: 'Regras', registro: 'Grimório Supremo' };
 const NOMES_PAGINAS_FICHA = ['Identidade', 'Análise de Poder', 'Domínios', 'Classificação', 'Relicário (Arsenal)', 'Pactos', 'Ajustes', 'Combate'];
 const NOMES_PAGINAS_GRIMORIO = ['Poderes', 'Elementos', 'Estados'];
 
@@ -24,6 +27,7 @@ export const DESTINOS_TELA = {
     mapa: { aba: 'aba-mapa', rotulo: 'Mapa' },
     feed: { aba: 'aba-log', rotulo: 'Feed e Log' },
     lore: { aba: 'aba-compendio', rotulo: 'Lore do Mundo' },
+    supremo: { aba: 'aba-compendio', secaoCompendio: 'registro', rotulo: 'Grimório Supremo (Lore do Mundo)' },
     comunicacao: { aba: 'aba-comunicacao', rotulo: 'Comunicação' },
     perfil: { aba: 'aba-perfil', rotulo: 'Perfil' },
     config: { aba: 'aba-config', rotulo: 'Configurações' },
@@ -38,8 +42,8 @@ export const DECLARACOES_TELA = [
         parameters: {
             type: 'OBJECT',
             properties: {
-                destino: { type: 'STRING', enum: IDS_DESTINOS, description: 'Aba do app ("combos" = Combos e Follow Ups). "mestre" é só do Mestre. Pode ficar vazio quando "item" for informado.' },
-                pagina: { type: 'STRING', description: 'Opcional. Grimório: poderes, elementos ou estados. Ficha: identidade, analise, dominios, classificacao, arsenal, pactos, ajustes ou combate (ou o número de 1 a 8).' },
+                destino: { type: 'STRING', enum: IDS_DESTINOS, description: 'Aba do app ("combos" = Combos e Follow Ups; "supremo" = Grimório Supremo). "mestre" é só do Mestre. Pode ficar vazio quando "item" for informado.' },
+                pagina: { type: 'STRING', description: 'Opcional. Grimório: poderes, elementos ou estados. Ficha: identidade, analise, dominios, classificacao, arsenal, pactos, ajustes ou combate (ou o número de 1 a 8). Lore: classes, grands, condicoes, elementos, regras ou supremo.' },
                 item: { type: 'STRING', description: 'Opcional: nome de um poder, Técnica Elemental, item, Combo ou Follow Up da ficha de quem pergunta, para abrir onde ele fica e destacá-lo.' },
             },
         },
@@ -96,6 +100,15 @@ export function resolverDestinoTela(args, estado = {}) {
         if (!p) return { erro: 'Páginas do Grimório: poderes, elementos ou estados.' };
         return { ...destino, paginaGrimorio: p, rotulo: `Grimório › ${NOMES_PAGINAS_GRIMORIO[p - 1]}` };
     }
+    if (a.pagina && id === 'lore') {
+        // Aceita singular, plural e nomes do jeito que se fala ("condição", "Grimório Supremo", "modelos").
+        const chave = normalizar(a.pagina).replace(/[^a-z]/g, '');
+        const raiz = (t) => t.replace(/(coes|cao)$/, 'c').replace(/s$/, '');
+        const secao = /supremo|registro|modelo/.test(chave) ? 'registro'
+            : SECOES_LORE[chave] || SECOES_LORE[Object.keys(SECOES_LORE).find(k => chave.length >= 3 && (k.startsWith(chave) || raiz(k) === raiz(chave))) || ''];
+        if (!secao) return { erro: 'Seções da Lore: classes, grands, condicoes, elementos, regras ou supremo.' };
+        return { ...destino, secaoCompendio: secao, rotulo: `Lore do Mundo › ${NOMES_SECOES_LORE[secao]}` };
+    }
     if (a.pagina && id === 'ficha') {
         const p = lerPagina(a.pagina, PAGINAS_FICHA, 8);
         if (!p) return { erro: 'Páginas da Ficha: identidade, analise, dominios, classificacao, arsenal, pactos, ajustes ou combate (1 a 8).' };
@@ -139,4 +152,9 @@ export function executarAcaoTela(nome, args, estado = {}, acoes = {}) {
 export const VALIDADE_PEDIDO_PAGINA = 5000; // ms
 export function pedidoDePaginaValido(pedido, agora = Date.now()) {
     return !!(pedido && Number(pedido.pagina) >= 1 && Number(pedido.em) > 0 && agora - Number(pedido.em) <= VALIDADE_PEDIDO_PAGINA);
+}
+// O mesmo para a seção da Lore do Mundo ({ secao, em }).
+const SECOES_COMPENDIO_VALIDAS = ['classes', 'grands', 'condicoes', 'elementos', 'regras', 'registro'];
+export function pedidoDeSecaoValido(pedido, agora = Date.now()) {
+    return !!(pedido && SECOES_COMPENDIO_VALIDAS.includes(pedido.secao) && Number(pedido.em) > 0 && agora - Number(pedido.em) <= VALIDADE_PEDIDO_PAGINA);
 }

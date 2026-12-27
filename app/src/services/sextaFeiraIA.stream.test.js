@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { chamarGemini, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { chamarGemini, esquecerSubstitutosDeModelo, definirEsperaPadraoInstavel, MAX_TENTATIVAS_INSTAVEL } from './sextaFeiraIA';
 // O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
-beforeEach(() => { esquecerSubstitutosDeModelo(); });
+beforeEach(() => { esquecerSubstitutosDeModelo(); definirEsperaPadraoInstavel(0); });
+afterEach(() => { definirEsperaPadraoInstavel(); });
+const aoModelo = (f) => f.mock.calls.filter(([u]) => !String(u).includes('pageSize')).length;
 
 
 const enc = new TextEncoder();
@@ -120,13 +122,15 @@ describe('chamarGemini - streaming', () => {
         const f = vi.fn(() => respostaStream(paraChunks(evento({ error: { code, message } }), 64)));
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f, esperaInstavelMs: 0 })).rejects.toThrow(re);
         // 404 (modelo que saiu do ar): uma consulta a mais, à lista de modelos da chave, antes de desistir.
-        expect(f).toHaveBeenCalledTimes(code >= 500 ? 3 : (code === 404 ? 2 : 1));
+        // 5xx: depois das tentativas, consulta a lista para tentar outro modelo (aqui a "lista" também falha).
+        if (code >= 500) expect(aoModelo(f)).toBe(1 + MAX_TENTATIVAS_INSTAVEL);
+        else expect(f).toHaveBeenCalledTimes(code === 404 ? 2 : 1);
         expect(f.mock.results[0].value._leitor.cancel).toHaveBeenCalled();
     });
     it('error sem code numerico cai em 500 (instavel)', async () => {
         const f = vi.fn(() => respostaStream(paraChunks(evento({ error: { message: 'x' } }), 64)));
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f, esperaInstavelMs: 0 })).rejects.toThrow(/instável/);
-        expect(f).toHaveBeenCalledTimes(3);
+        expect(aoModelo(f)).toBe(1 + MAX_TENTATIVAS_INSTAVEL);
     });
     it('cancel que lanca sincronamente ou rejeita nao mascara o erro original', async () => {
         const sse = evento({ error: { code: 429, message: 'q' } });
@@ -136,9 +140,13 @@ describe('chamarGemini - streaming', () => {
         const r2 = respostaStream(paraChunks(sse, 64), { leitorExtra: { cancel: () => Promise.reject(new Error('x')) } });
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(r2) })).rejects.toThrow(/cota gratuita/);
     });
-    it('falha do read() propaga e cancela', async () => {
+    it('falha do read() vira queda de rede amigável (tentada de novo) e cancela o leitor', async () => {
         const resp = respostaStream([], { leitorExtra: { read: vi.fn().mockRejectedValue(new Error('rede caiu')) } });
-        await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: fetchDe(resp) })).rejects.toThrow('rede caiu');
+        const f = vi.fn(async () => resp);
+        const err = await chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f }).catch(e => e);
+        expect(err.message).toMatch(/caiu no meio/);
+        expect(err.rede).toBe(true);
+        expect(f).toHaveBeenCalledTimes(3);
         expect(resp._leitor.cancel).toHaveBeenCalled();
     });
     it('AbortError durante a leitura vira mensagem amigavel', async () => {

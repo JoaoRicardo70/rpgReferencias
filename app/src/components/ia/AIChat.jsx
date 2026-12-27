@@ -174,7 +174,9 @@ function CartaoProposta({ proposta, msgIdx }) {
     const podeAplicar = typeof ctx.podeAplicar === 'function' ? ctx.podeAplicar(proposta) : !!ctx.isMestre;
     const titulo = proposta.tipo === 'tierlist' ? 'Tier List' : (proposta.objeto?.nome || 'Sem nome');
     const executar = async (fn) => { setOcupado(true); try { await fn(msgIdx, proposta.id); } finally { if (montadoRef.current) setOcupado(false); } };
-    const podeEnviar = !podeAplicar && TIPOS_NA_FICHA.includes(proposta.tipo);
+    // 📚 Cartão do Grimório Supremo (core/supremoSexta.js): grava um modelo, não mexe em ficha nenhuma.
+    const noSupremo = proposta.destino === 'supremo';
+    const podeEnviar = !podeAplicar && !noSupremo && TIPOS_NA_FICHA.includes(proposta.tipo);
     const naFicha = TIPOS_NA_FICHA.includes(proposta.tipo);
     // 🛠️ Montar na ficha: as linhas da criação vão aparecendo uma a uma (como alguém preenchendo) e aí grava.
     const montar = async () => {
@@ -186,7 +188,7 @@ function CartaoProposta({ proposta, msgIdx }) {
         setMontando(false);
         await executar(ctx.aplicarProposta);
     };
-    const destino = naFicha ? descreverDestinoPedido(proposta.tipo, proposta.objeto) : null;
+    const destino = naFicha && !noSupremo ? descreverDestinoPedido(proposta.tipo, proposta.objeto) : null;
     const edicao = naFicha && proposta.edicao ? proposta.edicao : null;
     const regras = naFicha && !edicao ? regrasSemMecanica(proposta.objeto) : [];
     const estado = proposta.estado || 'nova';
@@ -206,7 +208,7 @@ function CartaoProposta({ proposta, msgIdx }) {
                     <ul>{proposta.mudancas.map((m, i) => <li key={i}>{m}</li>)}</ul>
                 </div>
             )}
-            {montando && <div className="sexta-criacao-montando-aviso" aria-live="polite">{edicao ? '✏️ Editando' : '🛠️ Montando'} na ficha{proposta.alvo ? ` de ${proposta.alvo}` : ''}…</div>}
+            {montando && <div className="sexta-criacao-montando-aviso" aria-live="polite">{edicao ? '✏️ Editando' : '🛠️ Montando'} {noSupremo ? 'no Grimório Supremo' : `na ficha${proposta.alvo ? ` de ${proposta.alvo}` : ''}`}…</div>}
             {estado !== 'substituida' && (edicao
                 ? <MudancasDaEdicao edicao={edicao} />
                 : <DetalhesCriacao tipo={proposta.tipo} objeto={proposta.objeto} avisos={proposta.avisos} />)}
@@ -233,14 +235,14 @@ function CartaoProposta({ proposta, msgIdx }) {
             <div className="sexta-criacao-acoes">
                 {estado === 'aplicada' && proposta.gravado ? (
                     <>
-                        <span className="sexta-criacao-estado">{proposta.gravado.npc ? '👹 Criado na mesa' : edicao ? '✅ Editado na ficha' : '✅ Montada na ficha'}{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
-                        {podeAplicar && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title={proposta.gravado.npc ? 'Apaga o NPC da mesa e deixa o cartão aberto para ajustar' : edicao ? 'Devolve o item ao que era e deixa o cartão aberto para ajustar' : 'Tira da ficha e deixa o cartão aberto para ajustar'}>↩️ Desfazer</button>}
+                        <span className="sexta-criacao-estado">{proposta.gravado.npc ? '👹 Criado na mesa' : noSupremo ? (edicao ? '📚 Modelo editado no Grimório Supremo' : '📚 Gravado no Grimório Supremo') : edicao ? '✅ Editado na ficha' : '✅ Montada na ficha'}{destino ? ` · ${destino.pagina} › ${destino.local}` : ''}</span>
+                        {podeAplicar && <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => executar(ctx.desfazerProposta)} title={proposta.gravado.npc ? 'Apaga o NPC da mesa e deixa o cartão aberto para ajustar' : noSupremo ? (edicao ? 'Devolve o modelo ao que era e deixa o cartão aberto para ajustar' : 'Tira o modelo do Grimório Supremo e deixa o cartão aberto para ajustar') : edicao ? 'Devolve o item ao que era e deixa o cartão aberto para ajustar' : 'Tira da ficha e deixa o cartão aberto para ajustar'}>↩️ Desfazer</button>}
                     </>
                 ) : estado !== 'nova' ? (
                     <span className="sexta-criacao-estado">{ESTADO_PROPOSTA[estado] || estado}</span>
                 ) : (
                     <>
-                        {podeAplicar && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{edicao ? '✏️ Aplicar edição' : (naFicha ? '🛠️ Montar na ficha' : proposta.tipo === 'npc' ? '👹 Criar na mesa' : '✅ Aplicar')}</button>}
+                        {podeAplicar && <button type="button" className="sexta-chip-btn verde" disabled={ocupado} onClick={montar}>{noSupremo ? (edicao ? '📚 Aplicar no Supremo' : '📚 Gravar no Supremo') : edicao ? '✏️ Aplicar edição' : (naFicha ? '🛠️ Montar na ficha' : proposta.tipo === 'npc' ? '👹 Criar na mesa' : '✅ Aplicar')}</button>}
                         {podeEnviar && <button type="button" className="sexta-chip-btn azul" disabled={ocupado} onClick={() => executar(ctx.enviarPropostaParaAprovacao)}>📨 Enviar para aprovação</button>}
                         {!podeAplicar && !podeEnviar && <span className="sexta-criacao-estado">Só o Mestre pode aplicar isto.</span>}
                         <button type="button" className="sexta-chip-btn" disabled={ocupado} onClick={() => ctx.descartarProposta(msgIdx, proposta.id)}>Descartar</button>

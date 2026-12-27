@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { lerImagensComIA, reduzirImagem } from './lerImagemIA';
+import { definirEsperaPadraoInstavel, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+// O Gemini instável é tentado de novo com espera crescente (services/sextaFeiraIA.js): aqui sem esperar de verdade.
+beforeEach(() => { definirEsperaPadraoInstavel(0); esquecerSubstitutosDeModelo(); });
+afterEach(() => { definirEsperaPadraoInstavel(); });
+
 import { LADO_MAXIMO_PX, LIMITE_BYTES_ENVIO, INSTRUCAO_SISTEMA_IMAGEM } from '../core/imagemIA';
 
 const respostaOk = (texto = '{"ok":true}') => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: texto }] } }] }) });

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { chamarGemini, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+import { chamarGemini, esquecerSubstitutosDeModelo, definirEsperaPadraoInstavel } from './sextaFeiraIA';
 // O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
-beforeEach(() => { esquecerSubstitutosDeModelo(); });
+beforeEach(() => { esquecerSubstitutosDeModelo(); definirEsperaPadraoInstavel(0); });
+afterEach(() => { definirEsperaPadraoInstavel(); });
 
 
 const CHAVE = 'AIzaSEGREDO-QA-123';

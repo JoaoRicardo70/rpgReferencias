@@ -48,10 +48,23 @@ export function partesDasRespostas(respostas, modo = 'dentro') {
 const URL_BASE_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TEMPO_LIMITE_MS = 60000;
 export const MAX_RODADAS_FERRAMENTAS = 5;
-// 🔁 Falha passageira do Gemini (5xx, "instável"): a mesma rodada é pedida de novo algumas vezes antes de virar erro na conversa.
-// Só a rodada que falhou é refeita (as ferramentas que já rodaram, como abrir_na_tela, não rodam de novo).
-export const MAX_TENTATIVAS_INSTAVEL = 2;
+// 🔁 Falha passageira do Gemini (5xx, "instável"): a mesma rodada é pedida de novo algumas vezes antes de virar erro na conversa,
+// com espera crescente (0,8 s, 1,6 s, 3,2 s). Só a rodada que falhou é refeita (as ferramentas que já rodaram, como
+// abrir_na_tela, não rodam de novo). Se o modelo continuar sobrecarregado, chamarGemini passa a pergunta para outro modelo
+// da chave (como na cota esgotada) e deixa o instável de lado por alguns minutos.
+export const MAX_TENTATIVAS_INSTAVEL = 3;
 export const ESPERA_INSTAVEL_MS = 800;
+// Espera usada quando quem chama não diz outra (testes de quem usa chamarGemini por baixo zeram para não esperar de verdade).
+let esperaPadraoInstavel = ESPERA_INSTAVEL_MS;
+export function definirEsperaPadraoInstavel(ms = ESPERA_INSTAVEL_MS) { esperaPadraoInstavel = Math.max(0, Number(ms) || 0); }
+// 📶 Queda de rede (o pedido nem chegou ao Google, comum no celular): espera a internet voltar e tenta de novo.
+export const MAX_TENTATIVAS_REDE = 2;
+export const ESPERA_ONLINE_MAX_MS = 20000;
+// ✂️ Resposta cortada no meio (a conexão caiu com parte do texto já na tela): pede para ela continuar de onde parou, sem
+// repetir o que já apareceu (e foi falado). No máximo estas vezes por resposta.
+export const MAX_CONTINUACOES = 2;
+export const INSTRUCAO_CONTINUAR = '[A conexão caiu no meio da sua resposta.] Continue EXATAMENTE de onde parou, sem repetir nada do que já escreveu, sem recomeçar a frase e sem comentar a queda.';
+const TEMPO_MODELO_INSTAVEL_MS = 3 * 60 * 1000;
 
 // Mensagem amigável pra cada falha conhecida da API.
 export function traduzirErroGemini(status, mensagemApi = '') {
@@ -68,6 +81,36 @@ export function traduzirErroGemini(status, mensagemApi = '') {
 // fetch com tempo limite + JSON + erros traduzidos.
 // sinalExterno: AbortSignal de quem chamou (botão Cancelar); aborta o pedido e vira um erro { cancelado: true }.
 function erroCancelado() { const e = new Error('Leitura cancelada.'); e.cancelado = true; return e; }
+// Falhas sem resposta da API: `rede` (o pedido não saiu ou a conexão caiu), `tempo` (passou do tempo limite sem nada chegar)
+// e `cortado` (o stream parou no meio). Rede e corte são tentados de novo; tempo limite não (já se esperou demais).
+function erroDeRede(msg = 'Não consegui falar com o Gemini. Verifique a conexão e tente de novo.') { const e = new Error(msg); e.rede = true; return e; }
+function erroDeTempo(msg = 'O Gemini demorou demais para responder. Tente de novo.') { const e = new Error(msg); e.tempo = true; return e; }
+function erroCortado() { const e = new Error('O Gemini parou de responder no meio. Tente de novo.'); e.cortado = true; return e; }
+
+// Sem internet (navigator.onLine falso): espera o evento "online" (no máximo `maxMs`) antes de tentar de novo.
+export function esperarOnline(maxMs = ESPERA_ONLINE_MAX_MS, sinal = null) {
+    if (typeof navigator === 'undefined' || navigator.onLine !== false || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return Promise.resolve();
+    return new Promise((resolver) => {
+        let timer = null;
+        const fim = () => {
+            window.removeEventListener('online', fim);
+            if (sinal && typeof sinal.removeEventListener === 'function') sinal.removeEventListener('abort', fim);
+            if (timer) clearTimeout(timer);
+            resolver();
+        };
+        timer = setTimeout(fim, Math.max(0, maxMs));
+        window.addEventListener('online', fim);
+        if (sinal && typeof sinal.addEventListener === 'function') sinal.addEventListener('abort', fim, { once: true });
+    });
+}
+// Espera que acaba antes se o pedido for cancelado (quem chama confere o sinal logo depois).
+const dormir = (ms, sinal = null) => (ms > 0 && !sinal?.aborted ? new Promise((r) => {
+    const fim = () => { clearTimeout(t); if (sinal && typeof sinal.removeEventListener === 'function') sinal.removeEventListener('abort', fim); r(); };
+    const t = setTimeout(fim, ms);
+    if (sinal && typeof sinal.addEventListener === 'function') sinal.addEventListener('abort', fim, { once: true });
+}) : Promise.resolve());
+// Falha passageira (vale tentar de novo): 5xx da API ou queda de rede.
+export const ehFalhaPassageira = (err) => !!err && !err.cancelado && (Number(err.status) >= 500 || !!err.rede);
 // Erro da API com o status junto (o ciclo de ferramentas decide se tenta de novo sem as fotos).
 function erroDaApi(status, mensagemApi, detalhes = null) { const e = new Error(traduzirErroGemini(status, mensagemApi)); e.status = status; e.mensagemApi = String(mensagemApi || ''); if (Array.isArray(detalhes)) e.detalhesApi = detalhes; return e; }
 async function requisitar(fetchImpl, url, init, sinalExterno = null, tempoLimite = TEMPO_LIMITE_MS) {
@@ -83,13 +126,13 @@ async function requisitar(fetchImpl, url, init, sinalExterno = null, tempoLimite
             resposta = await fetchImpl(url, { ...init, signal: controle?.signal });
         } catch (err) {
             if (sinalExterno?.aborted) throw erroCancelado();
-            if (err?.name === 'AbortError') throw new Error('O Gemini demorou demais para responder. Tente de novo.');
-            throw new Error('Não consegui falar com o Gemini. Verifique a conexão e tente de novo.');
+            if (err?.name === 'AbortError') throw erroDeTempo();
+            throw erroDeRede();
         }
         let dados = null;
         try { dados = await resposta.json(); } catch (e) {
             if (sinalExterno?.aborted) throw erroCancelado();
-            if (controle?.signal.aborted) throw new Error('O Gemini demorou demais para responder. Tente de novo.');
+            if (controle?.signal.aborted) throw erroDeTempo();
             dados = null;
         }
         if (!resposta.ok) throw erroDaApi(resposta.status, dados?.error?.message, dados?.error?.details);
@@ -130,8 +173,8 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
         try {
             resposta = await fetchImpl(url, { ...init, signal: controle?.signal });
         } catch (err) {
-            if (err?.name === 'AbortError') throw new Error('O Gemini demorou demais para responder. Tente de novo.');
-            throw new Error('Não consegui falar com o Gemini. Verifique a conexão e tente de novo.');
+            if (err?.name === 'AbortError') throw erroDeTempo();
+            throw erroDeRede();
         }
         if (!resposta.ok) {
             let dados = null;
@@ -171,7 +214,9 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
             if (buffer) processarLinha(buffer);
         } catch (err) {
             if (leitor) { try { leitor.cancel().catch(() => {}); } catch (e) { /* já fechado */ } }
-            if (err?.name === 'AbortError') throw new Error('O Gemini parou de responder no meio. Tente de novo.');
+            if (err?.name === 'AbortError') throw erroCortado();
+            // A leitura do corpo falhou sem vir da API (conexão caiu no meio): passageira, com mensagem amigável.
+            if (err && err.status === undefined && !err.rede && !err.tempo && !err.cortado) throw erroDeRede('A conexão com o Gemini caiu no meio da resposta. Tente de novo.');
             throw err;
         }
     } finally {
@@ -192,11 +237,12 @@ async function requisitarStream(fetchImpl, url, init, aoPedaco, tempoLimite = TE
 // Na mesma sessão, o substituto já escolhido é usado direto, sem listar de novo.
 const substitutosDeModelo = new Map();
 const esgotados = new Map();           // `${chave}|${modelo}` -> até quando (cota esgotada)
+const instaveis = new Map();           // `${chave}|${modelo}` -> até quando (sobrecarregado: 5xx mesmo depois de tentar de novo)
 const listasDeModelos = new Map();     // chave -> { ids, em }
 const ouvintesTrocaModelo = new Set();
 export function aoTrocarModeloGemini(fn) { ouvintesTrocaModelo.add(fn); return () => ouvintesTrocaModelo.delete(fn); }
 // Zera tudo o que a sessão aprendeu sobre modelos (substitutos, cotas esgotadas, listas de modelos guardadas).
-export function esquecerSubstitutosDeModelo() { substitutosDeModelo.clear(); esgotados.clear(); listasDeModelos.clear(); }
+export function esquecerSubstitutosDeModelo() { substitutosDeModelo.clear(); esgotados.clear(); instaveis.clear(); listasDeModelos.clear(); }
 
 // ⏳ Cota esgotada (429): no plano grátis cada MODELO tem a sua cota. O modelo que esgotou fica de lado até a cota voltar
 // (meia-noite do Pacífico se for a do dia; segundos se for por minuto) e a mesma pergunta vai para outro modelo da chave.
@@ -205,6 +251,8 @@ export function esquecerSubstitutosDeModelo() { substitutosDeModelo.clear(); esg
 const VALIDADE_LISTA_MS = 10 * 60 * 1000;
 const MAX_MODELOS_POR_PEDIDO = 4;
 const estaEsgotado = (chave, modelo, agora = Date.now()) => (esgotados.get(`${chave}|${modelo}`) || 0) > agora;
+const estaInstavel = (chave, modelo, agora = Date.now()) => (instaveis.get(`${chave}|${modelo}`) || 0) > agora;
+const disponivel = (chave, modelo) => !estaEsgotado(chave, modelo) && !estaInstavel(chave, modelo);
 
 async function modelosDaChave(chave, fetchImpl, { atualizar = false } = {}) {
     const guardada = listasDeModelos.get(chave);
@@ -260,6 +308,8 @@ export async function chamarGemini(opcoes = {}) {
 
     const tentados = new Set();
     let ultimoLimite = null;
+    let ultimoInstavel = null;
+    let chatInstavel = false; // o modelo do chat ficou sobrecarregado nesta pergunta (ele ainda tem cota)
     let voltaMaisCedo = 0;
     let erroOriginal = null;
     let pedidoSumiu = false; // o 404 foi do modelo pedido (ou do substituto já guardado para ele): só aí a troca vale para a config
@@ -270,7 +320,7 @@ export async function chamarGemini(opcoes = {}) {
         ultimoLimite = erro;
     };
     // O modelo em uso, se não foi tentado e tem cota (sem consultar nada: a 1ª tentativa sai na hora).
-    const naHora = () => (!tentados.has(emUso) && !(podeTrocar && estaEsgotado(chave, emUso)) ? emUso : '');
+    const naHora = () => (!tentados.has(emUso) && !(podeTrocar && !disponivel(chave, emUso)) ? emUso : '');
     // Senão, o melhor da lista que não foi tentado e tem cota. Sem nenhum assim, e se ainda não houve 429 nesta
     // pergunta, tenta mesmo um marcado como esgotado (a cota pode já ter voltado).
     const daLista = async () => {
@@ -280,9 +330,10 @@ export async function chamarGemini(opcoes = {}) {
             // Tarefa de fundo nunca cai no modelo do chat (a cota dele fica para a Sexta).
             if (opcoes.preferirLeve) ordem = ordem.filter(id => id !== pedido && id !== modeloDoChat);
         }
-        const comCota = ordem.find(id => !tentados.has(id) && !estaEsgotado(chave, id));
+        const comCota = ordem.find(id => !tentados.has(id) && disponivel(chave, id));
         if (comCota) return comCota;
         if (ultimoLimite) return '';
+        // Só sobrou modelo marcado como instável: tenta de novo um que ainda não foi tentado nesta pergunta (pode ter voltado).
         return [emUso, ...ordem].find(id => !tentados.has(id)) || '';
     };
 
@@ -293,7 +344,8 @@ export async function chamarGemini(opcoes = {}) {
         tentados.add(modelo);
         const estado = {};
         try {
-            const resultado = await chamarGeminiNoModelo({ ...opcoes, modelo }, estado);
+            // Depois de um modelo sobrecarregado, os outros têm uma tentativa extra só (para não esperar demais).
+            const resultado = await chamarGeminiNoModelo({ ...opcoes, modelo, ...(ultimoInstavel ? { maxTentativasInstavel: 1 } : {}) }, estado);
             // 🔁 O modelo pedido saiu do ar e este o substituiu: guarda e avisa (a config é atualizada por quem escuta).
             if (pedidoSumiu && modelo !== pedido) {
                 substitutosDeModelo.set(chaveCache, modelo);
@@ -306,6 +358,14 @@ export async function chamarGemini(opcoes = {}) {
                 marcarEsgotado(modelo, e);
                 // Já mostrou texto ou rodou ferramenta: outro modelo refaria tudo (ações repetidas). Para aqui.
                 if (estado.agiu) throw e;
+                emUso = modelo;
+                continue;
+            }
+            // 🔁 Sobrecarregado (5xx mesmo depois de tentar de novo) e nada mostrado/feito: a pergunta vai para outro modelo da chave.
+            if (Number(e.status) >= 500 && !estado.agiu && !opcoes.sinal?.aborted) {
+                instaveis.set(`${chave}|${modelo}`, Date.now() + TEMPO_MODELO_INSTAVEL_MS);
+                ultimoInstavel = e;
+                if (modelo === modeloDoChat) chatInstavel = true;
                 emUso = modelo;
                 continue;
             }
@@ -331,12 +391,15 @@ export async function chamarGemini(opcoes = {}) {
             throw e;
         }
     }
+    // O modelo do chat só estava sobrecarregado (os outros sem cota): o aviso é de instabilidade, não de cota.
+    if (ultimoInstavel && chatInstavel) throw ultimoInstavel;
     if (ultimoLimite) throw erroSemCota(ultimoLimite, voltaMaisCedo, chave);
+    if (ultimoInstavel) throw ultimoInstavel;
     throw erroOriginal || new Error('Não consegui falar com o Gemini. Verifique a conexão e tente de novo.');
 }
 
 // estado.agiu: esta tentativa já mostrou texto ou rodou uma ferramenta (aí outro modelo não pode refazer a pergunta do zero).
-async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = ESPERA_INSTAVEL_MS, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS }, estado = {}) {
+async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = esperaPadraoInstavel, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS, maxTentativasInstavel = MAX_TENTATIVAS_INSTAVEL }, estado = {}) {
     const limiteRodadas = Math.max(1, Math.min(12, Math.floor(Number(maxRodadas) || MAX_RODADAS_FERRAMENTAS)));
     let geracao = configuracaoGeracao && typeof configuracaoGeracao === 'object' ? { ...configuracaoGeracao } : null;
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada para você: ponha a sua chave do Gemini em ⚙️ Config (🔑 Sua chave) ou peça ao Mestre para emprestar a da mesa.');
@@ -349,14 +412,18 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
     const turnosComImagem = [];
     let modoImagem = 'dentro';
     let tentativasInstavel = 0;
+    // ✂️ Continuação de uma resposta cortada: o texto que já apareceu (vai na frente do que vier) e quantas vezes retomou.
+    let prefixo = '';
+    let continuacoes = 0;
+    let emContinuacao = false;
     const avisarProgresso = (evento) => { if (typeof aoProgresso === 'function') { try { aoProgresso(evento); } catch (e) { /* só a barra */ } } };
 
     for (let rodada = 0; rodada <= limiteRodadas; rodada++) {
         avisarProgresso({ tipo: 'rodada', rodada, max: limiteRodadas });
         const corpo = { systemInstruction: { parts: [{ text: systemInstruction || '' }] }, contents: conversa };
         if (geracao && Object.keys(geracao).length) corpo.generationConfig = geracao;
-        // Na última rodada não oferece mais ferramentas: força a resposta em texto.
-        if (usarFerramentas && rodada < limiteRodadas) corpo.tools = [{ functionDeclarations: ferramentas.declaracoes }];
+        // Na última rodada não oferece mais ferramentas: força a resposta em texto. Retomando um texto cortado, também não.
+        if (usarFerramentas && rodada < limiteRodadas && !emContinuacao) corpo.tools = [{ functionDeclarations: ferramentas.declaracoes }];
 
         const init = {
             method: 'POST',
@@ -368,13 +435,13 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
         let dados;
         // Algum texto desta rodada já apareceu na tela (aí não dá para refazer a rodada sem repetir o que foi mostrado/falado).
         let textoMostrado = false;
+        let textoRodada = '';
+        const partesJuntas = [];
         try {
             if (typeof aoReceberTexto === 'function') {
-                const partesJuntas = [];
-                let textoRodada = '';
                 let finishReason;
                 let promptFeedback;
-                aoReceberTexto('');
+                aoReceberTexto(prefixo);
                 await requisitarStream(fetchImpl, urlStream, init, (pedaco) => {
                     const cand = pedaco?.candidates?.[0];
                     if (pedaco?.promptFeedback) promptFeedback = pedaco.promptFeedback;
@@ -382,7 +449,7 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
                     (cand?.content?.parts || []).forEach((p) => {
                         if (!p) return;
                         partesJuntas.push(p);
-                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; if (p.text) { textoMostrado = true; estado.agiu = true; } aoReceberTexto(textoRodada); }
+                        if (typeof p.text === 'string' && !p.thought) { textoRodada += p.text; if (p.text) { textoMostrado = true; estado.agiu = true; } aoReceberTexto(prefixo + textoRodada); }
                     });
                 }, tempoLimite);
                 dados = { candidates: [{ content: { role: 'model', parts: partesJuntas }, ...(finishReason ? { finishReason } : {}) }], ...(promptFeedback ? { promptFeedback } : {}) };
@@ -404,14 +471,33 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
                 rodada--;
                 continue;
             }
-            // Gemini instável (5xx): espera um pouco e pede a mesma rodada de novo.
-            if (err?.status >= 500 && !textoMostrado && tentativasInstavel < MAX_TENTATIVAS_INSTAVEL && !sinal?.aborted) {
+            // Gemini instável (5xx) ou queda de rede, antes de qualquer texto: espera (e a internet voltar) e pede a mesma rodada.
+            if (ehFalhaPassageira(err) && !textoMostrado && !sinal?.aborted && tentativasInstavel < (err.rede ? MAX_TENTATIVAS_REDE : maxTentativasInstavel)) {
                 tentativasInstavel++;
-                if (esperaInstavelMs > 0) await new Promise(r => setTimeout(r, esperaInstavelMs * tentativasInstavel));
+                await esperarOnline(ESPERA_ONLINE_MAX_MS, sinal);
+                await dormir(esperaInstavelMs * Math.pow(2, tentativasInstavel - 1), sinal);
                 if (sinal?.aborted) throw erroCancelado();
                 rodada--;
                 continue;
             }
+            // ✂️ Cortou no meio de um texto que já está na tela: pede para continuar de onde parou (sem repetir o que foi falado).
+            const cortouNoMeio = textoMostrado && (ehFalhaPassageira(err) || err?.cortado) && textoRodada.trim()
+                && !partesJuntas.some(p => p && p.functionCall);
+            if (cortouNoMeio && continuacoes < MAX_CONTINUACOES && !sinal?.aborted) {
+                continuacoes++;
+                conversa.push({ role: 'model', parts: [{ text: textoRodada }] });
+                conversa.push({ role: 'user', parts: [{ text: INSTRUCAO_CONTINUAR }] });
+                prefixo += textoRodada;
+                emContinuacao = true;
+                tentativasInstavel = 0;
+                await esperarOnline(ESPERA_ONLINE_MAX_MS, sinal);
+                await dormir(esperaInstavelMs, sinal);
+                if (sinal?.aborted) throw erroCancelado();
+                rodada--;
+                continue;
+            }
+            // O que já apareceu vai junto no erro: a conversa guarda a parte que chegou.
+            if (prefixo || textoRodada) err.textoParcial = (prefixo + textoRodada).trim();
             throw err;
         }
         tentativasInstavel = 0;
@@ -419,8 +505,15 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
         const partes = dados?.candidates?.[0]?.content?.parts || [];
         // Na última rodada (sem ferramentas oferecidas) qualquer functionCall é ignorado e vale o texto.
         const podeUsarFerramentas = usarFerramentas && rodada < limiteRodadas;
-        const chamadas = podeUsarFerramentas ? partes.filter(p => p && p.functionCall && p.functionCall.name) : [];
+        const chamadas = podeUsarFerramentas && !emContinuacao ? partes.filter(p => p && p.functionCall && p.functionCall.name) : [];
         if (chamadas.length === 0) {
+            if (emContinuacao) {
+                // A continuação cola direto no que já apareceu (pode começar no meio de uma palavra: sem aparar o começo).
+                const resto = partes.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text).join('');
+                // Continuação vazia (ou barrada pelo filtro): a resposta não terminou — vira erro com a parte que chegou.
+                if (!resto.trim()) { const e = erroSemTexto(dados); e.textoParcial = prefixo.trim(); throw e; }
+                return (prefixo + resto).trim();
+            }
             const texto = textoDaResposta(dados);
             if (!texto) throw erroSemTexto(dados);
             return texto;

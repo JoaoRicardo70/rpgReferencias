@@ -121,8 +121,9 @@ describe('chamarGemini com fotos da ferramenta', () => {
         let vezes = 0;
         const executarUmaVez = async (...args) => { vezes++; return executar(...args); };
         await expect(chamarGemini({ ...base, ferramentas: { declaracoes: decl, executar: executarUmaVez }, fetchImpl: f, esperaInstavelMs: 0 })).rejects.toMatchObject({ status: 500 });
-        // 1 pedido + a rodada que falhou (1 + 2 novas tentativas); as fotos continuam dentro da resposta.
-        expect(f).toHaveBeenCalledTimes(4);
+        // 1 pedido + a rodada que falhou (1 + 3 novas tentativas); as fotos continuam dentro da resposta. A ferramenta já
+        // rodou, então não troca de modelo (refaria a ferramenta).
+        expect(f).toHaveBeenCalledTimes(5);
         expect(vezes).toBe(1);
     });
     it('ferramenta sem fotos continua igual (sem parts)', async () => {

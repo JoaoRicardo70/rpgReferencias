@@ -20,6 +20,7 @@ import { AIFormProvider, useAIForm } from './AIFormContext';
 import useStore from '../../stores/useStore';
 import * as dados from '../../services/sextaFeiraDados';
 import { podeNaInsistencia, mensagemInsistir, avisoSemCartao } from '../../core/cartaoPrometido';
+import { definirEsperaPadraoInstavel, MAX_TENTATIVAS_REDE } from '../../services/sextaFeiraIA';
 
 const PRODUCAO = 'Dá uma olhada no cartão que acabei de disparar… Quer que eu libere o resto? 🖤🔥⚡';
 const HAB = { nome: 'Golpe Solar', categoria: 'habilidade', dadosQtd: 2, dadosFaces: 6, custoPercentual: 10 };
@@ -51,6 +52,7 @@ async function enviar(msg = 'crie um golpe solar') {
 const nomes = (corpo) => corpo.tools[0].functionDeclarations.map(d => d.name);
 
 beforeEach(() => {
+    definirEsperaPadraoInstavel(0);
     corpos = [];
     localStorage.clear();
     vi.clearAllMocks();
@@ -65,7 +67,7 @@ beforeEach(() => {
         resumoTurnoMapa: null, cenario: null, loreCapitulosPresente: [], loreCapitulosFuturo: [],
     });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { definirEsperaPadraoInstavel(); cleanup(); vi.unstubAllGlobals(); });
 
 describe('cartão prometido: nova tentativa', () => {
     it('(a) texto sem functionCall -> insiste -> cartão registrado e as duas respostas na mensagem', async () => {
@@ -96,9 +98,10 @@ describe('cartão prometido: nova tentativa', () => {
     });
 
     it('(b) nova tentativa falha -> primeira resposta + aviso', async () => {
-        const f = roteiro(texto(PRODUCAO), semRede);
+        const f = roteiro(texto(PRODUCAO), semRede, semRede, semRede);
         const msg = await enviar();
-        expect(f).toHaveBeenCalledTimes(2);
+        // A queda de rede é tentada de novo (services/sextaFeiraIA.js) antes de a nova tentativa desistir.
+        expect(f).toHaveBeenCalledTimes(2 + MAX_TENTATIVAS_REDE);
         expect(msg.role).toBe('ai');
         expect(msg.texto).toBe(`${PRODUCAO}\n\n${avisoSemCartao([])}`);
         expect(msg.propostas).toBeUndefined();

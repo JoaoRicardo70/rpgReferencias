@@ -1,5 +1,10 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { lerParteComIA, transcreverEmPartes } from './transcricaoIA';
+import { definirEsperaPadraoInstavel } from './sextaFeiraIA';
+// O Gemini instável é tentado de novo com espera crescente (services/sextaFeiraIA.js): aqui sem esperar de verdade.
+beforeEach(() => { definirEsperaPadraoInstavel(0); });
+afterEach(() => { definirEsperaPadraoInstavel(); });
+
 import { dividirEmPartes } from '../core/transcricaoIA';
 
 const CHAVE = 'AIzaSEGREDO-QA-999';
@@ -120,16 +125,17 @@ describe('transcreverEmPartes', () => {
         expect(r.itens.map(i => i.nome)).toEqual(['Gelo']);
     });
     it('falha parcial (timeout/json/500) não derruba as outras partes', async () => {
-        const f = vi.fn()
-            .mockResolvedValueOnce(gemini({ poderes: [{ nome: 'A' }] }))
-            .mockResolvedValueOnce(gemini('lixo sem json'))
-            .mockResolvedValueOnce(http(500))
-            .mockResolvedValueOnce(gemini({ poderes: [{ nome: 'D' }] }));
-        const r = await transcreverEmPartes({ ...base, partes: partes('a', 'b', 'c', 'd'), fetchImpl: f });
+        // A parte 3 fica instável de vez (o Gemini tenta de novo e até procura outro modelo); as outras respondem.
+        const resposta = { PARTE_A: gemini({ poderes: [{ nome: 'A' }] }), PARTE_B: gemini('lixo sem json'), PARTE_D: gemini({ poderes: [{ nome: 'D' }] }) };
+        const f = vi.fn(async (url, init) => {
+            const corpo = String(init?.body || '');
+            const chave = Object.keys(resposta).find(k => corpo.includes(k));
+            return chave ? resposta[chave] : http(500);
+        });
+        const r = await transcreverEmPartes({ ...base, partes: partes('PARTE_A', 'PARTE_B', 'PARTE_C', 'PARTE_D'), fetchImpl: f });
         expect(r.itens.map(i => i.nome)).toEqual(['A', 'D']);
         expect(r.falhas.map(x => x.indice)).toEqual([2, 3]);
-        expect(r.falhas[0]).toMatchObject({ indice: 2, total: 4, texto: 'b' });
-        expect(f).toHaveBeenCalledTimes(4);
+        expect(r.falhas[0]).toMatchObject({ indice: 2, total: 4, texto: 'PARTE_B' });
     });
     it('cota na parte 2 interrompe a fila: 3 e 4 viram falhas pendentes sem chamar fetch', async () => {
         const f = vi.fn()

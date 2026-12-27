@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { chamarGemini, MAX_TENTATIVAS_INSTAVEL, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+import { chamarGemini, MAX_TENTATIVAS_INSTAVEL, MAX_TENTATIVAS_REDE, MAX_CONTINUACOES, INSTRUCAO_CONTINUAR, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
 // O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
 beforeEach(() => { esquecerSubstitutosDeModelo(); });
 // Pedidos ao modelo (sem contar a consulta à lista de modelos, que o 429 faz para tentar outro modelo).
@@ -25,7 +25,11 @@ function respostaStream(sse, { ok = true, status = 200 } = {}) {
 const erroStream = (code) => respostaStream(evento({ error: { code, message: 'x' } }));
 
 describe('chamarGemini - Gemini instável (5xx)', () => {
-    it('constante de tentativas é 2', () => { expect(MAX_TENTATIVAS_INSTAVEL).toBe(2); });
+    it('constantes: 3 tentativas no 5xx, 2 na queda de rede, 2 continuações', () => {
+        expect(MAX_TENTATIVAS_INSTAVEL).toBe(3);
+        expect(MAX_TENTATIVAS_REDE).toBe(2);
+        expect(MAX_CONTINUACOES).toBe(2);
+    });
 
     it('sem streaming: 503 uma vez e depois sucesso', async () => {
         const f = vi.fn().mockResolvedValueOnce(resp(503)).mockResolvedValueOnce(texto('ok'));
@@ -60,20 +64,39 @@ describe('chamarGemini - Gemini instável (5xx)', () => {
         expect(f).toHaveBeenCalledTimes(6);
         expect(executar).toHaveBeenCalledTimes(1);
     });
-    it('3 falhas seguidas lançam "instável" (3 chamadas)', async () => {
+    it('4 falhas seguidas (1 + 3 tentativas) lançam "instável" quando não há outro modelo', async () => {
         const f = vi.fn().mockResolvedValue(resp(503));
         await expect(chamarGemini({ ...base, fetchImpl: f })).rejects.toThrow(/instável/);
-        expect(f).toHaveBeenCalledTimes(3);
+        expect(aoModelo(f)).toBe(1 + MAX_TENTATIVAS_INSTAVEL);
     });
-    it('3 falhas seguidas em streaming lançam "instável"', async () => {
+    it('falhas seguidas em streaming lançam "instável"', async () => {
         const f = vi.fn(() => erroStream(500));
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f })).rejects.toThrow(/instável/);
-        expect(f).toHaveBeenCalledTimes(3);
+        expect(aoModelo(f)).toBe(1 + MAX_TENTATIVAS_INSTAVEL);
     });
-    it('texto visível já transmitido e depois erro 500 no stream: não refaz', async () => {
-        const f = vi.fn(() => respostaStream(pedacoTexto('parcial') + evento({ error: { code: 500, message: 'x' } })));
-        await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f })).rejects.toThrow(/instável/);
-        expect(f).toHaveBeenCalledTimes(1);
+    it('texto visível cortado por erro 500: continua de onde parou, sem ferramentas e sem repetir', async () => {
+        const ao = vi.fn();
+        const f = vi.fn()
+            .mockResolvedValueOnce(respostaStream(pedacoTexto('Olá, ') + evento({ error: { code: 500, message: 'x' } })))
+            .mockResolvedValueOnce(respostaStream(pedacoTexto('tudo bem?')));
+        const executar = vi.fn();
+        expect(await chamarGemini({ ...base, aoReceberTexto: ao, ferramentas: { declaracoes: decl, executar }, fetchImpl: f })).toBe('Olá, tudo bem?');
+        expect(f).toHaveBeenCalledTimes(2);
+        const corpo = JSON.parse(f.mock.calls[1][1].body);
+        expect(corpo.tools).toBeUndefined();
+        expect(corpo.contents.at(-2)).toEqual({ role: 'model', parts: [{ text: 'Olá, ' }] });
+        expect(corpo.contents.at(-1)).toEqual({ role: 'user', parts: [{ text: INSTRUCAO_CONTINUAR }] });
+        // a tela mostra o texto inteiro crescendo (depois do primeiro pedaço, nunca volta a ficar vazia)
+        expect(ao).toHaveBeenLastCalledWith('Olá, tudo bem?');
+        const vistos = ao.mock.calls.map(c => c[0]);
+        expect(vistos.slice(vistos.indexOf('Olá, ')).every(t => t.startsWith('Olá, '))).toBe(true);
+    });
+    it('cortes demais: desiste e o erro leva o texto que já apareceu', async () => {
+        const f = vi.fn(() => respostaStream(pedacoTexto('pedaço ') + evento({ error: { code: 500, message: 'x' } })));
+        const err = await chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f }).catch(e => e);
+        expect(err.message).toMatch(/instável/);
+        expect(f).toHaveBeenCalledTimes(1 + MAX_CONTINUACOES);
+        expect(err.textoParcial).toBe('pedaço pedaço pedaço');
     });
     it('só pensamento (thought) antes do erro 500 ainda permite refazer', async () => {
         const pensando = evento({ candidates: [{ content: { parts: [{ text: 'hmm', thought: true }] } }] });
@@ -98,9 +121,19 @@ describe('chamarGemini - Gemini instável (5xx)', () => {
         await expect(chamarGemini({ ...base, aoReceberTexto: vi.fn(), fetchImpl: f })).rejects.toThrow();
         expect(aoModelo(f)).toBe(1);
     });
-    it('erro sem status (rede) não refaz', async () => {
+    it('queda de rede: tenta de novo (até MAX_TENTATIVAS_REDE) e dá certo', async () => {
+        const f = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(texto('voltou'));
+        expect(await chamarGemini({ ...base, fetchImpl: f })).toBe('voltou');
+        expect(f).toHaveBeenCalledTimes(2);
+    });
+    it('queda de rede persistente: 1 + MAX_TENTATIVAS_REDE chamadas e mensagem amigável (sem trocar de modelo)', async () => {
         const f = vi.fn().mockRejectedValue(new Error('rede caiu'));
-        await expect(chamarGemini({ ...base, fetchImpl: f })).rejects.toThrow();
+        await expect(chamarGemini({ ...base, fetchImpl: f })).rejects.toThrow(/Verifique a conexão/);
+        expect(f).toHaveBeenCalledTimes(1 + MAX_TENTATIVAS_REDE);
+    });
+    it('tempo limite (AbortError) não é tentado de novo', async () => {
+        const f = vi.fn().mockRejectedValue(Object.assign(new Error('a'), { name: 'AbortError' }));
+        await expect(chamarGemini({ ...base, fetchImpl: f })).rejects.toThrow(/demorou demais/);
         expect(f).toHaveBeenCalledTimes(1);
     });
     it('sinal cancelado durante o pedido que deu 503: não refaz', async () => {

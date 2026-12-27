@@ -1,5 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
-import { chamarGemini, traduzirErroGemini } from './sextaFeiraIA';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { chamarGemini, traduzirErroGemini, definirEsperaPadraoInstavel, esquecerSubstitutosDeModelo } from './sextaFeiraIA';
+// O Gemini instável é tentado de novo com espera crescente (services/sextaFeiraIA.js): aqui sem esperar de verdade.
+beforeEach(() => { definirEsperaPadraoInstavel(0); esquecerSubstitutosDeModelo(); });
+afterEach(() => { definirEsperaPadraoInstavel(); });
+
 import { MODELO_GEMINI_PADRAO } from '../core/sextaFeira';
 
 const resp = (status, body, ok = status >= 200 && status < 300) => ({ ok, status, json: async () => body });
