@@ -8,6 +8,11 @@ vi.mock('../../services/firebase-sync', () => ({
     iniciarSincronizacaoFichaAlvo: vi.fn(), pararSincronizacaoFichaAlvo: vi.fn(),
 }));
 vi.mock('../../services/registro-sync', () => ({ salvarModelo: vi.fn() }));
+// Estes testes olham só o 1º pacote (Elementos); os outros têm o próprio teste (PacotesTecnicas.varios.qa.test.jsx).
+vi.mock('../../core/pacotesTecnicas', async (importar) => {
+    const real = await importar();
+    return { ...real, PACOTES_TECNICAS: [real.PACOTES_TECNICAS[0]] };
+});
 
 import PacotesTecnicas from './PacotesTecnicas';
 import useStore from '../../stores/useStore';

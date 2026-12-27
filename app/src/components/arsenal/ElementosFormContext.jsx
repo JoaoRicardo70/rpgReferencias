@@ -35,7 +35,8 @@ export const emogis = {
     'Elemento Madeira': '🪵', 'Elemento Mineral': '💎', 'Elemento Cinzas': '🌫️', 'Elemento Igneo': '☄️', 'Elemento Lava': '🌋', 'Elemento Vapor': '♨️', 'Elemento Nevoa': '🌫️', 'Elemento Tempestade': '🌩️', 'Elemento Areia': '🏜️', 'Elemento Tufao': '🌪️',
     'Elemento Velocidade': '💨', 'Elemento Poeira': '🔲', 'Elemento Calor': '🌡️', 'Elemento Cal': '⬜', 'Elemento Carbono': '⬛', 'Elemento Veneno': '☣️', 'Elemento Magnetismo': '🧲', 'Elemento Som': '🔊',
     'Truques de Ciclo': '✨', 'Truques Arcanos/Negros': '🔮', 'Truques Ancestrais': '📜',
-    'Aura Pura': '✨', 'Projeção de Aura': '🛡️', 'Artes Marciais': '🥋', 'Reforço Físico': '💪', 'Fusões Básicas': '🌀', 'Fusões Avançadas': '⚛️'
+    'Aura Pura': '✨', 'Projeção de Aura': '🛡️', 'Artes Marciais': '🥋', 'Reforço Físico': '💪',
+    'Ki': '🔆', 'Domínio Simples': '⭕', 'Nen': '🌀', 'Respiração': '🌬️', 'Técnicas de Espada': '🗡️', 'Zona': '🧠', 'Portões Internos': '🚪', 'Kaio-Ken': '🔺', 'Fusões Básicas': '🌀', 'Fusões Avançadas': '⚛️'
 };
 
 export const cores = {
@@ -50,7 +51,8 @@ export const cores = {
     'Elemento Madeira': '#8b5a2b', 'Elemento Mineral': '#e6e6fa', 'Elemento Cinzas': '#808080', 'Elemento Igneo': '#ff4500', 'Elemento Lava': '#ff0000', 'Elemento Vapor': '#ffb6c1', 'Elemento Nevoa': '#b0e0e6', 'Elemento Tempestade': '#ccccff', 'Elemento Areia': '#f4a460', 'Elemento Tufao': '#98fb98',
     'Elemento Velocidade': '#e6ffff', 'Elemento Poeira': '#d9d9d9', 'Elemento Calor': '#ff6600', 'Elemento Cal': '#e6ccb3', 'Elemento Carbono': '#595959', 'Elemento Veneno': '#9933ff', 'Elemento Magnetismo': '#4169e1', 'Elemento Som': '#a6a6a6',
     'Truques de Ciclo': '#b3ffe6', 'Truques Arcanos/Negros': '#d9b3ff', 'Truques Ancestrais': '#e6e6e6',
-    'Aura Pura': '#b366ff', 'Projeção de Aura': '#b366ff', 'Artes Marciais': '#ff3333', 'Reforço Físico': '#ff3333', 'Fusões Básicas': '#ff00ff', 'Fusões Avançadas': '#ff00ff'
+    'Aura Pura': '#b366ff', 'Projeção de Aura': '#b366ff', 'Artes Marciais': '#ff3333', 'Reforço Físico': '#ff3333',
+    'Ki': '#b366ff', 'Domínio Simples': '#b366ff', 'Nen': '#b366ff', 'Respiração': '#b366ff', 'Técnicas de Espada': '#ff3333', 'Zona': '#ff3333', 'Portões Internos': '#ff3333', 'Kaio-Ken': '#ff3333', 'Fusões Básicas': '#ff00ff', 'Fusões Avançadas': '#ff00ff'
 };
 
 // Matriz Base de Capítulos (Será expandida dinamicamente)
@@ -107,11 +109,11 @@ const ABAS_GRIMORIO_STATIC = {
     },
     'aura': { 
         label: 'A Aura', icon: '🛡️', 
-        categorias: [{ titulo: 'Manifestações de Aura', itens: ['Aura Pura', 'Projeção de Aura'] }] 
+        categorias: [{ titulo: 'Manifestações de Aura', itens: ['Aura Pura', 'Projeção de Aura'] }, { titulo: 'Caminhos da Aura', itens: ['Ki', 'Domínio Simples', 'Nen', 'Respiração'] }] 
     },
     'corpo': { 
         label: 'O Corpo', icon: '💪', 
-        categorias: [{ titulo: 'Técnicas Corporais', itens: ['Artes Marciais', 'Reforço Físico'] }] 
+        categorias: [{ titulo: 'Técnicas Corporais', itens: ['Artes Marciais', 'Reforço Físico'] }, { titulo: 'Limites do Corpo', itens: ['Técnicas de Espada', 'Zona', 'Portões Internos', 'Kaio-Ken'] }] 
     },
     'compostos': { 
         label: 'Elementos Compostos', icon: '⚛️', 
@@ -429,8 +431,8 @@ export function ElementosFormProvider({ children }) {
         return guardada && (guardada.elemento || 'Neutro') === elemSelecionado ? (guardada.limiteDados || '') : '';
     }, [elemSelecionado, limiteDados, isMestreElem, elemEditandoId, minhaFicha.ataquesElementais]);
     const custoSugerido = useMemo(
-        () => custoPadraoDaTecnica({ elemento: elemSelecionado, dadosQtd, dadosFaces, limiteDados: limiteDoCusto }),
-        [elemSelecionado, dadosQtd, dadosFaces, limiteDoCusto]
+        () => custoPadraoDaTecnica({ nome: nomeElem, elemento: elemSelecionado, dadosQtd, dadosFaces, limiteDados: limiteDoCusto }),
+        [nomeElem, elemSelecionado, dadosQtd, dadosFaces, limiteDoCusto]
     );
     const custoAutomatico = !!custoSugerido && !custoManual && energiaCombustao !== 'livre';
     const custoCalculado = custoSugerido ? custoSugerido.custo : null;
@@ -473,7 +475,7 @@ export function ElementosFormProvider({ children }) {
         // 🎲 Limite de dados do nível do elemento (core/limiteDados.js): o excedente é cortado ao gravar.
         const dadosFinais = dadosLimitadosDaTecnica({ elemento: elemSelecionado, limiteDados: limiteDoCusto }, parseInt(dadosQtd) || 0, parseInt(dadosFaces) || 20);
         // 💠 Custo: o padrão da categoria (com os dados já cortados no limite), salvo se for manual do Mestre ou energia Livre.
-        const padraoFinal = custoPadraoDaTecnica({ elemento: elemSelecionado, dadosQtd: dadosFinais.qtd, dadosFaces: dadosFinais.faces, limiteDados: limiteDoCusto });
+        const padraoFinal = custoPadraoDaTecnica({ nome: nomeElem, elemento: elemSelecionado, dadosQtd: dadosFinais.qtd, dadosFaces: dadosFinais.faces, limiteDados: limiteDoCusto });
         // Jogador revisando uma técnica de custo manual: o manual só fica se o elemento e os dados não mudaram.
         const guardada = elemEditandoId ? (minhaFicha.ataquesElementais || []).find(i => i.id === elemEditandoId) : null;
         const manualDoMestreIntacto = !!guardada && !!guardada.custoManual && (guardada.elemento || 'Neutro') === elemSelecionado

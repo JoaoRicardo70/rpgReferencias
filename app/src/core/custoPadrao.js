@@ -95,9 +95,12 @@ export function custoPadraoDaTecnica(tecnica) {
         return montar((ciclo - 1) / 9, 'ciclo', { ciclo });
     }
     if (faixa.id === 'portoes') {
-        const m = /(\d+)\s*[ºo°]?\s*portao/.exec(normalizarNome(t.elemento));
+        // Nº do portão no elemento ("6º Portão") ou no nome da técnica ("6º Portão: Visão"). A ficha: "Portões internos (até o 6) 10%-50%",
+        // então do 1º ao 6º sobe de 10% a 50%; do 7º em diante fica nos 50% (o preço desses é o efeito colateral de cada um).
+        const ler = (v) => /(\d+)\s*[ºo°]?\s*portao/.exec(normalizarNome(v));
+        const m = ler(t.elemento) || ler(t.nome);
         const p = m ? Number(m[1]) : NaN;
-        if (p >= 1 && p <= 9) return montar((p - 1) / 8, 'ciclo', { ciclo: p });
+        if (p >= 1 && p <= 10) return montar(Math.min(1, (p - 1) / 5), 'ciclo', { ciclo: p });
     }
     const qtd = Math.max(0, Math.floor(num(t.dadosExtraQtd ?? t.dadosQtd)));
     const faces = Math.max(0, Math.floor(num(t.dadosExtraFaces ?? t.dadosFaces)));

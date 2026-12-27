@@ -88,6 +88,7 @@ export const ELEMENTOS_CONHECIDOS = [
     'Solar Verdadeiro', 'Energia Verdadeira', 'Gelo Verdadeiro', 'Vacuo Verdadeiro', 'Natureza Verdadeira',
     'Luz', 'Trevas', 'Ether', 'Celestial', 'Infernal', 'Caos', 'Criacao', 'Destruicao', 'Cosmos', 'Vida', 'Morte', 'Vazio',
     'Aura Pura', 'Projeção de Aura', 'Artes Marciais', 'Reforço Físico', 'Fusões Básicas', 'Fusões Avançadas',
+    'Ki', 'Domínio Simples', 'Nen', 'Respiração', 'Técnicas de Espada', 'Zona', 'Portões Internos', 'Kaio-Ken',
 ];
 export const VISIBILIDADES_HP = ['todos', 'mestre'];
 

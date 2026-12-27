@@ -52,7 +52,8 @@ describe('faixas: mínimo, máximo e corte acima da régua', () => {
         expect(custo('Técnicas de Espada')).toBe(10);
         expect(custo('Zona', dano(999))).toBe(15);
         expect(custo('1º Portão')).toBe(10);
-        expect(custo('5º Portão')).toBe(30);
+        expect(custo('5º Portão')).toBe(42); // do 1º ao 6º: 10% a 50% (a ficha: "até o 6")
+        expect(custo('6º Portão')).toBe(50);
         expect(custo('9º Portão')).toBe(50);
     });
     it.each(['Neutro', '', undefined, 'Truques de Ciclo', 'Truques Ancestrais', 'Truques Arcanos/Negros', 'Aura Pura', 'Projeção de Aura', 'Reforço Físico', 'Fusões Básicas', 'Fusões Avançadas'])('sem faixa: %s', (e) => {

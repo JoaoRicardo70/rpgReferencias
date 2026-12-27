@@ -122,7 +122,7 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
     let custoMax = Math.max(0, Math.min(LIMITE_CUSTO, num(p.custoPercentualMax ?? p.custoValorMax)));
     // 💠 Custo padrão da categoria (core/custoPadrao.js): substitui o custo mandado quando o elemento tem faixa;
     // o Custo Máx. acompanha mantendo a margem mandada (o dado por energia continua valendo).
-    const padrao = energia === 'livre' ? null : custoPadraoDaTecnica({ elemento, dadosExtraQtd: facesBrutas > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces });
+    const padrao = energia === 'livre' ? null : custoPadraoDaTecnica({ nome, elemento, dadosExtraQtd: facesBrutas > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces });
     if (padrao) {
         if (custo !== padrao.custo && (p.custoPercentual ?? p.custoValor) !== undefined) avisos.push(avisoCustoPadrao(padrao));
         custoMax = maxComMargem(padrao.custo, custo, custoMax) || (custoMax > padrao.custo ? custoMax : 0);

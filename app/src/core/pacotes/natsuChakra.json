@@ -1,0 +1,756 @@
+{
+ "ataquesElementais": [
+  {
+   "nome": "Clones das Sombras",
+   "descricao": "Clones das sombras: O usuário cria clones muito parecidos com seu corpo original, estes têm 24 de Ca e 165 de vida, cada clone invocado dá menos dano que o corpo original, sendo 1 clone da metade do dano dado pelo original, 2 dão um terço e 3 dão um quarto e assim por diante.",
+   "elemento": "Neutro",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "Cada clone: 24 de CA e 165 de Vida, custa 3% de chakra (por clone). Dano: 1 clone = 1/2, 2 = 1/3, 3 = 1/4 do original e assim por diante. Passiva do Chakra: anda sobre superfícies sólidas e não sólidas.",
+   "naoAplicado": [],
+   "custoManualPacote": 3
+  },
+  {
+   "nome": "Ebulição",
+   "descricao": "Ebulição (Ação): o usuário cria em volta de si um vapor fervente, todos que estiverem dentro do mesmo terão de fazer um teste de constituição, se falharem irão tomar 47d8 + Sta de dano, se passarem irão tomar metade do dano.",
+   "elemento": "Elemento Vapor",
+   "danoQtd": 47,
+   "danoFaces": 8,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 3,
+   "alvosAfetados": "inimigos",
+   "duracao": 0,
+   "tipoAcao": "acao",
+   "aplicaEstados": [
+    {
+     "id": "queimado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Dano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 6d8.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Pilar de Lava",
+   "descricao": "Pilar de lava: 47d8 + Sta, o alvo deve ser bem sucedido em um teste de constituição se nao ficara queimado",
+   "elemento": "Elemento Lava",
+   "danoQtd": 47,
+   "danoFaces": 8,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "queimado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Dano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 6d8.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Manipulação da Madeira",
+   "descricao": "Manipulação: o usuário consegue uma manipulação parcial da madeira a volta dele conseguindo prender ou atacar os inimigos dando 50d6+Sta, também pode criar moldando seu chakra para isso.",
+   "elemento": "Elemento Madeira",
+   "danoQtd": 50,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "ataque",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "agarrado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "forca",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Dano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 7d6.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Nascimento da Floresta Profunda",
+   "descricao": "Nascimento da floresta profunda: o usuário cria uma floresta em uma área 10x10 tornando o terreno difícil (menos para o mesmo), os afetados devem rolar um teste de destreza ou ficaram presos por 1d6+1 turnos tendo 1d12+1 de seu chakra sugado.",
+   "elemento": "Elemento Madeira",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 10,
+   "alvosAfetados": "inimigos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "presa",
+     "stacks": 1,
+     "duracao": "1d6+1",
+     "teste": {
+      "atributo": "destreza",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Terreno difícil para todos menos o usuário. Presos: 1d12+1 de chakra sugado (pus 7, a média).",
+   "naoAplicado": [],
+   "savingAttr": "destreza",
+   "aoAcertar": [
+    {
+     "tipo": "drenarEnergiaAlvo",
+     "energia": "chakra",
+     "modo": "fixo",
+     "valor": 7
+    }
+   ]
+  },
+  {
+   "nome": "Dragão de Madeira",
+   "descricao": "Dragão de madeira: o usuário cria um dragão de madeira que imobiliza o alvo e da 40d10+sta de dano, além de absorver 1d10 de chakra caso o alvo falhe em um teste de força",
+   "elemento": "Elemento Madeira",
+   "danoQtd": 40,
+   "danoFaces": 10,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "imobilizado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "forca",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Absorve 1d10 de chakra (pus 6, a média) se falhar na Força.\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 5d10.",
+   "naoAplicado": [],
+   "savingAttr": "forca",
+   "aoAcertar": [
+    {
+     "tipo": "drenarEnergiaAlvo",
+     "energia": "chakra",
+     "modo": "fixo",
+     "valor": 6
+    }
+   ]
+  },
+  {
+   "nome": "Caixão de Areia",
+   "descricao": "Caixão de areia: o usuário prende 1d4+1 alvos em caixões de areia, o alvo deve rolar um teste de destreza ou será pego e ficará agarrado",
+   "elemento": "Elemento Areia",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 6,
+   "alvosAfetados": "inimigos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "agarrado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "destreza",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Prende 1d4+1 alvos. Combo com o Enterro de Areia.",
+   "naoAplicado": [],
+   "savingAttr": "destreza"
+  },
+  {
+   "nome": "Enterro de Areia",
+   "descricao": "Enterro de areia: o usuário esmaga os alvos no caixão de areia dando 63d6+Sta de dano.",
+   "elemento": "Elemento Areia",
+   "danoQtd": 63,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "ataque",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "Só em quem está no Caixão de Areia. Custa por caixão.\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 8d6.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Alteração Climática",
+   "descricao": "Alteração climática: o usuário concentra seu chakra na atmosfera do local fazendo ocorrer uma alteração climática.",
+   "elemento": "Elemento Tempestade",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Circuito de Laser",
+   "descricao": "Circuito de laser: o usuário cria de 2 a 8 feixes de Tempestade controláveis que dão 5d6+Sta de dano.",
+   "elemento": "Elemento Tempestade",
+   "danoQtd": 5,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "ataque",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "eletrizado",
+     "stacks": 1
+    }
+   ],
+   "notasIA": "De 2 a 8 feixes; cada um dá 5d6+Sta.\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 1d6.",
+   "naoAplicado": [],
+   "golpes": 5
+  },
+  {
+   "nome": "Pantera Negra",
+   "descricao": "Pantera negra: O usuário cria uma enorme pantera de Tempestade que dá 40d10 de dano.",
+   "elemento": "Elemento Tempestade",
+   "danoQtd": 40,
+   "danoFaces": 10,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "ataque",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "eletrizado",
+     "stacks": 1
+    }
+   ],
+   "notasIA": "Dano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 5d10.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Evaporação de Fluidos",
+   "descricao": "Evaporação de Fluidos: O usuário toca seu alvo e 94d4+Sta de dano, o alvo deve rodar um teste de constituição, se passar toma metade do dano e fica paralizado, se falhar toma o dano completo e +2 ponto de exaustão, se chegar a 6 pontos o alvo seca e morre.",
+   "elemento": "Elemento Igneo",
+   "danoQtd": 94,
+   "danoFaces": 4,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "exausto",
+     "stacks": 2,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    },
+    {
+     "id": "paralisado",
+     "stacks": 1,
+     "duracao": 1
+    }
+   ],
+   "notasIA": "Passou: metade do dano e paralisado. Falhou: dano inteiro e +2 de exaustão. 6 pontos de exaustão: o alvo seca e morre. Custa por toque.\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 12d4.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Cortina de Fumaça",
+   "descricao": "Cortina de fumaça: O usuário cria uma cortina de fumaça,o alvo deve rolar um teste de constituição, se passar toma metade do dano, se falhar toma 94d4+Sta, conforme o tempo for depois de 3 turnos falhos dentro da cortina, o alvo começa a perder a consciência e desmaia.",
+   "elemento": "Elemento Cinzas",
+   "danoQtd": 94,
+   "danoFaces": 4,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 6,
+   "alvosAfetados": "todos",
+   "duracao": 3,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "sufocado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "3 turnos falhando dentro da cortina: desmaia (inconsciente).\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 12d4.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Ocultação na Névoa",
+   "descricao": "Ocultação na névoa: O usuário cria uma cortina de névoa de 9m, todos devem rodar um teste de sabedoria (CD Stamina), se passarem n acontece nada, mas em caso de falha o alvo começa a ver ilusões do usuário criadas pela névoa, n sabendo assim qual é o verdadeiro, dando vantagem ao usuário",
+   "elemento": "Elemento Nevoa",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 6,
+   "alvosAfetados": "inimigos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "enlouquecido",
+     "stacks": 1,
+     "teste": {
+      "atributo": "sabedoria",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Falhou: vê ilusões e não sabe qual é o verdadeiro; o usuário tem vantagem contra ele.",
+   "naoAplicado": [],
+   "savingAttr": "sabedoria"
+  },
+  {
+   "nome": "Revestimento Metálico",
+   "descricao": "Revestimento metálico (Reação): Quando o usuário for tomar um ataque, este pode usar sua reação para se fortalecer com metal em seu corpo, diminuindo o dano físico recebido 300 e aumentando o dano físico em 50d6+Sta e aumentando sua resistência em +2",
+   "elemento": "Elemento Mineral",
+   "danoQtd": 50,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "infusao",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "reacao",
+   "aplicaEstados": [],
+   "notasIA": "Reação: -300 no dano físico recebido, +50d6+Sta no dano físico e +2 de Resistência.\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 7d6.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Pele de Cristal",
+   "descricao": "Pele de cristal: Quando o usuário for tomar um ataque, este pode usar sua reação para se fortalecer com cristal em seu corpo, diminuindo o dano de energia recebido 300 e aumentando o dano físico em 50d6+Sta e aumentando sua resistência em +2",
+   "elemento": "Elemento Mineral",
+   "danoQtd": 50,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "infusao",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "reacao",
+   "aplicaEstados": [],
+   "notasIA": "Reação: -300 no dano de energia recebido, +50d6+Sta no dano físico e +2 de Resistência.\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 7d6.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Grande Destruição do Tufão",
+   "descricao": "Grande Destruição do Tufão: O usuário cria um tornado de 9m, todos no raio do tornado devem rodar um teste de Força (Cd Stamina), se passarem ficam no chão e tomam metade do dano, em caso de falha o alvo começa a voar pelo tornado e toma 63d6 de dano por 4 turnos ou até sair do tornado",
+   "elemento": "Elemento Tufao",
+   "danoQtd": 63,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 6,
+   "alvosAfetados": "todos",
+   "duracao": 4,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "suspenso",
+     "stacks": 1,
+     "duracao": 4,
+     "teste": {
+      "atributo": "forca",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Falhou: voa pelo tornado e toma 63d6 por turno por 4 turnos (ou até sair).\nDano ajustado à faixa de Kekkei Genkai (150–400); na ficha era 8d6.",
+   "naoAplicado": [],
+   "savingAttr": "forca",
+   "aoAcertar": [
+    {
+     "tipo": "repetirDanoAlvo",
+     "valor": 100
+    }
+   ]
+  },
+  {
+   "nome": "Desmembramento do Mundo Primitivo",
+   "descricao": "Desmembramento do mundo primitivo: o usuário combina seus elementos de fogo, vento e pedra para formar essa técnica, o alvo deve rolar um teste de constituição, caso seja sucedido o alvo sai ileso da técnica se falhar tomará 55d10+Sta de dano caso o alvo tenha menos de 60% de sua vida o alvo instantaneamente morre",
+   "elemento": "Elemento Poeira",
+   "danoQtd": 55,
+   "danoFaces": 10,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "Passou: ileso. Falhou com menos de 60% da Vida: morre na hora.\nDano ajustado à faixa de Kekkei Touta (400–800); na ficha era 7d10.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao",
+   "aoAcertar": [
+    {
+     "tipo": "executarAlvo",
+     "valor": 60
+    }
+   ]
+  },
+  {
+   "nome": "Distorção Sonora",
+   "descricao": "Distorção sonora: O usuário emite uma onda sonora ensurdecedora em uma área de 12m, os atingidos por essa onda devem rodar um teste de constituição, se falhar toma 75d6 de dano dilacerante e fica surdo e enjoado, se passar toma metade do dano e ficará apenas surdo por 3 turnos",
+   "elemento": "Elemento Som",
+   "danoQtd": 75,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 8,
+   "alvosAfetados": "inimigos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "surdo",
+     "stacks": 1,
+     "duracao": 3
+    },
+    {
+     "id": "enjoado",
+     "stacks": 1,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Passou: metade do dano e surdo por 3 turnos.\nDano ajustado à faixa de Kekkei Touta (400–800); na ficha era 11d6.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Envenenamento Celular (curta distância)",
+   "descricao": "Envenenamento celular - Curta distância: O usuário reveste sua arma ou punho com Veneno causando 75d6 de dano, fazendo com que o alvo rode um teste de constituição (CD Stamina), caso passe ficará envenenado por 5 turnos, caso falhe o alvo além de ficar envenenado, todo ataque sofrido por 8 turnos se torna dano dilacerante.",
+   "elemento": "Elemento Veneno",
+   "danoQtd": 75,
+   "danoFaces": 6,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "envenenado",
+     "stacks": 1,
+     "duracao": 5
+    },
+    {
+     "id": "dilacerante",
+     "stacks": 1,
+     "duracao": 8,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Dano ajustado à faixa de Kekkei Touta (400–800); na ficha era 11d6.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Envenenamento Celular (longa distância)",
+   "descricao": "Envenenamento celular - Longa distância: O usuário dispara uma rajada de veneno que causa 50d8 de dano em uma área de 6m, fazendo com que o alvo rode um teste de constituição (CD Stamina), caso passe ficará envenenado por 4 turnos, caso falhe o alvo além de ficar envenenado, todo ataque sofrido por 7 turnos se torna dano dilacerante.",
+   "elemento": "Elemento Veneno",
+   "danoQtd": 50,
+   "danoFaces": 8,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 12,
+   "area": 4,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "envenenado",
+     "stacks": 1,
+     "duracao": 4
+    },
+    {
+     "id": "dilacerante",
+     "stacks": 1,
+     "duracao": 7,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Dano ajustado à faixa de Kekkei Touta (400–800); na ficha era 8d8.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Onda de Calor",
+   "descricao": "Onda de Calor: O usuário gera uma área de calor extremo de 12m causando 50d8 de dano, o alvo deve rodar um teste de constituição, se passar toma metade do dano e fica queimado, se falhar toma o dano completo recebe uma desvantagem a cada turno falho além de receber os status nessa ordem: Cansado, Debilitado, Exausto e Inconsciente",
+   "elemento": "Elemento Calor",
+   "danoQtd": 50,
+   "danoFaces": 8,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 8,
+   "alvosAfetados": "inimigos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "queimado",
+     "stacks": 1
+    },
+    {
+     "id": "exausto",
+     "stacks": 1,
+     "teste": {
+      "atributo": "constituicao",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "Falhou: desvantagem a cada turno falho e os estados nessa ordem: Cansado, Debilitado, Exausto, Inconsciente.\nDano ajustado à faixa de Kekkei Touta (400–800); na ficha era 8d8.",
+   "naoAplicado": [],
+   "savingAttr": "constituicao"
+  },
+  {
+   "nome": "Alteração Térmica",
+   "descricao": "Alteração térmica: o usuário pode expelir ou absorver o calor a volta mudando a temperatura do ambiente a níveis extremos ao seu redor",
+   "elemento": "Elemento Calor",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Força de Aceleração",
+   "descricao": "Força de aceleração: O usuário acelera seu corpo aumentando sua destreza em x3, sua movimentação em +2km, sua evasiva em +5, vantagem em seus ataques e da +1 ataque (não stackavel)",
+   "elemento": "Elemento Velocidade",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "Destreza x3, +2 km de movimento, +5 de Evasiva, vantagem nos ataques e +1 ataque (não acumula).",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Parede de Cal",
+   "descricao": "Parede de cal: O usuário cria uma parede de cimento de 2000 de vida e reduz qualquer dano físico a 0.",
+   "elemento": "Elemento Cal",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "Estilo Concreto. Parede com 2000 de Vida que zera o dano físico.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "EMP",
+   "descricao": "EMP: O usuário emite um pulso eletromagnético que desabilita todas as tecnologias em volta em um raio de 42m dele assim como o uso de chakra em um raio de 34m por 4 turnos.",
+   "elemento": "Elemento Magnetismo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 23,
+   "alvosAfetados": "todos",
+   "duracao": 4,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "impedido",
+     "stacks": 1,
+     "duracao": 4
+    }
+   ],
+   "notasIA": "Tecnologia desligada num raio de 42m; chakra bloqueado num raio de 34m por 4 turnos.",
+   "naoAplicado": [],
+   "savingAttr": "energiaEsp"
+  },
+  {
+   "nome": "Magnetização",
+   "descricao": "Magnetização: O usuário consegue manipular qualquer metal a sua volta, podendo moldá-lo, atraí-lo ou repeli-lo",
+   "elemento": "Elemento Magnetismo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Metal Pesado",
+   "descricao": "Metal Pesado: Quando o usuário for tomar um ataque, este pode usar sua reação para se fortalecer com metal em seu corpo, diminuindo o dano físico recebido 600 e aumentando o dano físico em 80d10+Sta e aumentando sua resistência em +20",
+   "elemento": "Elemento Carbono",
+   "danoQtd": 80,
+   "danoFaces": 10,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "infusao",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "reacao",
+   "aplicaEstados": [],
+   "notasIA": "Reação: -600 no dano físico recebido, +80d10+Sta no dano físico e +20 de Resistência.\nDano ajustado à faixa de Kekkei Touta (400–800); na ficha era 8d10.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Prisão de Aço",
+   "descricao": "Prisão de Aço: O usuário cria uma prisão de aço reforçado em volta do alvo, a estrutura (a gosto do freguês) tem 3000 de vida e +20 de resistência.",
+   "elemento": "Elemento Carbono",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "saving",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [
+    {
+     "id": "presa",
+     "stacks": 1,
+     "teste": {
+      "atributo": "destreza",
+      "contra": "stamina"
+     }
+    }
+   ],
+   "notasIA": "A prisão tem 3000 de Vida e +20 de Resistência.",
+   "naoAplicado": [],
+   "savingAttr": "destreza"
+  },
+  {
+   "nome": "Pele de Diamante",
+   "descricao": "Pele de diamante: Quando o usuário for tomar um ataque, este pode usar sua reação para se fortalecer com cristal em seu corpo, diminuindo o dano de energia recebido 600 e aumentando o dano físico em 80d10+Sta e aumentando sua resistência em +20",
+   "elemento": "Elemento Carbono",
+   "danoQtd": 80,
+   "danoFaces": 10,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "infusao",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "reacao",
+   "aplicaEstados": [],
+   "notasIA": "Reação: -600 no dano de energia recebido, +80d10+Sta no dano físico e +20 de Resistência.\nDano ajustado à faixa de Kekkei Touta (400–800); na ficha era 8d10.",
+   "naoAplicado": []
+  },
+  {
+   "nome": "Tesouros Elementais",
+   "descricao": "Tesouros elementais: O usuário cria gemas e cada uma possui seu respectivo efeito: Rubi (fogo), Safira (gelo), Esmeralda (cura), Jade (vento), Ametista (barreira), Âmbar (luz), Topázio (terra), Diamante (raio). Vento, água e terra: Praga/Fungo. Fogo, vento e raio: Desastre.",
+   "elemento": "Elemento Carbono",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "energiaCombustao": "chakra",
+   "tipoMecanica": "suporte",
+   "alcance": 1,
+   "area": 0,
+   "alvosAfetados": "todos",
+   "duracao": 0,
+   "tipoAcao": "",
+   "aplicaEstados": [],
+   "notasIA": "Cada gema tem o efeito do seu elemento; combinações geram Praga/Fungo e Desastre.",
+   "naoAplicado": []
+  }
+ ]
+}
