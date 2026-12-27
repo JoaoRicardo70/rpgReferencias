@@ -10,7 +10,7 @@ import { categoriaDoPoderFicha, infoCategoriaPoder, poderEhCopiavel, idCategoria
 import { ehHabilidadeDeRaca } from './racas';
 
 export const DONO_MODELO = '📐 Modelo';
-export const LIMITE_MODELOS = 150;
+export const LIMITE_MODELOS = 400; // cabe os pacotes prontos de técnicas (core/pacotesTecnicas.js)
 export const LIMITE_BYTES_MODELO_GENERICO = 60000;
 export const LIMITE_NOME_MODELO = 60;
 export const LIMITE_DESCRICAO_MODELO = 2000;

@@ -6368,3 +6368,7 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 
 /* 🌌 Técnicas da Força no Grimório Supremo (components/forca/CatalogoForca.jsx) */
 .registro-forca { margin: 10px 0 14px; }
+
+/* 📦 Pacotes prontos de técnicas no Grimório Supremo (components/compendio/PacotesTecnicas.jsx) */
+.registro-pacotes { margin: 10px 0 14px; }
+.pacote-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }

@@ -11,6 +11,7 @@ import { NovoModelo, TornarGenerica, AcoesModelo } from './ModelosControles';
 import { listarModelos, capacidadeDoModelo } from '../../core/modelosCapacidade';
 import { professorDaOferta } from '../../services/concessaoCapacidades';
 import CatalogoForca from '../forca/CatalogoForca';
+import PacotesTecnicas from './PacotesTecnicas';
 
 // 📚 REGISTRO DE CAPACIDADES (seção do Compêndio). O catálogo vem das fichas da mesa (core/registroCapacidades.js).
 // Mestre/Co-Mestre: vê tudo, escolhe quem enxerga cada item e aprova os pedidos (a aprovação manda uma oferta de ensinamento
@@ -69,7 +70,8 @@ export default function CompendioRegistro() {
     const aprovando = useRef(new Set());
     const minhaChave = sanitizarNome(meuNome);
 
-    useEffect(() => iniciarListenerRegistro(setRegistro, () => setAviso('Não consegui ler o Registro (sem conexão ou o servidor recusou).')), []);
+    const [registroCarregado, setRegistroCarregado] = useState(false); // o 1º retorno do servidor já chegou (📦 pacotes não duplicam)
+    useEffect(() => iniciarListenerRegistro((r) => { setRegistro(r); setRegistroCarregado(true); }, () => setAviso('Não consegui ler o Registro (sem conexão ou o servidor recusou).')), []);
 
     // O catálogo = o que está nas fichas + os modelos genéricos (sem dono).
     const todas = useMemo(() => [...indexarCapacidades(personagens), ...listarModelos(registro.modelos).map(capacidadeDoModelo)], [personagens, registro.modelos]);
@@ -160,6 +162,8 @@ export default function CompendioRegistro() {
 
             {/* 🌌 Catálogo inteiro da Força: o Mestre ensina daqui; no Grimório de cada um ficam só as aprendidas. */}
             {isMestre && <CatalogoForca />}
+            {/* 📦 Transcrições prontas das fichas (core/pacotesTecnicas.js). */}
+            {isMestre && <PacotesTecnicas modelos={registro.modelos} carregado={registroCarregado} />}
 
             <input className="input-neon registro-busca" type="text" placeholder="🔍 Buscar por nome, dono ou categoria..." value={busca} onChange={e => setBusca(e.target.value)} />
             <div className="registro-filtros">
