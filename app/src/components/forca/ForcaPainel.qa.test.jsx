@@ -44,40 +44,17 @@ describe('QA ForcaPainel', () => {
         const { container } = montar(null);
         expect(container.firstChild).toBeNull();
     });
-    it('Mestre liga acesso, ajusta afinidade, abre o Catálogo, filtra e ensina', () => {
+    // 🌌 O catálogo inteiro mudou para o Grimório Supremo (components/forca/CatalogoForca.jsx): aqui só as aprendidas.
+    it('Mestre liga acesso e ajusta afinidade; o Capítulo 14 não tem mais o Catálogo', () => {
         montar(base(), { isMestre: true });
         fireEvent.click(screen.getByRole('checkbox'));
         expect(ficha().forcaConexao.acesso).toBe(true);
         filtrar('Afinidade com Lado Sombrio (%)', '70');
         expect(ficha().forcaConexao.afinidades).toEqual({ luz: 0, sombrio: 70, neutro: 0 });
         expect(sync.salvarFichaSilencioso).toHaveBeenCalledTimes(2);
-
-        fireEvent.click(screen.getByText(/Catálogo da Força/));
-        expect(itens()).toHaveLength(30);
-        fireEvent.click(screen.getByText(`Mostrar mais (${CATALOGO_FORCA.length - 30})`));
-        expect(itens()).toHaveLength(60);
-
-        filtrar('Filtrar por Família', 'solar');
-        expect(itens()).toHaveLength(CATALOGO_FORCA.filter(t => t.familia === 'solar').length);
-        filtrar('Filtrar por tipo', 'ultimate');
-        expect(itens()).toHaveLength(6);
-        filtrar('Buscar técnica da Força', 'tiro dourado');
-        expect(itens()).toHaveLength(1);
-        fireEvent.click(within(itens()[0]).getByText('Ensinar'));
-        expect(ficha().forcaConexao.tecnicas['solar-tiro-dourado']).toEqual({ maestriaPct: 0, usos: 0 });
-        expect(within(itens()[0]).getByText(/Conhecida/)).toBeTruthy();
-        expect(screen.getByText(/Técnicas conhecidas \(1\)/)).toBeTruthy();
-    });
-    it('filtro por Lado, sem Família, busca sem acento e resultado vazio', () => {
-        montar(comAcesso(), { isMestre: true });
-        filtrar('Filtrar por Família', '-');
-        filtrar('Filtrar por Lado', 'neutro');
-        expect(itens()).toHaveLength(CATALOGO_FORCA.filter(t => t.lado === 'neutro').length);
-        filtrar('Buscar técnica da Força', '  TELECINESE ');
-        expect(itens().length).toBeGreaterThan(0);
-        filtrar('Buscar técnica da Força', 'zzzzz');
-        expect(itens()).toHaveLength(0);
-        expect(screen.getByText('Nenhuma técnica com esse filtro.')).toBeTruthy();
+        expect(screen.queryByText(/Catálogo da Força/)).toBeNull();
+        expect(screen.queryByText('Ensinar')).toBeNull();
+        expect(screen.getByText(/Grimório Supremo › 🌌 Técnicas da Força/)).toBeTruthy();
     });
     it('técnica com faixa: slider, custo, Usar gasta a Força e manda ao Feed', () => {
         montar(comAcesso([FAIXA]));
@@ -160,7 +137,7 @@ describe('QA ForcaPainel', () => {
     });
     it('jogador com acesso não vê Ensinar nem controles de Mestre', () => {
         montar(comAcesso([FAIXA]));
-        expect(screen.getByText(/Catálogo da Força/)).toBeTruthy();
+        expect(screen.queryByText(/Catálogo da Força/)).toBeNull(); // o jogador vê só o que aprendeu
         expect(screen.queryByText('Ensinar')).toBeNull();
         expect(screen.queryByRole('checkbox')).toBeNull();
         expect(screen.queryByLabelText(/Afinidade com .* \(%\)/)).toBeNull();

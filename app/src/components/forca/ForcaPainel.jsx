@@ -2,13 +2,12 @@ import React, { useCallback, useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
-import Recolhivel from '../shared/Recolhivel';
 import {
-    CATALOGO_FORCA, LADOS_FORCA, FAMILIAS_FORCA, CATEGORIAS_FORCA, tecnicaDaForca, familiaDaForca, ladoDaForca, categoriaDaForca,
+    LADOS_FORCA, tecnicaDaForca, familiaDaForca, ladoDaForca, categoriaDaForca,
 } from '../../core/forcaCatalogo';
 import {
     MAESTRIA_MAXIMA, nomeMaestria, conexaoDaForca, maximoForca, atualForca, custoDaTecnica, motivoSemUsar, usarTecnicaDaForca,
-    definirAcessoForca, definirAfinidade, ensinarTecnica, esquecerTecnica, definirMaestria, ajustarCustoTecnica, maestriaDe,
+    definirAcessoForca, definirAfinidade, esquecerTecnica, definirMaestria, ajustarCustoTecnica, maestriaDe,
     estadosDaTecnica, definirEstadosTecnica,
 } from '../../core/forca';
 import { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
@@ -20,12 +19,11 @@ import { ocultoPara } from '../../core/invocacao';
 import { idAlvoPersonagem } from '../../core/alvoCombate';
 import useCegueira, { useNomeNaTela } from '../shared/useCegueira';
 
-// 🌌 A Força: barra, afinidade com cada Lado, técnicas conhecidas (com maestria e Usar) e o catálogo para o Mestre ensinar.
+// 🌌 A Força: barra, afinidade com cada Lado e as técnicas que o personagem APRENDEU (com maestria e Usar).
 // modo 'completo' (Grimório > Elementos, Capítulo 14) mostra tudo; modo 'combate' (Ficha, pág. VIII) só o necessário para usar.
-const normalizar = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// O catálogo inteiro fica no Grimório Supremo (components/forca/CatalogoForca.jsx), onde o Mestre ensina.
 const fmtPct = (v) => `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 const textoCusto = (c) => (!c ? '—' : c.passiva ? 'Passiva (0%)' : c.min === c.max ? fmtPct(c.min) : `${fmtPct(c.min)} a ${fmtPct(c.max)}`);
-const POR_PAGINA = 30;
 
 // 🩸 Resumo de um estado da técnica: "🩸 Sangrando ×2 · ⏳ 3 turnos · teste de Constituição CD 15".
 function textoEstado(e) {
@@ -150,66 +148,6 @@ function CartaoTecnica({ id, ficha, isMestre, atualizar, usar, alvosPossiveis = 
     );
 }
 
-function Catalogo({ ficha, isMestre, atualizar }) {
-    const [lado, setLado] = useState('');
-    const [familia, setFamilia] = useState('');
-    const [categoria, setCategoria] = useState('');
-    const [busca, setBusca] = useState('');
-    const [limite, setLimite] = useState(POR_PAGINA);
-    const conhecidas = conexaoDaForca(ficha).tecnicas;
-    const filtradas = useMemo(() => {
-        const b = normalizar(busca.trim());
-        return CATALOGO_FORCA.filter(t => (!lado || t.lado === lado)
-            && (!familia || (familia === '-' ? !t.familia : t.familia === familia))
-            && (!categoria || t.categoria === categoria)
-            && (!b || normalizar(`${t.nome} ${t.original} ${t.descricao}`).includes(b)));
-    }, [lado, familia, categoria, busca]);
-    const mudar = (fn) => (e) => { fn(e.target.value); setLimite(POR_PAGINA); };
-    return (
-        <Recolhivel className="def-box combate-cartao combate-recolhivel forca-catalogo" resumoClassName="combate-recolhivel-resumo" resumo={<>
-            <span className="combate-cartao-titulo">📚 Catálogo da Força</span>
-            <span className="combate-resumo-info">{CATALOGO_FORCA.length} técnicas · 3 Lados · {FAMILIAS_FORCA.length} Famílias</span>
-        </>}>
-            <div className="forca-filtros">
-                <select className="input-neon" value={lado} onChange={mudar(setLado)} aria-label="Filtrar por Lado">
-                    <option value="">Todos os Lados</option>
-                    {LADOS_FORCA.map(l => <option key={l.id} value={l.id}>{l.icone} {l.rotulo}</option>)}
-                </select>
-                <select className="input-neon" value={familia} onChange={mudar(setFamilia)} aria-label="Filtrar por Família">
-                    <option value="">Todas as Famílias</option>
-                    <option value="-">Sem Família (técnicas dos Lados)</option>
-                    {FAMILIAS_FORCA.map(f => <option key={f.id} value={f.id}>{f.icone} {f.rotulo} — {f.tema}</option>)}
-                </select>
-                <select className="input-neon" value={categoria} onChange={mudar(setCategoria)} aria-label="Filtrar por tipo">
-                    <option value="">Todos os tipos</option>
-                    {CATEGORIAS_FORCA.map(c => <option key={c.id} value={c.id}>{c.icone} {c.rotulo}</option>)}
-                </select>
-                <input className="input-neon" type="search" placeholder="Buscar técnica..." value={busca} onChange={mudar(setBusca)} aria-label="Buscar técnica da Força" />
-            </div>
-            <ul className="forca-catalogo-lista">
-                {filtradas.slice(0, limite).map(t => {
-                    const conhecida = Object.prototype.hasOwnProperty.call(conhecidas, t.id);
-                    const custo = custoDaTecnica(ficha, t.id);
-                    return (
-                        <li key={t.id} className={`forca-catalogo-item forca-tecnica--${t.lado}`}>
-                            <div className="forca-catalogo-texto">
-                                <b>{categoriaDaForca(t.categoria)?.icone} {t.nome}</b>{t.original ? <small> ({t.original})</small> : null}
-                                <span className="forca-catalogo-info"> · {familiaDaForca(t.familia)?.rotulo || ladoDaForca(t.lado)?.rotulo} · {t.custo ? textoCusto(custo) : 'maestria'}</span>
-                                <p>{t.descricao}</p>
-                            </div>
-                            {conhecida ? <span className="forca-selo">✔ Conhecida</span>
-                                : isMestre ? <button type="button" className="btn-neon combate-btn-mini" aria-label={`Ensinar ${t.nome}`} onClick={() => atualizar(f => ensinarTecnica(f, t.id))}>Ensinar</button>
-                                    : null}
-                        </li>
-                    );
-                })}
-            </ul>
-            {filtradas.length === 0 && <p className="combate-nota combate-nota--centro">Nenhuma técnica com esse filtro.</p>}
-            {filtradas.length > limite && <button type="button" className="btn-neon combate-btn-mini" onClick={() => setLimite(l => l + POR_PAGINA)}>Mostrar mais ({filtradas.length - limite})</button>}
-        </Recolhivel>
-    );
-}
-
 export default function ForcaPainel({ modo = 'completo' }) {
     const { ficha, updateFicha, nome } = useFichaAtiva();
     const callSave = useCallSaveAtivo();
@@ -289,11 +227,9 @@ export default function ForcaPainel({ modo = 'completo' }) {
             <section className="def-box combate-cartao forca-conhecidas">
                 <h3 className="combate-cartao-titulo">✨ Técnicas conhecidas ({conhecidas.length})</h3>
                 {conhecidas.length === 0
-                    ? <p className="combate-nota">{isMestre ? (modo === 'combate' ? 'Ensine técnicas no Grimório › Elementos, Capítulo 14 (A Força).' : 'Ensine técnicas pelo Catálogo abaixo.') : 'Nenhuma técnica ainda: o Mestre ensina pelo Catálogo.'}</p>
+                    ? <p className="combate-nota">{isMestre ? 'Ensine técnicas no Compêndio › 📚 Grimório Supremo › 🌌 Técnicas da Força.' : 'Nenhuma técnica ainda: o Mestre ensina pelo Grimório Supremo.'}</p>
                     : <ul className="forca-lista">{conhecidas.map(id => <CartaoTecnica key={id} id={id} ficha={ficha} isMestre={isMestre && modo === 'completo'} atualizar={atualizar} usar={usar} alvosPossiveis={alvosPossiveis} />)}</ul>}
             </section>
-
-            {modo === 'completo' && <Catalogo ficha={ficha} isMestre={isMestre} atualizar={atualizar} />}
         </div>
     );
 }

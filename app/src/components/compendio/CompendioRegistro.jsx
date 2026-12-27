@@ -10,6 +10,7 @@ import ConcederPainel from './ConcederPainel';
 import { NovoModelo, TornarGenerica, AcoesModelo } from './ModelosControles';
 import { listarModelos, capacidadeDoModelo } from '../../core/modelosCapacidade';
 import { professorDaOferta } from '../../services/concessaoCapacidades';
+import CatalogoForca from '../forca/CatalogoForca';
 
 // 📚 REGISTRO DE CAPACIDADES (seção do Compêndio). O catálogo vem das fichas da mesa (core/registroCapacidades.js).
 // Mestre/Co-Mestre: vê tudo, escolhe quem enxerga cada item e aprova os pedidos (a aprovação manda uma oferta de ensinamento
@@ -156,6 +157,9 @@ export default function CompendioRegistro() {
                     })}
                 </div>
             )}
+
+            {/* 🌌 Catálogo inteiro da Força: o Mestre ensina daqui; no Grimório de cada um ficam só as aprendidas. */}
+            {isMestre && <CatalogoForca />}
 
             <input className="input-neon registro-busca" type="text" placeholder="🔍 Buscar por nome, dono ou categoria..." value={busca} onChange={e => setBusca(e.target.value)} />
             <div className="registro-filtros">

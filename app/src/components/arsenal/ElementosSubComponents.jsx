@@ -102,6 +102,8 @@ export function ElementosImportadorIA() {
                             <textarea value={textoDocs} onChange={e => setTextoDocs(e.target.value)} placeholder="Cole aqui os manuscritos, feitiços e grimórios extensos..." style={{ width: '100%', height: '120px', background: 'transparent', padding: '10px', resize: 'vertical' }} />
                             <SeletorBlocosCampo texto={textoDocs} onTexto={setTextoDocs} />
                             <button onClick={gerarPrompt} style={{ width: '100%', marginTop: '10px', padding: '8px' }}>1. Copiar Feitiço de Extração (Prompt)</button>
+                            {/* Já tem o código pronto (ex.: uma transcrição feita fora): pula direto para colar o JSON e ver a prévia. */}
+                            <button type="button" onClick={() => setFase(2)} style={{ width: '100%', marginTop: '6px', padding: '6px', opacity: 0.85 }}>Já tenho o Código Arcano (JSON): colar direto</button>
                             <LerDeImagemIA montarPrompt={() => montarPromptTecnicas(TEXTO_DAS_IMAGENS, nomesElementos, elemSelecionado)} onResposta={(texto) => { setJsonResposta(texto); const ok = lerResposta(texto); if (!ok) setFase(2); return ok; }} />
                         </>
                     ) : fase === 3 ? (
@@ -117,7 +119,7 @@ export function ElementosImportadorIA() {
                         />
                     ) : (
                         <>
-                            <textarea readOnly value={promptGerado} onFocus={e => e.target.select()} aria-label="Instrução para a IA" style={{ width: '100%', height: '60px', background: 'transparent', padding: '10px', marginBottom: '10px', fontSize: '0.8em', opacity: 0.7 }} />
+                            {promptGerado && <textarea readOnly value={promptGerado} onFocus={e => e.target.select()} aria-label="Instrução para a IA" style={{ width: '100%', height: '60px', background: 'transparent', padding: '10px', marginBottom: '10px', fontSize: '0.8em', opacity: 0.7 }} />}
                             <textarea value={jsonResposta} onChange={e => setJsonResposta(e.target.value)} placeholder="Cole o Código Arcano (JSON) devolvido pela IA..." style={{ width: '100%', height: '120px', background: 'transparent', fontFamily: 'monospace', padding: '10px', resize: 'vertical' }} />
                             <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
                                 <button onClick={() => setFase(1)} style={{ flex: 1, padding: '8px' }}>Voltar</button>

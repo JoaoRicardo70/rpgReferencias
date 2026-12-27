@@ -6365,3 +6365,6 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 /* 💠 Custo padrão das Técnicas Elementais (core/custoPadrao.js) */
 .custo-manual-toggle { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 0.75em; opacity: 0.85; cursor: pointer; }
 .dominio-custo-padrao .btn-pequeno { font-size: 0.85em; padding: 3px 8px; }
+
+/* 🌌 Técnicas da Força no Grimório Supremo (components/forca/CatalogoForca.jsx) */
+.registro-forca { margin: 10px 0 14px; }
