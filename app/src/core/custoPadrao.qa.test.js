@@ -10,7 +10,7 @@ const dano = (d) => ({ dadosExtraQtd: d, dadosExtraFaces: 1 });
 describe('faixas: mínimo, máximo e corte acima da régua', () => {
     it.each([
         ['Fogo', 50, 1, 10], ['Fogo Verdadeiro', 150, 10, 20], ['Gelo', 300, 20, 40], ['Gelo Verdadeiro', 750, 40, 60],
-        ['Luz', 750, 50, 60], ['Celestial', 1250, 60, 70], ['Criacao', 1750, 70, 80], ['Vida', 2500, 1, 100],
+        ['Luz', 750, 30, 100], ['Celestial', 1250, 40, 100], ['Criacao', 1750, 60, 100], ['Vida', 2500, 1, 100],
         ['Morte', 2500, 1, 100], ['Vazio', 2500, 1, 100], ['Elemento Madeira', 400, 25, 35], ['Elemento Velocidade', 800, 45, 55],
         ['Magia de Sangue', 750, 20, 60], ['Ki', 750, 1, 80], ['Nen', 750, 30, 50], ['Respiração da Água', 750, 20, 60],
     ])('%s (régua %i): %i%% a %i%%', (elemento, regua, min, max) => {
