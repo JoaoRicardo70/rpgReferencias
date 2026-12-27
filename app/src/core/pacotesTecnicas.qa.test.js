@@ -28,14 +28,24 @@ describe('tecnicasDoPacote', () => {
         const brutos = PACOTES_TECNICAS[0].bruto.map(t => `${t.elemento}|${t.nome}`);
         expect(tecnicas.map(t => `${t.elemento}|${t.nome}`)).toEqual(brutos);
     });
-    it('aplica o custo padrão: Akatsuki (Fogo Verdadeiro, 5d10) = 13%', () => {
-        expect(achar('Akatsuki')).toMatchObject({ elemento: 'Fogo Verdadeiro', dadosExtraQtd: 5, dadosExtraFaces: 10, custoValor: 13 });
+    it('aplica o custo padrão: Akatsuki (Fogo Verdadeiro, 7d10 = 70 na faixa 50–150) = 12%', () => {
+        expect(achar('Akatsuki')).toMatchObject({ elemento: 'Fogo Verdadeiro', dadosExtraQtd: 7, dadosExtraFaces: 10, custoValor: 12 });
     });
     it('toda técnica de elemento com faixa (e não Livre) tem o custo padrão', () => {
         for (const t of tecnicas) {
-            const p = t.energiaCombustao === 'livre' ? null : custoPadraoDaTecnica(t);
+            const p = t.energiaCombustao === 'livre' || t.custoManual ? null : custoPadraoDaTecnica(t); // vários golpes: custo manual pelo total
             if (p) expect([t.nome, t.custoValor]).toEqual([t.nome, p.custo]);
         }
+    });
+    it('vários golpes: custo pelo total e marcado como manual', () => {
+        const espadas = achar('Espadas da convicção');
+        expect(espadas).toMatchObject({ dadosExtraQtd: 10, dadosExtraFaces: 6, custoManual: true });
+        expect(espadas.custoValor).toBe(custoPadraoDaTecnica({ ...espadas, custoManual: false, dadosExtraQtd: 100 }).custo);
+        expect(espadas.notasIA).toMatch(/total dos golpes \(10x\)/);
+        expect(achar('Akatsuki').custoManual).toBeFalsy();
+    });
+    it('suporte não é escalado: Jardim de Avalon segue 7d10', () => {
+        expect(achar('Jardim de Avalon')).toMatchObject({ dadosExtraQtd: 7, dadosExtraFaces: 10 });
     });
     it('estados chegam normalizados', () => {
         const comEstados = tecnicas.filter(t => t.aplicaEstados);

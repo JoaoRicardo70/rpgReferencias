@@ -5,7 +5,7 @@ import { salvarFichaSilencioso, salvarFichaAlvoSilencioso, iniciarSincronizacaoF
 import Recolhivel from '../shared/Recolhivel';
 import { montarModelo } from '../../core/modelosCapacidade';
 import { TIPO_TECNICA } from '../../core/ensinar';
-import { PACOTES_TECNICAS, tecnicasDoPacote, tecnicasForaDosModelos, tecnicasForaDaFicha, adicionarPacoteNaFicha, itemParaModelo } from '../../core/pacotesTecnicas';
+import { PACOTES_TECNICAS, tecnicasDoPacote, tecnicasForaDosModelos, tecnicasForaDaFicha, adicionarPacoteNaFicha, itemParaModelo, modelosDesatualizados } from '../../core/pacotesTecnicas';
 
 // 📦 Pacotes prontos de técnicas no Grimório Supremo (só Mestre/Co-Mestre): põe todas como modelos (sem dono) e/ou entrega todas
 // no Grimório de um personagem. Pula as que já existem (mesmo nome), então clicar de novo não duplica.
@@ -18,6 +18,7 @@ function LinhaPacote({ pacote, modelos, carregado }) {
     const updateFichaAlvo = useStore(s => s.updateFichaAlvo);
     const tecnicas = useMemo(() => tecnicasDoPacote(pacote), [pacote]);
     const faltamModelos = useMemo(() => tecnicasForaDosModelos(tecnicas, modelos), [tecnicas, modelos]);
+    const desatualizados = useMemo(() => modelosDesatualizados(tecnicas, modelos), [tecnicas, modelos]);
     const [aluno, setAluno] = useState('');
     const [aviso, setAviso] = useState('');
     const [ocupado, setOcupado] = useState(false);
@@ -62,6 +63,34 @@ function LinhaPacote({ pacote, modelos, carregado }) {
         setAviso(erro ? `Parei em ${feitos} de ${faltamModelos.length}. ${erro} Clique de novo para continuar.` : `✔ ${feitos} técnica${feitos === 1 ? '' : 's'} no Grimório Supremo, como modelos (📐).`);
     }, [faltamModelos, modelos]);
 
+    // ♻️ Modelos já criados que ficaram diferentes do pacote (ex.: dano ajustado depois): regrava mantendo o id (as cópias já
+    // entregues nas fichas não mudam, como em "Atualizar modelo").
+    const atualizarModelos = useCallback(async () => {
+        if (trava.current || desatualizados.length === 0) return;
+        const nomes = desatualizados.map(d => d.tecnica.nome);
+        if (!window.confirm(`Atualizar ${nomes.length} modelo(s) do pacote com a versão do pacote?\n\n${nomes.slice(0, 15).join(', ')}${nomes.length > 15 ? ` e mais ${nomes.length - 15}` : ''}\n\nCada modelo é SUBSTITUÍDO inteiro: o que você editou à mão nele (texto, dados, efeitos, imagem) se perde. As técnicas já entregues nas fichas não mudam.`)) return;
+        trava.current = true;
+        setOcupado(true);
+        setAviso('');
+        let mapa = { ...(modelos || {}) };
+        let feitos = 0;
+        let erro = '';
+        try {
+            for (let i = 0; i < desatualizados.length; i++) {
+                const { tecnica, modelo } = desatualizados[i];
+                const m = montarModelo({ item: itemParaModelo(tecnica), tipo: TIPO_TECNICA, modelos: mapa, anterior: modelo, agora: Date.now() + i });
+                if (!m.ok) { erro = `${tecnica.nome}: ${m.erro}`; break; }
+                if (!(await salvarModelo(m.modelo))) { erro = 'Não consegui gravar (sem conexão ou o servidor recusou).'; break; }
+                mapa = { ...mapa, [m.modelo.id]: m.modelo };
+                feitos++;
+            }
+        } finally {
+            trava.current = false;
+            setOcupado(false);
+        }
+        setAviso(erro ? `Atualizei ${feitos} de ${desatualizados.length}. ${erro}` : `✔ ${feitos} modelo${feitos === 1 ? '' : 's'} atualizado${feitos === 1 ? '' : 's'}.`);
+    }, [desatualizados, modelos]);
+
     const entregar = useCallback(() => {
         if (!aluno) return;
         let n = 0;
@@ -82,6 +111,9 @@ function LinhaPacote({ pacote, modelos, carregado }) {
                 <button type="button" className="btn-neon registro-botao" disabled={!carregado || ocupado || faltamModelos.length === 0} onClick={adicionarModelos}>
                     {!carregado ? 'Lendo o Grimório Supremo...' : faltamModelos.length === 0 ? '✔ Todas já estão no Grimório Supremo' : `📐 Adicionar ${faltamModelos.length} ao Grimório Supremo`}
                 </button>
+                {carregado && desatualizados.length > 0 && (
+                    <button type="button" className="btn-neon registro-botao" disabled={ocupado} onClick={atualizarModelos}>♻️ Atualizar {desatualizados.length} modelo{desatualizados.length === 1 ? '' : 's'} do pacote</button>
+                )}
             </div>
             <div className="pacote-acoes">
                 <select className="input-neon" value={aluno} onChange={e => { setAluno(e.target.value); setAviso(''); }} aria-label={`Entregar ${pacote.rotulo} para`}>

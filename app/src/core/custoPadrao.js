@@ -3,8 +3,8 @@
 //
 // Cada categoria do Grimório tem uma faixa de custo (% da energia). O custo de uma Técnica sai sozinho
 // pela força dela dentro da faixa:
-//   • elementos com teto de dados (core/limiteDados.js): pelo dano dos dados (qtd x faces) dividido pelo teto do
-//     nível. 0 de dano = custo mínimo; dano no teto (ou acima, se o Mestre liberou) = custo máximo.
+//   • elementos com teto de dados (core/limiteDados.js): pelo dano dos dados (qtd x faces) dentro da faixa de dano do nível,
+//     do piso (teto do nível anterior) ao teto. No piso ou abaixo = custo mínimo; no teto (ou acima) = custo máximo.
 //   • Magias de Ciclo e Arcanas/Negras: pelo Ciclo (1º = mínimo, 10º = máximo).
 //   • categorias sem teto nem Ciclo (Ancestrais, Ki, Nen, Respiração, Portões): pelo teto próprio da técnica
 //     (`limiteDados`, que só o Mestre define no formulário); sem ele, pela régua padrão (REGUA_PADRAO_SEM_NIVEL).
@@ -80,14 +80,14 @@ const num = (v) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 
 // Custo padrão de uma Técnica (objeto com elemento e dados) ou null quando o elemento não tem faixa.
 // Aceita os nomes da ficha (dadosExtraQtd/dadosExtraFaces) e os do formulário (dadosQtd/dadosFaces).
-// Devolve { custo, faixa, fracao, base: 'fixo'|'dados'|'ciclo', dano, limite, ciclo }.
+// Devolve { custo, faixa, fracao, base: 'fixo'|'dados'|'ciclo', dano, limite, piso, ciclo }.
 export function custoPadraoDaTecnica(tecnica) {
     const t = tecnica || {};
     const faixa = faixaCustoDoElemento(t.elemento);
     if (!faixa) return null;
     const montar = (fracao, base, extra = {}) => {
         const f = Math.max(0, Math.min(1, fracao));
-        return { custo: Math.round(faixa.min + (faixa.max - faixa.min) * f), faixa, fracao: f, base, dano: 0, limite: null, ciclo: null, ...extra };
+        return { custo: Math.round(faixa.min + (faixa.max - faixa.min) * f), faixa, fracao: f, base, dano: 0, limite: null, piso: 0, ciclo: null, ...extra };
     };
     if (faixa.min === faixa.max) return montar(0, 'fixo');
     if (faixa.porCiclo) {
@@ -107,7 +107,9 @@ export function custoPadraoDaTecnica(tecnica) {
     const limite = nivel ? nivel.limite : (proprio > 0 ? proprio : null);
     // Sem teto do nível nem teto do Mestre na técnica: a régua padrão.
     const regua = limite || REGUA_PADRAO_SEM_NIVEL;
-    return montar(dano / regua, 'dados', { dano, limite: regua });
+    // Com nível: a faixa de dano começa no piso (teto do nível anterior). Abaixo do piso = custo mínimo; no teto = máximo.
+    const piso = nivel && num(nivel.piso) > 0 && num(nivel.piso) < regua ? num(nivel.piso) : 0;
+    return montar((dano - piso) / (regua - piso), 'dados', { dano, limite: regua, piso });
 }
 
 // Custo que a Técnica deve guardar: o padrão quando há faixa e ela não é manual nem de energia Livre; senão o próprio.

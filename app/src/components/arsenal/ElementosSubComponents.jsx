@@ -39,7 +39,7 @@ import { SeletorBlocosCampo } from '../shared/SeletorBlocosTexto';
 
 // De onde saiu o custo padrão (core/custoPadrao.js), para a dica do campo Custo.
 function textoBaseCusto(p) {
-    if (p.base === 'dados') return ` · dano ${p.dano} de ${p.limite}`;
+    if (p.base === 'dados') return p.piso ? ` · dano ${p.dano} na faixa ${p.piso}–${p.limite}` : ` · dano ${p.dano} de ${p.limite}`;
     if (p.base === 'ciclo') return ` · ${p.ciclo}º`;
     return '';
 }

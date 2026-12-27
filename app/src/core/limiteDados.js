@@ -8,20 +8,22 @@
 //   Kekkei Genkai 400 · Kekkei Touta 800.
 // Elementos fora dessa lista (Neutro, Cinético, Magias de Ciclo, Aura, Corpo...) não têm limite.
 // A Técnica pode trazer um `limiteDados` próprio (o Mestre libera um teto diferente do padrão).
+// `piso`: o dano dos dados onde o nível COMEÇA (o teto do nível anterior). Do piso ao teto fica a faixa de dano do nível: o custo
+// padrão (core/custoPadrao.js) vai do mínimo ao máximo da faixa de custo conforme o dano anda do piso ao teto.
 // ==========================================
 import { normalizarNome } from './polaridade.js';
 
 export const NIVEIS_LIMITE_DADOS = [
-    { id: 'basicos', rotulo: 'Elementos Básicos', limite: 50, elementos: ['fogo', 'raio', 'vento', 'agua', 'terra'] },
-    { id: 'basicos_verdadeiros', rotulo: 'Elementos Básicos Verdadeiros', limite: 150, verdadeiro: true, elementos: ['fogo', 'raio', 'vento', 'agua', 'terra'] },
-    { id: 'avancados', rotulo: 'Elementos Avançados', limite: 300, elementos: ['solar', 'energia', 'gelo', 'vacuo', 'natureza'] },
-    { id: 'avancados_verdadeiros', rotulo: 'Elementos Avançados Verdadeiros', limite: 750, verdadeiro: true, elementos: ['solar', 'energia', 'gelo', 'vacuo', 'natureza'] },
-    { id: 'primordiais', rotulo: 'Elementos Primordiais', limite: 750, elementos: ['luz', 'trevas', 'ether', 'eter'] },
-    { id: 'primordiais_verdadeiros', rotulo: 'Elementos Primordiais Verdadeiros', limite: 1250, verdadeiroOpcional: true, elementos: ['celestial', 'infernal', 'caos'] },
-    { id: 'absolutos', rotulo: 'Elementos Primordiais Absolutos', limite: 1750, elementos: ['criacao', 'destruicao', 'cosmos'] },
-    { id: 'astrais', rotulo: 'Elementos Astrais', limite: 2500, elementos: ['vida', 'morte', 'vazio'] },
-    { id: 'kekkei_genkai', rotulo: 'Kekkei Genkai', limite: 400, elementos: ['madeira', 'mineral', 'cinzas', 'igneo', 'lava', 'vapor', 'nevoa', 'tempestade', 'areia', 'tufao'] },
-    { id: 'kekkei_touta', rotulo: 'Kekkei Touta', limite: 800, elementos: ['velocidade', 'poeira', 'veneno', 'cal', 'carbono', 'calor', 'som', 'magnetismo'] }
+    { id: 'basicos', rotulo: 'Elementos Básicos', limite: 50, piso: 5, elementos: ['fogo', 'raio', 'vento', 'agua', 'terra'] },
+    { id: 'basicos_verdadeiros', rotulo: 'Elementos Básicos Verdadeiros', limite: 150, piso: 50, verdadeiro: true, elementos: ['fogo', 'raio', 'vento', 'agua', 'terra'] },
+    { id: 'avancados', rotulo: 'Elementos Avançados', limite: 300, piso: 150, elementos: ['solar', 'energia', 'gelo', 'vacuo', 'natureza'] },
+    { id: 'avancados_verdadeiros', rotulo: 'Elementos Avançados Verdadeiros', limite: 750, piso: 300, verdadeiro: true, elementos: ['solar', 'energia', 'gelo', 'vacuo', 'natureza'] },
+    { id: 'primordiais', rotulo: 'Elementos Primordiais', limite: 750, piso: 300, elementos: ['luz', 'trevas', 'ether', 'eter'] },
+    { id: 'primordiais_verdadeiros', rotulo: 'Elementos Primordiais Verdadeiros', limite: 1250, piso: 750, verdadeiroOpcional: true, elementos: ['celestial', 'infernal', 'caos'] },
+    { id: 'absolutos', rotulo: 'Elementos Primordiais Absolutos', limite: 1750, piso: 1250, elementos: ['criacao', 'destruicao', 'cosmos'] },
+    { id: 'astrais', rotulo: 'Elementos Astrais', limite: 2500, piso: 1750, elementos: ['vida', 'morte', 'vazio'] },
+    { id: 'kekkei_genkai', rotulo: 'Kekkei Genkai', limite: 400, piso: 150, elementos: ['madeira', 'mineral', 'cinzas', 'igneo', 'lava', 'vapor', 'nevoa', 'tempestade', 'areia', 'tufao'] },
+    { id: 'kekkei_touta', rotulo: 'Kekkei Touta', limite: 800, piso: 400, elementos: ['velocidade', 'poeira', 'veneno', 'cal', 'carbono', 'calor', 'som', 'magnetismo'] }
 ];
 
 // "Elemento Madeira" -> chave 'madeira'; "Fogo Verdadeiro" -> { chave: 'fogo', verdadeiro: true }.

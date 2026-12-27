@@ -327,7 +327,7 @@ describe('resumirTecnicaImportada', () => {
         const s = resumirTecnicaImportada(o);
         expect(s).toContain('Fogo');
         expect(s).toContain('2d6');
-        expect(s).toContain('custo 3–13% mana'); // 💠 padrão de Elementos Básicos: 12 de 50 = 3%, com a margem de 10
+        expect(s).toContain('custo 2–12% mana'); // 💠 padrão de Elementos Básicos: 12 na faixa 5–50 = 2%, com a margem de 10
         expect(s).toContain('alcance 3Q');
         expect(s).toContain('área 2Q');
         expect(s).toContain('1×/cena');

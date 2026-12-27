@@ -66,7 +66,7 @@ describe('formulário: edição', () => {
         faz(() => probe.editarElem(1));
         faz(() => probe.setDadosQtd(2));
         salvar();
-        expect(magia(1).custoValor).toBe(Math.round(1 + 9 * 20 / 50));
+        expect(magia(1).custoValor).toBe(Math.round(1 + 9 * (20 - 5) / 45)); // faixa de dano dos Básicos: 5–50
         expect(magia(1).custoManual).toBeFalsy();
         expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/voltou ao padrão/));
     });

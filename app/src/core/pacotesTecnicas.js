@@ -6,8 +6,9 @@
 // ==========================================
 import natsuElementos from './pacotes/natsuElementos.json';
 import { prepararImportacaoTecnicas, montarTecnicaFinal } from './importadorTecnicas.js';
-import { listarModelos, LIMITE_DESCRICAO_MODELO } from './modelosCapacidade.js';
+import { listarModelos, limparParaModelo, LIMITE_DESCRICAO_MODELO } from './modelosCapacidade.js';
 import { TIPO_TECNICA } from './ensinar.js';
+import { custoPadraoDaTecnica } from './custoPadrao.js';
 
 export const PACOTES_TECNICAS = [
     {
@@ -21,12 +22,26 @@ export const PACOTES_TECNICAS = [
 const chave = (v) => String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // As técnicas de um pacote já no formato de ficha.ataquesElementais (sem id). Só as válidas.
+// `golpes` (só no pacote): técnica de vários golpes (ex.: 10 espadas de 10d6). O custo padrão olharia um golpe só e sairia barato
+// demais; aqui ele é calculado pelo TOTAL dos golpes e fica como custo manual (o formulário e o "aplicar padrão" não o desfazem).
 export function tecnicasDoPacote(pacote) {
     const bruto = pacote && Array.isArray(pacote.bruto) ? pacote.bruto : [];
     const elementos = [...new Set(bruto.map(t => t && t.elemento).filter(Boolean))];
     return prepararImportacaoTecnicas(bruto, { elementos, elementoPadrao: 'Neutro' }, 1)
-        .filter(it => it.valido && it.objeto && String(it.objeto.nome || '').trim())
-        .map(it => { const { id, ...resto } = montarTecnicaFinal(it.objeto, undefined); return resto; }); // eslint-disable-line no-unused-vars
+        .map((it, i) => ({ it, golpes: Number(bruto[i] && bruto[i].golpes) || 1 }))
+        .filter(({ it }) => it.valido && it.objeto && String(it.objeto.nome || '').trim())
+        .map(({ it, golpes }) => {
+            const { id, ...resto } = montarTecnicaFinal(it.objeto, undefined); // eslint-disable-line no-unused-vars
+            if (golpes > 1 && resto.energiaCombustao !== 'livre') {
+                const p = custoPadraoDaTecnica({ ...resto, dadosExtraQtd: Math.round((Number(resto.dadosExtraQtd) || 0) * golpes) });
+                if (p) {
+                    resto.custoValor = p.custo;
+                    resto.custoManual = true;
+                    resto.notasIA = `${resto.notasIA ? `${resto.notasIA}\n` : ''}Custo pelo total dos golpes (${golpes}x): ${p.custo}%.`;
+                }
+            }
+            return resto;
+        });
 }
 
 // Quais ainda não existem como modelo (mesmo nome) no Grimório Supremo.
@@ -36,6 +51,21 @@ export function tecnicasForaDosModelos(tecnicas, modelos) {
     return (Array.isArray(tecnicas) ? tecnicas : []).filter(t => !nomes.has(chaveModelo(t.nome)));
 }
 const chaveModelo = (v) => String(v || '').trim().slice(0, 60).trim().toLowerCase();
+
+// Modelos do pacote que já existem (mesmo nome) mas ficaram diferentes do pacote (ex.: o dano foi ajustado depois).
+// Devolve [{ tecnica, modelo }] para "Atualizar modelos".
+export function modelosDesatualizados(tecnicas, modelos) {
+    const porNome = new Map(listarModelos(modelos).filter(m => m.tipo === TIPO_TECNICA).map(m => [chaveModelo(m.item.nome), m]));
+    // Compara o item inteiro, já limpo do jeito que vai para o modelo (qualquer campo do pacote que mudar conta).
+    const ordenar = (v) => (Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordenar(v[k])])) : v);
+    const campos = (o) => JSON.stringify(ordenar(limparParaModelo(o, TIPO_TECNICA)));
+    return (Array.isArray(tecnicas) ? tecnicas : []).map((t) => {
+        const modelo = porNome.get(chaveModelo(t.nome));
+        if (!modelo) return null;
+        const esperado = itemParaModelo(t);
+        return campos(modelo.item) === campos({ ...esperado, nome: modelo.item.nome }) ? null : { tecnica: t, modelo };
+    }).filter(Boolean);
+}
 
 // O modelo genérico tira as notas do dono (notasIA): as regras extras da transcrição vão para o fim da descrição, para não se perderem.
 export function itemParaModelo(tecnica) {

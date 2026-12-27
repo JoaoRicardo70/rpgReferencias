@@ -20,7 +20,7 @@ describe('faixas: mínimo, máximo e corte acima da régua', () => {
     });
     it('Fogo 5d10 = 10%; metade do teto arredonda', () => {
         expect(custo('Fogo', { dadosExtraQtd: 5, dadosExtraFaces: 10 })).toBe(10);
-        expect(custo('Fogo', dano(25))).toBe(6); // 5,5
+        expect(custo('Fogo', dano(25))).toBe(5); // faixa de dano 5–50: (25-5)/45 → 5,0
     });
     it('aceita nomes do formulário (dadosQtd/dadosFaces) e strings; negativos/lixo = mínimo', () => {
         expect(custo('Fogo', { dadosQtd: '5', dadosFaces: '10' })).toBe(10);
