@@ -5150,6 +5150,8 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .treino-desbloqueios li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85em; }
 .treino-registros { font-size: 0.8em; color: #aaa; }
 .fusao-cartao { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.fusao-valor { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 0.8em; color: #00ffcc; }
+.fusao-valor .input-neon { width: 90px; }
 .dominio-simples-selo-ativo { color: #00ffcc; }
 .expansao-painel-colisao { font-size: 0.85em; color: #ffcc00; margin-top: 4px; }
 .expansao-painel-plano { margin-top: 4px; }

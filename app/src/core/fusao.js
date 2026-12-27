@@ -1,14 +1,15 @@
 // ==========================================
 // 🔀 FUSÃO DE PODERES — lógica pura. Junta 2 a 4 itens de ficha.poderes que ficam ligados (Formas, Poderes...) num item novo:
-//   poder.fusao = { origens: [{ id?, nome }], perfeita: bool }
+//   poder.fusao = { origens: [{ id?, nome }], perfeita: bool, manuais?: [{ chave, valor }] }
 // `poder.efeitos` tem os efeitos de todas as origens, cada um com `origemFusao` (posição da origem, a partir de 1).
-//   Imperfeita: valem como se as origens estivessem ligadas juntas (x50 e x50 em mformas = x100).
+//   Imperfeita: valem como se as origens estivessem ligadas juntas (x50 e x50 em mformas = x100), ou o valor posto
+//               à mão em `manuais` (core/fusaoConta.js).
 //   Perfeita:   multiplicadores iguais se MULTIPLICAM (x2500). A conta é de core/fusaoConta.js, na leitura (core/estagios.js).
 // Só entram os efeitos ATIVOS: os passivos já valem pelos próprios itens. A Fusão não fica ligada junto com as origens nem com
 // outra Fusão que use uma delas (core/grupoExclusivo.js).
 // ==========================================
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
-import { efeitosPerfeitos } from './fusaoConta.js';
+import { efeitosPerfeitos, lerManuais, valorManualValido } from './fusaoConta.js';
 import { capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
 import { acharPoder, comNomesNasReferencias, semAcento } from './requisitosHabilidade.js';
 import { idCategoriaPoder } from './categoriasPoder.js';
@@ -45,7 +46,8 @@ export function lerFusao(poder) {
     const f = poder && poder.fusao;
     if (!f || typeof f !== 'object') return null;
     const origens = lista(f.origens).map(o => ({ ...(o.id !== undefined && o.id !== null && o.id !== '' ? { id: String(o.id) } : {}), nome: String(o.nome || '').trim() })).filter(o => o.id || o.nome);
-    return origens.length ? { origens, perfeita: f.perfeita === true } : null;
+    const manuais = lerManuais(f);
+    return origens.length ? { origens, perfeita: f.perfeita === true, ...(manuais.length ? { manuais } : {}) } : null;
 }
 
 // Tudo que compõe um item: ele mesmo e, numa Fusão, as origens (e as origens delas).
@@ -63,7 +65,7 @@ export function conflitoDeFusao(ficha, a, b) {
 }
 
 // Efeitos de cada item como estão agora (sub-forma e estágio atuais), marcados com a posição da origem. Uma origem que já é Fusão
-// entra Imperfeita: o produto liberado para ela não fica gravado na nova.
+// entra com a soma: nem o produto liberado para ela nem o valor posto à mão ficam gravados na nova (iriam parar na Perfeita dela).
 const juntarEfeitos = (itens) => itens.flatMap((p, i) => lista(resolverEfeitosEntidade(p.fusao ? { ...p, fusao: null } : p).efeitos)
     .map(e => ({ ...clonar(e), nome: String(e.nome || '').trim() || nomeDe(p), origemFusao: i + 1 })));
 
@@ -120,7 +122,23 @@ export function definirFusaoPerfeita(ficha, id, perfeita) {
     const p = acharPoder(ficha, id);
     const f = lerFusao(p);
     if (!f || f.perfeita === !!perfeita) return false;
-    mudarMantendoVitais(ficha, p, () => { p.fusao = { origens: f.origens, perfeita: !!perfeita }; });
+    mudarMantendoVitais(ficha, p, () => { p.fusao = { ...f, perfeita: !!perfeita }; });
+    return true;
+}
+
+// Põe à mão o valor de um multiplicador na Imperfeita (vazio = volta para a soma automática). false se o valor não serve ou não mudou.
+export function definirValorImperfeita(ficha, id, chave, valor) {
+    const p = acharPoder(ficha, id);
+    const f = lerFusao(p);
+    const vazio = String(valor ?? '').trim() === '';
+    const novo = vazio ? null : valorManualValido(valor);
+    if (!f || !chave || (!vazio && novo === null)) return false;
+    const atual = (f.manuais || []).find(m => m.chave === chave)?.valor ?? null;
+    if (atual === (novo === null ? null : String(novo))) return false;
+    const { manuais = [], ...resto } = f;
+    const outros = manuais.filter(m => m.chave !== chave);
+    const novos = novo === null ? outros : [...outros, { chave, valor: String(novo) }];
+    mudarMantendoVitais(ficha, p, () => { p.fusao = { ...resto, ...(novos.length ? { manuais: novos } : {}) }; });
     return true;
 }
 
@@ -137,7 +155,7 @@ export function atualizarFusao(ficha, id) {
     if (CATEGORIAS_RESTRITAS.has(possiveis[0]) && !possiveis.includes(idCategoriaPoder(p.categoria))) p.categoria = possiveis[0];
     mudarMantendoVitais(ficha, p, () => {
         p.efeitos = [...clonar(juntarEfeitos(itens)), ...clonar(lista(p.efeitos).filter(e => !e.origemFusao))];
-        p.fusao = { origens: itens.map(x => ({ id: String(x.id), nome: nomeDe(x) })), perfeita: f.perfeita };
+        p.fusao = { ...f, origens: itens.map(x => ({ id: String(x.id), nome: nomeDe(x) })) };
     });
     return true;
 }
@@ -145,7 +163,7 @@ export function atualizarFusao(ficha, id) {
 // Cópia para outra ficha (Ensinar, Dar, modelos): vai Imperfeita e só com os nomes; a Perfeita o Mestre libera para cada um.
 export function fusaoParaCopia(copia) {
     const f = lerFusao(copia);
-    if (f) copia.fusao = { origens: f.origens.map(o => ({ nome: o.nome })).filter(o => o.nome), perfeita: false };
+    if (f) copia.fusao = { ...f, origens: f.origens.map(o => ({ nome: o.nome })).filter(o => o.nome), perfeita: false };
     else if (copia) delete copia.fusao;
     return copia;
 }

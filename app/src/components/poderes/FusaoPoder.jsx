@@ -5,8 +5,9 @@ import { CATEGORIAS_PODER, idCategoriaPoder } from '../../core/categoriasPoder';
 import { opcoesDeOrigem } from '../../core/requisitosHabilidade';
 import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import {
-    LIMITE_NOME_FUSAO, MAX_ORIGENS_FUSAO, MIN_ORIGENS_FUSAO, atualizarFusao, categoriasDaFusao, criarFusao, definirFusaoPerfeita, itensParaFundir, lerFusao, previaFusao,
+    LIMITE_NOME_FUSAO, MAX_ORIGENS_FUSAO, MIN_ORIGENS_FUSAO, atualizarFusao, categoriasDaFusao, criarFusao, definirFusaoPerfeita, definirValorImperfeita, itensParaFundir, lerFusao, previaFusao,
 } from '../../core/fusao';
+import { multiplicadoresDaFusao, valorManualValido } from '../../core/fusaoConta';
 
 const categoriaDe = (p) => CATEGORIAS_PODER.find(c => c.id === idCategoriaPoder(p.categoria));
 
@@ -99,6 +100,28 @@ export function FusaoPainel() {
     );
 }
 
+// Valor da Imperfeita posto à mão. Grava ao sair do campo ou com Enter; vazio volta para a soma.
+// Decimal com vírgula na tela: com ponto, "2.125" seria lido como milhar.
+const paraTela = (v) => String(v ?? '').replace('.', ',');
+function ValorImperfeita({ mult, aoGravar }) {
+    const [texto, setTexto] = useState(paraTela(mult.manual));
+    const { atributo, propriedade, quando } = mult.efeito;
+    const [visto, setVisto] = useState(mult.manual);
+    if (visto !== mult.manual) { setVisto(mult.manual); setTexto(paraTela(mult.manual)); }
+    const gravar = () => {
+        const n = valorManualValido(texto);
+        const igual = texto.trim() === '' ? mult.manual === null : n !== null && String(n) === mult.manual;
+        if (igual || !aoGravar(mult.chave, texto)) setTexto(paraTela(mult.manual));
+    };
+    return (
+        <label className="fusao-valor" title="Vale só enquanto a Fusão está Imperfeita. Vazio = soma automática. Não vale nos estágios com efeitos próprios. A Perfeita continua multiplicando os valores das origens.">
+            {String(atributo || '').replace(/_/g, ' ').toUpperCase()} {String(propriedade || '').toUpperCase()}{quando && quando !== 'sempre' ? ` (quando ${String(quando).replace(/[_:]/g, ' ')})` : ''} na Imperfeita: x
+            <input className="input-neon" type="text" inputMode="decimal" value={texto} placeholder={paraTela(mult.automatico)}
+                onChange={e => setTexto(e.target.value)} onBlur={gravar} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        </label>
+    );
+}
+
 // No cartão da Fusão: de onde veio, o estado, e os botões (a Perfeita é só do Mestre).
 export function FusaoNoCartao({ poder }) {
     const { ficha, updateFicha } = useFichaAtiva();
@@ -106,11 +129,19 @@ export function FusaoNoCartao({ poder }) {
     const isMestre = useStore(s => s.isMestre);
     const adicionarAviso = useStore(s => s.adicionarAviso);
     const fusao = useMemo(() => lerFusao(poder), [poder]);
+    const multiplicadores = useMemo(() => multiplicadoresDaFusao(poder), [poder]);
     if (!fusao || !ficha) return null;
     const perfeita = !fusao.perfeita;
     const liberar = () => { updateFicha((f) => { definirFusaoPerfeita(f, poder.id, perfeita); }); callSave(); };
+    const gravarValor = (chave, valor) => {
+        let ok = false;
+        updateFicha((f) => { ok = definirValorImperfeita(f, poder.id, chave, valor); });
+        if (ok) callSave();
+        else adicionarAviso?.('Digite um número a partir de 1, ou deixe vazio para somar.', 'alerta');
+        return ok;
+    };
     const atualizar = () => {
-        if (!window.confirm(`Refazer "${poder.nome}" com os valores de agora de ${fusao.origens.map(o => o.nome).join(' e ')}?\n\nO que você acrescentou à mão na Fusão continua.`)) return;
+        if (!window.confirm(`Refazer "${poder.nome}" com os valores de agora de ${fusao.origens.map(o => o.nome).join(' e ')}?\n\nO que você acrescentou à mão na Fusão continua, inclusive o valor da Imperfeita.`)) return;
         let ok = false;
         updateFicha((f) => { ok = atualizarFusao(f, poder.id); });
         if (ok) callSave();
@@ -119,6 +150,7 @@ export function FusaoNoCartao({ poder }) {
     return (
         <div className="fusao-cartao">
             <span className="hab-selo">🔀 Fusão {fusao.perfeita ? 'Perfeita' : 'Imperfeita'}: {fusao.origens.map(o => o.nome).join(' + ')}</span>
+            {!fusao.perfeita && multiplicadores.map(m => <ValorImperfeita key={m.chave} mult={m} aoGravar={gravarValor} />)}
             <span className="hab-acoes">
                 {isMestre && <button type="button" className={`btn-neon ${perfeita ? 'btn-gold' : ''}`} onClick={liberar}>{perfeita ? '✨ Liberar Fusão Perfeita' : 'Voltar para Imperfeita'}</button>}
                 <button type="button" className="btn-neon" onClick={atualizar}>🔄 Refazer com os valores de agora</button>

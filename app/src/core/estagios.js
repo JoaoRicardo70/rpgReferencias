@@ -225,7 +225,7 @@ export function escalarPorFator(efeitos, fator) {
 export function efeitosDoEstagio(efeitosBase, poder, n = getEstagioAtual(poder)) {
     if (!temEstagios(poder)) return efeitosDaFusao(efeitosBase || [], poder);
     const v = marcoVigente(poder, n);
-    return escalarPorFator(efeitosDaFusao(v.efeitos || efeitosBase || [], poder), fatorDoEstagio(poder, n));
+    return escalarPorFator(efeitosDaFusao(v.efeitos || efeitosBase || [], poder, !!v.efeitos), fatorDoEstagio(poder, n));
 }
 
 // Atalho usado por quem lê p.efeitos direto (Ataque, Mapa, card do Grimório): estágio atual.
