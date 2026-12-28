@@ -2,7 +2,7 @@ import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
-import { irParaCapitulo } from './testeNavegacaoFicha';
+import { irParaCapitulo, comCapituloAcumulativo } from './testeNavegacaoFicha';
 
 // QA — seções recolhíveis (SecaoClassificacao) do capítulo "Marcadores & Adaptação".
 
@@ -15,6 +15,7 @@ const NOMES = { stacks: 'Stacks por Turno', adaptacao: 'Adaptação' };
 const chave = (id) => `rpgClassifSecao_${id}`;
 
 function montar(ficha) {
+    comCapituloAcumulativo(ficha); // o capítulo é do Acumulativo (testeNavegacaoFicha.js)
     const state = { minhaFicha: ficha, updateFicha: vi.fn((cb) => cb(ficha)), isMestre: true };
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
     const r = render(<ClassificacaoPanel />);

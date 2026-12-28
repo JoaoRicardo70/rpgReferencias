@@ -89,8 +89,9 @@ describe('Comum só com o capítulo em uso', () => {
     semUso.forEach(([nome, f]) => {
         it(`sem uso: ${nome}`, () => {
             expect(capituloTemDados(f, 'acumulativo')).toBe(false);
-            expect(capitulosDaParte('comum', f)).toEqual([]);
-            expect(partesVisiveisClassificacao(f)).toEqual([]);
+            // Um Poder Elemental do Grimório leva o Reator (é o capítulo dele), mas nunca Marcadores & Adaptação.
+            expect(capitulosDaParte('comum', f)).toEqual(nome === 'Poder com outra Vertente' ? ['elemental'] : []);
+            if (nome !== 'Poder com outra Vertente') expect(partesVisiveisClassificacao(f)).toEqual([]);
         });
     });
     it('ficha nula/sem combate não quebra', () => {
@@ -114,15 +115,13 @@ describe('nome do Comum', () => {
         const dois = comum(partesVisiveisClassificacao(ficha({}, { leis: [{ n: 1 }], copias: [{ n: 1 }] })));
         expect(dois.label).toBe('Outros capítulos');
     });
-    it('Mestre sempre vê o Comum com acumulativo primeiro (sem Vertente nas partes)', () => {
-        const c = comum(partesVisiveisClassificacao(ficha({}), true));
-        expect(c.capitulos[0]).toBe('acumulativo');
-        expect(c.label).toBe('Marcadores & Adaptação');
+    it('Mestre numa ficha sem nada correspondente: sem Comum', () => {
+        expect(comum(partesVisiveisClassificacao(ficha({}), true))).toBeUndefined();
     });
-    it('Mestre com todas as Vertentes nas partes: Comum só com Realidade e leva esse nome', () => {
-        const f = ficha({ poderVertente: 'Acumulativo', infinityVertente: 'Elemental', singularidadeVertente: 'Conceitual' }, { copias: [] });
+    it('Mestre com todas as Vertentes nas partes e Realidade: Comum só com Realidade e leva esse nome', () => {
+        const f = ficha({ poderVertente: 'Acumulativo', infinityVertente: 'Elemental', singularidadeVertente: 'Conceitual', realidadeTecnica: 1 }, { copias: [] });
         const c = comum(partesVisiveisClassificacao(f, true));
-        expect(c.capitulos).toEqual(['utilitario', 'realidade']);
-        expect(c.label).toBe('Outros capítulos');
+        expect(c.capitulos).toEqual(['realidade']);
+        expect(c.label).toBe('Manipulação de Realidade');
     });
 });

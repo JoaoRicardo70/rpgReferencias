@@ -210,6 +210,7 @@ function SelosHierarquia() {
         });
         callSave();
     };
+    const gravarRealidade = (campo, valor) => { updateFicha(f => { if (!f.hierarquia) f.hierarquia = {}; f.hierarquia[campo] = valor; }); callSave(); };
     return (
         <div className="relicario-selos classif-selos" role="group" aria-label="Selos da Hierarquia (só Mestre e Co-Mestre)">
             <span className="relicario-selos-titulo">🔓 Selos</span>
@@ -221,6 +222,17 @@ function SelosHierarquia() {
                     <span className="relicario-selo-estado">{selos[s.id] ? (s.id === 'singularidade' ? `grau ${grau}` : 'liberado') : 'selado'}</span>
                 </label>
             ))}
+            {/* 🌀 Manipulação de Realidade: o capítulo dela só aparece para quem manipula ou tem Autoridade; é aqui que o Mestre marca */}
+            <span className="classif-selo-realidade">
+                <span aria-hidden="true">🌀</span> Realidade
+                <select className="classif-select" aria-label="Técnica de Realidade (Selos)" value={tecnicaDeRealidade(minhaFicha)} onChange={e => gravarRealidade('realidadeTecnica', Number(e.target.value))}>
+                    {TECNICAS_REALIDADE.map(t => <option key={t.nivel} value={t.nivel}>{t.rotulo}</option>)}
+                </select>
+                <select className="classif-select" aria-label="Autoridade de Realidade (Selos)" value={String(minhaFicha?.hierarquia?.realidadeAutoridade ?? '')} onChange={e => gravarRealidade('realidadeAutoridade', e.target.value)}>
+                    <option value="">Autoridade automática ({infoAutoridade(autoridadeDeRealidade({ hierarquia: { ...(minhaFicha?.hierarquia || {}), realidadeAutoridade: '' } })).rotulo})</option>
+                    {AUTORIDADES_REALIDADE.map(a => <option key={a.id} value={a.id}>{a.rotulo}</option>)}
+                </select>
+            </span>
         </div>
     );
 }

@@ -51,7 +51,7 @@ describe('Stacks por Turno', () => {
         expect(screen.queryByLabelText('Aprovar Fúria')).toBeNull();
     });
     it('Mestre cria já aprovado', () => {
-        montar({ hierarquia: {}, marcadores: [] }, { isMestre: true });
+        montar({ hierarquia: { poderVertente: 'Acumulativo' }, marcadores: [] }, { isMestre: true });
         irParaCapitulo('acumulativo');
         digitar('Nome (Ex: Fúria crescente)', 'Foco');
         digitar('Bônus por stack (Ex: 8)', '2');

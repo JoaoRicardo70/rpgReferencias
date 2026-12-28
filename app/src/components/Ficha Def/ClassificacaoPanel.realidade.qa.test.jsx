@@ -74,14 +74,34 @@ describe('visibilidade', () => {
         expect(degrauAtual()).toBe('A Singularidade');
     });
     it('id inválido gravado cai no padrão', () => {
-        abrir({ hierarquia: { realidadeAutoridade: 'toString' } }, { isMestre: true });
+        abrir({ hierarquia: { realidadeAutoridade: 'toString', realidadeTecnica: 1 } }, { isMestre: true });
         expect(degrauAtual()).toBe('Comum');
     });
 });
 
 describe('Mestre marca', () => {
+    it('ficha sem Realidade: o capítulo some até o Mestre marcar nos Selos', () => {
+        montar({}, { isMestre: true });
+        expect(document.querySelector('[data-capitulo="realidade"], [data-parte-capitulos~="realidade"]')).toBeNull();
+        fireEvent.change(screen.getByLabelText('Técnica de Realidade (Selos)'), { target: { value: '1' } });
+        expect(ficha().hierarquia.realidadeTecnica).toBe(1);
+        expect(sync.salvarFichaSilencioso).toHaveBeenCalled();
+        irParaCapitulo('realidade');
+        expect(tecnica().value).toBe('1');
+    });
+    it('a Autoridade marcada nos Selos também abre o capítulo', () => {
+        montar({}, { isMestre: true });
+        fireEvent.change(screen.getByLabelText('Autoridade de Realidade (Selos)'), { target: { value: 'filho' } });
+        expect(ficha().hierarquia.realidadeAutoridade).toBe('filho');
+        irParaCapitulo('realidade');
+        expect(degrauAtual()).toBe('Filho da Realidade');
+    });
+    it('jogador não vê os controles de Realidade dos Selos', () => {
+        montar({ hierarquia: { realidadeTecnica: 1 } });
+        expect(screen.queryByLabelText('Técnica de Realidade (Selos)')).toBeNull();
+    });
     it('grava Técnica (número) e Autoridade, salva, atualiza escada e dica', () => {
-        abrir({}, { isMestre: true });
+        abrir({ hierarquia: { realidadeTecnica: 1 } }, { isMestre: true });
         expect(tecnica().disabled).toBe(false);
         expect(autoridade().disabled).toBe(false);
         expect(degrauAtual()).toBe('Comum');
@@ -98,7 +118,7 @@ describe('Mestre marca', () => {
         expect(degrauAtual()).toBe('Comum');
     });
     it('a opção Automática mostra o padrão mesmo com marcação', () => {
-        abrir({ hierarquia: { singularidade: '0', realidadeAutoridade: 'comum' } }, { isMestre: true });
+        abrir({ hierarquia: { singularidade: '0', realidadeAutoridade: 'comum', realidadeTecnica: 1 } }, { isMestre: true });
         expect(autoridade().options[0].textContent).toBe('Automática (A Singularidade)');
         expect(degrauAtual()).toBe('Comum');
     });
@@ -111,7 +131,7 @@ describe('Confronto', () => {
         expect(screen.queryByRole('status')).toBeNull();
     });
     it('Mestre vê os NPCs', () => {
-        abrir({}, { isMestre: true });
+        abrir({ hierarquia: { realidadeTecnica: 1 } }, { isMestre: true });
         expect(opcoesConfronto()).toEqual(['Ana', 'Chefe', 'Servo', 'Zed']);
     });
     it('mostra vencedor por autoridade, por técnica e disputa; limpar esconde', () => {
@@ -126,13 +146,13 @@ describe('Confronto', () => {
         expect(screen.queryByRole('status')).toBeNull();
     });
     it('empate vai para a Disputa', () => {
-        abrir({}, { isMestre: true });
+        abrir({ hierarquia: { realidadeTecnica: 1 } }, { isMestre: true, personagens: { ...PERSONAGENS, Ana: { hierarquia: { realidadeTecnica: 1 } } } });
         fireEvent.change(screen.getByLabelText('Confrontar com'), { target: { value: 'Ana' } });
         expect(screen.getByRole('status').textContent).toMatch(/Disputa de Poder/);
         expect(screen.getByRole('status').className).toContain('realidade-resultado--disputa');
     });
     it('sem personagens não quebra', () => {
-        abrir({}, { isMestre: true, personagens: null });
+        abrir({ hierarquia: { realidadeTecnica: 1 } }, { isMestre: true, personagens: null });
         expect(opcoesConfronto()).toEqual([]);
     });
 });

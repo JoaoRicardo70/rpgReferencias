@@ -52,3 +52,12 @@ export function capitulosVisiveis(raiz = document) {
     return Array.from(raiz.querySelectorAll('[data-capitulo]')).map(b => b.textContent.trim());
 }
 
+
+// Marcadores & Adaptação só existe para quem tem o Acumulativo (ou algo dele em uso): dá à ficha de teste um Poder (selado) com essa
+// Vertente, que o Mestre vê. Muta e devolve a MESMA ficha (os testes comparam pelo objeto).
+export function comCapituloAcumulativo(ficha) {
+    if (!ficha || typeof ficha !== 'object') return ficha;
+    if (!ficha.hierarquia || typeof ficha.hierarquia !== 'object') ficha.hierarquia = {};
+    if (!ficha.hierarquia.poderVertente) ficha.hierarquia.poderVertente = 'Acumulativo';
+    return ficha;
+}

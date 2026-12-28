@@ -2,7 +2,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
-import { irParaCapitulo } from './testeNavegacaoFicha';
+import { irParaCapitulo, comCapituloAcumulativo } from './testeNavegacaoFicha';
 
 // ---------------------------------------------------------------------------
 // QA — A Balança de Adaptação (injetar mUnico à mão) e o Cofre de Evolução saíram da Classificação a pedido do usuário: no
@@ -14,6 +14,7 @@ vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
 
 function montar(ficha) {
+    comCapituloAcumulativo(ficha); // o capítulo é do Acumulativo (testeNavegacaoFicha.js)
     const estado = { minhaFicha: ficha, updateFicha: vi.fn((cb) => cb(ficha)), isMestre: true, personagens: {} };
     useStore.mockImplementation((sel) => (sel ? sel(estado) : estado));
     return estado;

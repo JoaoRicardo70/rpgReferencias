@@ -3,13 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
 import { novaTelemetriaZenkai } from '../../core/zenkai';
-import { irParaCapitulo } from './testeNavegacaoFicha';
+import { irParaCapitulo, comCapituloAcumulativo } from './testeNavegacaoFicha';
 
 // Bloco "Zenkai (esta luta)" na pagina Marcadores & Adaptação: somente leitura + "Zerar (sem aplicar)".
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
 
 function montar(ficha) {
+    comCapituloAcumulativo(ficha); // o capítulo é do Acumulativo (testeNavegacaoFicha.js)
     const state = { minhaFicha: ficha, updateFicha: vi.fn((cb) => cb(ficha)), isMestre: true };
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
     return state;

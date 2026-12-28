@@ -8,6 +8,7 @@ import { idVertente } from './vertentes.js';
 import { manipulaRealidade } from './realidade.js';
 import { categoriaDoPoderFicha } from './categoriasPoder.js';
 import { adaptacaoTipoDaFicha } from './adaptacaoTipo.js';
+import { aprendidasDeOutros } from './matrizCopias.js';
 
 // Selos (campo em ficha.hierarquia). A Singularidade guarda o Grau ('0'..'3'); '' = selada.
 export const SELOS_HIERARQUIA = [
@@ -53,11 +54,12 @@ export function valorDoSelo(seloId, liberar, grau) {
 export const CAPITULO_DA_VERTENTE = { Acumulativo: 'acumulativo', Elemental: 'elemental', Conceitual: 'conceitual', Utilitario: 'utilitario' };
 export const CAPITULOS_DE_VERTENTE = ['acumulativo', 'elemental', 'conceitual', 'utilitario'];
 
-// Poder, Infinity ou Singularidade do Grimório com a Vertente Acumulativo (o "mesmo tipo" do capítulo).
+// Poder, Infinity ou Singularidade do Grimório com esta Vertente (o "mesmo tipo" do capítulo dela).
 const CATEGORIAS_DA_HIERARQUIA = new Set(['poder', 'infinity', 'singularidade']);
-function temItemAcumulativo(ficha) {
-    const lista = Array.isArray(ficha?.poderes) ? ficha.poderes : [];
-    return lista.some(p => p && typeof p === 'object' && CATEGORIAS_DA_HIERARQUIA.has(categoriaDoPoderFicha(p)) && idVertente(p.vertente) === 'Acumulativo');
+function temItemDaVertente(ficha, vertente) {
+    const bruta = ficha?.poderes; // o Firebase pode devolver a lista como objeto
+    const lista = Array.isArray(bruta) ? bruta : (bruta && typeof bruta === 'object' ? Object.values(bruta) : []);
+    return lista.some(p => p && typeof p === 'object' && CATEGORIAS_DA_HIERARQUIA.has(categoriaDoPoderFicha(p)) && idVertente(p.vertente) === vertente);
 }
 
 // O capítulo Marcadores & Adaptação está em uso? Nunca some com uma mecânica ligada ou com dados da luta.
@@ -65,17 +67,20 @@ function acumulativoEmUso(ficha) {
     const c = ficha?.combate || {};
     const lista = (v) => (Array.isArray(v) ? v.length > 0 : !!(v && typeof v === 'object' && Object.keys(v).length > 0));
     return lista(ficha?.marcadores) || c.adaptacaoLigada === true || Number(c.adaptacaoTurnos) > 0 || c.zenkaiLigado === true
-        || lista(c.adaptacaoTipos?.golpes) || lista(c.adaptacaoRegras) || temItemAcumulativo(ficha) || !!adaptacaoTipoDaFicha(ficha)
+        || lista(c.adaptacaoTipos?.golpes) || lista(c.adaptacaoRegras) || temItemDaVertente(ficha, 'Acumulativo') || !!adaptacaoTipoDaFicha(ficha)
         || (Array.isArray(ficha?.poderes) && ficha.poderes.some(p => p && p.modelo && p.modelo.adaptacao && p.modelo.adaptacao.ligou === true));
 }
 
 // Algum dado já escrito no capítulo (para nunca esconder uma mecânica que está em uso).
+// Também conta ter no Grimório um Poder/Infinity/Singularidade da Vertente do capítulo.
 export function capituloTemDados(ficha, capitulo) {
     const c = ficha?.combate || {};
-    if (capitulo === 'conceitual') return Array.isArray(c.leis) && c.leis.length > 0;
-    if (capitulo === 'utilitario') return Array.isArray(c.copias) && c.copias.length > 0;
+    if (capitulo === 'conceitual') return (Array.isArray(c.leis) && c.leis.length > 0) || temItemDaVertente(ficha, 'Conceitual');
+    // Utilitário: também o que outros ensinaram e os despertares da Singularidade (a lista "Aprendido de outros" mora na Matriz).
+    if (capitulo === 'utilitario') return (Array.isArray(c.copias) && c.copias.length > 0) || temItemDaVertente(ficha, 'Utilitario') || aprendidasDeOutros(ficha).length > 0;
     if (capitulo === 'acumulativo') return acumulativoEmUso(ficha);
-    return false; // o Reator não guarda lista: só mostra
+    if (capitulo === 'elemental') return temItemDaVertente(ficha, 'Elemental'); // o Reator não guarda lista: só mostra
+    return false;
 }
 
 export const PARTES_CLASSIFICACAO = [
@@ -86,7 +91,8 @@ export const PARTES_CLASSIFICACAO = [
 ];
 
 // Capítulos de cada parte nesta ficha. O capítulo de uma Vertente vai para a parte que a usa; uma Vertente que nenhuma parte
-// liberada usa fica no Comum se tiver dados (ou, para o Mestre, sempre).
+// liberada usa fica no Comum só se estiver em uso (para o Mestre também: cada capítulo aparece só para quem corresponde).
+// Manipulação de Realidade só para quem manipula ou tem Autoridade (o Mestre marca nos Selos).
 export function capitulosDaParte(parteId, ficha, isMestre = false) {
     const h = ficha?.hierarquia || {};
     const selos = lerSelosHierarquia(ficha);
@@ -101,9 +107,9 @@ export function capitulosDaParte(parteId, ficha, isMestre = false) {
         return ['singularidade', ...(ehASingularidade(ficha) ? ['arquivo'] : []), ...(cap ? [cap] : [])];
     }
     const usados = new Set(PARTES_CLASSIFICACAO.filter(p => p.vertente).map(daParte).filter(Boolean));
-    const soltos = CAPITULOS_DE_VERTENTE.filter(c => !usados.has(c) && (isMestre || capituloTemDados(ficha, c)));
-    // 🌀 Manipulação de Realidade (core/realidade.js): para quem manipula ou tem Autoridade sobre ela, e sempre para o Mestre.
-    return [...soltos, ...(isMestre || manipulaRealidade(ficha) ? ['realidade'] : [])];
+    const soltos = CAPITULOS_DE_VERTENTE.filter(c => !usados.has(c) && capituloTemDados(ficha, c));
+    // 🌀 Manipulação de Realidade (core/realidade.js): só para quem manipula ou tem Autoridade sobre ela.
+    return [...soltos, ...(manipulaRealidade(ficha) ? ['realidade'] : [])];
 }
 
 export const parteSeladaParaJogador = (parte, ficha) => !!parte.selo && !lerSelosHierarquia(ficha)[parte.selo];

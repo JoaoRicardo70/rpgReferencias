@@ -23,8 +23,14 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => cleanup());
 
 describe('ClassificacaoPanel — Reator de Ressonância', () => {
-    it('abre sem erro numa ficha sem nada (o Mestre vê o capítulo em Marcadores & Adaptação)', () => {
+    it('ficha sem nada Elemental: nem o Mestre vê o Reator', () => {
         montar({ poderes: [] });
+        render(<ClassificacaoPanel />);
+        expect(document.querySelector('[data-capitulo="elemental"], [data-parte-capitulos~="elemental"]')).toBeNull();
+    });
+
+    it('Poder Elemental ainda selado: o Mestre vê o Reator na parte, sem nível Elemental liberado', () => {
+        montar({ hierarquia: { poderVertente: 'Elemental' }, poderes: [] });
         render(<ClassificacaoPanel />);
         expect(() => irParaCapitulo('elemental')).not.toThrow();
         expect(screen.getByText(/Nenhum nível Elemental/)).toBeTruthy();

@@ -74,10 +74,10 @@ describe('capitulosDaParte', () => {
         expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo' }))).toEqual([]);
         expect(capitulosDaParte('comum', { ...ficha({ poder: false, poderVertente: 'Acumulativo' }), marcadores: [{ nome: 'x' }] })).toEqual(['acumulativo']);
     });
-    it('Comum (Mestre): todas as Vertentes sem dono aparecem', () => {
-        expect(capitulosDaParte('comum', ficha({}), true)).toEqual(['acumulativo', 'elemental', 'conceitual', 'utilitario', 'realidade']);
-        // Mestre: Vertente da parte (mesmo selada) fica na parte
-        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }), true)).toEqual(['conceitual', 'utilitario', 'realidade']);
+    it('Comum (Mestre): só os capítulos que correspondem à ficha, como para o jogador', () => {
+        expect(capitulosDaParte('comum', ficha({}), true)).toEqual([]);
+        // Mestre: Vertente da parte (mesmo selada) fica na parte; Leis em uso vão para o Comum
+        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }, { leis: [{ n: 1 }] }), true)).toEqual(['conceitual']);
     });
     it('capituloTemDados', () => {
         expect(capituloTemDados(ficha({}, { leis: [1] }), 'conceitual')).toBe(true);
@@ -105,8 +105,9 @@ describe('partesVisiveisClassificacao', () => {
         expect(ps.find(p => p.id === 'poder').capitulos).toEqual(['poder', 'acumulativo']);
         expect(ps.find(p => p.id === 'singularidade').capitulos).toEqual(['singularidade', 'arquivo']);
     });
-    it('Mestre vê todas, mesmo seladas', () => {
-        expect(partesVisiveisClassificacao(ficha({}), true).map(p => p.id)).toEqual(PARTES_CLASSIFICACAO.map(p => p.id));
+    it('Mestre vê todas, mesmo seladas (o Comum só com capítulo)', () => {
+        expect(partesVisiveisClassificacao(ficha({}), true).map(p => p.id)).toEqual(['poder', 'infinity', 'singularidade']);
+        expect(partesVisiveisClassificacao(ficha({}, { leis: [{ n: 1 }] }), true).map(p => p.id)).toEqual(PARTES_CLASSIFICACAO.map(p => p.id));
     });
     it('parteSeladaParaJogador: Comum nunca é selada', () => {
         const comum = PARTES_CLASSIFICACAO.find(p => p.id === 'comum');

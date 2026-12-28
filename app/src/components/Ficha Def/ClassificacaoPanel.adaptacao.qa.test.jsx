@@ -2,7 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ClassificacaoPanel from './ClassificacaoPanel';
 import useStore from '../../stores/useStore';
-import { irParaCapitulo } from './testeNavegacaoFicha';
+import { irParaCapitulo, comCapituloAcumulativo } from './testeNavegacaoFicha';
 
 // QA — bloco "🧬 Adaptação (por diferença de Poder)" da página Marcadores & Adaptação.
 
@@ -10,6 +10,7 @@ vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
 
 function montar(ficha) {
+    comCapituloAcumulativo(ficha); // o capítulo é do Acumulativo (testeNavegacaoFicha.js)
     const state = { minhaFicha: ficha, updateFicha: vi.fn((cb) => cb(ficha)), isMestre: true };
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
     return state;

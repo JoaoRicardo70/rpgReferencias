@@ -218,8 +218,8 @@ describe('dentro do ClassificacaoPanel (capítulo Marcadores & Adaptação)', ()
         const painel = screen.getByLabelText('Regras da Adaptação Infinita');
         expect(within(painel).getByText(/\+8 de Acerto por turno/)).toBeTruthy();
     });
-    it('Mestre liga uma regra pelo capítulo do Comum', () => {
-        montarPainel({ hierarquia: {}, marcadores: [], combate: {} }, { isMestre: true });
+    it('Mestre liga uma regra pelo capítulo do Acumulativo (Poder ainda selado)', () => {
+        montarPainel({ hierarquia: { poderVertente: 'Acumulativo' }, marcadores: [], combate: {} }, { isMestre: true });
         irParaCapitulo('acumulativo');
         const painel = screen.getByLabelText('Regras da Adaptação Infinita');
         const caixa = painel.querySelectorAll('input[type="checkbox"]')[0];

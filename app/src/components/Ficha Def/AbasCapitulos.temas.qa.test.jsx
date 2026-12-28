@@ -8,9 +8,9 @@ import { irParaCapitulo, capitulosVisiveis, partesVisiveis } from './testeNavega
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn(), uploadImagem: vi.fn(), salvarFirebaseImediato: vi.fn() }));
 
-function montar({ isMestre = true, armaEspiritual } = {}) {
+function montar({ isMestre = true, armaEspiritual, extra = {} } = {}) {
     const state = {
-        minhaFicha: { inventario: [], notas: [], ...(armaEspiritual ? { armaEspiritual } : {}) }, meuNome: 'Heroi', isMestre, personagens: {},
+        minhaFicha: { inventario: [], notas: [], ...(armaEspiritual ? { armaEspiritual } : {}), ...extra }, meuNome: 'Heroi', isMestre, personagens: {},
         updateFicha: vi.fn(), itemEditandoId: null, setItemEditandoId: vi.fn(),
         efeitosTempArsenal: [], setEfeitosTempArsenal: vi.fn(), efeitosTempPassivosArsenal: [], setEfeitosTempPassivosArsenal: vi.fn(),
     };
@@ -40,18 +40,23 @@ describe.each(['', 'theme-cyber', 'theme-grimorio'])('capítulos em abas no tema
         }
     });
     it('Classificação: quatro partes e cada capítulo abre na sua parte, sem seletor antigo', () => {
-        montar();
+        // Cada capítulo só aparece para quem corresponde: Vertentes nas partes, Leis e Cópias em uso e Realidade marcada vão para o Comum.
+        montar({ extra: { hierarquia: { poderVertente: 'Acumulativo', infinityVertente: 'Elemental', realidadeTecnica: 1 }, combate: { leis: [{ n: 1 }], copias: [{ n: 1 }] } } });
         render(<ClassificacaoPanel />);
         expect(partesVisiveis()).toEqual(['poder', 'infinity', 'singularidade', 'comum']);
         expect(screen.queryByText(/FOLHEAR|CAPÍTULO 1 DE/)).toBeNull();
         const parteAtiva = () => document.querySelector('[data-parte][aria-pressed="true"]').dataset.parte;
-        // Sem Vertente escolhida, os capítulos de Vertente ficam (para o Mestre) em Marcadores & Adaptação.
         for (const [id, parte] of [['poder', 'poder'], ['infinity', 'infinity'], ['singularidade', 'singularidade'],
-            ['acumulativo', 'comum'], ['elemental', 'comum'], ['conceitual', 'comum'], ['utilitario', 'comum'], ['realidade', 'comum']]) {
+            ['acumulativo', 'poder'], ['elemental', 'infinity'], ['conceitual', 'comum'], ['utilitario', 'comum'], ['realidade', 'comum']]) {
             irParaCapitulo(id);
             expect(parteAtiva()).toBe(parte);
             expect(pressionadas()).toEqual([id]);
         }
+    });
+    it('Classificação de ficha sem nada correspondente: nem o Mestre vê o Comum', () => {
+        montar();
+        render(<ClassificacaoPanel />);
+        expect(partesVisiveis()).toEqual(['poder', 'infinity', 'singularidade']);
     });
 });
 

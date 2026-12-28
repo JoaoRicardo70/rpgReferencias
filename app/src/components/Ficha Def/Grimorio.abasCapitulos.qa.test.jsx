@@ -7,8 +7,8 @@ import useStore from '../../stores/useStore';
 vi.mock('../../stores/useStore');
 vi.mock('../../services/firebase-sync', () => ({ salvarFichaSilencioso: vi.fn() }));
 
-function montarStore(isMestre = true) {
-    const ficha = { inventario: [], notas: [], combate: {}, armaEspiritual: { nome: '', passivas: [], runas: [], formas: [], formasVerdadeiras: [] } };
+function montarStore(isMestre = true, extra = {}) {
+    const ficha = { inventario: [], notas: [], combate: {}, armaEspiritual: { nome: '', passivas: [], runas: [], formas: [], formasVerdadeiras: [] }, ...extra };
     const state = {
         minhaFicha: ficha, meuNome: 'Heroi', isMestre, updateFicha: vi.fn((cb) => cb(ficha)),
         itemEditandoId: null, setItemEditandoId: vi.fn(),
@@ -57,23 +57,27 @@ describe.each([
 
 // A Classificação está em partes (Poder, Infinity, Singularidade e Marcadores & Adaptação), cada uma com as suas abas.
 describe('Classificação no Grimório', () => {
-    const abrirComum = () => fireEvent.click(screen.getByRole('button', { name: /Marcadores & Adaptação/ }));
+    const abrirComum = () => fireEvent.click(screen.getByRole('button', { name: /Outros capítulos/ }));
+    // Só aparece o que corresponde à ficha: Poder Acumulativo (Marcadores & Adaptação dentro dele) e Leis/Cópias em uso no Comum.
+    const comCapitulos = { hierarquia: { poderVertente: 'Acumulativo' }, combate: { leis: [{ n: 1 }], copias: [{ n: 1 }] } };
     it('fora do Grimório também há partes e abas (no lugar de folhear)', () => {
         document.body.className = 'theme-cyber';
-        montarStore();
+        montarStore(true, comCapitulos);
         render(<ClassificacaoPanel />);
         expect(screen.getByRole('group', { name: 'Partes da Classificação' }).querySelectorAll('button')).toHaveLength(4);
         abrirComum();
-        expect(screen.getByRole('group', { name: 'Capítulos: Marcadores & Adaptação' }).querySelectorAll('button')).toHaveLength(5);
+        expect(screen.getByRole('group', { name: 'Capítulos: Outros capítulos' }).querySelectorAll('button')).toHaveLength(2);
         expect(screen.queryByText(/FOLHEAR/)).toBeNull();
     });
     it('troca de capítulo com um clique e mantém ao trocar o tema', async () => {
         document.body.className = 'theme-grimorio';
-        montarStore();
+        montarStore(true, comCapitulos);
         render(<ClassificacaoPanel />);
         expect(pressionada()).toContain('Poder');
-        abrirComum();
+        fireEvent.click(screen.getByRole('button', { name: 'Marcadores & Adaptação' }));
         expect(pressionada()).toContain('Marcadores & Adaptação');
+        abrirComum();
+        expect(pressionada()).toContain('Distorção Conceitual');
         fireEvent.click(screen.getByRole('button', { name: 'Matriz Utilitária' }));
         expect(pressionada()).toContain('Matriz Utilitária');
         await act(async () => { document.body.className = 'theme-cyber'; });
