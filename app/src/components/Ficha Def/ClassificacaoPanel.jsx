@@ -5,6 +5,8 @@ import { fatorAdaptacao, getTurnosAdaptacao, mediaAdaptacao, zerarAdaptacao } fr
 import AdaptacaoPorTipo from './AdaptacaoPorTipo';
 import AdaptacaoOrigem from './AdaptacaoOrigem';
 import AdaptacaoFracao from './AdaptacaoFracao';
+import AdaptacaoInfinitaPainel from './AdaptacaoInfinitaPainel';
+import { zerarAdaptacaoInfinita } from '../../core/adaptacaoInfinita';
 import { zenkaiLigado, calcularZenkai, zerarZenkai, lerTelemetriaZenkai } from '../../core/zenkai';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
@@ -68,10 +70,11 @@ export function ClassificacaoProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const partes = useMemo(() => partesVisiveisClassificacao(minhaFicha, isMestre), [minhaFicha, minhaFicha?.hierarquia, minhaFicha?.combate, isMestre]);
     const [parteId, setParteId] = useState(null);
-    const parteAtual = partes.find(p => p.id === parteId) || partes[0];
-    const capitulos = useMemo(() => parteAtual.capitulos.map(id => ({ id, ...LABEL_CAPITULO_CLASSIFICACAO[id] })), [parteAtual]);
+    // Jogador sem nenhuma parte liberada e sem capítulo em uso: a página fica com o aviso (parteAtual null).
+    const parteAtual = partes.find(p => p.id === parteId) || partes[0] || null;
+    const capitulos = useMemo(() => (parteAtual ? parteAtual.capitulos.map(id => ({ id, ...LABEL_CAPITULO_CLASSIFICACAO[id] })) : []), [parteAtual]);
     const [abaEscolhida, setAbaAtual] = useState(null);
-    const abaAtual = capitulos.some(c => c.id === abaEscolhida) ? abaEscolhida : capitulos[0].id;
+    const abaAtual = capitulos.some(c => c.id === abaEscolhida) ? abaEscolhida : (capitulos[0] ? capitulos[0].id : null);
     const escolherParte = useCallback((id) => { setParteId(id); setAbaAtual(null); }, []);
 
     // Funções de Save
@@ -119,6 +122,7 @@ const AreaMagica = ({ valor, onChange, placeholder, styleExtra = {}, disabled = 
 // Partes no topo (as seladas só o Mestre vê, com 🔒) e, embaixo, os capítulos da parte em abas.
 function ClassificacaoNavegacao() {
     const { abaAtual, setAbaAtual, partes, parteAtual, escolherParte, capitulos, isMestre, minhaFicha } = useClassificacao();
+    if (!parteAtual) return <p className="classif-vazio" role="status">Nada da Hierarquia da Alma liberado ainda: quem libera Poder, Infinity e Singularidade é o Mestre.</p>;
     return (
         <>
             {partes.length > 1 && (
@@ -521,7 +525,7 @@ function SecaoClassificacao({ id, icone, titulo, resumo, ativa, children }) {
 // ⚖️ CAPÍTULO 2: MARCADORES DE CENA E ADAPTAÇÃO
 // ==========================================
 function PaginaMarcadores() {
-    const { minhaFicha, updateFicha, callSave, novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor } = useClassificacao();
+    const { minhaFicha, updateFicha, callSave, nomeFicha, novoTrackerNome, setNovoTrackerNome, novoTrackerValor, setNovoTrackerValor } = useClassificacao();
     const isMestre = useStore(s => s.isMestre);
     const meuNome = useStore(s => s.meuNome);
     const marcadores = marcadoresDaFicha(minhaFicha);
@@ -540,7 +544,8 @@ function PaginaMarcadores() {
         if (!window.confirm('Apagar todos os Stacks por Turno desta cena e zerar a Adaptação da luta?')) return;
         updateFicha(f => {
             f.marcadores = [];
-            if (f.combate) zerarAdaptacao(f);
+            // As regras da Adaptação Infinita são do Mestre: só ele zera o que elas renderam.
+            if (f.combate) { zerarAdaptacao(f); if (isMestre) zerarAdaptacaoInfinita(f); }
         });
         callSave();
     };
@@ -666,6 +671,8 @@ function PaginaMarcadores() {
             </div>
             </SecaoClassificacao>
             <AdaptacaoPorTipo ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} />
+            {/* ♾️ Regras da Adaptação Infinita (core/adaptacaoInfinita.js): o Mestre liga; o jogador vê as ligadas */}
+            <AdaptacaoInfinitaPainel ficha={minhaFicha} updateFicha={updateFicha} salvar={callSave} isMestre={isMestre} nome={nomeFicha || meuNome} />
             {/* 💥 ZENKAI (acompanhamento da luta) */}
             <BlocoZenkai />
         </div>

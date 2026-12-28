@@ -79,12 +79,13 @@ describe('Classificação no Grimório', () => {
         await act(async () => { document.body.className = 'theme-cyber'; });
         expect(pressionada()).toContain('Matriz Utilitária');
     });
-    it('jogador sem selos só vê Marcadores & Adaptação', () => {
+    it('jogador sem selos e sem Acumulativo em uso: nenhuma parte, só o aviso', () => {
         document.body.className = 'theme-grimorio';
         montarStore(false);
         render(<ClassificacaoPanel />);
         expect(screen.queryByRole('group', { name: 'Partes da Classificação' })).toBeNull();
-        expect(screen.getByRole('group', { name: 'Capítulos: Marcadores & Adaptação' }).querySelectorAll('button')).toHaveLength(1);
+        expect(screen.queryByRole('group', { name: 'Capítulos: Marcadores & Adaptação' })).toBeNull();
+        expect(screen.getByText(/Nada da Hierarquia da Alma liberado ainda/)).toBeTruthy();
     });
 });
 

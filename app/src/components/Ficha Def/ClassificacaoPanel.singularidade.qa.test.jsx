@@ -41,9 +41,14 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
 afterEach(() => { cleanup(); useStore.setState({ isMestre: false, personagens: {}, avisosAcao: [] }); });
 
 describe('Partes e abas', () => {
-    it('jogador sem selos: só a Comum (sem botões de parte)', () => {
+    it('jogador sem selos e sem nada em uso: nenhuma parte, só o aviso', () => {
         montar({ hierarquia: {} }, { isMestre: false });
         expect(partesVisiveis()).toEqual([]);
+        expect(capitulosAbas()).toEqual([]);
+        expect(screen.getByText(/Nada da Hierarquia da Alma liberado ainda/)).toBeTruthy();
+    });
+    it('jogador sem selos com Stacks em uso: Marcadores & Adaptação continua', () => {
+        montar({ hierarquia: {}, marcadores: [{ id: 'm1', nome: 'Fúria', alvo: 'acerto', bonus: 2, stacks: 1, aprovado: true }] }, { isMestre: false });
         expect(capitulosAbas()[0]).toBe('acumulativo');
     });
     it('jogador Grau 0: Singularidade + Comum; a parte tem Singularidade e Arquivo', () => {
@@ -56,7 +61,10 @@ describe('Partes e abas', () => {
     });
     it('jogador Grau 1: sem Arquivo', () => {
         montar(natsu({}, { singularidade: '1' }), { isMestre: false });
-        expect(document.querySelector('[data-parte="singularidade"]').dataset.parteCapitulos).toBe('singularidade');
+        // Só a Singularidade (Grau 1 não manipula a Realidade e nada do Comum está em uso): sem botões de parte.
+        expect(partesVisiveis()).toEqual([]);
+        expect(capitulosAbas()).not.toContain('arquivo');
+        expect(capitulosAbas()).not.toContain('acumulativo');
     });
     it('Mestre vê as quatro partes, as seladas com 🔒', () => {
         montar(natsu());

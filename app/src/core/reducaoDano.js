@@ -15,6 +15,7 @@
 //      (ativa: false = desligada);
 //   2. efeitos ativos (Poderes/Itens/Passivas/Classe...) com o atributo REDUCAO_DANO — qualquer dano;
 //      e a Adaptação por tipo de ataque (core/adaptacaoTipo.js), que cresce com os golpes do mesmo tipo recebidos na luta;
+//      e a Adaptação Infinita (core/adaptacaoInfinita.js): Resistente/Imune pelo número de golpes do mesmo elemento;
 //   3. Afinidades da Ficha contra o elemento do golpe: Resistente 50%, Imune 100%, Vulnerável −100%.
 // Redução em VALOR FIXO ("nega 10 de todo dano"): campo `fixo` da Habilidade de Redução e o efeito reducao_dano_fixa. Entra no FIM, depois de todas
 // as porcentagens (inclusive Cenário e Domínio), uma por golpe, e nunca deixa o dano abaixo de 0.
@@ -25,6 +26,7 @@ import { listarEfeitosDeAtributo } from './percepcaoPoder.js';
 import { getPolaridadeElemento } from './polaridade.js';
 import { chaveElemento } from './elementos.js';
 import { resistenciaAdaptada } from './adaptacaoTipo.js';
+import { resistenciaInfinita } from './adaptacaoInfinita.js';
 import { normalizarTipoGolpe } from './tipoGolpe.js';
 import { PREFIXO_CATEGORIA, elementoNaCategoria, normalizarAlvoDano, rotuloAlvoDano } from './alvoDano.js';
 import { elementoConvertido } from './converterElemento.js';
@@ -199,6 +201,10 @@ export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGo
 
     const adaptada = resistenciaAdaptada(ficha, elementoDoGolpe, tipos);
     if (adaptada) empurrar({ nome: adaptada.nome, percentual: adaptada.percentual, origem: 'adaptacao' }, naturezaDaReducaoDeEfeito(ficha, { nome: adaptada.fonte, alvo: adaptada.tipo }));
+    // ♾️ Adaptação Infinita (core/adaptacaoInfinita.js): Resistente/Imune pelo número de golpes do mesmo elemento, ou imune a tudo depois de cair a 0.
+    // Pelo elemento ORIGINAL do golpe (o mesmo que o Feed contou), como a Adaptação por tipo logo acima.
+    const infinita = resistenciaInfinita(ficha, elementoDoGolpe);
+    if (infinita) empurrar({ nome: infinita.nome, percentual: infinita.percentual, origem: 'adaptacao' }, NATUREZA_OUTRA);
 
     const af = ficha.afinidades;
     if (af && el && el !== 'fisico') {

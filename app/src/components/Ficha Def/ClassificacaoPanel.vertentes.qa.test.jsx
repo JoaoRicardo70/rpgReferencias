@@ -26,8 +26,13 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
 afterEach(() => { cleanup(); useStore.setState({ isMestre: false, personagens: {}, avisosAcao: [] }); });
 
 describe('Stacks por Turno', () => {
-    it('jogador cria: fica "aguardando o Mestre" e pendente; Mestre aprova', () => {
+    it('jogador sem Acumulativo e sem Stacks: não vê o capítulo', () => {
         montar({ hierarquia: {}, marcadores: [] });
+        expect(document.querySelector('[data-capitulo="acumulativo"], [data-parte-capitulos~="acumulativo"]')).toBeNull();
+    });
+    it('jogador cria: fica "aguardando o Mestre" e pendente; Mestre aprova', () => {
+        // O capítulo é do Acumulativo: aparece dentro do Poder liberado com essa Vertente.
+        montar({ hierarquia: { poder: true, poderVertente: 'Acumulativo' }, marcadores: [] });
         irParaCapitulo('acumulativo');
         digitar('Nome (Ex: Fúria crescente)', 'Fúria');
         digitar('Bônus por stack (Ex: 8)', '3');

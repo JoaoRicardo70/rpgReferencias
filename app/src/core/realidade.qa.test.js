@@ -126,9 +126,10 @@ describe('Leis da Cena x Autoridade de Realidade', () => {
 
 describe('capítulo Manipulação de Realidade', () => {
     it('Mestre sempre vê; jogador só se manipula; sempre no fim da parte comum', () => {
-        expect(capitulosDaParte('comum', {}, false)).toEqual(['acumulativo']);
-        expect(capitulosDaParte('comum', r('comum', 0), false)).toEqual(['acumulativo']);
-        expect(capitulosDaParte('comum', r('toString', 0), false)).toEqual(['acumulativo']);
+        // Sem Acumulativo nem nada em uso o Comum fica vazio (Marcadores & Adaptação é capítulo do Acumulativo).
+        expect(capitulosDaParte('comum', {}, false)).toEqual([]);
+        expect(capitulosDaParte('comum', r('comum', 0), false)).toEqual([]);
+        expect(capitulosDaParte('comum', r('toString', 0), false)).toEqual([]);
         expect(capitulosDaParte('comum', {}, true).at(-1)).toBe('realidade');
         for (const f of [r('', 1), r('filho', 0), { hierarquia: { singularidade: '0' } }]) {
             expect(capitulosDaParte('comum', f, false).at(-1)).toBe('realidade');

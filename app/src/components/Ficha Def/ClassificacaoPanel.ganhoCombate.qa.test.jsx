@@ -17,7 +17,9 @@ function montar(ficha) {
 const irParaAdaptacao = () => irParaCapitulo('acumulativo');
 const verg = (adaptacao, origem, extra = {}) => ({ id: 'v1', nome: 'Verg Avesta', modelo: { id: 'vergAvesta', partes: ['acumuloDeDano', 'crescimentoAdaptacao'], params: {}, ...(adaptacao ? { adaptacao } : {}) }, ...(origem ? { origem } : {}), ...extra });
 const nota = () => screen.queryByText(/Verg Avesta \(origem/);
-const abrir = (ficha) => { montar(ficha); render(<ClassificacaoPanel />); irParaAdaptacao(); };
+// Marcadores & Adaptação só existe para o jogador com algo em uso (ou um Acumulativo): sem nada, nem a aba aparece.
+const temCapitulo = () => !!document.querySelector('[data-capitulo="acumulativo"], [data-parte-capitulos~="acumulativo"]');
+const abrir = (ficha) => { montar(ficha); render(<ClassificacaoPanel />); if (temCapitulo()) irParaAdaptacao(); };
 
 describe('ClassificacaoPanel: linha da Adaptacao controlada pelo Verg Avesta', () => {
     beforeEach(() => { vi.clearAllMocks(); window.alert = vi.fn(); });
@@ -25,6 +27,7 @@ describe('ClassificacaoPanel: linha da Adaptacao controlada pelo Verg Avesta', (
 
     it('sem poderes: sem a linha', () => {
         abrir({ combate: {}, poderes: [] });
+        expect(temCapitulo()).toBe(false);
         expect(nota()).toBeNull();
     });
     it('poderes ausente / nao-array / itens nulos nao quebram e nao mostram a linha', () => {
@@ -102,5 +105,9 @@ describe('ClassificacaoPanel: linha da Adaptacao controlada pelo Verg Avesta', (
         aplicarModeloNaFicha(ficha, { isMestre: true, modeloId: 'vergAvesta', selecao: ['acumuloDeDano'], params: {}, id: 'p1' });
         abrir(ficha);
         expect(nota()).toBeNull();
+    });
+    it('Verg que ligou a Adaptação mantém o capítulo mesmo com o interruptor desligado', () => {
+        abrir({ combate: { adaptacaoLigada: false }, poderes: [verg({ ligou: true, fracao: 5 })] });
+        expect(temCapitulo()).toBe(true);
     });
 });

@@ -49,8 +49,8 @@ describe('valorDoSelo e grauParaReligar', () => {
 describe('capitulosDaParte', () => {
     it('Poder/Infinity: o próprio capítulo + o da Vertente', () => {
         const f = ficha({ poder: true, poderVertente: 'Acumulativo', infinity: true, infinityVertente: 'Conceitual' });
-        // Acumulativo não tem capítulo próprio (age nos Stacks e na Adaptação).
-        expect(capitulosDaParte('poder', f)).toEqual(['poder']);
+        // Acumulativo leva Marcadores & Adaptação para dentro da parte.
+        expect(capitulosDaParte('poder', f)).toEqual(['poder', 'acumulativo']);
         expect(capitulosDaParte('infinity', f)).toEqual(['infinity', 'conceitual']);
         expect(capitulosDaParte('poder', ficha({ poderVertente: 'Inexistente' }))).toEqual(['poder']);
         expect(capitulosDaParte('poder', ficha({ poderVertente: 'Elemental' }))).toEqual(['poder', 'elemental']);
@@ -63,19 +63,21 @@ describe('capitulosDaParte', () => {
     });
     it('Comum (jogador): Vertentes usadas por partes liberadas saem; soltas só com dados', () => {
         const f = ficha({ poder: true, poderVertente: 'Conceitual' }, { leis: [{ n: 1 }], copias: [{ n: 1 }] });
-        expect(capitulosDaParte('comum', f)).toEqual(['acumulativo', 'utilitario']);
-        expect(capitulosDaParte('comum', ficha({}))).toEqual(['acumulativo']);
+        expect(capitulosDaParte('comum', f)).toEqual(['utilitario']);
+        // Sem Acumulativo e sem nada em uso, o jogador não vê Marcadores & Adaptação.
+        expect(capitulosDaParte('comum', ficha({}))).toEqual([]);
     });
     it('Comum (jogador): Vertente de parte SELADA com dados vai para o Comum', () => {
         const f = ficha({ poder: false, poderVertente: 'Conceitual' }, { leis: [{ n: 1 }] });
-        expect(capitulosDaParte('comum', f)).toEqual(['acumulativo', 'conceitual']);
-        // Acumulativo não tem capítulo: nada solto
-        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo' }))).toEqual(['acumulativo']);
+        expect(capitulosDaParte('comum', f)).toEqual(['conceitual']);
+        // Acumulativo de parte selada, sem nada em uso: não aparece; com Stacks, vai para o Comum.
+        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo' }))).toEqual([]);
+        expect(capitulosDaParte('comum', { ...ficha({ poder: false, poderVertente: 'Acumulativo' }), marcadores: [{ nome: 'x' }] })).toEqual(['acumulativo']);
     });
     it('Comum (Mestre): todas as Vertentes sem dono aparecem', () => {
         expect(capitulosDaParte('comum', ficha({}), true)).toEqual(['acumulativo', 'elemental', 'conceitual', 'utilitario', 'realidade']);
         // Mestre: Vertente da parte (mesmo selada) fica na parte
-        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }), true)).toEqual(['acumulativo', 'conceitual', 'utilitario', 'realidade']);
+        expect(capitulosDaParte('comum', ficha({ poder: false, poderVertente: 'Acumulativo', infinityVertente: 'Elemental' }), true)).toEqual(['conceitual', 'utilitario', 'realidade']);
     });
     it('capituloTemDados', () => {
         expect(capituloTemDados(ficha({}, { leis: [1] }), 'conceitual')).toBe(true);
@@ -88,13 +90,19 @@ describe('capitulosDaParte', () => {
 
 describe('partesVisiveisClassificacao', () => {
     it('jogador só vê as liberadas + Comum', () => {
-        expect(partesVisiveisClassificacao(ficha({}), false).map(p => p.id)).toEqual(['comum']);
-        expect(partesVisiveisClassificacao(ficha({ infinity: true, singularidade: '0' }), false).map(p => p.id)).toEqual(['infinity', 'singularidade', 'comum']);
+        // Comum sem capítulo some (jogador sem nada liberado fica sem partes).
+        expect(partesVisiveisClassificacao(ficha({}), false).map(p => p.id)).toEqual([]);
+        // Grau 0 manipula a Realidade: o Comum fica só com esse capítulo e leva o nome dele.
+        const comGrau0 = partesVisiveisClassificacao(ficha({ infinity: true, singularidade: '0' }), false);
+        expect(comGrau0.map(p => p.id)).toEqual(['infinity', 'singularidade', 'comum']);
+        expect(comGrau0.find(p => p.id === 'comum')).toMatchObject({ capitulos: ['realidade'], label: 'Manipulação de Realidade' });
+        expect(partesVisiveisClassificacao(ficha({ infinity: true, singularidade: '1' }), false).map(p => p.id)).toEqual(['infinity', 'singularidade']);
+        expect(partesVisiveisClassificacao({ ...ficha({}), marcadores: [{ nome: 'x' }] }, false).map(p => p.id)).toEqual(['comum']);
     });
     it('os três acumulam', () => {
         const ps = partesVisiveisClassificacao(ficha({ poder: true, infinity: true, singularidade: '0', poderVertente: 'Acumulativo' }), false);
         expect(ps.map(p => p.id)).toEqual(['poder', 'infinity', 'singularidade', 'comum']);
-        expect(ps.find(p => p.id === 'poder').capitulos).toEqual(['poder']);
+        expect(ps.find(p => p.id === 'poder').capitulos).toEqual(['poder', 'acumulativo']);
         expect(ps.find(p => p.id === 'singularidade').capitulos).toEqual(['singularidade', 'arquivo']);
     });
     it('Mestre vê todas, mesmo seladas', () => {

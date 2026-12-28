@@ -6,6 +6,8 @@
 import { ehASingularidade } from './singularidadeAcesso.js';
 import { idVertente } from './vertentes.js';
 import { manipulaRealidade } from './realidade.js';
+import { categoriaDoPoderFicha } from './categoriasPoder.js';
+import { adaptacaoTipoDaFicha } from './adaptacaoTipo.js';
 
 // Selos (campo em ficha.hierarquia). A Singularidade guarda o Grau ('0'..'3'); '' = selada.
 export const SELOS_HIERARQUIA = [
@@ -47,15 +49,32 @@ export function valorDoSelo(seloId, liberar, grau) {
     return !!liberar;
 }
 
-// Vertente → capítulo dela. O Acumulativo não tem capítulo próprio: ele age nos Stacks por Turno e na Adaptação (Marcadores & Adaptação).
-export const CAPITULO_DA_VERTENTE = { Elemental: 'elemental', Conceitual: 'conceitual', Utilitario: 'utilitario' };
-export const CAPITULOS_DE_VERTENTE = ['elemental', 'conceitual', 'utilitario'];
+// Vertente → capítulo dela. O do Acumulativo é Marcadores & Adaptação (Stacks por Turno, Adaptação, Zenkai e as regras da Adaptação Infinita).
+export const CAPITULO_DA_VERTENTE = { Acumulativo: 'acumulativo', Elemental: 'elemental', Conceitual: 'conceitual', Utilitario: 'utilitario' };
+export const CAPITULOS_DE_VERTENTE = ['acumulativo', 'elemental', 'conceitual', 'utilitario'];
+
+// Poder, Infinity ou Singularidade do Grimório com a Vertente Acumulativo (o "mesmo tipo" do capítulo).
+const CATEGORIAS_DA_HIERARQUIA = new Set(['poder', 'infinity', 'singularidade']);
+function temItemAcumulativo(ficha) {
+    const lista = Array.isArray(ficha?.poderes) ? ficha.poderes : [];
+    return lista.some(p => p && typeof p === 'object' && CATEGORIAS_DA_HIERARQUIA.has(categoriaDoPoderFicha(p)) && idVertente(p.vertente) === 'Acumulativo');
+}
+
+// O capítulo Marcadores & Adaptação está em uso? Nunca some com uma mecânica ligada ou com dados da luta.
+function acumulativoEmUso(ficha) {
+    const c = ficha?.combate || {};
+    const lista = (v) => (Array.isArray(v) ? v.length > 0 : !!(v && typeof v === 'object' && Object.keys(v).length > 0));
+    return lista(ficha?.marcadores) || c.adaptacaoLigada === true || Number(c.adaptacaoTurnos) > 0 || c.zenkaiLigado === true
+        || lista(c.adaptacaoTipos?.golpes) || lista(c.adaptacaoRegras) || temItemAcumulativo(ficha) || !!adaptacaoTipoDaFicha(ficha)
+        || (Array.isArray(ficha?.poderes) && ficha.poderes.some(p => p && p.modelo && p.modelo.adaptacao && p.modelo.adaptacao.ligou === true));
+}
 
 // Algum dado já escrito no capítulo (para nunca esconder uma mecânica que está em uso).
 export function capituloTemDados(ficha, capitulo) {
     const c = ficha?.combate || {};
     if (capitulo === 'conceitual') return Array.isArray(c.leis) && c.leis.length > 0;
     if (capitulo === 'utilitario') return Array.isArray(c.copias) && c.copias.length > 0;
+    if (capitulo === 'acumulativo') return acumulativoEmUso(ficha);
     return false; // o Reator não guarda lista: só mostra
 }
 
@@ -84,16 +103,19 @@ export function capitulosDaParte(parteId, ficha, isMestre = false) {
     const usados = new Set(PARTES_CLASSIFICACAO.filter(p => p.vertente).map(daParte).filter(Boolean));
     const soltos = CAPITULOS_DE_VERTENTE.filter(c => !usados.has(c) && (isMestre || capituloTemDados(ficha, c)));
     // 🌀 Manipulação de Realidade (core/realidade.js): para quem manipula ou tem Autoridade sobre ela, e sempre para o Mestre.
-    return ['acumulativo', ...soltos, ...(isMestre || manipulaRealidade(ficha) ? ['realidade'] : [])];
+    return [...soltos, ...(isMestre || manipulaRealidade(ficha) ? ['realidade'] : [])];
 }
 
 export const parteSeladaParaJogador = (parte, ficha) => !!parte.selo && !lerSelosHierarquia(ficha)[parte.selo];
 
-// Partes que aparecem: o Mestre vê todas (as seladas marcadas); o jogador só as liberadas e a Comum.
+// Partes que aparecem: o Mestre vê todas (as seladas marcadas); o jogador só as liberadas e a Comum, se ela tiver algum capítulo.
+// A Comum leva o nome do primeiro capítulo dela (Marcadores & Adaptação, Distorção Conceitual...). Pode voltar [] (jogador sem nada).
 export function partesVisiveisClassificacao(ficha, isMestre = false) {
     return PARTES_CLASSIFICACAO
         .filter(p => isMestre || !parteSeladaParaJogador(p, ficha))
-        .map(p => ({ ...p, capitulos: capitulosDaParte(p.id, ficha, isMestre) }));
+        .map(p => ({ ...p, capitulos: capitulosDaParte(p.id, ficha, isMestre) }))
+        .filter(p => p.id !== 'comum' || p.capitulos.length > 0)
+        .map(p => (p.id === 'comum' && p.capitulos[0] !== 'acumulativo' ? { ...p, label: p.capitulos.length > 1 ? 'Outros capítulos' : LABEL_CAPITULO_CLASSIFICACAO[p.capitulos[0]].label, icon: LABEL_CAPITULO_CLASSIFICACAO[p.capitulos[0]].icon } : p));
 }
 
 export const LABEL_CAPITULO_CLASSIFICACAO = {

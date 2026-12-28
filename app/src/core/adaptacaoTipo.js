@@ -11,6 +11,7 @@ import { listarEfeitosDeAtributo } from './percepcaoPoder.js';
 import { chaveElemento } from './elementos.js';
 import { PREFIXO_TIPO_DANO, normalizarTiposDano } from './tiposDano.js';
 import { rotuloAlvoDano } from './alvoDano.js';
+import { contarGolpesInfinitos, precisaContarGolpes, chaveDoGolpe } from './adaptacaoInfinita.js';
 
 export const ATRIBUTO_ADAPTACAO_TIPO = 'adaptacao_tipo';
 export const ATRIBUTO_ADAPTACAO_TIPO_TETO = 'adaptacao_tipo_teto';
@@ -82,11 +83,11 @@ export function golpesRecebidos(feed, chaves, nome) {
     const novas = new Set(chaves);
     return (Array.isArray(feed) ? feed : [])
         .filter(e => e && novas.has(e._chave) && !mesmoNome(e.nome, nome) && atingidosPeloGolpe(e, feed).some(n => mesmoNome(n, nome)))
-        .map(e => ({ chave: e._chave, ts: e.ts, tipos: tiposDoGolpe(e.elemento, e.tiposDano) }))
+        .map(e => ({ chave: e._chave, ts: e.ts, tipos: tiposDoGolpe(e.elemento, e.tiposDano), elemento: e.elemento || '' }))
         .sort((a, b) => (a.chave < b.chave ? -1 : 1));
 }
 
-// Conta os golpes no RASCUNHO. O que já passou do marco é ignorado (o mesmo golpe nunca conta duas vezes). Devolve true se mudou.
+// Conta os golpes no RASCUNHO (e, com regras da Adaptação Infinita ligadas, os contadores dela). O que já passou do marco é ignorado (o mesmo golpe nunca conta duas vezes). Devolve true se mudou.
 export function registrarGolpesRecebidos(ficha, golpes) {
     const dados = dadosDe(ficha);
     if (!dados || !dados.marco) return false;
@@ -95,8 +96,10 @@ export function registrarGolpesRecebidos(ficha, golpes) {
         if (!g || !(g.chave > dados.marco)) return;
         if (!dados.golpes) dados.golpes = {};
         g.tipos.forEach((t) => { dados.golpes[t] = Math.min(MAX_GOLPES, golpesDe(dados, t) + 1); });
+        // ♾️ Adaptação Infinita (core/adaptacaoInfinita.js): conta também por elemento e nível, com o total de golpes da luta.
+        if (precisaContarGolpes(ficha)) contarGolpesInfinitos(ficha, [g]);
         dados.marco = g.chave;
-        dados.ultimo = { ts: g.ts ?? null, tipos: [...g.tipos] };
+        dados.ultimo = { ts: g.ts ?? null, tipos: [...g.tipos], ...(precisaContarGolpes(ficha) ? { nivel: chaveDoGolpe(g.elemento) } : {}) };
         mudou = true;
     });
     return mudou;
@@ -120,5 +123,8 @@ export function fichaSemContarOGolpe(ficha, golpe) {
     if (!golpe || !golpe.ts || !dados || !dados.ultimo || dados.ultimo.ts !== golpe.ts) return ficha;
     const golpes = { ...(dados.golpes || {}) };
     Object.values(dados.ultimo.tipos || {}).forEach((t) => { golpes[t] = Math.max(0, golpesDe(dados, t) - 1); });
-    return { ...ficha, combate: { ...ficha.combate, adaptacaoTipos: { ...dados, golpes } } };
+    // ♾️ Adaptação Infinita: o mesmo golpe também sai da contagem por nível.
+    const nivel = typeof dados.ultimo.nivel === 'string' ? dados.ultimo.nivel : '';
+    const niveis = nivel && dados.niveis ? { ...dados.niveis, [nivel]: Math.max(0, (Math.floor(Number(dados.niveis[nivel])) || 0) - 1) } : dados.niveis;
+    return { ...ficha, combate: { ...ficha.combate, adaptacaoTipos: { ...dados, golpes, ...(niveis ? { niveis } : {}) } } };
 }

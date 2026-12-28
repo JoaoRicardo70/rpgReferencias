@@ -76,6 +76,7 @@ import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularInd
 import { visaoDoMapaParaSexta, chaveDaVisao } from '../../core/sextaFeiraAcoes';
 import { enviarPing } from '../../services/ping';
 import { passarTurnoDosStacks } from '../../core/marcadoresCena';
+import { passarTurnoDaAdaptacaoInfinita } from '../../core/adaptacaoInfinitaTurno';
 
 // 🎯 O Dano Rápido do Mestre conta como GOLPE (nível normal): dispara o evento `atingido` dos gatilhos de quem o sofre.
 
@@ -171,6 +172,9 @@ export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null)
     try { const textoStacks = passarTurnoDosStacks(ficha); if (textoStacks) gatilhos.textos.push(textoStacks); } catch (e) { console.error('Stacks por Turno falharam', e); }
     const cenaId = cenaAtualDaMesa();
     const juntar = (r) => { r.textos.forEach(t => gatilhos.textos.push(t)); r.caminhos.forEach(c => { if (!gatilhos.caminhos.includes(c)) gatilhos.caminhos.push(c); }); };
+    // ♾️ Adaptação Infinita (core/adaptacaoInfinitaTurno.js): +8 de Acerto, +8 de Resistência se foi atingido e o dano contínuo que vence em 2 turnos.
+    // Depois do dano dos estados deste turno. Nunca lança.
+    juntar(passarTurnoDaAdaptacaoInfinita(ficha));
     // turnoInicio PRIMEIRO (ele devolve os usos 'por turno'); depois os poderDesligou, para não apagarem o uso que acabaram de gastar.
     // Um gatilho que falha nunca impede o turno de começar.
     try {

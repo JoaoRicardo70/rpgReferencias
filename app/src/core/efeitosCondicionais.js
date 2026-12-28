@@ -21,6 +21,7 @@ import { efeitosDeAliados } from './efeitosDeAliados.js';
 import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, filtroAliadoParaTexto, nomeDoPortador } from './aliadosEmCampo.js';
 import { efeitosDeInimigosDaMesa } from './efeitosDeInimigos.js';
 import { efeitosDosStacks } from './marcadoresCena.js';
+import { efeitosDaAdaptacaoInfinita } from './adaptacaoInfinita.js';
 import { efeitosDasCopias } from './matrizCopias.js';
 import { efeitosDasLeisDaMesa } from './leisDaCena.js';
 import { existeEstadoEmCampoDaMesa } from './estadoEmCampo.js';
@@ -72,6 +73,7 @@ export function coletarEfeitos(ficha, nomePortador = '') {
     juntar(efeitosDeInimigosDaMesa(ficha, nomeDoPortador(ficha, nomePortador), avaliarEfeitoDeInimigo));
     // ⚔️ Stacks por Turno aprovados (core/marcadoresCena.js) e 🛠️ cópias da Matriz Utilitária em efeito (core/matrizCopias.js).
     juntar(efeitosDosStacks(ficha));
+    juntar(efeitosDaAdaptacaoInfinita(ficha)); // ♾️ regras da Adaptação Infinita ligadas pelo Mestre (core/adaptacaoInfinita.js)
     juntar(efeitosDasCopias(ficha));
     // 📜 Leis da Cena de outros na cena ativa (core/leisDaCena.js): penalidades já com a autoridade (Hierarquia) checada.
     juntar(efeitosDasLeisDaMesa(ficha, nomeDoPortador(ficha, nomePortador)));

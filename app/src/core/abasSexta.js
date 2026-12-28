@@ -16,6 +16,8 @@ import { modelosVisiveis } from './supremoSexta.js';
 import { capacidadeDoModelo } from './modelosCapacidade.js';
 import { pedidosPendentes } from './registroCapacidades.js';
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
+import { algumaRegraLigada, regrasDaAdaptacao, resumoDaAdaptacaoInfinita } from './adaptacaoInfinita.js';
+import { nomeDoEstado } from './condicoes.js';
 import {
     CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, CONDICOES_BASE, ELEMENTOS_BASE, REGRAS_BASE, overridesDoCompendio, mesclarCompendio, comTextoDeCodigo,
 } from './compendioBase.js';
@@ -197,7 +199,12 @@ function conteudoDaFicha(aba, nome, ficha, estado, busca) {
         }
         case 'classificacao': {
             const hierarquicos = lista(ficha.poderes).filter(p => p && ['poder', 'infinity', 'singularidade', 'ocular'].includes(normalizar(p.categoria)));
-            return { ...base, poderesDaHierarquia: listaComBusca(hierarquicos, resumoPoder, busca, semRacasAcesso(estado)) };
+            // ♾️ Regras da Adaptação Infinita ligadas e o que a luta já rendeu (core/adaptacaoInfinita.js).
+            const infinita = algumaRegraLigada(ficha) ? (() => {
+                const r = resumoDaAdaptacaoInfinita(ficha, nomeDoEstado);
+                return enxugar({ regras: Object.keys(regrasDaAdaptacao(ficha)), turnos: r.turnos || undefined, turnosAtingido: r.atingido || undefined, elementos: r.elementos.map(e => `${e.rotulo}: ${e.estado} (${e.golpes})`), condicoes: r.estados.map(e => `${e.rotulo}: ${e.vezes}x`), imuneDanoContinuo: r.imunesDot.length ? r.imunesDot : undefined, caiuA0: r.caido || undefined });
+            })() : undefined;
+            return { ...base, poderesDaHierarquia: listaComBusca(hierarquicos, resumoPoder, busca, semRacasAcesso(estado)), ...(infinita ? { adaptacaoInfinita: infinita } : {}) };
         }
         case 'relicario':
             return { ...base, arsenal: listaComBusca(ficha.inventario, i => enxugar({ nome: i.nome, tipo: i.tipo, equipado: i.equipado || undefined, raridade: i.raridade || undefined, dados: dadosDe(i) || undefined }), busca) };

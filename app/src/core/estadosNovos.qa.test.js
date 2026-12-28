@@ -684,9 +684,10 @@ describe('QA importador e Sexta-Feira - ids novos aceitos, inexistentes descarta
 describe('QA seletores - ESTADOS_NOVOS aparecem nas listas de UI', () => {
     const ler = (rel) => readFileSync(resolve(aqui, rel), 'utf8');
     it('os seletores de Ficha, Mapa, Mestre e Compendio importam e espalham ESTADOS_NOVOS', () => {
-        ['../components/ficha/FichaFormContext.jsx', '../components/mestre/PainelMestreSandbox.jsx', '../components/compendio/CompendioFormContext.jsx'].forEach((p) => {
+        // As Condições base do Compêndio moram em core/compendioBase.js (o CompendioFormContext importa de lá).
+        ['../components/ficha/FichaFormContext.jsx', '../components/mestre/PainelMestreSandbox.jsx', './compendioBase.js'].forEach((p) => {
             const t = ler(p);
-            expect(t, p).toMatch(/import \{ ESTADOS_NOVOS \} from '[./]+\/core\/estadosNovos(\.js)?'/);
+            expect(t, p).toMatch(/import \{ ESTADOS_NOVOS \} from '(?:[./]+\/core\/|\.\/)estadosNovos(\.js)?'/);
             expect(t, p).toContain('...ESTADOS_NOVOS.map(');
         });
     });
