@@ -72,6 +72,7 @@ import { menorValorDeEfeitos, montarContextoDeCombate } from '../../core/efeitos
 import { CanvasTexture as THREE_CanvasTexture, Euler as THREE_Euler, IcosahedronGeometry as THREE_IcosahedronGeometry, Matrix4 as THREE_Matrix4, Quaternion as THREE_Quaternion, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace, Vector3 as THREE_Vector3 } from 'three';
 import { propsDeBotao } from '../shared/propsDeBotao';
 import SeletorFormaArma from '../shared/SeletorFormaArma';
+import SemDefesaCampos from '../shared/SemDefesaCampos';
 import { tecnicaEhFlexivel, textoEnergiaDaTecnica } from '../../core/energiaTecnica';
 import { energiasDoLivro, estadoDoAcerto, numeroRomano, capituloVizinho } from '../../core/livroCombate';
 
@@ -701,7 +702,7 @@ export function MapaIniciativaTracker() {
 export function MapaRolagemRapida() {
     const ctx = useMapaForm();
     if (!ctx) return null;
-    const { mapStat, setMapStat, mapQD, setMapQD, mapFD, setMapFD, mapBonus, setMapBonus, mapVantagens, changeVantagem, mapDesvantagens, changeDesvantagem, mapUsarProf, setMapUsarProf, rolarAcertoRapido } = ctx;
+    const { mapStat, setMapStat, mapQD, setMapQD, mapFD, setMapFD, mapBonus, setMapBonus, mapVantagens, changeVantagem, mapDesvantagens, changeDesvantagem, mapUsarProf, setMapUsarProf, rolarAcertoRapido, mapSemDefesa, setMapSemDefesa } = ctx;
 
     return (
         <div className="def-box" style={{ marginTop: 15, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 15, flexWrap: 'wrap', border: '1px solid #f90' }}>
@@ -723,6 +724,8 @@ export function MapaRolagemRapida() {
                 <input className="input-neon" type="number" min="0" value={mapDesvantagens} onChange={changeDesvantagem} style={{ width: 40, padding: 2, height: 26, margin: 0, borderColor: '#f00', color: '#f00' }} />
                 <label style={{ color: '#00ffcc', fontSize: '0.85em', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', marginLeft: 5 }}><input type="checkbox" checked={mapUsarProf} onChange={e => setMapUsarProf(e.target.checked)} /> Prof</label>
             </div>
+
+            {setMapSemDefesa && <SemDefesaCampos valor={mapSemDefesa} onChange={setMapSemDefesa} titulo="🎯 Só neste golpe" />}
 
             <div style={{ flex: 1, textAlign: 'right' }}>
                 <button className="btn-neon btn-gold" onClick={rolarAcertoRapido} style={{ margin: 0, padding: '4px 15px' }}>🎲 ROLAR</button>

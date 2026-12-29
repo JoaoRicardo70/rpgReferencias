@@ -38,6 +38,7 @@ import { normalizarDireto } from './usoDireto.js';
 import { TIPOS_ARMA as LISTA_TIPOS_ARMA, descreverNasceDe, descreverRequisito, referenciasParaCopia } from './requisitosHabilidade.js';
 import { CATEGORIA_EXPANSAO, AREA_BASE_MAX, TIPOS_EXPANSAO, ehExpansao, normalizarExpansao } from './expansaoDominio.js';
 import { EMPURRAO_MAXIMO } from './empurrao.js';
+import { MARCAS_SEM_DEFESA, aplicarSemDefesa, textoSemDefesa } from './semDefesa.js';
 import { RAIO_DOMINIO_SIMPLES_MAX, normalizarDominioSimples } from './dominioSimples.js';
 import { ALVOS_AURA, ENERGIAS_AURA, RAIO_AURA_MAX, normalizarAura } from './auraTurno.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
@@ -241,6 +242,13 @@ function anexarDadoPorAlvo(objeto, d, avisos) {
     if (dado) objeto.dadoPorAlvo = dado; else avisos.push('Dado por alvo inválido (use NdM, ex.: 2d6); foi ignorado.');
 }
 
+// 🎯 Indesviável/Imbloqueável (core/semDefesa.js). A IA pode mandar "true" como texto.
+const anexarSemDefesa = (objeto, d) => aplicarSemDefesa(objeto, Object.fromEntries(MARCAS_SEM_DEFESA.map(m => [m.campo, d[m.campo] === true || d[m.campo] === 'true'])));
+const SEM_DEFESA_SCHEMA = {
+    indesviavel: { type: 'BOOLEAN', description: 'true = o golpe não pode ser esquivado (acerta quem escolher Esquiva).' },
+    imbloqueavel: { type: 'BOOLEAN', description: 'true = o golpe não pode ser bloqueado (acerta quem escolher Bloqueio). As duas = sempre acerta.' },
+};
+
 // 🛡️ Parte do golpe que atinge quem o bloqueou (core/bloqueioParcial.js); inválido sai com aviso.
 function anexarSeBloqueado(objeto, d, avisos) {
     if (!d.seBloqueado) return;
@@ -375,6 +383,7 @@ const ROTULO_ALVOS_SUPORTE = { aliados: 'aliados', ambos: 'si e aliados' };
 export function descreverExtrasProposta(objeto) {
     const linhas = [];
     if (!objeto) return linhas;
+    if (textoSemDefesa(objeto)) linhas.push(`🎯 ${textoSemDefesa(objeto)}`);
     (objeto.aplicaEstados || []).forEach((e) => {
         const teste = descreverTesteDoEstado(e.teste);
         const extra = [teste, e.apenasCritico ? 'só em crítico' : '', e.duracao ? `por ${descreverDuracaoSpec(e.duracao)}` : ''].filter(Boolean).join(', ');
@@ -515,6 +524,7 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     if (listaExtras.length > 0) objeto.dadosExtra = listaExtras;
     anexarDadoPorAlvo(objeto, d, avisos);
     anexarSeBloqueado(objeto, d, avisos);
+    anexarSemDefesa(objeto, d);
     anexarCustoEscalavel(objeto, d, avisos, 'custoPercentual');
     if (d.statusFatores !== undefined && d.statusFatores !== null) {
         const fat = normalizarStatusFatores(fatoresComApelidos(d.statusFatores));
@@ -833,6 +843,7 @@ export function normalizarMagia(dados) {
     }
     anexarDadoPorAlvo(objeto, d, avisos);
     anexarSeBloqueado(objeto, d, avisos);
+    anexarSemDefesa(objeto, d);
     anexarCustoEscalavel(objeto, dCusto, avisos, 'custoValor');
     // Técnica de dano sem dados, num elemento com teto: avisa o teto para ela preencher (o cartão mostra "0 de 50").
     const nivelDados = getNivelLimiteDados(objeto.elemento);
@@ -866,6 +877,7 @@ export function normalizarItem(dados) {
         efeitosPassivos: normalizarEfeitos(d.efeitosPassivos, 'evasiva', avisos, 'Efeito passivo', [], { poderDireto: true }),
         equipado: false,
     };
+    if (arma) anexarSemDefesa(objeto, d);
     anexarEstadosReflexoSuporte(objeto, d, avisos, { reflexo: false });
     if (!objeto.nome) avisos.push('Falta o nome.');
     return { objeto, avisos, valido: !!objeto.nome };
@@ -1202,6 +1214,7 @@ export const DECLARACOES_CRIACAO = [
                 dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' },
                 dadosExtra: { type: 'ARRAY', description: 'Outros tipos de dado rolados JUNTO com dadosQtd/dadosFaces (ex.: "100d4+25d10" = dadosQtd 100, dadosFaces 4, dadosExtra [{"qtd":25,"faces":10}]). Omita se houver só um tipo de dado.', items: { type: 'OBJECT', properties: { qtd: { type: 'INTEGER' }, faces: { type: 'INTEGER' } }, required: ['qtd', 'faces'] } },
                 seBloqueado: SE_BLOQUEADO_SCHEMA,
+                ...SEM_DEFESA_SCHEMA,
                 dadoPorAlvo: { type: 'STRING', description: 'Opcional: dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").' },
                 statusFatores: { type: 'OBJECT', description: 'N x o valor EXIBIDO do atributo, SÓ no dano ("3*dex+3*PM" = {"destreza":3,"inteligencia":3}). Chaves: forca, destreza, inteligencia, sabedoria, energiaEsp, carisma, stamina, constituicao. Termos que você não sabe mapear (ex.: "att"): NÃO invente, deixe em notasIA.' },
                 custoPercentual: { type: 'NUMBER', description: '% de energia gasta ao usar.' },
@@ -1296,6 +1309,7 @@ export const DECLARACOES_CRIACAO = [
                 dadosExtraQtd: { type: 'INTEGER', description: 'Quantidade de dados de dano. qtd × faces fica até o teto do elemento.' },
                 dadosExtraFaces: { type: 'INTEGER', description: 'Faces do dado (ex.: 10 em 5d10).' },
                 seBloqueado: SE_BLOQUEADO_SCHEMA,
+                ...SEM_DEFESA_SCHEMA,
                 dadoPorAlvo: { type: 'STRING', description: 'Opcional: dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").' },
                 alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' },
                 alvosAfetados: { type: 'STRING', enum: ALVOS_MAGIA }, duracaoZona: { type: 'INTEGER' },
@@ -1315,6 +1329,7 @@ export const DECLARACOES_CRIACAO = [
                 marcas: { type: 'ARRAY', items: { type: 'STRING', enum: IDS_MARCAS }, description: 'selo = técnica de Selo (Fuuinjutsu): o golpe dela atinge quem só cai com selos.' },
                 tipo: { type: 'STRING', enum: TIPOS_ITEM },
                 armaTipo: { type: 'STRING', enum: TIPOS_ARMA },
+                ...SEM_DEFESA_SCHEMA,
                 raridade: { type: 'STRING', enum: RARIDADES_ITEM },
                 bonusTipo: { type: 'STRING', enum: BONUS_ITEM }, bonusValor: { type: 'NUMBER' },
                 dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, alcance: { type: 'NUMBER' },
@@ -1390,7 +1405,7 @@ export const FERRAMENTA_DO_LOTE = {
 const ROTULO_LOTE = { propor_varias_habilidades: 'habilidades/poderes', propor_varias_magias: 'Técnicas Elementais (magias)', propor_varios_itens: 'itens do Arsenal' };
 function declaracaoDeLote(nomeLote, nomeBase) {
     const base = DECLARACOES_CRIACAO.find(d => d.name === nomeBase);
-    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, tipoInstinto, uso, nasceDe, requisitos, dominioSimples, ...todos } = base.parameters.properties;
+    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, tipoInstinto, uso, nasceDe, requisitos, dominioSimples, indesviavel, imbloqueavel, ...todos } = base.parameters.properties;
     // Só os campos principais (os esquemas grandes de efeitos, gatilhos e suporte ficam de fora para não pesar cada
     // mensagem): efeito elaborado se ajusta depois no cartão, com a ferramenta individual (editar = id do cartão).
     const camposItem = Object.fromEntries(Object.entries(todos).filter(([, v]) => JSON.stringify(v).length <= LIMITE_CAMPO_LOTE));

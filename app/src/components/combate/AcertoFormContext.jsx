@@ -155,6 +155,8 @@ export function AcertoFormProvider({ children }) {
 
     const changeVantagem = useCallback((e) => { updateFicha(f => { if (!f.ataqueConfig) f.ataqueConfig = {}; f.ataqueConfig.vantagens = parseInt(e.target.value) || 0; }); salvarFichaSilencioso(); }, [updateFicha, salvarFichaSilencioso]);
     const changeDesvantagem = useCallback((e) => { updateFicha(f => { if (!f.ataqueConfig) f.ataqueConfig = {}; f.ataqueConfig.desvantagens = parseInt(e.target.value) || 0; }); salvarFichaSilencioso(); }, [updateFicha, salvarFichaSilencioso]);
+    // 🎯 Indesviável/Imbloqueável só do golpe da vez (core/semDefesa.js): desmarca sozinho depois de rolar contra alguém.
+    const [semDefesa, setSemDefesa] = useState({});
     const toggleStat = useCallback((value) => { setStatsSelecionados(prev => { if (prev.includes(value)) return prev.filter(v => v !== value); return [...prev, value]; }); }, []);
 
     const rolarAcerto = useCallback(() => {
@@ -176,7 +178,7 @@ export function AcertoFormProvider({ children }) {
         // 🔂 Quem defende já conhece este golpe (core/golpeRepetido.js).
         const assinaturaGolpe = assinaturaDoGolpe(minhaFicha);
         const repetido = alvoDaCondicao ? desvantagemPorRepetir({ fichaAlvo: alvoDaCondicao.ficha, alvo: alvoDaCondicao.nome, atacante: meuNome, fichaAtacante: minhaFicha, assinatura: assinaturaGolpe, feed: useStore.getState?.()?.feedCombate }) : 0;
-        const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d + repetido, alvo: alvoDaCondicao, atacanteMuitoSuperior: () => poderMuitoSuperior(minhaFicha, alvoDaCondicao, divisorPoderMesa) });
+        const result = calcularAcerto({ qD, fD, prof, usarProf: usarProficiencia, bonus: bon, sels, minhaFicha, itensEquipados, vantagens: v, desvantagens: d + repetido, alvo: alvoDaCondicao, semDefesa, atacanteMuitoSuperior: () => poderMuitoSuperior(minhaFicha, alvoDaCondicao, divisorPoderMesa) });
         gastarBracoMorto(meuNome, minhaFicha);
         if (alvoDaCondicao) gastarAjudas(meuNome, minhaFicha, alvoDaCondicao.personagemNome);
 
@@ -218,6 +220,8 @@ export function AcertoFormProvider({ children }) {
             alvosAtingidos.push(resolverAlvo(alvoAcerto.nome, defesaEfetivaDoAlvo(alvoAcerto), getPoderDoAlvo(alvoAcerto), { alvoId: alvoSelecionado }));
         }
 
+        if (alvosAtingidos.length > 0) setSemDefesa({});
+
         let idDaZonaCriada = null;
 
         // 🔥 REGISTO DA ZONA PERSISTENTE 🔥
@@ -254,14 +258,14 @@ export function AcertoFormProvider({ children }) {
         const feedData = { tipo: 'acerto', ts: Date.now(), nome: meuNome, ...result, alvosArea: alvosAtingidos, areaEf: maxArea, zonaIdGerada: idDaZonaCriada, assinaturaGolpe };
         if (repetido > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔂 ${alvoDaCondicao.nome} já conhece este golpe: ${meuNome} ataca com desvantagem.` });
         // 🛡️ Com alvo, o resultado espera cada um escolher Esquiva ou Bloqueio (services/escolhaDefesa.js).
-        if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: minhaFicha, poderAtacante, atacanteSouEu: true, alvoPrincipal: maxArea > 0 && centroExplosao ? { nome: '' } : null })) { setAbaAtiva('aba-log'); return; }
+        if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: minhaFicha, poderAtacante, atacanteSouEu: true, alvoPrincipal: maxArea > 0 && centroExplosao ? { nome: '' } : null, semDefesa })) { setAbaAtiva('aba-log'); return; }
         enviarParaFeed(feedData);
         // 🔔 Gatilhos errou / inimigoErrou (core/gatilhos.js).
         const textosErro = dispararResultadoDoAcerto(alvosAtingidos, { atacanteSouEu: true, nomeAtacante: meuNome });
         if (textosErro.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosErro.join(' · ')}` });
         setAbaAtiva('aba-log');
 
-    }, [adicionarAviso, isForaDeAlcance, origemArea, dados, faces, bonus, usarProficiencia, profGlobal, vantagens, desvantagens, statsSelecionados, minhaFicha, itensEquipados, maxArea, centroExplosao, alvoFiltro, personagens, meuNome, alvoAcerto, duracaoZonaEfeito, elementoZona, cenario, setAbaAtiva, divisorPoderMesa, souMestre]);
+    }, [adicionarAviso, isForaDeAlcance, origemArea, dados, faces, bonus, usarProficiencia, profGlobal, vantagens, desvantagens, statsSelecionados, semDefesa, minhaFicha, itensEquipados, maxArea, centroExplosao, alvoFiltro, personagens, meuNome, alvoAcerto, duracaoZonaEfeito, elementoZona, cenario, setAbaAtiva, divisorPoderMesa, souMestre]);
 
     const value = useMemo(() => ({
         dados, setDados, faces, setFaces, usarProficiencia, setUsarProficiencia, bonus, setBonus,
@@ -269,12 +273,12 @@ export function AcertoFormProvider({ children }) {
         itensEquipados, armasEquipadas, tiposArmasEquipadas, efeitosClasse, bonusMaestriaArma, nomesMaestriaArma,
         alvoAcerto, alvoSelecionado, distQuadrados, distReal, maxAlcance, maxArea, isForaDeAlcance, unidadeEscala,
         origemArea, setOrigemArea, coordLivreX, setCoordLivreX, coordLivreY, setCoordLivreY, alvoFiltro, setAlvoFiltro,
-        changeVantagem, changeDesvantagem, toggleStat, rolarAcerto,
+        changeVantagem, changeDesvantagem, toggleStat, rolarAcerto, semDefesa, setSemDefesa,
     }), [
         dados, faces, usarProficiencia, bonus, statsSelecionados, vantagens, desvantagens, profGlobal, bonusAcertoClasse,
         itensEquipados, armasEquipadas, tiposArmasEquipadas, efeitosClasse, bonusMaestriaArma, nomesMaestriaArma,
         alvoAcerto, alvoSelecionado, distQuadrados, distReal, maxAlcance, maxArea, isForaDeAlcance, unidadeEscala,
-        origemArea, coordLivreX, coordLivreY, alvoFiltro, changeVantagem, changeDesvantagem, toggleStat, rolarAcerto,
+        origemArea, coordLivreX, coordLivreY, alvoFiltro, changeVantagem, changeDesvantagem, toggleStat, rolarAcerto, semDefesa,
     ]);
 
     return <AcertoFormContext.Provider value={value}>{children}</AcertoFormContext.Provider>;

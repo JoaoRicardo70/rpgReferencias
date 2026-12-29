@@ -6,7 +6,8 @@
 import useStore from '../stores/useStore';
 import { enviarParaFeed, salvarCamposPersonagem, salvarFichaSilencioso, salvarCenarioCompleto } from './firebase-sync';
 import { dispararResultadoDoAcerto } from './gatilhosEventos';
-import { calcularCA } from '../core/engine';
+import { calcularCA, TEXTO_ACERTO_AUTOMATICO } from '../core/engine';
+import { lerSemDefesa } from '../core/semDefesa';
 import { temAcertoAutomatico } from '../core/efeitosCondicionais';
 import { acertoGarantidoPorExpansao } from '../core/expansaoDominio';
 import { montarAlvoPersonagem, motivoBloqueioAlvo, idAlvoPersonagem } from '../core/alvoCombate';
@@ -80,7 +81,7 @@ export const valoresDeDefesa = (nome) => {
 };
 
 // Um alvo do golpe guardado: quem escolhe a defesa e contra qual delas o golpe acerta sozinho.
-function montarAlvoDoPedido({ nome, alvoId, nomeAtacante, fichaAtacante, principal }) {
+function montarAlvoDoPedido({ nome, alvoId, nomeAtacante, fichaAtacante, principal, semDefesa }) {
     const s = estado();
     const ficha = fichaDe(nome);
     const proprio = mesmoNome(nome, nomeAtacante);
@@ -88,7 +89,7 @@ function montarAlvoDoPedido({ nome, alvoId, nomeAtacante, fichaAtacante, princip
     const alvoDaCondicao = (d) => (principal && alvo ? { ...alvo, tipoDefesa: d } : { tipoDefesa: d });
     // 🌀 Dentro da Expansão de Domínio do atacante o acerto é garantido, seja qual for a defesa.
     const garantido = acertoGarantidoPorExpansao(fichaAtacante, ficha, s.cenario);
-    const automatico = Object.fromEntries(DEFESAS.map(d => [d.id, garantido || temAcertoAutomatico(fichaAtacante, alvoDaCondicao(d.id))]));
+    const automatico = Object.fromEntries(DEFESAS.map(d => [d.id, garantido || temAcertoAutomatico(fichaAtacante, alvoDaCondicao(d.id), { semDefesa })]));
     return { nome, escolher: !proprio, ...(proprio ? { escolhaFixa: 'evasiva' } : {}), automatico, extras: alvoId ? { alvoId } : {} };
 }
 
@@ -112,21 +113,23 @@ function golpeQueContraAtaca(feed, nome, itens) {
 
 // Guarda o golpe e pede a escolha aos alvos. `itens` = alvosArea provisórios do chamador (só nome e extras são aproveitados).
 // → true se o resultado ficou esperando; false se o chamador deve publicar na hora (sem mesa ou sem ninguém para escolher).
-export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtacante, atacanteSouEu = true, alvoPrincipal = null }) {
+export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtacante, atacanteSouEu = true, alvoPrincipal = null, semDefesa = null }) {
     const s = estado();
     if (!s.mesaId) return false;
     // As condições sobre o alvo (estado, vida...) só valem para o alvo escolhido; os outros de uma área só informam a defesa usada.
-    const alvos = (itens || []).map(({ nome, alvoId }) => montarAlvoDoPedido({ nome, alvoId, nomeAtacante: feedData.nome, fichaAtacante, principal: !alvoPrincipal || mesmoNome(nome, alvoPrincipal.nome) }));
+    const alvos = (itens || []).map(({ nome, alvoId }) => montarAlvoDoPedido({ nome, alvoId, nomeAtacante: feedData.nome, fichaAtacante, principal: !alvoPrincipal || mesmoNome(nome, alvoPrincipal.nome), semDefesa }));
     if (!alvos.some(a => a.escolher)) return false;
     const id = `def-${feedData.ts}-${Math.floor(Math.random() * 1e6)}`;
     const feedBase = { ...feedData };
     delete feedBase.alvosArea;
     delete feedBase.acertoAutomatico;
+    // Quem foi mesmo atingido assim sai marcado no próprio alvo (automatico): a conta pública não entrega a marca de um golpe que errou.
+    if (typeof feedBase.profBonusTexto === 'string') feedBase.profBonusTexto = feedBase.profBonusTexto.replace(TEXTO_ACERTO_AUTOMATICO, '');
     const contraDe = golpeQueContraAtaca(s.feedCombate, feedData.nome, itens);
     if (contraDe) feedBase.contraDe = contraDe;
     // O Acerto do Mestre sai oculto (ou não) conforme a escolha de AGORA, não a do momento da publicação.
     if (s.isMestre) feedBase.valorOculto = acertoDeveFicarOculto(feedData, { ehMestre: true, ocultarPorPadrao: lerAcertoOculto() });
-    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}), elemento: elementoAparente(fichaAtacante) };
+    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}), elemento: elementoAparente(fichaAtacante), semDefesa: lerSemDefesa(semDefesa) };
     gravarPendentes([...lerPendentes(), pendente]);
     const nomes = alvos.filter(a => a.escolher).map(a => a.nome);
     enviarParaFeed({ tipo: 'sistema', nome: feedData.nome, ts: Date.now(), texto: `${contraDe ? '⚔️' : '🛡️'} ${feedData.nome} ${contraDe ? 'contra-atacou' : 'atacou'} ${nomes.join(', ')}: aguardando a escolha de defesa (Esquiva ou Bloqueio).`, defesaPedido: pedidoParaFeed(pendente, nomes) });
@@ -299,7 +302,7 @@ function aplicarRedirecionamento(id, alvo) {
         return;
     }
     const alvoId = idAlvoPersonagem(para);
-    const novo = { ...pendente, semRedirecionar: true, escolhas: {}, alvos: pendente.alvos.map(a => (a.nome === alvo ? montarAlvoDoPedido({ nome: para, alvoId, nomeAtacante, fichaAtacante: fichaDe(nomeAtacante), principal: true }) : a)) };
+    const novo = { ...pendente, semRedirecionar: true, escolhas: {}, alvos: pendente.alvos.map(a => (a.nome === alvo ? montarAlvoDoPedido({ nome: para, alvoId, nomeAtacante, fichaAtacante: fichaDe(nomeAtacante), principal: true, semDefesa: pendente.semDefesa }) : a)) };
     trocar(novo);
     // O Dano segue o alvo mirado: a mira de quem atacou acompanha o golpe.
     if (s.alvoSelecionado === idAlvoPersonagem(alvo)) s.setAlvoSelecionado?.(alvoId);
@@ -317,7 +320,7 @@ function aplicarDesvioNervoso(id, { dono, para }) {
     if (!novoAlvo) { cancelarPorContra(id, dono, { porNervos: true }); return; }
     const s = estado();
     devolverReacoesDaDefesa(id, escolhasGuardadas(pendente));
-    const novo = { ...pendente, desviado: true, semRedirecionar: true, escolhas: {}, alvos: [montarAlvoDoPedido({ nome: novoAlvo, alvoId: idAlvoPersonagem(novoAlvo), nomeAtacante, fichaAtacante: fichaDe(nomeAtacante), principal: true })] };
+    const novo = { ...pendente, desviado: true, semRedirecionar: true, escolhas: {}, alvos: [montarAlvoDoPedido({ nome: novoAlvo, alvoId: idAlvoPersonagem(novoAlvo), nomeAtacante, fichaAtacante: fichaDe(nomeAtacante), principal: true, semDefesa: pendente.semDefesa })] };
     gravarPendentes(lista.map(p => (p.id === id ? novo : p)));
     if (s.alvoSelecionado === idAlvoPersonagem(alvo)) s.setAlvoSelecionado?.(idAlvoPersonagem(novoAlvo));
     enviarParaFeed({ tipo: 'sistema', nome: nomeAtacante, ts: Date.now(), texto: `🛡️ O golpe de ${nomeAtacante} agora vai em ${novoAlvo}: aguardando a escolha de defesa.`, defesaPedido: pedidoParaFeed(novo, [novoAlvo]) });

@@ -18,6 +18,7 @@ import { custoPadraoDaTecnica, faixaCustoDoElemento, aplicarCustoPadraoNaLista, 
 import { aplicarConfigNaTecnica } from '../../core/opcoesGolpe';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { normalizarUsoTecnica } from '../../core/usoHabilidade';
+import { lerSemDefesa } from '../../core/semDefesa';
 import { categoriaFlexivel, categoriaFixa, energiaGravadaPelaRegra, normalizarEnergiasDasTecnicas, contarEnergiasForaDaRegra } from '../../core/energiaTecnica';
 import { avaliarRequisitos, textoFaltaRequisitos, normalizarOrigem, normalizarRequisitos, chaveTecnica, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 
@@ -220,6 +221,7 @@ export function ElementosFormProvider({ children }) {
     const [semComoPoder, setSemComoPoder] = useState(false);
     const [limiteDados, setLimiteDados] = useState('');
     const [tipoAcao, setTipoAcao] = useState('');
+    const [semDefesaElem, setSemDefesaElem] = useState({}); // 🎯 Indesviável/Imbloqueável (core/semDefesa.js)
     const [reacaoGatilho, setReacaoGatilho] = useState('');
     const [reacaoEfeito, setReacaoEfeito] = useState('');
     const [reacaoValor, setReacaoValor] = useState('');
@@ -488,7 +490,7 @@ export function ElementosFormProvider({ children }) {
         setEnergiaCombustao(abasFlexiveis.includes(abaAtual) ? 'flexivel' : (energiaDaAba[abaAtual] || 'mana'));
         setTipoMecanica('ataque'); setAlcanceQuad(1); setAreaQuad(0);
         setAlvosAfetados('todos'); setDuracaoZona(0);
-        setCustoValorMax(0); setCustoManualBruto(false); ultimoSugeridoRef.current = null; setSemComoPoder(false); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
+        setCustoValorMax(0); setCustoManualBruto(false); ultimoSugeridoRef.current = null; setSemComoPoder(false); setSemDefesaElem({}); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
         setNasceDeElem(null); setRequisitosElem([]); setUsoElem(''); setEstadosElem([]); estadosCarregadosRef.current = '[]';
     }, [setElemEditandoId, abaAtual]);
 
@@ -520,7 +522,7 @@ export function ElementosFormProvider({ children }) {
             if (!ficha.ataquesElementais) ficha.ataquesElementais = [];
             const novaMagia = {
                 nome: n, descricao: descricaoElem, elemento: elemSelecionado, elementosAfetados, 
-                bonusTipo, bonusValor, custoValor: custoFinal, custoValorMax: maxFinal, semComoPoder: !!semComoPoder, tipoAcao: normalizarTipoAcao(tipoAcao), reacaoGatilho: normalizarGatilho(reacaoGatilho), reacaoEfeito: normalizarEfeito(reacaoEfeito), reacaoValor: normalizarValorReacao(reacaoEfeito, reacaoValor), 
+                bonusTipo, bonusValor, custoValor: custoFinal, custoValorMax: maxFinal, semComoPoder: !!semComoPoder, ...lerSemDefesa(semDefesaElem), tipoAcao: normalizarTipoAcao(tipoAcao), reacaoGatilho: normalizarGatilho(reacaoGatilho), reacaoEfeito: normalizarEfeito(reacaoEfeito), reacaoValor: normalizarValorReacao(reacaoEfeito, reacaoValor), 
                 dadosExtraQtd: dadosFinais.qtd, dadosExtraFaces: dadosFinais.faces || 20, limiteDados: parseFloat(limiteDoCusto) > 0 ? parseFloat(limiteDoCusto) : undefined,
                 energiaCombustao: energiaGravadaPelaRegra(elemSelecionado, energiaCombustao), tipoMecanica, savingAttr, alcanceQuad: parseFloat(alcanceQuad) || 1, 
                 areaQuad: parseFloat(areaQuad) || 0, alvosAfetados, duracaoZona: parseInt(duracaoZona) || 0,
@@ -582,7 +584,7 @@ export function ElementosFormProvider({ children }) {
         });
         cancelarEdicaoElem();
         salvarFichaSilencioso();
-    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, custoManual, isMestreElem, minhaFicha, semComoPoder, limiteDados, limiteDoCusto, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, usoElem, estadosElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
+    }, [nomeElem, descricaoElem, elemSelecionado, elementosAfetados, bonusTipo, bonusValor, custoValor, custoValorMax, custoManual, isMestreElem, minhaFicha, semComoPoder, semDefesaElem, limiteDados, limiteDoCusto, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces, energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, usoElem, estadosElem, elemEditandoId, updateFicha, cancelarEdicaoElem, salvarFichaSilencioso]);
 
     const editarElem = useCallback((id) => {
         const p = (minhaFicha.ataquesElementais || []).find(i => i.id === id);
@@ -607,7 +609,7 @@ export function ElementosFormProvider({ children }) {
         }
         setAbaAtual(foundAba);
         setElemEditandoId(p.id); setNomeElem(p.nome); setDescricaoElem(p.descricao || ''); setElementosAfetados(p.elementosAfetados || ''); 
-        setBonusTipo(p.bonusTipo || 'nenhum'); setBonusValor(p.bonusValor || ''); ultimoSugeridoRef.current = null; setCustoValor(p.custoValor || 0); setCustoValorMax(p.custoValorMax || 0); setCustoManualBruto(!!p.custoManual); setSemComoPoder(!!p.semComoPoder); setLimiteDados(p.limiteDados || ''); setTipoAcao(normalizarTipoAcao(p.tipoAcao)); setReacaoGatilho(normalizarGatilho(p.reacaoGatilho)); setReacaoEfeito(normalizarEfeito(p.reacaoEfeito)); setReacaoValor(p.reacaoValor || ''); 
+        setBonusTipo(p.bonusTipo || 'nenhum'); setBonusValor(p.bonusValor || ''); ultimoSugeridoRef.current = null; setCustoValor(p.custoValor || 0); setCustoValorMax(p.custoValorMax || 0); setCustoManualBruto(!!p.custoManual); setSemComoPoder(!!p.semComoPoder); setSemDefesaElem(lerSemDefesa(p)); setLimiteDados(p.limiteDados || ''); setTipoAcao(normalizarTipoAcao(p.tipoAcao)); setReacaoGatilho(normalizarGatilho(p.reacaoGatilho)); setReacaoEfeito(normalizarEfeito(p.reacaoEfeito)); setReacaoValor(p.reacaoValor || ''); 
         setDadosQtd(p.dadosExtraQtd || 0); setDadosFaces(p.dadosExtraFaces || 20); 
         setEnergiaCombustao(p.energiaCombustao === 'livre' ? 'livre' : energiaGravadaPelaRegra(p.elemento, p.energiaCombustao || 'mana')); setTipoMecanica(p.tipoMecanica || 'ataque'); 
         setSavingAttr(p.savingAttr || 'destreza'); setAlcanceQuad(p.alcanceQuad || 1); 
@@ -725,7 +727,7 @@ export function ElementosFormProvider({ children }) {
         abaAtual, setAbaAtual, elemSelecionado, setElemSelecionado,
         nomeElem, setNomeElem, descricaoElem, setDescricaoElem, elementosAfetados, setElementosAfetados, 
         bonusTipo, setBonusTipo, bonusValor, setBonusValor,
-        custoValor, setCustoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, aplicarCustoPadraoFicha, custosForaDoPadrao, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
+        custoValor, setCustoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, aplicarCustoPadraoFicha, custosForaDoPadrao, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, semDefesaElem, setSemDefesaElem, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         energiaCombustao, setEnergiaCombustao, tipoMecanica, setTipoMecanica,
         savingAttr, setSavingAttr, alcanceQuad, setAlcanceQuad, areaQuad, setAreaQuad,
         alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
@@ -736,7 +738,7 @@ export function ElementosFormProvider({ children }) {
         elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, abasDinamicas, criarElementoCustomizado,
         isMestreElem: isMestreElem === true, definirDominioElem
     }), [
-        abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, aplicarCustoPadraoFicha, custosForaDoPadrao, custoValorMax, semComoPoder, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
+        abaAtual, elemSelecionado, nomeElem, descricaoElem, elementosAfetados, bonusTipo, bonusValor, custoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, aplicarCustoPadraoFicha, custosForaDoPadrao, custoValorMax, semComoPoder, semDefesaElem, limiteDados, tipoAcao, reacaoGatilho, reacaoEfeito, reacaoValor, dadosQtd, dadosFaces,
         energiaCombustao, tipoMecanica, savingAttr, alcanceQuad, areaQuad, alvosAfetados, duracaoZona, nasceDeElem, requisitosElem, liberarRequisitosElem, usoElem, estadosElem, profGlobal, getModificadorDoisDigitos, allowedEnergies,
         selecionarElemento, salvarNovoElem, editarElem, cancelarEdicaoElem, toggleEquiparElem, ajustarConfigElem, deletarElem, conjurarMagia, magiasDoGrupo, magiasConjuradasOutros, elemEditandoId, minhaFicha, elementosInatos, injetarJsonDaIA, lerImportacao, confirmarImportacao, nomesElementos, elemSelecionado, abasDinamicas, criarElementoCustomizado, isMestreElem, definirDominioElem
     ]);

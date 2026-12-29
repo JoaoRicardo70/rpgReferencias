@@ -12,6 +12,7 @@ import { normalizarAplicaEstados } from './estadosGolpe.js';
 import { IDS_DE_TESTE } from './listaDeTestes.js';
 import { normalizarAoAcertar } from './aoAcertar.js';
 import { normalizarSeBloqueado } from './bloqueioParcial.js';
+import { lerSemDefesa } from './semDefesa.js';
 import { normalizarUsos } from './usosPoder.js';
 import { normalizarTipoAcao, TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
@@ -54,6 +55,7 @@ CAMPOS DE CADA ITEM
 - "danoQtd" e "danoFaces": "15d6" vira 15 e 6. Sem dano: 0 e 0.
 - "dadoPorAlvo" (opcional): dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").
 - "seBloqueado" (opcional): golpe que ainda machuca quem o BLOQUEIA ("se bloqueado, causa metade do dano e efeitos reduzidos" = {"dano":50,"efeitos":"reduzidos"}). "dano" = % que passa; "efeitos": "reduzidos" | "nenhum" | "inteiros".
+- "indesviavel": true / "imbloqueavel": true (opcionais): SÓ se o texto disser que não dá para esquivar / para bloquear; as duas se "sempre acerta".
 - "dadoPorCusto" (opcional): dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.
 - "custoPercentual": custo em % da energia, se o texto disser (senão 0). Elementos com faixa de custo têm o custo calculado pelo app pelo dano dos dados (${textoFaixasCusto()}); mesmo assim mande o que o texto disser. "custoPercentualMax": só se o texto der uma faixa (ex.: "10% a 30%" = 10 e 30), senão 0.
 - "energiaCombustao": "mana", "aura", "chakra", "corpo", "pontosVitais", "pontosMortais", "livre" (sem custo) ou "flexivel" (se não estiver claro).
@@ -147,6 +149,7 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
         ...(lerDadoDeDano(p.dadoPorAlvo) ? { dadoPorAlvo: lerDadoDeDano(p.dadoPorAlvo) } : {}),
         ...(normalizarDadoPorCusto(p.dadoPorCusto) ? { dadoPorCusto: normalizarDadoPorCusto(p.dadoPorCusto) } : {}),
         ...(normalizarSeBloqueado(p.seBloqueado) ? { seBloqueado: normalizarSeBloqueado(p.seBloqueado) } : {}),
+        ...lerSemDefesa(p),
         energiaCombustao: energia, tipoMecanica: mecanica, savingAttr: saving,
         alcanceQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.alcance ?? p.alcanceQuad, 1))),
         areaQuad: Math.max(0, Math.min(LIMITE_ALCANCE, num(p.area ?? p.areaQuad))),

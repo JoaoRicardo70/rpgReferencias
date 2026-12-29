@@ -8,12 +8,14 @@
 // ==========================================
 import { resumirFormulaDeDano, normalizarDadoPorCusto, lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
 import { normalizarSeBloqueado } from './bloqueioParcial.js';
+import { textoSemDefesa } from './semDefesa.js';
 import { TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { ESTADOS } from './condicoes.js';
 import { rotuloDoTeste } from './listaDeTestes.js';
 
 const temNumero = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
 const ROTULO_ACAO = Object.fromEntries(TIPOS_ACAO_TECNICA.filter(t => t.id).map(t => [t.id, t.rotulo]));
+const DICA_SEM_DEFESA = 'O golpe acerta quem tentar se defender assim';
 const estadoPorId = (id) => ESTADOS.find(e => e.id === id); // a lista ganha as condições da mesa com o app aberto
 
 // { rotulo, valor, dica? } — só os que têm valor (cartão sem bloco vazio).
@@ -45,6 +47,7 @@ export function blocosDoPoder(p) {
         bloco('Custo', temNumero(p.custoPercentual) ? `${Number(p.custoPercentual)}%` : null, 'Energia gasta ao usar'),
         bloco('Alcance', `${temNumero(p.alcance) ? Number(p.alcance) : 1}Q`),
         bloco('Área', temNumero(p.area) ? `${Number(p.area)}Q` : null),
+        bloco('Defesa', p.uso !== 'direto' ? textoSemDefesa(p) || null : null, DICA_SEM_DEFESA),
         bloco('Ação', ROTULO_ACAO[p.tipoAcao] || null),
     ].filter(Boolean);
 }
@@ -61,6 +64,7 @@ export function blocosDaTecnica(m, { custoTexto = '' } = {}) {
         bloco('Alcance', `${temNumero(m.alcanceQuad) ? Number(m.alcanceQuad) : 1}Q`),
         bloco('Área', temNumero(m.areaQuad) ? `${Number(m.areaQuad)}Q` : null),
         bloco('Zona', temNumero(m.duracaoZona) ? `${Number(m.duracaoZona)} turnos` : null),
+        bloco('Defesa', m.tipoMecanica !== 'suporte' ? textoSemDefesa(m) || null : null, DICA_SEM_DEFESA),
         bloco('Ação', ROTULO_ACAO[m.tipoAcao] || null),
     ].filter(Boolean);
 }
@@ -73,6 +77,7 @@ export function blocosDoItem(i) {
     return [
         bloco('Dano', arma && temNumero(i.dadosQtd) ? `${Number(i.dadosQtd)}d${Number(i.dadosFaces) || 20}` : null),
         bloco('Alcance', arma ? `${temNumero(i.alcance) ? Number(i.alcance) : 1}Q` : null),
+        bloco('Defesa', arma ? textoSemDefesa(i) || null : null, DICA_SEM_DEFESA),
         bloco('Bônus', bonus, i.bonusTipo ? String(i.bonusTipo).replace(/_/g, ' ') : undefined),
         bloco('Raridade', i.raridade ? String(i.raridade).charAt(0).toUpperCase() + String(i.raridade).slice(1) : null),
     ].filter(Boolean);

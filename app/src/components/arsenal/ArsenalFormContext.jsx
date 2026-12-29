@@ -11,6 +11,7 @@ import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { motivoContratoImpede } from '../../core/contratoArma';
 import { campoEscopoDaReducao } from '../../core/alvoDano';
 import { itemQuebrado } from '../../core/durabilidade';
+import { aplicarSemDefesa, lerSemDefesa } from '../../core/semDefesa';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
 
 // Tipos de arma: lista única em core/requisitosHabilidade.js (TIPOS_ARMA), mais os criados pelo Mestre.
@@ -56,6 +57,7 @@ export function ArsenalFormProvider({ children }) {
     const [armaAlcance, setArmaAlcance] = useState(1);
     const [armaTipo, setArmaTipo] = useState('espada');
     const [raridade, setRaridade] = useState('comum');
+    const [semDefesaItem, setSemDefesaItem] = useState({}); // 🎯 Indesviável/Imbloqueável da arma (core/semDefesa.js)
 
     const [nomeEfeito, setNomeEfeito] = useState('');
     const [novoAtr, setNovoAtr] = useState('forca');
@@ -110,6 +112,7 @@ export function ArsenalFormProvider({ children }) {
         setArmaAlcance(1);
         setArmaTipo('espada');
         setRaridade('comum');
+        setSemDefesaItem({});
         setEfeitosTempArsenal([]);
         setEfeitosTempPassivosArsenal([]);
     }, [setItemEditandoId, setEfeitosTempArsenal, setEfeitosTempPassivosArsenal]);
@@ -178,6 +181,7 @@ export function ArsenalFormProvider({ children }) {
                     ficha.inventario[ix].bonusValor = bonusValor;
                     ficha.inventario[ix].armaTipo = tipoItem === 'arma' ? armaTipo : '';
                     ficha.inventario[ix].raridade = raridade;
+                    aplicarSemDefesa(ficha.inventario[ix], tipoItem === 'arma' ? semDefesaItem : {});
                     if (tipoItem === 'arma') {
                         ficha.inventario[ix].dadosQtd = parseInt(armaDadosQtd) || 1;
                         ficha.inventario[ix].dadosFaces = parseInt(armaDadosFaces) || 20;
@@ -197,6 +201,7 @@ export function ArsenalFormProvider({ children }) {
                     bonusValor: bonusValor,
                     armaTipo: tipoItem === 'arma' ? armaTipo : '',
                     raridade: raridade,
+                    ...(tipoItem === 'arma' ? lerSemDefesa(semDefesaItem) : {}),
                     dadosQtd: tipoItem === 'arma' ? (parseInt(armaDadosQtd) || 1) : 0,
                     dadosFaces: tipoItem === 'arma' ? (parseInt(armaDadosFaces) || 20) : 0,
                     alcance: tipoItem === 'arma' ? (parseFloat(armaAlcance) || 1) : 0,
@@ -211,7 +216,7 @@ export function ArsenalFormProvider({ children }) {
         setNomeItem('');
         setBonusValor('');
         callSave();
-    }, [nomeItem, itemEditandoId, tipoItem, bonusTipo, bonusValor, armaTipo, raridade, armaDadosQtd, armaDadosFaces, armaAlcance, efeitosTempArsenal, efeitosTempPassivosArsenal, updateFicha, callSave, cancelarEdicaoItem]);
+    }, [nomeItem, itemEditandoId, tipoItem, bonusTipo, bonusValor, armaTipo, raridade, semDefesaItem, armaDadosQtd, armaDadosFaces, armaAlcance, efeitosTempArsenal, efeitosTempPassivosArsenal, updateFicha, callSave, cancelarEdicaoItem]);
 
     const editarItem = useCallback((id) => {
         const p = (minhaFicha?.inventario || []).find(i => i.id === id);
@@ -231,6 +236,7 @@ export function ArsenalFormProvider({ children }) {
         setArmaAlcance(p.alcance || 1);
         setArmaTipo(p.armaTipo || 'espada');
         setRaridade(p.raridade || 'comum');
+        setSemDefesaItem(lerSemDefesa(p));
         setEfeitosTempArsenal(JSON.parse(JSON.stringify(p.efeitos || [])));
         setEfeitosTempPassivosArsenal(JSON.parse(JSON.stringify(p.efeitosPassivos || [])));
         if (formRef.current) formRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -312,6 +318,7 @@ export function ArsenalFormProvider({ children }) {
         armaAlcance, setArmaAlcance,
         armaTipo, setArmaTipo,
         raridade, setRaridade,
+        semDefesaItem, setSemDefesaItem,
         nomeEfeito, setNomeEfeito,
         novoAtr, setNovoAtr,
         novoProp, setNovoProp,
@@ -340,7 +347,7 @@ export function ArsenalFormProvider({ children }) {
         atualizarCampoItem,
     }), [
         nomeItem, tipoItem, bonusTipo, bonusValor,
-        armaDadosQtd, armaDadosFaces, armaAlcance, armaTipo, raridade,
+        armaDadosQtd, armaDadosFaces, armaAlcance, armaTipo, raridade, semDefesaItem,
         nomeEfeito, novoAtr, novoProp, novoVal, novoEscopo, novoEscopoPassivo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo,
         itemEditandoId, efeitosTempArsenal, efeitosTempPassivosArsenal, inventario,

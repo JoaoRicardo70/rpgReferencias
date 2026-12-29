@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAcertoForm, STATS_LIST } from './AcertoFormContext';
 import { useNomeNaTela } from '../shared/useCegueira';
+import SemDefesaCampos from '../shared/SemDefesaCampos';
 
 const PROVIDER_FALLBACK = (
     <div className="combate-vazio">Acerto provider não encontrado</div>
@@ -65,11 +66,12 @@ export function AcertoDadosConfig() {
 export function AcertoVantagensGrid() {
     const ctx = useAcertoForm();
     if (!ctx) return PROVIDER_FALLBACK;
-    const { vantagens, desvantagens, changeVantagem, changeDesvantagem } = ctx;
+    const { vantagens, desvantagens, changeVantagem, changeDesvantagem, semDefesa, setSemDefesa } = ctx;
     return (
         <div className="acerto-vantagens">
             <label className="combate-mini-campo acerto-vantagem"><span>+ Vantagens</span><input className="input-neon combate-input-curto" type="number" min="0" value={vantagens} onChange={changeVantagem} /></label>
             <label className="combate-mini-campo acerto-desvantagem"><span>- Desvantagens</span><input className="input-neon combate-input-curto" type="number" min="0" value={desvantagens} onChange={changeDesvantagem} /></label>
+            {setSemDefesa && <SemDefesaCampos valor={semDefesa} onChange={setSemDefesa} titulo="🎯 Só neste golpe" />}
         </div>
     );
 }

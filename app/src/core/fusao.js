@@ -8,6 +8,7 @@
 // Só entram os efeitos ATIVOS: os passivos já valem pelos próprios itens. A Fusão não fica ligada junto com as origens nem com
 // outra Fusão que use uma delas (core/grupoExclusivo.js).
 // ==========================================
+import { lerSemDefesa } from './semDefesa.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
 import { efeitosPerfeitos, lerManuais, valorManualValido } from './fusaoConta.js';
 import { capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
@@ -105,6 +106,7 @@ export function criarFusao(ficha, { ids, nome, categoria = 'forma', nasceDe = nu
         maestria: 0, ...(cat === 'forma' ? { fadigaPorUso: fadigas.length ? Math.max(...fadigas) : 15 } : { maestriaRequerida: 0 }),
         ...(origem ? { nasceDe: origem } : {}), ...(mesmoGrupo ? { grupoExclusivo: grupo } : {}),
         ...(itens.some(p => p.secreta === true || p.genjutsu) ? { secreta: true } : {}),
+        ...Object.assign({}, ...itens.map(lerSemDefesa)), // 🎯 Indesviável/Imbloqueável de qualquer origem
         fusao: { origens: itens.map(p => ({ id: String(p.id), nome: nomeDe(p) })), perfeita: false },
     });
     return { ok: true, id: agora };

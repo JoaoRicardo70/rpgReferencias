@@ -6268,6 +6268,9 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 /* 🎯 Acerto */
 .acerto-numeros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
 .acerto-dados, .acerto-vantagens { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.sem-defesa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 0.85em; }
+.sem-defesa-titulo { opacity: 0.75; }
+.sem-defesa-caixa { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .acerto-vantagem > span { color: var(--cor-sucesso, #0f0); }
 .acerto-desvantagem > span { color: var(--cor-secundaria, #ff003c); }
 .acerto-prof { align-self: center; }

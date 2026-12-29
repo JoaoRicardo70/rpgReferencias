@@ -80,6 +80,7 @@ import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 import MarcasEditor from '../shared/MarcasEditor';
+import SemDefesaCampos from '../shared/SemDefesaCampos';
 import { itemAnulado } from '../../core/anulacao';
 import { ABAS_CARTAO, ABA_CARTAO_PADRAO, arvoreDoGrimorio, caminhoAteOItem, resumoDaFilha } from '../../core/grimorioCartao';
 import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilidade';
@@ -423,7 +424,7 @@ export function PoderesFormEditor() {
         imagemUrl, setImagemUrl, uploadingImg, handleImageUpload,
         dadosQtd, setDadosQtd, dadosFaces, setDadosFaces,
         dadosExtraPoder, setDadosExtraPoder, statusFatoresPoder, setStatusFatoresPoder, formulaDanoTexto, setFormulaDanoTexto, formulaDanoAviso, aplicarFormulaDano,
-        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, tipoAcao, setTipoAcao, usoPoder, setUsoPoder, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder,
+        custoPercentual, setCustoPercentual, custoPercentualMax, setCustoPercentualMax, semComoPoder, setSemComoPoder, danoVerdadeiroPoder, setDanoVerdadeiroPoder, semDefesaPoder, setSemDefesaPoder, tipoAcao, setTipoAcao, usoPoder, setUsoPoder, gatilhosPoder, setGatilhosPoder, gatilhosDescartados, contadoresParaGatilhos, usosMaxPoder, setUsosMaxPoder, usosPorPoder, setUsosPorPoder, custoTurnoPoder, setCustoTurnoPoder, custoTurnoExtrasPoder, setCustoTurnoExtrasPoder, cobrarAoAtivarPoder, setCobrarAoAtivarPoder, recargaTurnosPoder, setRecargaTurnosPoder, reutilizacaoPoder, setReutilizacaoPoder, escudoPoder, setEscudoPoder, cenaAtivaId, poderAlcance, setPoderAlcance, poderEmpurrao, setPoderEmpurrao, poderArremesso, setPoderArremesso, origemPoder, setOrigemPoder, requisitosPoder, setRequisitosPoder,
         poderArea, setPoderArea, armaVinculada, setArmaVinculada,
         maestriaPoder, setMaestriaPoder, fadigaPorUsoPoder, setFadigaPorUsoPoder,
         maestriaRequeridaPoder, setMaestriaRequeridaPoder,
@@ -602,6 +603,12 @@ export function PoderesFormEditor() {
                         <span className="grimorio-form-rotulo">Tipo de dano</span>
                         <label className="grimorio-form-check"><input type="checkbox" checked={!!danoVerdadeiroPoder} onChange={e => setDanoVerdadeiroPoder(e.target.checked)} title="Ignora quaisquer resistências e imunidades do alvo ao usar este poder em um golpe." /> 💀 Este poder causa Dano Verdadeiro</label>
                     </div>
+                    {setSemDefesaPoder && normalizarUsoHabilidade(usoPoder) !== 'direto' && (
+                        <div className="grimorio-form-campo grimorio-form-span2">
+                            <span className="grimorio-form-rotulo">Defesa do alvo</span>
+                            <SemDefesaCampos valor={semDefesaPoder} onChange={setSemDefesaPoder} />
+                        </div>
+                    )}
                 </div>
             ))}
 

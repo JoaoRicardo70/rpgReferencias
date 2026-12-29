@@ -514,7 +514,10 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
 // `atacanteMuitoSuperior` (função, opcional): o Poder deste golpe vence o Instinto Superior do alvo? (core/forcaBruta.js)
 // `usarProf` (opcional): se a Proficiência está ligada; com ela, a ficha pode trocar `prof` pela Proficiência da energia do golpe
 // (core/proficienciaEnergia.js). Sem `proficienciaPorEnergia` na ficha, `prof` vale exatamente como vem. `energia` (opcional): energia do golpe.
-export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia, bonus, sels, minhaFicha, itensEquipados, vantagens = 0, desvantagens = 0, alvo = null, aplicarDesvantagemDoAlvo = true, atacanteMuitoSuperior = null }) {
+// Trecho da conta do Acerto. O pedido de defesa o tira (services/escolhaDefesa.js): ele entregaria um golpe Indesviável que o alvo bloqueou.
+export const TEXTO_ACERTO_AUTOMATICO = ' | acerto automático';
+
+export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia, bonus, sels, minhaFicha, itensEquipados, vantagens = 0, desvantagens = 0, alvo = null, aplicarDesvantagemDoAlvo = true, atacanteMuitoSuperior = null, semDefesa = null }) {
     // Dados: qtd em [0, LIMITE_DADOS_ROLAGEM] (0 = sem dado, usado para totais fixos; a UI já exige >= 1) e faces em [1, LIMITE] (negativo/NaN/Infinity viram o mínimo ou o teto); mesma regra de rolarDadosComVantagem.
     qD = limitarEntradaDeRolagem(qD, 0, LIMITE_DADOS_ROLAGEM);
     fD = limitarEntradaDeRolagem(fD, 1, LIMITE_DADOS_ROLAGEM);
@@ -620,8 +623,8 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const bonusEfeitos = somarBonusBase(minhaFicha, 'acerto', contextoDoGolpe);
     // 🎯 ACERTO_AUTOMATICO: o golpe conta como acerto contra o alvo sem olhar a defesa (core/disputaPoder.js > resolverAcertoNoAlvo). A versão "Geral" ignora
     // o alvo e vale para os outros atingidos de um golpe em área (um 'quando' sobre o alvo escolhido não vale para eles).
-    const acertoAutomaticoGeral = temAcertoAutomatico(minhaFicha, null, { vantagemLiquida });
-    const acertoAutomatico = alvo ? temAcertoAutomatico(minhaFicha, alvo, { vantagemLiquida }) : acertoAutomaticoGeral;
+    const acertoAutomaticoGeral = temAcertoAutomatico(minhaFicha, null, { vantagemLiquida, semDefesa });
+    const acertoAutomatico = alvo ? temAcertoAutomatico(minhaFicha, alvo, { vantagemLiquida, semDefesa }) : acertoAutomaticoGeral;
     const bonusReduzidos = bonus + bp + iAcerto + bonusClasse + bonusEfeitos;
     const atributoEBonus = reduzirComBonus(atributosBrutos, bonusReduzidos);
 
@@ -640,7 +643,7 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
                          (surpresa ? ' | 😲 Surpresa: +1 vantagem' : '') +
                          // O feed é público: não diz se veio do Instinto Superior nem por que ele não agiu (exporia o Poder ou um dom raro do outro lado).
                          (desvantagemDoAlvo + instinto.desvantagens > 0 ? ` | ${alvo.nome || 'Alvo'} impõe ${desvantagemDoAlvo + instinto.desvantagens} dado(s) de desvantagem` : '') +
-                         (acertoAutomatico ? ' | acerto automático' : '');
+                         (acertoAutomatico ? TEXTO_ACERTO_AUTOMATICO : '');
 
     return {
         acertoTotal: Math.floor(atributoEBonus + sD + prof + bonusProfArma),

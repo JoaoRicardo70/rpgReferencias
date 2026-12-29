@@ -27,7 +27,8 @@ function montarStore({ isMestre, acessoArma, semFlag = false, conteudo = false }
     useStore.mockImplementation((sel) => (typeof sel === 'function' ? sel(mockState) : mockState));
 }
 const opcoes = (c) => capitulosVisiveis(c).map(t => t.toUpperCase());
-const checkbox = (c) => c.querySelector('input[type="checkbox"]');
+// A caixa do Mestre que libera a Arma. As de Indesviável e Imbloqueável, do formulário de armas, não contam.
+const checkbox = (c) => [...c.querySelectorAll('input[type="checkbox"]')].find(i => !i.closest('.sem-defesa')) || null;
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => { cleanup(); localStorage.removeItem('rpgRelicarioParte'); });

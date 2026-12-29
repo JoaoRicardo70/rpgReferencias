@@ -1,4 +1,5 @@
 import MarcasEditor from '../shared/MarcasEditor';
+import SemDefesaCampos from '../shared/SemDefesaCampos';
 import React from 'react';
 import { ehDestaque, rolarAteODestaque } from '../../core/destaqueSexta';
 import RascunhoSexta from '../ia/RascunhoSexta';
@@ -121,7 +122,7 @@ export function ArsenalBonusSelect() {
 export function ArsenalDadosDano() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
-    const { tipoItem, armaDadosQtd, setArmaDadosQtd, armaDadosFaces, setArmaDadosFaces, armaAlcance, setArmaAlcance } = ctx;
+    const { tipoItem, armaDadosQtd, setArmaDadosQtd, armaDadosFaces, setArmaDadosFaces, armaAlcance, setArmaAlcance, semDefesaItem, setSemDefesaItem } = ctx;
 
     if (tipoItem !== 'arma') return null;
 
@@ -142,6 +143,7 @@ export function ArsenalDadosDano() {
                 </div>
             </div>
             <p style={{ color: 'var(--txt-verde)', fontSize: '0.85em', margin: '5px 0 0' }}>Dano da Arma: {armaDadosQtd}d{armaDadosFaces}</p>
+            {setSemDefesaItem && <SemDefesaCampos valor={semDefesaItem} onChange={setSemDefesaItem} titulo="Defesa do alvo" />}
         </>
     );
 }

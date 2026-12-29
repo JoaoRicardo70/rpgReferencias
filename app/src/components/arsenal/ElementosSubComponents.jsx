@@ -7,6 +7,7 @@ import OrigemRequisitosCampos from '../shared/OrigemRequisitosCampos';
 import RequisitosNoCartao from '../shared/RequisitosNoCartao';
 import { ABAS_CARTAO } from '../../core/grimorioCartao';
 import MarcasEditor from '../shared/MarcasEditor';
+import SemDefesaCampos from '../shared/SemDefesaCampos';
 import { itemAnulado, motivoItemAnulado } from '../../core/anulacao';
 import { USOS_TECNICA, normalizarUsoTecnica } from '../../core/usoHabilidade';
 import DescricoesAtaqueEditor from '../shared/DescricoesAtaqueEditor';
@@ -252,7 +253,7 @@ export function ElementosFormMagia() {
         areaQuad, setAreaQuad, alvosAfetados, setAlvosAfetados, duracaoZona, setDuracaoZona,
         bonusTipo, setBonusTipo, bonusValor, setBonusValor, custoValor, setCustoValor, custoSugerido, limiteDoCusto, custoManual, setCustoManual, custoAutomatico, isMestreElem, custoValorMax, setCustoValorMax, semComoPoder, setSemComoPoder, dadosQtd, setDadosQtd,
         dadosFaces, setDadosFaces, salvarNovoElem, cancelarEdicaoElem, formRef, limiteDados, setLimiteDados, tipoAcao, setTipoAcao, reacaoGatilho, setReacaoGatilho, reacaoEfeito, setReacaoEfeito, reacaoValor, setReacaoValor, elemSelecionado,
-        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, minhaFicha, usoElem, setUsoElem, estadosElem, setEstadosElem
+        nasceDeElem, setNasceDeElem, requisitosElem, setRequisitosElem, minhaFicha, usoElem, setUsoElem, estadosElem, setEstadosElem, semDefesaElem, setSemDefesaElem
     } = ctx;
     // 🎲 Limite de dados do nível do elemento (core/limiteDados.js).
     const limiteVisto = limiteDoCusto !== undefined ? limiteDoCusto : limiteDados; // o que vale de fato (core/custoPadrao.js)
@@ -332,6 +333,7 @@ export function ElementosFormMagia() {
                     {custoSugerido && isMestreElem && energiaCombustao !== 'livre' && setCustoManual && <label className="custo-manual-toggle"><input type="checkbox" checked={!!custoManual} onChange={e => setCustoManual(e.target.checked)} /> ✋ Custo manual (Mestre)</label>}</div>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Custo Máx (%)</label><input type="number" min="0" value={custoValorMax} onChange={e => setCustoValorMax(e.target.value)} disabled={energiaCombustao === 'livre'} title="Margem de Custo: do Custo (%) até este máximo. Vale ao conjurar como Poder." style={{width:'100%', textAlign:'center'}} /></div>
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Como Poder</label><label style={{ fontSize: '0.8em' }}><input type="checkbox" checked={!!semComoPoder} onChange={e => setSemComoPoder(e.target.checked)} /> Vetar</label></div>
+                {setSemDefesaElem && tipoMecanica !== 'suporte' && <SemDefesaCampos valor={semDefesaElem} onChange={setSemDefesaElem} titulo="Defesa do alvo" />}
                 {setUsoElem && <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Como se usa</label><select value={normalizarUsoTecnica(usoElem)} onChange={e => setUsoElem(e.target.value)} title={(USOS_TECNICA.find(u => u.id === normalizarUsoTecnica(usoElem)) || USOS_TECNICA[0]).dica} style={{ width: '100%' }}>{USOS_TECNICA.map(u => <option key={u.id} value={u.id}>{u.rotulo}</option>)}</select></div>}
                 <div><label style={{ display: 'block', fontSize: '0.8em', opacity: 0.7 }}>Ação gasta</label><select value={normalizarUsoTecnica(usoElem) === 'infusao' ? 'bonus' : tipoAcao} disabled={normalizarUsoTecnica(usoElem) === 'infusao'} onChange={e => setTipoAcao(e.target.value)} title="Que tipo de Ação custa usar esta técnica (o sistema desconta Ação, Ação Bônus e Reação)" style={{ width: '100%' }}>{TIPOS_ACAO_TECNICA.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select></div>
                 {tipoAcao === 'reacao' && (<>

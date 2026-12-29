@@ -31,6 +31,7 @@ import { getClasseAtivaId } from './classesMecanicas.js';
 import { tipoDoGolpeDaFicha } from './tipoGolpe.js';
 import { energiasDeclaradas, ENERGIAS_DO_GOLPE } from './energiasDaFicha.js';
 import { quadradosNoTurno } from './movimentoNoTurno.js';
+import { ignoraADefesa } from './semDefesa.js';
 
 const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -472,11 +473,12 @@ export function desvantagemImpostaAoAtacante(fichaDefensor, fichaAtacante = null
 }
 
 // 🎯 `acerto_automatico` (valor > 0): o golpe de quem tem o efeito conta como acerto sem comparar com a defesa. `alvo` (opcional) checa o "quando".
-// `golpe` (opcional): { vantagemLiquida } da rolagem, para a condição "ataque com vantagem".
+// `golpe` (opcional): { vantagemLiquida } da rolagem, para a condição "ataque com vantagem", e { semDefesa } = as caixas marcadas só para este
+// golpe. As caixas Indesviável/Imbloqueável (core/semDefesa.js) valem como o efeito com 'alvo_defende_com'.
 export function temAcertoAutomatico(ficha, alvo = null, golpe = null) {
     if (!ficha || typeof ficha !== 'object') return false;
     const contexto = montarContextoDeCombate(ficha, alvo, '', golpe);
-    return somaPositivos(valoresDeEfeitos(ficha, 'acerto_automatico', { contexto })) > 0;
+    return ignoraADefesa(ficha, contexto.alvoDefesa, golpe && golpe.semDefesa) || somaPositivos(valoresDeEfeitos(ficha, 'acerto_automatico', { contexto })) > 0;
 }
 
 // 💥 `mult_critico` / `mult_critico_fatal`: quanto SOMAR ao multiplicador do Crítico (base x2) e do Crítico Fatal (base x4).

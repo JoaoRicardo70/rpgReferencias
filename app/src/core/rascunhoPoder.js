@@ -6,6 +6,7 @@
 // (stores/useStore.js > rascunhosPoder, só em memória: NÃO vai pro Firebase nem pro localStorage da ficha),
 // chaveado por dono da ficha + categoria, para sobreviver a trocar de página do livro e de aba.
 // ==========================================
+import { lerSemDefesa, textoSemDefesa } from './semDefesa.js';
 import { normalizarTipoAcao } from './acoesTecnica';
 import { normalizarCustosPorTurno } from './custoPorTurno';
 import { normalizarEscudoAoLigar } from './escudos';
@@ -31,7 +32,7 @@ export function rascunhoVazio() {
         poderEditandoId: null,
         nome: '', descricao: '', vertente: '', elemento: '', elementosAfetados: '', imagemUrl: '',
         dadosQtd: 0, dadosFaces: 20, dadosExtra: [], statusFatores: {}, custoPercentual: 0, custoPercentualMax: 0,
-        semComoPoder: false, danoVerdadeiro: false, tipoAcao: '', uso: 'ligar',
+        semComoPoder: false, danoVerdadeiro: false, semDefesa: {}, tipoAcao: '', uso: 'ligar',
         usosMax: '', usosPor: 'cena',
         custoTurno: { modo: 'fixo', valor: '', energia: 'mana' },
         custoTurnoExtras: [],
@@ -112,6 +113,7 @@ export function rascunhoDoPoder(p, contadoresDaFicha) {
     r.custoPercentualMax = p.custoPercentualMax || 0;
     r.semComoPoder = !!p.semComoPoder;
     r.danoVerdadeiro = p.danoVerdadeiro === true;
+    r.semDefesa = lerSemDefesa(p);
     r.tipoAcao = normalizarTipoAcao(p.tipoAcao);
     r.uso = p.uso === 'ataque' || p.uso === 'infusao' || p.uso === 'direto' ? p.uso : 'ligar';
     r.usosMax = p.usosMax || '';
@@ -166,6 +168,7 @@ export function resumirSecoes(r) {
     }
     if (c.semComoPoder) combate.push('sem Como Poder');
     if (c.danoVerdadeiro) combate.push('dano verdadeiro');
+    if (textoSemDefesa(c.semDefesa)) combate.push(textoSemDefesa(c.semDefesa).toLowerCase());
     if (c.tipoAcao) combate.push('ação definida');
     if (num(c.area) > 0) combate.push(`área ${num(c.area)}Q`);
     if (num(c.alcance) > 1) combate.push(`alcance ${num(c.alcance)}Q`);

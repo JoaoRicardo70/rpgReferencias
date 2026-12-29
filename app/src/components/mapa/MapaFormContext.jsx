@@ -389,6 +389,7 @@ export function MapaFormProvider({ children }) {
     const profGlobal = parseInt(fichaSegura.proficienciaBase) || 0;
     
     const [mapVantagens, setMapVantagens] = useState(() => fichaSegura.ataqueConfig?.vantagens || 0);
+    const [mapSemDefesa, setMapSemDefesa] = useState({}); // 🎯 Indesviável/Imbloqueável só do golpe da vez (core/semDefesa.js)
     const [mapDesvantagens, setMapDesvantagens] = useState(() => fichaSegura.ataqueConfig?.desvantagens || 0);
     
     const [novaCenaNome, setNovaCenaNome] = useState('');
@@ -430,7 +431,10 @@ export function MapaFormProvider({ children }) {
     const atorAtivo = useMemo(
         () => resolverAtorCombate(atorCombateSel, { personagens, isMestre, cenaId: cenaRenderId }),
         [atorCombateSel, personagens, isMestre, cenaRenderId]
-    );
+    );    // 🎯 Trocou quem age: as caixas do golpe da vez não passam para o outro.
+    const nomeDoAtor = atorAtivo?.nomeFicha || '';
+    useEffect(() => { setMapSemDefesa({}); }, [nomeDoAtor]);
+
     const cenaAtual = cenario?.lista?.[cenaRenderId] || { nome: 'Desconhecido', img: '', escala: 1.5, unidade: 'm' };
 
     const isModoRP = cenario?.modoRP === true;
@@ -1820,7 +1824,7 @@ export function MapaFormProvider({ children }) {
         const repetido = alvoMapa && !(maxArea > 0) ? desvantagemPorRepetir({ fichaAlvo: alvoMapa.ficha, alvo: alvoMapa.nome, atacante: nomeAcerto, fichaAtacante: fichaAcerto, assinatura: assinaturaGolpe, feed: estadoAtual.feedCombate }) : 0;
         const result = calcularAcerto({ 
             qD, fD, prof, usarProf: mapUsarProf, bonus, sels, minhaFicha: fichaAcerto, itensEquipados: itensEq, 
-            vantagens: mapVantagens, desvantagens: (parseInt(mapDesvantagens) || 0) + repetido, alvo: alvoMapa, aplicarDesvantagemDoAlvo: !(maxArea > 0),
+            vantagens: mapVantagens, desvantagens: (parseInt(mapDesvantagens) || 0) + repetido, alvo: alvoMapa, semDefesa: mapSemDefesa, aplicarDesvantagemDoAlvo: !(maxArea > 0),
             atacanteMuitoSuperior: () => poderMuitoSuperior(fichaAcerto, alvoMapa, estadoAtual.divisorPoderMesa)
         });
 
@@ -1878,15 +1882,16 @@ export function MapaFormProvider({ children }) {
             }
         }
 
+        if (alvosAtingidos.length > 0) setMapSemDefesa({});
         const feedData = { tipo: 'acerto', ts: Date.now(), nome: nomeAcerto, ...result, alvosArea: alvosAtingidos, areaEf: maxArea, assinaturaGolpe };
         if (repetido > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔂 ${alvoMapa.nome} já conhece este golpe: ${nomeAcerto} ataca com desvantagem.` });
         // 🛡️ Com alvo, o resultado espera cada um escolher Esquiva ou Bloqueio (services/escolhaDefesa.js).
-        if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: fichaAcerto, poderAtacante: poderDoAtacante, atacanteSouEu: !atorAtivo, alvoPrincipal: alvoMapa })) return;
+        if (abrirPedidoDeDefesa({ feedData, itens: alvosAtingidos, fichaAtacante: fichaAcerto, poderAtacante: poderDoAtacante, atacanteSouEu: !atorAtivo, alvoPrincipal: alvoMapa, semDefesa: mapSemDefesa })) return;
         enviarParaFeed(feedData); 
         // 🔔 Gatilhos errou / inimigoErrou (core/gatilhos.js); o Mestre agindo por um NPC não dispara o `errou` na própria ficha.
         const textosErro = dispararResultadoDoAcerto(alvosAtingidos, { atacanteSouEu: !atorAtivo, nomeAtacante: nomeAcerto });
         if (textosErro.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosErro.join(' · ')}` });
-    }, [mapQD, mapFD, mapBonus, mapUsarProf, profGlobal, mapStat, fichaSegura, mapVantagens, mapDesvantagens, alvoSelecionado, meuNome, cenario, atorAtivo, isMestre, cenaRenderId, minhaFicha]);
+    }, [mapQD, mapFD, mapBonus, mapUsarProf, profGlobal, mapStat, fichaSegura, mapVantagens, mapDesvantagens, mapSemDefesa, alvoSelecionado, meuNome, cenario, atorAtivo, isMestre, cenaRenderId, minhaFicha]);
 
     const jogadorDaVez = ordemIniciativa.length > 0 ? ordemIniciativa[turnoAtualIndex % ordemIniciativa.length] : null;
     const infoDaVez = jogadorDaVez ? getAvatarInfo(jogadorDaVez.ficha) : null;
@@ -1995,7 +2000,7 @@ export function MapaFormProvider({ children }) {
         turnoAtualIndex, feedIndexTurnoAtual, setFeedIndexTurnoAtual, feedDescartados,
         jogadorHistory, setJogadorHistory, mapQD, setMapQD, mapFD, setMapFD,
         mapBonus, setMapBonus, mapStat, setMapStat, mapUsarProf, setMapUsarProf,
-        profGlobal, mapVantagens, setMapVantagens, mapDesvantagens, setMapDesvantagens,
+        profGlobal, mapVantagens, setMapVantagens, mapDesvantagens, setMapDesvantagens, mapSemDefesa, setMapSemDefesa,
         novaCenaNome, setNovaCenaNome, novaCenaEscala, setNovaCenaEscala, novaCenaTamanho, setNovaCenaTamanho, tamanhoMapa,
         novaCenaUnidade, setNovaCenaUnidade, novaCenaApenasCriador, setNovaCenaApenasCriador,
         uploadingMap, setUploadingMap,
@@ -2014,7 +2019,7 @@ export function MapaFormProvider({ children }) {
         minhaFicha, meuNome, personagens, feedCombate, isMestre, souCriador, alvoSelecionado, cenario, abaAtiva,
         fichaSegura, modo3D, tamanhoCelula, iniciativaInput, altitudeInput,
         turnoAtualIndex, feedIndexTurnoAtual, feedDescartados, jogadorHistory, mapQD, mapFD,
-        mapBonus, mapStat, mapUsarProf, profGlobal, mapVantagens, mapDesvantagens,
+        mapBonus, mapStat, mapUsarProf, profGlobal, mapVantagens, mapDesvantagens, mapSemDefesa,
         novaCenaNome, novaCenaEscala, novaCenaTamanho, tamanhoMapa, novaCenaUnidade, novaCenaApenasCriador, uploadingMap, dadoAnim,
         cenaVisualizadaId, cenaAtivaIdGlobal, cenaRenderId, cenaAtual, isModoRP,
         mestreVendoRP, tavernaAtivos, isPresenteNaTaverna, overridesCompendio,
