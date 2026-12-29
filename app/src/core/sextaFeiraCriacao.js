@@ -57,6 +57,7 @@ import { SENTIDOS, RANK_MIN as RANK_GENJUTSU_MIN, RANK_MAX as RANK_GENJUTSU_MAX,
 import { TIPOS_DANO } from './tiposDano.js';
 import { normalizarCombo, normalizarFollowUp, resumirCombo, TIPOS_GOLPE, ACOES_GOLPE, QUANDO_FOLLOW_UP, LIMITES as LIMITES_COMBO } from './combos.js';
 import { IDS_VERTENTE } from './vertentes.js';
+import { aplicarRegraDeEnergia } from './energiaTecnica.js';
 // Inclui as Reações (efeito reacao_<gatilho> + propriedade do efeito): a Sexta-Feira não pode rebaixá-las a efeito numérico comum.
 export const ATRIBUTOS_EFEITO = [...ATRIBUTOS_AGRUPADOS.flatMap(g => g.options), ...GRUPO_REACOES.options, ...GRUPO_IDENTIFICACAO.options, ...GRUPO_DOMINIO_ELEMENTAL.options, ...GRUPO_ELEMENTO_NO_CORPO.options];
 // ⚡ Poder Direto (multiplica o Poder Calculado do Scouter, core/poder.js > getPoderDiretoMultiplier) só vale nos efeitos de
@@ -735,6 +736,8 @@ export function normalizarMagia(dados) {
     };
     // Custo é % da energia: acima de 100% quase sempre é o custo em pontos copiado da ficha (ex.: 58320 de Mana).
     // Com custo padrão (core/custoPadrao.js, mais abaixo) o número mandado é trocado de qualquer jeito: sem esse aviso.
+    // ⇄ Técnica de elemento é sempre Flexível; Kekkei tem energia fixa (core/energiaTecnica.js).
+    aplicarRegraDeEnergia(objeto);
     const temFaixaCusto = !d.custoManual && objeto.energiaCombustao !== 'livre' && !!faixaCustoDoElemento(objeto.elemento);
     if (objeto.custoValor > 100 && !temFaixaCusto) {
         // Fica num custo comum (não 100%: aprovado sem ajuste, gastaria toda a energia).

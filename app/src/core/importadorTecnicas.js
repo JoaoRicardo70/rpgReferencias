@@ -15,6 +15,7 @@ import { normalizarSeBloqueado } from './bloqueioParcial.js';
 import { normalizarUsos } from './usosPoder.js';
 import { normalizarTipoAcao, TIPOS_ACAO_TECNICA } from './acoesTecnica.js';
 import { dadosLimitadosDaTecnica } from './limiteDados.js';
+import { aplicarRegraDeEnergia } from './energiaTecnica.js';
 
 const avisoCustoPadrao = (padrao) => `Custo ajustado ao padrão de ${padrao.faixa.rotulo} (${textoFaixa(padrao.faixa)}): ${padrao.custo}%.`;
 
@@ -153,6 +154,8 @@ export function prepararTecnicaImportada(bruto, { elementos = [], elementoPadrao
         duracaoZona: Math.max(0, Math.min(LIMITE_DURACAO, Math.floor(num(p.duracao ?? p.duracaoZona)))),
         equipado: false
     };
+    // ⇄ Técnica de elemento é sempre Flexível (a energia pedida vira a escolha); Kekkei tem energia fixa (core/energiaTecnica.js).
+    aplicarRegraDeEnergia(objeto);
 
     if (Array.isArray(p.aplicaEstados) && p.aplicaEstados.length) {
         const estados = normalizarAplicaEstados(p.aplicaEstados);
@@ -200,7 +203,11 @@ export function trocarElementoDaPrevia(item, elemento) {
     const pedido = item.pedido || { qtd: item.objeto.dadosExtraQtd || 0, faces: item.objeto.dadosExtraFaces || 0 };
     const dados = dadosLimitadosDaTecnica({ elemento }, pedido.qtd, pedido.faces);
     const objeto = { ...item.objeto, elemento, dadosExtraQtd: pedido.faces > 0 ? dados.qtd : 0, dadosExtraFaces: dados.faces || 20 };
+    // A escolha de energia era do elemento anterior: a regra do elemento novo decide de novo (pedida = a que a IA mandou).
+    const pedidaEnergia = objeto.energiaEscolhida || objeto.energiaCombustao;
+    delete objeto.energiaEscolhida;
     if (String(elemento).includes('Truque')) objeto.energiaCombustao = 'livre';
+    else { objeto.energiaCombustao = pedidaEnergia; aplicarRegraDeEnergia(objeto); }
     const avisos = (item.avisos || []).filter(a => !/^Elemento ".*" não existe/.test(a) && !/^Limite de dados do elemento/.test(a) && !/^Custo ajustado ao padrão/.test(a));
     // 💠 Custo: o padrão do elemento novo, ou o que a IA mandou quando o elemento novo não tem faixa.
     let avisoCusto = '';
@@ -226,8 +233,8 @@ export function resumirTecnicaImportada(o) {
     if (!o) return '';
     const partes = [o.elemento];
     if (o.dadosExtraQtd > 0) partes.push(`${o.dadosExtraQtd}d${o.dadosExtraFaces}`);
-    if (o.custoValor > 0) partes.push(`custo ${o.custoValor}${o.custoValorMax > 0 ? `–${o.custoValorMax}` : ''}% ${o.energiaCombustao}`);
-    else partes.push(o.energiaCombustao);
+    if (o.custoValor > 0) partes.push(`custo ${o.custoValor}${o.custoValorMax > 0 ? `–${o.custoValorMax}` : ''}% ${o.energiaEscolhida || o.energiaCombustao}`);
+    else partes.push(o.energiaEscolhida || o.energiaCombustao);
     partes.push(o.tipoMecanica === 'saving' ? `resistência (${o.savingAttr})` : o.tipoMecanica);
     if (o.alcanceQuad > 0) partes.push(`alcance ${o.alcanceQuad}Q`);
     if (o.areaQuad > 0) partes.push(`área ${o.areaQuad}Q`);

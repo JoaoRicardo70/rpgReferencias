@@ -8,6 +8,7 @@
 // Nada disso é gravado no ataque salvo: vale só para este disparo.
 // ==========================================
 import { limitarPercCusto, podeConjurarComoPoder, limitarPercComoPoder, getMargemCusto } from './custoPoder.js';
+import { gravarEnergiaNaTecnica } from './energiaTecnica.js';
 
 export const ENERGIAS_GOLPE = ['mana', 'aura', 'chakra', 'corpo'];
 export const ROTULO_ENERGIA_GOLPE = { mana: 'Mana', aura: 'Aura', chakra: 'Chakra', corpo: 'Corpo' };
@@ -68,7 +69,8 @@ export function aplicarOpcoesNasHabilidades(skillCfg, habilidades, ficha, opcoes
 // Energia inválida é ignorada; como Poder só liga onde cabe (capacidade da ficha + técnica não vetada); o % fica na margem da técnica.
 export function aplicarConfigNaTecnica(ficha, tecnica, { energiaCombustao, comoPoder, percComoPoder, percCusto } = {}) {
     if (!tecnica) return false;
-    if (energiaCombustao !== undefined && ENERGIAS_GOLPE.includes(energiaCombustao)) tecnica.energiaCombustao = energiaCombustao;
+    // ⇄ Flexível: grava a escolha; Kekkei (fixa): a energia não muda por aqui (core/energiaTecnica.js).
+    if (energiaCombustao !== undefined && ENERGIAS_GOLPE.includes(energiaCombustao)) gravarEnergiaNaTecnica(tecnica, energiaCombustao);
     if (comoPoder !== undefined) tecnica.comoPoder = !!comoPoder && habilidadeAceitaComoPoder(ficha, tecnica);
     if (percComoPoder !== undefined) tecnica.percComoPoder = limitarPercComoPoder(tecnica, percComoPoder);
     if (percCusto !== undefined) tecnica.percCusto = limitarPercCusto(tecnica, percCusto);

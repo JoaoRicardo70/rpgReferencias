@@ -72,6 +72,7 @@ import { menorValorDeEfeitos, montarContextoDeCombate } from '../../core/efeitos
 import { CanvasTexture as THREE_CanvasTexture, Euler as THREE_Euler, IcosahedronGeometry as THREE_IcosahedronGeometry, Matrix4 as THREE_Matrix4, Quaternion as THREE_Quaternion, RepeatWrapping as THREE_RepeatWrapping, SRGBColorSpace as THREE_SRGBColorSpace, Vector3 as THREE_Vector3 } from 'three';
 import { propsDeBotao } from '../shared/propsDeBotao';
 import SeletorFormaArma from '../shared/SeletorFormaArma';
+import { tecnicaEhFlexivel, textoEnergiaDaTecnica } from '../../core/energiaTecnica';
 
 // ============================================================================
 // 🎲 MOTOR 3D DO DADO D20 (REFATORADO PARA ALTO REALISMO)
@@ -1473,9 +1474,11 @@ export function MapaMagiasElementais() {
                                         }}
                                     >
                                         {m.equipado ? '★' : '☆'} {m.nome || 'Sem nome'}{m.tipoAcao ? <span className="mapa-chip-acao"> · {getRotuloAcaoTecnica(m.tipoAcao)}</span> : null}
+                                        {/* ⇄ Energia que paga a técnica: flexível (escolhida no ⚙️) ou 🔒 fixa (Kekkei). */}
+                                        {m.equipado && m.tipoMecanica !== 'suporte' && <span className={`mapa-chip-energia${tecnicaEhFlexivel(m) ? ' mapa-chip-energia--flex' : ''}`}> · {textoEnergiaDaTecnica(minhaFicha, m)}</span>}
                                     </button>
                                     {m.equipado && m.tipoMecanica !== 'suporte' && ajustarConfigElem && (
-                                        <button type="button" className="btn-neon mapa-tecnica-opcoes" onClick={() => setConfigurandoId(configurandoId === m.id ? null : m.id)} aria-pressed={configurandoId === m.id} title="Energia e conjurar como Poder desta técnica">⚙️</button>
+                                        <button type="button" className="btn-neon mapa-tecnica-opcoes" onClick={() => setConfigurandoId(configurandoId === m.id ? null : m.id)} aria-pressed={configurandoId === m.id} title={tecnicaEhFlexivel(m) ? "Técnica flexível: escolha a energia (Mana, Aura ou Chakra) e o conjurar como Poder" : "Energia e conjurar como Poder desta técnica"}>⚙️</button>
                                     )}
                                     </span>
                                 ))}

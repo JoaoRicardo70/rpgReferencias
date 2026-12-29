@@ -18,6 +18,7 @@ import { custoPadraoDaTecnica, faixaCustoDoElemento, aplicarCustoPadraoNaLista, 
 import { aplicarConfigNaTecnica } from '../../core/opcoesGolpe';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { normalizarUsoTecnica } from '../../core/usoHabilidade';
+import { categoriaFlexivel, categoriaFixa, energiaGravadaPelaRegra, normalizarEnergiasDasTecnicas, contarEnergiasForaDaRegra } from '../../core/energiaTecnica';
 import { avaliarRequisitos, textoFaltaRequisitos, normalizarOrigem, normalizarRequisitos, chaveTecnica, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 
 // ============================================================================
@@ -191,6 +192,19 @@ export function ElementosFormProvider({ children }) {
         rascunhoTratadoRef.current = chave;
         setElemSelecionado(String(rascunhoSexta.objeto?.elemento || '').trim() || 'Neutro');
     }, [rascunhoSexta, souEuMesmo]);
+    // ⇄ Técnicas de elemento gravadas como fixas (ex.: 'mana') viram Flexíveis, e Kekkei gravada como 'flexivel' ganha energia fixa
+    // (core/energiaTecnica.js). Na minha ficha ou no livro do Mestre; a energia que pagava continua sendo a escolhida.
+    const foraDaRegraEnergia = useMemo(() => contarEnergiasForaDaRegra(fichaAtiva), [fichaAtiva]);
+    const energiaAcertadaRef = useRef('');
+    useEffect(() => {
+        if (!foraDaRegraEnergia) { energiaAcertadaRef.current = ''; return; }
+        if (!(souEuMesmo || isMestreElem === true)) return;
+        const chave = `${meuNome}:${foraDaRegraEnergia}`;
+        if (energiaAcertadaRef.current === chave) return;
+        energiaAcertadaRef.current = chave;
+        updateFicha((ficha) => { normalizarEnergiasDasTecnicas(ficha); });
+        salvarFichaSilencioso();
+    }, [foraDaRegraEnergia, souEuMesmo, isMestreElem, meuNome, updateFicha, salvarFichaSilencioso]);
     const [nomeElem, setNomeElem] = useState('');
     const [descricaoElem, setDescricaoElem] = useState(''); 
     const [elementosAfetados, setElementosAfetados] = useState('');
@@ -394,6 +408,12 @@ export function ElementosFormProvider({ children }) {
         } else if (abaAtual === 'aura') { opts = [{ value: 'aura', label: 'Aura' }];
         } else if (abaAtual === 'corpo') { opts = [{ value: 'corpo', label: 'Corpo' }];
         } else if (abaAtual === 'mana') { opts = [{ value: 'mana', label: 'Mana' }];
+        } else if (categoriaFlexivel(elemSelecionado)) {
+            // ⇄ Técnica de elemento: sempre Flexível (Mana, Aura ou Chakra na hora de conjurar).
+            opts = [{ value: 'flexivel', label: 'Flexível (Mana, Aura ou Chakra na hora)' }];
+        } else if (categoriaFixa(elemSelecionado)) {
+            // 🔒 Kekkei Genkai / Kekkei Touta: energia fixa.
+            opts = [{ value: 'mana', label: 'Mana (fixa)' }, { value: 'aura', label: 'Aura (fixa)' }, { value: 'chakra', label: 'Chakra (fixa)' }];
         } else {
             opts = [
                 { value: 'flexivel', label: 'Flexível' },
@@ -416,6 +436,7 @@ export function ElementosFormProvider({ children }) {
         else if (abaAtual === 'aura') setEnergiaCombustao('aura');
         else if (abaAtual === 'corpo') setEnergiaCombustao('corpo');
         else if (abaAtual === 'astrais') setEnergiaCombustao('pontosVitais');
+        else if (categoriaFixa(nome)) setEnergiaCombustao('chakra');
         else setEnergiaCombustao('flexivel'); 
     }, [abaAtual]);
 
@@ -462,7 +483,9 @@ export function ElementosFormProvider({ children }) {
         setElemEditandoId(null); setNomeElem(''); setDescricaoElem(''); 
         setElementosAfetados(''); 
         const abasFlexiveis = ['basicos', 'basicos_verdadeiros', 'avancados', 'avancados_verdadeiros', 'primordiais', 'primordiais_verdadeiros', 'absolutos', 'compostos'];
-        setEnergiaCombustao(abasFlexiveis.includes(abaAtual) ? 'flexivel' : 'mana');
+        // Abas de uma energia só (Chakra dos Kekkei, Aura, Corpo, Astrais) voltam para a energia delas, não para Mana.
+        const energiaDaAba = { chakra: 'chakra', aura: 'aura', corpo: 'corpo', astrais: 'pontosVitais' };
+        setEnergiaCombustao(abasFlexiveis.includes(abaAtual) ? 'flexivel' : (energiaDaAba[abaAtual] || 'mana'));
         setTipoMecanica('ataque'); setAlcanceQuad(1); setAreaQuad(0);
         setAlvosAfetados('todos'); setDuracaoZona(0);
         setCustoValorMax(0); setCustoManualBruto(false); ultimoSugeridoRef.current = null; setSemComoPoder(false); setLimiteDados(''); setTipoAcao(''); setReacaoGatilho(''); setReacaoEfeito(''); setReacaoValor('');
@@ -499,7 +522,7 @@ export function ElementosFormProvider({ children }) {
                 nome: n, descricao: descricaoElem, elemento: elemSelecionado, elementosAfetados, 
                 bonusTipo, bonusValor, custoValor: custoFinal, custoValorMax: maxFinal, semComoPoder: !!semComoPoder, tipoAcao: normalizarTipoAcao(tipoAcao), reacaoGatilho: normalizarGatilho(reacaoGatilho), reacaoEfeito: normalizarEfeito(reacaoEfeito), reacaoValor: normalizarValorReacao(reacaoEfeito, reacaoValor), 
                 dadosExtraQtd: dadosFinais.qtd, dadosExtraFaces: dadosFinais.faces || 20, limiteDados: parseFloat(limiteDoCusto) > 0 ? parseFloat(limiteDoCusto) : undefined,
-                energiaCombustao, tipoMecanica, savingAttr, alcanceQuad: parseFloat(alcanceQuad) || 1, 
+                energiaCombustao: energiaGravadaPelaRegra(elemSelecionado, energiaCombustao), tipoMecanica, savingAttr, alcanceQuad: parseFloat(alcanceQuad) || 1, 
                 areaQuad: parseFloat(areaQuad) || 0, alvosAfetados, duracaoZona: parseInt(duracaoZona) || 0,
                 equipado: false
             };
@@ -537,6 +560,7 @@ export function ElementosFormProvider({ children }) {
                     if (ficha.ataquesElementais[ix].suporte) novaMagia.suporte = ficha.ataquesElementais[ix].suporte;
                     if (ficha.ataquesElementais[ix].tiposDano) novaMagia.tiposDano = ficha.ataquesElementais[ix].tiposDano;
                     if (ficha.ataquesElementais[ix].percCusto !== undefined) novaMagia.percCusto = ficha.ataquesElementais[ix].percCusto;
+                    if (novaMagia.energiaCombustao === 'flexivel' && ficha.ataquesElementais[ix].energiaEscolhida) novaMagia.energiaEscolhida = ficha.ataquesElementais[ix].energiaEscolhida;
                     if (ficha.ataquesElementais[ix].dadoPorCusto) novaMagia.dadoPorCusto = ficha.ataquesElementais[ix].dadoPorCusto;
                     if (ficha.ataquesElementais[ix].dadoPorAlvo) novaMagia.dadoPorAlvo = ficha.ataquesElementais[ix].dadoPorAlvo;
                     if (ficha.ataquesElementais[ix].seBloqueado) novaMagia.seBloqueado = ficha.ataquesElementais[ix].seBloqueado;
@@ -585,7 +609,7 @@ export function ElementosFormProvider({ children }) {
         setElemEditandoId(p.id); setNomeElem(p.nome); setDescricaoElem(p.descricao || ''); setElementosAfetados(p.elementosAfetados || ''); 
         setBonusTipo(p.bonusTipo || 'nenhum'); setBonusValor(p.bonusValor || ''); ultimoSugeridoRef.current = null; setCustoValor(p.custoValor || 0); setCustoValorMax(p.custoValorMax || 0); setCustoManualBruto(!!p.custoManual); setSemComoPoder(!!p.semComoPoder); setLimiteDados(p.limiteDados || ''); setTipoAcao(normalizarTipoAcao(p.tipoAcao)); setReacaoGatilho(normalizarGatilho(p.reacaoGatilho)); setReacaoEfeito(normalizarEfeito(p.reacaoEfeito)); setReacaoValor(p.reacaoValor || ''); 
         setDadosQtd(p.dadosExtraQtd || 0); setDadosFaces(p.dadosExtraFaces || 20); 
-        setEnergiaCombustao(p.energiaCombustao || 'mana'); setTipoMecanica(p.tipoMecanica || 'ataque'); 
+        setEnergiaCombustao(p.energiaCombustao === 'livre' ? 'livre' : energiaGravadaPelaRegra(p.elemento, p.energiaCombustao || 'mana')); setTipoMecanica(p.tipoMecanica || 'ataque'); 
         setSavingAttr(p.savingAttr || 'destreza'); setAlcanceQuad(p.alcanceQuad || 1); 
         setAreaQuad(p.areaQuad || 0); setAlvosAfetados(p.alvosAfetados || 'todos'); setDuracaoZona(p.duracaoZona || 0);
         setNasceDeElem(p.nasceDe || null); setRequisitosElem(normalizarRequisitos(p.requisitos)); setUsoElem(normalizarUsoTecnica(p.uso));

@@ -123,7 +123,7 @@ describe('normalizarMagia', () => {
             nome: 'X', elemento: 'Fogo', tipoMecanica: 'SAVING', savingAttr: 'Constituição', bonusTipo: 'mult_dano', bonusValor: 3,
             energiaCombustao: 'MANA', alvosAfetados: 'Inimigos',
         });
-        expect(r.objeto).toMatchObject({ tipoMecanica: 'saving', savingAttr: 'constituicao', bonusTipo: 'mult_dano', bonusValor: '3', energiaCombustao: 'mana', alvosAfetados: 'inimigos' });
+        expect(r.objeto).toMatchObject({ tipoMecanica: 'saving', savingAttr: 'constituicao', bonusTipo: 'mult_dano', bonusValor: '3', energiaCombustao: 'flexivel', energiaEscolhida: 'mana', alvosAfetados: 'inimigos' });
         // Sem dados num elemento com teto: só o lembrete do teto (core/limiteDados.js).
         expect(r.avisos).toEqual([expect.stringMatching(/^Sem dados de dano: o teto de Elementos Básicos é 50/)]);
     });

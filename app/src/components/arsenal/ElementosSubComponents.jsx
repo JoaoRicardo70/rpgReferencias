@@ -36,6 +36,7 @@ import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDaTecnica, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import { SeletorBlocosCampo } from '../shared/SeletorBlocosTexto';
+import { energiaDaTecnica, tecnicaEhFlexivel } from '../../core/energiaTecnica';
 
 // De onde saiu o custo padrão (core/custoPadrao.js), para a dica do campo Custo.
 function textoBaseCusto(p) {
@@ -383,7 +384,8 @@ export function ElementosMagiaCard({ magia }) {
     const { toggleEquiparElem, editarElem, deletarElem, profGlobal, getModificadorDoisDigitos, minhaFicha, elementosInatos, liberarRequisitosElem } = ctx;
 
     const elemText = magia.elemento || 'Neutro';
-    const energiaAtiva = magia.energiaCombustao;
+    // ⇄ Energia que paga a técnica agora (flexível = a última escolha; core/energiaTecnica.js).
+    const energiaAtiva = energiaDaTecnica(minhaFicha, magia);
     const isInato = elementosInatos.includes(elemText.toLowerCase().trim());
 
     // 🎓 Antes lia ficha.dominios.elementais[elemText] — um caminho aninhado que nunca tinha
@@ -414,7 +416,7 @@ export function ElementosMagiaCard({ magia }) {
     const bValorStr = bTipo === 'nenhum' ? '' : `: ${bTipo.includes('mult_') ? 'x' : '+'}${magia.bonusValor || 0}`;
     
     const descontoDom = custoDom.base > 0 && custoDom.fator < 1 ? ` · −${Math.round((1 - custoDom.fator) * 100)}% pelo Domínio` : '';
-    let txtCusto = `${custoDom.custo}% (${energiaAtiva?.toUpperCase()})${descontoDom}`;
+    let txtCusto = `${custoDom.custo}% (${energiaAtiva?.toUpperCase()})${descontoDom}${tecnicaEhFlexivel(magia) ? ' · ⇄ flexível' : ''}`;
     if (isInato) txtCusto = `Livre (Ressonância Inata)`;
     else if (custoDom.base <= 0) txtCusto = `Livre`;
     else if (custoDom.absoluto) txtCusto = `Livre (Domínio Absoluto)`;

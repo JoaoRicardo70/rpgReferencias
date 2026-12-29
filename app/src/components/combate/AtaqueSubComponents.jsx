@@ -10,6 +10,7 @@ import DisputaPoderResumo from './DisputaPoderResumo';
 import { useNomeNaTela } from '../shared/useCegueira';
 import { formulaDesatualizada } from '../../core/ataquesSalvos';
 import { getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder } from '../../core/custoPoder';
+import { energiaDaTecnica, opcoesEnergiaDaTecnica, tecnicaEhFlexivel, tecnicaEhFixa, ROTULO_ENERGIA_TECNICA } from '../../core/energiaTecnica';
 import { custoDoGolpe } from '../../core/configGolpe';
 import CampoPercCusto from '../shared/CampoPercCusto';
 import SeletorElemento from '../shared/SeletorElemento';
@@ -306,12 +307,10 @@ export function AtaqueMagiasPreparadas() {
                                 ))}
                             </div>
                             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                                <span style={{ color: '#aaa', fontSize: '0.8em' }}>Combustão Base ({textoCustoComDominio(minhaFicha, mag)}):</span>
-                                <select className="input-neon" value={cfg.energiaCombustao} onChange={e => updateSkillConfig(mag.id, 'energiaCombustao', e.target.value)} style={{ width: 120, padding: 2, fontSize: '0.8em' }}>
-                                    <option value="mana">Mana</option>
-                                    <option value="aura">Aura</option>
-                                    <option value="chakra">Chakra</option>
-                                    <option value="livre">Livre</option>
+                                <span style={{ color: '#aaa', fontSize: '0.8em' }}>Combustão Base ({textoCustoComDominio(minhaFicha, mag)}){tecnicaEhFlexivel(mag) ? ' ⇄ flexível' : tecnicaEhFixa(mag) ? ' 🔒 fixa' : ''}:</span>
+                                {/* ⇄ Flexível: escolhe Mana/Aura/Chakra na hora. 🔒 Kekkei: a energia gravada, sem troca (core/energiaTecnica.js). */}
+                                <select className="input-neon" value={energiaDaTecnica(minhaFicha, mag, cfg.energiaCombustao)} disabled={tecnicaEhFixa(mag)} onChange={e => updateSkillConfig(mag.id, 'energiaCombustao', e.target.value)} style={{ width: 120, padding: 2, fontSize: '0.8em' }}>
+                                    {opcoesEnergiaDaTecnica(minhaFicha, mag, cfg.energiaCombustao).map(en => <option key={en} value={en}>{ROTULO_ENERGIA_TECNICA[en] || en}</option>)}
                                 </select>
                             </div>
                             <ComoPoderControle hab={mag} cfg={cfg} ficha={minhaFicha} updateSkillConfig={updateSkillConfig} />

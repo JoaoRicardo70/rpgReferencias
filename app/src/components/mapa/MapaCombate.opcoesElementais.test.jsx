@@ -50,7 +50,9 @@ describe('Técnicas Elementais - opções no atalho do Mapa', () => {
         const { container, getByLabelText } = montar({ magias });
         fireEvent.click(botoesOpcoes(container)[0]);
         fireEvent.change(getByLabelText(/Energia da combustão/), { target: { value: 'aura' } });
-        expect(magias[0].energiaCombustao).toBe('aura');
+        // ⇄ Fogo é técnica de elemento: flexível. A escolha vai para energiaEscolhida e a marca 'flexivel' fica (core/energiaTecnica.js).
+        expect(magias[0].energiaCombustao).toBe('flexivel');
+        expect(magias[0].energiaEscolhida).toBe('aura');
     });
 
     it('conjurar como Poder só aparece com a capacidade liberada e liga/desliga na técnica', () => {

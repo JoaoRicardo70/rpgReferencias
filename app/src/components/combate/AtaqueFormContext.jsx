@@ -65,6 +65,7 @@ import { dominioSimplesAlcanca } from '../../core/dominioSimples';
 import { absorverGastoDoGolpe } from '../../services/absorverGasto';
 import { avaliarRequisitos } from '../../core/requisitosHabilidade';
 import { capacidadesDoGolpe } from '../../core/singularidade';
+import { energiaDaTecnica, gravarEnergiaNaTecnica } from '../../core/energiaTecnica';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
 function golpearCloneMirado(dano) {
@@ -338,7 +339,7 @@ export function AtaqueFormProvider({ children }) {
     useEffect(() => {
         const configs = {};
         poderesAtivos.forEach(p => { configs[p.id] = { statusUsados: p.statusUsados || (temFatores(p) ? [] : ['forca']), energiaCombustao: p.energiaCombustao || 'mana', comoPoder: !!p.comoPoder, percComoPoder: p.percComoPoder, ...(p.percCusto !== undefined && { percCusto: p.percCusto }) }; });
-        magiasOfensivas.forEach(m => { configs[m.id] = { statusUsados: m.statusUsados || ['inteligencia'], energiaCombustao: m.energiaCombustao || 'mana', comoPoder: !!m.comoPoder, percComoPoder: m.percComoPoder, ...(m.percCusto !== undefined && { percCusto: m.percCusto }) }; });
+        magiasOfensivas.forEach(m => { configs[m.id] = { statusUsados: m.statusUsados || ['inteligencia'], energiaCombustao: energiaDaTecnica(minhaFicha, m), comoPoder: !!m.comoPoder, percComoPoder: m.percComoPoder, ...(m.percCusto !== undefined && { percCusto: m.percCusto }) }; });
         setSkillConfigs(configs);
     }, [minhaFicha.poderes, minhaFicha.ataquesElementais]);
 
@@ -386,7 +387,7 @@ export function AtaqueFormProvider({ children }) {
             ficha.ataqueConfig.criticoFatalMax = parseInt(critFatalMax) || 20;
 
             if (ficha.poderes) ficha.poderes.forEach(p => { if (p && skillConfigs[p.id]) { p.statusUsados = skillConfigs[p.id].statusUsados; p.energiaCombustao = skillConfigs[p.id].energiaCombustao; p.comoPoder = !!skillConfigs[p.id].comoPoder; p.percComoPoder = skillConfigs[p.id].percComoPoder; if (skillConfigs[p.id].percCusto !== undefined) p.percCusto = skillConfigs[p.id].percCusto; else if ('percCusto' in skillConfigs[p.id]) delete p.percCusto; } });
-            if (ficha.ataquesElementais) ficha.ataquesElementais.forEach(m => { if (m && skillConfigs[m.id]) { m.statusUsados = skillConfigs[m.id].statusUsados; m.energiaCombustao = skillConfigs[m.id].energiaCombustao; m.comoPoder = !!skillConfigs[m.id].comoPoder; m.percComoPoder = skillConfigs[m.id].percComoPoder; if (skillConfigs[m.id].percCusto !== undefined) m.percCusto = skillConfigs[m.id].percCusto; else if ('percCusto' in skillConfigs[m.id]) delete m.percCusto; } });
+            if (ficha.ataquesElementais) ficha.ataquesElementais.forEach(m => { if (m && skillConfigs[m.id]) { m.statusUsados = skillConfigs[m.id].statusUsados; gravarEnergiaNaTecnica(m, skillConfigs[m.id].energiaCombustao); m.comoPoder = !!skillConfigs[m.id].comoPoder; m.percComoPoder = skillConfigs[m.id].percComoPoder; if (skillConfigs[m.id].percCusto !== undefined) m.percCusto = skillConfigs[m.id].percCusto; else if ('percCusto' in skillConfigs[m.id]) delete m.percCusto; } });
         });
         salvarFichaSilencioso();
     }, [updateFicha, armaStatusUsados, armaEnergiaCombustao, armaPercEnergia, critNormalMin, critNormalMax, critFatalMin, critFatalMax, skillConfigs]);

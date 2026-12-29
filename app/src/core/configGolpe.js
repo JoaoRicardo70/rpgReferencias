@@ -8,6 +8,7 @@ import { dadosLimitadosDaTecnica } from './limiteDados';
 import { dadosPorAlvosAtingidos, dadosPorCustoExtra, dadosExtraDaFonte } from './danoDados';
 import { getMargemCusto, limitarPercComoPoder, limitarPercCusto, podeConjurarComoPoder } from './custoPoder';
 import { getNivelDominio, fatorCustoDominio } from './dominios';
+import { energiaDaTecnica } from './energiaTecnica.js';
 
 export const temFatores = (p) => !!p && !!p.statusFatores && typeof p.statusFatores === 'object' && Object.keys(p.statusFatores).length > 0;
 
@@ -22,7 +23,8 @@ const dadosCondicionais = (fonte, atingidos, custo) => [dadosPorAlvosAtingidos(f
 export function custoDoGolpe(ficha, fonte, cfg = {}, { tecnica = false } = {}) {
     const { min, max } = getMargemCusto(fonte);
     const comoPoder = !!cfg.comoPoder && max > 0 && podeConjurarComoPoder(ficha, fonte);
-    const energia = cfg.energiaCombustao || (fonte && fonte.energiaCombustao) || 'mana';
+    // ⇄ Técnica: a energia sai da regra de flexível/fixa (core/energiaTecnica.js); 'flexivel' nunca chega ao golpe como energia.
+    const energia = tecnica ? energiaDaTecnica(ficha, fonte, cfg.energiaCombustao) : (cfg.energiaCombustao || (fonte && fonte.energiaCombustao) || 'mana');
     // Energia que a ficha não tem (Livre) não cobra nada: sem gasto, sem extra.
     const perc = comoPoder ? limitarPercComoPoder(fonte, cfg.percComoPoder) : (ficha && ficha[energia] ? limitarPercCusto(fonte, cfg.percCusto) : min);
     const extra = Math.max(0, perc - min);
@@ -78,7 +80,7 @@ export function montarHabilidadesDoGolpe({ ficha: minhaFicha, poderes: poderesDo
             custoPercentualMax: m.custoValorMax, semComoPoder: !!m.semComoPoder,
             comoPoder: !!skillCfg[m.id]?.comoPoder, percComoPoder: skillCfg[m.id]?.percComoPoder,
             armaVinculada: '', statusUsados: soCondicional(m, dadosM.qtd, [], extrasM) ? [] : skillCfg[m.id]?.statusUsados || m.statusUsados || ['inteligencia'],
-            energiaCombustao: skillCfg[m.id]?.energiaCombustao || m.energiaCombustao || 'mana', efeitos: efs,
+            energiaCombustao: energiaDaTecnica(minhaFicha, m, skillCfg[m.id]?.energiaCombustao), efeitos: efs,
             vertente: isInato ? 'elemental' : 'magia', elemento: m.elemento || 'Neutro'
         };
     });

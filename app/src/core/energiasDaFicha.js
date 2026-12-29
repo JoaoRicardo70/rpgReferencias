@@ -5,6 +5,7 @@
 // sai da energia da fonte). Acerto e Dano leem daqui, para a condição `golpe_energia:<energia>` valer igual nos dois.
 // ==========================================
 import { fontesDoGolpe } from './fontesDoGolpe.js';
+import { energiaDaTecnica } from './energiaTecnica.js';
 
 export const ENERGIAS_DO_GOLPE = ['mana', 'aura', 'chakra', 'corpo'];
 const TRES_ENERGIAS = ['mana', 'aura', 'chakra'];
@@ -28,18 +29,18 @@ export function elementosInatosDaFicha(ficha) {
 export function energiasDeclaradas(ficha) {
     if (!ficha || typeof ficha !== 'object') return [];
     const energias = new Set();
-    const juntar = (fonte, min, max, inata) => {
+    const juntar = (fonte, min, max, inata, energiaFonte) => {
         const comoPoder = !!fonte.comoPoder && !fonte.semComoPoder && !!(ficha.combate && ficha.combate.conjuraComoPoder) && Math.max(min, max) > 0;
         const pagaAcima = !comoPoder && max > min && Math.min(max, num(fonte.percCusto)) > min;
         if (comoPoder || (inata && min > 0)) TRES_ENERGIAS.forEach(e => energias.add(e));
-        if ((!comoPoder && !inata && min > 0) || pagaAcima) energias.add(fonte.energiaCombustao || 'mana');
+        if ((!comoPoder && !inata && min > 0) || pagaAcima) energias.add(energiaFonte || fonte.energiaCombustao || 'mana');
     };
     const fontes = fontesDoGolpe(ficha);
     fontes.poderes.forEach(p => juntar(p, num(p.custoPercentual), num(p.custoPercentualMax), ehElemental(p.vertente)));
     const inatos = elementosInatosDaFicha(ficha);
     // 🎚️ O Domínio do elemento só barateia o que é drenado: a energia continua no golpe (o Poder conta o Custo cheio, core/engine.js),
     // então ela continua declarada aqui — Acerto e Dano batem.
-    fontes.tecnicas.forEach(m => juntar(m, num(m.custoValor), num(m.custoValorMax), inatos.includes(minusculo(m.elemento || 'Neutro'))));
+    fontes.tecnicas.forEach(m => juntar(m, num(m.custoValor), num(m.custoValorMax), inatos.includes(minusculo(m.elemento || 'Neutro')), energiaDaTecnica(ficha, m)));
     const cfg = ficha.ataqueConfig || {};
     if (num(cfg.armaPercEnergia) > 0 && lista(ficha.inventario).some(i => i && i.equipado && i.tipo === 'arma')) energias.add(cfg.armaEnergiaCombustao || 'mana');
     return [...energias];

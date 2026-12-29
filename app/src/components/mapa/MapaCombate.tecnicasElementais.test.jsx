@@ -47,6 +47,8 @@ function gerar(n, ligada = () => false) {
 }
 const renderizar = () => render(<ElementosFormProvider><MapaMagiasElementais /></ElementosFormProvider>);
 const chips = (container) => [...container.querySelectorAll('.mapa-tecnica-chip')];
+// ⇄ Tira o selo de energia (" · ⇄ Mana") que os chips memorizados ganharam (core/energiaTecnica.js).
+const semEnergia = (t) => t.replace(/ · (⇄|🔒) .*$/, '');
 const topoGrupo = (container, nome) => [...container.querySelectorAll('button.mapa-tecnicas-pasta-topo')].find(b => b.textContent.includes(nome));
 const botaoLigadas = (container) => [...container.querySelectorAll('button')].find(b => /Só ligadas/.test(b.textContent));
 
@@ -107,7 +109,7 @@ describe('MapaMagiasElementais - estrutura', () => {
         montarStore({ minhaFicha: { ataquesElementais: gerar(4, i => i === 1) } });
         const { container, queryByText } = renderizar();
         expect(queryByText(/Ligadas agora/)).toBeNull();
-        expect(chips(container).filter(c => c.textContent === '★ Mag 1')).toHaveLength(1);
+        expect(chips(container).filter(c => semEnergia(c.textContent) === '★ Mag 1')).toHaveLength(1);
     });
 
     it('magia sem elemento cai no grupo "Neutro"; elemento desconhecido nao vira "undefined"', () => {
@@ -217,7 +219,7 @@ describe('MapaMagiasElementais - "★ Só ligadas (n)"', () => {
         fireEvent.click(botaoLigadas(container));
         expect(botaoLigadas(container).getAttribute('aria-pressed')).toBe('true');
         expect(botaoLigadas(container).className).toContain('mapa-tecnicas-mini--ativo');
-        expect(chips(container).map(c => c.textContent).sort()).toEqual(['★ Mag 0', '★ Mag 5']);
+        expect(chips(container).map(c => semEnergia(c.textContent)).sort()).toEqual(['★ Mag 0', '★ Mag 5']);
     });
 
     it('as memorizadas continuam dentro dos seus elementos e o grupo sem memorizadas some', () => {
@@ -272,7 +274,7 @@ describe('MapaMagiasElementais - "★ Só ligadas (n)"', () => {
         const { container, getByLabelText } = renderizar();
         fireEvent.click(botaoLigadas(container));
         fireEvent.change(getByLabelText('Buscar técnica elemental'), { target: { value: 'fogo' } });
-        expect(chips(container).map(c => c.textContent)).toEqual(['★ Fogo A']);
+        expect(chips(container).map(c => semEnergia(c.textContent))).toEqual(['★ Fogo A']);
     });
 });
 

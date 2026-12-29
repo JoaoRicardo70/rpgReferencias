@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ENERGIAS_GOLPE, ROTULO_ENERGIA_GOLPE, OPCOES_GOLPE_PADRAO, algumaAceitaComoPoder, getMargemMaximaComoPoder, habilidadeAceitaComoPoder } from '../../core/opcoesGolpe';
 import { getMargemCusto, limitarPercComoPoder } from '../../core/custoPoder';
+import { energiaDaTecnica, tecnicaEhFlexivel, tecnicaEhFixa, ROTULO_ENERGIA_TECNICA } from '../../core/energiaTecnica';
 import CampoPercCusto from '../shared/CampoPercCusto';
 
 // ⚙️ Janelinha dos atalhos de ataque do Mapa (core/opcoesGolpe.js): Energia, débito e "conjurar como Poder" só para ESTE golpe.
@@ -77,13 +78,18 @@ export function MapaOpcoesElemental({ tecnica, ficha, aoAjustar, aoFechar }) {
     const aceitaComoPoder = habilidadeAceitaComoPoder(ficha, tecnica);
     const margem = getMargemCusto(tecnica);
     const percAtual = limitarPercComoPoder(tecnica, tecnica.percComoPoder);
+    // ⇄ Flexível: escolhe a energia aqui. 🔒 Kekkei: energia fixa (core/energiaTecnica.js).
+    const energiaAtual = energiaDaTecnica(ficha, tecnica);
+    const flexivel = tecnicaEhFlexivel(tecnica);
+    const fixa = tecnicaEhFixa(tecnica);
+    const opcoesEnergia = fixa ? [energiaAtual] : (ENERGIAS_GOLPE.includes(energiaAtual) ? ENERGIAS_GOLPE : [...ENERGIAS_GOLPE, energiaAtual]);
     return (
         <div className="golpe-opcoes" role="dialog" aria-label={`Opções de ${tecnica.nome || 'técnica'}`}>
             <div className="golpe-opcoes-titulo">⚙️ {tecnica.nome || 'Técnica'}</div>
             <label className="golpe-opcoes-campo">
-                <span>Energia da combustão</span>
-                <select className="input-neon" value={tecnica.energiaCombustao || 'mana'} onChange={e => aoAjustar(tecnica.id, { energiaCombustao: e.target.value })}>
-                    {ENERGIAS_GOLPE.map(en => <option key={en} value={en}>{ROTULO_ENERGIA_GOLPE[en]}</option>)}
+                <span>Energia da combustão{flexivel ? ' (⇄ flexível: escolha)' : fixa ? ' (🔒 fixa: Kekkei)' : ''}</span>
+                <select className="input-neon" value={energiaAtual} disabled={fixa} onChange={e => aoAjustar(tecnica.id, { energiaCombustao: e.target.value })}>
+                    {opcoesEnergia.map(en => <option key={en} value={en}>{ROTULO_ENERGIA_GOLPE[en] || ROTULO_ENERGIA_TECNICA[en] || en}</option>)}
                 </select>
             </label>
             {aceitaComoPoder && (
@@ -98,7 +104,7 @@ export function MapaOpcoesElemental({ tecnica, ficha, aoAjustar, aoFechar }) {
                     <input className="input-neon" type="number" min={margem.min} max={margem.max} step="any" value={percAtual} onChange={e => aoAjustar(tecnica.id, { percComoPoder: e.target.value })} />
                 </label>
             )}
-            {margem.max > margem.min && !!ficha?.[tecnica.energiaCombustao || 'mana'] && !(aceitaComoPoder && tecnica.comoPoder) && (
+            {margem.max > margem.min && !!ficha?.[energiaAtual] && !(aceitaComoPoder && tecnica.comoPoder) && (
                 <label className="golpe-opcoes-campo">
                     <span>Energia gasta ({margem.min}% a {margem.max}%)</span>
                     <CampoPercCusto hab={tecnica} valor={tecnica.percCusto} aoMudar={v => aoAjustar(tecnica.id, { percCusto: v ?? margem.min })} rotulo="Energia gasta (%)" />

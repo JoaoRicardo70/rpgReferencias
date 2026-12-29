@@ -19,6 +19,7 @@ import { tipoDoGolpeDaFicha } from './tipoGolpe';
 import { getVidaMaxBrutaNpc } from './gavetaNpc';
 import { FATOR_EXIBICAO_VITAIS } from './vitals';
 import { poderBloqueado } from './racas';
+import { energiaDaTecnica } from './energiaTecnica.js';
 
 const numero = (v, padrao = 0) => (Number.isFinite(Number(v)) ? Number(v) : padrao);
 const limitar = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -72,7 +73,7 @@ function montarGolpe(ficha, salvoId, cenarioRacas) {
     }
     const skillCfg = {};
     ativos.forEach(p => { skillCfg[p.id] = { statusUsados: p.statusUsados || (temFatores(p) ? [] : ['forca']), energiaCombustao: p.energiaCombustao || 'mana', comoPoder: !!p.comoPoder, percComoPoder: p.percComoPoder, percCusto: p.percCusto }; });
-    equipadas.forEach(m => { skillCfg[m.id] = { statusUsados: m.statusUsados || ['inteligencia'], energiaCombustao: m.energiaCombustao || 'mana', comoPoder: !!m.comoPoder, percComoPoder: m.percComoPoder, percCusto: m.percCusto }; });
+    equipadas.forEach(m => { skillCfg[m.id] = { statusUsados: m.statusUsados || ['inteligencia'], energiaCombustao: energiaDaTecnica(ficha, m), comoPoder: !!m.comoPoder, percComoPoder: m.percComoPoder, percCusto: m.percCusto }; });
     return { poderes: ativos, magias: equipadas, skillCfg, faltando: 0, configArma: { statusUsados: cfg.armaStatusUsados || ['forca'], energiaCombustao: cfg.armaEnergiaCombustao || 'mana', percEnergia: parseFloat(cfg.armaPercEnergia) || 0 } };
 }
 

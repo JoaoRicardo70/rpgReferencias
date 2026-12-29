@@ -2477,6 +2477,11 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 /* ---- Livro: aba Arma, Defesas e a Ação gasta por técnica ---- */
 .atalho-livro-modulo .mapa-chip-acao { font-size: 0.8em; font-style: italic; font-weight: normal; color: #6b4a22; }
 .atalho-livro-modulo .mapa-tecnica-chip--ligada .mapa-chip-acao { color: #4a2e12; }
+/* ⇄ Energia da Técnica no chip do Livro de Combate: flexível (escolhida no ⚙️) ou 🔒 fixa (Kekkei). */
+.mapa-chip-energia { font-size: 0.78em; font-weight: normal; opacity: 0.85; }
+.mapa-chip-energia--flex { color: #7fffd4; }
+.atalho-livro-modulo .mapa-chip-energia { color: #6b4a22; font-style: italic; }
+.atalho-livro-modulo .mapa-chip-energia--flex { color: #1f6b5a; }
 .atalho-livro-modulo .mapa-defesa-passiva { display: block; padding: 3px 10px; text-align: center; font-family: Georgia, 'Palatino Linotype', serif; font-size: 1.05em; color: #3b2410; }
 .livro-arma-titulo { column-span: all; }
 .livro-arma-info { margin: 4px 0 10px 0; text-align: center; color: #5a4223; font-style: italic; font-size: 0.9em; }
