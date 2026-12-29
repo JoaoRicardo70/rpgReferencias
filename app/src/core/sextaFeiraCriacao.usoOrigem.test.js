@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DECLARACOES_CRIACAO, TIPOS_ARMA, descreverExtrasProposta, normalizarItem, normalizarPoder } from './sextaFeiraCriacao.js';
+import { diferencasProposta } from './revisaoProposta.js';
 import { verificarPedidoDeEdicao } from './pedidoEdicao.js';
 import { consultarRegrasDaMesa, TEMAS_REGRAS } from './regrasMesaSexta.js';
 import { chavesSeguras, dadosParaEditar, enviosDoCartao, montarEdicao } from './edicaoSexta.js';
@@ -113,6 +114,7 @@ describe('Sexta-Feira: editar sem perder o que ela não enxerga', () => {
         const r = pedir({ nome: 'X', categoria: 'habilidade' }, ['reflexo']);
         expect(r.chaves).toEqual(['reflexo']);
         expect(r.depois.reflexo).toBeUndefined();
+        expect(diferencasProposta(r.antes, r.depois).join()).toContain('removido');
         expect(pedir({ nome: 'X', categoria: 'habilidade', recargaTurnos: 'abc' }, ['recargaTurnos']).erro).toContain('não muda nada');
     });
     it('o que o cartão tirou de dentro do bloco não volta em ajustes seguidos', () => {

@@ -84,7 +84,7 @@ export function diferencasProposta(antes, depois) {
         const ca = curto(va);
         const cd = curto(vd);
         if (ca !== null && cd !== null) linhas.push(k === 'descricao' ? `${rotulo}: reescrita` : `${rotulo}: ${ca} → ${cd}`);
-        else linhas.push(`${rotulo}: ajustado`);
+        else linhas.push(`${rotulo}: ${vd === undefined || vd === null ? 'removido' : 'ajustado'}`);
     });
     return linhas;
 }
