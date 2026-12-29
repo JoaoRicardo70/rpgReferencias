@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DECLARACOES_CRIACAO, TIPOS_ARMA, descreverExtrasProposta, normalizarItem, normalizarPoder } from './sextaFeiraCriacao.js';
 import { consultarRegrasDaMesa, TEMAS_REGRAS } from './regrasMesaSexta.js';
-import { chavesSeguras, dadosParaEditar, montarEdicao } from './edicaoSexta.js';
+import { chavesSeguras, dadosParaEditar, enviosDoCartao, montarEdicao } from './edicaoSexta.js';
 import { TIPOS_ARMA as DO_ARSENAL } from './requisitosHabilidade.js';
 
 const criar = (d) => normalizarPoder({ nome: 'X', categoria: 'habilidade', ...d });
@@ -67,7 +67,7 @@ describe('Guia: mecânicas', () => {
 describe('Sexta-Feira: editar sem perder o que ela não enxerga', () => {
     const editar = (existente, args) => {
         const norm = (a) => normalizarPoder(dadosParaEditar(existente, a).dados).objeto;
-        return montarEdicao(existente, norm(args), Object.keys(args), norm({})).final;
+        return montarEdicao(existente, norm(args), Object.keys(args), norm({}), args).final;
     };
     it('direto e Expansão são mesclados; null tira um campo', () => {
         const golpe = { nome: 'X', categoria: 'habilidade', uso: 'direto', direto: { dano: { valor: '1d6', elemento: 'Fogo' }, empurrao: 4, alvo: 'um', estados: [{ id: 'sangrando', stacks: 1, duracao: { turnos: 2 }, teste: { atributo: 'constituicao', cd: 15 } }] } };
@@ -77,6 +77,27 @@ describe('Sexta-Feira: editar sem perder o que ela não enxerga', () => {
         expect(editar(golpe, { direto: { empurrao: null } }).direto.empurrao).toBeUndefined();
         const dominio = { nome: 'Y', categoria: 'expansao', expansao: { tipo: 'fechada', areaBase: 20, invertida: true, continuaAposDerrota: true, efeitosInimigos: { alvo: 'um', dano: { valor: '5d6' } } } };
         expect(editar(dominio, { expansao: { areaBase: 30 } }).expansao).toMatchObject({ areaBase: 30, invertida: true, continuaAposDerrota: true, efeitosInimigos: { dano: { valor: '5d6' } } });
+    });
+    it('valor recusado pelo normalizador nunca apaga o campo; vazio explícito tira', () => {
+        const base = normalizarPoder({
+            nome: 'X', categoria: 'habilidade', auraTurno: { raio: 3, dano: { valor: '2d6' } }, custoPorTurno: [{ modo: 'percMax', valor: 5, energia: 'mana' }], cobrarAoAtivar: true,
+            recargaTurnos: '3', nasceDe: { tipo: 'poder', nome: 'Olho' }, requisitos: [{ tipo: 'desarmado' }], tipoInstinto: 'superior', grupoExclusivo: 'Postura',
+        }).objeto;
+        const invalidos = { auraTurno: { raio: 5 }, custoPorTurno: 'muito', recargaTurnos: 'abc', nasceDe: { tipo: 'poder' }, requisitos: [{ tipo: 'ligado' }], tipoInstinto: 'x' };
+        Object.entries(invalidos).forEach(([k, v]) => {
+            expect(base[k], k).toBeDefined();
+            expect(editar(base, { [k]: v }), k).toEqual(base);
+        });
+        const vazios = { custoPorTurno: [], recargaTurnos: '0', nasceDe: { tipo: 'poder', nome: '' }, requisitos: [], tipoInstinto: '', grupoExclusivo: '', auraTurno: null };
+        Object.entries(vazios).forEach(([k, v]) => expect(editar(base, { [k]: v })[k], k).toBeUndefined());
+    });
+    it('ajustar um cartão de edição mantém o que ele já mudava e tirava', () => {
+        const original = { nome: 'X', categoria: 'habilidade', uso: 'direto', direto: { dano: { valor: '1d6' }, empurrao: 4, alvo: 'um' }, requisitos: [{ tipo: 'desarmado' }] };
+        const cartao = { objeto: { nome: 'X', uso: 'direto', direto: { dano: { valor: '9d6' }, alvo: 'um' } }, edicao: { chaves: ['direto', 'requisitos'] } };
+        const e = editar(original, enviosDoCartao(original, cartao, { descricao: 'nova', direto: { alvo: 'varios', maxAlvos: 2 } }));
+        expect(e).toMatchObject({ descricao: 'nova', direto: { dano: { valor: '9d6' }, alvo: 'varios', maxAlvos: 2 } });
+        expect(e.direto.empurrao).toBeUndefined();
+        expect(e.requisitos).toBeUndefined();
     });
     it('volta ao padrão e o pedido ao Mestre aceita', () => {
         const item = { nome: 'X', categoria: 'habilidade', uso: 'ataque', requisitos: [{ tipo: 'desarmado' }] };

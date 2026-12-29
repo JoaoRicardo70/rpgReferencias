@@ -1,7 +1,7 @@
 import { ehNpc } from './tipoPersonagem.js';
 import { LIMITE_RECADO } from './recadosSexta.js';
 import { htmlParaTexto } from "./escaparHtml.js";
-import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer, escolherChaves } from './edicaoSexta.js';
+import { acharItemParaEditar, dadosParaEditar, montarEdicao, linhasDaEdicao, itemParaVer, enviosDoCartao } from './edicaoSexta.js';
 import { acharCartaoParaEditar } from './revisaoProposta.js';
 import { casarHabilidadesDaEdicao, planejarFilhas, temMudancaNasFilhas, filhasDoPoder, habilidadeDaFilha, MAX_FILHAS_POR_EDICAO } from './edicaoFilhas.js';
 import { mediasDoGrupo } from './npcSexta.js';
@@ -519,13 +519,13 @@ async function executarEdicao(tipo, a, estado, registrarProposta, { alvo, fichaA
     if (!existente) return { erro: `Não achei "${a.editar}" (${ROTULO_TIPO[tipo]}) na ficha de ${alvo} nem nos cartões abertos desta conversa, ou há mais de um com esse nome. Use ver_item_da_ficha ou o nome exato (ou o id do cartão).` };
     // Habilidades antigas ainda dentro do Poder (antes da migração) não entram na comparação: cada normalização daria ids novos.
     const base = existente.habilidades !== undefined ? { ...existente, habilidades: undefined } : existente;
-    const { dados, enviados } = dadosParaEditar(base, a);
+    const { dados, enviados, valores } = dadosParaEditar(base, a);
     const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
     const { objeto, avisos, valido } = normalizarProposta(tipo, dados, opcoesNorm);
     if (!valido) return { erro: 'A edição deixaria o item incompleto.', avisos };
     // O mesmo item normalizado sem o que ela mandou: o que difere entre os dois é o que ela mudou (core/edicaoSexta.js).
     const semEnvio = normalizarProposta(tipo, dadosParaEditar(base, {}).dados, opcoesNorm).objeto;
-    const edicao = montarEdicao(existente, objeto, enviados, semEnvio);
+    const edicao = montarEdicao(existente, objeto, enviados, semEnvio, valores);
     const partesFilhas = tipo === 'poder' ? prepararFilhasDaEdicao(fichaAlvo, existente, brutasFilhas, removerFilhas, avisos, paresAnteriores) : null;
     if (tipo !== 'poder' && (brutasFilhas !== undefined || removerFilhas !== undefined)) avisos.push('Habilidades de dentro só existem em Poderes; foram ignoradas.');
     avisosAjuste.forEach(x => avisos.push(x));
@@ -606,7 +606,7 @@ async function executarAjusteDeCartao(tipo, a, estado, registrarProposta, contex
             .filter(n => !novas.some(h => normalizar(h.nome) === normalizar(n) || normalizar(h.nomeAtual) === normalizar(n)));
         const removerTudo = [...new Set([...removerAntes, ...removerDaFicha])];
         return executarEdicao(tipo, {
-            ...escolherChaves(cartao.objeto, cartao.edicao.chaves), ...a,
+            ...enviosDoCartao(original, cartao, a),
             ...(novas.length || a.habilidades !== undefined ? { habilidades: novas } : {}),
             ...(tipo === 'poder' ? { removerHabilidades: removerTudo } : {}),
             editar: String(original.id), substitui: cartao.id,
@@ -614,11 +614,11 @@ async function executarAjusteDeCartao(tipo, a, estado, registrarProposta, contex
     }
     const opcoesNorm = { nomesConhecidos, contadores: ((fichaAlvo && fichaAlvo.contadores) || []).map(c => ({ id: c.id, nome: c.nome })) };
     const base = cartao.objeto || {};
-    const { dados, enviados } = dadosParaEditar(base, a);
+    const { dados, enviados, valores } = dadosParaEditar(base, a);
     const { objeto, avisos, valido } = normalizarProposta(tipo, dados, opcoesNorm);
     if (!valido) return { erro: 'O ajuste deixaria o cartão incompleto.', avisos };
     const semEnvio = normalizarProposta(tipo, dadosParaEditar(base, {}).dados, opcoesNorm).objeto;
-    const ajuste = montarEdicao(base, objeto, enviados, semEnvio);
+    const ajuste = montarEdicao(base, objeto, enviados, semEnvio, valores);
     if (ajuste.chaves.length === 0) return { erro: `Nada mudaria no cartão "${base.nome || ''}": mande só os campos que mudam, com os valores novos.` };
     // 🗂️ O elemento mudou num poder que estava na pasta automática: a pasta acompanha o elemento novo.
     if (tipo === 'poder' && ajuste.final && !enviados.includes('pasta') && base.pasta === pastaDoElemento(base)) {

@@ -60,7 +60,7 @@ describe('dadosParaEditar', () => {
         expect(dados).toEqual({ nome: 'A', dadosQtd: 4 });
         expect(enviados).toEqual(['dadosQtd']);
     });
-    it('args nulo', () => { expect(dadosParaEditar({ nome: 'x' }, null)).toEqual({ dados: { nome: 'x' }, enviados: [] }); });
+    it('args nulo', () => { expect(dadosParaEditar({ nome: 'x' }, null)).toEqual({ dados: { nome: 'x' }, enviados: [], valores: {} }); });
 });
 
 describe('montarEdicao', () => {
