@@ -33,6 +33,12 @@ import { normalizarBloqueioDepois } from './bloqueioDepois.js';
 import { normalizarTesteAtivar } from './testeAtivar.js';
 import { normalizarGrupoExclusivo } from './grupoExclusivo.js';
 import { normalizarTipoInstinto } from './nervos.js';
+import { USOS_HABILIDADE, normalizarUsoHabilidade, rotuloUsoHabilidade } from './usoHabilidade.js';
+import { normalizarDireto } from './usoDireto.js';
+import { TIPOS_ARMA as LISTA_TIPOS_ARMA, descreverNasceDe, descreverRequisito, referenciasParaCopia } from './requisitosHabilidade.js';
+import { CATEGORIA_EXPANSAO, AREA_BASE_MAX, TIPOS_EXPANSAO, ehExpansao, normalizarExpansao } from './expansaoDominio.js';
+import { EMPURRAO_MAXIMO } from './empurrao.js';
+import { RAIO_DOMINIO_SIMPLES_MAX, normalizarDominioSimples } from './dominioSimples.js';
 import { ALVOS_AURA, ENERGIAS_AURA, RAIO_AURA_MAX, normalizarAura } from './auraTurno.js';
 import { lerGatilhosDaIA } from './gatilhosImportacao.js';
 import { EFEITOS_SE_BLOQUEADO, normalizarSeBloqueado } from './bloqueioParcial.js';
@@ -75,7 +81,7 @@ export const BONUS_MAGIA = ['nenhum', 'mult_dano', 'dano_bruto', 'letalidade'];
 export const ENERGIAS_COMBUSTAO = ['flexivel', 'mana', 'aura', 'chakra', 'corpo', 'pontosVitais', 'pontosMortais', 'livre'];
 export const ALVOS_MAGIA = ['todos', 'inimigos', 'aliados'];
 export const TIPOS_ITEM = ['arma', 'armadura', 'artefato'];
-export const TIPOS_ARMA = ['espada', 'arco', 'lança', 'machado', 'adaga', 'cajado', 'arma de fogo', 'manopla', 'foice', 'chicote', 'martelo', 'escudo'];
+export const TIPOS_ARMA = LISTA_TIPOS_ARMA.map(t => t.id); // a mesma lista do Arsenal
 export const RARIDADES_ITEM = ['comum', 'rara', 'avançada', 'lendaria', 'lendaria (Longuinus)', 'espiritual', 'fantasma nobre'];
 export const BONUS_ITEM = ['mult_dano', 'dano_bruto', 'letalidade', 'bonus_acerto', 'bonus_evasiva', 'bonus_resistencia', 'mult_escudo'];
 export const DEFESAS_NPC = ['evasiva', 'resistencia'];
@@ -379,6 +385,7 @@ export function descreverExtrasProposta(objeto) {
         linhas.push(`↩️ Reflexo: ${modo} ${objeto.reflexo.mult}%${objeto.reflexo.automatico ? ' · automático' : ''}${objeto.reflexo.gastaReacao ? ' · gasta Reação' : ''}`);
     }
     (objeto.gatilhos || []).forEach((g) => { linhas.push(`🔔 ${g.nome}: ${descreverGatilho(g)}`); });
+    linhas.push(...linhasDeUsoEOrigem(objeto));
     if (objeto.reutilizacao) linhas.push(`🔁 ${descreverReutilizacao(objeto.reutilizacao)}`);
     const su = objeto.suporte;
     if (su) {
@@ -562,6 +569,7 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     }
     const tipoInstinto = normalizarTipoInstinto(d.tipoInstinto); // 🌌 core/nervos.js
     if (tipoInstinto) objeto.tipoInstinto = tipoInstinto;
+    anexarUsoEOrigem(objeto, d, avisos);
     // 🔀 Só um por vez (core/grupoExclusivo.js).
     const grupoExclusivo = normalizarGrupoExclusivo(d.grupoExclusivo);
     if (grupoExclusivo) objeto.grupoExclusivo = grupoExclusivo;
@@ -597,6 +605,54 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
     if (String(d.descricao ?? '').trim().length > LIMITE_DESCRICAO_PODER) avisos.push(`A descrição passou de ${LIMITE_DESCRICAO_PODER} caracteres e foi cortada: o que cada parte faz vai nas habilidades de dentro do Poder.`);
     if (!objeto.nome) avisos.push('Falta o nome.');
     return { objeto, avisos, valido: !!objeto.nome };
+}
+
+// 🌳 Como se usa, de onde nasce e o que exige (core/usoHabilidade.js, core/usoDireto.js, core/requisitosHabilidade.js), a Expansão de Domínio
+// e o Domínio Simples. A IA só sabe NOMES: a origem e os requisitos são achados pelo nome na ficha. Liberar requisito é só do Mestre.
+function anexarUsoEOrigem(objeto, d, avisos) {
+    const refs = referenciasParaCopia({ nasceDe: d.nasceDe, requisitos: d.requisitos });
+    if (refs.nasceDe) objeto.nasceDe = refs.nasceDe;
+    else if (d.nasceDe) avisos.push('Origem ignorada: precisa do tipo e do nome do item de onde nasce.');
+    if (refs.requisitos) objeto.requisitos = refs.requisitos;
+    const pedidos = Array.isArray(d.requisitos) ? d.requisitos.length : 0;
+    if (pedidos > (refs.requisitos || []).length) avisos.push(`${pedidos - (refs.requisitos || []).length} requisito(s) inválido(s) ou repetido(s) ficaram de fora.`);
+
+    if (objeto.categoria === CATEGORIA_EXPANSAO) {
+        objeto.expansao = normalizarExpansao(d.expansao);
+        const efeitos = objeto.expansao.efeitosInimigos ? normalizarDireto(objeto.expansao.efeitosInimigos) : {};
+        objeto.expansao.efeitosInimigos = Object.keys(efeitos).length > 0 ? efeitos : null;
+    } else if (d.expansao) avisos.push('A configuração de Expansão só vale na categoria "expansao"; foi ignorada.');
+    const simples = ehExpansao(objeto) ? null : normalizarDominioSimples(d.dominioSimples);
+    if (simples) objeto.dominioSimples = simples;
+
+    const uso = normalizarUsoHabilidade(d.uso);
+    if (uso === 'ligar') return;
+    if (objeto.categoria === 'forma' || ehExpansao(objeto) || simples) { avisos.push(`Forma, Expansão e Domínio Simples são de ligar e desligar: o uso "${rotuloUsoHabilidade(uso)}" foi ignorado.`); return; }
+    objeto.uso = uso;
+    if (uso === 'infusao') objeto.tipoAcao = 'bonus';
+    if (uso !== 'direto') return;
+    objeto.direto = normalizarDireto(d.direto);
+    if (Object.keys(objeto.direto).length === 0) avisos.push('Uso direto sem efeito: preencha "direto" (dano, estados, suporte, empurrao...).');
+}
+
+const resumoDoUso = (bloco) => linhasDasHabilidadesInternas({ habilidades: [{ ...bloco, nome: '_', tipo: 'acao' }] })[0].partes.join(' · ');
+// O cartão não recebe a ficha: sem ela não dá para dizer se o item existe.
+const semFicha = (txt) => txt.replace(' (não está na ficha)', '');
+
+// Linhas do cartão para o que acima foi preenchido.
+function linhasDeUsoEOrigem(o) {
+    const linhas = [];
+    if (o.uso && o.uso !== 'ligar') linhas.push(`⚔️ Como se usa: ${rotuloUsoHabilidade(o.uso)}`);
+    if (o.direto) {
+        const resumo = resumoDoUso(o.direto);
+        if (resumo) linhas.push(`🎯 Ao usar: ${resumo}`);
+    }
+    if (o.nasceDe) linhas.push(`🌳 Nasce de: ${o.nasceDe.nome || descreverNasceDe({}, o.nasceDe)}`);
+    if ((o.requisitos || []).length > 0) linhas.push(`🔗 Precisa de: ${o.requisitos.map(r => semFicha(descreverRequisito({}, r))).join(' · ')}`);
+    if (o.expansao) linhas.push(`🌀 Expansão ${(TIPOS_EXPANSAO.find(t => t.id === o.expansao.tipo) || {}).rotulo || o.expansao.tipo} · área base ${o.expansao.areaBase} casas`);
+    if (o.expansao?.efeitosInimigos) linhas.push(`🌀 Quem entra: ${resumoDoUso(o.expansao.efeitosInimigos)}`);
+    if (o.dominioSimples) linhas.push(`🛡️ Domínio Simples · raio ${o.dominioSimples.raio}${o.dominioSimples.absorve ? ' · absorve a energia gasta dentro dele' : ''}`);
+    return linhas;
 }
 
 const LIMITE_DESCRICAO_PODER = 2000;
@@ -693,6 +749,7 @@ export function linhasDasHabilidadesInternas(objeto) {
             const s = [su.cura ? 'Cura' : '', su.escudo ? (su.escudo.tipo === 'vidaTemporaria' ? 'Vida temporária' : 'Escudo') : '', su.buffs && su.buffs.length ? `Buffs: ${su.buffs.map(b => `${b.atributo} ${b.valor > 0 ? '+' : ''}${b.valor}`).join(', ')}` : ''].filter(Boolean).join(' · ');
             if (s) partes.push(`✨ ${s}${h.suporteEmMim ? ' (em si)' : ''}`);
         }
+        if (h.empurrao) partes.push(`💨 empurra ${h.empurrao} casa${h.empurrao === 1 ? '' : 's'}`);
         if (h.alvo === 'varios') partes.push(`🎯 até ${h.maxAlvos || LIMITE_ALVOS_HABILIDADE} alvos`);
         if (h.genjutsu) partes.push(`🌀 Genjutsu rank ${h.genjutsu.rank}${(h.genjutsu.sentidos || []).length ? ` (${h.genjutsu.sentidos.map(rotuloSentido).join(', ')})` : ''}`);
         if (h.dados) partes.push(`🎲 ${h.dados}`);
@@ -1119,6 +1176,13 @@ const HABILIDADES_INTERNAS_SCHEMA = {
     },
 };
 
+// O que o uso direto e a entrada numa Expansão aplicam: versão curta dos campos das habilidades de dentro de um Poder (o esquema vai
+// em toda mensagem da Sexta; teste para resistir a um estado se ajusta depois no formulário).
+const ESTADOS_CURTO_SCHEMA = { type: 'ARRAY', description: 'Estados que os alvos recebem.', items: { type: 'OBJECT', properties: { id: { type: 'STRING', enum: ESTADOS.map(e => e.id) }, stacks: { type: 'INTEGER', description: `1 a ${MAX_STACKS}.` }, duracao: { type: 'STRING', description: 'Turnos ou dado; omita se não tiver prazo.' } }, required: ['id'] } };
+const camposDoUso = (nomes) => ({ ...Object.fromEntries(nomes.map(k => [k, HABILIDADES_INTERNAS_SCHEMA.items.properties[k]])), estados: ESTADOS_CURTO_SCHEMA });
+const DIRETO_SCHEMA = { type: 'OBJECT', description: 'Só com uso direto: o que acontece com os alvos ao usar. Editando, mande só o que muda (null tira).', properties: { ...camposDoUso(['dano', 'suporte', 'suporteEmMim', 'alvo', 'maxAlvos', 'efeitoMesa', 'secreta', 'invoca']), empurrao: { type: 'INTEGER', description: `Casas que empurra o alvo (1 a ${EMPURRAO_MAXIMO}).` } } };
+const ENTRADA_EXPANSAO_SCHEMA = { type: 'OBJECT', description: 'O que cada inimigo sofre, uma vez, ao entrar.', properties: camposDoUso(['dano', 'efeitoMesa']) };
+
 export const DECLARACOES_CRIACAO = [
     {
         name: 'propor_habilidade',
@@ -1128,7 +1192,7 @@ export const DECLARACOES_CRIACAO = [
             type: 'OBJECT',
             properties: {
                 alvo: ALVO_SCHEMA,
-                categoria: { type: 'STRING', enum: IDS_CATEGORIA_PODER, description: 'habilidade, forma ou poder; ocular = Poderes Oculares (olhos/dojutsu: Sharingan, Rinnegan, Byakugan); infinity = manipulação conceitual absoluta; singularidade = anomalia máxima irrepetível (impossível de copiar); habilidadeRaca = Habilidade de Raça (depende da Raça do personagem; só o Mestre concede). Só use ocular/infinity/singularidade/habilidadeRaca se o pedido deixar claro.' },
+                categoria: { type: 'STRING', enum: IDS_CATEGORIA_PODER, description: 'habilidade, forma ou poder; ocular = Poderes Oculares (olhos/dojutsu: Sharingan, Rinnegan, Byakugan); infinity = manipulação conceitual absoluta; singularidade = anomalia máxima irrepetível (impossível de copiar); expansao = Expansão de Domínio; habilidadeRaca = Habilidade de Raça (depende da Raça do personagem; só o Mestre concede). Só use ocular/infinity/singularidade/habilidadeRaca se o pedido deixar claro.' },
                 nome: { type: 'STRING' },
                 marcas: { type: 'ARRAY', items: { type: 'STRING', enum: IDS_MARCAS }, description: 'selo = técnica de Selo (Fuuinjutsu): o golpe dela atinge quem só cai com selos.' },
                 descricao: { type: 'STRING' },
@@ -1157,6 +1221,12 @@ export const DECLARACOES_CRIACAO = [
                 gatilhos: GATILHOS_SCHEMA,
                 auraTurno: { type: 'OBJECT', description: 'Opcional: enquanto ligada, cria uma área que acompanha o personagem e age, sem teste de acerto, em quem COMEÇA O TURNO dentro ("aura de 3 casas: 7d10 por turno", "o inimigo dentro perde 10% de mana por turno para o usuário"). Precisa de dano, estados ou dreno (a fixa pode só marcar o lugar).', properties: { raio: { type: 'INTEGER', description: `Casas (1 a ${RAIO_AURA_MAX}).` }, alvos: { type: 'STRING', enum: ALVOS_AURA.map(a => a.id) }, dano: { type: 'OBJECT', properties: { valor: { type: 'STRING', description: 'Ex.: 7d10+20 ou 300.' }, elemento: { type: 'STRING' } }, required: ['valor'] }, estados: ESTADOS_SCHEMA, dreno: { type: 'OBJECT', properties: { energia: { type: 'STRING', enum: ENERGIAS_AURA }, pct: { type: 'NUMBER', description: '% do máximo do alvo.' }, roubar: { type: 'BOOLEAN', description: 'true = a energia vai para o usuário.' } }, required: ['energia', 'pct'] }, fixa: { type: 'BOOLEAN', description: 'true = fica parada onde abriu (bolha, rastro, objeto no chão).' }, onde: { type: 'STRING', enum: ['eu', 'alvo'] }, turnos: { type: 'STRING', description: 'Rodadas que dura: 3 ou 1d4+1. Só fixa.' }, aoAbrir: { type: 'BOOLEAN' }, age: { type: 'STRING', enum: ['turno', 'detonar'] }, acaoDetonar: { type: 'STRING', enum: ['bonus', 'padrao'] } }, required: ['raio'] },
                 tipoInstinto: { type: 'STRING', description: 'Opcional: "superior" ou "bestial", só se a habilidade É esse Instinto.' },
+                uso: { type: 'STRING', enum: USOS_HABILIDADE.map(u => u.id), description: 'Como se usa: ligar (padrão; vale enquanto ligada), ataque (entra só no próximo golpe), infusao (Ação Bônus que soma o dano ao próximo golpe), direto (botão Usar que escolhe os alvos e aplica o que está em "direto" na hora). Forma é sempre ligar.' },
+                direto: DIRETO_SCHEMA,
+                nasceDe: { type: 'OBJECT', description: 'Opcional: de onde nasce, só se for dito ("variação do Chidori", "técnica do Mangekyo"). Só organiza a árvore.', properties: { tipo: { type: 'STRING', enum: ['poder', 'tecnica', 'arma', 'armaEspiritual', 'pacto'], description: 'poder = outra Habilidade, Forma ou Poder; tecnica = Técnica Elemental.' }, nome: { type: 'STRING', description: 'Nome exato do item na ficha.' } }, required: ['tipo'] },
+                requisitos: { type: 'ARRAY', description: `Opcional: o que PRECISA valer para usar, só se for dito; sem isso a habilidade fica bloqueada. ligado = Habilidade/Forma ligada (ref tipo poder) ou Técnica equipada (ref tipo tecnica); armaTipo = um destes tipos de arma (${TIPOS_ARMA.join(', ')}); desarmado; arma ou pacto pelo nome; contador com minimo.`, items: { type: 'OBJECT', properties: { tipo: { type: 'STRING', enum: ['ligado', 'armaTipo', 'desarmado', 'arma', 'pacto', 'contador'] }, ref: { type: 'OBJECT', properties: { tipo: { type: 'STRING', enum: ['poder', 'tecnica'] }, nome: { type: 'STRING' } } }, valores: { type: 'ARRAY', items: { type: 'STRING' } }, nome: { type: 'STRING' }, minimo: { type: 'INTEGER' } }, required: ['tipo'] } },
+                expansao: { type: 'OBJECT', description: `Só com categoria expansao (Expansão de Domínio). tipo: ${TIPOS_EXPANSAO.map(t => t.id).join(', ')}. Bônus do usuário vão em efeitos; penalidades dos inimigos em efeitos com valeParaInimigos; o que acontece uma vez com cada inimigo que entra, em efeitosInimigos. Acerto Garantido já vem com ela. Pense num custo alto (custoPorTurno com cobrarAoAtivar).`, properties: { tipo: { type: 'STRING', enum: TIPOS_EXPANSAO.map(t => t.id) }, areaBase: { type: 'INTEGER', description: `Casas (até ${AREA_BASE_MAX}).` }, continuaAposDerrota: { type: 'BOOLEAN' }, levarAliados: { type: 'BOOLEAN', description: 'Só especial.' }, levarNeutros: { type: 'BOOLEAN', description: 'Só especial.' }, efeitosInimigos: ENTRADA_EXPANSAO_SCHEMA } },
+                dominioSimples: { type: 'OBJECT', description: 'Opcional: esta Habilidade é um Domínio Simples (área pequena em volta de quem usa, defesa contra Expansões). Custo por turno alto.', properties: { raio: { type: 'INTEGER', description: `Casas (1 a ${RAIO_DOMINIO_SIMPLES_MAX}).` }, absorve: { type: 'BOOLEAN', description: 'true = recebe a energia que outros gastam em golpes feitos dentro dele.' } } },
                 grupoExclusivo: { type: 'STRING', description: 'Opcional: grupo em que só um fica ligado por vez ("Espíritos"); mesmo nome em todos.' },
                 testeAtivar: { type: 'OBJECT', description: 'Opcional: rolagem exigida para LIGAR a habilidade; se falhar, não liga ("role um d20 puro e tire mais de 5" = {"teste":"puro","cd":6}). cd = total mínimo.', properties: { teste: { type: 'STRING', enum: ['puro', ...IDS_DE_TESTE] }, cd: { type: 'INTEGER' } }, required: ['teste', 'cd'] },
                 bloqueioDepois: { type: 'OBJECT', description: 'Opcional: o que fica bloqueado DEPOIS que a habilidade desliga ("após o fim, não pode usar chakra por 4 turnos" = {"turnos":4,"energias":["chakra"]}; "só habilidades corporais por 2 turnos" = {"turnos":2,"energias":["mana","aura","chakra"],"tecnicas":true}).', properties: { turnos: { type: 'INTEGER' }, energias: { type: 'ARRAY', items: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } }, tecnicas: { type: 'BOOLEAN' } }, required: ['turnos'] },
@@ -1320,7 +1390,7 @@ export const FERRAMENTA_DO_LOTE = {
 const ROTULO_LOTE = { propor_varias_habilidades: 'habilidades/poderes', propor_varias_magias: 'Técnicas Elementais (magias)', propor_varios_itens: 'itens do Arsenal' };
 function declaracaoDeLote(nomeLote, nomeBase) {
     const base = DECLARACOES_CRIACAO.find(d => d.name === nomeBase);
-    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, tipoInstinto, ...todos } = base.parameters.properties;
+    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, tipoInstinto, uso, nasceDe, requisitos, dominioSimples, ...todos } = base.parameters.properties;
     // Só os campos principais (os esquemas grandes de efeitos, gatilhos e suporte ficam de fora para não pesar cada
     // mensagem): efeito elaborado se ajusta depois no cartão, com a ferramenta individual (editar = id do cartão).
     const camposItem = Object.fromEntries(Object.entries(todos).filter(([, v]) => JSON.stringify(v).length <= LIMITE_CAMPO_LOTE));

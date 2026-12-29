@@ -5,8 +5,9 @@
 // como deduzir das fichas) e é entregue pela ferramenta consultar_regras (core/sextaFeiraFerramentas.js), por tema.
 // Mudou uma regra no código? Atualize o tema aqui (cada texto cita o módulo que manda nela).
 // ==========================================
+import { TEMAS_MECANICAS } from './regrasMecanicasSexta.js';
 
-export const TEMAS_REGRAS = [
+const TEMAS_BASE = [
     {
         id: 'energia',
         titulo: '⇄ Energia das Técnicas (Flexível x Fixa)',
@@ -63,10 +64,14 @@ export const TEMAS_REGRAS = [
     },
 ];
 
+// As outras mecânicas (Expansão, Arremesso, Instinto, Fusão, Grimório...) ficam em core/regrasMecanicasSexta.js.
+export const TEMAS_REGRAS = [...TEMAS_BASE, ...TEMAS_MECANICAS];
+
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // Os temas que batem com o pedido (pelo id, pelo título ou pelas palavras-chave). Sem tema: o índice.
-export function consultarRegrasDaMesa(tema) {
+// `isMestre`: só ele recebe a parte `textoMestre` do tema.
+export function consultarRegrasDaMesa(tema, isMestre = false) {
     const pedido = semAcento(tema).trim();
     if (!pedido) {
         return { temas: TEMAS_REGRAS.map(t => ({ id: t.id, titulo: t.titulo })), dica: 'Chame de novo com tema = id ou uma palavra (ex.: "energia", "logia").' };
@@ -79,5 +84,5 @@ export function consultarRegrasDaMesa(tema) {
     if (!achados.length) {
         return { temas: TEMAS_REGRAS.map(t => ({ id: t.id, titulo: t.titulo })), aviso: `Nada sobre "${tema}" nas regras novas: veja a lista de temas, a lore (buscar_lore) ou o Compêndio (ler_aba "compendio").` };
     }
-    return { regras: achados.map(t => ({ id: t.id, titulo: t.titulo, texto: t.texto })) };
+    return { regras: achados.map(t => ({ id: t.id, titulo: t.titulo, texto: isMestre && t.textoMestre ? `${t.texto} [Só o Mestre sabe] ${t.textoMestre}` : t.texto })) };
 }

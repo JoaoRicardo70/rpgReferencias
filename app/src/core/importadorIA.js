@@ -392,7 +392,7 @@ export function prepararItemImportado(bruto, categoriaPadrao = 'habilidade', fic
     if (refs.nasceDe) objeto.nasceDe = refs.nasceDe; else delete objeto.nasceDe;
     if (refs.requisitos) objeto.requisitos = refs.requisitos; else delete objeto.requisitos;
     delete objeto.requisitosLiberados;
-    const usoIA = categoriaFinal.categoria === 'forma' ? 'ligar' : normalizarUsoHabilidade(p.uso);
+    const usoIA = categoriaFinal.categoria === 'forma' || objeto.expansao || objeto.dominioSimples ? 'ligar' : normalizarUsoHabilidade(p.uso);
     if (usoIA !== 'ligar') { objeto.uso = usoIA; if (usoIA === 'infusao') objeto.tipoAcao = 'bonus'; } else delete objeto.uso;
     avisos.unshift(...categoriaFinal.avisos);
     avisos.push(...gatilhosLidos.avisos);

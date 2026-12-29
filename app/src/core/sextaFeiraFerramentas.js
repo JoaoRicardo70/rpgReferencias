@@ -154,7 +154,7 @@ export const DECLARACOES_FERRAMENTAS = [
     },
     {
         name: 'consultar_regras',
-        description: `Regras NOVAS da mesa que não estão nas fichas: ${TEMAS_REGRAS.map(t => t.id).join(', ')}. Use antes de explicar ou aplicar uma dessas mecânicas (energia Flexível/Fixa das Técnicas, Adaptação Infinita, capítulos da página IV, Vantagens entre Elementos, Defesa com elemento na Reação, Vantagens entre energias, Modo Logia, ordem de turno/iniciativa no Mapa, microfone e fone). Sem tema devolve a lista.`,
+        description: `Regras da mesa que não estão nas fichas, por tema: ${TEMAS_REGRAS.map(t => `${t.id} (${t.titulo.replace(/^\S+\s/, '')})`).join('; ')}. Use antes de explicar ou aplicar qualquer uma dessas mecânicas. Sem tema devolve a lista.`,
         parameters: {
             type: 'OBJECT',
             properties: {
@@ -855,7 +855,7 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
                 };
             }
             case 'consultar_regras':
-                return consultarRegrasDaMesa(a.tema);
+                return consultarRegrasDaMesa(a.tema, estado.isMestre === true);
             case 'simular_prestigio': {
                 const cat = normalizar(a.categoria);
                 if (!VITAIS.includes(cat)) return { erro: 'A simulação funciona para vida, mana, aura, chakra ou corpo. Status usa o pool de pontos da Ficha.' };

@@ -24,7 +24,7 @@ const ROTULOS = {
     alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
     suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
     iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
-    custoValor: 'Custo', grupoExclusivo: 'Grupo (só um por vez)', tipoInstinto: 'Tipo de Instinto', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
+    custoValor: 'Custo', grupoExclusivo: 'Grupo (só um por vez)', uso: 'Como se usa', direto: 'Efeitos do uso direto', nasceDe: 'Nasce de', requisitos: 'Requisitos', expansao: 'Expansão de Domínio', dominioSimples: 'Domínio Simples', tipoInstinto: 'Tipo de Instinto', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
 };
 const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
 const MAX_TEXTO = 60;
@@ -46,7 +46,8 @@ const comparavel = (k, v) => (k === 'habilidades' && Array.isArray(v) ? v.map(h 
 // Rótulo de um item de lista (efeito, estado, buff…): nome, id ou atributo.
 function rotuloItem(item) {
     if (!item || typeof item !== 'object') return curto(item) || '?';
-    const base = item.nome || item.id || item.atributo || '?';
+    // Um requisito pode não ter nome próprio: o item que precisa estar ligado, os tipos de arma ou "desarmado".
+    const base = item.nome || item.id || item.atributo || item.ref?.nome || (Array.isArray(item.valores) && item.valores.join('/')) || item.tipo || '?';
     if (item.atributo && item.valor !== undefined) return `${base}${item.nome ? ` (${item.atributo})` : ''} = ${item.dado || item.valor}`;
     if (item.stacks) return `${base} ×${item.stacks}`;
     return String(base);

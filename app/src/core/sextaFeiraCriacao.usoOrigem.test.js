@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest';
+import { DECLARACOES_CRIACAO, TIPOS_ARMA, descreverExtrasProposta, normalizarItem, normalizarPoder } from './sextaFeiraCriacao.js';
+import { consultarRegrasDaMesa, TEMAS_REGRAS } from './regrasMesaSexta.js';
+import { chavesSeguras, dadosParaEditar, montarEdicao } from './edicaoSexta.js';
+import { TIPOS_ARMA as DO_ARSENAL } from './requisitosHabilidade.js';
+
+const criar = (d) => normalizarPoder({ nome: 'X', categoria: 'habilidade', ...d });
+
+describe('Sexta-Feira: como se usa, origem e requisitos', () => {
+    it('sem os campos, nada muda no item', () => {
+        const { objeto } = criar({});
+        ['uso', 'direto', 'nasceDe', 'requisitos', 'expansao', 'dominioSimples'].forEach(k => expect(objeto).not.toHaveProperty(k));
+    });
+    it('uso direto guarda os efeitos e aparece no cartão', () => {
+        const { objeto } = criar({ uso: 'direto', direto: { dano: { valor: '4d10' }, alvo: 'varios', maxAlvos: 3 } });
+        expect(objeto.direto).toMatchObject({ dano: { valor: '4d10' }, alvo: 'varios', maxAlvos: 3 });
+        expect(descreverExtrasProposta(objeto).join('\n')).toContain('4d10');
+    });
+    it('infusão usa Ação Bônus; uso direto vazio avisa; Forma não aceita', () => {
+        expect(criar({ uso: 'infusao' }).objeto).toMatchObject({ uso: 'infusao', tipoAcao: 'bonus' });
+        expect(criar({ uso: 'direto' }).avisos.join()).toContain('Uso direto');
+        const forma = criar({ categoria: 'forma', uso: 'ataque' });
+        expect(forma.objeto.uso).toBeUndefined();
+        expect(forma.avisos.join()).toContain('ligar e desligar');
+    });
+    it('origem e requisitos por nome, sem liberar nada', () => {
+        const { objeto, avisos } = criar({
+            nasceDe: { tipo: 'tecnica', nome: 'Raio' }, requisitosLiberados: true,
+            requisitos: [{ tipo: 'ligado', ref: { tipo: 'poder', nome: 'Olho' } }, { tipo: 'armaTipo', valores: ['espada'] }, { tipo: 'nada' }],
+        });
+        expect(objeto.nasceDe).toEqual({ tipo: 'tecnica', nome: 'Raio' });
+        expect(objeto.requisitos).toHaveLength(2);
+        expect(objeto.requisitosLiberados).toBeUndefined();
+        expect(avisos.join()).toContain('1 requisito');
+        expect(descreverExtrasProposta(objeto).join('\n')).not.toContain('não está na ficha');
+    });
+    it('Expansão só na categoria dela; Domínio Simples fora dela', () => {
+        const e = criar({ categoria: 'expansao', expansao: { tipo: 'aberta', areaBase: 12, efeitosInimigos: { estados: [{ id: 'sangrando', stacks: 2 }] } }, dominioSimples: { raio: 3 } }).objeto;
+        expect(e.expansao).toMatchObject({ tipo: 'aberta', areaBase: 12 });
+        expect(e.expansao.efeitosInimigos.estados).toHaveLength(1);
+        expect(e.dominioSimples).toBeUndefined();
+        const h = criar({ expansao: { tipo: 'aberta' }, dominioSimples: { raio: 3, absorve: true } });
+        expect(h.objeto.expansao).toBeUndefined();
+        expect(h.objeto.dominioSimples).toEqual({ raio: 3, absorve: true });
+        expect(h.avisos.join()).toContain('categoria "expansao"');
+    });
+    it('conhece os mesmos tipos de arma do Arsenal', () => {
+        expect(TIPOS_ARMA).toEqual(DO_ARSENAL.map(t => t.id));
+        expect(normalizarItem({ nome: 'Ceifa', tipo: 'arma', armaTipo: 'foice dupla' }).objeto.armaTipo).toBe('foice dupla');
+    });
+});
+
+describe('Guia: mecânicas', () => {
+    it('cada mecânica é achada pelo próprio id', () => {
+        TEMAS_REGRAS.forEach(t => expect(consultarRegrasDaMesa(t.id).regras.map(r => r.id)).toContain(t.id));
+    });
+    it('o segredo do Mestre só sai para ele', () => {
+        const segredos = TEMAS_REGRAS.filter(t => t.textoMestre);
+        expect(segredos.length).toBeGreaterThan(0);
+        segredos.forEach((t) => {
+            expect(JSON.stringify(consultarRegrasDaMesa(t.id))).not.toContain(t.textoMestre.slice(0, 40));
+            expect(consultarRegrasDaMesa(t.id, true).regras.find(r => r.id === t.id).texto).toContain(t.textoMestre);
+        });
+    });
+});
+
+describe('Sexta-Feira: editar sem perder o que ela não enxerga', () => {
+    const editar = (existente, args) => {
+        const norm = (a) => normalizarPoder(dadosParaEditar(existente, a).dados).objeto;
+        return montarEdicao(existente, norm(args), Object.keys(args), norm({})).final;
+    };
+    it('direto e Expansão são mesclados; null tira um campo', () => {
+        const golpe = { nome: 'X', categoria: 'habilidade', uso: 'direto', direto: { dano: { valor: '1d6', elemento: 'Fogo' }, empurrao: 4, alvo: 'um', estados: [{ id: 'sangrando', stacks: 1, duracao: { turnos: 2 }, teste: { atributo: 'constituicao', cd: 15 } }] } };
+        const e = editar(golpe, { direto: { dano: { valor: '2d6' }, estados: [{ id: 'sangrando', stacks: 3 }] } });
+        expect(e.direto).toMatchObject({ dano: { valor: '2d6', elemento: 'Fogo' }, empurrao: 4 });
+        expect(e.direto.estados[0]).toMatchObject({ stacks: 3, teste: { atributo: 'constituicao', cd: 15 } });
+        expect(editar(golpe, { direto: { empurrao: null } }).direto.empurrao).toBeUndefined();
+        const dominio = { nome: 'Y', categoria: 'expansao', expansao: { tipo: 'fechada', areaBase: 20, invertida: true, continuaAposDerrota: true, efeitosInimigos: { alvo: 'um', dano: { valor: '5d6' } } } };
+        expect(editar(dominio, { expansao: { areaBase: 30 } }).expansao).toMatchObject({ areaBase: 30, invertida: true, continuaAposDerrota: true, efeitosInimigos: { dano: { valor: '5d6' } } });
+    });
+    it('volta ao padrão e o pedido ao Mestre aceita', () => {
+        const item = { nome: 'X', categoria: 'habilidade', uso: 'ataque', requisitos: [{ tipo: 'desarmado' }] };
+        const e = editar(item, { uso: 'ligar', requisitos: [] });
+        expect(e.uso).toBeUndefined();
+        expect(e.requisitos).toBeUndefined();
+        expect(chavesSeguras(['uso', 'requisitos', 'id', 'inventada'], { nome: 'X' })).toEqual(['uso', 'requisitos']);
+    });
+});

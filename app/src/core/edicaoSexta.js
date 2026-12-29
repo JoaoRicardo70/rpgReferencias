@@ -65,13 +65,31 @@ export function acharItemParaEditar(ficha, campo, referencia) {
     return parciais.length === 1 ? parciais[0] : null;
 }
 
+// Blocos em que a Sexta só conhece uma parte dos campos: o que ela manda entra POR CIMA do bloco atual, senão o que ela não enxerga
+// (barreira invertida, empurrão, teste de um estado…) sumiria calado. null num campo tira só ele.
+const BLOCOS_MESCLADOS = ['direto', 'expansao', 'dominioSimples'];
+const ehBloco = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+function mesclarBloco(atual, novo) {
+    if (!ehBloco(atual) || !ehBloco(novo)) return novo;
+    const saida = { ...atual, ...novo };
+    if (ehBloco(novo.efeitosInimigos)) saida.efeitosInimigos = mesclarBloco(atual.efeitosInimigos, novo.efeitosInimigos);
+    if (ehBloco(novo.dano)) saida.dano = mesclarBloco(atual.dano, novo.dano);
+    if (Array.isArray(novo.estados)) {
+        const antes = comoLista(atual.estados);
+        saida.estados = novo.estados.map(e => ({ ...(ehBloco(e) ? antes.find(x => x.id === e.id) : null), ...e }));
+    }
+    return saida;
+}
+
 // O que a ferramenta mandou (sem os argumentos de controle) por cima do item existente: é isto que vai para o normalizador.
 export function dadosParaEditar(existente, args) {
     const enviados = {};
     Object.keys(args || {}).forEach((k) => { if (!ARGUMENTOS_DE_CONTROLE.has(k) && args[k] !== undefined) enviados[k] = args[k]; });
     const base = {};
     Object.keys(existente || {}).forEach((k) => { if (!CHAVES_INTOCAVEIS.has(k)) base[k] = existente[k]; });
-    return { dados: { ...base, ...enviados }, enviados: Object.keys(enviados) };
+    const dados = { ...base, ...enviados };
+    BLOCOS_MESCLADOS.forEach((k) => { if (enviados[k] !== undefined) dados[k] = mesclarBloco(base[k], enviados[k]); });
+    return { dados, enviados: Object.keys(enviados) };
 }
 
 function escolher(obj, chaves) {
@@ -90,6 +108,12 @@ export function montarEdicao(existente, normalizado, enviados = [], semEnvio = n
         .filter(k => !CHAVES_INTOCAVEIS.has(k))
         .filter(k => !igual(existente?.[k], normalizado[k]))
         .filter(causadaPeloEnvio);
+    // Voltar ao padrão ("uso: ligar", requisitos: []): o normalizador deixa de escrever a chave, e ela sai do item.
+    // Os efeitos do uso direto ficam guardados quando só o uso muda, como no formulário do Grimório.
+    Object.keys(semEnvio || {}).forEach((k) => {
+        if (k === 'direto' && !mandou.has(k)) return;
+        if (!CHAVES_INTOCAVEIS.has(k) && semEnvio[k] !== undefined && normalizado?.[k] === undefined && !igual(existente?.[k], undefined)) mudadas.push(k);
+    });
     // Dados andam em par (quantidade + faces): o antes → depois fica "4d8 → 6d8", não meio dado.
     PARES_DE_DADOS.forEach(([q, f]) => {
         if ((mudadas.includes(q) || mudadas.includes(f)) && normalizado[q] !== undefined && normalizado[f] !== undefined) {
@@ -122,8 +146,10 @@ export function linhasDaEdicao(edicao) {
 }
 
 // Chaves vindas de fora (um pedido no banco): só strings conhecidas do objeto validado, sem as intocáveis.
+// As de CHAVES_QUE_SAEM valem mesmo ausentes: é assim que o pedido tira um desses campos (o Mestre vê "antes → —").
+const CHAVES_QUE_SAEM = ['uso', 'direto', 'nasceDe', 'requisitos', 'dominioSimples', 'grupoExclusivo', 'tipoInstinto', 'auraTurno'];
 export function chavesSeguras(chaves, objetoValidado) {
-    const permitidas = new Set(Object.keys(objetoValidado || {}));
+    const permitidas = new Set([...Object.keys(objetoValidado || {}), ...CHAVES_QUE_SAEM]);
     return [...new Set((Array.isArray(chaves) ? chaves : []).filter(k => typeof k === 'string' && permitidas.has(k) && !CHAVES_INTOCAVEIS.has(k)))].slice(0, MAX_CHAVES);
 }
 
