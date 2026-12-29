@@ -517,7 +517,7 @@ export function MapaEconomiaAcoes() {
                             // NPC controlado pelo Mestre: restaura as Ações na ficha dele (só o campo `acoes`).
                             const copia = JSON.parse(JSON.stringify(targetEntidade.data));
                             restaurarAcoes(copia);
-                            salvarCamposPersonagem(targetEntidade.nome, { acoes: copia.acoes });
+                            salvarCamposPersonagem(targetEntidade.nome, { acoes: copia.acoes, ...(targetEntidade.data?.combate?.escudoEnergia ? { 'combate/escudoEnergia': null } : {}) });
                             return;
                         }
                         ctx.updateFicha(f => {

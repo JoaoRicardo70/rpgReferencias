@@ -78,7 +78,8 @@ export default function VantagensElementaisPainel() {
                 <label><input type="checkbox" checked={cfg.ligado} onChange={e => { const ligado = e.target.checked; gravar(() => ({ ligado })); }} /> Ligadas</label>
                 <CampoPercentual rotulo="Elemento no alvo" valor={cfg.emSi} aoGravar={v => gravar(() => ({ emSi: v }))} />
                 <CampoPercentual rotulo="Só em volta dele" valor={cfg.emVolta} aoGravar={v => gravar(() => ({ emVolta: v }))} />
-                {(cfg.emSi !== PADRAO_VANTAGENS.emSi || cfg.emVolta !== PADRAO_VANTAGENS.emVolta) && <button type="button" className="btn-neon" onClick={() => gravar(() => ({ emSi: PADRAO_VANTAGENS.emSi, emVolta: PADRAO_VANTAGENS.emVolta }))}>Voltar ao padrão</button>}
+                <CampoPercentual rotulo="Energia (Aura > Mana > Chakra > Aura)" valor={cfg.energia} aoGravar={v => gravar(() => ({ energia: v }))} />
+                {(cfg.emSi !== PADRAO_VANTAGENS.emSi || cfg.emVolta !== PADRAO_VANTAGENS.emVolta || cfg.energia !== PADRAO_VANTAGENS.energia) && <button type="button" className="btn-neon" onClick={() => gravar(() => ({ emSi: PADRAO_VANTAGENS.emSi, emVolta: PADRAO_VANTAGENS.emVolta, energia: PADRAO_VANTAGENS.energia }))}>Voltar ao padrão</button>}
             </div>
             {detectados.length > 0 && (
                 <ul className="vantagens-detectados" aria-label="Detectados nas fichas">

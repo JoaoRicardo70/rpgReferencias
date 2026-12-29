@@ -8,7 +8,7 @@
 //   do seu nível. Entre eles não há desvantagem. Vida/Morte/Vazio, Kekkei Genkai e Kekkei Touta: sem interação.
 // Domínio: cada nível a mais de quem está em fraqueza tira 1/4 da interação; com 4 níveis ela some.
 // Não é defesa: nenhum Tipo de Dano a atravessa. Dano Verdadeiro a ignora (quem chama nem monta os passos).
-// Configuração e marcas do Mestre: cenario.vantagensElementais = { ligado, emSi, emVolta, marcas: [{ id, nome, elemento, onde }] }.
+// Configuração e marcas do Mestre: cenario.vantagensElementais = { ligado, emSi, emVolta, energia, marcas: [{ id, nome, elemento, onde }] }.
 // ==========================================
 import { ELEMENTOS_SISTEMA, chaveElemento, ehElementoVerdadeiro } from './elementos.js';
 import { getNivelDominio } from './dominios.js';
@@ -29,7 +29,7 @@ const VENCIDOS_PELO_VACUO = ['solar', 'gelo', 'natureza']; // a Energia fica neu
 const MUTUA = { luz: 'trevas', trevas: 'luz', celestial: 'infernal', infernal: 'celestial', criacao: 'destruicao', destruicao: 'criacao' };
 const LEVE = { ether: ['luz', 'trevas'], caos: ['celestial', 'infernal'], cosmos: ['criacao', 'destruicao'] };
 
-export const PADRAO_VANTAGENS = { ligado: true, emSi: 50, emVolta: 25 };
+export const PADRAO_VANTAGENS = { ligado: true, emSi: 50, emVolta: 25, energia: 25 }; // energia: core/vantagemEnergia.js
 export const LIMITE_MARCAS = 60;
 export const FONTE_MESTRE = 'Mestre'; // fonte das marcas postas à mão
 export const NIVEIS_QUE_ANULAM = 4;
@@ -106,6 +106,7 @@ export function lerConfigVantagens(cenario) {
         ligado: c.ligado !== false,
         emSi: percentual(c.emSi, PADRAO_VANTAGENS.emSi),
         emVolta: percentual(c.emVolta, PADRAO_VANTAGENS.emVolta),
+        energia: percentual(c.energia, PADRAO_VANTAGENS.energia),
         marcas: lista(c.marcas).filter(m => m && m.nome && ler(m.elemento)).slice(0, LIMITE_MARCAS),
     };
 }

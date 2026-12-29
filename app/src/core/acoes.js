@@ -120,6 +120,8 @@ export function restaurarAcoes(ficha, { comEstados = false } = {}) {
     sincronizarAcoes(ficha);
     // Reações usadas no round anterior (core/reacoes.js) não passam para o próximo turno.
     if (ficha.combate && Array.isArray(ficha.combate.reacoesPendentes)) ficha.combate.reacoesPendentes = [];
+    // 🔋 O Escudo de Energia declarado (core/vantagemEnergia.js) também só vale até aqui.
+    if (ficha.combate && ficha.combate.escudoEnergia) ficha.combate.escudoEnergia = null;
     // ⏳ Ações seguradas valem até o começo do próximo turno de quem segurou (core/segurarAcao.js).
     if (ficha.combate) { ficha.combate.acoesSeguradas = []; ficha.combate[CAMPO_CREDITO_SEGURADA] = 0; }
     const perdidas = comEstados ? modificadoresDeEstados(ficha).acoesPerdidas : null;

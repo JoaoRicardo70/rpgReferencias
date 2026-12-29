@@ -51,11 +51,14 @@ export const textoAtravessou = (nome) => `🌫️ o golpe atravessou o corpo de 
 // Energias que o Feed diz que o golpe gastou, inclusive as escondidas (undefined = golpe desconhecido).
 export const energiasNoFeed = (golpe) => (golpe && golpe.tipoAtaque ? [...lista(golpe.energiasUsadas), ...lista(golpe.energiasEscondidas)] : undefined);
 
+// O Elemental inato gasta Mana, Aura e Chakra juntas (core/energiasDaFicha.js).
+const doCustoPercentual = (p) => (String(p.vertente || '').toLowerCase().includes('elemental') ? ['mana', 'aura', 'chakra'] : [p.energiaCombustao || 'mana']);
+
 // Energias de uma Habilidade usada no alvo: as do custo dela ou, sem custo próprio, as do Poder de onde ela vem. Sem nenhuma, é um golpe
 // Físico comum ([]); já uma aura ou Expansão (`emArea`) só é Física se declarar um Tipo de Dano físico (senão null: não se sabe).
 export function energiasDaHabilidade(hab, poder, emArea = false) {
     const custos = (bruto) => lerCustosPorTurno(bruto).custos.map(c => c.energia);
-    const doPoder = poder ? [...custos(poder.custoPorTurno), ...((parseFloat(poder.custoPercentual) || 0) > 0 ? [poder.energiaCombustao || 'mana'] : [])] : [];
+    const doPoder = poder ? [...custos(poder.custoPorTurno), ...((parseFloat(poder.custoPercentual) || 0) > 0 ? doCustoPercentual(poder) : [])] : [];
     const gastas = custos(hab && hab.custo);
     const energias = gastas.length > 0 ? gastas : doPoder;
     if (energias.length > 0) return [...new Set(energias)];

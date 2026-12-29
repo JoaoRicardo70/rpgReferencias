@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from '../../core/elementos';
 import { atravessouOCorpo, chaveDoNome, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
 import { emVoltaNaMesa } from '../../core/elementosEmVolta';
+import { energiasDoAlvo, passosDaVantagemDeEnergia } from '../../core/vantagemEnergia';
 import { concentracoesDe, lerConfigVantagens, nivelNaInteracao, passosDaVantagemElemental } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
@@ -107,6 +108,9 @@ export function DefesaFormProvider({ children }) {
     // 🌊 O que está concentrado em mim e pesa nas vantagens entre elementos (a aura secreta de outro não é citada).
     const cenario = useStore(s => s.cenario);
     const elementosEmMim = useMemo(() => (lerConfigVantagens(cenario).ligado ? concentracoesDe(minhaFicha, meuNome, cenario, emVoltaNaMesa(minhaFicha, cenario)).filter(c => !(c.oculto && c.onde === 'volta' && c.dono !== chaveDoNome(meuNome))) : []), [minhaFicha, meuNome, cenario, personagens]);
+
+    // 🔋 As energias que contam em mim agora: a do Escudo ou as dos Poderes ligados.
+    const energiasEmMim = useMemo(() => { const c = lerConfigVantagens(cenario); return c.ligado && c.energia > 0 ? energiasDoAlvo(minhaFicha, cenario) : []; }, [minhaFicha, cenario]);
 
     const opcoesAtacante = useMemo(() => Object.keys(personagens || {})
         .filter(n => n && n !== meuNome && personagens[n])
@@ -236,6 +240,8 @@ export function DefesaFormProvider({ children }) {
             alert(result.erro);
             return;
         }
+        // 🔋 A energia do Escudo é a que conta nas vantagens entre energias até o meu próximo turno (core/vantagemEnergia.js). Escudo de 0% não conta.
+        if (perc > 0) updateFicha((ficha) => { if (!ficha.combate) ficha.combate = {}; ficha.combate.escudoEnergia = { energia: k, ts: Date.now() }; });
         if (result.drenos) {
             updateFicha((ficha) => {
                 for (let i = 0; i < result.drenos.length; i++) {
@@ -306,6 +312,8 @@ export function DefesaFormProvider({ children }) {
                 elemento: passosDefesa.convertido || elementoInc, nivelAtacante: nivelNaInteracao(fichaDeQuemGolpeou, elementoInc), fichaAlvo: minhaFicha, nomeAlvo: meuNome, cenario: useStore.getState?.()?.cenario,
                 emVolta: emVoltaNaMesa(minhaFicha, useStore.getState?.()?.cenario),
                 defesa: itemDoGolpe && !golpeRepetido ? itemDoGolpe.defesaElemental : '',
+            }), ...passosDaVantagemDeEnergia({
+                energias: golpeRepetido ? undefined : energiasNoFeed(golpeDoAutor), fichaAlvo: minhaFicha, cenario: useStore.getState?.()?.cenario,
             }));
         }
         // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).
@@ -444,13 +452,13 @@ export function DefesaFormProvider({ children }) {
         atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, tiposDanoInc, setTiposDanoInc, danoVerdadeiro, setDanoVerdadeiro,
         reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis,
         caEvasiva, caResistencia,
-        elementosDinamicos, elementosEmMim, minhaFicha,
+        elementosDinamicos, elementosEmMim, energiasEmMim, minhaFicha,
         declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     }), [
         evaDados, evaFaces, evaProf, evaBonus, resDados, resFaces, resProf, resBonus,
         redEnergia, redPerc, redMult, elementoInc, danoRecebidoInc, caEvasiva, caResistencia,
         atacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, tiposDanoInc, danoVerdadeiro, reflexoEscolhido, reflexosUsaveis,
-        elementosDinamicos, elementosEmMim, minhaFicha, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
+        elementosDinamicos, elementosEmMim, energiasEmMim, minhaFicha, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     ]);
 
     return (

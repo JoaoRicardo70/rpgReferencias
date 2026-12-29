@@ -310,6 +310,7 @@ function camposDeInicioDeTurno(ficha, camposPoderes = {}, escudosMudaram = false
         if (zenkaiLigado(ficha) && ficha.combate.zenkai !== undefined) CAMINHOS_ZENKAI.forEach((c) => { campos[c] = ficha.combate[c.split('/')[1]]; });
         // ⏳ Ações seguradas expiram no começo do turno de quem segurou (core/acoes.js > restaurarAcoes).
         if (ficha.combate.acoesSeguradas !== undefined) campos['combate/acoesSeguradas'] = ficha.combate.acoesSeguradas;
+        if (ficha.combate.escudoEnergia !== undefined) campos['combate/escudoEnergia'] = ficha.combate.escudoEnergia; // 🔋 acaba no começo do turno
         if (ficha.combate.acaoSeguradaCredito !== undefined) campos['combate/acaoSeguradaCredito'] = ficha.combate.acaoSeguradaCredito;
         // ⚡ Recargas das Habilidades dentro do Poder (core/habilidadesPoder.js).
         if (ficha.combate.recargasHab !== undefined) campos['combate/recargasHab'] = ficha.combate.recargasHab;
