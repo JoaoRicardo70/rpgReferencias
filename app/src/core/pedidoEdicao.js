@@ -22,6 +22,8 @@ export function fichaDoAlvo({ meuNome, minhaFicha, personagens }, alvo) {
     return nome ? personagens[nome] : null;
 }
 
+const semValor = (v) => v === undefined || v === null || v === '' || v === false || v === 0 || (Array.isArray(v) && v.length === 0);
+
 // { campo, id, nome, chaves, antes, depois, objeto } ou { erro }; null se o pedido não é de edição.
 export function verificarPedidoDeEdicao(pedido, ficha) {
     if (!pedido || !pedido.edicao || typeof pedido.edicao !== 'object') return null;
@@ -32,7 +34,8 @@ export function verificarPedidoDeEdicao(pedido, ficha) {
     const id = pedido.edicao.id;
     const item = id === undefined || id === null ? null : acharItemParaEditar(ficha, campo, String(id));
     if (!item || String(item.id) !== String(id)) return { erro: 'O item que o pedido edita não está mais na ficha.' };
-    const chaves = chavesSeguras(pedido.edicao.chaves, objeto).filter(k => !igual(item[k], objeto[k]));
+    // Um campo só sai do item se o pedido veio mesmo sem ele: um valor recusado na validação de agora não apaga nada.
+    const chaves = chavesSeguras(pedido.edicao.chaves, objeto, item).filter(k => !igual(item[k], objeto[k]) && (objeto[k] !== undefined || semValor(pedido.objeto?.[k])));
     // Dados andam em par (quantidade + faces): mudou um, o antes → depois mostra os dois ("4d8 → 6d8", não "— → —").
     [['dadosQtd', 'dadosFaces'], ['dadosExtraQtd', 'dadosExtraFaces']].forEach(([q, f]) => {
         if ((chaves.includes(q) || chaves.includes(f)) && objeto[q] !== undefined && objeto[f] !== undefined) {

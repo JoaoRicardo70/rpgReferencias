@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DECLARACOES_CRIACAO, TIPOS_ARMA, descreverExtrasProposta, normalizarItem, normalizarPoder } from './sextaFeiraCriacao.js';
+import { verificarPedidoDeEdicao } from './pedidoEdicao.js';
 import { consultarRegrasDaMesa, TEMAS_REGRAS } from './regrasMesaSexta.js';
 import { chavesSeguras, dadosParaEditar, enviosDoCartao, montarEdicao } from './edicaoSexta.js';
 import { TIPOS_ARMA as DO_ARSENAL } from './requisitosHabilidade.js';
@@ -104,6 +105,29 @@ describe('Sexta-Feira: editar sem perder o que ela não enxerga', () => {
         const e = editar(item, { uso: 'ligar', requisitos: [] });
         expect(e.uso).toBeUndefined();
         expect(e.requisitos).toBeUndefined();
-        expect(chavesSeguras(['uso', 'requisitos', 'id', 'inventada'], { nome: 'X' })).toEqual(['uso', 'requisitos']);
+        expect(chavesSeguras(['uso', 'requisitos', 'id', 'inventada'], { nome: 'X' }, item)).toEqual(['uso', 'requisitos']);
+    });
+    it('pedido do jogador: tira o campo ausente; valor recusado não apaga', () => {
+        const item = { id: 'p1', nome: 'X', categoria: 'habilidade', reflexo: { modo: 'devolver', mult: 100 }, recargaTurnos: 3 };
+        const pedir = (objeto, chaves) => verificarPedidoDeEdicao({ tipo: 'poder', objeto, edicao: { id: 'p1', chaves } }, { poderes: [item] });
+        const r = pedir({ nome: 'X', categoria: 'habilidade' }, ['reflexo']);
+        expect(r.chaves).toEqual(['reflexo']);
+        expect(r.depois.reflexo).toBeUndefined();
+        expect(pedir({ nome: 'X', categoria: 'habilidade', recargaTurnos: 'abc' }, ['recargaTurnos']).erro).toContain('não muda nada');
+    });
+    it('o que o cartão tirou de dentro do bloco não volta em ajustes seguidos', () => {
+        const original = {
+            nome: 'Y', categoria: 'expansao',
+            expansao: { tipo: 'fechada', areaBase: 20, invertida: true, efeitosInimigos: { alvo: 'um', dano: { valor: '5d6', elemento: 'Fogo', verdadeiro: true }, efeitoMesa: 'cego', estados: [{ id: 'sangrando', stacks: 1, teste: { atributo: 'constituicao', cd: 15 } }] } },
+        };
+        const norm = (a) => normalizarPoder(dadosParaEditar(original, a).dados).objeto;
+        const passo = (args) => { const e = montarEdicao(original, norm(args), Object.keys(args), norm({}), args); return { objeto: e.final, edicao: { chaves: e.chaves } }; };
+        let cartao = passo({ expansao: { efeitosInimigos: { efeitoMesa: null, dano: { elemento: null }, estados: [{ id: 'sangrando', stacks: 1, teste: null }] } } });
+        ['um', 'dois'].forEach((descricao) => { cartao = passo(enviosDoCartao(original, cartao, { descricao })); });
+        const { invertida, efeitosInimigos: ef } = cartao.objeto.expansao;
+        expect(cartao.objeto.descricao).toBe('dois');
+        expect(invertida).toBe(true);
+        expect(ef.dano).toMatchObject({ valor: '5d6', verdadeiro: true });
+        [ef.efeitoMesa, ef.dano.elemento, ef.estados[0].teste].forEach(v => expect(v || undefined).toBeUndefined());
     });
 });

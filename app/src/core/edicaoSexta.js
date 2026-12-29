@@ -97,16 +97,27 @@ function pediuParaTirar(k, v) {
 // Mudar um destes pode deixar outros sem sentido (Forma não tem "Como se usa"): os que o normalizador tira saem junto.
 const CAMPOS_QUE_ARRASTAM = ['categoria', 'tipo', 'uso'];
 
+// O bloco do cartão com null em tudo que ele tirou do original, na mesma profundidade em que mesclarBloco desce (senão a parte tirada
+// voltaria do original no ajuste seguinte).
+function marcarTirados(original, atual) {
+    if (!ehBloco(original) || !ehBloco(atual)) return atual;
+    const saida = { ...atual };
+    Object.keys(original).forEach((c) => { if (saida[c] === undefined) saida[c] = null; });
+    ['dano', 'efeitosInimigos'].forEach((c) => { if (ehBloco(atual[c])) saida[c] = marcarTirados(original[c], atual[c]); });
+    if (Array.isArray(atual.estados)) {
+        const antes = comoLista(original.estados);
+        saida.estados = atual.estados.map(e => marcarTirados(antes.find(x => x.id === e?.id), e));
+    }
+    return saida;
+}
+
 // Um cartão de edição ainda aberto, como se a Sexta mandasse tudo de novo contra o item da ficha: os valores do cartão, null no que ele
 // tira (o campo inteiro ou uma parte de um bloco) e, por cima, o ajuste de agora.
 export function enviosDoCartao(original, cartao, ajuste) {
     const doCartao = {};
     (cartao.edicao.chaves || []).forEach((k) => {
         const v = cartao.objeto ? cartao.objeto[k] : undefined;
-        doCartao[k] = v === undefined ? null : v;
-        if (!BLOCOS_MESCLADOS.includes(k) || !ehBloco(v) || !ehBloco(original[k])) return;
-        const tirados = Object.keys(original[k]).filter(c => v[c] === undefined);
-        if (tirados.length) doCartao[k] = { ...v, ...Object.fromEntries(tirados.map(c => [c, null])) };
+        doCartao[k] = v === undefined ? null : (BLOCOS_MESCLADOS.includes(k) ? marcarTirados(original[k], v) : v);
     });
     return mesclarBlocos(doCartao, ajuste);
 }
@@ -175,11 +186,9 @@ export function linhasDaEdicao(edicao) {
 }
 
 // Chaves vindas de fora (um pedido no banco): só strings conhecidas do objeto validado, sem as intocáveis.
-// As de CHAVES_QUE_SAEM valem mesmo ausentes: é assim que o pedido tira um desses campos (o Mestre vê "antes → —").
-const CHAVES_QUE_SAEM = ['uso', 'direto', 'nasceDe', 'requisitos', 'dominioSimples', 'grupoExclusivo', 'tipoInstinto', 'auraTurno',
-    'custoPorTurno', 'cobrarAoAtivar', 'recargaTurnos', 'escudoAoLigar', 'bloqueioDepois', 'testeAtivar', 'aoDesligar', 'seBloqueado'];
-export function chavesSeguras(chaves, objetoValidado) {
-    const permitidas = new Set([...Object.keys(objetoValidado || {}), ...CHAVES_QUE_SAEM]);
+// As que só existem no `item` da ficha também valem: é assim que o pedido TIRA um campo (o Mestre vê "antes → —").
+export function chavesSeguras(chaves, objetoValidado, item = null) {
+    const permitidas = new Set([...Object.keys(objetoValidado || {}), ...Object.keys(item || {})]);
     return [...new Set((Array.isArray(chaves) ? chaves : []).filter(k => typeof k === 'string' && permitidas.has(k) && !CHAVES_INTOCAVEIS.has(k)))].slice(0, MAX_CHAVES);
 }
 
