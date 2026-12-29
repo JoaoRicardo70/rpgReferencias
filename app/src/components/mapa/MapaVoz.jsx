@@ -160,13 +160,16 @@ export function PlayerDeAudioRemoto({ stream, volume, surdo, sinkId }) {
         }
     }, [volume, surdo, stream]);
 
+    // Voltar para "Padrão do sistema" ('') também troca (só não chama na montagem sem escolha nenhuma).
+    const sinkAplicadoRef = useRef('');
     useEffect(() => {
-        if (!sinkId) return;
+        if (!sinkId && !sinkAplicadoRef.current) return;
+        sinkAplicadoRef.current = sinkId || '';
         const ctx = ctxRef.current;
         if (ctx && typeof ctx.setSinkId === 'function') {
-            ctx.setSinkId(sinkId).catch(err => console.log('Bloqueio saída:', err));
+            ctx.setSinkId(sinkId || '').catch(err => console.log('Bloqueio saída:', err));
         } else if (audioRef.current && typeof audioRef.current.setSinkId === 'function') {
-            audioRef.current.setSinkId(sinkId).catch(err => console.log('Bloqueio saída:', err));
+            audioRef.current.setSinkId(sinkId || '').catch(err => console.log('Bloqueio saída:', err));
         }
     }, [sinkId, stream]);
 

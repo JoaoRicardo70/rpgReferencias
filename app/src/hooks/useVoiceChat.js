@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { montarIceServers, temTurnConfigurado } from '../core/iceServers';
 import { informarMicDaMesa } from '../services/chamadaSexta';
+import { CHAVE_MIC, CHAVE_FONE, lerDispositivoPreferido, salvarDispositivoPreferido, micParaUsar, foneParaUsar, rotuloDoDispositivo } from '../core/dispositivosAudio';
 import { idDeVoz } from '../core/volumesVoz';
 import { ESPERA_ATENDER_MS, avaliarSaudeDaChamada, deveDiscar, ligacoesSemDono } from '../core/saudeChamada';
 import {
@@ -62,21 +63,12 @@ function vigiarConexao(call, nomeAmigo, peerId, setVoiceStatus, setConexoes, ain
     return () => clearTimeout(timeoutId);
 }
 
-const BLACKLIST_MIC = ['mixagem', 'stereo mix', 'wave out', 'loopback', 'virtual', 'cable', 'voicemeeter', 'what u hear', 'monitor', 'wasapi'];
-
-function encontrarMelhorMic(audioInputs) {
-    for (let mic of audioInputs) {
-        if (mic.label && !BLACKLIST_MIC.some(bw => mic.label.toLowerCase().includes(bw))) {
-            return mic.deviceId;
-        }
-    }
-    return audioInputs[0]?.deviceId || null;
-}
 
 // Com o filtro ligado o ganho automático fica DESLIGADO: ele amplifica o ruído baixo e deixa o microfone
 // "sensível demais". O cancelamento de eco e o supressor do navegador continuam ativos.
-const getAudioConstraints = (deviceId, supressor) => ({
-    deviceId: deviceId ? { exact: deviceId } : undefined,
+// `preferir`: pede o aparelho sem exigir (se ele não estiver ligado, o navegador abre o padrão em vez de falhar).
+const getAudioConstraints = (deviceId, supressor, preferir = false) => ({
+    deviceId: deviceId ? (preferir ? { ideal: deviceId } : { exact: deviceId }) : undefined,
     echoCancellation: true,
     noiseSuppression: supressor,
     autoGainControl: !supressor,
@@ -95,11 +87,17 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
     const semFala = !!(bloqueios && bloqueios.semFala);
     const semAudicao = !!(bloqueios && bloqueios.semAudicao);
     const [peerObj, setPeerObj] = useState(null);
+    // A troca de microfone lê a antena atual depois do await (na entrada ela ainda podia ser null no closure).
+    const peerObjRef = useRef(null);
+    peerObjRef.current = peerObj;
     const [tentativaPeer, setTentativaPeer] = useState(0);
     const [meuStream, setMeuStream] = useState(null);
     // 🎙️ A Sexta-Feira escuta pela mesma trilha do microfone da chamada (services/chamadaSexta.js > informarMicDaMesa).
     useEffect(() => { informarMicDaMesa(meuStream); return () => informarMicDaMesa(null); }, [meuStream]);
-    const [streamAnalisador, setStreamAnalisador] = useState(null);
+    const [streamAnalisador, setStreamAnalisadorEstado] = useState(null);
+    // 🎧 O clone do portão de ruído também num ref: a troca de microfone para o clone ATUAL (não o do último render).
+    const analisadorRef = useRef(null);
+    const setStreamAnalisador = useCallback((s) => { analisadorRef.current = s; setStreamAnalisadorEstado(s); }, []);
     const [conexoes, setConexoes] = useState([]);
 
     const [voiceStatus, setVoiceStatus] = useState('Fora da Taverna');
@@ -123,6 +121,10 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
     const chamadasRef = useRef(new Map());
     const ruimDesdeRef = useRef(new Map());     // id -> quando a ligação passou a ficar ruim
     const semConexaoDesdeRef = useRef(new Map()); // id -> desde quando o amigo está na sala sem ligação nossa
+    // 🎧 Listas atuais (para guardar o nome junto com o id) e a troca de microfone usada pelo efeito que liga a chamada.
+    const micsRef = useRef([]);
+    const speakersRef = useRef([]);
+    const trocarMicrofoneRef = useRef(null);
     const rtcLigado = useRef(false);
     // Cada pedido de microfone ganha um número: um pedido antigo que só responde depois (saiu e
     // voltou da Taverna rápido, desmontou, StrictMode) é descartado em vez de deixar o mic aberto.
@@ -322,8 +324,10 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
             setVoiceStatus('A ligar Equipamentos...');
             const geracao = ++geracaoMicRef.current;
 
+            // 🎧 Já abre o microfone escolhido nas Configurações (core/dispositivosAudio.js), se houver.
+            const micSalvo = lerDispositivoPreferido(CHAVE_MIC);
             navigator.mediaDevices.getUserMedia({
-                audio: getAudioConstraints(null, supressorAtivoRef.current)
+                audio: getAudioConstraints(micSalvo ? micSalvo.deviceId : null, supressorAtivoRef.current, true)
             }).then(async (stream) => {
                 if (geracao !== geracaoMicRef.current || !rtcLigado.current) { stream.getTracks().forEach(t => t.stop()); return; }
                 meuStreamRef.current = stream;
@@ -342,15 +346,23 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
                 setVoiceStatus('Online na Taverna!');
 
                 const devices = await navigator.mediaDevices.enumerateDevices();
+                if (geracao !== geracaoMicRef.current || !rtcLigado.current) return;
                 const audioInputs = devices.filter(d => d.kind === 'audioinput');
                 const audioOutputs = devices.filter(d => d.kind === 'audiooutput');
                 
                 setMics(audioInputs);
+                micsRef.current = audioInputs;
                 setSpeakers(audioOutputs);
+                speakersRef.current = audioOutputs;
 
-                const bestMicId = encontrarMelhorMic(audioInputs);
-                if (bestMicId) setSelectedMic(bestMicId);
-                if (audioOutputs.length > 0) setSelectedSpeaker(audioOutputs[0].deviceId);
+                // 🎧 O microfone escolhido (pelo id ou, se o id mudou, pelo nome); sem escolha, o que abriu, a não ser que
+                // seja uma entrada virtual. Antes a lista mostrava o "melhor mic" sem trocar de verdade: a chamada seguia no padrão.
+                const atualId = track && typeof track.getSettings === 'function' ? (track.getSettings().deviceId || '') : '';
+                const alvoMic = micParaUsar(audioInputs, micSalvo, atualId);
+                // Mostra o que está aberto agora; se a troca automática der certo, ela mesma atualiza a lista.
+                if (alvoMic && atualId && alvoMic !== atualId && trocarMicrofoneRef.current) { setSelectedMic(atualId); trocarMicrofoneRef.current(alvoMic, { salvar: false }); }
+                else setSelectedMic(alvoMic || atualId || '');
+                setSelectedSpeaker(foneParaUsar(audioOutputs, lerDispositivoPreferido(CHAVE_FONE)));
 
             }).catch((err) => {
                 if (geracao !== geracaoMicRef.current) return;
@@ -362,7 +374,7 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
             rtcLigado.current = false;
             geracaoMicRef.current += 1;
             if (meuStreamRef.current) meuStreamRef.current.getTracks().forEach(t => t.stop());
-            if (streamAnalisador) streamAnalisador.getTracks().forEach(t => t.stop());
+            if (analisadorRef.current) analisadorRef.current.getTracks().forEach(t => t.stop());
 
             meuStreamRef.current = null;
             setMeuStream(null);
@@ -386,7 +398,7 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
         rtcLigado.current = false;
         geracaoMicRef.current += 1;
         if (meuStreamRef.current) meuStreamRef.current.getTracks().forEach(t => t.stop());
-        if (streamAnalisadorRef.current) streamAnalisadorRef.current.getTracks().forEach(t => t.stop());
+        if (analisadorRef.current) analisadorRef.current.getTracks().forEach(t => t.stop());
         meuStreamRef.current = null;
     }, []);
 
@@ -515,15 +527,24 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
         };
     }, [streamAnalisador, supressorAtivo]);
 
-    const trocarMicrofone = useCallback(async (deviceId) => {
+    // `salvar`: a escolha do jogador fica guardada neste aparelho (as trocas automáticas ao entrar não guardam).
+    // Cada troca ganha um número: se outra troca começar (ou a chamada fechar/reabrir) durante o await, a antiga
+    // descarta o próprio microfone em vez de vencer a mais nova. A lista só muda depois que o microfone abriu.
+    const trocaMicRef = useRef(0);
+    const trocarMicrofone = useCallback(async (deviceId, { salvar = true } = {}) => {
+        if (salvar) salvarDispositivoPreferido(CHAVE_MIC, deviceId ? { deviceId, label: rotuloDoDispositivo(micsRef.current, deviceId) } : null);
+        const minhaTroca = ++trocaMicRef.current;
+        const geracao = geracaoMicRef.current;
         try {
-            setSelectedMic(deviceId);
             const newStream = await navigator.mediaDevices.getUserMedia({
                 audio: getAudioConstraints(deviceId, supressorAtivoRef.current)
             });
 
-            // Saiu da Taverna enquanto o navegador abria o microfone novo: descarta.
-            if (!rtcLigado.current) { newStream.getTracks().forEach(t => t.stop()); return; }
+            // Saiu da Taverna, reabriu, ou veio uma troca mais nova enquanto o navegador abria o microfone: descarta.
+            if (minhaTroca !== trocaMicRef.current || geracao !== geracaoMicRef.current || !rtcLigado.current) {
+                newStream.getTracks().forEach(t => t.stop());
+                return;
+            }
 
             // Estando mutado, a trilha enviada nasce muda (antes o jogador voltava a ser ouvido). O
             // clone do portão de ruído é tirado ANTES de mutar, pra ele não nascer mudo também.
@@ -531,28 +552,58 @@ export function useVoiceChat(meuNome, tavernaAtivos, isPresenteNaTaverna, bloque
             const cloneParaPortao = trilhaNova ? trilhaNova.clone() : null;
             if (mutadoRef.current && trilhaNova) trilhaNova.enabled = false;
 
-            if (peerObj) {
-                Object.values(peerObj.connections).forEach(conns => {
-                    conns.forEach(conn => {
-                        if (conn.peerConnection) {
-                            const sender = conn.peerConnection.getSenders().find(s => s.track && s.track.kind === 'audio');
-                            if (sender) sender.replaceTrack(newStream.getAudioTracks()[0]);
-                        }
-                    });
-                });
-            }
+            // Todas as ligações abertas agora (antena atual + chamadas atendidas), cada uma uma vez só.
+            const ligacoes = new Set();
+            const antena = peerObjRef.current;
+            if (antena && antena.connections) Object.values(antena.connections).forEach(conns => (conns || []).forEach(c => { if (c && c.peerConnection) ligacoes.add(c.peerConnection); }));
+            chamadasRef.current.forEach(c => { if (c && c.peerConnection) ligacoes.add(c.peerConnection); });
+            ligacoes.forEach(pc => {
+                const sender = pc.getSenders().find(s => s.track && s.track.kind === 'audio');
+                if (sender && trilhaNova) sender.replaceTrack(trilhaNova);
+            });
 
             if (meuStreamRef.current) meuStreamRef.current.getTracks().forEach(t => t.stop());
-            if (streamAnalisador) streamAnalisador.getTracks().forEach(t => t.stop());
+            if (analisadorRef.current) analisadorRef.current.getTracks().forEach(t => t.stop());
 
             meuStreamRef.current = newStream;
             setMeuStream(newStream);
+            setSelectedMic(deviceId);
             
             if (cloneParaPortao) setStreamAnalisador(new MediaStream([cloneParaPortao]));
         } catch (err) { console.error("Erro ao trocar mic:", err); }
-    }, [peerObj, streamAnalisador]);
+    }, [setStreamAnalisador]);
 
-    const trocarSpeaker = useCallback((deviceId) => { setSelectedSpeaker(deviceId); }, []);
+    trocarMicrofoneRef.current = trocarMicrofone;
+
+    const trocarSpeaker = useCallback((deviceId) => {
+        salvarDispositivoPreferido(CHAVE_FONE, deviceId ? { deviceId, label: rotuloDoDispositivo(speakersRef.current, deviceId) } : null);
+        setSelectedSpeaker(deviceId);
+    }, []);
+
+    // 🎧 Fone/microfone ligado ou desligado com a chamada aberta: atualiza as listas e, se o aparelho escolhido
+    // acabou de aparecer, passa a usá-lo.
+    useEffect(() => {
+        const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
+        if (!isPresenteNaTaverna || !md || typeof md.addEventListener !== 'function' || typeof md.enumerateDevices !== 'function') return undefined;
+        const aoMudar = async () => {
+            if (!rtcLigado.current) return;
+            let devices;
+            try { devices = await md.enumerateDevices(); } catch (e) { return; }
+            if (!rtcLigado.current) return;
+            const entradas = devices.filter(d => d.kind === 'audioinput');
+            const saidas = devices.filter(d => d.kind === 'audiooutput');
+            setMics(entradas); micsRef.current = entradas;
+            setSpeakers(saidas); speakersRef.current = saidas;
+            const trilha = meuStreamRef.current && meuStreamRef.current.getAudioTracks()[0];
+            const atualId = trilha && typeof trilha.getSettings === 'function' ? (trilha.getSettings().deviceId || '') : '';
+            const preferido = lerDispositivoPreferido(CHAVE_MIC);
+            const alvo = preferido ? micParaUsar(entradas, preferido, atualId) : null;
+            if (alvo && atualId && alvo !== atualId && trocarMicrofoneRef.current) trocarMicrofoneRef.current(alvo, { salvar: false });
+            setSelectedSpeaker(foneParaUsar(saidas, lerDispositivoPreferido(CHAVE_FONE)));
+        };
+        md.addEventListener('devicechange', aoMudar);
+        return () => md.removeEventListener('devicechange', aoMudar);
+    }, [isPresenteNaTaverna]);
 
     const toggleMute = useCallback(() => {
         if (semFalaRef.current) return;

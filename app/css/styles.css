@@ -3145,6 +3145,8 @@ body.theme-grimorio .painel-gaveta .ficha-diario.ficha-grimorio { padding: 48px 
 .config-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .config-linha-botao { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .config-linha-botao .config-linha { flex: 1 1 320px; }
+/* 🎧 Microfone e fone (Configurações): nomes longos de aparelho não estouram a linha. */
+.config-select-aparelho { flex: 1 1 220px; max-width: 100%; min-width: 0; }
 .config-rotulo { flex: 0 0 190px; font-weight: bold; }
 .config-slider { flex: 1 1 160px; min-width: 120px; }
 .config-valor { flex: 0 0 52px; text-align: right; font-variant-numeric: tabular-nums; }

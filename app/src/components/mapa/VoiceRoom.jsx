@@ -21,9 +21,13 @@ export function PlayerDeAudioRemoto({ stream, volume, surdo, nome, sinkId }) {
         if (audioRef.current) audioRef.current.volume = surdo ? 0 : Math.min(1, Math.max(0, volume));
     }, [volume, surdo]);
 
+    // Voltar para "Padrão do sistema" ('') também troca (só não chama na montagem sem escolha nenhuma).
+    const sinkAplicadoRef = useRef('');
     useEffect(() => {
-        if (audioRef.current && sinkId && typeof audioRef.current.setSinkId === 'function') {
-            audioRef.current.setSinkId(sinkId).catch(err => console.log('O navegador bloqueou a troca de saída:', err));
+        if (!sinkId && !sinkAplicadoRef.current) return;
+        sinkAplicadoRef.current = sinkId || '';
+        if (audioRef.current && typeof audioRef.current.setSinkId === 'function') {
+            audioRef.current.setSinkId(sinkId || '').catch(err => console.log('O navegador bloqueou a troca de saída:', err));
         }
     }, [sinkId]);
 
