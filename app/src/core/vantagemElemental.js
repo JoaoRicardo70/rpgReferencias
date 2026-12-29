@@ -72,7 +72,7 @@ export function relacaoElemental(golpe, alvo) {
     return vence(b, a) ? 'fraco' : null;
 }
 
-const ATE_AVANCADOS = [...Object.keys(VENCE), 'vacuo']; // o que a Energia vence na Reação
+const ATE_AVANCADOS = Object.keys(VENCE); // o que a Energia vence na Reação (contra o Vácuo ela é sempre neutra)
 
 // O golpe contra quem se DEFENDE com `defesa` na Reação (core/defesaElemental.js): 'forte' | 'leve' | 'fraco' | 'fraco_leve' | null. Quem defende usa
 // o elemento contra o golpe, então as vantagens dos dois lados (Luz x Trevas...) protegem.

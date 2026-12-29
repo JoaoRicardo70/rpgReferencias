@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from '../../core/elementos';
-import { atravessouOCorpo, chaveDoNome, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
+import { PASSO_LOGIA, atravessouOCorpo, chaveDoNome, ehFisicoSemEnergia, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
 import { emVoltaNaMesa } from '../../core/elementosEmVolta';
-import { energiasDoAlvo, passosDaVantagemDeEnergia } from '../../core/vantagemEnergia';
+import { avisoDeEnergia, energiasDoAlvo, passosDaVantagemDeEnergia } from '../../core/vantagemEnergia';
 import { concentracoesDe, lerConfigVantagens, nivelNaInteracao, passosDaVantagemElemental } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
@@ -295,11 +295,14 @@ export function DefesaFormProvider({ children }) {
         const ajusteRecebido = !danoVerdadeiro && golpeDoAutor && golpeDoAutor.ajusteGolpe && !(minhaFicha.combate && minhaFicha.combate.ajusteGolpeTs === golpeDoAutor.ts) ? golpeDoAutor.ajusteGolpe : 0;
         // Um golpe que já recebi não vale para o próximo dano (ex.: uma queda) no Modo Logia.
         const golpeRepetido = !!golpeDoAutor && !!minhaFicha.combate && minhaFicha.combate.elementoGolpeTs === golpeDoAutor.ts;
-        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos, {
-            armaRaridade: golpeDoAutor?.armaRaridade || '', energias: golpeRepetido ? undefined : energiasNoFeed(golpeDoAutor), logia: !!logiaLigada(minhaFicha, meuNome, useStore.getState?.()?.cenario),
+        const energiasDoGolpeRecebido = golpeRepetido ? undefined : energiasNoFeed(golpeDoAutor);
+        const estouEmLogia = !!logiaLigada(minhaFicha, meuNome, useStore.getState?.()?.cenario);
+        const verdadeiroAtravessaLogia = danoVerdadeiro && estouEmLogia && ehFisicoSemEnergia({ elemento: elementoInc, energias: energiasDoGolpeRecebido, tiposDano: tiposRecebidos });
+        let passosDefesa = danoVerdadeiro ? (verdadeiroAtravessaLogia ? [{ ...PASSO_LOGIA }] : []) : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos, {
+            armaRaridade: golpeDoAutor?.armaRaridade || '', energias: energiasDoGolpeRecebido, logia: estouEmLogia,
         });
         // 🛡️ Quem me golpeou tem um Domínio Simples que me alcança: minhas Resistências não valem e a Imunidade vira Resistência.
-        if (!danoVerdadeiro && golpeDoAutor) {
+        if (golpeDoAutor) {
             const stDs = useStore.getState?.() || {};
             const nomeAutor = String(golpeDoAutor.nome || '');
             const fichaAutor = (stDs.personagens || {})[nomeAutor] || (stDs.personagens || {})[nomeAutor.replace(/[.#$\[\]\/]/g, '_').trim()];
@@ -313,11 +316,13 @@ export function DefesaFormProvider({ children }) {
                 emVolta: emVoltaNaMesa(minhaFicha, useStore.getState?.()?.cenario),
                 defesa: itemDoGolpe && !golpeRepetido ? itemDoGolpe.defesaElemental : '',
             }), ...passosDaVantagemDeEnergia({
-                energias: golpeRepetido ? undefined : energiasNoFeed(golpeDoAutor), fichaAlvo: minhaFicha, cenario: useStore.getState?.()?.cenario,
+                energias: energiasDoGolpeRecebido, fichaAlvo: minhaFicha, cenario: useStore.getState?.()?.cenario, oculta: Object.values(golpeDoAutor?.energiasEscondidas || {}).length > 0 || golpeDoAutor?.energiaSecreta === true,
             }));
         }
         // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).
         if (!danoVerdadeiro) passosDefesa.push(...passosDoCenario(useStore.getState?.()?.cenario, { elemento: elementoInc, nomeElemento: nomeElementoInc, tipoGolpe: tipoGolpeDoAtacante, tiposDano: tiposRecebidos, ajuste: ajusteRecebido }));
+        const avisoEnergia = avisoDeEnergia(passosDefesa);
+        const contaSoDoMestre = !!ajusteRecebido || !!avisoEnergia; // a conta entregaria o ajuste ou a vantagem de energia
         const atravessou = textoAtravessadas(passosDefesa, tiposRecebidos);
         const reduzido = aplicarReducoesSequenciais(danoDisputa, passosDefesa);
         let danoFinal = reduzido.final;
@@ -409,7 +414,7 @@ export function DefesaFormProvider({ children }) {
         });
         salvarFichaSilencioso();
 
-        const mensagemElemental = (danoVerdadeiro ? ' [💀 Dano Verdadeiro: ignora reduções, resistências e imunidades]' : '') + (reduzido.detalhe.length > 0 && !ajusteRecebido ? ` [${descreverReducoes(reduzido)}]` : '') + (tiposRecebidos.length > 0 ? ` [${descreverTiposDano(tiposRecebidos)}]` : '') + (atravessou ? ` [${atravessou}]` : '') + (aplicadas.detalhes.length > 0 ? ` ↩️ [${aplicadas.detalhes.join(' · ')}]` : '');
+        const mensagemElemental = (danoVerdadeiro && !verdadeiroAtravessaLogia ? ' [💀 Dano Verdadeiro: ignora reduções, resistências e imunidades]' : '') + (reduzido.detalhe.length > 0 && !contaSoDoMestre ? ` [${descreverReducoes(reduzido)}]` : '') + (tiposRecebidos.length > 0 ? ` [${descreverTiposDano(tiposRecebidos)}]` : '') + (atravessou ? ` [${atravessou}]` : '') + (aplicadas.detalhes.length > 0 ? ` ↩️ [${aplicadas.detalhes.join(' · ')}]` : '');
 
         const nomeElemento = elementosDinamicos.find(e => e.id === elementoInc)?.nome || elementoInc;
 
@@ -430,8 +435,8 @@ export function DefesaFormProvider({ children }) {
 
         // Quem leva vantagem na Disputa de Poder é informação do Mestre (textoMestre).
         // O número na barra revela a régua de quem defende: vai junto das informações do Mestre.
-        const textoMestre = [disputa && disputa.ativa ? descreverDisputa(disputa) : '', ajusteRecebido ? descreverReducoes(reduzido) : '', textoBarra].filter(Boolean).join(' | ');
-        const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(textoMestre ? { textoMestre } : {}) };
+        const textoMestre = [disputa && disputa.ativa ? descreverDisputa(disputa) : '', contaSoDoMestre ? descreverReducoes(reduzido) : '', textoBarra].filter(Boolean).join(' | ');
+        const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(textoMestre ? { textoMestre } : {}), ...(avisoEnergia ? { avisosEnergia: [avisoEnergia] } : {}) };
         enviarParaFeed(feedData);
         
         setDanoRecebidoInc('');

@@ -43,7 +43,9 @@ function receber(antes) {
     return (v - state.minhaFicha.vida.atual) / FATOR;
 }
 const caso = (opts, antes) => { cleanup(); montar(opts); return receber(antes); };
-const textoFeed = () => enviarParaFeed.mock.calls.map(c => c[0]).filter(f => f.tipo === 'sistema').map(f => `${f.texto} ${f.textoMestre || ''}`).join(' | ');
+const textoFeed = () => enviarParaFeed.mock.calls.map(c => c[0]).filter(f => f.tipo === 'sistema').map(f => f.texto).join(' | ');
+const avisos = () => enviarParaFeed.mock.calls.flatMap(c => c[0].avisosEnergia || []);
+const doMestre = () => enviarParaFeed.mock.calls.map(c => c[0].textoMestre || '').join(' | ');
 function declarar(e, perc = 1) {
     act(() => { probe.setRedEnergia(e); probe.setRedPerc(perc); probe.setRedMult(1); });
     act(() => { probe.declararReducao(); });
@@ -88,14 +90,20 @@ describe('Declarar Escudo grava a energia', () => {
 describe('Receber golpe do Feed', () => {
     it('Aura contra Mana +25%, Chakra contra Mana -25%, Mana contra Mana neutro', () => {
         expect(caso()).toBe(1250);
-        expect(textoFeed()).toContain('Vantagem de energia');
+        expect(textoFeed()).not.toMatch(/energia|aura|\+25%/i);
+        expect(avisos()).toEqual([{ texto: 'Vantagem de energia: Aura contra Mana (+25%)' }]);
+        expect(doMestre()).toContain('+25% Vantagem de energia: Aura contra Mana');
         expect(caso({ feed: [golpe({ energiasUsadas: ['chakra'] })] })).toBe(750);
         expect(caso({ feed: [golpe({ energiasUsadas: ['mana'] })] })).toBe(1000);
     });
     it('energiasEscondidas contam e o texto não cita o nome', () => {
         expect(caso({ feed: [golpe({ energiasUsadas: [], energiasEscondidas: ['aura'] })] })).toBe(1250);
-        expect(textoFeed()).toContain('Vantagem de energia');
-        expect(textoFeed()).not.toMatch(/aura/i);
+        expect(textoFeed()).not.toMatch(/aura|energia/i);
+        expect(avisos()[0].oculta).toBe(true);
+    });
+    it('energia de Habilidade secreta do atacante marca o aviso', () => {
+        expect(caso({ feed: [golpe({ energiaSecreta: true })] })).toBe(1250);
+        expect(avisos()[0].oculta).toBe(true);
     });
     it('energiasEscondidas como objeto do Firebase', () => {
         expect(caso({ feed: [golpe({ energiasUsadas: undefined, energiasEscondidas: { 0: 'chakra' } })] })).toBe(750);

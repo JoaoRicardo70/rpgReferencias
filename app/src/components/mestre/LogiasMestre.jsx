@@ -36,7 +36,7 @@ export default function LogiasMestre({ nomes }) {
 
     return (
         <>
-            <p className="cenario-dano-nota">🌫️ Modo Logia: só você libera, e não depende do Domínio. Ligado, o personagem não sofre dano de ataques Físicos sem energia, e o corpo dele conta como o elemento. Dano Verdadeiro atravessa.</p>
+            <p className="cenario-dano-nota">🌫️ Modo Logia: só você libera, e não depende do Domínio. Ligado, o personagem não sofre dano de ataques Físicos sem energia (Corpo não conta), nem com Dano Verdadeiro ou Lacerante, e o corpo dele conta como o elemento.</p>
             {linhas.map(({ nome: n, elemento: e }) => {
                 const ligada = logiaLigada(fichaDe(n), n, cenario) === e;
                 return (

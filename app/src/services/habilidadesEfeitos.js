@@ -7,6 +7,8 @@
 import { normalizarTiposDano } from '../core/tiposDano';
 import { ehExpansao } from '../core/expansaoDominio';
 import { energiasDaHabilidade, textoAtravessou } from '../core/modoLogia';
+import { separarEnergias } from '../core/energiaEscondida';
+import { habilidadeEhSecreta } from '../core/habilidadesPoder';
 import useStore from '../stores/useStore';
 import { salvarCamposPersonagem, salvarFichaSilencioso, aplicarDanoDireto } from './firebase-sync';
 import { aplicarDanoEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
@@ -84,6 +86,7 @@ function descreverSuporte(plano, usuario, textos, textosMestre) {
 export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rng, anulacao = null, semArremesso = false }) {
     const textos = [];
     const textosMestre = [];
+    const avisosEnergia = [];
     const estado = () => useStore.getState();
     const meuNome = estado().meuNome;
 
@@ -116,6 +119,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     const atravessados = new Set(); // 🌫️ Modo Logia: o golpe Físico passou por eles, nada mais desta Habilidade pega
     if (hab.dano) {
         const energias = energiasDaHabilidade(hab, poder, semArremesso || ehExpansao(poder));
+        const energiaOculta = habilidadeEhSecreta(hab) || habilidadeEhSecreta(poder) || separarEnergias(fichaUsuario, energias).escondidas.length > 0;
         const rolagem = rolarDanoDaHabilidade(hab.dano, rng);
         if (rolagem && rolagem.total > 0) {
             textos.push(`💥 Dano: ${rolagem.texto}`);
@@ -129,7 +133,7 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 const calculo = calcularDanoRapido({
                     alvo: { nome: n, ficha }, fichaDoAlvo: ficha, dano: comEstados.dano, danoDeDado: rolagem.ehDado, elemento,
                     verdadeiro: hab.dano.verdadeiro === true, tiposDano: hab.dano.tiposDano,
-                    atacante: proprio ? null : { nome: usuario.nome, ficha: fichaUsuario }, energias: proprio ? null : energias,
+                    atacante: proprio ? null : { nome: usuario.nome, ficha: fichaUsuario }, energias: proprio ? null : energias, energiaOculta,
                     nivelDominioAtacante: elemento && fichaUsuario ? getNivelDominio(fichaUsuario, elemento) : 0,
                     divisorMesa: estado().divisorPoderMesa, pontosVida: getPontosVidaTotal(estado().cenario), fatorVida: fatorDaFicha(ficha), cenario: estado().cenario,
                 });
@@ -172,7 +176,9 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                     barra = r.anulado ? '' : textoNaBarra(r.sobra, r.naBarra);
                 }
                 // Com Disputa de Poder ou dado proporcional o número que chegou no alvo é só do Mestre (como no Dano Rápido).
-                const escondido = !!(disputa && disputa.ativa) || rolagem.ehDado;
+                // A vantagem de energia também: só quem distingue as energias sabe dela (avisosEnergia).
+                const escondido = !!(disputa && disputa.ativa) || rolagem.ehDado || !!calculo.avisoEnergia;
+                if (calculo.avisoEnergia) avisosEnergia.push({ ...calculo.avisoEnergia, texto: `${n}: ${calculo.avisoEnergia.texto}` });
                 textos.push(`${n} ${escondido ? 'sofreu o golpe' : `sofreu ${valor} de dano${calculo.textoReducao}`}${extra ? ` ${extra}` : ''}`);
                 const mestre = [escondido ? `${n}: ${valor}${calculo.textoReducao}` : '', disputa && disputa.ativa ? descreverDisputa(disputa) : '', barra].filter(Boolean).join(' | ');
                 if (mestre) textosMestre.push(mestre);
@@ -268,5 +274,5 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
         }
     }
 
-    return { textos, textosMestre };
+    return { textos, textosMestre, ...(avisosEnergia.length > 0 ? { avisosEnergia } : {}) };
 }

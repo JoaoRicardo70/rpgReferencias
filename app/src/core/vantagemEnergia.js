@@ -8,6 +8,9 @@ import { fontesDoGolpe } from './fontesDoGolpe.js';
 import { lerCustosPorTurno } from './custoPorTurno.js';
 import { lerConfigVantagens } from './vantagemElemental.js';
 import { poderBloqueado } from './racas.js';
+import { habilidadeEhSecreta } from './habilidadesPoder.js';
+import { separarEnergias, veEnergiaEscondida } from './energiaEscondida.js';
+import { getIdentificacoes } from './identificacao.js';
 
 const VENCE = { aura: 'mana', mana: 'chakra', chakra: 'aura' };
 const NOMES = { aura: 'Aura', mana: 'Mana', chakra: 'Chakra' };
@@ -46,12 +49,36 @@ export function relacaoDeEnergia(doGolpe, doAlvo) {
     return Math.sign(saldo);
 }
 
-// No máximo UM passo de dano (formato de core/reducaoDano.js). O nome vai para o Feed de todos e não diz quais
-// energias são: descobri-las é um efeito próprio (identificar_energia, core/identificacao.js).
-export function passosDaVantagemDeEnergia({ energias, fichaAlvo, cenario = null } = {}) {
+// Alguma das energias do alvo vem de Habilidade secreta ou está escondida (esconder_*)?
+function energiaDoAlvoOculta(ficha, energias) {
+    if (separarEnergias(ficha, energias).escondidas.length > 0) return true;
+    return !energiaDoEscudo(ficha) && fontesDoGolpe(ficha).poderes.some(p => habilidadeEhSecreta(p));
+}
+
+// No máximo UM passo de dano (formato de core/reducaoDano.js). O nome diz as energias: nunca vai para um texto público, só para o
+// Mestre e, pelo avisoDeEnergia, para quem as distingue. `oculta` = o golpe esconde a energia dele.
+export function passosDaVantagemDeEnergia({ energias, fichaAlvo, cenario = null, oculta = false } = {}) {
     const cfg = lerConfigVantagens(cenario);
     if (!cfg.ligado || !(cfg.energia > 0) || !fichaAlvo) return [];
-    const lado = relacaoDeEnergia(energias, energiasDoAlvo(fichaAlvo, cenario));
+    const doAlvo = energiasDoAlvo(fichaAlvo, cenario);
+    const lado = relacaoDeEnergia(energias, doAlvo);
     if (lado === 0) return [];
-    return [{ nome: lado > 0 ? 'Vantagem de energia' : 'Desvantagem de energia', percentual: -lado * cfg.energia, origem: 'energia' }];
+    return [{
+        nome: `${lado > 0 ? 'Vantagem' : 'Desvantagem'} de energia: ${nomesDasEnergias(doCiclo(energias))} contra ${nomesDasEnergias(doAlvo)}`,
+        percentual: -lado * cfg.energia, origem: 'energia', ...(oculta || energiaDoAlvoOculta(fichaAlvo, doAlvo) ? { oculta: true } : {}),
+    }];
+}
+
+// O aviso que vai no Feed em `avisosEnergia` (lista), separado dos textos públicos: { texto, oculta? } ou null.
+export function avisoDeEnergia(passos) {
+    const p = lista(passos).find(x => x && x.origem === 'energia');
+    return p ? { texto: `${p.nome} (${p.percentual > 0 ? '−' : '+'}${Math.abs(p.percentual)}%)`, ...(p.oculta ? { oculta: true } : {}) } : null;
+}
+
+// Os avisos que esta pessoa pode ler: o Mestre, todos; os outros precisam distinguir as energias (identificar_energia) e, se alguma
+// está escondida, enxergar as escondidas (ver_energia_escondida).
+export function avisosDeEnergiaVisiveis(avisos, ficha, isMestre = false) {
+    const todos = lista(avisos).filter(a => a && a.texto);
+    if (todos.length === 0 || isMestre) return todos.map(a => a.texto);
+    return todos.filter(a => (a.oculta ? veEnergiaEscondida(ficha) : getIdentificacoes(ficha).energia)).map(a => a.texto);
 }

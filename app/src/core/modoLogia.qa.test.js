@@ -83,10 +83,23 @@ describe('golpe Físico sem energia', () => {
         ['magico', 'energetico', 'psiquico'].forEach(t => expect(dano({ tiposDano: [t] })).toBe(1000));
         expect(dano({}, undefined, 'raio')).toBe(1000);
     });
-    it('Verdadeiro e Lacerante atravessam', () => {
-        expect(dano({ verdadeiro: true })).toBe(1000);
+    it('só a energia Corpo não acerta; com outra energia, acerta', () => {
+        expect(dano({ energias: ['corpo'] })).toBe(0);
+        expect(dano({ energias: ['corpo', 'aura'] })).toBe(1000);
+        expect(ehFisicoSemEnergia({ energias: ['corpo'] })).toBe(true);
+    });
+    it('Domínio Simples de quem golpeia: 50%, também com Dano Verdadeiro', () => {
+        [false, true].forEach(verdadeiro => expect(dano({ verdadeiro, dominioSimples: true })).toBe(500));
+        expect(dano({ verdadeiro: true, dominioSimples: true }, ficha({ logiaAtiva: null }))).toBe(1000);
+    });
+    it('nem Verdadeiro nem Lacerante acertam um golpe Físico sem energia', () => {
+        expect(dano({ verdadeiro: true })).toBe(0);
+        expect(dano({ verdadeiro: true, energias: ['mana'] })).toBe(1000);
+        expect(dano({ verdadeiro: true, energias: undefined })).toBe(1000);
+        expect(dano({ verdadeiro: true }, ficha({ logiaAtiva: null }))).toBe(1000);
+        expect(reduzirDanoNoAlvo(alvo(), 1000, null, { cenario: CENA, energias: [], verdadeiro: true })).toMatchObject({ final: 0, atravessou: true });
         const r = reduzirDanoNoAlvo(alvo(), 1000, null, { cenario: CENA, energias: [], tiposDano: ['lacerante'] });
-        expect(r.final).toBe(1000);
+        expect(r.final).toBe(0);
         expect(r.texto).toContain('Modo Logia');
     });
     it('energia desconhecida e desligado: dano normal', () => {
@@ -120,10 +133,12 @@ describe('Dano Rápido', () => {
     const rapido = (extra = {}) => calcularDanoRapido({ alvo: { nome: 'Goblin', ficha: ficha() }, fichaDoAlvo: ficha(), dano: 1000, cenario: CENA, atacante: { nome: 'Vilao', ficha: {} }, ...extra }).valor;
     it('com atacante: físico zera', () => expect(rapido()).toBe(0));
     it('sem atacante: causa dano', () => expect(rapido({ atacante: null })).toBe(1000));
-    it('tipo mágico, elemento e Verdadeiro passam', () => {
+    it('tipo mágico e elemento passam; Verdadeiro físico, não', () => {
         expect(rapido({ tiposDano: ['magico'] })).toBe(1000);
         expect(rapido({ elemento: 'agua' })).toBe(1500);
-        expect(rapido({ verdadeiro: true })).toBe(1000);
+        expect(rapido({ verdadeiro: true })).toBe(0);
+        expect(rapido({ verdadeiro: true, atacante: null })).toBe(1000);
+        expect(rapido({ energias: ['corpo'] })).toBe(0);
     });
     it('desligado ou sem cena: nada muda', () => {
         expect(rapido({ cenario: cena({}) })).toBe(1000);

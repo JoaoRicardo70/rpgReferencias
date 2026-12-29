@@ -1,5 +1,6 @@
 import React from 'react';
 import { rotuloElemento } from '../../core/vantagemElemental';
+import { avisosDeEnergiaVisiveis } from '../../core/vantagemEnergia';
 import { descreverTiposDano } from '../../core/tiposDano';
 import useStore from '../../stores/useStore';
 import { getPercepcaoPoder, enxergaEfetividade, descreverEfetividade } from '../../core/percepcaoPoder';
@@ -80,6 +81,8 @@ export default function FeedCombate({ className }) {
     const reversed = [...visiveis].reverse();
     // O dano recalculado pela Disputa de Poder é só do Mestre; o jogador vê a rolagem e, com
     // Percepção de Poder suficiente, se o golpe foi efetivo (core/percepcaoPoder.js).
+    // 🔋 Vantagem entre energias: só o Mestre e quem distingue as energias (core/vantagemEnergia.js).
+    const avisosDeEnergia = (d) => avisosDeEnergiaVisiveis(d.avisosEnergia, minhaFicha, isMestre).map((t, i) => <div key={i} className="feed-disputa-poder">🔋 {t}</div>);
     const veEfetividade = !isMestre && enxergaEfetividade(getPercepcaoPoder(minhaFicha));
 
     return (
@@ -196,6 +199,7 @@ export default function FeedCombate({ className }) {
                         <div key={chaveDaEntrada(d, idx)} className="damage-log" style={{ borderLeftColor: '#ffcc00', background: 'rgba(255,204,0,0.1)', textAlign: 'center' }}>
                             <h3 style={{ color: '#ffcc00', margin: '10px 0', textShadow: '0 0 10px rgba(255,204,0,0.8)' }}>{d.texto}</h3>
                             {isMestre && d.textoMestre && <div className="feed-texto-mestre">🔒 {d.textoMestre}</div>}
+                            {avisosDeEnergia(d)}
                         </div>
                     );
                 }
@@ -232,6 +236,7 @@ export default function FeedCombate({ className }) {
                         {isMestre && !!d.ajusteGolpe && <div className="feed-disputa-poder">🔒 Circunstância {d.ajusteGolpe > 0 ? '+' : ''}{d.ajusteGolpe}%</div>}
                         {/* 🔥 FEEDBACK VISUAL DO DANO E DO OVERKILL NO ALVO */}
                         {Array.isArray(d.textoPosGolpe) && d.textoPosGolpe.map((t, i) => <div key={i} className="feed-pos-golpe">{t}</div>)}
+                        {avisosDeEnergia(d)}
                         {d.alvoNome && (
                             <div style={{ marginTop: 8, padding: 5, background: 'rgba(0,0,0,0.5)', borderRadius: 4, borderLeft: `3px solid #ff003c` }}>
                                 <span style={{ color: '#ff003c', fontWeight: 'bold' }}>

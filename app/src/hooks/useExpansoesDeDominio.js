@@ -258,9 +258,9 @@ export default function useExpansoesDeDominio() {
                     updateFicha: (fn) => st.updateFichaAlvo(nome, fn),
                     salvar: () => (propria ? salvarFichaSilencioso() : salvarFichaAlvoSilencioso(nome)),
                 };
-                const { textos, textosMestre } = aplicarEfeitosDaHabilidade({ hab, poder: p, alvos: novos, usuario });
+                const { textos, textosMestre, avisosEnergia } = aplicarEfeitosDaHabilidade({ hab, poder: p, alvos: novos, usuario });
                 const linha = `🌀 A Expansão ${p.nome} de ${nome} atingiu ${novos.join(', ')}${textos.length ? `: ${textos.join(' · ')}` : ''}`;
-                enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}) });
+                enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}), ...(avisosEnergia ? { avisosEnergia } : {}) });
             });
         });
     }, [minhaFicha, meuNome, personagens, cenario, isMestre, userLogado, mesaCriador, tique]);

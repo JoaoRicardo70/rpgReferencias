@@ -26,7 +26,7 @@ export default function ModoLogia() {
     return (
         <section className="def-box combate-cartao fade-in modo-logia">
             <h3 className="combate-cartao-titulo">🌫️ Modo Logia</h3>
-            <p className="combate-nota">Ligado, ataques Físicos sem energia não causam dano, mas seu corpo fica com as vantagens e desvantagens do elemento.</p>
+            <p className="combate-nota">Ligado, ataques Físicos sem energia (a energia Corpo não conta) não causam dano, mas seu corpo fica com as vantagens e desvantagens do elemento.</p>
             <div className="combate-linha">
                 {ELEMENTOS_LOGIA.filter(e => liberadas.includes(e.id)).map(e => (
                     <button key={e.id} type="button" className={`btn-neon modo-logia-botao${e.id === ligada ? ' btn-gold' : ''}`} aria-pressed={e.id === ligada} onClick={() => trocar(e)}>

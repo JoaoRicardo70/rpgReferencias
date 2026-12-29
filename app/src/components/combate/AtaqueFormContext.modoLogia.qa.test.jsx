@@ -59,10 +59,10 @@ describe('alvo único', () => {
         expect(ultimo().energiasEscondidas).toEqual(['aura']);
         expect(ultimo().danoAplicado).toBe(1000);
     });
-    it('Dano Verdadeiro atravessa', () => {
+    it('nem o Dano Verdadeiro acerta sem energia', () => {
         montar();
         act(() => { probe.setDanoVerdadeiro(true); }); rolar();
-        expect(ultimo().danoAplicado).toBe(1000);
+        expect(ultimo().danoAplicado).toBe(0);
     });
 });
 

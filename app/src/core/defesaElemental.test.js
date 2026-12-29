@@ -9,7 +9,7 @@ const passo = (elemento, defesa, extra = {}) => passosDaVantagemElemental({ elem
 describe('relação na defesa', () => {
     it.each([
         ['fogo', 'agua', 'fraco'], ['agua', 'fogo', 'forte'], ['fogo', 'terra', null],
-        ['solar', 'energia', 'fraco'], ['vacuo', 'energia', 'fraco'], ['fogo', 'energia', 'fraco'],
+        ['solar', 'energia', 'fraco'], ['vacuo', 'energia', null], ['vacuo', 'energia verdadeira', null], ['fogo', 'energia', 'fraco'],
         ['fogo verdadeiro', 'energia', null], ['solar verdadeiro', 'energia verdadeira', 'fraco'],
         ['luz', 'energia', null], ['solar', 'vacuo', null], ['vacuo', 'solar', 'forte'],
         ['luz', 'trevas', 'fraco'], ['luz', 'ether', 'fraco_leve'], ['ether', 'luz', 'leve'], ['energia', 'fogo', null],

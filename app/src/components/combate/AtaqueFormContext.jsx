@@ -42,6 +42,7 @@ import { fonteDeEstadosDaArma } from '../../core/armaEspiritualEfeitos';
 import { armaVirtualDaArmaEspiritual } from '../../core/armaEspiritualDano';
 import { classificarAtaque, energiasDoGolpe } from '../../core/identificacao';
 import { separarEnergias, detalheDaEnergia } from '../../core/energiaEscondida';
+import { habilidadeEhSecreta } from '../../core/habilidadesPoder';
 import { montarNarrativa } from '../../core/descricaoAtaque';
 import { calcularFaixasCritico, classificarCritico, maiorDadoDaRolagem, explicarCritico } from '../../core/critico';
 import { escaparHtml } from '../../core/escaparHtml';
@@ -556,7 +557,7 @@ export function AtaqueFormProvider({ children }) {
                 // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
                 // 🌊 O elemento com que o alvo se defendeu deste Acerto vale também aqui.
                 const itemDoAcerto = Object.values((acertoDoLivre || {}).alvosArea || {}).find(a => a && a.acertou && a.nome === alvoAtaque.nome);
-                const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { defesaElemental: itemDoAcerto && itemDoAcerto.defesaElemental, nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasLivres, verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
+                const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { defesaElemental: itemDoAcerto && itemDoAcerto.defesaElemental, nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasLivres, energiaOculta: separarEnergias(minhaFicha, energiasLivres).escondidas.length > 0, verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
                 const danoNoAlvo = posGolpeLivre.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final, { atravessou: reducaoAlvo.atravessou });
                 // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
                 const hpAnterior = alvoAtaque.hpAtual || 0;
@@ -571,7 +572,7 @@ export function AtaqueFormProvider({ children }) {
                 extraFeed = {
                     alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (naBarra > hpAnteriorExibido ? Math.floor(naBarra - hpAnteriorExibido) : 0),
                     ...(naBarra !== danoNoAlvo ? { danoNaBarra: Math.floor(naBarra) } : {}),
-                    danoAplicado: danoNoAlvo, fatorVida: fatorVidaAlvo, ...(reducaoAlvo.texto ? { textoReducao: reducaoAlvo.texto } : {}), ...(disputa.ativa ? { textoDisputa: descreverDisputa(disputa), efetividade: classificarEfetividade(disputa) } : {})
+                    danoAplicado: danoNoAlvo, fatorVida: fatorVidaAlvo, ...(reducaoAlvo.texto ? { textoReducao: reducaoAlvo.texto } : {}), ...(reducaoAlvo.avisoEnergia ? { avisosEnergia: [reducaoAlvo.avisoEnergia] } : {}), ...(disputa.ativa ? { textoDisputa: descreverDisputa(disputa), efetividade: classificarEfetividade(disputa) } : {})
                 };
             }
 
@@ -742,6 +743,9 @@ export function AtaqueFormProvider({ children }) {
         }
         // As energias DESTE golpe (não as que a ficha tem ligadas): é o que as condições golpe_energia e os golpes enfraquecidos olham.
         const energiasDestePoder = energiasDoGolpe(result.drenos, result.custosPoder);
+        // 🔒 Energia de uma Habilidade secreta: vai marcada no Feed para o aviso de vantagem não a entregar (core/vantagemEnergia.js).
+        const energiaSecreta = [...poderesDoGolpe, ...magiasDoGolpe].some(habilidadeEhSecreta);
+        const energiaDoGolpeOculta = energiaSecreta || separarEnergias(minhaFicha, energiasDestePoder).escondidas.length > 0;
         // ⚙️ Sem débito (opção do atalho do Mapa): nenhuma energia sai da ficha neste golpe.
         if (opcoes && opcoes.debitar === false && result.drenos) {
             result.drenos = [];
@@ -833,6 +837,7 @@ export function AtaqueFormProvider({ children }) {
         if (meuUltimoAcerto && meuUltimoAcerto.alvosArea && meuUltimoAcerto.alvosArea.length > 0) {
             let atingidos = 0;
             const linhasDisputa = [];
+            const avisosEnergia = [];
             const efetividadeAlvos = [];
             // Personagens que já tiveram o dano gravado direto na ficha: a aba Defesa deles não deve oferecer o golpe de novo.
             const alvosAplicados = [];
@@ -856,7 +861,8 @@ export function AtaqueFormProvider({ children }) {
                         // 💥 Estados do alvo que somam dano a todo golpe que o atinge (core/condicoes.js > danoAoSerAtingido).
                         const comEstados = danoComEstadosDoAlvo(danoEscalado, dData.ficha, dDataBruto.nome);
                         if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
-                        const reducaoD = reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasDestePoder, armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario), defesaElemental: alvoHit.defesaElemental });
+                        const reducaoD = reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasDestePoder, energiaOculta: energiaDoGolpeOculta, armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario), defesaElemental: alvoHit.defesaElemental });
+                        if (reducaoD.avisoEnergia) avisosEnergia.push({ ...reducaoD.avisoEnergia, texto: `${dData.nome}: ${reducaoD.avisoEnergia.texto}` });
                         const danoNoAlvo = posGolpe.aplicar(idD, dData, reducaoD.final, { bloqueado: alvoHit.bloqueado, atravessou: reducaoD.atravessou });
                         const hpAntesD = hpDe(idD, dData);
                         const fatorVidaD = fatorDaFicha(dData.ficha);
@@ -883,6 +889,7 @@ export function AtaqueFormProvider({ children }) {
             // O dano recalculado por alvo é só do Mestre (detalheDisputa); os jogadores só veem a efetividade.
             if (alvosAplicados.length > 0) extraFeed = { ...extraFeed, alvosAplicados, ...(alvosSemDano.length > 0 ? { alvosSemDano } : {}) };
             if (golpeVerdadeiro.nomePoder) extraFeed = { ...extraFeed, textoReducao: textoDanoVerdadeiroDoPoder(golpeVerdadeiro.nomePoder) };
+            if (avisosEnergia.length > 0) extraFeed = { ...extraFeed, avisosEnergia };
             if (linhasDisputa.length > 0) extraFeed = { ...extraFeed, detalheDisputa: `⚖️ Disputa de Poder (dano em cada alvo): ${linhasDisputa.join(' · ')}`, efetividadeAlvos };
         } else if (alvoAtaqueBruto) {
             const alvoAtaque = comRastro(alvoSelecionado, alvoAtaqueBruto);
@@ -895,7 +902,7 @@ export function AtaqueFormProvider({ children }) {
             if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
             const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
             // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
-            const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasDestePoder, armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
+            const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasDestePoder, energiaOculta: energiaDoGolpeOculta, armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
             const danoNoAlvo = posGolpe.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final, { atravessou: reducaoAlvo.atravessou });
             // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
             const hpAnterior = hpDe(alvoSelecionado, alvoAtaque);
@@ -916,7 +923,7 @@ export function AtaqueFormProvider({ children }) {
             extraFeed = {
                 alvoNome: alvoAtaque.nome, alvoSobreviveu: hpFinal > 0, overkill: hpFinal > 0 ? 0 : (naBarra > hpAnteriorExibido ? Math.floor(naBarra - hpAnteriorExibido) : 0),
                 ...(naBarra !== danoNoAlvo ? { danoNaBarra: Math.floor(naBarra) } : {}),
-                danoAplicado: danoNoAlvo, fatorVida: fatorVidaAlvo, ...(reducaoAlvo.texto ? { textoReducao: golpeVerdadeiro.nomePoder && golpeVerdadeiro.verdadeiro ? textoDanoVerdadeiroDoPoder(golpeVerdadeiro.nomePoder) : reducaoAlvo.texto } : {}), ...(disputa.ativa ? { textoDisputa: descreverDisputa(disputa), efetividade: classificarEfetividade(disputa) } : {})
+                danoAplicado: danoNoAlvo, fatorVida: fatorVidaAlvo, ...(reducaoAlvo.texto ? { textoReducao: golpeVerdadeiro.nomePoder && golpeVerdadeiro.verdadeiro && !reducaoAlvo.atravessou ? textoDanoVerdadeiroDoPoder(golpeVerdadeiro.nomePoder) : reducaoAlvo.texto } : {}), ...(reducaoAlvo.avisoEnergia ? { avisosEnergia: [reducaoAlvo.avisoEnergia] } : {}), ...(disputa.ativa ? { textoDisputa: descreverDisputa(disputa), efetividade: classificarEfetividade(disputa) } : {})
             };
         }
 
@@ -991,7 +998,7 @@ export function AtaqueFormProvider({ children }) {
         });
         const feedData = {
             tipo: 'dano', ts: Date.now(), nome: nomeNoFeed, ...(ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) ? { golpeAcertoTs: ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) } : {}), dano: result.dano, letalidade: result.letalidade, poderAtacante: meuPoderNoGolpe, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha),
-            tipoAtaque: classificarAtaque({ elemento: elementoAtivo, energias: energiasGolpe }).rotulo, energiasUsadas: energiasGolpe, ...(energiasEscondidas.length > 0 ? { energiasEscondidas } : {}),
+            tipoAtaque: classificarAtaque({ elemento: elementoAtivo, energias: energiasGolpe }).rotulo, energiasUsadas: energiasGolpe, ...(energiaSecreta ? { energiaSecreta: true } : {}), ...(energiasEscondidas.length > 0 ? { energiasEscondidas } : {}),
             rolagem: result.rolagem, rolagemMagica: result.rolagemMagica,
             atributosUsados: result.atributosUsados, ...detalheDaEnergia(energiasEscondidas, ehReuso ? 'Reuso: sem custo de energia.' : result.detalheEnergia),
             armaStr: result.armaStr, detalheConta: (ehReuso ? `<div class="reuso-rotulo">${rotuloDoReuso(reuso.reut, reuso.indice, reuso.total)}</div>` : '') + result.detalheConta + textoAlvos,

@@ -18,7 +18,8 @@ const usar = (custo, { minha = ficha(), poder = { id: 'p', nome: 'Arsenal' }, al
     const hab = normalizarHabilidade({ id: 'h', nome: 'Rajada', tipo: 'acao', dano: { valor: '1000' }, ...(custo ? { custo: { energia: custo, valor: 10, modo: 'fixo' } } : {}) });
     const r = aplicarEfeitosDaHabilidade({ hab, poder, alvos: ['Goblin'], usuario: { nome: 'Heroi', souEuMesmo: true, updateFicha: vi.fn(), salvar: vi.fn() } });
     const texto = r.textos.join(' | ');
-    return { texto, dano: Number((texto.match(/sofreu (\d+) de dano/) || [])[1]) };
+    const mestre = r.textosMestre.join(' | ');
+    return { texto, mestre, avisos: r.avisosEnergia, dano: Number(((texto.match(/sofreu (\d+) de dano/) || mestre.match(/Goblin: (\d+)/)) || [])[1]) };
 };
 const esconderAura = [{ nome: 'Ocultar', efeitos: [{ atributo: 'esconder_aura', propriedade: 'base', valor: 1 }] }];
 
@@ -28,7 +29,10 @@ describe('Habilidade x energia do alvo', () => {
     it('custo de Aura contra Mana: +25%, sem dizer as energias', () => {
         const r = usar('aura');
         expect(r.dano).toBe(1250);
-        expect(r.texto).toContain('Vantagem de energia');
+        expect(r.texto).toContain('Goblin sofreu o golpe');
+        expect(r.texto).not.toMatch(/energia|aura|1250/i);
+        expect(r.mestre).toContain('Vantagem de energia: Aura contra Mana');
+        expect(r.avisos).toEqual([{ texto: 'Goblin: Vantagem de energia: Aura contra Mana (+25%)' }]);
     });
     it('Chakra -25%; sem custo neutro', () => {
         expect(usar('chakra').dano).toBe(750);
@@ -41,6 +45,7 @@ describe('Habilidade x energia do alvo', () => {
         const r = usar('aura', { minha: ficha({ passivas: esconderAura }) });
         expect(r.dano).toBe(1250);
         expect(r.texto).not.toMatch(/aura/i);
+        expect(r.avisos[0].oculta).toBe(true);
     });
     it('Poder Elemental inato (gasta as três energias) é neutro, como no Ataque e na energia do alvo', () => {
         const poder = { id: 'p', nome: 'Ciclone', vertente: 'Elemental', custoPercentual: 10 };

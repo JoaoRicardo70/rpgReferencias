@@ -74,11 +74,13 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
         if (h.efeitoMesa) partes.push(`Mestre resolve: ${h.efeitoMesa}`);
         if (r.textoCusto) partes.push(r.textoCusto);
         let textosMestre = [];
+        let avisosEnergia = null; // só quem distingue as energias lê (core/vantagemEnergia.js)
         if (temEfeitosAutomaticos(h)) {
             try {
                 const efeitos = aplicarEfeitosDaHabilidade({ hab: h, poder: p, alvos: escolhidos, anulacao, usuario: { nome, souEuMesmo, updateFicha, salvar: callSave } });
                 partes.push(...efeitos.textos);
                 textosMestre = efeitos.textosMestre;
+                avisosEnergia = efeitos.avisosEnergia;
             } catch (e) {
                 console.error('Efeitos da Habilidade falharam', e);
                 partes.push('⚠️ Não consegui aplicar os efeitos: confira os alvos e aplique à mão.');
@@ -105,7 +107,7 @@ export function UsoDiretoUsar({ poder, compacto = false }) {
         const secreta = habilidadeEhSecreta(h);
         // Em segredo a linha vai marcada como privada: só o Mestre a vê no feed (core/dadosMestre.js).
         const linha = [`⚡ ${nome} usou ${h.nome}`, ...partes, ...(h.genjutsu ? ['🌀 Genjutsu: aplique em Mestre > Combate > Ilusões'] : [])].join(' · ');
-        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}), ...(secreta ? { privado: true, rotuloPrivado: '🔒 Habilidade em segredo: só o Mestre vê' } : {}) });
+        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: linha, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}), ...(avisosEnergia ? { avisosEnergia } : {}), ...(secreta ? { privado: true, rotuloPrivado: '🔒 Habilidade em segredo: só o Mestre vê' } : {}) });
         setAviso([`✔ Usada${secreta ? ' (só o Mestre foi avisado)' : ''}`, ...partes, ...soParaMim].join(' · '));
     }, [ficha, p, h, cenaId, cenario, gastarAcao, updateFicha, callSave, nome, souEuMesmo]);
 

@@ -44,15 +44,17 @@ const feedDano = () => enviarParaFeed.mock.calls.map(c => c[0]).filter(f => f.ti
 const danoEm = (nome) => (VIDA - gravarVidaDoAlvo.mock.calls.filter(c => c[0] === `pj:${nome}`).at(-1)[2]) / danoExibidoParaBruto(1);
 const rolar = () => act(() => { probe.rolarDano(); });
 const acertoArea = [{ tipo: 'acerto', nome: 'Heroi', ts: 1, alvosArea: ['Goblin', 'Vilao'].map(n => ({ alvoId: `pj:${n}`, nome: n, acertou: true })) }];
-const publico = (f) => `${f.tipoAtaque} ${JSON.stringify(f.energiasUsadas)} ${f.textoReducao || ''} ${f.detalheEnergia} ${f.detalheConta} ${f.detalheDisputa || ''} ${JSON.stringify(f.textoPosGolpe || '')}`;
+const publico = (f) => `${f.tipoAtaque} ${JSON.stringify(f.energiasUsadas)} ${f.detalheEnergia} ${f.detalheConta} ${f.detalheDisputa || ''} ${JSON.stringify(f.textoPosGolpe || '')}`;
 
 beforeEach(() => { vi.clearAllMocks(); window.alert = vi.fn(); window.confirm = vi.fn(() => true); calcularDano.mockImplementation(() => resultado()); });
 afterEach(() => cleanup());
 
 describe('rolarDano x energia do alvo', () => {
-    it('alvo único: Aura contra Forma de Mana +25%, com o nome no texto', () => {
+    it('alvo único: Aura contra Forma de Mana +25%, com o aviso à parte', () => {
         montar(); rolar();
         expect(danoEm('Goblin')).toBe(1250);
+        expect(feedDano().avisosEnergia).toEqual([{ texto: 'Vantagem de energia: Aura contra Mana (+25%)' }]);
+        expect(publico(feedDano())).not.toMatch(/antagem de energia/);
         expect(feedDano().textoReducao).toContain('Vantagem de energia');
     });
     it('Chakra -25%; sem energia neutro; Aura+Mana+Chakra neutro', () => {
@@ -67,6 +69,7 @@ describe('rolarDano x energia do alvo', () => {
         montar({ feed: acertoArea }); rolar();
         expect(danoEm('Goblin')).toBe(1250); // Aura x Mana
         expect(danoEm('Vilao')).toBe(750);   // Aura x Chakra
+        expect(feedDano().avisosEnergia.map(a => a.texto)).toEqual(['Goblin: Vantagem de energia: Aura contra Mana (+25%)', 'Vilao: Desvantagem de energia: Aura contra Chakra (−25%)']);
     });
     it('o Escudo do alvo vale no lugar da Forma', () => {
         montar({ personagens: { Goblin: alvoFicha({ combate: { escudoEnergia: { energia: 'chakra', ts: Date.now() } } }) } }); rolar();
@@ -80,8 +83,15 @@ describe('rolarDano x energia do alvo', () => {
         montar({ ficha: { passivas: esconderAura } }); rolar();
         expect(danoEm('Goblin')).toBe(1250);
         expect(feedDano().energiasEscondidas).toEqual(['aura']);
+        expect(feedDano().avisosEnergia[0].oculta).toBe(true);
         expect(feedDano().textoReducao).toContain('Vantagem de energia');
         expect(publico(feedDano())).not.toMatch(/aura/i);
+    });
+    it('energia de Habilidade secreta: o aviso sai marcado', () => {
+        montar({ ficha: { poderes: [{ id: 's', nome: 'Segredo', ativa: true, secreta: true, efeitos: [] }] } }); rolar();
+        expect(danoEm('Goblin')).toBe(1250);
+        expect(feedDano().energiaSecreta).toBe(true);
+        expect(feedDano().avisosEnergia[0].oculta).toBe(true);
     });
     it('mesmo golpe na aba Defesa dá o mesmo dano (ida e volta pelo Feed)', () => {
         for (const passivas of [[], esconderAura]) {

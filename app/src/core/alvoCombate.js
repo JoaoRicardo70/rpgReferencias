@@ -15,10 +15,10 @@ import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, eh
 import { rotuloAlvoDano } from './alvoDano.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { passosSobDominioSimples } from './dominioSimples.js';
-import { atravessouOCorpo, logiaLigada } from './modoLogia.js';
+import { PASSO_LOGIA, atravessouOCorpo, logiaLigada, ehFisicoSemEnergia, textoAtravessou } from './modoLogia.js';
 import { passosDaVantagemElemental } from './vantagemElemental.js';
 import { emVoltaNaMesa } from './elementosEmVolta.js';
-import { passosDaVantagemDeEnergia } from './vantagemEnergia.js';
+import { avisoDeEnergia, passosDaVantagemDeEnergia } from './vantagemEnergia.js';
 import { PREFIXO_ALVO_PERSONAGEM, idAlvoPersonagem, ehAlvoPersonagem, nomeAlvoPersonagem } from './idAlvo.js';
 import { motivoOutroPlano, chavesDePlanosAbertos } from './planoExpansao.js';
 import useStore from '../stores/useStore.js';
@@ -114,13 +114,23 @@ export function resolverAlvoCombate(idAlvo, { personagens, meuNome, divisorPoder
 // Sem redução nenhuma devolve o dano como veio. nivelAtacante = Domínio de quem golpeou.
 // `dominioSimples` = o golpe vem do dono de um Domínio Simples que alcança o alvo (core/dominioSimples.js): Resistências ignoradas.
 // `nivelInteracao` = Domínio de quem devolve o golpe, só para as vantagens entre elementos (core/vantagemElemental.js); sem ele vale o nivelAtacante.
+// `energiaOculta` = o golpe esconde a energia dele. `avisoEnergia` no resultado: core/vantagemEnergia.js (só para quem distingue as energias).
 // `energias` = as gastas no golpe (undefined = não se sabe), para o Modo Logia e as vantagens entre energias.
-export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelInteracao = null, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0, dominioSimples = false, armaRaridade = '', energias, defesaElemental = '' } = {}) {
+export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelInteracao = null, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0, dominioSimples = false, armaRaridade = '', energias, energiaOculta = false, defesaElemental = '' } = {}) {
     const inicial = Math.max(0, Number(dano) || 0);
-    if (ehDanoVerdadeiro(verdadeiro)) return { final: inicial, detalhe: [], texto: TEXTO_DANO_VERDADEIRO };
-    if (!alvo || !alvo.isPersonagem) return { final: inicial, detalhe: [], texto: '' };
-    const nomeAlvo = alvo.personagemNome || alvo.nome;
-    const cenarioAgora = cenario || cenarioDaMesa();
+    const ehPersonagem = !!alvo && !!alvo.isPersonagem;
+    const nomeAlvo = ehPersonagem ? alvo.personagemNome || alvo.nome : '';
+    const cenarioAgora = cenario || (ehPersonagem ? cenarioDaMesa() : null);
+    if (ehDanoVerdadeiro(verdadeiro)) {
+        // 🌫️ Nem o Dano Verdadeiro acerta um corpo em Modo Logia com um golpe Físico sem energia.
+        if (ehPersonagem && logiaLigada(alvo.ficha, nomeAlvo, cenarioAgora) && ehFisicoSemEnergia({ elemento, energias, tiposDano })) {
+            if (!dominioSimples) return { final: 0, detalhe: [], atravessou: true, texto: textoAtravessou(nomeAlvo) };
+            const r = aplicarReducoesSequenciais(inicial, passosSobDominioSimples([{ ...PASSO_LOGIA }]));
+            return { final: r.final, detalhe: r.detalhe, texto: descreverReducoes(r) };
+        }
+        return { final: inicial, detalhe: [], texto: TEXTO_DANO_VERDADEIRO };
+    }
+    if (!ehPersonagem) return { final: inicial, detalhe: [], texto: '' };
     let passos = getPassosReducaoDano(alvo.ficha, elemento, undefined, tipoGolpe, tiposDano, { armaRaridade, energias, logia: !!logiaLigada(alvo.ficha, nomeAlvo, cenarioAgora) });
     if (elemento) {
         const elementoDaDefesa = passos.convertido ? rotuloAlvoDano(passos.convertido) : elemento;
@@ -134,10 +144,11 @@ export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, niv
     // A configuração e as marcas do Mestre valem mesmo quando a Cena não entra na conta (golpe devolvido).
     passos.push(...passosDaVantagemElemental({
         elemento: passos.convertido || elemento, nivelAtacante: nivelInteracao ?? nivelAtacante, fichaAlvo: alvo.ficha, nomeAlvo, cenario: cenarioAgora, emVolta: emVoltaNaMesa(alvo.ficha, cenarioAgora), defesa: defesaElemental,
-    }), ...passosDaVantagemDeEnergia({ energias, fichaAlvo: alvo.ficha, cenario: cenarioAgora }));
+    }), ...passosDaVantagemDeEnergia({ energias, fichaAlvo: alvo.ficha, cenario: cenarioAgora, oculta: energiaOculta }));
+    const avisoEnergia = avisoDeEnergia(passos);
     passos.push(...passosDoCenario(cenario, { elemento, tipoGolpe, tiposDano, ajuste }));
     const atravessou = textoAtravessadas(passos, tiposDano);
     if (passos.length === 0) return { final: inicial, detalhe: [], texto: atravessou };
     const r = aplicarReducoesSequenciais(inicial, passos);
-    return { final: r.final, detalhe: r.detalhe, ...(atravessouOCorpo(passos) ? { atravessou: true } : {}), texto: [descreverReducoes(r), atravessou].filter(Boolean).join(' · ') };
+    return { final: r.final, detalhe: r.detalhe, ...(atravessouOCorpo(passos) ? { atravessou: true } : {}), ...(avisoEnergia ? { avisoEnergia } : {}), texto: [descreverReducoes(r), atravessou].filter(Boolean).join(' · ') };
 }

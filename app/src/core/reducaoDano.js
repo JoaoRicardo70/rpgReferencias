@@ -33,7 +33,7 @@ import { elementoConvertido } from './converterElemento.js';
 import {
     PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, NATUREZA_FISICA, NATUREZA_OUTRA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
 } from './tiposDano.js';
-import { NOME_PASSO_LOGIA, ehFisicoSemEnergia } from './modoLogia.js';
+import { PASSO_LOGIA, ehFisicoSemEnergia } from './modoLogia.js';
 
 export const ATRIBUTO_REDUCAO_DANO = 'reducao_dano';
 export const ATRIBUTO_REDUCAO_DANO_FIXA = 'reducao_dano_fixa';
@@ -202,7 +202,7 @@ export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGo
         empurrar({ nome, ...(fixo ? { fixo } : { percentual }), origem: 'efeito' }, naturezaDaReducaoDeEfeito(ficha, e));
     });
 
-    if (logia && ehFisicoSemEnergia({ elemento, energias, tiposDano: tipos })) empurrar({ nome: NOME_PASSO_LOGIA, percentual: 100, origem: 'logia' }, NATUREZA_FISICA);
+    if (logia && ehFisicoSemEnergia({ elemento, energias, tiposDano: tipos })) passos.push({ ...PASSO_LOGIA }); // nenhum Tipo de Dano atravessa
 
     const adaptada = resistenciaAdaptada(ficha, elementoDoGolpe, tipos);
     if (adaptada) empurrar({ nome: adaptada.nome, percentual: adaptada.percentual, origem: 'adaptacao' }, naturezaDaReducaoDeEfeito(ficha, { nome: adaptada.fonte, alvo: adaptada.tipo }));

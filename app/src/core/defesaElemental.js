@@ -1,7 +1,7 @@
 // ==========================================
 // 🌊 DEFESA COM ELEMENTO — lógica pura. Ao escolher Esquiva ou Bloqueio, o alvo pode gastar a Reação para se cercar de um elemento que tem.
 // Só naquele golpe, ele conta como elemento "em si" (core/vantagemElemental.js > relacaoNaDefesa). A Energia, usada assim, vence os outros
-// até os Avançados Verdadeiros; o Vácuo erguido na Reação é neutro (nem é oferecido).
+// até os Avançados Verdadeiros, menos o Vácuo (sempre neutros entre si); o Vácuo erguido na Reação é neutro (nem é oferecido).
 // Caminho: escolha no Feed { elemento } → item do alvo no Acerto { defesaElemental } → dano (alvoCombate e aba Defesa).
 // ==========================================
 import { ELEMENTOS_DO_GOLPE, chaveElemento, idElementoDoGolpe } from './elementos.js';

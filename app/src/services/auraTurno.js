@@ -46,13 +46,13 @@ function fichasDaMesa(st) {
 function agirNoAlvo(nome, { dono, poder, aura }, quando) {
     const st = useStore.getState();
     try {
-        const textos = []; const textosMestre = [];
+        const textos = []; const textosMestre = []; const avisosEnergia = [];
         if (aura.efeitos) {
             // A aura nunca cai no dono, então a ficha dele não é gravada por aqui (a de outro jogador iria inteira para o servidor).
             const usuario = { nome: dono, comoMestre: false, updateFicha: () => {}, salvar: () => {} };
             const hab = habilidadeDoItem({ ...poder, direto: aura.efeitos });
             const r = aplicarEfeitosDaHabilidade({ hab, poder, alvos: [nome], usuario, semArremesso: true });
-            textos.push(...r.textos); textosMestre.push(...r.textosMestre);
+            textos.push(...r.textos); textosMestre.push(...r.textosMestre); avisosEnergia.push(...(r.avisosEnergia || []));
         }
         if (aura.dreno) { const t = drenar(nome, dono, aura.dreno, poder); if (t) textos.push(t); }
         if (textos.length === 0) return;
@@ -61,7 +61,7 @@ function agirNoAlvo(nome, { dono, poder, aura }, quando) {
         if (segredo) textosMestre.unshift(`${poder.nome}, de ${dono}`);
         // Alvo com o token oculto pelo Mestre: a linha inteira é só dele (o nome no Feed denunciaria quem está ali).
         const alvoOculto = ocultoPara({ nome, ficha: fichaDe(st, nome), tokensOcultos: st.cenario && st.cenario.tokensOcultos });
-        enviarParaFeed({ ...(alvoOculto ? { privado: true } : {}), tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌩️ ${nome} ${quando} ${segredo ? `uma ${aura.fixa ? 'área' : 'aura'}` : `${poder.nome}, a ${aura.fixa ? 'área' : 'aura'} de ${dono}`}: ${textos.join(' · ')}`, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}) });
+        enviarParaFeed({ ...(alvoOculto ? { privado: true } : {}), ...(avisosEnergia.length > 0 ? { avisosEnergia } : {}), tipo: 'sistema', nome: 'SISTEMA', ts: Date.now(), texto: `🌩️ ${nome} ${quando} ${segredo ? `uma ${aura.fixa ? 'área' : 'aura'}` : `${poder.nome}, a ${aura.fixa ? 'área' : 'aura'} de ${dono}`}: ${textos.join(' · ')}`, ...(textosMestre.length ? { textoMestre: textosMestre.join(' · ') } : {}) });
     } catch (e) { console.error('Aura por turno falhou', e); }
 }
 

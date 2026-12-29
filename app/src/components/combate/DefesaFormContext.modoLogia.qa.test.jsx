@@ -57,13 +57,17 @@ describe('Defesa pelo Feed x Logia', () => {
         cleanup();
         expect(caso({ feed: [golpe({ elemento: 'vento' })] })).toBe(500);
     });
-    it('Lacerante e Verdadeiro atravessam', () => {
-        expect(caso({ feed: [golpe({ tiposDano: ['lacerante'] })] })).toBe(1000);
+    it('nem Lacerante, nem Verdadeiro, nem só a energia Corpo acertam', () => {
+        expect(caso({ feed: [golpe({ tiposDano: ['lacerante'] })] })).toBe(0);
+        cleanup();
+        expect(caso({ feed: [golpe({ energiasUsadas: ['corpo'] })] })).toBe(0);
+        cleanup();
+        expect(caso({ feed: [golpe({ energiasUsadas: ['corpo', 'aura'] })] })).toBe(1000);
         cleanup();
         const f = montar();
         act(() => { probe.setDanoVerdadeiro(true); });
         receber();
-        expect(perdeu(f)).toBe(1000);
+        expect(perdeu(f)).toBe(0);
     });
     it('energia desconhecida (sem golpe, golpe antigo, sem atacante): dano', () => {
         expect(caso({ feed: [] })).toBe(1000);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { energiasDoAlvo, energiaDoEscudo, passosDaVantagemDeEnergia, relacaoDeEnergia, VALIDADE_ESCUDO_MS } from './vantagemEnergia.js';
+import { avisoDeEnergia, avisosDeEnergiaVisiveis, energiasDoAlvo, energiaDoEscudo, passosDaVantagemDeEnergia, relacaoDeEnergia, VALIDADE_ESCUDO_MS } from './vantagemEnergia.js';
 import { reduzirDanoNoAlvo } from './alvoCombate.js';
 import { calcularDanoRapido } from './danoRapido.js';
 import { restaurarAcoes } from './acoes.js';
@@ -49,12 +49,26 @@ describe('dano', () => {
     });
     it('o Mestre muda a porcentagem ou desliga', () => {
         const passo = (vantagensElementais) => passosDaVantagemDeEnergia({ energias: ['aura'], fichaAlvo: com(forma('mana')), cenario: { vantagensElementais } });
-        expect(passo({ energia: 40 })[0]).toMatchObject({ nome: 'Vantagem de energia', percentual: -40 });
+        expect(passo({ energia: 40 })[0]).toMatchObject({ nome: 'Vantagem de energia: Aura contra Mana', percentual: -40 });
         expect(passo({ energia: 0 })).toEqual([]);
         expect(passo({ ligado: false })).toEqual([]);
     });
-    it('o texto do Feed nunca diz quais são as energias', () => {
-        const nome = (energias) => passosDaVantagemDeEnergia({ energias, fichaAlvo: com(forma('mana')) })[0].nome;
-        expect([nome(['aura']), nome(['chakra'])]).toEqual(['Vantagem de energia', 'Desvantagem de energia']);
+    it('só o Mestre e quem distingue as energias leem o aviso', () => {
+        const aviso = (oculta, f = com(forma('mana'))) => avisoDeEnergia(passosDaVantagemDeEnergia({ energias: ['aura'], fichaAlvo: f, oculta }));
+        const quem = (atributo) => ({ passivas: [], poderes: [{ id: 'o', nome: 'Olho', ativa: true, efeitos: [{ atributo, propriedade: 'base', valor: 1 }] }] });
+        const texto = 'Vantagem de energia: Aura contra Mana (+25%)';
+        expect(aviso()).toEqual({ texto });
+        expect(avisosDeEnergiaVisiveis([aviso()], {}, true)).toEqual([texto]);
+        expect(avisosDeEnergiaVisiveis([aviso()], {})).toEqual([]);
+        expect(avisosDeEnergiaVisiveis([aviso()], quem('identificar_tipo_ataque'))).toEqual([]);
+        expect(avisosDeEnergiaVisiveis({ 0: aviso() }, quem('identificar_energia'))).toEqual([texto]);
+        // Escondida no golpe, ou de Habilidade secreta do alvo: só quem enxerga as escondidas.
+        [aviso(true), aviso(false, com(forma('mana', { secreta: true })))].forEach((a) => {
+            expect(a.oculta).toBe(true);
+            expect(avisosDeEnergiaVisiveis([a], quem('identificar_energia'))).toEqual([]);
+            expect(avisosDeEnergiaVisiveis([a], quem('ver_energia_escondida'))).toEqual([texto]);
+        });
+        expect(avisosDeEnergiaVisiveis(undefined, null)).toEqual([]);
+        expect(avisoDeEnergia([])).toBeNull();
     });
 });

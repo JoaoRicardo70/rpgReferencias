@@ -37,6 +37,7 @@ import {
 import { lerReferencia, MAX_FATO_MEMORIA } from './fichaReferencia.js';
 import { normalizarPedidoMecanica, TIPOS_ONDE_MECANICA } from './mecanicasPedidas.js';
 import { consultarRegrasDaMesa, TEMAS_REGRAS } from './regrasMesaSexta.js';
+import { avisosDeEnergiaVisiveis } from './vantagemEnergia.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
 const LIMITE_FEED = 30;
@@ -311,6 +312,7 @@ export function resumirEventoFeed(e, verNumeros = false) {
     if (verNumeros && e.danoAplicado !== undefined && e.danoAplicado !== e.dano) partes.push(`no alvo: ${e.danoAplicado}`);
     if (verNumeros && e.textoDisputa) partes.push(String(e.textoDisputa));
     if (verNumeros && e.textoMestre) partes.push(String(e.textoMestre));
+    if (verNumeros) partes.push(...avisosDeEnergiaVisiveis(e.avisosEnergia, null, true));
     if (e.acertouAlvo !== undefined) partes.push(e.acertouAlvo ? 'ACERTOU' : 'ERROU');
     return partes.join(' | ').substring(0, 300);
 }

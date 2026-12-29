@@ -2,8 +2,8 @@
 // 🌫️ MODO LOGIA — lógica pura. Quem tem afinidade bastante com um elemento pode virar o próprio elemento. Quem libera é o MESTRE (não é por
 // Domínio), por personagem e por elemento, no painel Vantagens Elementais: cenario.logias = { '<nome sanitizado>': ['fogo', 'raio verdadeiro'] }.
 // O dono liga e desliga: ficha.logiaAtiva = '<elemento>' (um por vez). Sem a liberação, a marca da ficha não vale nada.
-// Ligado: ataques Físicos sem energia não causam dano (defesa física, core/reducaoDano.js: Lacerante e Domínio Simples a afetam como às outras)
-// e o corpo conta como aquele elemento, com as vantagens e desvantagens dele (core/vantagemElemental.js).
+// Ligado: ataques Físicos sem energia não causam dano, nem com Dano Verdadeiro ou Lacerante (a energia Corpo não conta: é só força física).
+// O Domínio Simples de quem golpeia ainda transforma essa Imunidade em Resistência (core/dominioSimples.js). E o corpo conta como aquele elemento, com as vantagens e desvantagens dele (core/vantagemElemental.js).
 // ==========================================
 import { lerCustosPorTurno } from './custoPorTurno.js';
 import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from './elementos.js';
@@ -46,6 +46,7 @@ export function comLogia(logias, nome, elemento, liberar) {
 
 // O golpe só atravessou o corpo (passos de core/reducaoDano.js)? Aí nada dele pega: nem dano, nem estados, nem empurrão.
 export const atravessouOCorpo = (passos) => (Array.isArray(passos) ? passos : []).some(p => p && p.origem === 'logia' && p.percentual >= 100);
+export const PASSO_LOGIA = { nome: NOME_PASSO_LOGIA, percentual: 100, origem: 'logia' };
 export const textoAtravessou = (nome) => `🌫️ o golpe atravessou o corpo de ${nome} (Modo Logia)`;
 
 // Energias que o Feed diz que o golpe gastou, inclusive as escondidas (undefined = golpe desconhecido).
@@ -66,9 +67,9 @@ export function energiasDaHabilidade(hab, poder, emArea = false) {
     return emArea && !fisico ? null : [];
 }
 
-// Golpe Físico sem energia nenhuma? `energias` = lista das gastas no golpe; undefined ou null = não se sabe (não conta como Físico puro).
+// Golpe Físico sem energia nenhuma além do Corpo? `energias` = lista das gastas no golpe; undefined ou null = não se sabe (não conta como Físico puro).
 export function ehFisicoSemEnergia({ elemento, energias, tiposDano } = {}) {
-    if (!Array.isArray(energias) || energias.length > 0) return false;
+    if (!Array.isArray(energias) || energias.some(e => e && e !== 'corpo')) return false;
     const id = idElementoDoGolpe(elemento);
     return (!elemento || id === 'fisico') && !ehGolpeSemFisico(tiposDano);
 }
