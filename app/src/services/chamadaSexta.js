@@ -12,7 +12,8 @@
 // ==========================================
 import { estaFalando, pararVoz as calarSexta, assinarFimDaFala } from './falaSexta';
 import { podeGravarFala, gravarAteCalar, transcreverFala } from './ditadoGemini';
-import { modoDoDitado, ehAppDesktop, ditadoGeminiLembrado, lembrarDitadoGemini, nivelDoTrecho } from '../core/ditadoVoz';
+import { CHAVE_MIC, lerDispositivoPreferido, deviceIdPreferido } from '../core/dispositivosAudio';
+import { modoDoDitado, ehAppDesktop, ditadoGeminiLembrado, lembrarDitadoGemini, nivelDoTrecho, PISO_SILENCIO_DIGITAL } from '../core/ditadoVoz';
 import { juntarTextoFalado, mensagemErroMicrofone } from '../core/vozSexta';
 import { lerConfig } from '../core/configuracoes';
 import {
@@ -34,6 +35,15 @@ let abortarTranscricao = null;
 let descartar = false;   // desligou no meio: o que estava sendo ouvido não é enviado
 let filaDuranteResposta = null; // falou por cima enquanto a resposta anterior ainda chegava: vai em seguida
 let falhasSeguidas = 0;
+// 🎙️ Sem som nenhum chegando: pela trilha da chamada da mesa → passa a escutar pelo próprio microfone (escolhido em Configurações);
+// pelo próprio microfone → avisa uma vez por chamada para conferir o microfone.
+let ignorarMicDaMesa = false;
+let avisouSemSom = false;
+let silenciosSeguidos = 0; // capturas seguidas (de pelo menos 3 s) sem som nenhum
+const MS_MINIMO_PARA_JULGAR_SOM = 3000;
+// No celular um segundo microfone pode emudecer a chamada da mesa: ali nunca troca a trilha da chamada.
+const ehCelular = () => typeof navigator !== 'undefined' && /android|iphone|ipad|ipod|mobile/i.test(String(navigator.userAgent || ''));
+const temMicEscolhido = () => { const m = lerDispositivoPreferido(CHAVE_MIC); return !!(m && m.deviceId); };
 let ultimaVoz = 0;
 let timerReabrir = null;
 let monitor = null;      // escuta "falou por cima" enquanto ela fala
@@ -44,6 +54,8 @@ let falhasDeResposta = 0; // respostas da IA que falharam seguidas (rede, cota):
 // sem abrir outro microfone (no celular, o segundo microfone ou o reconhecimento do navegador emudecem a chamada da mesa).
 export function informarMicDaMesa(stream) {
     micDaMesa = stream && typeof stream.getAudioTracks === 'function' && stream.getAudioTracks().length ? stream : null;
+    ignorarMicDaMesa = false; // microfone novo da chamada: tenta por ele de novo
+    silenciosSeguidos = 0;
     if (micDaMesa) pararMonitor();
 }
 
@@ -100,6 +112,7 @@ function modoDeOuvir() {
         desktop: typeof navigator !== 'undefined' && ehAppDesktop(navigator.userAgent),
         falhouAntes: ditadoGeminiLembrado(),
         naChamadaDaMesa: !!micDaMesa,
+        micEscolhido: temMicEscolhido(),
     });
 }
 
@@ -112,6 +125,7 @@ export function podeOuvir(iaConfigurada) {
         iaConfigurada: !!iaConfigurada,
         desktop: typeof navigator !== 'undefined' && ehAppDesktop(navigator.userAgent),
         falhouAntes: ditadoGeminiLembrado(),
+        micEscolhido: temMicEscolhido(),
     });
 }
 
@@ -236,7 +250,11 @@ export function pararEEnviar() { pararDeOuvir(); }
 async function ouvirPeloGemini() {
     descartar = false;
     let g;
-    try { g = gravarAteCalar({ streamBase: micDaMesa }); } catch (e) { falhou('falha'); return; }
+    // Escutando pelo próprio microfone com a chamada aberta: o mesmo aparelho que a chamada usa.
+    let idDaChamada = '';
+    if (ignorarMicDaMesa && micDaMesa) { try { idDaChamada = micDaMesa.getAudioTracks()[0]?.getSettings?.()?.deviceId || ''; } catch (e) { idDaChamada = ''; } }
+    if (idDaChamada === 'default') idDaChamada = '';
+    try { g = gravarAteCalar({ streamBase: ignorarMicDaMesa ? null : micDaMesa, deviceId: idDaChamada }); } catch (e) { falhou('falha'); return; }
     gravacao = g;
     mudar({ ouvindo: true, parcial: '' });
     let resultado;
@@ -252,7 +270,24 @@ async function ouvirPeloGemini() {
     if (gravacao === g) gravacao = null;
     mudar({ ouvindo: false });
     if (descartar) { consumirDescarte(); return; }
-    if (resultado.motivo === 'sem-fala') { semFala(); return; }
+    if (resultado.motivo === 'sem-fala') {
+        // Só julga "não chega som" com áudio bastante (parar cedo não conta) e em duas capturas seguidas.
+        const semSom = (resultado.duracaoMs || 0) >= MS_MINIMO_PARA_JULGAR_SOM && (resultado.pico || 0) < PISO_SILENCIO_DIGITAL;
+        silenciosSeguidos = semSom ? silenciosSeguidos + 1 : 0;
+        if (silenciosSeguidos >= 2) {
+            silenciosSeguidos = 0;
+            if (resultado.daChamada && !ignorarMicDaMesa && !ehCelular()) {
+                ignorarMicDaMesa = true;
+                avisar('🎙️ Não chegou som pelo microfone da chamada: vou te escutar direto pelo seu microfone.', 'ok');
+            } else if (!avisouSemSom) {
+                avisouSemSom = true;
+                avisar('🎙️ Não chega som do seu microfone. Confira em ⚙️ Configurações > 🎧 Microfone e fone se é o certo, e se ele não está mudo no Windows.', 'erro');
+            }
+        }
+        semFala();
+        return;
+    }
+    silenciosSeguidos = 0;
     mudar({ transcrevendo: true });
     const abortar = typeof AbortController === 'function' ? new AbortController() : null;
     abortarTranscricao = abortar;
@@ -375,6 +410,9 @@ export function ligarChamada() {
     falhasSeguidas = 0;
     falhasDeResposta = 0;
     ultimaVoz = Date.now();
+    avisouSemSom = false;
+    ignorarMicDaMesa = false;
+    silenciosSeguidos = 0;
     mudar({ emChamada: true, reconectando: false });
     if (estado.ouvindo || estado.transcrevendo) return;
     if (estado.enviando || conversaAtual()?.carregando) return; // reabre quando a resposta terminar
@@ -411,7 +449,7 @@ async function iniciarMonitor() {
     const m = { parado: false, timer: null, stream: null, ctx: null };
     monitor = m;
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, ...deviceIdPreferido() } });
         if (m.parado) { stream.getTracks().forEach(t => t.stop()); return; }
         m.stream = stream;
         const ctx = new Classe();

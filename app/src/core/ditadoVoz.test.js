@@ -79,7 +79,7 @@ describe('nivelDoTrecho', () => {
 describe('avancarDetector', () => {
     it('estado inicial sem fala e cedo: nao para', () => {
         const e = avancarDetector(null, 0, 100);
-        expect(e).toEqual({ falou: false, ultimaFala: 0, parar: null });
+        expect(e).toMatchObject({ falou: false, ultimaFala: 0, parar: null });
     });
     it('voz marca falou e ultimaFala', () => {
         const e = avancarDetector(null, 0.1, 500);

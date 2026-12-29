@@ -5,7 +5,8 @@
 // chamar parar()). transcreverFala(): manda o WAV ao Gemini com a chave da mesa e devolve o texto.
 // ==========================================
 import { chamarGemini } from './sextaFeiraIA';
-import { avancarDetector, juntarTrechos, nivelDoTrecho, reamostrar, wavDeAmostras, base64DeBytes, limparTranscricao, INSTRUCAO_TRANSCRICAO, TAXA_DITADO, MAX_SEGUNDOS_DITADO } from '../core/ditadoVoz';
+import { avancarDetector, juntarTrechos, nivelDoTrecho, reamostrar, wavDeAmostras, base64DeBytes, limparTranscricao, normalizarVolume, INSTRUCAO_TRANSCRICAO, TAXA_DITADO, MAX_SEGUNDOS_DITADO } from '../core/ditadoVoz';
+import { deviceIdPreferido } from '../core/dispositivosAudio';
 
 export function podeGravarFala() {
     return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
@@ -17,7 +18,8 @@ export function podeGravarFala() {
 // (parou sem ter ouvido voz: não vale mandar ao Gemini). parar() funciona até antes do microfone abrir.
 // `streamBase`: o microfone da chamada da mesa. Com ele, grava uma CÓPIA das trilhas (parar a cópia não corta a chamada) e não
 // abre um segundo microfone (que no celular pode emudecer a chamada).
-export function gravarAteCalar({ streamBase = null } = {}) {
+// `deviceId`: abrir este microfone (ideal) em vez do escolhido em Configurações (ex.: o mesmo da chamada).
+export function gravarAteCalar({ streamBase = null, deviceId = '' } = {}) {
     let cancelado = false;
     let pararAgora = () => { cancelado = true; };
     const resultado = (async () => {
@@ -29,7 +31,8 @@ export function gravarAteCalar({ streamBase = null } = {}) {
                 if (c !== t) c.enabled = true;
                 return c;
             }))
-            : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+            // 🎧 Sem a chamada da mesa: o microfone escolhido em Configurações (se não estiver ligado, o padrão).
+            : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1, ...(deviceId ? { deviceId: { ideal: deviceId } } : deviceIdPreferido()) } });
         const soltarMicrofone = () => stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* já parado */ } });
         if (cancelado) { soltarMicrofone(); return { amostras: new Float32Array(0), motivo: 'sem-fala' }; }
         let ctx = null;
@@ -61,7 +64,10 @@ export function gravarAteCalar({ streamBase = null } = {}) {
                 const taxa = ctx.sampleRate;
                 ctx.close?.().catch(() => {});
                 const falou = !!(estado && estado.falou);
-                resolver({ amostras: reamostrar(juntarTrechos(trechos), taxa, TAXA_DITADO), motivo: falou ? motivo : 'sem-fala' });
+                // pico: o maior nível ouvido (0 = não chegou som nenhum — microfone errado, mudo no sistema ou trilha parada).
+                // duracaoMs: quanto áudio chegou (parar cedo não serve para dizer que "não chega som").
+                const juntas = reamostrar(juntarTrechos(trechos), taxa, TAXA_DITADO);
+                resolver({ amostras: falou ? normalizarVolume(juntas) : juntas, motivo: falou ? motivo : 'sem-fala', pico: (estado && estado.pico) || 0, daChamada: trilhasBase.length > 0, duracaoMs: Math.round((juntas.length / TAXA_DITADO) * 1000) });
             };
             pararAgora = () => terminar('clique');
             // Se o áudio nunca chegar (contexto suspenso, microfone desligado), o limite vale do mesmo jeito.

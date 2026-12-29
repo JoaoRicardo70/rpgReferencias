@@ -11,7 +11,10 @@ export const TAXA_DITADO = 16000; // Hz: bom para fala e deixa o áudio pequeno 
 export const MAX_SEGUNDOS_DITADO = 30;
 export const SILENCIO_PARA_PARAR = 1000; // ms de silêncio depois de falar → envia
 export const ESPERA_SEM_FALA = 8000; // ms sem ouvir nada → desiste ("não ouvi nada")
-export const NIVEL_DE_FALA = 0.02; // RMS (0–1) acima disto conta como voz
+export const NIVEL_DE_FALA = 0.02; // RMS (0–1) acima disto conta como voz (teto: num ambiente silencioso o limiar desce, ver abaixo)
+export const NIVEL_MINIMO_DE_FALA = 0.006; // limiar mais baixo aceito (microfone baixo, com o filtro de ruído da chamada)
+export const FATOR_SOBRE_O_PISO = 4; // voz = 4x o ruído de fundo medido
+export const PISO_SILENCIO_DIGITAL = 0.0005; // abaixo disto o trecho inteiro é silêncio digital: não chega som
 export const CHAVE_DITADO_GEMINI = 'rpgDitadoGemini'; // '1' = o reconhecimento do navegador já falhou aqui
 
 export const INSTRUCAO_TRANSCRICAO = 'Transcreva exatamente o que foi falado neste áudio, em português do Brasil. Devolva só o texto falado, sem aspas, comentários ou explicações. Se não houver fala, devolva vazio.';
@@ -24,9 +27,11 @@ export function ehAppDesktop(userAgent) {
 // 'navegador' (SpeechRecognition), 'gemini' (grava e transcreve) ou null (sem como ouvir).
 // naChamadaDaMesa: a pessoa está na chamada de voz da mesa. O reconhecimento do navegador toma o microfone para si (no celular
 // a chamada da mesa fica muda enquanto a Sexta escuta); a gravação pelo Gemini reaproveita o microfone da chamada sem tirá-lo.
-export function modoDoDitado({ temReconhecimento, temGravacao, iaConfigurada, desktop, falhouAntes, naChamadaDaMesa = false }) {
+// micEscolhido: a pessoa escolheu um microfone em Configurações. O reconhecimento do navegador sempre ouve o microfone PADRÃO do
+// sistema (não dá para escolher); a gravação pelo Gemini abre o escolhido. Então, com um escolhido, prefere o Gemini.
+export function modoDoDitado({ temReconhecimento, temGravacao, iaConfigurada, desktop, falhouAntes, naChamadaDaMesa = false, micEscolhido = false }) {
     const podeGemini = !!(temGravacao && iaConfigurada);
-    if (naChamadaDaMesa && podeGemini) return 'gemini';
+    if ((naChamadaDaMesa || micEscolhido) && podeGemini) return 'gemini';
     if (temReconhecimento && !desktop && !falhouAntes) return 'navegador';
     if (podeGemini) return 'gemini';
     return temReconhecimento ? 'navegador' : null;
@@ -54,14 +59,40 @@ export function avancarDetector(estado, nivel, ms, cfg = {}) {
     const silencioParaParar = cfg.silencioParaParar ?? SILENCIO_PARA_PARAR;
     const esperaSemFala = cfg.esperaSemFala ?? ESPERA_SEM_FALA;
     const limite = (cfg.maxSegundos ?? MAX_SEGUNDOS_DITADO) * 1000;
-    const limiar = cfg.nivelDeFala ?? NIVEL_DE_FALA;
     const e = { falou: false, ultimaFala: 0, parar: null, ...(estado || {}) };
     if (e.parar) return e;
-    if (nivel >= limiar) { e.falou = true; e.ultimaFala = ms; }
+    // Ruído de fundo: o menor nível ouvido, subindo devagar (2% por trecho) se o ambiente ficar mais barulhento. Trechos de silêncio
+    // digital (zeros do começo da gravação, trilha muda) não contam: com eles o piso seria 0 e o ruído da sala viraria "voz".
+    if (nivel >= PISO_SILENCIO_DIGITAL) e.piso = e.piso === undefined ? nivel : Math.min(nivel, e.piso * 1.02);
+    e.pico = Math.max(e.pico || 0, nivel);
+    // Limiar: o fixo, ou (sem um fixo) 4x o ruído de fundo entre o mínimo e o teto — um microfone baixo num quarto
+    // silencioso (filtro de ruído da chamada, ganho automático desligado) nunca chegava a 0,02 e a Sexta "não ouvia".
+    // Sem piso medido ainda, vale o teto (o de antes).
+    const limiarAdaptativo = e.piso === undefined ? NIVEL_DE_FALA : Math.min(NIVEL_DE_FALA, Math.max(NIVEL_MINIMO_DE_FALA, e.piso * FATOR_SOBRE_O_PISO));
+    const limiar = cfg.nivelDeFala ?? limiarAdaptativo;
+    // Acima do teto antigo (ou com limiar fixo) conta na hora, como antes. Na faixa baixa que o adaptativo abriu, só conta voz com
+    // 2 trechos seguidos acima (um estalo ou um pico de ruído não vira "fala").
+    if (nivel >= limiar) {
+        e.acima = (e.acima || 0) + 1;
+        if (cfg.nivelDeFala !== undefined || nivel >= NIVEL_DE_FALA || e.acima >= 2) { e.falou = true; e.ultimaFala = ms; }
+    } else e.acima = 0;
     if (ms >= limite) e.parar = 'limite';
     else if (e.falou && ms - e.ultimaFala >= silencioParaParar) e.parar = 'silencio';
     else if (!e.falou && ms >= esperaSemFala) e.parar = 'sem-fala';
     return e;
+}
+
+// Fala baixa → sobe o volume antes de mandar ao Gemini (pico em ~0,9, no máximo 20x). Não muda o que já está alto.
+export function normalizarVolume(amostras, alvo = 0.9, ganhoMaximo = 20) {
+    const n = amostras ? amostras.length : 0;
+    if (!n) return amostras || new Float32Array(0);
+    let pico = 0;
+    for (let i = 0; i < n; i++) { const a = Math.abs(amostras[i]); if (a > pico) pico = a; }
+    if (pico <= 0 || pico >= alvo / 3) return amostras;
+    const ganho = Math.min(ganhoMaximo, alvo / pico);
+    const saida = new Float32Array(n);
+    for (let i = 0; i < n; i++) saida[i] = amostras[i] * ganho;
+    return saida;
 }
 
 // Junta os trechos gravados num só Float32Array.

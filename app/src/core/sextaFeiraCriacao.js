@@ -1222,7 +1222,7 @@ export const DECLARACOES_CRIACAO = [
                 custoValor: { type: 'NUMBER', description: 'Custo em PORCENTAGEM (%) da energia escolhida em energiaCombustao, não em pontos. Nas categorias com faixa (Básicos, Avançados, Primordiais, Astrais, Kekkei, Ciclos, Ancestrais, Ki, Nen, Respiração…) o app troca pelo custo padrão; nas outras: comum 5–30% (as mais fortes até ~50%; 100% = toda a energia). Se a ficha der o custo em pontos (ex.: "58.320 de Mana"), converta para % pela força da técnica; nunca mande o número em pontos.' },
                 custoValorMax: { type: 'NUMBER', description: 'Opcional: custo máximo em %, quando a técnica tem uma faixa.' },
                 dadoPorCusto: { type: 'OBJECT', description: 'Opcional: dado somado a cada N% de energia gastos ACIMA do custo mínimo ("a cada 1% de energia gasta a mais, +1d10" = {"dado":"1d10","cada":1}); exige custo máximo.', properties: { dado: { type: 'STRING' }, cada: { type: 'NUMBER' } }, required: ['dado'] },
-                energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO },
+                energiaCombustao: { type: 'STRING', enum: ENERGIAS_COMBUSTAO, description: 'Técnica de elemento (Básicos a Absolutos, inclusive Verdadeiros): sempre "flexivel" (quem conjura escolhe Mana, Aura ou Chakra na hora). Kekkei Genkai/Touta: fixa, "chakra" (ou mana/aura se o texto disser). Astrais: pontosVitais ou pontosMortais. Truque: livre.' },
                 dadosExtraQtd: { type: 'INTEGER', description: 'Quantidade de dados de dano. qtd × faces fica até o teto do elemento.' },
                 dadosExtraFaces: { type: 'INTEGER', description: 'Faces do dado (ex.: 10 em 5d10).' },
                 seBloqueado: SE_BLOQUEADO_SCHEMA,

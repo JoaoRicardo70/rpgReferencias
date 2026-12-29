@@ -36,6 +36,7 @@ import {
 } from './sextaFeiraCriacao.js';
 import { lerReferencia, MAX_FATO_MEMORIA } from './fichaReferencia.js';
 import { normalizarPedidoMecanica, TIPOS_ONDE_MECANICA } from './mecanicasPedidas.js';
+import { consultarRegrasDaMesa, TEMAS_REGRAS } from './regrasMesaSexta.js';
 
 const VITAIS = ['vida', 'mana', 'aura', 'chakra', 'corpo'];
 const LIMITE_FEED = 30;
@@ -148,6 +149,16 @@ export const DECLARACOES_FERRAMENTAS = [
                 texto: { type: 'STRING', description: `O recado, até ${LIMITE_RECADO} caracteres.` },
             },
             required: ['para', 'texto'],
+        },
+    },
+    {
+        name: 'consultar_regras',
+        description: `Regras NOVAS da mesa que não estão nas fichas: ${TEMAS_REGRAS.map(t => t.id).join(', ')}. Use antes de explicar ou aplicar uma dessas mecânicas (energia Flexível/Fixa das Técnicas, Adaptação Infinita, capítulos da página IV, Vantagens entre Elementos, Defesa com elemento na Reação, Vantagens entre energias, Modo Logia, ordem de turno/iniciativa no Mapa, microfone e fone). Sem tema devolve a lista.`,
+        parameters: {
+            type: 'OBJECT',
+            properties: {
+                tema: { type: 'STRING', description: 'Id do tema ou uma palavra (ex.: "energia", "adaptacao", "vantagens", "logia", "turnos", "audio").' },
+            },
         },
     },
     {
@@ -841,6 +852,8 @@ export async function executarFerramenta(nomeFerramenta, args, estado, { carrega
                     instrucao: 'Confirme em uma frase que o recado foi entregue (aparece no chat da pessoa e como notificação, se ela tiver ligado).',
                 };
             }
+            case 'consultar_regras':
+                return consultarRegrasDaMesa(a.tema);
             case 'simular_prestigio': {
                 const cat = normalizar(a.categoria);
                 if (!VITAIS.includes(cat)) return { erro: 'A simulação funciona para vida, mana, aura, chakra ou corpo. Status usa o pool de pontos da Ficha.' };

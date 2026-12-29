@@ -41,7 +41,7 @@ afterEach(() => {
 describe('informarMicDaMesa', () => {
     it('com o mic da mesa, ouve pelo Gemini usando a mesma trilha (sem reconhecimento do navegador)', () => {
         conversa(); C.informarMicDaMesa(mic); C.ligarChamada();
-        expect(gravarAteCalar).toHaveBeenCalledWith({ streamBase: mic });
+        expect(gravarAteCalar).toHaveBeenCalledWith({ streamBase: mic, deviceId: '' });
         expect(reconhecimentos).toHaveLength(0);
     });
     it('com o mic da mesa não abre monitor de interrupção (nenhum segundo getUserMedia)', async () => {

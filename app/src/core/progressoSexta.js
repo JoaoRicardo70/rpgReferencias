@@ -18,6 +18,7 @@ export const ROTULOS_FERRAMENTA = {
     ler_ficha_referencia: '📄 Lendo a ficha de referência',
     transcricoes_recentes: '🎙️ Lendo as falas da sessão',
     poder_do_grupo: '📊 Comparando o poder do grupo',
+    consultar_regras: '📘 Consultando as regras da mesa',
     simular_prestigio: '🏅 Simulando o prestígio',
     projetar_fadiga: '😮‍💨 Calculando a fadiga',
     medir_distancia: '📏 Medindo distâncias',

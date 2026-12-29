@@ -1224,7 +1224,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // Só as propor_* (poder_do_grupo também mora em DECLARACOES_CRIACAO, mas lê as fichas do grupo).
             const declaracoesCriacao = declaracoes.filter(d => d.name.startsWith('propor_') && DECLARACOES_CRIACAO.some(c => c.name === d.name));
             // Ficha de referência e pedido de mecânica que falta: não leem os dados da mesa, valem nos dois modos.
-            const declaracoesReferencia = declaracoes.filter(d => d.name === 'ler_ficha_referencia' || d.name === 'registrar_mecanica_faltando');
+            const declaracoesReferencia = declaracoes.filter(d => d.name === 'ler_ficha_referencia' || d.name === 'registrar_mecanica_faltando' || d.name === 'consultar_regras');
             // 🖥️ Mexer na tela de quem fala vale sempre (sem "Dados da mesa", só abas e páginas: não procura itens da ficha).
             const executarTela = (nome, args, comFicha) => executarAcaoTela(nome, args, { isMestre, minhaFicha: comFicha ? useStore.getState().minhaFicha : null }, { navegar: navegarPelaSexta });
 

@@ -85,3 +85,9 @@ export function rotuloDoDispositivo(lista, deviceId) {
     const d = (Array.isArray(lista) ? lista : []).find(x => x && x.deviceId === deviceId);
     return d ? String(d.label || '') : '';
 }
+
+// { deviceId: { ideal } } do microfone escolhido, para abrir fora da chamada (Sexta-Feira); vazio = o padrão do sistema.
+export function deviceIdPreferido() {
+    const mic = lerDispositivoPreferido(CHAVE_MIC);
+    return mic && mic.deviceId ? { deviceId: { ideal: mic.deviceId } } : {};
+}
