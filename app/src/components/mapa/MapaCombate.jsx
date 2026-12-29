@@ -73,6 +73,7 @@ import { CanvasTexture as THREE_CanvasTexture, Euler as THREE_Euler, Icosahedron
 import { propsDeBotao } from '../shared/propsDeBotao';
 import SeletorFormaArma from '../shared/SeletorFormaArma';
 import { tecnicaEhFlexivel, textoEnergiaDaTecnica } from '../../core/energiaTecnica';
+import { energiasDoLivro, estadoDoAcerto, numeroRomano, capituloVizinho } from '../../core/livroCombate';
 
 // ============================================================================
 // 🎲 MOTOR 3D DO DADO D20 (REFATORADO PARA ALTO REALISMO)
@@ -870,6 +871,10 @@ export function MapaAtalhoAtaques() {
     const poderesCtx = usePoderesForm();
     const elemCtx = useElementosForm();
     const livroRef = useRef(null);
+    const mioloRef = useRef(null);
+    const meuNomeLivro = useStore(s => s.meuNome) || '';
+    // ❤️ Ilusão de Vida falsa: o Livro mostra a mesma Vida que as molduras do Mapa mostram a quem está enganado.
+    const pctVidaFalsaLivro = useStore(s => (s.isMestre ? null : vidaFalsaPara(s.cenario && s.cenario.ilusoes, s.meuNome, s.personagens, s.meuNome)));
 
     const minhaFicha = ataqueCtx ? ataqueCtx.minhaFicha : null;
     const salvos = (minhaFicha && minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.ataquesSalvos) || SEM_ATAQUES;
@@ -889,18 +894,34 @@ export function MapaAtalhoAtaques() {
     const reducoesFicha = ((minhaFicha && minhaFicha.reducoesDano) || SEM_ATAQUES).filter(Boolean);
     const conexaoForca = minhaFicha ? conexaoDaForca(minhaFicha) : null;
     const tecnicasForca = conexaoForca && conexaoForca.acesso ? Object.keys(conexaoForca.tecnicas || {}).length : 0;
+    // Capítulos do Livro (o sumário da página da esquerda). `subtitulo`: a linha que explica o capítulo no topo da página da direita.
     const abasLivro = [
-        ataqueCtx && { id: 'arma', rotulo: '🗡️ Arma', total: armasInv.length },
-        slots.length > 0 && { id: 'ataques', rotulo: '⚔️ Ataques Salvos', total: slots.length },
-        poderesCtx && poderes.length > 0 && { id: 'tecnicas', rotulo: '✨ Habilidades · Formas · Poderes', total: poderes.length, ligadas: poderes.filter(p => p && p.ativa).length },
-        elemCtx && magias.length > 0 && { id: 'elementais', rotulo: '🌪️ Técnicas Elementais', total: magias.length, ligadas: magias.filter(m => m && m.equipado).length },
-        reducoesFicha.length > 0 && { id: 'defesas', rotulo: '🛡️ Defesas', total: reducoesFicha.length, ligadas: reducoesFicha.filter(r => habilidadeEstaLigada(r)).length },
+        ataqueCtx && { id: 'arma', icone: '🗡️', rotulo: 'Arma', total: armasInv.length, subtitulo: 'Troque de arma e ataque com ela.' },
+        slots.length > 0 && { id: 'ataques', icone: '⚔️', rotulo: 'Ataques Salvos', total: slots.length, subtitulo: 'Seus golpes montados: escolha um e use.' },
+        poderesCtx && poderes.length > 0 && { id: 'tecnicas', icone: '✨', rotulo: 'Habilidades e Formas', total: poderes.length, ligadas: poderes.filter(p => p && p.ativa).length, subtitulo: 'Habilidades, Formas e Poderes: toque para ligar ou desligar. ★ = ligada.' },
+        elemCtx && magias.length > 0 && { id: 'elementais', icone: '🌪️', rotulo: 'Técnicas Elementais', total: magias.length, ligadas: magias.filter(m => m && m.equipado).length, subtitulo: 'Toque para memorizar. ⇄ = escolha a energia no ⚙️.' },
+        reducoesFicha.length > 0 && { id: 'defesas', icone: '🛡️', rotulo: 'Defesas', total: reducoesFicha.length, ligadas: reducoesFicha.filter(r => habilidadeEstaLigada(r)).length, subtitulo: 'Reduções de dano: passivas e as que você liga.' },
         // 🌌 A Força também no Mapa (o mesmo painel do capítulo Força do Combate): só com conexão liberada pelo Mestre.
-        tecnicasForca > 0 && { id: 'forca', rotulo: '🌌 Força', total: tecnicasForca }
+        tecnicasForca > 0 && { id: 'forca', icone: '🌌', rotulo: 'Força', total: tecnicasForca, subtitulo: 'Técnicas da Força liberadas pelo Mestre.' }
     ].filter(Boolean);
     const temConteudo = abasLivro.length > 0;
+    const idsCapitulos = abasLivro.map(a => a.id).join('|');
     // Se a aba escolhida some (ex.: o último ataque salvo foi apagado), cai na primeira que existe.
     const abaEfetiva = (abasLivro.find(a => a.id === aba) || abasLivro[0] || {}).id;
+    // Abriu: o foco entra no Livro (as teclas do tabuleiro 3D — WASD, Espaço — não andam com o personagem por trás dele).
+    useEffect(() => {
+        if (!aberto || !livroRef.current || typeof livroRef.current.focus !== 'function') return;
+        const ativo = typeof document !== 'undefined' ? document.activeElement : null;
+        if (ativo && livroRef.current.contains(ativo)) return;
+        try { livroRef.current.focus({ preventScroll: true }); } catch (e) { /* navegador antigo */ }
+    }, [aberto]);
+    // Trocar de capítulo: a página da direita volta ao topo e, no celular, o capítulo escolhido aparece na faixa do sumário.
+    useEffect(() => {
+        if (!aberto) return;
+        if (mioloRef.current) mioloRef.current.scrollTop = 0;
+        const ativo = livroRef.current && livroRef.current.querySelector('.atalho-livro-marcador.ativa');
+        if (ativo && typeof ativo.scrollIntoView === 'function') { try { ativo.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* navegador antigo */ } }
+    }, [aberto, abaEfetiva]);
     // Se não sobra nada com o livro aberto, ele fecha (não reaparece sozinho depois).
     useEffect(() => { if (!temConteudo) setAberto(false); }, [temConteudo]);
 
@@ -919,6 +940,12 @@ export function MapaAtalhoAtaques() {
     }, [usar]);
     const confirmarOpcoes = useCallback((opcoes) => { const slot = escolhendo; setEscolhendo(null); usar(slot, opcoes); }, [escolhendo, usar]);
     useEffect(() => { if (!aberto) setEscolhendo(null); }, [aberto]);
+    // Escolheu uma carta lá embaixo: a janelinha de opções (no topo do capítulo) aparece na tela.
+    useEffect(() => {
+        if (!escolhendo || !livroRef.current) return;
+        const painel = livroRef.current.querySelector('.golpe-opcoes');
+        if (painel && typeof painel.scrollIntoView === 'function') { try { painel.scrollIntoView({ block: 'nearest' }); } catch (e) { /* navegador antigo */ } }
+    }, [escolhendo]);
 
     // Fecha com Esc ou clicando fora do livro; teclas 1-9 usam o slot (ignora digitação em campos e modificadores).
     useEffect(() => {
@@ -929,13 +956,20 @@ export function MapaAtalhoAtaques() {
             const alvo = e.target;
             if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT' || alvo.isContentEditable)) return;
             if (abaEfetiva === 'ataques' && /^[1-9]$/.test(e.key) && liberado) escolher(slots[Number(e.key) - 1]);
+            // ← → folheiam os capítulos.
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                // Com o Livro aberto as setas são dele: não andam com o personagem no 3D (MovimentoPorTeclado3D escuta no window).
+                e.preventDefault();
+                e.stopPropagation();
+                setAba(capituloVizinho(idsCapitulos.split('|'), abaEfetiva, e.key === 'ArrowRight' ? 1 : -1));
+            }
         };
         // Clique no fundo vazio do livro (fora da barra e do corpo) fecha; clique em qualquer outra coisa fora dele também.
         const aoClicarFora = (e) => { if (livroRef.current && (e.target === livroRef.current || !livroRef.current.contains(e.target))) setAberto(false); };
         document.addEventListener('keydown', aoTecla);
         document.addEventListener('mousedown', aoClicarFora);
         return () => { document.removeEventListener('keydown', aoTecla); document.removeEventListener('mousedown', aoClicarFora); };
-    }, [aberto, slots, liberado, escolher, abaEfetiva]);
+    }, [aberto, slots, liberado, escolher, abaEfetiva, idsCapitulos]);
 
     // Tecla de atalho (⚙️ Configurações; padrão Alt+L) abre/fecha o Livro de Combate.
     useEffect(() => {
@@ -951,6 +985,9 @@ export function MapaAtalhoAtaques() {
 
     if (!ataqueCtx || !temConteudo || typeof document === 'undefined' || !document.body) return null;
     const alvo = ataqueCtx.alvoAtaque;
+    const capituloAtual = abasLivro.find(a => a.id === abaEfetiva) || null;
+    const acertoLivro = estadoDoAcerto(ataqueCtx);
+    const energiasLivro = aberto ? energiasDoLivro(minhaFicha, { pctVidaFalsa: pctVidaFalsaLivro }) : [];
 
     return createPortal(
         <>
@@ -960,30 +997,63 @@ export function MapaAtalhoAtaques() {
                 </button>
             </div>
             {aberto && (
-                <div className="livro-entidade-fundo atalho-livro-fundo" ref={livroRef} role="dialog" aria-label="Livro dos Ataques Salvos">
-                    {/* Capa de couro: marcadores de fita (abas), duas páginas com lombada e o rodapé */}
+                <div className="livro-entidade-fundo atalho-livro-fundo" ref={livroRef} role="dialog" aria-label="Livro dos Ataques Salvos" tabIndex={-1}>
+                    {/* Livro aberto: página da esquerda = sumário (alvo, Acerto, energias e capítulos); da direita = o capítulo escolhido. */}
                     <div className="atalho-livro-capa">
                     <div className="livro-entidade-barra atalho-livro-barra">
+                        <div className="atalho-livro-cabeca">
+                            <h2 className="atalho-livro-titulo">Livro de Combate</h2>
+                            <div className="atalho-livro-dono">{(minhaFicha && minhaFicha.nome) || nomeNaTela(meuNomeLivro) || meuNomeLivro}</div>
+                        </div>
+                        <div className="atalho-livro-topo">
+                            <span className={alvo ? 'atalho-ataques-alvo' : 'atalho-ataques-sem-alvo'}>{alvo ? '🎯 ' + nomeNaTela(alvo.nome) : 'Sem alvo'}</span>
+                            <span className={`atalho-livro-acerto atalho-livro-acerto--${acertoLivro.id}`}>{acertoLivro.id === 'liberado' ? '✔' : acertoLivro.id === 'ignorado' ? '🔓' : '⏳'} {acertoLivro.texto}</span>
+                        </div>
+                        {energiasLivro.length > 0 && (
+                            <div className="atalho-livro-vitais" role="group" aria-label="Energias">
+                                {energiasLivro.map(e => (
+                                    <div key={e.key} className={`atalho-livro-vital atalho-livro-vital--${e.key}`} title={`${e.rotulo}: ${e.pct}%`}>
+                                        <span className="atalho-livro-vital-nome">{e.rotulo}</span>
+                                        <span className="atalho-livro-vital-barra"><span style={{ width: `${e.pct}%` }} /></span>
+                                        <span className="atalho-livro-vital-pct">{e.pct}%</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <div className="atalho-livro-sumario-titulo" aria-hidden="true">Sumário</div>
                         <div className="livro-entidade-abas atalho-livro-marcadores" role="tablist" aria-label="Ataques salvos">
-                            {abasLivro.map(a => (
+                            {abasLivro.map((a, i) => (
                                 <button key={a.id} type="button" role="tab" aria-selected={abaEfetiva === a.id} className={`grimorio-mestre-aba atalho-livro-marcador${abaEfetiva === a.id ? ' ativa' : ''}`} onClick={() => setAba(a.id)}>
-                                    {a.rotulo} <small>{a.ligadas !== undefined ? `★ ${a.ligadas}/${a.total}` : a.total}</small>
+                                    <span className="atalho-livro-marcador-num" aria-hidden="true">{numeroRomano(i)}</span>
+                                    <span className="atalho-livro-marcador-nome">{a.icone} {a.rotulo}</span>
+                                    <span className="atalho-livro-marcador-pontos" aria-hidden="true" />
+                                    <small>{a.ligadas !== undefined ? `★ ${a.ligadas}/${a.total}` : a.total}</small>
                                 </button>
                             ))}
                         </div>
-                        <h2 className="atalho-livro-titulo">📖 Livro de Combate</h2>
-                        <button type="button" className="livro-entidade-fechar" onClick={() => setAberto(false)}>❌ FECHAR LIVRO</button>
+                        <div className="atalho-livro-teclas" aria-hidden="true">
+                            <span><kbd>←</kbd><kbd>→</kbd> capítulos</span>
+                            {abaEfetiva === 'ataques' && <span><kbd>1</kbd>–<kbd>9</kbd> ataques</span>}
+                            <span><kbd>Esc</kbd> fecha</span>
+                        </div>
+                        <button type="button" className="livro-entidade-fechar atalho-livro-fechar" onClick={() => setAberto(false)} title="Fechar o livro (Esc)">
+                            <span aria-hidden="true">✕</span><span className="atalho-livro-fechar-texto">FECHAR LIVRO</span>
+                        </button>
                     </div>
-                    <div className="atalho-livro-miolo">
+                    <div className="atalho-livro-miolo" ref={mioloRef}>
                     <div className="livro-entidade-corpo atalho-livro-corpo atalho-livro-paginas" role="tabpanel">
+                        {capituloAtual && (
+                            <header className="atalho-livro-capitulo">
+                                <span className="atalho-livro-capitulo-num">Capítulo {numeroRomano(abasLivro.indexOf(capituloAtual))}</span>
+                                <h3 className="atalho-livro-capitulo-titulo">{capituloAtual.icone} {capituloAtual.rotulo}</h3>
+                                <p className="atalho-livro-capitulo-sub">{capituloAtual.subtitulo}</p>
+                            </header>
+                        )}
                         {abaEfetiva === 'arma' && <div className="atalho-livro-modulo"><MapaAtaqueArma aoRolar={() => setAberto(false)} /></div>}
                         {abaEfetiva === 'defesas' && <div className="atalho-livro-modulo"><MapaLivroDefesas /></div>}
                         {abaEfetiva === 'ataques' && (<>
-                        <div className="atalho-livro-topo">
-                            <span className={alvo ? 'atalho-ataques-alvo' : 'atalho-ataques-sem-alvo'}>{alvo ? '🎯 ' + nomeNaTela(alvo.nome) : 'Sem alvo'}</span>
-                            {!liberado && <span className="atalho-ataques-aviso">Acerto necessário antes de rolar o dano.</span>}
-                            <span className="atalho-livro-dica">Clique numa carta ou aperte 1-9 para escolher energia e usar (Shift+clique rola direto).</span>
-                        </div>
+                        {!liberado && <p className="atalho-ataques-aviso">Acerto necessário antes de rolar o dano.</p>}
+                        <p className="atalho-livro-dica">Toque numa carta para escolher a energia e usar · Shift+clique rola direto.</p>
                         {escolhendo && (
                             <MapaOpcoesGolpe
                                 key={escolhendo.chave}
@@ -1012,7 +1082,7 @@ export function MapaAtalhoAtaques() {
                                             </span>
                                         )}
                                         {s.antiga && <span className="atalho-livro-detalhes"><span>Fórmula de texto antiga</span></span>}
-                                        <span className="atalho-livro-usar">▶ USAR</span>
+                                        <span className="atalho-livro-usar">USAR ▸</span>
                                     </button>
                                 );
                             })}

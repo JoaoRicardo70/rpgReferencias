@@ -6408,3 +6408,207 @@ body.theme-grimorio .analise-atual--subiu { color: #5fd38f; }
 /* 📦 Pacotes prontos de técnicas no Grimório Supremo (components/compendio/PacotesTecnicas.jsx) */
 .registro-pacotes { margin: 10px 0 14px; }
 .pacote-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+
+/* ==========================================================================================
+   📖 LIVRO DE COMBATE (Mapa) — v2: livro aberto de verdade.
+   Página da esquerda = sumário (dono, alvo, estado do Acerto, energias, capítulos e teclas).
+   Página da direita  = o capítulo escolhido, rolando sozinha. Nada de colunas de jornal.
+   Tudo aqui é escopo .atalho-livro-fundo (sobrepõe as regras antigas do Livro, acima).
+   ========================================================================================== */
+.atalho-livro-fundo { justify-content: center; padding: clamp(14px, 2.2vh, 26px) clamp(14px, 2vw, 28px); background:
+    radial-gradient(ellipse 60% 45% at 50% 55%, rgba(255, 170, 70, 0.13), transparent 70%),
+    radial-gradient(ellipse at center, rgba(30, 18, 8, 0.86), rgba(0, 0, 0, 0.96)); }
+.atalho-livro-fundo .atalho-livro-capa {
+    --livro-tinta: #2b1a0a; --livro-tinta-suave: #6b4a22; --livro-ouro: #d9b46a; --livro-vinho: #7a1424; --livro-papel: #efe2bf;
+    display: grid; grid-template-columns: minmax(300px, 32%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+    flex: none; width: min(1240px, 100%); height: min(880px, 100%); padding: 16px 18px 6px; gap: 0;
+    border-radius: 18px; border: 2px solid #4a2e14;
+    background:
+        radial-gradient(circle at 12% 8%, rgba(255, 220, 160, 0.06), transparent 40%),
+        repeating-linear-gradient(35deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 6px),
+        linear-gradient(150deg, #4a2c13, #24150a 55%, #3a220f);
+    box-shadow: 0 0 0 3px #1a0f06, 0 0 0 4px rgba(217, 180, 106, 0.55), inset 0 0 0 6px rgba(0, 0, 0, 0.25), inset 0 0 0 7px rgba(217, 180, 106, 0.35), 0 30px 80px rgba(0, 0, 0, 0.85);
+}
+/* Páginas: pergaminho com sombra para a lombada */
+.atalho-livro-fundo .atalho-livro-barra, .atalho-livro-fundo .atalho-livro-miolo {
+    position: relative; min-height: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; color: var(--livro-tinta);
+    font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif; border: none;
+    background-color: var(--livro-papel);
+    background-image:
+        radial-gradient(circle at 20% 18%, rgba(150, 105, 40, 0.12), transparent 40%),
+        radial-gradient(circle at 78% 82%, rgba(120, 80, 30, 0.12), transparent 45%),
+        linear-gradient(#f3e8c9, #e9d8ae);
+    scrollbar-width: thin; scrollbar-color: rgba(107, 74, 34, 0.55) transparent;
+}
+.atalho-livro-fundo .atalho-livro-barra {
+    display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 14px;
+    width: auto; max-width: none; padding: 26px 26px 18px 30px; border-radius: 10px 2px 2px 10px;
+    position: static; /* o selo de fechar se posiciona pela capa (não é cortado pela rolagem da página) */
+    box-shadow: inset -34px 0 38px -22px rgba(70, 38, 8, 0.55), inset 6px 0 14px -8px rgba(70, 38, 8, 0.35);
+}
+.atalho-livro-fundo .atalho-livro-miolo {
+    border-radius: 2px 10px 10px 2px;
+    box-shadow: inset 34px 0 38px -22px rgba(70, 38, 8, 0.55), inset -6px 0 14px -8px rgba(70, 38, 8, 0.35);
+}
+/* Lombada */
+.atalho-livro-fundo .atalho-livro-miolo::before { content: none; }
+.atalho-livro-fundo .atalho-livro-capa::after { content: ''; position: absolute; top: 14px; bottom: 30px; left: calc(18px + max(300px, (100% - 36px) * 0.32)); width: 2px; transform: translateX(-1px); background: linear-gradient(transparent, rgba(60, 32, 8, 0.55) 12%, rgba(60, 32, 8, 0.55) 88%, transparent); pointer-events: none; }
+.atalho-livro-fundo .atalho-livro-paginas {
+    column-count: auto; column-rule: none; display: block; min-height: 0; height: auto; padding: 24px 32px 28px 40px; background: none;
+    color: var(--livro-tinta); font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+}
+.atalho-livro-fundo .atalho-livro-modulo--largo, .atalho-livro-fundo .livro-arma-titulo, .atalho-livro-fundo .atalho-livro-paginas .golpe-opcoes { column-span: none; }
+.atalho-livro-fundo .atalho-livro-rodape { grid-column: 1 / -1; padding: 6px 0 2px; color: var(--livro-ouro); letter-spacing: 10px; opacity: 0.65; }
+
+/* ---- Página da esquerda: cabeçalho ---- */
+.atalho-livro-fundo .atalho-livro-cabeca { text-align: center; padding-bottom: 10px; border-bottom: 1px solid rgba(107, 74, 34, 0.45); position: relative; }
+.atalho-livro-fundo .atalho-livro-cabeca::after { content: '❦'; position: absolute; left: 50%; bottom: -0.72em; transform: translateX(-50%); padding: 0 8px; background: #efe2bf; color: var(--livro-vinho); font-size: 0.95em; line-height: 1; }
+.atalho-livro-fundo .atalho-livro-titulo { display: block; margin: 0; flex: none; white-space: normal; font-size: 1.7em; font-weight: normal; font-variant: small-caps; letter-spacing: 2px; color: var(--livro-vinho); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+.atalho-livro-fundo .atalho-livro-dono { margin-top: 2px; font-style: italic; font-size: 0.92em; color: var(--livro-tinta-suave); overflow-wrap: anywhere; }
+
+/* Alvo e Acerto */
+.atalho-livro-fundo .atalho-livro-barra .atalho-livro-topo { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 6px 0 0; padding: 10px 12px; border: 1px solid rgba(107, 74, 34, 0.45); border-radius: 6px; background: rgba(255, 255, 255, 0.28); font-size: 0.95em; }
+.atalho-livro-fundo .atalho-livro-topo .atalho-ataques-alvo { color: var(--livro-tinta); font-weight: bold; font-size: 1.05em; overflow-wrap: anywhere; }
+.atalho-livro-fundo .atalho-livro-topo .atalho-ataques-sem-alvo { color: var(--livro-tinta-suave); font-style: italic; }
+.atalho-livro-acerto { font-size: 0.82em; font-style: italic; line-height: 1.3; }
+.atalho-livro-acerto--liberado { color: #2f5d1f; }
+.atalho-livro-acerto--ignorado { color: #6b4a22; }
+.atalho-livro-acerto--aguardando { color: #8a3b00; }
+
+/* Energias: filetes de tinta */
+.atalho-livro-vitais { display: flex; flex-direction: column; gap: 6px; }
+.atalho-livro-vital { display: grid; grid-template-columns: 52px 1fr 38px; align-items: center; gap: 8px; font-size: 0.8em; }
+.atalho-livro-vital-nome { font-variant: small-caps; letter-spacing: 1px; color: var(--livro-tinta-suave); }
+.atalho-livro-vital-pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--livro-tinta); }
+.atalho-livro-vital-barra { position: relative; height: 7px; border-radius: 4px; background: rgba(107, 74, 34, 0.16); box-shadow: inset 0 1px 2px rgba(60, 32, 8, 0.35); overflow: hidden; }
+.atalho-livro-vital-barra > span { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--cor-vital, #7a1424); transition: width 0.4s ease; }
+.atalho-livro-vital--vida { --cor-vital: linear-gradient(90deg, #8b1e2d, #c0392b); }
+.atalho-livro-vital--mana { --cor-vital: linear-gradient(90deg, #1f4e8c, #3b7dd8); }
+.atalho-livro-vital--aura { --cor-vital: linear-gradient(90deg, #9a6a12, #d4a017); }
+.atalho-livro-vital--chakra { --cor-vital: linear-gradient(90deg, #1f6b5a, #2fa585); }
+.atalho-livro-vital--corpo { --cor-vital: linear-gradient(90deg, #5a3a1a, #8b5a2b); }
+
+/* Sumário (capítulos) */
+.atalho-livro-sumario-titulo { margin-top: 4px; text-align: center; font-variant: small-caps; letter-spacing: 4px; font-size: 0.9em; color: var(--livro-tinta-suave); }
+.atalho-livro-sumario-titulo::before, .atalho-livro-sumario-titulo::after { content: '—'; margin: 0 8px; opacity: 0.6; }
+.atalho-livro-fundo .atalho-livro-marcadores { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; margin: 0; }
+.atalho-livro-fundo .atalho-livro-marcador {
+    position: relative; display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0; padding: 9px 10px 9px 14px;
+    clip-path: none; border: none; border-radius: 4px; background: transparent; box-shadow: none; transform: none;
+    color: var(--livro-tinta); font-family: inherit; font-size: 1em; font-weight: normal; text-align: left; text-transform: none; letter-spacing: 0; cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+.atalho-livro-fundo .atalho-livro-marcador:hover { filter: none; transform: none; background: rgba(122, 20, 36, 0.07); color: var(--livro-vinho); }
+.atalho-livro-fundo .atalho-livro-marcador:focus-visible { outline: 2px solid var(--livro-vinho); outline-offset: 1px; filter: none; }
+.atalho-livro-marcador-num { min-width: 2.1em; font-variant: small-caps; color: var(--livro-tinta-suave); font-size: 0.85em; }
+.atalho-livro-marcador-nome { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.atalho-livro-marcador-pontos { flex: 1 1 12px; min-width: 12px; border-bottom: 2px dotted rgba(107, 74, 34, 0.45); transform: translateY(-4px); }
+.atalho-livro-fundo .atalho-livro-marcador small { flex: none; opacity: 1; font-size: 0.8em; color: var(--livro-tinta-suave); font-variant-numeric: tabular-nums; }
+/* Capítulo aberto: fita de veludo e tinta mais forte */
+.atalho-livro-fundo .atalho-livro-marcador.ativa { color: var(--livro-vinho); font-weight: bold; background: rgba(122, 20, 36, 0.1); transform: none; }
+.atalho-livro-fundo .atalho-livro-marcador.ativa::before { content: ''; position: absolute; left: -30px; top: 50%; width: 26px; height: 20px; transform: translateY(-50%); background: linear-gradient(#a1202f, #6b1220); clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
+.atalho-livro-fundo .atalho-livro-marcador.ativa small { color: var(--livro-vinho); }
+
+/* Teclas e fechar */
+.atalho-livro-teclas { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 0.74em; color: var(--livro-tinta-suave); font-style: italic; }
+.atalho-livro-teclas kbd { display: inline-block; min-width: 1.4em; margin: 0 1px; padding: 0 4px; border: 1px solid rgba(107, 74, 34, 0.55); border-bottom-width: 2px; border-radius: 3px; font-family: inherit; font-style: normal; font-size: 0.95em; text-align: center; color: var(--livro-tinta); background: rgba(255, 255, 255, 0.4); }
+.atalho-livro-fundo .atalho-livro-capa .atalho-livro-fechar {
+    position: absolute; top: -10px; right: -10px; z-index: 2; display: flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; margin: 0; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, #c4303f, #7a1424 60%, #4a0c16); color: #f8e7c4; font-size: 1.25em; font-weight: bold;
+    box-shadow: 0 0 0 3px rgba(122, 20, 36, 0.35), 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 -3px 6px rgba(0, 0, 0, 0.35); transition: transform 0.15s;
+}
+.atalho-livro-fundo .atalho-livro-capa .atalho-livro-fechar:hover { transform: scale(1.08) rotate(8deg); }
+.atalho-livro-fechar-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- Página da direita: cabeçalho do capítulo ---- */
+.atalho-livro-capitulo { margin: 0 0 18px; text-align: center; }
+.atalho-livro-capitulo-num { display: block; font-variant: small-caps; letter-spacing: 4px; font-size: 0.8em; color: var(--livro-tinta-suave); }
+.atalho-livro-fundo .atalho-livro-capitulo-titulo { margin: 2px 0 4px; font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif; font-size: 1.55em; font-weight: normal; color: var(--livro-tinta); letter-spacing: 1px; text-shadow: none; text-transform: none; }
+.atalho-livro-capitulo-sub { margin: 0 auto; max-width: 520px; padding-bottom: 12px; font-size: 0.86em; font-style: italic; color: var(--livro-tinta-suave); background: linear-gradient(90deg, transparent, rgba(107, 74, 34, 0.5), transparent) bottom / 70% 1px no-repeat; }
+/* O título interno de cada módulo repetia o do capítulo */
+.atalho-livro-fundo .atalho-livro-modulo .def-box > h4:first-child, .atalho-livro-fundo .atalho-livro-modulo .livro-arma-titulo { display: none !important; }
+
+/* Ataques Salvos: cartas lado a lado */
+.atalho-livro-fundo .atalho-livro-dica { margin: 0 0 12px; text-align: center; font-size: 0.82em; }
+.atalho-livro-fundo .atalho-livro-paginas > .atalho-ataques-aviso { margin: 0 0 8px; text-align: center; font-style: italic; color: #8a3b00; }
+.atalho-livro-fundo .atalho-livro-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.atalho-livro-fundo .atalho-livro-carta {
+    margin: 0; min-height: 112px; padding: 14px 14px 10px 50px; border-radius: 6px; border: 1px solid rgba(107, 74, 34, 0.45); border-left: none;
+    background: linear-gradient(90deg, rgba(122, 20, 36, 0.12) 0 6px, rgba(255, 255, 255, 0.34) 6px);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 5px rgba(70, 38, 8, 0.18); transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.atalho-livro-fundo .atalho-livro-carta:hover:not(:disabled) { transform: translateY(-2px); background: linear-gradient(90deg, #7a1424 0 6px, rgba(255, 255, 255, 0.5) 6px); box-shadow: 0 6px 14px rgba(70, 38, 8, 0.3); }
+.atalho-livro-fundo .atalho-livro-carta:focus-visible { outline: 2px solid var(--livro-vinho); outline-offset: 2px; }
+.atalho-livro-fundo .atalho-livro-carta .atalho-ataques-tecla { top: 14px; left: 14px; width: 26px; height: 26px; }
+.atalho-livro-fundo .atalho-livro-carta .atalho-ataques-nome { font-size: 1.08em; }
+.atalho-livro-fundo .atalho-livro-usar { margin-top: auto; padding: 3px 10px; border-radius: 12px; background: var(--livro-vinho); color: #f8e7c4; font-size: 0.74em; letter-spacing: 2px; }
+
+/* Arma */
+.atalho-livro-fundo .livro-arma .livro-arma-info { font-size: 0.95em; }
+.atalho-livro-fundo .livro-arma-rolar { border-radius: 8px; }
+
+/* Listas reaproveitadas: largura de uma página, botões de tinta */
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnicas-grade { align-items: stretch; gap: 4px; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnicas-grade .mapa-tecnica-chip,
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnica-chip { width: 100%; text-align: left; justify-content: flex-start; padding: 7px 12px !important; border-radius: 6px !important; border: 1px solid transparent !important; transition: background 0.15s, border-color 0.15s; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnica-chip:hover { background: rgba(122, 20, 36, 0.07) !important; border-color: rgba(107, 74, 34, 0.35) !important; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnica-chip.mapa-tecnica-chip--ligada { background: rgba(122, 20, 36, 0.1) !important; border-color: rgba(122, 20, 36, 0.45) !important; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnicas-pasta-topo { border-bottom: 1px solid rgba(107, 74, 34, 0.5) !important; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-defesa-passiva { text-align: left; padding: 6px 12px; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnicas-barra { flex-wrap: wrap; }
+.atalho-livro-fundo .atalho-livro-modulo .mapa-tecnicas-busca { flex: 1 1 180px; min-width: 0; }
+/* 🎯 Uso direto: tinta sobre pergaminho (era neon claro, ilegível no papel) */
+.atalho-livro-fundo .uso-direto-lista { margin-top: 14px; padding: 10px 12px; border: 1px solid rgba(107, 74, 34, 0.45) !important; border-radius: 6px; background: rgba(255, 255, 255, 0.28) !important; }
+.atalho-livro-fundo .uso-direto-lista .hab-titulo { color: var(--livro-vinho) !important; font-variant: small-caps; letter-spacing: 1px; }
+.atalho-livro-fundo .uso-direto-lista .uso-direto-cabeca { color: var(--livro-tinta) !important; }
+.atalho-livro-fundo .uso-direto--compacto { border-top-color: rgba(107, 74, 34, 0.3); }
+.atalho-livro-fundo .uso-direto-lista .btn-neon { background: var(--livro-vinho) !important; border-color: var(--livro-vinho) !important; color: #f8e7c4 !important; box-shadow: none !important; text-shadow: none !important; }
+/* ⚙️ Opções do golpe dentro do livro */
+.atalho-livro-fundo .golpe-opcoes { border-radius: 8px; }
+.atalho-livro-fundo .golpe-opcoes .btn-neon { background: transparent; border-color: var(--livro-tinta-suave); color: var(--livro-tinta); box-shadow: none; text-shadow: none; }
+.atalho-livro-fundo .golpe-opcoes .btn-neon:first-child { background: var(--livro-vinho); border-color: var(--livro-vinho); color: #f8e7c4; }
+
+/* Abrir: as páginas assentam */
+@keyframes atalho-livro-pagina { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.atalho-livro-fundo .atalho-livro-paginas > * { animation: atalho-livro-pagina 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+    .atalho-livro-fundo .atalho-livro-paginas > * { animation: none; }
+    .atalho-livro-fundo .atalho-livro-carta, .atalho-livro-fundo .atalho-livro-marcador, .atalho-livro-vital-barra > span, .atalho-livro-fundo .atalho-livro-capa .atalho-livro-fechar, .atalho-livro-fundo .atalho-livro-modulo .mapa-tecnica-chip { transition: none !important; }
+    .atalho-livro-fundo .atalho-livro-carta:hover:not(:disabled), .atalho-livro-fundo .atalho-livro-capa .atalho-livro-fechar:hover { transform: none; }
+}
+
+/* Janela média: o sumário perde os pontilhados para os nomes caberem numa linha */
+@media (max-width: 1150px) {
+    .atalho-livro-marcador-pontos { display: none; }
+    .atalho-livro-fundo .atalho-livro-marcador { justify-content: flex-start; font-size: 0.9em; padding-left: 8px; gap: 6px; }
+    .atalho-livro-marcador-num { min-width: 1.6em; }
+    .atalho-livro-marcador-nome { flex: 1 1 auto; }
+    .atalho-livro-fundo .atalho-livro-barra { padding: 22px 18px 14px 26px; }
+}
+/* Celular / janela estreita: uma página só; o sumário vira uma faixa de capítulos no topo */
+@media (max-width: 760px) {
+    .atalho-livro-fundo .atalho-livro-capa { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; padding: 10px 10px 4px; }
+    .atalho-livro-fundo .atalho-livro-capa::after { display: none; }
+    .atalho-livro-fundo .atalho-livro-barra { overflow: visible; gap: 8px; padding: 12px 12px 8px; border-radius: 10px 10px 2px 2px; box-shadow: inset 0 -20px 24px -18px rgba(70, 38, 8, 0.5); }
+    .atalho-livro-fundo .atalho-livro-miolo { border-radius: 2px 2px 10px 10px; box-shadow: inset 0 20px 24px -18px rgba(70, 38, 8, 0.5); }
+    .atalho-livro-fundo .atalho-livro-cabeca { padding-bottom: 4px; border-bottom: none; }
+    .atalho-livro-fundo .atalho-livro-cabeca::after, .atalho-livro-sumario-titulo, .atalho-livro-teclas, .atalho-livro-fundo .atalho-livro-dono { display: none; }
+    .atalho-livro-fundo .atalho-livro-titulo { display: block; font-size: 1.2em; }
+    .atalho-livro-fundo .atalho-livro-barra .atalho-livro-topo { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 6px 10px; }
+    .atalho-livro-vitais { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px 12px; }
+    .atalho-livro-vital { grid-template-columns: 44px 1fr 34px; font-size: 0.74em; }
+    .atalho-livro-fundo .atalho-livro-marcadores { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
+    .atalho-livro-fundo .atalho-livro-marcador { flex: none; width: auto; padding: 6px 12px; border: 1px solid rgba(107, 74, 34, 0.4); border-radius: 16px; white-space: nowrap; }
+    .atalho-livro-fundo .atalho-livro-marcador.ativa::before, .atalho-livro-marcador-num, .atalho-livro-marcador-pontos { display: none; }
+    .atalho-livro-fundo .atalho-livro-marcador.ativa { background: var(--livro-vinho); color: #f8e7c4; border-color: var(--livro-vinho); }
+    .atalho-livro-fundo .atalho-livro-marcador.ativa small { color: #f8e7c4; }
+    .atalho-livro-fundo .atalho-livro-paginas { padding: 16px 14px 20px; }
+    .atalho-livro-capitulo { margin-bottom: 12px; }
+    .atalho-livro-capitulo-num { display: none; }
+    .atalho-livro-fundo .atalho-livro-capitulo-titulo { font-size: 1.25em; }
+    .atalho-livro-fundo .atalho-livro-capa .atalho-livro-fechar { top: -6px; right: -6px; width: 40px; height: 40px; }
+    .atalho-livro-fundo .atalho-livro-grade { grid-template-columns: minmax(0, 1fr); }
+}
+
+.atalho-livro-fundo:focus { outline: none; }

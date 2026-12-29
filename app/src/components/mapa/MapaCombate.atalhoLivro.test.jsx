@@ -97,7 +97,7 @@ describe('MapaAtalhoAtaques livro - conteudo da carta', () => {
         expect(txt).toContain('✨ Golpe Rapido');
         expect(txt).toContain('✨ Escudo Etereo');
         expect(txt).toContain('🔮 Bola de Fogo');
-        expect(txt).toContain('▶ USAR');
+        expect(txt).toContain('USAR ▸');
     });
 
     it('marca "· como Poder" e "(inativa)" so quando aplicavel', () => {
