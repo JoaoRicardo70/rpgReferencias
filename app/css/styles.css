@@ -4555,6 +4555,7 @@ details.composicao-ficha[open] .composicao-ficha-resumo { display: none; }
 .cenario-dano-linha .input-neon { margin: 0; padding: 4px 6px; width: auto; }
 .cenario-dano-linha .input-neon.cenario-dano-bonus { width: 80px; }
 .cenario-dano .btn-neon { width: auto; margin: 6px 0 0 0; padding: 6px 12px; }
+.modo-logia-botao { width: auto; margin: 0; padding: 6px 12px; }
 .vantagens-detectados { margin: 6px 0; padding-left: 18px; font-size: 0.85em; color: #ccc; }
 .elemento-automatico { width: auto; margin: 4px 0; padding: 4px 10px; font-size: 0.8em; }
 

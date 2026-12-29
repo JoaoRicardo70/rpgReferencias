@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from '../../core/elementos';
+import { atravessouOCorpo, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
 import { concentracoesDe, lerConfigVantagens, nivelNaInteracao, passosDaVantagemElemental } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
@@ -285,7 +286,11 @@ export function DefesaFormProvider({ children }) {
         const nomeElementoInc = elementosDinamicos.find(e => e.id === elementoInc)?.nome;
         // O ajuste de circunstância vale UMA vez por golpe do Feed (um dano digitado depois não o herda).
         const ajusteRecebido = !danoVerdadeiro && golpeDoAutor && golpeDoAutor.ajusteGolpe && !(minhaFicha.combate && minhaFicha.combate.ajusteGolpeTs === golpeDoAutor.ts) ? golpeDoAutor.ajusteGolpe : 0;
-        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos, { armaRaridade: golpeDoAutor?.armaRaridade || '' });
+        // Um golpe que já recebi não vale para o próximo dano (ex.: uma queda) no Modo Logia.
+        const golpeRepetido = !!golpeDoAutor && !!minhaFicha.combate && minhaFicha.combate.elementoGolpeTs === golpeDoAutor.ts;
+        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos, {
+            armaRaridade: golpeDoAutor?.armaRaridade || '', energias: golpeRepetido ? undefined : energiasNoFeed(golpeDoAutor), logia: !!logiaLigada(minhaFicha, meuNome, useStore.getState?.()?.cenario),
+        });
         // 🛡️ Quem me golpeou tem um Domínio Simples que me alcança: minhas Resistências não valem e a Imunidade vira Resistência.
         if (!danoVerdadeiro && golpeDoAutor) {
             const stDs = useStore.getState?.() || {};
@@ -329,7 +334,7 @@ export function DefesaFormProvider({ children }) {
                 textoReflexo = descreverReflexo(usado, calculo, nomeAtacante || 'o atacante');
                 aplicarNoAtacante = () => {
                     if (!alvoAtacante || calculo.danoNoAtacante <= 0) return;
-                    const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { nivelInteracao: nivelNaInteracao(minhaFicha, elementoInc), verdadeiro: danoVerdadeiro, tiposDano: tiposRecebidos, cenario: usado.reflexo.modo === 'contra' ? useStore.getState?.()?.cenario : null }).final;
+                    const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { nivelInteracao: nivelNaInteracao(minhaFicha, elementoInc), energias: energiasNoFeed(golpeDoReflexo), verdadeiro: danoVerdadeiro, tiposDano: tiposRecebidos, cenario: usado.reflexo.modo === 'contra' ? useStore.getState?.()?.cenario : null }).final;
                     const fatorVida = fatorDaFicha(alvoAtacante.ficha);
                     const gv = gravarVidaDoAlvo(idAtacante, alvoAtacante, Math.max(0, (Number(alvoAtacante.hpAtual) || 0) - danoExibidoParaBruto(paraBarra(final, fatorVida))), { elemento: elementoInc, ...(fatorVida !== 1 && { pontos: final }) });
                     textosGatilhosAtacante = (gv && gv.textos) || [];
@@ -341,7 +346,7 @@ export function DefesaFormProvider({ children }) {
         // 🩸 Estados do golpe (feed.estadosGolpe) que ainda não entraram em mim: só se este Dano é o deste golpe e ele não foi devolvido por completo.
         const golpeDoDano = ultimoGolpeRecebido && ultimoGolpeRecebido.nome === nomeAtacante ? ultimoGolpeRecebido : null;
         const jaRecebi = golpeDoDano && minhaFicha.combate && minhaFicha.combate.estadosDoGolpeTs === golpeDoDano.ts;
-        const resolucao = !imune && golpeDoDano && Array.isArray(golpeDoDano.estadosGolpe) && golpeDoDano.estadosGolpe.length > 0 && !jaRecebi && !(usado && danoFinal === 0 && textoReflexo)
+        const resolucao = !imune && !atravessouOCorpo(passosDefesa) && golpeDoDano && Array.isArray(golpeDoDano.estadosGolpe) && golpeDoDano.estadosGolpe.length > 0 && !jaRecebi && !(usado && danoFinal === 0 && textoReflexo)
             ? resolverEstadosNoAlvo(bloqueado ? estadosNoBloqueio(golpeDoDano.estadosGolpe, bloqueado) : golpeDoDano.estadosGolpe, minhaFicha, { critico: !!golpeDoDano.golpeCritico })
             : null;
 
@@ -364,6 +369,8 @@ export function DefesaFormProvider({ children }) {
         const escolhaDoDono = imune || souEuMesmo === false ? undefined : criarEscolhaDoDono();
         updateFicha((ficha) => {
             if (golpeDoAutor && golpeDoAutor.ts) { if (!ficha.combate) ficha.combate = {}; ficha.combate.elementoGolpeTs = golpeDoAutor.ts; }
+            // 🌫️ O golpe atravessou o corpo: os estados dele também ficam para trás (não entram com o próximo dano).
+            if (golpeDoDano && atravessouOCorpo(passosDefesa)) { if (!ficha.combate) ficha.combate = {}; ficha.combate.estadosDoGolpeTs = golpeDoDano.ts; }
             if (evasao > 0) { if (!ficha.combate) ficha.combate = {}; ficha.combate.evasaoGolpeTs = golpeDaEvasao.ts; }
             if (ajusteRecebido) { if (!ficha.combate) ficha.combate = {}; ficha.combate.ajusteGolpeTs = golpeDoAutor.ts; }
             // 😴 O dano tira 1 carga de Dormindo e afins ANTES de o golpe pôr os estados dele (quem ele faz dormir não acorda com ele mesmo).

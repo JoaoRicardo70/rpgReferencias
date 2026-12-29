@@ -84,6 +84,7 @@ import { itemAnulado } from '../../core/anulacao';
 import { ABAS_CARTAO, ABA_CARTAO_PADRAO, arvoreDoGrimorio, caminhoAteOItem, resumoDaFilha } from '../../core/grimorioCartao';
 import { USOS_HABILIDADE, normalizarUsoHabilidade } from '../../core/usoHabilidade';
 import { VERTENTES } from '../../core/vertentes';
+import ModoLogia from '../combate/ModoLogia';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
@@ -1407,6 +1408,7 @@ export function PoderesAreaCentral() {
         <div style={{ width: '100%' }}>
             <PoderesNavegacaoLivro idBase={idBase} />
             <div id={`${idBase}-painel`} role="tabpanel" aria-labelledby={`${idBase}-aba-${abaAtual}`}>
+                <ModoLogia />
                 <EnsinamentosRecebidos tipo="poder" />
                 <PoderesImportadorIA />
                 <ModelosPoderAssistente />

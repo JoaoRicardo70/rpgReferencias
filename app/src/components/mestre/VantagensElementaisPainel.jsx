@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
+import LogiasMestre from './LogiasMestre';
 import { ELEMENTOS_DO_GOLPE } from '../../core/elementos';
-import { LIMITE_MARCAS, PADRAO_VANTAGENS, concentracoesDe, lerConfigVantagens, relacaoElemental, rotuloElemento } from '../../core/vantagemElemental';
+import { FONTE_MESTRE, LIMITE_MARCAS, PADRAO_VANTAGENS, concentracoesDe, lerConfigVantagens, relacaoElemental, rotuloElemento } from '../../core/vantagemElemental';
 import { ehNomeFantasma } from '../../core/ilusoes';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 
@@ -53,13 +54,13 @@ export default function VantagensElementaisPainel() {
     // O que o app já detecta sozinho nas fichas (Formas e Poderes ligados, arma imbuída, efeitos).
     const detectados = useMemo(() => (isMestre ? nomes : []).map((n) => {
         const ficha = n === meuNome ? minhaFicha : (personagens || {})[n];
-        return { nome: n, itens: concentracoesDe(ficha, '', cenario) };
+        return { nome: n, itens: concentracoesDe(ficha, n, cenario).filter(i => i.fonte !== FONTE_MESTRE) };
     }).filter(d => d.itens.length > 0), [isMestre, nomes, personagens, meuNome, minhaFicha, cenario]);
 
     if (!isMestre) return null;
     return (
         <details className="glass-panel ativo cenario-dano">
-            <summary>🌊 Vantagens Elementais {cfg.ligado ? (cfg.marcas.length > 0 ? `(${cfg.marcas.length} marca(s))` : '') : '(desligadas)'}</summary>
+            <summary>🌊 Vantagens Elementais e Modo Logia {cfg.ligado ? (cfg.marcas.length > 0 ? `(${cfg.marcas.length} marca(s))` : '') : '(desligadas)'}</summary>
             <p className="cenario-dano-nota">Um golpe forte contra o elemento que está no alvo causa mais dano; um fraco, menos. O Domínio de quem está em fraqueza diminui isso: cada nível a mais tira 1/4. Dano Verdadeiro ignora.</p>
             <div className="cenario-dano-linha">
                 <label><input type="checkbox" checked={cfg.ligado} onChange={e => { const ligado = e.target.checked; gravar(() => ({ ligado })); }} /> Ligadas</label>
@@ -94,6 +95,7 @@ export default function VantagensElementaisPainel() {
                 </select>
                 <button type="button" className="btn-neon" disabled={!nome || !elemento} onClick={marcar}>+ Marcar</button>
             </div>
+            <LogiasMestre nomes={nomes} />
         </details>
     );
 }

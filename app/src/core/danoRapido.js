@@ -8,6 +8,7 @@ import { calcularDisputaPoder, getPoderDeEntidade, aplicarDisputaAoDano, descrev
 import { escalarDanoPelaVida, getVidaMaxExibidaFicha } from './danoProporcional.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
+import { atravessouOCorpo, logiaLigada } from './modoLogia.js';
 import { passosDaVantagemElemental, nivelNaInteracao } from './vantagemElemental.js';
 import { rotuloAlvoDano } from './alvoDano.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
@@ -29,7 +30,8 @@ export function getVidaDoAlvoExibida(alvo, fichaDoAlvo) {
 //            danoDeDado, divisorMesa, pontosVida, fatorVida } (fatorVida: Vida de Combate do alvo)
 // `alvo` = { nome, ficha } (como na lista do Dano Rápido); `fichaDoAlvo` = a ficha mais
 // atual do alvo (a minha, se o alvo sou eu); `atacante` opcional, mesmo formato de `alvo`.
-export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, nivelDominioOverride = null, nivelDominioAtacante = 0, verdadeiro = false, atacante = null, danoDeDado = false, divisorMesa, pontosVida, fatorVida = 1, tiposDano = [], cenario = null, ajuste = 0 }) {
+// `energias` (Modo Logia) = as do golpe; sem informar, um ataque digitado pelo Mestre não tem energia e o que não vem de alguém (queda...) é desconhecido.
+export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, nivelDominioOverride = null, nivelDominioAtacante = 0, verdadeiro = false, atacante = null, danoDeDado = false, divisorMesa, pontosVida, fatorVida = 1, tiposDano = [], cenario = null, ajuste = 0, energias = atacante ? [] : undefined }) {
     const valorDigitado = Math.max(0, Math.floor(Number(dano)) || 0);
     if (!alvo) return null;
 
@@ -48,7 +50,9 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     // 🛡️ Reduções/Resistências da ficha do alvo + Domínio elemental, em SEQUÊNCIA (core/reducaoDano.js).
     const fichaReducao = fichaDoAlvo;
     const ehVerdadeiro = ehDanoVerdadeiro(verdadeiro);
-    let passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento, undefined, '', tiposDano);
+    let passos = ehVerdadeiro ? [] : getPassosReducaoDano(fichaReducao, elemento, undefined, '', tiposDano, {
+        energias, logia: !!logiaLigada(fichaReducao, alvo.nome, cenario),
+    });
     if (elemento && !ehVerdadeiro) {
         const elementoDaDefesa = passos.convertido ? rotuloAlvoDano(passos.convertido) : elemento;
         const nivelDefensor = nivelOverride !== null ? nivelOverride : getNivelDominio(fichaReducao, elementoDaDefesa);
@@ -76,7 +80,7 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     return {
         valorDigitado, baseDano, valorBruto, disputa, nivelOverride, nivelAtacante,
         reduzido, valor, valorRaw: danoExibidoParaBruto(valor), anulado,
-        verdadeiro: ehVerdadeiro, atravessou,
+        verdadeiro: ehVerdadeiro, atravessou, atravessouOCorpo: atravessouOCorpo(passos),
         textoReducao: ehVerdadeiro ? ' (Dano Verdadeiro)' : (reduzido.detalhe.length > 0 || atravessou ? ` (${[descreverReducoes(reduzido), atravessou].filter(Boolean).join(' · ')})` : ''),
         textoDisputa: disputa && disputa.ativa ? descreverDisputa(disputa) : '',
         vidaAntes: vida.atual, vidaDepois, vidaMax: vida.max, absorvidoEscudo, naBarra, fatorVida,

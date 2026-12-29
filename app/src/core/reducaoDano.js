@@ -31,8 +31,9 @@ import { normalizarTipoGolpe } from './tipoGolpe.js';
 import { PREFIXO_CATEGORIA, elementoNaCategoria, normalizarAlvoDano, rotuloAlvoDano } from './alvoDano.js';
 import { elementoConvertido } from './converterElemento.js';
 import {
-    PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, NATUREZA_OUTRA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
+    PREFIXO_TIPO_DANO, NATUREZA_ENERGETICA, NATUREZA_FISICA, NATUREZA_OUTRA, normalizarTiposDano, naturezasAtravessadas, naturezaDaReducao, naturezaDoEfeito, ehGolpeSemFisico, rotuloTipoDano
 } from './tiposDano.js';
+import { NOME_PASSO_LOGIA, ehFisicoSemEnergia } from './modoLogia.js';
 
 export const ATRIBUTO_REDUCAO_DANO = 'reducao_dano';
 export const ATRIBUTO_REDUCAO_DANO_FIXA = 'reducao_dano_fixa';
@@ -156,7 +157,8 @@ function comListaDeAtravessadas(passos) {
 // A lista devolvida tem a propriedade `atravessadas` (nomes das defesas que o golpe ignorou) e, se o portador converte o elemento
 // (core/converterElemento.js), `convertido` = o elemento em que o golpe virou.
 // `opcoes.armaRaridade`: raridade da arma do golpe (o Feed leva), para a Adaptação Infinita contar "armas avançadas".
-export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGolpe = '', tiposDano = [], { armaRaridade = '' } = {}) {
+// `opcoes.logia` + `opcoes.energias`: portador em Modo Logia (core/modoLogia.js) e as energias gastas no golpe (sem elas, não se sabe).
+export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGolpe = '', tiposDano = [], { armaRaridade = '', logia = false, energias } = {}) {
     const passos = comListaDeAtravessadas([]);
     if (!ficha || ehDanoVerdadeiro(elementoDoGolpe)) return passos;
     const convertido = elementoConvertido(ficha, elementoDoGolpe);
@@ -199,6 +201,8 @@ export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGo
         const { nome, percentual, fixo } = e;
         empurrar({ nome, ...(fixo ? { fixo } : { percentual }), origem: 'efeito' }, naturezaDaReducaoDeEfeito(ficha, e));
     });
+
+    if (logia && ehFisicoSemEnergia({ elemento, energias, tiposDano: tipos })) empurrar({ nome: NOME_PASSO_LOGIA, percentual: 100, origem: 'logia' }, NATUREZA_FISICA);
 
     const adaptada = resistenciaAdaptada(ficha, elementoDoGolpe, tipos);
     if (adaptada) empurrar({ nome: adaptada.nome, percentual: adaptada.percentual, origem: 'adaptacao' }, naturezaDaReducaoDeEfeito(ficha, { nome: adaptada.fonte, alvo: adaptada.tipo }));

@@ -57,14 +57,14 @@ export function forcaDoArremesso({ pctVida = 0, vantagem = 0 } = {}) {
 export const arremessoAutomaticoLigado = (cenario) => cenario?.arremessoManual !== true;
 
 // O que um golpe aplicado conta ao pedido de arremesso. vidaAntes/vidaDepois na escala gravada da Vida.
-export function dadosDoGolpe({ ficha, disputa, dano, vidaAntes, vidaDepois }) {
+export function dadosDoGolpe({ ficha, disputa, dano, vidaAntes, vidaDepois, atravessou = false }) {
     const maximo = (Number(getVidaMaxExibidaFicha(ficha)) || 0) * FATOR_EXIBICAO_VITAIS;
     const perdida = Math.max(0, (Number(vidaAntes) || 0) - (Number(vidaDepois) || 0));
     return {
         pct: maximo > 0 ? Math.min(100, (perdida / maximo) * 100) : 0,
         vantagem: disputa?.ativa ? vantagemDePoder(disputa.poderAtacante, disputa.poderDefensor) : 0,
         dano: Math.max(0, Number(dano) || 0),
-        anulado: !!(disputa?.ativa && disputa.fator <= 0),
+        anulado: !!atravessou || !!(disputa?.ativa && disputa.fator <= 0),
     };
 }
 

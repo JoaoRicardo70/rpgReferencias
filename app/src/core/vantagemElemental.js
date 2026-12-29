@@ -1,6 +1,6 @@
 // ==========================================
 // 🌊 VANTAGENS ENTRE ELEMENTOS — lógica pura. Um golpe de um elemento causa mais (ou menos) dano em quem está com OUTRO elemento concentrado
-// em si (Forma/Poder ligado, arma imbuída, efeito `elemento_no_corpo`, marca do Mestre) ou à sua volta. Regras do Mestre:
+// em si (Forma/Poder ligado, Modo Logia, arma imbuída, efeito `elemento_no_corpo`, marca do Mestre) ou à sua volta. Regras do Mestre:
 //   Básicos:   Água > Fogo > Vento > Terra > Raio > Água.          Avançados: Solar > Gelo > Natureza > Solar.
 //   Verdadeiros: mesmo ciclo, mas só um Verdadeiro leva vantagem sobre outro Verdadeiro (Fogo Verdadeiro não sofre nada de Água).
 //   Vácuo: usado ANTES (no golpe, ou já ativo no alvo) leva vantagem sobre os Avançados. Energia: neutra (só vence na Reação).
@@ -19,6 +19,7 @@ import { habilidadeEhSecreta } from './habilidadesPoder.js';
 import { buffsTemporariosDaFicha } from './suporte.js';
 import { ID_ARMA_IMBUIDA } from './imbuirArma.js';
 import { poderBloqueado } from './racas.js';
+import { NOME_PASSO_LOGIA, chaveDoNome, logiaLigada } from './modoLogia.js';
 
 const VENCE = {
     agua: 'fogo', fogo: 'vento', vento: 'terra', terra: 'raio', raio: 'agua',
@@ -30,6 +31,7 @@ const LEVE = { ether: ['luz', 'trevas'], caos: ['celestial', 'infernal'], cosmos
 
 export const PADRAO_VANTAGENS = { ligado: true, emSi: 50, emVolta: 25 };
 export const LIMITE_MARCAS = 60;
+export const FONTE_MESTRE = 'Mestre'; // fonte das marcas postas à mão
 export const NIVEIS_QUE_ANULAM = 4;
 
 const nomeDaChave = new Map(ELEMENTOS_SISTEMA.map(e => [e.id, e.nome]));
@@ -38,7 +40,6 @@ const percentual = (v, padrao) => {
     const n = parseFloat(v);
     return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : padrao;
 };
-const mesmoNome = (n) => String(n || '').replace(/[.#$\[\]\/]/g, '_').trim();
 
 function ler(elemento) {
     const chave = chaveElemento(elemento);
@@ -118,8 +119,11 @@ export function concentracoesDe(ficha, nome = '', cenario = null) {
         buffsTemporariosDaFicha(ficha).filter(b => b.id === ID_ARMA_IMBUIDA)
             .forEach(b => por(elementoDaArmaImbuida(b), 'si', b.nome));
     }
-    const eu = mesmoNome(nome);
-    if (eu) lerConfigVantagens(cenario).marcas.filter(m => mesmoNome(m.nome) === eu).forEach(m => por(m.elemento, m.onde === 'volta' ? 'volta' : 'si', 'Mestre'));
+    // 🌫️ Modo Logia: o corpo é o elemento.
+    const logia = logiaLigada(ficha, nome, cenario);
+    if (logia) por(logia, 'si', NOME_PASSO_LOGIA);
+    const eu = chaveDoNome(nome);
+    if (eu) lerConfigVantagens(cenario).marcas.filter(m => chaveDoNome(m.nome) === eu).forEach(m => por(m.elemento, m.onde === 'volta' ? 'volta' : 'si', FONTE_MESTRE));
     return achados;
 }
 

@@ -6,6 +6,7 @@ import { opcoesDeReacao, getRotuloEfeito } from '../../core/reacoes';
 import { getAcoesExibicao, alternarAcao } from '../../core/acoes';
 import { relacaoEntre } from '../../core/lados';
 import { chaveDoGolpe, dadosParaRerolar, rolarDeflexao, resolverAtacanteParaDeflexao, registrarDeflexao, deflexoesPendentes, consumirDeflexaoPendente, acharDanoDoGolpe, deflexoesExpiradas, expirarDeflexao } from '../../core/deflexao';
+import { energiasNoFeed } from '../../core/modoLogia';
 import { aplicarDanoDeflexao } from '../../services/deflexao';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { useAtorDosAvisos } from './AvisosDoAtor';
@@ -142,7 +143,7 @@ export default function ReacaoPrompt() {
             // que consumam antes de o Firebase sincronizar podem aplicar duas vezes; se a aba cair entre gravar e aplicar, o dano daquela Deflexão se perde.
             Promise.resolve(salvarFirebaseImediato()).catch(() => {}).then(() => {
                 const st = useStore.getState();
-                const r = aplicarDanoDeflexao({ atacante: d.atacante, dano: golpeDano.dano, elemento: golpeDano.elemento, tiposDano: golpeDano.tiposDano, ajuste: golpeDano.ajusteGolpe, personagens: st.personagens, divisorPoderMesa: st.divisorPoderMesa });
+                const r = aplicarDanoDeflexao({ atacante: d.atacante, dano: golpeDano.dano, elemento: golpeDano.elemento, tiposDano: golpeDano.tiposDano, ajuste: golpeDano.ajusteGolpe, energias: energiasNoFeed(golpeDano), personagens: st.personagens, divisorPoderMesa: st.divisorPoderMesa });
                 const texto = r.ok
                     ? `🔁 Deflexão de ${meuNome}: o golpe voltou e ${d.atacante} recebeu ${Math.floor(r.final).toLocaleString('pt-BR')} de dano.`
                     : `🔁 Deflexão de ${meuNome} acertou, mas ${r.motivo} (dano do golpe: ${Math.floor(Number(golpeDano.dano) || 0).toLocaleString('pt-BR')}; peça ao Mestre para aplicar).`;

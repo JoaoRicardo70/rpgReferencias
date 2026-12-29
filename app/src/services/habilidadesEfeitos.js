@@ -5,6 +5,8 @@
 // Quem é "local" grava pela própria ficha; os outros recebem só os campos que mudam.
 // ==========================================
 import { normalizarTiposDano } from '../core/tiposDano';
+import { ehExpansao } from '../core/expansaoDominio';
+import { energiasDaHabilidade, textoAtravessou } from '../core/modoLogia';
 import useStore from '../stores/useStore';
 import { salvarCamposPersonagem, salvarFichaSilencioso, aplicarDanoDireto } from './firebase-sync';
 import { aplicarDanoEmPersonagem, cargasPerdidasComDano } from './danoAlvo';
@@ -105,13 +107,15 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     // 🛡️ Regra de PvP: jogador não machuca jogador fora de combate.
     // 🔏 Marcas do golpe (core/marcas.js): as do Poder de onde a Habilidade vem (ex.: Selo).
     const marcasGolpe = normalizarMarcas(poder && poder.marcas);
-    const liberados = lista.filter((n) => {
+    let liberados = lista.filter((n) => {
         const motivo = habilidadeAgride(hab) ? (motivoNaoAgredir(usuario.nome, n, usuario.comoMestre) || (n !== usuario.nome ? bloqueioPorImunidade(fichaDe(n), marcasGolpe, n) : '')) : '';
         if (motivo) textos.push(motivo.startsWith(n) ? motivo : `${n}: ${motivo}`);
         return !motivo;
     });
 
+    const atravessados = new Set(); // 🌫️ Modo Logia: o golpe Físico passou por eles, nada mais desta Habilidade pega
     if (hab.dano) {
+        const energias = energiasDaHabilidade(hab, poder, semArremesso || ehExpansao(poder));
         const rolagem = rolarDanoDaHabilidade(hab.dano, rng);
         if (rolagem && rolagem.total > 0) {
             textos.push(`💥 Dano: ${rolagem.texto}`);
@@ -125,10 +129,11 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
                 const calculo = calcularDanoRapido({
                     alvo: { nome: n, ficha }, fichaDoAlvo: ficha, dano: comEstados.dano, danoDeDado: rolagem.ehDado, elemento,
                     verdadeiro: hab.dano.verdadeiro === true, tiposDano: hab.dano.tiposDano,
-                    atacante: proprio ? null : { nome: usuario.nome, ficha: fichaUsuario },
+                    atacante: proprio ? null : { nome: usuario.nome, ficha: fichaUsuario }, energias: proprio ? null : energias,
                     nivelDominioAtacante: elemento && fichaUsuario ? getNivelDominio(fichaUsuario, elemento) : 0,
                     divisorMesa: estado().divisorPoderMesa, pontosVida: getPontosVidaTotal(estado().cenario), fatorVida: fatorDaFicha(ficha), cenario: estado().cenario,
                 });
+                if (calculo && calculo.atravessouOCorpo) { atravessados.add(n); textos.push(textoAtravessou(n)); return; }
                 if (!calculo || calculo.anulado || calculo.valor <= 0) {
                     if (!calculo || calculo.anulado) dadosArremesso[n] = { anulado: true }; // anulado pelo Poder não arremessa, mesmo com Empurra
                     textos.push(`${n}: o golpe não surtiu efeito`);
@@ -174,6 +179,8 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             });
         }
     }
+
+    if (atravessados.size > 0) liberados = liberados.filter(n => !atravessados.has(n));
 
     if (hab.estados && hab.estados.length) {
         const estadosDoUso = fixarTestesResistidos(hab.estados, fichaUsuario); // ⚔️ teste resistido: quem usa rola uma vez para todos

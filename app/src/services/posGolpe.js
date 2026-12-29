@@ -4,6 +4,7 @@
 // ficam só as escritas no Firebase (nunca a ficha inteira: só o campo que mudou).
 // ==========================================
 import useStore from '../stores/useStore';
+import { textoAtravessou } from '../core/modoLogia';
 import { salvarCamposPersonagem } from './firebase-sync';
 import { aplicarEstadoComDuracao, estenderEstadosNegativos } from '../core/duracaoEstados';
 import { nomeDoEstado, iconeDoEstado, danoAoSerAtingido, descreverDanoDeEstados } from '../core/condicoes';
@@ -128,9 +129,11 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
     const roubado = {}; // energia -> bruto tirado dos alvos pelo dreno com `roubar` (vai para quem acertou)
     return {
         // `bloqueado` (core/bloqueioParcial.js): o alvo segurou o golpe, mas parte dele passou; é o que vale dos efeitos do golpe neste alvo.
-        aplicar(idAlvo, alvoDoGolpe, danoNoAlvo, { bloqueado = '' } = {}) {
+        // `atravessou` (core/modoLogia.js): o golpe Físico passou pelo corpo elemental do alvo; nada dele pega.
+        aplicar(idAlvo, alvoDoGolpe, danoNoAlvo, { bloqueado = '', atravessou = false } = {}) {
             let alvo = alvoDoGolpe;
             if (!alvo) return danoNoAlvo;
+            if (atravessou) { textos.push(textoAtravessou(alvo.nome)); return 0; }
             const estadosDoAlvo = bloqueado ? estadosNoBloqueio(estados, bloqueado) : estados;
             const noAlvo = bloqueado ? aoAcertarNoBloqueio(noAlvoCheio, bloqueado) : noAlvoCheio;
             // 🛡️ God Mode (Imunidade total do alvo-personagem): ignora TUDO — nada de Reflexo, estados do golpe, 'Ao acertar' no alvo, escudo
