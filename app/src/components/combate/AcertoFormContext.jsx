@@ -234,6 +234,7 @@ export function AcertoFormProvider({ children }) {
             novoCenario.zonas.push({
                 id: idDaZonaCriada,
                 nome: `Zona de ${meuNome} (${elementoZona})`,
+                elemento: elementoZona, // conta como elemento em volta de quem está dentro (core/elementosEmVolta.js)
                 x: centroExplosao.x,
                 y: centroExplosao.y,
                 z: centroExplosao.z || 0,

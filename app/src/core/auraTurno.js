@@ -16,7 +16,7 @@
 import { normalizarDireto } from './usoDireto.js';
 import { normalizarValorDano, rolarDanoDaHabilidade } from './habilidadesPoder.js';
 import { getPosicaoEntidade } from './alcance.js';
-import { ehAlvoPersonagem, nomeAlvoPersonagem } from './alvoCombate.js';
+import { ehAlvoPersonagem, nomeAlvoPersonagem } from './idAlvo.js';
 import { escalaDaCena, estaDerrotado, posicaoDentro } from './expansaoDominio.js';
 import { relacaoEntre } from './lados.js';
 import { emPlanosDiferentes, chavesDePlanosAbertos } from './planoExpansao.js';

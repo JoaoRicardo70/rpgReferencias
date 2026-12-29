@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from '../../core/elementos';
-import { atravessouOCorpo, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
+import { atravessouOCorpo, chaveDoNome, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
+import { emVoltaNaMesa } from '../../core/elementosEmVolta';
 import { concentracoesDe, lerConfigVantagens, nivelNaInteracao, passosDaVantagemElemental } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
@@ -103,9 +104,9 @@ export function DefesaFormProvider({ children }) {
         return (golpe && golpe.elemento && (idElementoDoGolpe(golpe.elemento) || golpe.elemento)) || 'fisico';
     })();
 
-    // 🌊 O que está concentrado em mim e pesa nas vantagens entre elementos.
+    // 🌊 O que está concentrado em mim e pesa nas vantagens entre elementos (a aura secreta de outro não é citada).
     const cenario = useStore(s => s.cenario);
-    const elementosEmMim = useMemo(() => (lerConfigVantagens(cenario).ligado ? concentracoesDe(minhaFicha, meuNome, cenario) : []), [minhaFicha, meuNome, cenario]);
+    const elementosEmMim = useMemo(() => (lerConfigVantagens(cenario).ligado ? concentracoesDe(minhaFicha, meuNome, cenario, emVoltaNaMesa(minhaFicha, cenario)).filter(c => !(c.oculto && c.onde === 'volta' && c.dono !== chaveDoNome(meuNome))) : []), [minhaFicha, meuNome, cenario, personagens]);
 
     const opcoesAtacante = useMemo(() => Object.keys(personagens || {})
         .filter(n => n && n !== meuNome && personagens[n])
@@ -303,6 +304,7 @@ export function DefesaFormProvider({ children }) {
             const fichaDeQuemGolpeou = nomeAtacante ? (personagens || {})[nomeAtacante] || (personagens || {})[String(nomeAtacante).replace(/[.#$\[\]\/]/g, '_').trim()] : null;
             passosDefesa.push(...passosDaVantagemElemental({
                 elemento: passosDefesa.convertido || elementoInc, nivelAtacante: nivelNaInteracao(fichaDeQuemGolpeou, elementoInc), fichaAlvo: minhaFicha, nomeAlvo: meuNome, cenario: useStore.getState?.()?.cenario,
+                emVolta: emVoltaNaMesa(minhaFicha, useStore.getState?.()?.cenario),
             }));
         }
         // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).

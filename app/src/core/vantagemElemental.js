@@ -1,6 +1,6 @@
 // ==========================================
 // 🌊 VANTAGENS ENTRE ELEMENTOS — lógica pura. Um golpe de um elemento causa mais (ou menos) dano em quem está com OUTRO elemento concentrado
-// em si (Forma/Poder ligado, Modo Logia, arma imbuída, efeito `elemento_no_corpo`, marca do Mestre) ou à sua volta. Regras do Mestre:
+// em si (Forma/Poder ligado, Modo Logia, arma imbuída, efeito `elemento_no_corpo`, marca do Mestre) ou à sua volta (Zonas, auras, Expansões e Cena: core/elementosEmVolta.js). Regras do Mestre:
 //   Básicos:   Água > Fogo > Vento > Terra > Raio > Água.          Avançados: Solar > Gelo > Natureza > Solar.
 //   Verdadeiros: mesmo ciclo, mas só um Verdadeiro leva vantagem sobre outro Verdadeiro (Fogo Verdadeiro não sofre nada de Água).
 //   Vácuo: usado ANTES (no golpe, ou já ativo no alvo) leva vantagem sobre os Avançados. Energia: neutra (só vence na Reação).
@@ -106,9 +106,10 @@ const elementosDosEfeitos = (ficha) => listarEfeitosDeAtributo(ficha, ATRIBUTO_E
 }).filter(Boolean);
 
 // Elementos concentrados num personagem: [{ elemento, onde: 'si' | 'volta', fonte, oculto? }]. Saber usar um elemento não conta: tem de estar ligado.
-export function concentracoesDe(ficha, nome = '', cenario = null) {
+// `emVolta` = o que o Mapa e a Cena põem à volta dele (core/elementosEmVolta.js).
+export function concentracoesDe(ficha, nome = '', cenario = null, emVolta = []) {
     const achados = [];
-    const por = (elemento, onde, fonte, oculto = false) => { if (ler(elemento)) achados.push({ elemento, onde, fonte, ...(oculto ? { oculto: true } : {}) }); };
+    const por = (elemento, onde, fonte, oculto = false, dono = '') => { if (ler(elemento)) achados.push({ elemento, onde, fonte, ...(oculto ? { oculto: true } : {}), ...(dono ? { dono } : {}) }); };
     if (ficha) {
         fontesDoGolpe(ficha).poderes.forEach((p) => { if (!soNoGolpe(p) && ehElemental(p.vertente) && !poderBloqueado(cenario, ficha, p).bloqueado) por(p.elemento, 'si', p.nome || 'Habilidade', habilidadeEhSecreta(p)); });
         // O que só vem de uma Habilidade secreta não é citado no Feed.
@@ -124,6 +125,7 @@ export function concentracoesDe(ficha, nome = '', cenario = null) {
     if (logia) por(logia, 'si', NOME_PASSO_LOGIA);
     const eu = chaveDoNome(nome);
     if (eu) lerConfigVantagens(cenario).marcas.filter(m => chaveDoNome(m.nome) === eu).forEach(m => por(m.elemento, m.onde === 'volta' ? 'volta' : 'si', FONTE_MESTRE));
+    lista(emVolta).forEach(e => { if (e) por(e.elemento, 'volta', e.fonte, e.oculto === true, e.dono); });
     return achados;
 }
 
@@ -137,12 +139,12 @@ export function elementoDaArmaImbuida(buff) {
 // Passos de dano (formato de core/reducaoDano.js: percentual negativo = causa mais) deste golpe contra o alvo. No máximo UM passo:
 // de cada elemento vale só a fonte mais forte; elementos diferentes somam e se cancelam, até o maior dos dois limites.
 // `nivelAtacante` = Domínio de quem golpeia no elemento do golpe.
-export function passosDaVantagemElemental({ elemento, nivelAtacante = 0, fichaAlvo, nomeAlvo = '', cenario = null } = {}) {
+export function passosDaVantagemElemental({ elemento, nivelAtacante = 0, fichaAlvo, nomeAlvo = '', cenario = null, emVolta = [] } = {}) {
     if (!ler(elemento)) return [];
     const cfg = lerConfigVantagens(cenario);
     if (!cfg.ligado) return [];
     const porElemento = new Map();
-    concentracoesDe(fichaAlvo, nomeAlvo, cenario).forEach((c) => {
+    concentracoesDe(fichaAlvo, nomeAlvo, cenario, emVolta).forEach((c) => {
         const relacao = relacaoElemental(elemento, c.elemento);
         if (!relacao) return;
         const nivelAlvo = nivelNaInteracao(fichaAlvo, c.elemento);

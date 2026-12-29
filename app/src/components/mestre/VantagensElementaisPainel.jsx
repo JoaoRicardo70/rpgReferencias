@@ -3,6 +3,7 @@ import useStore from '../../stores/useStore';
 import LogiasMestre from './LogiasMestre';
 import { ELEMENTOS_DO_GOLPE } from '../../core/elementos';
 import { FONTE_MESTRE, LIMITE_MARCAS, PADRAO_VANTAGENS, concentracoesDe, lerConfigVantagens, relacaoElemental, rotuloElemento } from '../../core/vantagemElemental';
+import { FONTE_CENA, elementosDaCena, emVoltaNaMesa } from '../../core/elementosEmVolta';
 import { ehNomeFantasma } from '../../core/ilusoes';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
 
@@ -51,10 +52,21 @@ export default function VantagensElementaisPainel() {
         setElemento('');
     };
 
-    // O que o app já detecta sozinho nas fichas (Formas e Poderes ligados, arma imbuída, efeitos).
+    const cenaId = (cenario && cenario.ativa) || 'default';
+    const daCena = elementosDaCena(cenario, cenaId);
+    const gravarCena = (mudar) => {
+        const novo = JSON.parse(JSON.stringify(useStore.getState().cenario || {}));
+        const id = novo.ativa || 'default';
+        if (!novo.lista) novo.lista = {};
+        if (!novo.lista[id]) novo.lista[id] = { nome: 'Cenário Inicial' };
+        novo.lista[id].elementos = mudar(elementosDaCena(novo, id));
+        Promise.resolve(salvarCenarioCompleto(novo)).then((ok) => { if (ok === false) adicionarAviso?.('Não foi possível gravar o elemento da Cena no servidor.', 'alerta'); });
+    };
+
+    // O que o app já detecta sozinho (Formas e Poderes ligados, arma imbuída, efeitos; Zonas, auras e Expansões em volta).
     const detectados = useMemo(() => (isMestre ? nomes : []).map((n) => {
         const ficha = n === meuNome ? minhaFicha : (personagens || {})[n];
-        return { nome: n, itens: concentracoesDe(ficha, n, cenario).filter(i => i.fonte !== FONTE_MESTRE) };
+        return { nome: n, itens: concentracoesDe(ficha, n, cenario, emVoltaNaMesa(ficha, cenario)).filter(i => i.fonte !== FONTE_MESTRE && i.fonte !== FONTE_CENA) };
     }).filter(d => d.itens.length > 0), [isMestre, nomes, personagens, meuNome, minhaFicha, cenario]);
 
     if (!isMestre) return null;
@@ -70,9 +82,17 @@ export default function VantagensElementaisPainel() {
             </div>
             {detectados.length > 0 && (
                 <ul className="vantagens-detectados" aria-label="Detectados nas fichas">
-                    {detectados.map(d => <li key={d.nome}><strong>{d.nome}</strong>: {d.itens.map(i => `${rotuloElemento(i.elemento)} (${i.fonte})`).join(', ')}</li>)}
+                    {detectados.map(d => <li key={d.nome}><strong>{d.nome}</strong>: {d.itens.map(i => `${rotuloElemento(i.elemento)} (${i.onde === 'volta' ? 'em volta, ' : ''}${i.fonte})`).join(', ')}</li>)}
                 </ul>
             )}
+            <p className="cenario-dano-nota">Elementos da Cena ativa{cenario?.lista?.[cenaId]?.nome ? ` (${cenario.lista[cenaId].nome})` : ''}: ficam em volta de todos que estão nela (chuva: Água; floresta: Natureza). Se um modificador de "Cenário e Tipos de Dano" já faz isso, use só um dos dois.</p>
+            <div className="cenario-dano-linha">
+                {daCena.map(e => <button key={e} type="button" className="btn-neon" aria-label={`Tirar ${rotuloElemento(e)} da Cena`} onClick={() => gravarCena(l => l.filter(x => x !== e))}>{rotuloElemento(e)} ✖</button>)}
+                <select className="input-neon" aria-label="Pôr um elemento na Cena" value="" onChange={(ev) => { const id = ev.target.value; if (id) gravarCena(l => (l.includes(id) ? l : [...l, id])); }}>
+                    <option value="">+ Elemento da Cena…</option>
+                    {GRUPOS.map(g => <optgroup key={g.titulo} label={g.titulo}>{g.itens.filter(e => !daCena.includes(e.id)).map(e => <option key={e.id} value={e.id}>{e.icone} {e.nome}</option>)}</optgroup>)}
+                </select>
+            </div>
             <p className="cenario-dano-nota">Pôr um elemento em alguém (vale até você tirar):</p>
             {cfg.marcas.map(m => (
                 <div key={m.id} className="cenario-dano-linha">

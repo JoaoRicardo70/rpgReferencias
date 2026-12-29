@@ -17,6 +17,8 @@ import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { passosSobDominioSimples } from './dominioSimples.js';
 import { atravessouOCorpo, logiaLigada } from './modoLogia.js';
 import { passosDaVantagemElemental } from './vantagemElemental.js';
+import { emVoltaNaMesa } from './elementosEmVolta.js';
+import { PREFIXO_ALVO_PERSONAGEM, idAlvoPersonagem, ehAlvoPersonagem, nomeAlvoPersonagem } from './idAlvo.js';
 import { motivoOutroPlano, chavesDePlanosAbertos } from './planoExpansao.js';
 import useStore from '../stores/useStore.js';
 import { ehNpc, getTipoPersonagem, TIPO_JOGADOR } from './tipoPersonagem.js';
@@ -36,19 +38,7 @@ export function chavesDePlanosAbertosDaMesa() {
 
 const cenarioDaMesa = () => { try { return (useStore.getState && useStore.getState().cenario) || null; } catch (e) { return null; } };
 
-export const PREFIXO_ALVO_PERSONAGEM = 'pj:';
-
-export function idAlvoPersonagem(nome) {
-    return `${PREFIXO_ALVO_PERSONAGEM}${nome}`;
-}
-
-export function ehAlvoPersonagem(id) {
-    return typeof id === 'string' && id.startsWith(PREFIXO_ALVO_PERSONAGEM) && id.length > PREFIXO_ALVO_PERSONAGEM.length;
-}
-
-export function nomeAlvoPersonagem(id) {
-    return ehAlvoPersonagem(id) ? id.slice(PREFIXO_ALVO_PERSONAGEM.length) : null;
-}
+export { PREFIXO_ALVO_PERSONAGEM, idAlvoPersonagem, ehAlvoPersonagem, nomeAlvoPersonagem };
 
 // Alvo a partir da ficha de um personagem. Defesa = a maior entre Evasiva e Resistência
 // (mesma regra da Gaveta de NPCs). Devolve null sem ficha.
@@ -142,7 +132,7 @@ export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, niv
     if (dominioSimples) passos = passosSobDominioSimples(passos);
     // A configuração e as marcas do Mestre valem mesmo quando a Cena não entra na conta (golpe devolvido).
     passos.push(...passosDaVantagemElemental({
-        elemento: passos.convertido || elemento, nivelAtacante: nivelInteracao ?? nivelAtacante, fichaAlvo: alvo.ficha, nomeAlvo, cenario: cenarioAgora,
+        elemento: passos.convertido || elemento, nivelAtacante: nivelInteracao ?? nivelAtacante, fichaAlvo: alvo.ficha, nomeAlvo, cenario: cenarioAgora, emVolta: emVoltaNaMesa(alvo.ficha, cenarioAgora),
     }));
     passos.push(...passosDoCenario(cenario, { elemento, tipoGolpe, tiposDano, ajuste }));
     const atravessou = textoAtravessadas(passos, tiposDano);
