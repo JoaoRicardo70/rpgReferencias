@@ -255,6 +255,8 @@ export function AtaqueFormProvider({ children }) {
     // ⚔️ A Arma Espiritual equipada (virtual) também conta como arma; ela rola à parte no calcularDano.
     const armaEspiritualEquipada = useMemo(() => armaVirtualDaArmaEspiritual(minhaFicha), [minhaFicha]);
     const armaEquipada = armaInventario || armaEspiritualEquipada || undefined;
+    // ♾️ Raridade da arma do golpe para a Adaptação Infinita de quem recebe (a relíquia virtual não tem raridade: Espiritual ou Fantasma Nobre).
+    const raridadeDaArma = armaEquipada ? String(armaEquipada.raridade || (armaEquipada === armaEspiritualEquipada ? (chaveReliquiaEmUso(minhaFicha) === 'fantasmaNobre' ? 'fantasma nobre' : 'espiritual') : '')) : '';
     // 🔒 Habilidades de Raça bloqueadas (não despertou / Domínio insuficiente) não entram no golpe, mesmo que estejam ligadas.
     const cenarioRacas = useStore(s => s.cenario);
     // 🌳 O que perdeu o requisito (core/requisitosHabilidade.js) não entra no golpe, mesmo se ainda estiver marcado como ligado.
@@ -843,7 +845,7 @@ export function AtaqueFormProvider({ children }) {
                         // 💥 Estados do alvo que somam dano a todo golpe que o atinge (core/condicoes.js > danoAoSerAtingido).
                         const comEstados = danoComEstadosDoAlvo(danoEscalado, dData.ficha, dDataBruto.nome);
                         if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
-                        const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final, { bloqueado: alvoHit.bloqueado });
+                        const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final, { bloqueado: alvoHit.bloqueado });
                         const hpAntesD = hpDe(idD, dData);
                         const fatorVidaD = fatorDaFicha(dData.ficha);
                         const naBarraD = paraBarra(danoNoAlvo, fatorVidaD);
@@ -881,7 +883,7 @@ export function AtaqueFormProvider({ children }) {
             if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
             const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
             // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
-            const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
+            const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
             const danoNoAlvo = posGolpe.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
             // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
             const hpAnterior = hpDe(alvoSelecionado, alvoAtaque);
@@ -983,6 +985,8 @@ export function AtaqueFormProvider({ children }) {
             armaStr: result.armaStr, detalheConta: (ehReuso ? `<div class="reuso-rotulo">${rotuloDoReuso(reuso.reut, reuso.indice, reuso.total)}</div>` : '') + result.detalheConta + textoAlvos,
             ...(ehReuso ? { reuso: { indice: reuso.indice, total: reuso.total } } : {}),
             elemento: elementoAtivo, 
+            // ♾️ Raridade da arma do golpe: a Adaptação Infinita de quem recebe conta "armas avançadas" (core/adaptacaoInfinita.js).
+            ...(raridadeDaArma ? { armaRaridade: raridadeDaArma } : {}),
             ...(estadosParaDefensor.length > 0 ? { estadosGolpe: estadosParaDefensor, golpeCritico: !!(isCriticoNormal || isCriticoFatal) } : {}),
             // Nível do golpe (para o evento `atingido` de quem defende pela aba Defesa); feed antigo sem este campo cai no golpeCritico.
             golpeNivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'),
@@ -1038,7 +1042,7 @@ export function AtaqueFormProvider({ children }) {
         updateFicha, armaStatusUsados, armaEnergiaCombustao, armaPercEnergia,
         critNormalMin, critNormalMax, critFatalMin, critFatalMax, skillConfigs,
         minhaFicha, forcarCritNormal, autoCritNormal, forcarCritFatal, autoCritFatal, criticoPorEfeito, souMestre, souEuMesmo,
-        alvoAtaque, alvoSelecionado, meuNome, nomeNoFeed, setAbaAtiva, poderesAtivos, magiasOfensivas, armaEquipada, feedCombate, personagens, elementoAtivo, divisorPoderMesa, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, escolhaTiposGolpe
+        alvoAtaque, alvoSelecionado, meuNome, nomeNoFeed, setAbaAtiva, poderesAtivos, magiasOfensivas, armaEquipada, raridadeDaArma, feedCombate, personagens, elementoAtivo, divisorPoderMesa, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, escolhaTiposGolpe
     ]);
 
     // Os reusos (laço no fim do 1º golpe) chamam a versão MAIS RECENTE da função pelo ref.

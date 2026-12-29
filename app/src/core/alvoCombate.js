@@ -118,11 +118,11 @@ export function resolverAlvoCombate(idAlvo, { personagens, meuNome, divisorPoder
 // Reduções/Resistências do PERSONAGEM atingido (ficha) + Domínio elemental, em sequência.
 // Sem redução nenhuma devolve o dano como veio. nivelAtacante = Domínio de quem golpeou.
 // `dominioSimples` = o golpe vem do dono de um Domínio Simples que alcança o alvo (core/dominioSimples.js): Resistências ignoradas.
-export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0, dominioSimples = false } = {}) {
+export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0, dominioSimples = false, armaRaridade = '' } = {}) {
     const inicial = Math.max(0, Number(dano) || 0);
     if (ehDanoVerdadeiro(verdadeiro)) return { final: inicial, detalhe: [], texto: TEXTO_DANO_VERDADEIRO };
     if (!alvo || !alvo.isPersonagem) return { final: inicial, detalhe: [], texto: '' };
-    let passos = getPassosReducaoDano(alvo.ficha, elemento, undefined, tipoGolpe, tiposDano);
+    let passos = getPassosReducaoDano(alvo.ficha, elemento, undefined, tipoGolpe, tiposDano, { armaRaridade });
     if (elemento) {
         const elementoDaDefesa = passos.convertido ? rotuloAlvoDano(passos.convertido) : elemento;
         const nivelDefensor = nivelDefensorOverride !== null && nivelDefensorOverride !== undefined && nivelDefensorOverride !== ''

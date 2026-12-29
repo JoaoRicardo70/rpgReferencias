@@ -44,10 +44,11 @@ export const LIMITE_DIFICULDADE_ANALISE = 99;
 const LIMITE_CONTAGEM = 9999;
 
 // Golpes para Resistência e para Imunidade por categoria (lista do usuário). `imune: null` = só chega a Resistência.
-// "Ataques básicos" = golpe sem elemento (Físico/Cinético).
+// "Ataques básicos" = golpe sem elemento (Físico/Cinético) com arma comum/rara ou sem arma; "armas avançadas" = golpe sem elemento com
+// arma de raridade Avançada (o Feed leva `armaRaridade`). Armas acima disso (Lendária, Espiritual, Fantasma Nobre) não estão na lista.
 export const TABELA_ADAPTACAO_INFINITA = [
     { id: 'basicos', rotulo: 'Elementos básicos e ataques básicos', resiste: 2, imune: 4, niveis: ['basicos', 'fisico'] },
-    { id: 'basicos_verdadeiros', rotulo: 'Elementos básicos verdadeiros', resiste: 3, imune: 4, niveis: ['basicos_verdadeiros'] },
+    { id: 'basicos_verdadeiros', rotulo: 'Elementos básicos verdadeiros e armas avançadas', resiste: 3, imune: 4, niveis: ['basicos_verdadeiros', 'armas_avancadas'] },
     { id: 'avancados', rotulo: 'Elementos avançados, Luz, Escuridão e Éter', resiste: 4, imune: 5, niveis: ['avancados', 'primordiais'] },
     { id: 'avancados_verdadeiros', rotulo: 'Elementos avançados verdadeiros, Infernal, Celestial e Caos', resiste: 5, imune: 6, niveis: ['avancados_verdadeiros', 'primordiais_verdadeiros'] },
     { id: 'absolutos', rotulo: 'Destruição, Criação e Cosmos', resiste: 6, imune: null, niveis: ['absolutos'] },
@@ -85,10 +86,19 @@ export function definirRegra(ficha, id, ligada) {
 // Apelidos que a tabela de níveis não conhece ("Escuridão" é o Trevas do app).
 const APELIDOS_INFINITOS = { escuridao: 'trevas', treva: 'trevas', eter: 'ether' };
 const semAcento = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-export function chaveDoGolpe(elemento) {
+// Prefixos (sem acento) das raridades acima de "avançada": as do Arsenal (Lendária, Espiritual, Fantasma Nobre) e as do Relicário
+// (Lendário, Mítico, Divino, Singular). Viram 'outro:arma_<prefixo>'.
+const RARIDADES_FORA_DA_LISTA = ['lendari', 'espiritual', 'fantasma', 'mitic', 'divin', 'singular'];
+export function chaveDoGolpe(elemento, armaRaridade = '') {
     const base = chaveElemento(elemento || '');
     const el = APELIDOS_INFINITOS[semAcento(base)] || base;
-    if (!el || el === 'fisico' || el === 'cinetico' || el === 'neutro') return 'fisico:fisico';
+    if (!el || el === 'fisico' || el === 'cinetico' || el === 'neutro') {
+        const raridade = semAcento(armaRaridade);
+        if (raridade === 'avancada') return 'armas_avancadas:avancada';
+        const fora = RARIDADES_FORA_DA_LISTA.find(r => raridade.startsWith(r));
+        if (fora) return `outro:arma_${fora}`;
+        return 'fisico:fisico';
+    }
     const verdadeiro = /\sverdadeir[oa]\s*$/.test(semAcento(elemento));
     const nivel = getNivelLimiteDados(verdadeiro ? `${el} Verdadeiro` : el);
     return `${nivel ? nivel.id : 'outro'}:${paraChave(el)}`;
@@ -102,10 +112,10 @@ const tiposDe = (ficha) => objeto(ficha && ficha.combate && ficha.combate.adapta
 export const estadoDaLuta = (ficha) => objeto(ficha && ficha.combate && ficha.combate.adaptacaoInfinita);
 
 // Resistência (50) ou Imunidade (100) contra um golpe do `elemento`, ou null. Lido por core/reducaoDano.js.
-export function resistenciaInfinita(ficha, elemento) {
+export function resistenciaInfinita(ficha, elemento, armaRaridade = '') {
     if (!algumaRegraLigada(ficha)) return null;
     const dados = tiposDe(ficha);
-    const chave = chaveDoGolpe(elemento);
+    const chave = chaveDoGolpe(elemento, armaRaridade);
     if (regraLigada(ficha, 'queda') && objeto(dados.imunes)[chave] === true) return { nome: 'Adaptação Infinita (imune ao que já usaram)', percentual: 100, chave };
     if (!regraLigada(ficha, 'resistencia')) return null;
     const linha = linhaDaChave(chave);
@@ -176,6 +186,8 @@ const NOME_DO_ELEMENTO = new Map(ELEMENTOS_SISTEMA.map(e => [e.id, e.nome]));
 export function rotuloDaChave(chave) {
     const [nivel, el] = String(chave || '').split(':');
     if (nivel === 'fisico') return 'Físico (ataques básicos)';
+    if (nivel === 'armas_avancadas') return 'Armas avançadas';
+    if (nivel === 'outro' && String(el || '').startsWith('arma_')) return `Arma ${({ lendari: 'Lendária', espiritual: 'Espiritual', fantasma: 'Fantasma Nobre', mitic: 'Mítica', divin: 'Divina', singular: 'Singular' })[String(el).slice(5)] || ''}`.trim();
     const bruto = String(el || '').replace(/_/g, ' ');
     const nome = NOME_DO_ELEMENTO.get(el) || `${bruto.charAt(0).toUpperCase()}${bruto.slice(1)}`;
     return `${nome}${NOMES_NIVEL[nivel] || ''}`;
@@ -189,7 +201,7 @@ export function contarGolpesInfinitos(ficha, golpes) {
     const dados = ficha.combate.adaptacaoTipos;
     if (!dados) return false;
     const niveis = { ...objeto(dados.niveis) };
-    golpes.forEach((g) => { const c = chaveDoGolpe(g && g.elemento); niveis[c] = Math.min(LIMITE_CONTAGEM, inteiro(niveis[c]) + 1); });
+    golpes.forEach((g) => { const c = chaveDoGolpe(g && g.elemento, g && g.armaRaridade); niveis[c] = Math.min(LIMITE_CONTAGEM, inteiro(niveis[c]) + 1); });
     dados.niveis = niveis;
     dados.total = Math.min(1e9, inteiro(dados.total) + golpes.length);
     return true;

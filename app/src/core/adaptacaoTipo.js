@@ -83,7 +83,7 @@ export function golpesRecebidos(feed, chaves, nome) {
     const novas = new Set(chaves);
     return (Array.isArray(feed) ? feed : [])
         .filter(e => e && novas.has(e._chave) && !mesmoNome(e.nome, nome) && atingidosPeloGolpe(e, feed).some(n => mesmoNome(n, nome)))
-        .map(e => ({ chave: e._chave, ts: e.ts, tipos: tiposDoGolpe(e.elemento, e.tiposDano), elemento: e.elemento || '' }))
+        .map(e => ({ chave: e._chave, ts: e.ts, tipos: tiposDoGolpe(e.elemento, e.tiposDano), elemento: e.elemento || '', armaRaridade: e.armaRaridade || '' }))
         .sort((a, b) => (a.chave < b.chave ? -1 : 1));
 }
 
@@ -99,7 +99,7 @@ export function registrarGolpesRecebidos(ficha, golpes) {
         // ♾️ Adaptação Infinita (core/adaptacaoInfinita.js): conta também por elemento e nível, com o total de golpes da luta.
         if (precisaContarGolpes(ficha)) contarGolpesInfinitos(ficha, [g]);
         dados.marco = g.chave;
-        dados.ultimo = { ts: g.ts ?? null, tipos: [...g.tipos], ...(precisaContarGolpes(ficha) ? { nivel: chaveDoGolpe(g.elemento) } : {}) };
+        dados.ultimo = { ts: g.ts ?? null, tipos: [...g.tipos], ...(precisaContarGolpes(ficha) ? { nivel: chaveDoGolpe(g.elemento, g.armaRaridade) } : {}) };
         mudou = true;
     });
     return mudou;

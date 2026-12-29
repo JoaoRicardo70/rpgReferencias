@@ -155,7 +155,8 @@ function comListaDeAtravessadas(passos) {
 // `tiposDano` (opcional, core/tiposDano.js): reduções com alvo `dano:...` e os tipos que ATRAVESSAM defesas (Lacerante/Necrótico).
 // A lista devolvida tem a propriedade `atravessadas` (nomes das defesas que o golpe ignorou) e, se o portador converte o elemento
 // (core/converterElemento.js), `convertido` = o elemento em que o golpe virou.
-export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGolpe = '', tiposDano = []) {
+// `opcoes.armaRaridade`: raridade da arma do golpe (o Feed leva), para a Adaptação Infinita contar "armas avançadas".
+export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGolpe = '', tiposDano = [], { armaRaridade = '' } = {}) {
     const passos = comListaDeAtravessadas([]);
     if (!ficha || ehDanoVerdadeiro(elementoDoGolpe)) return passos;
     const convertido = elementoConvertido(ficha, elementoDoGolpe);
@@ -203,7 +204,7 @@ export function getPassosReducaoDano(ficha, elementoDoGolpe, nomeDoGolpe, tipoGo
     if (adaptada) empurrar({ nome: adaptada.nome, percentual: adaptada.percentual, origem: 'adaptacao' }, naturezaDaReducaoDeEfeito(ficha, { nome: adaptada.fonte, alvo: adaptada.tipo }));
     // ♾️ Adaptação Infinita (core/adaptacaoInfinita.js): Resistente/Imune pelo número de golpes do mesmo elemento, ou imune a tudo depois de cair a 0.
     // Pelo elemento ORIGINAL do golpe (o mesmo que o Feed contou), como a Adaptação por tipo logo acima.
-    const infinita = resistenciaInfinita(ficha, elementoDoGolpe);
+    const infinita = resistenciaInfinita(ficha, elementoDoGolpe, armaRaridade);
     if (infinita) empurrar({ nome: infinita.nome, percentual: infinita.percentual, origem: 'adaptacao' }, NATUREZA_OUTRA);
 
     const af = ficha.afinidades;

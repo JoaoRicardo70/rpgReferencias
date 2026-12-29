@@ -272,7 +272,7 @@ export function DefesaFormProvider({ children }) {
         const nomeElementoInc = elementosDinamicos.find(e => e.id === elementoInc)?.nome;
         // O ajuste de circunstância vale UMA vez por golpe do Feed (um dano digitado depois não o herda).
         const ajusteRecebido = !danoVerdadeiro && golpeDoAutor && golpeDoAutor.ajusteGolpe && !(minhaFicha.combate && minhaFicha.combate.ajusteGolpeTs === golpeDoAutor.ts) ? golpeDoAutor.ajusteGolpe : 0;
-        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos);
+        let passosDefesa = danoVerdadeiro ? [] : getPassosReducaoDano(fichaSemContarOGolpe(minhaFicha, golpeDoAutor), elementoInc, nomeElementoInc, tipoGolpeDoAtacante, tiposRecebidos, { armaRaridade: golpeDoAutor?.armaRaridade || '' });
         // 🛡️ Quem me golpeou tem um Domínio Simples que me alcança: minhas Resistências não valem e a Imunidade vira Resistência.
         if (!danoVerdadeiro && golpeDoAutor) {
             const stDs = useStore.getState?.() || {};
