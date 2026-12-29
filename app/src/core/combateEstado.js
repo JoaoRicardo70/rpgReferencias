@@ -55,6 +55,7 @@ export function iniciarCombateNoCenario(cenario, cenaId, agora = Date.now()) {
     const id = cenaId || 'default';
     novo.combates = { ...(novo.combates || {}), [id]: { ativo: true, rodada: 1, iniciadoEm: agora } };
     novo.turnoAtualIndex = 0;
+    delete novo.vezAtualChave; delete novo.vezAtualIndice; delete novo.vezAtualOrdem; // quem começa é gravado por quem inicia (MapaFormContext > iniciarCombate)
     return novo;
 }
 
@@ -66,7 +67,7 @@ export function encerrarCombateNoCenario(cenario, cenaId, { resetarTurno = true 
         delete novo.combates[id];
         if (Object.keys(novo.combates).length === 0) delete novo.combates;
     }
-    if (resetarTurno) novo.turnoAtualIndex = 0;
+    if (resetarTurno) { novo.turnoAtualIndex = 0; delete novo.vezAtualChave; delete novo.vezAtualIndice; delete novo.vezAtualOrdem; }
     return novo;
 }
 

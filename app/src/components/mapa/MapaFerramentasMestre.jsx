@@ -13,7 +13,8 @@ import { iconeTipoPersonagem } from '../../core/tipoPersonagem';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { agruparNpcsPorFamilia, cenarioComTokensOcultos, posicoesLivres, getVidaMaxBrutaNpc, camposPosicaoNaCena, nomeDaCopia, fichaCopiaDeNpc } from '../../core/gavetaNpc';
 import DisputaPoderResumo from '../combate/DisputaPoderResumo';
-import { salvarCenarioCompleto, salvarCamposPersonagem } from '../../services/firebase-sync';
+import { salvarCenarioCompleto, salvarCamposPersonagem, enviarParaFeed } from '../../services/firebase-sync';
+import { rolarIniciativaDaFicha, textoDaRolagem } from '../../core/iniciativaRolagem';
 import { criarPersonagemNaMesa } from '../../services/midia-sync';
 import { ELEMENTOS_OPCOES } from '../poderes/PoderesSubComponents';
 import { FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
@@ -232,7 +233,7 @@ const GavetaNpcLinha = React.memo(function GavetaNpcLinha({ nome, ficha, divisor
 // (core/gavetaNpc.js). Depois é só colocar na ordem de turno pelo painel de Iniciativa.
 export function MapaMestreGavetaTokens() {
     const ctx = useMapaForm();
-    const { isMestre, isModoRP, mestreVendoRP, jogadores, cenaRenderId, tamanhoMapa } = ctx || {};
+    const { isMestre, isModoRP, mestreVendoRP, jogadores, cenaRenderId, tamanhoMapa, combateAtivo } = ctx || {};
     const ladoMapa = tamanhoMapa || TAMANHO_CENARIO; // 🗺️ NPC novo procura casa livre no mapa inteiro da cena
     const divisorPoderMesa = useStore(s => s.divisorPoderMesa);
     const [busca, setBusca] = useState('');
@@ -240,6 +241,13 @@ export function MapaMestreGavetaTokens() {
     const [aberta, setAberta] = useState({});
     const copiando = useRef(false);
     const [oculto, setOculto] = useState(false);
+    // 🎲 Já entra na ordem de turno com iniciativa rolada (1d20 + bônus). Sem escolha feita, segue o combate: ligado com combate iniciado.
+    const [rolarIniciativaEscolha, setRolarIniciativa] = useState(null);
+    const rolarIniciativa = rolarIniciativaEscolha === null ? combateAtivo === true : rolarIniciativaEscolha;
+    const iniciativaDe = useCallback((ficha) => (rolarIniciativa ? rolarIniciativaDaFicha(ficha) : null), [rolarIniciativa]);
+    const anunciarIniciativas = useCallback((linhas) => {
+        if (linhas.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🎲 Iniciativa ao entrar: ${linhas.join(' · ')}` });
+    }, []);
     // Entrar oculto: o nome do personagem vai pra cenario.tokensOcultos (o Mestre vê, os jogadores não); "Revelar" fica no Resumo do token.
     const ocultarNomes = useCallback((nomes) => {
         if (oculto && nomes.length) salvarCenarioCompleto(cenarioComTokensOcultos(useStore.getState().cenario, nomes));
@@ -259,25 +267,38 @@ export function MapaMestreGavetaTokens() {
         copiando.current = true;
         let falhas = 0;
         const criados = [];
+        const linhas = [];
         try {
+            // Os nomes saem um a um (sem repetir); as fichas são criadas JUNTAS (10 cópias entram de uma vez, sem esperar uma por uma).
+            const pedidos = [];
             for (let i = 0; i < qtd; i++) {
                 const novoNome = nomeDaCopia(nome, nomes);
                 nomes.push(novoNome);
-                if (!(await criarPersonagemNaMesa(novoNome, fichaCopiaDeNpc(ficha, camposPosicaoNaCena(cenaRenderId, livres[i]))))) falhas += 1;
-                else criados.push(novoNome);
+                const rolagem = iniciativaDe(ficha);
+                const campos = { ...camposPosicaoNaCena(cenaRenderId, livres[i]), ...(rolagem ? { iniciativa: rolagem.total } : {}) };
+                pedidos.push(Promise.resolve(criarPersonagemNaMesa(novoNome, fichaCopiaDeNpc(ficha, campos))).catch(() => false)
+                    .then((ok) => { if (ok) { criados.push(novoNome); if (rolagem) linhas.push(textoDaRolagem(novoNome, rolagem)); } else falhas += 1; }));
             }
+            await Promise.all(pedidos);
         } finally { copiando.current = false; }
         ocultarNomes(criados);
+        // Oculto não aparece no Feed (os jogadores leriam o nome).
+        if (!oculto) anunciarIniciativas(linhas);
         if (falhas > 0) window.alert(`${falhas} cópia(s) não puderam ser criadas (o nome já existe ou o servidor recusou).`);
-    }, [quantidade, jogadores, cenaRenderId, ocultarNomes, ladoMapa]);
+    }, [quantidade, jogadores, cenaRenderId, ocultarNomes, ladoMapa, iniciativaDe, oculto, anunciarIniciativas]);
 
     // 🧍 A própria ficha do NPC entra na cena (sem cópia), na primeira casa livre.
     const colocarFicha = useCallback((nome) => {
         const ocupadas = Object.values(jogadores || {}).map(f => getPosicaoEntidade(f, cenaRenderId));
         const [pos] = posicoesLivres(ocupadas, 1, ladoMapa);
-        salvarCamposPersonagem(nome, camposPosicaoNaCena(cenaRenderId, pos));
+        const ficha = (jogadores || {})[nome];
+        // Quem já está na ordem (iniciativa > 0) não rola de novo.
+        const rolagem = ficha && Number(ficha.iniciativa) > 0 ? null : iniciativaDe(ficha);
+        salvarCamposPersonagem(nome, { ...camposPosicaoNaCena(cenaRenderId, pos), ...(rolagem ? { iniciativa: rolagem.total } : {}) });
         ocultarNomes([nome]);
-    }, [jogadores, cenaRenderId, ocultarNomes, ladoMapa]);
+        const jaOculto = (useStore.getState().cenario?.tokensOcultos || []).includes(nome);
+        if (rolagem && !oculto && !jaOculto) anunciarIniciativas([textoDaRolagem(nome, rolagem)]);
+    }, [jogadores, cenaRenderId, ocultarNomes, ladoMapa, iniciativaDe, oculto, anunciarIniciativas]);
     const fichaNaCena = (ficha) => { const p = getPosicaoEntidade(ficha, cenaRenderId); return !!(p && p.x !== undefined && (p.cenaId || 'default') === (cenaRenderId || 'default')); };
 
     if (!ctx) return FALLBACK;
@@ -296,6 +317,9 @@ export function MapaMestreGavetaTokens() {
                 </label>
                 <label className="gaveta-check" title="Entra no Mapa escondido dos jogadores. Use 🙈/👁️ no Resumo do token para revelar.">
                     <input type="checkbox" checked={oculto} onChange={e => setOculto(e.target.checked)} /> 👻 Entrar oculto
+                </label>
+                <label className="gaveta-check" title="Já entra na ordem de turno com iniciativa rolada (1d20 + bônus de Iniciativa da ficha)">
+                    <input type="checkbox" checked={rolarIniciativa} onChange={e => setRolarIniciativa(e.target.checked)} /> 🎲 Já rola iniciativa
                 </label>
             </div>
 

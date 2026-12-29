@@ -1,4 +1,7 @@
 import { ocultoPara } from '../../core/invocacao';
+import { estaDerrotado } from '../../core/expansaoDominio';
+import { conexaoDaForca } from '../../core/forca';
+import ForcaPainel from '../forca/ForcaPainel';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
@@ -539,14 +542,15 @@ export function MapaIniciativaTracker() {
     const ctx = useMapaForm();
     const {
         minhaFicha, iniciativaInput, setIniciativaInput, isMestre, sairDoCombate, encerrarCombate, descansar,
-        setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, ordemIniciativa, turnoAtualIndex, jogadorHistory,
+        setMinhaIniciativa, rolarMinhaIniciativa, rolarIniciativaDosNpcs, avancarTurno, combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, ordemIniciativa, turnoAtualIndex, jogadorHistory,
         setJogadorHistory, feedCombate, getAvatarInfo, fmt, jogadorDaVez, infoDaVez, cenario,
         jogadores, cenaRenderId, inspecao, inspecionar, meuNome, cegueira = null
     } = ctx || {};
     // 🕶️ Cego sem distinguir (core/percepcaoCega.js): a barra só mostra o próprio personagem.
     const naoDistingue = cegueira !== null && cegueira < 2;
     const escondidos = useNomesEscondidos();
-    const vezOculta = !!jogadorDaVez && ((naoDistingue && jogadorDaVez.nome !== meuNome) || escondidos.includes(jogadorDaVez.nome));
+    const vezOculta = !!jogadorDaVez && ((naoDistingue && jogadorDaVez.nome !== meuNome) || escondidos.includes(jogadorDaVez.nome)
+        || ocultoPara({ nome: jogadorDaVez.nome, ficha: jogadorDaVez.ficha, tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }));
 
     const todasEntidades = useMemo(() => {
         // Jogador pode ter a posição no sistema novo (posicoes[cenaId]) ou no antigo (posicao.cenaId) —
@@ -558,8 +562,24 @@ export function MapaIniciativaTracker() {
             return !!(f.posicao && (f.posicao.cenaId || 'default') === cenaRenderId);
         };
         const js = Object.entries(jogadores || {}).filter(([n, f]) => estaNaCena(f)).map(([n, f]) => ({ id: n, nome: n, ficha: f, init: f.iniciativa || 0 }));
-        return js.sort((a, b) => b.init - a.init);
-    }, [jogadores, cenaRenderId]);
+        // 🔢 Na MESMA ordem dos turnos (ordemIniciativa: iniciativa + ordem arrumada pelo Mestre), com a posição na fila; quem ainda
+        // não rolou vem depois, por nome. Antes a barra ordenava só pela iniciativa e podia discordar da ordem real.
+        // Jogador: só conta quem ele vê (um NPC oculto na fila não deixa "buraco" na numeração).
+        const ordemVisivel = (ordemIniciativa || []).filter(e => isMestre || !ocultoPara({ nome: e.nome, ficha: e.ficha, tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }));
+        const posicao = new Map(ordemVisivel.map((e, i) => [e.nome, i]));
+        return js
+            .map(e => ({ ...e, ordem: posicao.has(e.nome) ? posicao.get(e.nome) : null }))
+            .sort((a, b) => {
+                if (a.ordem !== null && b.ordem !== null) return a.ordem - b.ordem;
+                if (a.ordem !== null) return -1;
+                if (b.ordem !== null) return 1;
+                return (b.init - a.init) || a.nome.localeCompare(b.nome, 'pt-BR');
+            });
+    }, [jogadores, cenaRenderId, ordemIniciativa, isMestre, cenario?.tokensOcultos, meuNome]);
+    const totalOrdem = (ordemIniciativa || []).length;
+    const indiceVez = totalOrdem > 0 ? ((turnoAtualIndex % totalOrdem) + totalOrdem) % totalOrdem : -1;
+    const nomeDaVez = indiceVez >= 0 ? ordemIniciativa[indiceVez]?.nome : null;
+    const nomeProximo = totalOrdem > 1 && combateAtivo !== false ? ordemIniciativa[(indiceVez + 1) % totalOrdem]?.nome : null;
 
     if (!ctx) return null;
 
@@ -584,6 +604,7 @@ export function MapaIniciativaTracker() {
                         <input className="input-neon" type="number" value={iniciativaInput} onChange={e => setIniciativaInput(e.target.value)} style={{ width: 50, padding: 4, height: 26, margin: 0 }} />
                         <button className="btn-neon btn-gold" onClick={setMinhaIniciativa} title="Usar o número digitado como Iniciativa" style={{ padding: '2px 8px', fontSize: '0.8em', margin: 0 }}>Definir</button>
                         <button className="btn-neon btn-gold" onClick={rolarMinhaIniciativa} title="1d20 + bônus de efeitos de Iniciativa (nada mais)" style={{ padding: '2px 8px', fontSize: '0.8em', margin: 0 }}>🎲 Rolar</button>
+                        {isMestre && rolarIniciativaDosNpcs && <button className="btn-neon btn-gold mapa-turno-npcs" onClick={rolarIniciativaDosNpcs} title="Rola 1d20 + bônus para todo NPC desta cena que ainda está sem iniciativa">🎲 NPCs</button>}
                     </div>
                 </div>
                 <div style={{ display: 'flex', gap: 10 }}>
@@ -608,9 +629,11 @@ export function MapaIniciativaTracker() {
 
                         const info = getAvatarInfo(entidade.ficha);
                         const isRolled = entidade.init > 0;
-                        const isActive = isRolled && (ordemIniciativa || []).length > 0 && (ordemIniciativa[turnoAtualIndex % ordemIniciativa.length]?.nome === entidade.nome);
+                        const isActive = isRolled && entidade.ordem !== null && entidade.nome === nomeDaVez;
+                        const ehProximo = !isActive && !!nomeProximo && entidade.nome === nomeProximo;
+                        const caido = estaDerrotado(entidade.ficha);
                         return (
-                            <div key={entidade.id} style={{ position: 'relative' }}>
+                            <div key={entidade.id} style={{ position: 'relative' }} data-ordem-turno={entidade.ordem !== null ? entidade.ordem + 1 : undefined} data-proximo={ehProximo || undefined}>
                                 <div
                                     onClick={() => { setJogadorHistory(entidade.nome); inspecionar('jogador', entidade.id); }}
                                     title={`${entidade.nome} — clique para ver o resumo`}
@@ -622,8 +645,12 @@ export function MapaIniciativaTracker() {
                                     backgroundImage: urlSeguraParaCss(info.img) || 'none', backgroundSize: 'cover', backgroundPosition: 'top center', 
                                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '0.7em', color: 'white', textShadow: '1px 1px 2px black' 
                                 }}>{!info.img && entidade.nome.charAt(0)}</div>
+                                {/* 🔢 Posição na fila do turno, ⏭️ quem joga depois e 💀 quem está caído (Vida 0 ou inconsciente) */}
+                                {entidade.ordem !== null && <span className={`mapa-turno-posicao${isActive ? ' mapa-turno-posicao--vez' : ''}`} aria-label={`${entidade.ordem + 1}º na ordem de turno`}>{entidade.ordem + 1}</span>}
+                                {ehProximo && <span className="mapa-turno-proximo" title="Joga depois" aria-label="Próximo a jogar">⏭️</span>}
+                                {caido && <span className="mapa-turno-caido" title="Caído (Vida 0 ou inconsciente)" aria-label="Caído">💀</span>}
                                 <span className="lado-selo-posicao"><SeloEquipe cenario={cenario} entidade={entidade} isMestre={!!isMestre} /></span>
-                                {isMestre && <button onClick={(e) => toggleVisibilidadeToken(e, dynamicTokenId => toggleVisibilidadeToken(e, entidade.id))} style={{ position: 'absolute', top: -5, right: -5, background: isOculto ? '#ff003c' : '#000', borderRadius: '50%', padding: '2px 4px', fontSize: '10px', cursor: 'pointer', border: '1px solid #fff' }}>{isOculto ? '👻' : '👁️'}</button>}
+                                {isMestre && <button onClick={(e) => toggleVisibilidadeToken(e, entidade.id)} style={{ position: 'absolute', top: -5, right: -5, background: isOculto ? '#ff003c' : '#000', borderRadius: '50%', padding: '2px 4px', fontSize: '10px', cursor: 'pointer', border: '1px solid #fff' }}>{isOculto ? '👻' : '👁️'}</button>}
                             </div>
                         );
                     })
@@ -658,6 +685,10 @@ export function MapaIniciativaTracker() {
                     <div>
                         <div style={{ color: '#fff', fontWeight: 'bold', fontSize: '1.1em' }}>{jogadorDaVez.nome}</div>
                         {infoDaVez?.forma && <div style={{ color: '#00ffcc', fontSize: '0.8em' }}>{infoDaVez.forma}</div>}
+                        {/* ⏭️ Quem joga depois (nunca revela quem está oculto ou com o nome escondido para quem vê) */}
+                        {nomeProximo && !naoDistingue && !escondidos.includes(nomeProximo) && !ocultoPara({ nome: nomeProximo, ficha: (jogadores || {})[nomeProximo], tokensOcultos: cenario?.tokensOcultos, isMestre, meuNome }) && (
+                            <div className="mapa-turno-depois">⏭️ Depois: {nomeProximo}</div>
+                        )}
                     </div>
                 </div>
             )}
@@ -855,12 +886,16 @@ export function MapaAtalhoAtaques() {
     const magias = ((minhaFicha && minhaFicha.ataquesElementais) || SEM_ATAQUES).filter(Boolean);
     const armasInv = ((minhaFicha && minhaFicha.inventario) || SEM_ATAQUES).filter(i => i && i.tipo === 'arma');
     const reducoesFicha = ((minhaFicha && minhaFicha.reducoesDano) || SEM_ATAQUES).filter(Boolean);
+    const conexaoForca = minhaFicha ? conexaoDaForca(minhaFicha) : null;
+    const tecnicasForca = conexaoForca && conexaoForca.acesso ? Object.keys(conexaoForca.tecnicas || {}).length : 0;
     const abasLivro = [
         ataqueCtx && { id: 'arma', rotulo: '🗡️ Arma', total: armasInv.length },
         slots.length > 0 && { id: 'ataques', rotulo: '⚔️ Ataques Salvos', total: slots.length },
         poderesCtx && poderes.length > 0 && { id: 'tecnicas', rotulo: '✨ Habilidades · Formas · Poderes', total: poderes.length, ligadas: poderes.filter(p => p && p.ativa).length },
         elemCtx && magias.length > 0 && { id: 'elementais', rotulo: '🌪️ Técnicas Elementais', total: magias.length, ligadas: magias.filter(m => m && m.equipado).length },
-        reducoesFicha.length > 0 && { id: 'defesas', rotulo: '🛡️ Defesas', total: reducoesFicha.length, ligadas: reducoesFicha.filter(r => habilidadeEstaLigada(r)).length }
+        reducoesFicha.length > 0 && { id: 'defesas', rotulo: '🛡️ Defesas', total: reducoesFicha.length, ligadas: reducoesFicha.filter(r => habilidadeEstaLigada(r)).length },
+        // 🌌 A Força também no Mapa (o mesmo painel do capítulo Força do Combate): só com conexão liberada pelo Mestre.
+        tecnicasForca > 0 && { id: 'forca', rotulo: '🌌 Força', total: tecnicasForca }
     ].filter(Boolean);
     const temConteudo = abasLivro.length > 0;
     // Se a aba escolhida some (ex.: o último ataque salvo foi apagado), cai na primeira que existe.
@@ -984,6 +1019,7 @@ export function MapaAtalhoAtaques() {
                         </>)}
                         {abaEfetiva === 'tecnicas' && <div className="atalho-livro-modulo atalho-livro-modulo--largo"><MapaTecnicasRapidas /></div>}
                         {abaEfetiva === 'elementais' && <div className="atalho-livro-modulo atalho-livro-modulo--largo"><MapaMagiasElementais /></div>}
+                        {abaEfetiva === 'forca' && <div className="atalho-livro-modulo atalho-livro-modulo--largo"><ForcaPainel modo="combate" /></div>}
                     </div>
                     </div>
                     <div className="atalho-livro-rodape" aria-hidden="true">✦ ✦ ✦</div>
@@ -1343,7 +1379,7 @@ export function MapaMagiasElementais() {
     // ⚙️ Técnica cujas opções (energia, como Poder) estão abertas.
     const [configurandoId, setConfigurandoId] = useState(null);
     if (!elemCtx) return null;
-    const { minhaFicha, toggleEquiparElem, ajustarConfigElem } = elemCtx;
+    const { minhaFicha, toggleEquiparElem, ajustarConfigElem, custosForaDoPadrao = 0, aplicarCustoPadraoFicha, isMestreElem } = elemCtx;
     const magias = (minhaFicha?.ataquesElementais || []).filter(Boolean);
 
     if (magias.length === 0) {
@@ -1387,6 +1423,15 @@ export function MapaMagiasElementais() {
     return (
         <div className="def-box" style={{ marginTop: 15, padding: '8px 12px', border: '1px solid #00ffcc' }}>
             <h4 style={{ color: '#00ffcc', margin: '0 0 8px 0' }}>🌪️ Técnicas Elementais</h4>
+            {/* ♻️ Técnicas antigas com custo fora da faixa da categoria (ex.: custo em pontos) dão "sem energia" no golpe: o Mestre padroniza daqui. */}
+            {custosForaDoPadrao > 0 && (
+                <div className="mapa-tecnicas-aviso-custo" role="status">
+                    ⚠️ {custosForaDoPadrao} {custosForaDoPadrao === 1 ? 'técnica com custo' : 'técnicas com custo'} fora do padrão da categoria.
+                    {isMestreElem === true && typeof aplicarCustoPadraoFicha === 'function'
+                        ? <button type="button" className="btn-neon mapa-tecnicas-mini" onClick={() => aplicarCustoPadraoFicha()}>♻️ Aplicar o custo padrão</button>
+                        : <span className="mapa-tecnicas-aviso-dica"> Peça ao Mestre para padronizar.</span>}
+                </div>
+            )}
             <div className="mapa-tecnicas-barra">
                 <input
                     type="search" className="input-neon mapa-tecnicas-busca" placeholder="🔍 Buscar magia ou elemento..."
@@ -1627,7 +1672,9 @@ export function MapaHologramaAcao() {
     let nomeBase = inspecionando ? inspecao.nome : (jogadorDaVez ? jogadorDaVez.nome : (acaoExibir ? acaoExibir.nome : ''));
     let fichaBase = inspecionando ? inspecao.ficha : (jogadorDaVez ? jogadorDaVez.ficha : (acaoExibir ? jogadores[acaoExibir.nome] : null));
     // 🕶️ Cego sem distinguir (core/percepcaoCega.js): a moldura não mostra rosto nem condição de outro personagem.
-    if ((semDistinguir && nomeBase !== meuNome) || escondidosPorIlusao.includes(nomeBase)) {
+    // 👻 Token oculto pelo Mestre (cenario.tokensOcultos): o jogador não vê quem é, nem quando é a vez dele.
+    const ocultoNaMoldura = !isMestre && !!nomeBase && nomeBase !== meuNome && ocultoPara({ nome: nomeBase, ficha: fichaBase, tokensOcultos: useStore.getState?.()?.cenario?.tokensOcultos, isMestre, meuNome });
+    if ((semDistinguir && nomeBase !== meuNome) || escondidosPorIlusao.includes(nomeBase) || ocultoNaMoldura) {
         return <div className="mapa-cego-moldura">{semDistinguir ? '🕶️ Você não consegue ver quem está agindo.' : '❔ Alguém está agindo.'}</div>;
     }
     let infoBase = getAvatarInfo(fichaBase);

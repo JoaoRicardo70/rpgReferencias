@@ -17,8 +17,9 @@ export function chaveEntidadeTurno(entidade) {
 }
 
 // `lista`: [{ id, iniciativa, ... }] (qualquer ordem). `ordemManual`: [chave] ou nada.
+// Empate de iniciativa: desempata pelo id (nome), igual em TODA tela — antes cada cliente via os empatados numa ordem diferente.
 export function ordenarOrdemTurno(lista, ordemManual) {
-    const porIniciativa = [...(lista || [])].sort((a, b) => (Number(b.iniciativa) || 0) - (Number(a.iniciativa) || 0));
+    const porIniciativa = [...(lista || [])].sort((a, b) => ((Number(b.iniciativa) || 0) - (Number(a.iniciativa) || 0)) || String(a.id).localeCompare(String(b.id), 'pt-BR'));
     if (!Array.isArray(ordemManual) || ordemManual.length === 0) return porIniciativa;
 
     const posicaoManual = new Map();
@@ -44,6 +45,36 @@ export function moverChaveNaOrdem(chaves, chave, novoIndice) {
     const idx = Math.max(0, Math.min(semEla.length, Math.floor(Number(novoIndice)) || 0));
     semEla.splice(idx, 0, chave);
     return semEla;
+}
+
+// 🎯 De quem é a vez AGORA: pela chave gravada (cenario.vezAtualChave) quando ela ainda está na ordem — assim a vez não pula para
+// outra pessoa quando alguém entra (rola iniciativa), sai ou é removido no meio da rodada. Sem chave (ou se ela saiu), vale o índice
+// gravado (cenario.turnoAtualIndex), como sempre. Devolve um índice válido da ordem (0 com ordem vazia).
+// `vez` = { chave, indice, ordem }: o que foi gravado junto com o índice (cenario.vezAtualChave/vezAtualIndice/vezAtualOrdem).
+//   - A chave só vale enquanto `indice` for igual ao índice gravado (uma aba antiga que passou o turno sem gravar a chave a invalida).
+//   - Se quem estava na vez saiu, assume o próximo dele que ainda está na ordem (pela `ordem` gravada naquele momento).
+export function indiceDaVez(ordem, indiceGravado, vez = null) {
+    const lista = Array.isArray(ordem) ? ordem : [];
+    if (lista.length === 0) return 0;
+    const n = Math.floor(Number(indiceGravado)) || 0;
+    const v = vez && typeof vez === 'object' ? vez : null;
+    if (v && v.chave && Math.floor(Number(v.indice)) === n) {
+        const chaves = lista.map(chaveEntidadeTurno);
+        const idx = chaves.indexOf(v.chave);
+        if (idx !== -1) return idx;
+        const antes = Array.isArray(v.ordem) ? v.ordem.filter(c => typeof c === 'string') : [];
+        const posAntes = antes.indexOf(v.chave);
+        if (posAntes !== -1) return recalcularIndiceTurno(antes, chaves, posAntes);
+    }
+    return ((n % lista.length) + lista.length) % lista.length;
+}
+
+// Campos que gravam de quem é a vez (junto com turnoAtualIndex), para indiceDaVez.
+export function camposDaVez(ordem, indice) {
+    const lista = Array.isArray(ordem) ? ordem : [];
+    const i = Math.floor(Number(indice)) || 0;
+    if (lista.length === 0) return {};
+    return { vezAtualChave: chaveEntidadeTurno(lista[((i % lista.length) + lista.length) % lista.length]), vezAtualIndice: i, vezAtualOrdem: lista.map(chaveEntidadeTurno) };
 }
 
 // Índice do turno depois de mudar a ordem, pra a vez continuar com QUEM já estava jogando. Se essa

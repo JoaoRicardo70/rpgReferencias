@@ -113,7 +113,8 @@ export default function ReacaoPrompt() {
         filaDoDominio.current = [];
         const restantes = getAcoesExibicao(minhaFicha).reacao.atual;
         if (restantes <= 0) return;
-        const turno = `${(cenario && cenario.ativa) || 'default'}|${getRodada(cenario, cenario && cenario.ativa)}|${(cenario && cenario.turnoAtualIndex) || 0}`;
+        // A chave de quem está na vez entra junto: o índice sozinho pode se repetir quando alguém sai da ordem (core/turnos.js > indiceDaVez).
+        const turno = `${(cenario && cenario.ativa) || 'default'}|${getRodada(cenario, cenario && cenario.ativa)}|${(cenario && cenario.turnoAtualIndex) || 0}|${(cenario && cenario.vezAtualChave) || ''}`;
         if (jaPerguntou.current.turno !== turno) jaPerguntou.current = { turno, nomes: new Set() };
         const [quem, ...depois] = movidos.filter(m => !jaPerguntou.current.nomes.has(m.nome));
         if (!quem) return;

@@ -72,7 +72,8 @@ import { abrirPedidoDeDefesa } from '../../services/escolhaDefesa';
 import { gastarAjudas, gastarBracoMorto } from '../../services/ajudar';
 import { resolverAlvoCombate, idAlvoPersonagem, ehAlvoPersonagem, defesaEfetivaDoAlvo, chavesDePlanosAbertosDaMesa } from '../../core/alvoCombate';
 import { emPlanosDiferentes } from '../../core/planoExpansao';
-import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno } from '../../core/turnos';
+import { ordenarOrdemTurno, chaveEntidadeTurno, moverChaveNaOrdem, recalcularIndiceTurno, indiceDaVez, camposDaVez } from '../../core/turnos';
+import { rolarIniciativaDaFicha, textoDaRolagem, npcsSemIniciativaNaCena } from '../../core/iniciativaRolagem';
 import { visaoDoMapaParaSexta, chaveDaVisao } from '../../core/sextaFeiraAcoes';
 import { enviarPing } from '../../services/ping';
 import { passarTurnoDosStacks } from '../../core/marcadoresCena';
@@ -129,6 +130,12 @@ export function iniciarAnimacaoDado(setDadoAnim, { rawRoll, quemRolou, resultado
 // Immer OU um clone solto, tanto faz). A ordem importa: calcularGanhoFadigaDinamico precisa rodar
 // ANTES de aplicarRegeneracaoDeTurno, senão a cura já aplicada no mesmo tick esconderia o quão
 // gasto o personagem estava entrando neste turno.
+// 👻 Nome no anúncio "É a vez de X agir!" do Feed: quem o Mestre deixou oculto (cenario.tokensOcultos) aparece como "alguém".
+export function nomeNoAnuncioDaVez(nome, cenario) {
+    const ocultos = cenario && Array.isArray(cenario.tokensOcultos) ? cenario.tokensOcultos : [];
+    return ocultos.includes(nome) ? 'alguém' : nome;
+}
+
 // `contextoAdaptacao` (opcional, só jogadores): { oponente: { nome, poder } | null, divisorPoderMesa } — ver montarContextoAdaptacao. Devolve também `adaptacao` (texto do Feed, '' sem ganho registrado).
 export function aplicarInicioDeTurno(ficha, nome = '', contextoAdaptacao = null) {
     // Estados como Paralisado/Atordoado/Apavorado tiram Ações do turno (core/condicoes.js > acoesPerdidas).
@@ -368,7 +375,7 @@ export function MapaFormProvider({ children }) {
     const [iniciativaInput, setIniciativaInput] = useState(() => fichaSegura.iniciativa || 0);
     const [altitudeInput, setAltitudeInput] = useState(0);
     
-    const turnoAtualIndex = cenario?.turnoAtualIndex || 0;
+    // (turnoAtualIndex: de quem é a vez, resolvido pela chave gravada logo depois de ordemIniciativa — core/turnos.js > indiceDaVez)
     const [feedIndexTurnoAtual, setFeedIndexTurnoAtual] = useState(0);
     const [jogadorHistory, setJogadorHistory] = useState(null);
 
@@ -836,6 +843,12 @@ export function MapaFormProvider({ children }) {
         return ordenarOrdemTurno(lista, cenario?.ordemTurnoManual?.[cenaRenderId]);
     }, [jogadoresReais, cenaRenderId, cenario?.ordemTurnoManual]);
 
+    // 🎯 De quem é a vez: pela chave gravada em cenario.vezAtualChave (a vez não pula quando alguém entra/sai da ordem no meio da
+    // rodada); sem ela, o índice gravado, como antes (core/turnos.js > indiceDaVez).
+    const turnoAtualIndex = useMemo(() => indiceDaVez(ordemIniciativa, cenario?.turnoAtualIndex || 0,
+        { chave: cenario?.vezAtualChave, indice: cenario?.vezAtualIndice, ordem: cenario?.vezAtualOrdem }),
+        [ordemIniciativa, cenario?.turnoAtualIndex, cenario?.vezAtualChave, cenario?.vezAtualIndice, cenario?.vezAtualOrdem]);
+
     // ⚖️ Sem Multiplicadores de Dano (agora só no Poder Calculado): a Zona acompanha só o que
     // muda o dano PURO do conjurador (Status, Dano Bruto, Letalidade). O Poder dele vai junto pra
     // Disputa de Poder contra cada alvo atingido (aplicarDisputaDaZona abaixo).
@@ -1195,6 +1208,26 @@ export function MapaFormProvider({ children }) {
         enviarParaFeed({ tipo: 'sistema', nome: meuNome, texto: `🎲 ${meuNome} rolou Iniciativa: d20 (${dado})${bonus ? ` ${bonus > 0 ? '+' : '-'} ${Math.abs(bonus)}` : ''} = ${total}` });
     }, [minhaFicha, meuNome, cenaRenderId, updateFicha, feedTotal]);
 
+    // 🎲 Mestre/Co-Mestre: rola de uma vez a iniciativa (1d20 + bônus) dos NPCs da cena que ainda estão fora da ordem de turno.
+    // Só grava o campo `iniciativa` de cada um (salvarCamposPersonagem); a vez de quem está jogando não pula (cenario.vezAtualChave).
+    const rolarIniciativaDosNpcs = useCallback(() => {
+        if (!isMestre) return 0;
+        const lista = npcsSemIniciativaNaCena(useStore.getState().personagens, cenaRenderId);
+        if (lista.length === 0) { enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: '🎲 Nenhum NPC da cena está sem iniciativa.' }); return 0; }
+        // 👻 Os ocultos rolam também, mas o nome deles nunca vai para o Feed (os jogadores leriam).
+        const ocultos = useStore.getState().cenario?.tokensOcultos || [];
+        const textos = [];
+        let escondidos = 0;
+        lista.forEach(([nome, ficha]) => {
+            const r = rolarIniciativaDaFicha(ficha);
+            salvarCamposPersonagem(nome, { iniciativa: r.total });
+            if (Array.isArray(ocultos) && ocultos.includes(nome)) escondidos += 1; else textos.push(textoDaRolagem(nome, r));
+        });
+        if (textos.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🎲 Iniciativa dos NPCs: ${textos.join(' · ')}` });
+        if (escondidos > 0) useStore.getState().adicionarAviso?.(`🎲 ${escondidos} NPC(s) oculto(s) também rolaram (fora do Feed).`, 'info');
+        return lista.length;
+    }, [isMestre, cenaRenderId]);
+
     // 🔥 Trava contra duplo-clique: "Passar Turno" agora aplica ações/fadiga/regeneração de forma
     // SÍNCRONA aqui dentro (ver comentário mais abaixo), não mais só reativamente num efeito
     // protegido por uma transição de índice já observada — sem essa trava, dois cliques rápidos no
@@ -1267,14 +1300,31 @@ export function MapaFormProvider({ children }) {
             return;
         }
         avancandoTurnoRef.current = true;
+        const storeStateAntes = useStore.getState();
 
-        let nextIndex = (cenario?.turnoAtualIndex || 0) + 1;
+        // Parte de quem está na vez DE VERDADE (pela chave gravada), não só do índice: alguém pode ter entrado/saído da ordem.
+        const indiceAgora = turnoAtualIndex;
+        let nextIndex = indiceAgora + 1;
         if (nextIndex >= ordemIniciativa.length) nextIndex = 0;
+        // 🚪 Quem estava na vez SAIU da ordem (Sair, token removido): o herdeiro (indiceAgora) começa o turno AGORA, em vez de ser pulado.
+        // A rodada sobe se o herdeiro vinha antes de quem saiu na ordem gravada (deu a volta).
+        const cenAntes = storeStateAntes.cenario || {};
+        const chaveSaiu = cenAntes.vezAtualChave;
+        const ordemGravada = Array.isArray(cenAntes.vezAtualOrdem) ? cenAntes.vezAtualOrdem : [];
+        const vezSaiu = !!chaveSaiu && Math.floor(Number(cenAntes.vezAtualIndice)) === (cenAntes.turnoAtualIndex || 0)
+            && ordemGravada.includes(chaveSaiu) && !ordemIniciativa.some(e => chaveEntidadeTurno(e) === chaveSaiu);
+        let deuAVolta = nextIndex === 0;
+        if (vezSaiu) {
+            nextIndex = indiceAgora;
+            const posHerdeiro = ordemGravada.indexOf(chaveEntidadeTurno(ordemIniciativa[indiceAgora]));
+            deuAVolta = posHerdeiro !== -1 && posHerdeiro < ordemGravada.indexOf(chaveSaiu);
+        }
 
         const nextPlayer = ordemIniciativa[nextIndex];
 
         // 🔔 Gatilhos `turnoFim` de quem ACABA o turno (core/gatilhos.js): na ficha dele (a minha, ou a de outro jogador por caminhos).
-        const quemAcaba = ordemIniciativa[(cenario?.turnoAtualIndex || 0) % ordemIniciativa.length];
+        // Quem saiu da ordem não "acaba" o turno aqui (o herdeiro ainda nem começou).
+        const quemAcaba = vezSaiu ? null : ordemIniciativa[indiceAgora % ordemIniciativa.length];
         if (quemAcaba && quemAcaba.nome) {
             // Um gatilho NUNCA pode impedir a passagem de turno: qualquer erro é só registrado.
             let fim = { textos: [] };
@@ -1294,13 +1344,15 @@ export function MapaFormProvider({ children }) {
         setFeedIndexTurnoAtual(feedTotal);
         setJogadorHistory(null);
 
-        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔄 É a vez de ${nextPlayer.nome} agir!` });
+        // 👻 Oculto: o Feed (que todos leem) não diz o nome.
+        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔄 É a vez de ${nomeNoAnuncioDaVez(nextPlayer.nome, storeStateAntes.cenario)} agir!` });
 
         const storeState = useStore.getState();
         // 🔁 A rodada sobe quando o índice do turno dá a volta (do último para o primeiro).
         // 🗡️ Quem começa o turno passa a contar como "já agiu" (condição alvo_nao_agiu), no mesmo write do turno.
-        const novoCenario = marcarQueAgiu(avancarRodadaSeVoltou(storeState.cenario || {}, cenaRenderId, cenario?.turnoAtualIndex || 0, nextIndex, ordemIniciativa.length), cenaRenderId, nextPlayer.nome);
+        const novoCenario = marcarQueAgiu(avancarRodadaSeVoltou(storeState.cenario || {}, cenaRenderId, deuAVolta ? 0 : -1, deuAVolta ? 0 : 1, ordemIniciativa.length), cenaRenderId, nextPlayer.nome);
         novoCenario.turnoAtualIndex = nextIndex;
+        Object.assign(novoCenario, camposDaVez(ordemIniciativa, nextIndex));
         const rodadaNova = getRodada(novoCenario, cenaRenderId);
         if (rodadaNova > getRodada(storeState.cenario, cenaRenderId)) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔁 RODADA ${rodadaNova}` });
 
@@ -1334,7 +1386,7 @@ export function MapaFormProvider({ children }) {
         // mas a Vida e Energias não recuperam"). Ver aplicarInicioDeTurno/camposDeInicioDeTurno
         // acima e salvarCamposPersonagem em firebase-sync.js.
         iniciarTurnoDe(nextPlayer, storeState, true);
-    }, [ordemIniciativa, cenario, cenaRenderId, feedTotal, dispararEfeitoDaZona, isMestre, updateFicha, iniciarTurnoDe]);
+    }, [ordemIniciativa, turnoAtualIndex, cenario, cenaRenderId, feedTotal, dispararEfeitoDaZona, isMestre, updateFicha, iniciarTurnoDe]);
 
     const sairDoCombate = useCallback(() => {
         updateFicha(ficha => { ficha.iniciativa = 0; zerarDanoDaLuta(ficha); });
@@ -1389,6 +1441,7 @@ export function MapaFormProvider({ children }) {
         try {
         avancandoTurnoRef.current = false;
         const novoCenario = marcarQueAgiu(iniciarCombateNoCenario(storeState.cenario || {}, cenaRenderId, Date.now()), cenaRenderId, ordemIniciativa[0].nome);
+        Object.assign(novoCenario, camposDaVez(ordemIniciativa, 0));
         Promise.resolve(salvarCenarioCompleto(novoCenario)).finally(() => { iniciandoCombateRef.current = false; });
         setJogadorHistory(null);
         setFeedIndexTurnoAtual(feedTotal);
@@ -1412,7 +1465,7 @@ export function MapaFormProvider({ children }) {
             } catch (e) { console.error('Gatilho inicioDeLuta falhou', e); }
         });
         const primeiro = ordemIniciativa[0];
-        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔄 É a vez de ${primeiro.nome} agir!` });
+        enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔄 É a vez de ${nomeNoAnuncioDaVez(primeiro.nome, useStore.getState().cenario)} agir!` });
         try { iniciarTurnoDe(primeiro, useStore.getState(), false); } catch (e) { console.error('Início do turno do primeiro falhou', e); }
         return true;
         } catch (e) {
@@ -1663,7 +1716,20 @@ export function MapaFormProvider({ children }) {
         const novoCenario = JSON.parse(JSON.stringify(storeState.cenario || {}));
         if (!novoCenario.ordemTurnoManual) novoCenario.ordemTurnoManual = {};
         novoCenario.ordemTurnoManual[cenaRenderId] = novasChaves;
-        novoCenario.turnoAtualIndex = recalcularIndiceTurno(chavesAntes, novasChaves, novoCenario.turnoAtualIndex || 0);
+        const entidadesAntes = chavesAntes.map(c => ({ id: c.slice(2) }));
+        const indiceGravado = novoCenario.turnoAtualIndex || 0;
+        const vezGravadaValida = !!novoCenario.vezAtualChave && Math.floor(Number(novoCenario.vezAtualIndice)) === indiceGravado;
+        const indiceAntes = indiceDaVez(entidadesAntes, indiceGravado, { chave: novoCenario.vezAtualChave, indice: novoCenario.vezAtualIndice, ordem: novoCenario.vezAtualOrdem });
+        const chaveDaVez = vezGravadaValida ? novoCenario.vezAtualChave : chavesAntes[indiceAntes];
+        if (chaveDaVez && !novasChaves.includes(chaveDaVez)) {
+            // 🚪 Quem está na vez saiu da ordem: a vez gravada continua apontando para ele, então o herdeiro aparece na vez e COMEÇA o turno
+            // no próximo "Passar Turno" (avancarTurno > vezSaiu), em vez de ser pulado.
+            if (!vezGravadaValida) { novoCenario.turnoAtualIndex = indiceAntes; Object.assign(novoCenario, camposDaVez(entidadesAntes, indiceAntes)); }
+        } else {
+            novoCenario.turnoAtualIndex = recalcularIndiceTurno(chavesAntes, novasChaves, indiceAntes);
+            delete novoCenario.vezAtualChave; delete novoCenario.vezAtualIndice; delete novoCenario.vezAtualOrdem;
+            Object.assign(novoCenario, camposDaVez(novasChaves.map(c => ({ id: c.slice(2) })), novoCenario.turnoAtualIndex));
+        }
         salvarCenarioCompleto(novoCenario);
     }, [cenaRenderId]);
 
@@ -1938,7 +2004,7 @@ export function MapaFormProvider({ children }) {
         toggleModoRP, togglePresencaTaverna, changeVantagem, changeDesvantagem,
         handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, definirClimaDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, getAvatarInfo,
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, handleCellClick,
-        alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido, arremessarPersonagem,
+        alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, rolarIniciativaDosNpcs, avancarTurno, sairDoCombate, encerrarCombate, descansar, aplicarDanoRapido, arremessarPersonagem,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         rolarAcertoRapido, tokenMap, tokens3D, jogadorDaVez, infoDaVez, fmt, deletarZona, toggleActionDot,
         inspecao, inspecionar, limparInspecao, modoJogador,
@@ -1954,7 +2020,7 @@ export function MapaFormProvider({ children }) {
         cells, jogadores, cegueira, playersNaTaverna, ordemIniciativa, tokenMap, tokens3D,
         jogadorDaVez, infoDaVez, fmt, toggleModoRP, togglePresencaTaverna, changeVantagem,
         changeDesvantagem, handleUploadNovaCena, criarCenaComCenario, definirFundoDaCena, definirClimaDaCena, ativarCena, deletarCena, definirAcessoCena, corDoJogador, descansar, aplicarDanoRapido, arremessarPersonagem,
-        getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, avancarTurno,
+        getAvatarInfo, handleCellClick, alterarZoom, setMinhaIniciativa, rolarMinhaIniciativa, rolarIniciativaDosNpcs, avancarTurno,
         sairDoCombate, encerrarCombate, rolarAcertoRapido, deletarZona, toggleActionDot,
         combateAtivo, rodadaAtual, combateSemInicio, iniciarCombate, equipes, relacoes, definirEquipeDe, alternarLadoOculto, salvarEquipes, salvarRelacoes, racas, salvarRacas, definirRacaDoPersonagem,
         inspecao, inspecionar, limparInspecao, modoJogador,

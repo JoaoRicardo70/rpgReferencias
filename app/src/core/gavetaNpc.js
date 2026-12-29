@@ -104,9 +104,13 @@ export function nomeDaCopia(nome, nomesExistentes = []) {
     return `${base} (${Date.now()})`;
 }
 // A cópia já nasce com a posição na cena (campos de camposPosicaoNaCena), sem esperar uma segunda gravação.
+// A cópia nasce FORA da luta do original: sem iniciativa (a não ser que venha em `camposPosicao.iniciativa`), sem as Condições dele
+// e sem os contadores da luta (Adaptação por tipo/Infinita, análise) — o resto da ficha (Vida, Poderes, Combos...) vem igual.
 export function fichaCopiaDeNpc(ficha, camposPosicao = null) {
     const copia = JSON.parse(JSON.stringify(ficha || {}));
     delete copia.posicoes; delete copia.posicao;
+    delete copia.iniciativa; delete copia.condicoes;
+    if (copia.combate && typeof copia.combate === 'object') { delete copia.combate.adaptacaoTipos; delete copia.combate.adaptacaoInfinita; delete copia.combate.adaptacaoAnalise; }
     copia.isNPC = true;
     Object.keys(camposPosicao || {}).forEach((caminho) => {
         if (caminho.startsWith('posicoes/')) { copia.posicoes = { ...(copia.posicoes || {}), [caminho.slice(9)]: camposPosicao[caminho] }; }
