@@ -258,6 +258,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) {
             esc = normalizarEscopo(escopo, atributo) || '';
             if (atributo === 'converter_elemento' && !esc) { alert('Escolha em qual elemento o golpe recebido se converte.'); return null; }
+            if (atributo === 'elemento_no_corpo' && !esc) { alert('Escolha em qual elemento o personagem fica envolto.'); return null; }
+            if (atributo === 'elemento_no_corpo' && !(parseFloat(valor) >= 1)) { alert('Elemento no corpo: use 1 (elemento normal) ou 2 (versão Verdadeira).'); return null; }
             if (atributo === 'dominio_elemental' && !esc) { alert('Escolha de qual elemento o Domínio sobe.'); return null; }
             if (atributo === 'dominio_elemental' && !(parseFloat(valor) >= 1) && !(escalaForm && escalaForm.contadorId)) { alert('Domínio elemental: use de 1 a 10 (quantos níveis o Domínio sobe).'); return null; }
             if (atributo === 'reducao_dano_fixa' && !(parseFloat(valor) > 0)) { alert('Redução fixa: use um valor maior que 0 (quantos pontos de dano são negados por golpe).'); return null; }

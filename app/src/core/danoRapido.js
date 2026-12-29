@@ -8,6 +8,7 @@ import { calcularDisputaPoder, getPoderDeEntidade, aplicarDisputaAoDano, descrev
 import { escalarDanoPelaVida, getVidaMaxExibidaFicha } from './danoProporcional.js';
 import { getNivelDominio, calcularReducaoDanoElemental } from './dominios.js';
 import { getPassosReducaoDano, aplicarReducoesSequenciais, descreverReducoes, ehDanoVerdadeiro, acrescentarPassoDominio, passosDoCenario, textoAtravessadas } from './reducaoDano.js';
+import { passosDaVantagemElemental, nivelNaInteracao } from './vantagemElemental.js';
 import { rotuloAlvoDano } from './alvoDano.js';
 import { getVidaMaxBrutaNpc } from './gavetaNpc.js';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from './dominioSimples.js';
@@ -56,6 +57,10 @@ export function calcularDanoRapido({ alvo, fichaDoAlvo, dano, elemento = null, n
     }
     // 🛡️ Domínio Simples de quem golpeia alcançando o alvo: Resistências ignoradas, Imunidade vira Resistência (core/dominioSimples.js).
     if (!ehVerdadeiro && atacante && atacante.ficha && dominioSimplesAlcanca(atacante.ficha, fichaReducao, cenario)) passos = passosSobDominioSimples(passos);
+    // 🌊 Vantagem entre elementos. Sem Domínio digitado, vale o da ficha de quem golpeou.
+    if (!ehVerdadeiro) passos.push(...passosDaVantagemElemental({
+        elemento: passos.convertido || elemento, nivelAtacante: nivelAtacante || nivelNaInteracao(atacante && atacante.ficha, elemento), fichaAlvo: fichaReducao, nomeAlvo: alvo.nome, cenario,
+    }));
     if (!ehVerdadeiro) passos.push(...passosDoCenario(cenario, { elemento, tiposDano, ajuste }));
     const atravessou = ehVerdadeiro ? '' : textoAtravessadas(passos, tiposDano);
     const reduzido = aplicarReducoesSequenciais(valorBruto, passos);

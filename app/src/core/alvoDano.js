@@ -57,9 +57,11 @@ export function rotuloAlvoDano(alvo) {
 export const ATRIBUTO_CONVERTER_ELEMENTO = 'converter_elemento';
 // O dominio_elemental (core/dominioDosEfeitos.js) também: o elemento cujo Domínio sobe.
 export const ATRIBUTO_DOMINIO_ELEMENTAL = 'dominio_elemental';
-export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa', ATRIBUTO_CONVERTER_ELEMENTO, ATRIBUTO_DOMINIO_ELEMENTAL];
+// O elemento_no_corpo (core/vantagemElemental.js) também: o elemento em que o portador fica envolto (valor 1 = normal, 2 = Verdadeiro).
+export const ATRIBUTO_ELEMENTO_NO_CORPO = 'elemento_no_corpo';
+export const ATRIBUTOS_COM_ESCOPO_DANO = ['reducao_dano', 'reducao_dano_fixa', ATRIBUTO_CONVERTER_ELEMENTO, ATRIBUTO_DOMINIO_ELEMENTAL, ATRIBUTO_ELEMENTO_NO_CORPO];
 // Estes exigem UM elemento no escopo.
-export const pedeElemento = (atributo) => atributo === ATRIBUTO_CONVERTER_ELEMENTO || atributo === ATRIBUTO_DOMINIO_ELEMENTAL;
+export const pedeElemento = (atributo) => atributo === ATRIBUTO_CONVERTER_ELEMENTO || atributo === ATRIBUTO_DOMINIO_ELEMENTAL || atributo === ATRIBUTO_ELEMENTO_NO_CORPO;
 
 const ehElementoDeDestino = (id) => id !== 'fisico' && ELEMENTOS_SISTEMA.some(e => e.id === id);
 

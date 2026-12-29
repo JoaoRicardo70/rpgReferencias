@@ -43,7 +43,7 @@ describe('Ataque - elemento pelo seletor', () => {
         fireEvent.click(screen.getByRole('button', { name: /ROLAR DANO/ }));
         expect(feedDano().elemento).toBe('fisico');
         fireEvent.click(screen.getByRole('button', { name: /Todos \(/ }));
-        fireEvent.click(screen.getByRole('button', { name: /Gelo/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Gelo$/ }));
         fireEvent.click(screen.getByRole('button', { name: /ROLAR DANO/ }));
         expect(feedDano().elemento).toBe('gelo');
     });

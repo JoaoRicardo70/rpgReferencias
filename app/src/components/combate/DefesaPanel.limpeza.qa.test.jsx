@@ -33,8 +33,8 @@ describe('Defesa - limpeza', () => {
         expect(screen.getByText('Elemento recebido:')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: /Todos \(/ }));
         expect(screen.getByLabelText('Buscar elemento recebido')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: /Fogo/ }));
-        expect(screen.getByRole('button', { name: /Fogo/ }).getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: /Fogo$/ }));
+        expect(screen.getByRole('button', { name: /Fogo$/ }).getAttribute('aria-pressed')).toBe('true');
     });
     it('elemento inato aparece como atalho (minhaFicha exposta pelo contexto)', () => {
         montar({ hierarquia: { poder: true, poderVertente: 'Elemental', poderElemento: 'fogo' } });

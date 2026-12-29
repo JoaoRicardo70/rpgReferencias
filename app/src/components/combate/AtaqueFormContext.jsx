@@ -1,7 +1,9 @@
 import { itemAnulado } from '../../core/anulacao';
 import { marcasDasFontes } from '../../core/marcas';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { ELEMENTOS_SISTEMA } from '../../core/elementos';
+import { ELEMENTOS_DO_GOLPE } from '../../core/elementos';
+import { detectarElementoDoGolpe, SEM_ELEMENTO } from '../../core/elementoDoGolpe';
+import { nivelNaInteracao } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
 import { poderBloqueado } from '../../core/racas';
 import { getEfeitosDeClasse } from '../../core/attributes';
@@ -38,7 +40,6 @@ import { criarPosGolpe, danoComEstadosDoAlvo } from '../../services/posGolpe';
 import { coletarEstadosDoGolpe } from '../../core/estadosGolpe';
 import { fonteDeEstadosDaArma } from '../../core/armaEspiritualEfeitos';
 import { armaVirtualDaArmaEspiritual } from '../../core/armaEspiritualDano';
-import { getNivelDominio } from '../../core/dominios';
 import { classificarAtaque, energiasDoGolpe } from '../../core/identificacao';
 import { separarEnergias, detalheDaEnergia } from '../../core/energiaEscondida';
 import { montarNarrativa } from '../../core/descricaoAtaque';
@@ -135,7 +136,8 @@ export function AtaqueFormProvider({ children }) {
     const [forcarCritNormal, setForcarCritNormal] = useState(false);
     const [forcarCritFatal, setForcarCritFatal] = useState(false);
     
-    const [elementoAtivo, setElementoAtivo] = useState('fisico');
+    // 🌈 null = automático: o elemento da Técnica usada no golpe (core/elementoDoGolpe.js).
+    const [elementoEscolhido, setElementoAtivo] = useState(null);
     // 💀 Dano Verdadeiro: ignora Reduções, Resistências, Imunidades e Domínio do alvo (core/reducaoDano.js).
     const [danoVerdadeiro, setDanoVerdadeiro] = useState(false);
     // 🗡️ Tipos de Dano marcados neste golpe (somam aos dos Poderes/Técnicas/arma) e ajuste de circunstância em % (só o Mestre).
@@ -181,7 +183,7 @@ export function AtaqueFormProvider({ children }) {
     }, [minhaFicha, personagens]);
 
     const elementosDinamicos = useMemo(() => {
-        const baseArray = ELEMENTOS_SISTEMA;
+        const baseArray = ELEMENTOS_DO_GOLPE;
         const overridesObj = overridesCompendio['elementos'] || {};
         const map = {};
         baseArray.forEach(item => map[item.id] = { ...item });
@@ -262,6 +264,7 @@ export function AtaqueFormProvider({ children }) {
     // 🌳 O que perdeu o requisito (core/requisitosHabilidade.js) não entra no golpe, mesmo se ainda estiver marcado como ligado.
     const poderesAtivos = useMemo(() => (minhaFicha.poderes || []).filter(p => p && p.ativa && !poderBloqueado(cenarioRacas, minhaFicha, p).bloqueado && !itemAnulado(minhaFicha, 'poderes', p.id) && avaliarRequisitos(minhaFicha, p, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
     const magiasOfensivas = useMemo(() => (minhaFicha.ataquesElementais || []).filter(m => m && m.equipado && m.tipoMecanica !== 'suporte' && !itemAnulado(minhaFicha, 'ataquesElementais', m.id) && avaliarRequisitos(minhaFicha, m, cenarioRacas).ok), [minhaFicha, cenarioRacas]);
+    const elementoAtivo = useMemo(() => elementoEscolhido || detectarElementoDoGolpe({ poderes: poderesAtivos, tecnicas: magiasOfensivas, ficha: minhaFicha, comArma: !!armaEquipada }), [elementoEscolhido, poderesAtivos, magiasOfensivas, minhaFicha, armaEquipada]);
     const fontesComEscolhaDeTipo = useMemo(() => fontesComEscolha(poderesAtivos, magiasOfensivas), [poderesAtivos, magiasOfensivas]);
 
     useEffect(() => {
@@ -418,6 +421,8 @@ export function AtaqueFormProvider({ children }) {
     }, [updateFicha]);
 
     const rolarDanoCustomizado = useCallback((formulaOverride, letalidadeOverride, energiaTipoOverride, energiaCustoOverride) => {
+        // A fórmula livre não usa as Técnicas: sem escolha, não tem elemento.
+        const elementoAtivo = elementoEscolhido || SEM_ELEMENTO;
         // 🛡️ Regra de PvP (core/alvoCombate.js): jogador x jogador só em combate.
         if (alvoAtaque && alvoAtaque.bloqueado) { alert(alvoAtaque.bloqueado); return; }
         // 🛡️ Acerto ainda esperando a escolha de defesa: o Dano espera todos os alvos.
@@ -547,7 +552,7 @@ export function AtaqueFormProvider({ children }) {
                 if (comEstados.texto) posGolpeLivre.adicionarTextos({ textos: [comEstados.texto] });
                 const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
                 // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
-                const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
+                const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
                 const danoNoAlvo = posGolpeLivre.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
                 // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
                 const hpAnterior = alvoAtaque.hpAtual || 0;
@@ -566,7 +571,7 @@ export function AtaqueFormProvider({ children }) {
                 };
             }
 
-            extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpeLivre, tiposLivres), ...(tiposLivres.length > 0 ? { tiposDano: tiposLivres } : {}), ...(ajusteLivre ? { ajusteGolpe: ajusteLivre } : {}) };
+            extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpeLivre, tiposLivres, danoVerdadeiro, elementoAtivo), ...(tiposLivres.length > 0 ? { tiposDano: tiposLivres } : {}), ...(ajusteLivre ? { ajusteGolpe: ajusteLivre } : {}) };
             const { visiveis: energiasManual, escondidas: escondidasManual } = separarEnergias(minhaFicha, (tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0) ? [tipoAtiva] : []);
             const feedData = {
                 tipo: 'dano', ts: Date.now(), nome: nomeNoFeed, ...(ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) ? { golpeAcertoTs: ultimoAcertoTs(useStore.getState?.()?.feedCombate, nomeNoFeed) } : {}), dano: Math.floor(danoReduzido), letalidade: letalidadeCalculada, poderAtacante: meuPoderDisputa, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha),
@@ -593,12 +598,12 @@ export function AtaqueFormProvider({ children }) {
         } catch (e) {
             alert('Erro ao calcular a fórmula matemática. Verifique se os parênteses fecham corretamente.');
         }
-    }, [customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, meuNome, nomeNoFeed, alvoAtaque, alvoSelecionado, setAbaAtiva, abaAtiva, updateFicha, minhaFicha, elementoAtivo, divisorPoderMesa, danoVerdadeiro, souMestre, tiposDanoGolpe, ajusteGolpe, armaEquipada]);
+    }, [customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, meuNome, nomeNoFeed, alvoAtaque, alvoSelecionado, setAbaAtiva, abaAtiva, updateFicha, minhaFicha, elementoEscolhido, divisorPoderMesa, danoVerdadeiro, souMestre, tiposDanoGolpe, ajusteGolpe, armaEquipada]);
 
     // 🩸↩️ Fecha o pós-golpe (services/posGolpe.js): o Dano que o Reflexo de alguém devolveu cai em MIM (com as minhas Reduções) e os
     // textos de estados/reflexo vão para o Feed. Devolve os campos extras do Feed.
     // `verdadeiro` = o golpe é Dano Verdadeiro (interruptor ou algum Poder dele): vale também para o que for devolvido.
-    const finalizarPosGolpe = (pg, tiposDano = [], verdadeiro = danoVerdadeiro) => {
+    const finalizarPosGolpe = (pg, tiposDano = [], verdadeiro = danoVerdadeiro, elementoDoGolpe = elementoAtivo) => {
         const { textos, danoAtacante, danoAtacanteAntesDaCena = 0, aoAcertar, critico, roubado } = pg.resultado();
         // 🔔 Gatilhos `acertou` (core/gatilhos.js): UMA vez por golpe (também em área), só se algum alvo sofreu Dano.
         if (pg.causouDano()) { const g = dispararEventoMeu({ tipo: 'acertou', nivel: pg.golpe().nivel }, { nome: nomeNoFeed, mantemSemEncadeio: true, alvo: pg.alvoAtingido() }); g.textos.forEach(t => textos.push(`🔔 ${t}`)); }
@@ -619,9 +624,9 @@ export function AtaqueFormProvider({ children }) {
         if (danoAtacante > 0) {
             const eu = montarAlvoPersonagem(meuNome, minhaFicha, divisorPoderMesa);
             // 🌦️ A Cena entra uma vez só: apenas na parte devolvida que ainda não passou por ela.
-            const comCena = verdadeiro ? danoAtacanteAntesDaCena : aplicarReducoesSequenciais(danoAtacanteAntesDaCena, passosDoCenario(useStore.getState?.()?.cenario, { elemento: elementoAtivo, tiposDano })).final;
+            const comCena = verdadeiro ? danoAtacanteAntesDaCena : aplicarReducoesSequenciais(danoAtacanteAntesDaCena, passosDoCenario(useStore.getState?.()?.cenario, { elemento: elementoDoGolpe, tiposDano })).final;
             const devolvido = danoAtacante - danoAtacanteAntesDaCena + comCena;
-            const dano = eu ? reduzirDanoNoAlvo(eu, devolvido, elementoAtivo, { verdadeiro, tiposDano }).final : devolvido;
+            const dano = eu ? reduzirDanoNoAlvo(eu, devolvido, elementoDoGolpe, { verdadeiro, tiposDano }).final : devolvido;
             // 🛡️ O Reflexo devolvido passa pelo escudo de quem atacou antes da Vida.
             let textoEscudo = ''; let textoGatilhosReflexo = '';
             // (Reflexo: o atacante-personagem não é conhecido aqui, então "dano no atacante" é ignorado com aviso.)
@@ -683,6 +688,8 @@ export function AtaqueFormProvider({ children }) {
         const skillCfgBase = salvoResolvido ? salvoResolvido.skillConfigs : skillConfigs;
         const poderesDoGolpe = salvoResolvido ? salvoResolvido.poderes : poderesAtivos;
         const magiasDoGolpe = salvoResolvido ? salvoResolvido.magias : magiasOfensivas;
+        // Um ataque salvo usa as Técnicas DELE, não as da tela.
+        const elementoAtivo = elementoEscolhido || detectarElementoDoGolpe({ poderes: poderesDoGolpe, tecnicas: magiasDoGolpe, ficha: minhaFicha, comArma: !!armaEquipada });
         // ⚔️ Habilidades de Ataque/Infusão e Técnicas de Infusão (core/usoHabilidade.js) valem só para um golpe (e os reusos dele):
         // desligam quando ele termina, ou quando o Dano vira Reação.
         const gastarUsosDoGolpe = () => {
@@ -845,7 +852,7 @@ export function AtaqueFormProvider({ children }) {
                         // 💥 Estados do alvo que somam dano a todo golpe que o atinge (core/condicoes.js > danoAoSerAtingido).
                         const comEstados = danoComEstadosDoAlvo(danoEscalado, dData.ficha, dDataBruto.nome);
                         if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
-                        const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final, { bloqueado: alvoHit.bloqueado });
+                        const danoNoAlvo = posGolpe.aplicar(idD, dData, reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) }).final, { bloqueado: alvoHit.bloqueado });
                         const hpAntesD = hpDe(idD, dData);
                         const fatorVidaD = fatorDaFicha(dData.ficha);
                         const naBarraD = paraBarra(danoNoAlvo, fatorVidaD);
@@ -883,7 +890,7 @@ export function AtaqueFormProvider({ children }) {
             if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
             const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
             // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
-            const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: getNivelDominio(minhaFicha, elementoAtivo), armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
+            const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, defesaDoGolpe.cenario) });
             const danoNoAlvo = posGolpe.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final);
             // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
             const hpAnterior = hpDe(alvoSelecionado, alvoAtaque);
@@ -908,7 +915,7 @@ export function AtaqueFormProvider({ children }) {
             };
         }
 
-        extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpe, tiposDoGolpe, golpeVerdadeiro.verdadeiro), ...(tiposDoGolpe.length > 0 ? { tiposDano: tiposDoGolpe } : {}), ...(ajusteDoGolpe ? { ajusteGolpe: ajusteDoGolpe } : {}) };
+        extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpe, tiposDoGolpe, golpeVerdadeiro.verdadeiro, elementoAtivo), ...(tiposDoGolpe.length > 0 ? { tiposDano: tiposDoGolpe } : {}), ...(ajusteDoGolpe ? { ajusteGolpe: ajusteDoGolpe } : {}) };
 
         if (!ehReuso && meuUltimoAcerto && meuUltimoAcerto.zonaIdGerada) {
             const cenarioAtual = useStore.getState().cenario;
@@ -1042,7 +1049,7 @@ export function AtaqueFormProvider({ children }) {
         updateFicha, armaStatusUsados, armaEnergiaCombustao, armaPercEnergia,
         critNormalMin, critNormalMax, critFatalMin, critFatalMax, skillConfigs,
         minhaFicha, forcarCritNormal, autoCritNormal, forcarCritFatal, autoCritFatal, criticoPorEfeito, souMestre, souEuMesmo,
-        alvoAtaque, alvoSelecionado, meuNome, nomeNoFeed, setAbaAtiva, poderesAtivos, magiasOfensivas, armaEquipada, raridadeDaArma, feedCombate, personagens, elementoAtivo, divisorPoderMesa, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, escolhaTiposGolpe
+        alvoAtaque, alvoSelecionado, meuNome, nomeNoFeed, setAbaAtiva, poderesAtivos, magiasOfensivas, armaEquipada, raridadeDaArma, feedCombate, personagens, elementoEscolhido, divisorPoderMesa, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, escolhaTiposGolpe
     ]);
 
     // Os reusos (laço no fim do 1º golpe) chamam a versão MAIS RECENTE da função pelo ref.
@@ -1082,7 +1089,7 @@ export function AtaqueFormProvider({ children }) {
         ignorarTravaAcerto, setIgnorarTravaAcerto, skillConfigs, podeRolarDano, furiaAcalmadaMsg,
         multiplicadorFuriaClasse, multiplicadorFuriaVisor, percAtualLostFloor, percEfetivoParaDisplay,
         alvoAtaque, disputaAlvo, armaEquipada, poderesAtivos, magiasOfensivas, minhaFicha,
-        elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre,
+        elementoAtivo, elementoEscolhido, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre,
         escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo,
         customFormula, setCustomFormula, customLetalidade, setCustomLetalidade, 
         customEnergiaTipo, setCustomEnergiaTipo, customEnergiaCusto, setCustomEnergiaCusto,
@@ -1092,7 +1099,7 @@ export function AtaqueFormProvider({ children }) {
         armaStatusUsados, armaEnergiaCombustao, armaPercEnergia, critNormalMin, critNormalMax, critFatalMin, critFatalMax,
         autoCritNormal, autoCritFatal, forcarCritNormal, forcarCritFatal, ignorarTravaAcerto, skillConfigs, podeRolarDano, furiaAcalmadaMsg,
         multiplicadorFuriaClasse, multiplicadorFuriaVisor, percAtualLostFloor, percEfetivoParaDisplay,
-        alvoAtaque, disputaAlvo, armaEquipada, poderesAtivos, magiasOfensivas, minhaFicha, elementoAtivo, elementosDinamicos, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, souMestre, escolhaTiposGolpe, fontesComEscolhaDeTipo,
+        alvoAtaque, disputaAlvo, armaEquipada, poderesAtivos, magiasOfensivas, minhaFicha, elementoAtivo, elementoEscolhido, elementosDinamicos, danoVerdadeiro, tiposDanoGolpe, ajusteGolpe, souMestre, escolhaTiposGolpe, fontesComEscolhaDeTipo,
         customFormula, customLetalidade, customEnergiaTipo, customEnergiaCusto, rolarDanoCustomizado, salvarFormula, deletarFormula,
         acalmarFuria, updateSkillConfig, toggleSkillStat, toggleArmaStat, alternarArmaEspiritual, salvarConfigAtaque, rolarDano, rolarAtaqueSalvo, salvarAtaque, deletarAtaqueSalvo,
     ]);

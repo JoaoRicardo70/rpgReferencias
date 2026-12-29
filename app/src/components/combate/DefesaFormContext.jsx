@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
-import { ELEMENTOS_SISTEMA } from '../../core/elementos';
+import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from '../../core/elementos';
+import { concentracoesDe, lerConfigVantagens, nivelNaInteracao, passosDaVantagemElemental } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
 import { dominioSimplesAlcanca, passosSobDominioSimples } from '../../core/dominioSimples';
 import { calcularReducao, calcularCA } from '../../core/engine';
@@ -66,7 +67,8 @@ export function DefesaFormProvider({ children }) {
     const [redPerc, setRedPerc] = useState(0);
     const [redMult, setRedMult] = useState(1);
     
-    const [elementoInc, setElementoInc] = useState('fisico'); 
+    // 🌈 null = automático: o elemento do último golpe do Feed, se foi de quem está escolhido como atacante.
+    const [elementoIncEscolhido, setElementoInc] = useState(null);
     const [danoRecebidoInc, setDanoRecebidoInc] = useState('');
     // ⚖️ Quem desferiu o golpe: decide a Disputa de Poder (core/disputaPoder.js). Valores:
     // ATACANTE_AUTO, ATACANTE_NENHUM, "p:<nome do personagem>" ou "d:<id da entidade>".
@@ -92,6 +94,17 @@ export function DefesaFormProvider({ children }) {
         }
         return null;
     }, [feedCombate, meuNome]);
+
+    const elementoInc = elementoIncEscolhido || (() => {
+        // Um golpe que já recebi não empresta o elemento ao próximo dano (ex.: uma queda).
+        const jaRecebido = !!ultimoGolpeRecebido && !!(minhaFicha && minhaFicha.combate) && minhaFicha.combate.elementoGolpeTs === ultimoGolpeRecebido.ts;
+        const golpe = ultimoGolpeRecebido && !jaRecebido && (atacanteInc === ATACANTE_AUTO || atacanteInc === `p:${ultimoGolpeRecebido.nome}`) ? ultimoGolpeRecebido : null;
+        return (golpe && golpe.elemento && (idElementoDoGolpe(golpe.elemento) || golpe.elemento)) || 'fisico';
+    })();
+
+    // 🌊 O que está concentrado em mim e pesa nas vantagens entre elementos.
+    const cenario = useStore(s => s.cenario);
+    const elementosEmMim = useMemo(() => (lerConfigVantagens(cenario).ligado ? concentracoesDe(minhaFicha, meuNome, cenario) : []), [minhaFicha, meuNome, cenario]);
 
     const opcoesAtacante = useMemo(() => Object.keys(personagens || {})
         .filter(n => n && n !== meuNome && personagens[n])
@@ -140,7 +153,7 @@ export function DefesaFormProvider({ children }) {
     }, [minhaFicha, personagens]);
 
     const elementosDinamicos = useMemo(() => {
-        const baseArray = ELEMENTOS_SISTEMA;
+        const baseArray = ELEMENTOS_DO_GOLPE;
         const overridesObj = overridesCompendio['elementos'] || {};
         const map = {};
         baseArray.forEach(item => map[item.id] = { ...item });
@@ -280,6 +293,13 @@ export function DefesaFormProvider({ children }) {
             const fichaAutor = (stDs.personagens || {})[nomeAutor] || (stDs.personagens || {})[nomeAutor.replace(/[.#$\[\]\/]/g, '_').trim()];
             if (fichaAutor && dominioSimplesAlcanca(fichaAutor, minhaFicha, stDs.cenario)) passosDefesa = passosSobDominioSimples(passosDefesa);
         }
+        // 🌊 O elemento do golpe contra o que está concentrado em mim (core/vantagemElemental.js).
+        if (!danoVerdadeiro) {
+            const fichaDeQuemGolpeou = nomeAtacante ? (personagens || {})[nomeAtacante] || (personagens || {})[String(nomeAtacante).replace(/[.#$\[\]\/]/g, '_').trim()] : null;
+            passosDefesa.push(...passosDaVantagemElemental({
+                elemento: passosDefesa.convertido || elementoInc, nivelAtacante: nivelNaInteracao(fichaDeQuemGolpeou, elementoInc), fichaAlvo: minhaFicha, nomeAlvo: meuNome, cenario: useStore.getState?.()?.cenario,
+            }));
+        }
         // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).
         if (!danoVerdadeiro) passosDefesa.push(...passosDoCenario(useStore.getState?.()?.cenario, { elemento: elementoInc, nomeElemento: nomeElementoInc, tipoGolpe: tipoGolpeDoAtacante, tiposDano: tiposRecebidos, ajuste: ajusteRecebido }));
         const atravessou = textoAtravessadas(passosDefesa, tiposRecebidos);
@@ -309,7 +329,7 @@ export function DefesaFormProvider({ children }) {
                 textoReflexo = descreverReflexo(usado, calculo, nomeAtacante || 'o atacante');
                 aplicarNoAtacante = () => {
                     if (!alvoAtacante || calculo.danoNoAtacante <= 0) return;
-                    const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { verdadeiro: danoVerdadeiro, tiposDano: tiposRecebidos, cenario: usado.reflexo.modo === 'contra' ? useStore.getState?.()?.cenario : null }).final;
+                    const final = reduzirDanoNoAlvo(alvoAtacante, calculo.danoNoAtacante, elementoInc, { nivelInteracao: nivelNaInteracao(minhaFicha, elementoInc), verdadeiro: danoVerdadeiro, tiposDano: tiposRecebidos, cenario: usado.reflexo.modo === 'contra' ? useStore.getState?.()?.cenario : null }).final;
                     const fatorVida = fatorDaFicha(alvoAtacante.ficha);
                     const gv = gravarVidaDoAlvo(idAtacante, alvoAtacante, Math.max(0, (Number(alvoAtacante.hpAtual) || 0) - danoExibidoParaBruto(paraBarra(final, fatorVida))), { elemento: elementoInc, ...(fatorVida !== 1 && { pontos: final }) });
                     textosGatilhosAtacante = (gv && gv.textos) || [];
@@ -343,6 +363,7 @@ export function DefesaFormProvider({ children }) {
         const decisoesGatilhos = imune || souEuMesmo === false ? {} : perguntarGatilhosDeDano(minhaFicha, danoFinal, ctxDano);
         const escolhaDoDono = imune || souEuMesmo === false ? undefined : criarEscolhaDoDono();
         updateFicha((ficha) => {
+            if (golpeDoAutor && golpeDoAutor.ts) { if (!ficha.combate) ficha.combate = {}; ficha.combate.elementoGolpeTs = golpeDoAutor.ts; }
             if (evasao > 0) { if (!ficha.combate) ficha.combate = {}; ficha.combate.evasaoGolpeTs = golpeDaEvasao.ts; }
             if (ajusteRecebido) { if (!ficha.combate) ficha.combate = {}; ficha.combate.ajusteGolpeTs = golpeDoAutor.ts; }
             // 😴 O dano tira 1 carga de Dormindo e afins ANTES de o golpe pôr os estados dele (quem ele faz dormir não acorda com ele mesmo).
@@ -381,7 +402,7 @@ export function DefesaFormProvider({ children }) {
         if (imune) {
             // Só o aviso (o texto de Imunidade total vem do ponto único de dano na Vida).
             enviarParaFeed({ tipo: 'sistema', nome: meuNome, texto: `${meuNome} está com Imunidade total: o golpe não surtiu efeito` });
-            setDanoRecebidoInc(''); setElementoInc('fisico'); setAtacanteInc(ATACANTE_AUTO); setDanoDeDado(false); setDanoVerdadeiro(false); setTiposDanoInc(null);
+            setDanoRecebidoInc(''); setElementoInc(null); setAtacanteInc(ATACANTE_AUTO); setDanoDeDado(false); setDanoVerdadeiro(false); setTiposDanoInc(null);
             return;
         }
         // Ordem: primeiro o Reflexo (aplicarNoAtacante, acima), depois os efeitos de gatilhos no atacante: o Reflexo é a reação já escolhida ao golpe e o gatilho é consequência de a Vida ter sido tocada.
@@ -396,7 +417,7 @@ export function DefesaFormProvider({ children }) {
         enviarParaFeed(feedData);
         
         setDanoRecebidoInc('');
-        setElementoInc('fisico');
+        setElementoInc(null);
         setAtacanteInc(ATACANTE_AUTO);
         // Volta ao padrão (dano já na escala da Vida): a caixa marcada vale só pra este golpe.
         setDanoDeDado(false);
@@ -413,13 +434,13 @@ export function DefesaFormProvider({ children }) {
         atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, tiposDanoInc, setTiposDanoInc, danoVerdadeiro, setDanoVerdadeiro,
         reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis,
         caEvasiva, caResistencia,
-        elementosDinamicos, minhaFicha,
+        elementosDinamicos, elementosEmMim, minhaFicha,
         declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     }), [
         evaDados, evaFaces, evaProf, evaBonus, resDados, resFaces, resProf, resBonus,
         redEnergia, redPerc, redMult, elementoInc, danoRecebidoInc, caEvasiva, caResistencia,
         atacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, tiposDanoInc, danoVerdadeiro, reflexoEscolhido, reflexosUsaveis,
-        elementosDinamicos, minhaFicha, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
+        elementosDinamicos, elementosEmMim, minhaFicha, declararEvasiva, declararResistencia, declararReducao, sofrerDanoBruto
     ]);
 
     return (

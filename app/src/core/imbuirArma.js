@@ -11,6 +11,7 @@ import { LIMITES_SUPORTE } from './suporte.js';
 export const ATRIBUTO_IMBUIR_ARMA = 'imbuir_arma';
 export const ATRIBUTO_IMBUIR_TURNOS = 'imbuir_arma_turnos';
 export const NOME_ARMA_IMBUIDA = 'Arma imbuída';
+export const ID_ARMA_IMBUIDA = 'arma_imbuida';
 
 const SEM_ELEMENTO = ['', 'fisico', 'neutro', 'cinetico'];
 const grupos = (h) => [{ qtd: h.dadosQtd, faces: h.dadosFaces }, ...(Array.isArray(h.dadosExtra) ? h.dadosExtra : [])]
@@ -34,7 +35,7 @@ export function imbuirArma(ficha, habilidades) {
     const elemento = String(fonte.elemento).trim().slice(0, 30);
     return {
         buff: {
-            id: 'arma_imbuida', nome: NOME_ARMA_IMBUIDA, fonte: '',
+            id: ID_ARMA_IMBUIDA, nome: NOME_ARMA_IMBUIDA, fonte: '',
             efeitos: dados.map(valor => ({ atributo: ATRIBUTO_DANO_DADOS, propriedade: 'base', valor, nome: `${NOME_ARMA_IMBUIDA} (${elemento})`, quando: 'empunhando_arma' })),
             ...(turnos > 0 ? { duracaoModo: 'turnos', duracao: Math.min(LIMITES_SUPORTE.duracaoMax, turnos) } : { duracaoModo: 'combate' }),
         },

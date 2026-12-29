@@ -11,6 +11,7 @@ import EquipesRelacoes from './EquipesRelacoes';
 import SugerirHpPainel from './SugerirHpPainel';
 import VidaCombatePainel from './VidaCombatePainel';
 import CenarioDanoPainel from './CenarioDanoPainel';
+import VantagensElementaisPainel from './VantagensElementaisPainel';
 import IlusoesPainel from './IlusoesPainel';
 import RacasCatalogo from './RacasCatalogo';
 import BibliotecaRacialMestre from './BibliotecaRacialMestre';
@@ -37,6 +38,8 @@ function MestreConteudoSeguro() {
                 <VidaCombatePainel />
                 {/* 🌦️ Cenário que fortalece ou enfraquece Tipos de Dano na cena ativa */}
                 <CenarioDanoPainel />
+                {/* 🌊 Vantagens entre elementos: porcentagens, ligar/desligar e marcar um elemento em alguém */}
+                <VantagensElementaisPainel />
                 {/* 🌀 Ilusões (Genjutsu): aplicar, acompanhar quem percebeu e quebrar */}
                 <IlusoesPainel />
                 <SugerirHpPainel />

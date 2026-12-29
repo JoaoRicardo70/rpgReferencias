@@ -85,6 +85,32 @@ export function chaveElemento(nome) {
     return APELIDOS_CHAVE[chave] || chave;
 }
 
+// "Fogo Verdadeiro", "Água Verdadeira"...
+export const ehElementoVerdadeiro = (nome) => /\sverdadeir[oa]$/.test(normalizarNome(nome).trim());
+
+// Elementos que um GOLPE pode ter: os do sistema mais as versões Verdadeiras dos Básicos e Avançados (as regras de Resistência e
+// Afinidade as tratam como o elemento base, por chaveElemento). O id é o nome normalizado: 'fogo verdadeiro', 'agua verdadeira'.
+const FEMININOS = ['agua', 'terra', 'energia', 'natureza'];
+const CATEGORIA_VERDADEIRA = { 'Elementos Básicos': 'Básicos Verdadeiros', 'Elementos Avançados': 'Avançados Verdadeiros' };
+const versaoVerdadeira = (e) => {
+    const sufixo = FEMININOS.includes(e.id) ? 'Verdadeira' : 'Verdadeiro';
+    return { ...e, id: `${e.id} ${sufixo.toLowerCase()}`, nome: `${e.nome} ${sufixo}`, categoria: CATEGORIA_VERDADEIRA[e.categoria] };
+};
+export const ELEMENTOS_DO_GOLPE = ELEMENTOS_SISTEMA.flatMap((e, i) => {
+    const proximo = ELEMENTOS_SISTEMA[i + 1];
+    if (!CATEGORIA_VERDADEIRA[e.categoria] || (proximo && proximo.categoria === e.categoria)) return [e];
+    return [e, ...ELEMENTOS_SISTEMA.filter(o => o.categoria === e.categoria).map(versaoVerdadeira)];
+});
+
+// Nome de Técnica/Habilidade ("Agua Verdadeira", "Elemento Madeira") -> id em ELEMENTOS_DO_GOLPE, ou '' se não for elemento.
+export function idElementoDoGolpe(nome) {
+    const base = chaveElemento(nome);
+    if (!base) return '';
+    const achar = (verdadeiro) => ELEMENTOS_DO_GOLPE.find(e => chaveElemento(e.id) === base && ehElementoVerdadeiro(e.id) === verdadeiro);
+    const e = (ehElementoVerdadeiro(nome) && achar(true)) || achar(false);
+    return e ? e.id : '';
+}
+
 // Agrupa uma lista de elementos ({ categoria }) mantendo a ordem de CATEGORIAS_ELEMENTO; elementos
 // personalizados (do Compêndio) sem categoria vão pra "Personalizados" no fim.
 export function agruparElementosPorCategoria(elementos) {

@@ -3,6 +3,7 @@ import { useDefesaForm, ATACANTE_AUTO, ATACANTE_NENHUM } from './DefesaFormConte
 import DisputaPoderResumo from './DisputaPoderResumo';
 import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { useNomeNaTela } from '../shared/useCegueira';
+import { rotuloElemento } from '../../core/vantagemElemental';
 import SeletorElemento from '../shared/SeletorElemento';
 
 const FALLBACK = <div className="combate-vazio">Defesa provider não encontrado</div>;
@@ -12,7 +13,7 @@ export function DefesaSofrerDanoBox() {
     const nomeNaTela = useNomeNaTela();
     if (!ctx) return FALLBACK;
 
-    const { elementoInc, setElementoInc, danoRecebidoInc, setDanoRecebidoInc, sofrerDanoBruto, elementosDinamicos, atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, danoVerdadeiro, setDanoVerdadeiro, tiposDanoInc, setTiposDanoInc, reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis, minhaFicha } = ctx;
+    const { elementoInc, setElementoInc, danoRecebidoInc, setDanoRecebidoInc, sofrerDanoBruto, elementosDinamicos, elementosEmMim, atacanteInc, setAtacanteInc, opcoesAtacante, ultimoGolpeRecebido, disputaDefesa, danoDeDado, setDanoDeDado, danoVerdadeiro, setDanoVerdadeiro, tiposDanoInc, setTiposDanoInc, reflexoEscolhido, setReflexoEscolhido, reflexosUsaveis, minhaFicha } = ctx;
 
     return (
         <section className="def-box combate-cartao combate-cartao--perigo fade-in">
@@ -33,6 +34,9 @@ export function DefesaSofrerDanoBox() {
             )}
 
             <SeletorElemento elementos={elementosDinamicos} valor={elementoInc} aoEscolher={setElementoInc} ficha={minhaFicha} rotulo="Elemento recebido" variante="defesa" idBase="defesa-elemento" />
+            {Array.isArray(elementosEmMim) && elementosEmMim.length > 0 && (
+                <p className="combate-nota">🌊 Concentrado {elementosEmMim.some(c => c.onde === 'si') ? 'em você' : 'à sua volta'}: {elementosEmMim.map(c => `${rotuloElemento(c.elemento)} (${c.onde === 'volta' ? `em volta, ${c.fonte}` : c.fonte})`).join(', ')}. Elementos fortes contra ele causam mais dano; os fracos, menos.</p>
+            )}
 
             {/* 💀 Dano Verdadeiro: ignora Reduções, Resistências, Imunidades e Domínio (core/reducaoDano.js) */}
             <label className="dano-de-dado-check dano-verdadeiro-check" title="Dano Verdadeiro ignora QUAISQUER resistências e imunidades do alvo.">

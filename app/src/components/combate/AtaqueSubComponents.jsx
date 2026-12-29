@@ -24,12 +24,16 @@ const PROVIDER_FALLBACK = (
 export function AtaqueElementoSelector() {
     const ctx = useAtaqueForm();
     if (!ctx) return null;
-    const { elementoAtivo, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre, escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo, minhaFicha } = ctx;
+    const { elementoAtivo, elementoEscolhido, setElementoAtivo, elementosDinamicos, danoVerdadeiro, setDanoVerdadeiro, tiposDanoGolpe, setTiposDanoGolpe, ajusteGolpe, setAjusteGolpe, souMestre, escolhaTiposGolpe, setEscolhaTiposGolpe, fontesComEscolhaDeTipo, minhaFicha } = ctx;
 
     return (
         <section className="def-box combate-cartao combate-cartao--infusao fade-in">
             <h4 className="combate-cartao-titulo">⚡ Infusão Elemental do Ataque</h4>
             <SeletorElemento elementos={elementosDinamicos} valor={elementoAtivo} aoEscolher={setElementoAtivo} ficha={minhaFicha} rotulo="Elemento" variante="ataque" idBase="ataque-elemento" />
+            {/* 🌈 Automático: o elemento da Técnica usada no golpe (core/elementoDoGolpe.js) */}
+            {elementoEscolhido
+                ? <button type="button" className="btn-neon elemento-automatico" onClick={() => setElementoAtivo(null)}>🔁 Voltar ao elemento automático</button>
+                : <p className="combate-nota">Automático: segue a Técnica usada no golpe. Escolha outro para trocar. A fórmula livre só tem elemento se você escolher um.</p>}
             {/* 💀 Dano Verdadeiro: ignora Reduções, Resistências, Imunidades e Domínio (core/reducaoDano.js) */}
             <label className="dano-de-dado-check dano-verdadeiro-check" title="Dano Verdadeiro ignora QUAISQUER resistências e imunidades do alvo.">
                 <input type="checkbox" checked={!!danoVerdadeiro} onChange={e => setDanoVerdadeiro(e.target.checked)} /> 💀 Dano Verdadeiro (ignora resistências e imunidades)

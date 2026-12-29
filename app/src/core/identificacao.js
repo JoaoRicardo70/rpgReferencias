@@ -23,7 +23,7 @@ export function rotuloEnergia(chave) {
 
 function nomeElemento(elemento) {
     const e = String(elemento || '').trim();
-    return e ? e.charAt(0).toUpperCase() + e.slice(1) : '';
+    return e.replace(/(^|\s)(\S)/g, (_, espaco, letra) => espaco + letra.toUpperCase());
 }
 
 // Energias realmente gastas no golpe (sem repetir), a partir dos drenos e dos custos que viram Poder.
