@@ -72,6 +72,20 @@ export function relacaoElemental(golpe, alvo) {
     return vence(b, a) ? 'fraco' : null;
 }
 
+const ATE_AVANCADOS = [...Object.keys(VENCE), 'vacuo']; // o que a Energia vence na Reação
+
+// O golpe contra quem se DEFENDE com `defesa` na Reação (core/defesaElemental.js): 'forte' | 'leve' | 'fraco' | 'fraco_leve' | null. Quem defende usa
+// o elemento contra o golpe, então as vantagens dos dois lados (Luz x Trevas...) protegem.
+export function relacaoNaDefesa(golpe, defesa) {
+    const a = ler(golpe);
+    const b = ler(defesa);
+    if (!a || !b || b.chave === 'vacuo') return null;
+    if (b.chave === 'energia') return ATE_AVANCADOS.includes(a.chave) && (b.verdadeiro || !a.verdadeiro) ? 'fraco' : null;
+    if (MUTUA[b.chave] === a.chave) return 'fraco';
+    if ((LEVE[b.chave] || []).includes(a.chave)) return 'fraco_leve';
+    return relacaoElemental(golpe, defesa);
+}
+
 // Domínio que vale na interação. Quem usa a versão Verdadeira sem tê-la treinado usa o da versão normal.
 export function nivelNaInteracao(ficha, elemento) {
     if (!ficha || !elemento) return 0;
@@ -138,23 +152,27 @@ export function elementoDaArmaImbuida(buff) {
 
 // Passos de dano (formato de core/reducaoDano.js: percentual negativo = causa mais) deste golpe contra o alvo. No máximo UM passo:
 // de cada elemento vale só a fonte mais forte; elementos diferentes somam e se cancelam, até o maior dos dois limites.
-// `nivelAtacante` = Domínio de quem golpeia no elemento do golpe.
-export function passosDaVantagemElemental({ elemento, nivelAtacante = 0, fichaAlvo, nomeAlvo = '', cenario = null, emVolta = [] } = {}) {
+// `nivelAtacante` = Domínio de quem golpeia no elemento do golpe. `defesa` = o elemento com que o alvo se defendeu na Reação: vale no lugar do
+// mesmo elemento que já estivesse nele.
+export function passosDaVantagemElemental({ elemento, nivelAtacante = 0, fichaAlvo, nomeAlvo = '', cenario = null, emVolta = [], defesa = '' } = {}) {
     if (!ler(elemento)) return [];
     const cfg = lerConfigVantagens(cenario);
     if (!cfg.ligado) return [];
     const porElemento = new Map();
-    concentracoesDe(fichaAlvo, nomeAlvo, cenario, emVolta).forEach((c) => {
-        const relacao = relacaoElemental(elemento, c.elemento);
+    const naDefesa = ler(defesa);
+    const concentrados = concentracoesDe(fichaAlvo, nomeAlvo, cenario, emVolta).filter(c => !naDefesa || chaveElemento(c.elemento) !== naDefesa.chave);
+    [...concentrados, ...(naDefesa ? [{ elemento: defesa, onde: 'si', naReacao: true }] : [])].forEach((c) => {
+        const relacao = c.naReacao ? relacaoNaDefesa(elemento, c.elemento) : relacaoElemental(elemento, c.elemento);
         if (!relacao) return;
         const nivelAlvo = nivelNaInteracao(fichaAlvo, c.elemento);
-        const fator = relacao === 'fraco' ? fatorDominioNaInteracao(nivelAtacante, nivelAlvo) : fatorDominioNaInteracao(nivelAlvo, nivelAtacante);
-        const base = (c.onde === 'volta' ? cfg.emVolta : cfg.emSi) * (relacao === 'leve' ? 0.5 : 1) * fator;
+        const golpePerde = relacao.startsWith('fraco');
+        const fator = golpePerde ? fatorDominioNaInteracao(nivelAtacante, nivelAlvo) : fatorDominioNaInteracao(nivelAlvo, nivelAtacante);
+        const base = (c.onde === 'volta' ? cfg.emVolta : cfg.emSi) * (relacao.endsWith('leve') ? 0.5 : 1) * fator;
         if (!(base > 0)) return;
         const chave = chaveElemento(c.elemento);
         const atual = porElemento.get(chave);
         if (!atual || base > Math.abs(atual.bonus) || (base === Math.abs(atual.bonus) && atual.oculto && !c.oculto)) {
-            porElemento.set(chave, { bonus: relacao === 'fraco' ? -base : base, elemento: c.elemento, oculto: !!c.oculto });
+            porElemento.set(chave, { bonus: golpePerde ? -base : base, elemento: c.elemento, oculto: !!c.oculto });
         }
     });
     const teto = Math.max(cfg.emSi, cfg.emVolta);

@@ -305,6 +305,7 @@ export function DefesaFormProvider({ children }) {
             passosDefesa.push(...passosDaVantagemElemental({
                 elemento: passosDefesa.convertido || elementoInc, nivelAtacante: nivelNaInteracao(fichaDeQuemGolpeou, elementoInc), fichaAlvo: minhaFicha, nomeAlvo: meuNome, cenario: useStore.getState?.()?.cenario,
                 emVolta: emVoltaNaMesa(minhaFicha, useStore.getState?.()?.cenario),
+                defesa: itemDoGolpe && !golpeRepetido ? itemDoGolpe.defesaElemental : '',
             }));
         }
         // 🌦️ Cena e ajuste do golpe (o ajuste é o que o Mestre pôs no golpe que está no Feed).

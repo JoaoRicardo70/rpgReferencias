@@ -19,6 +19,8 @@ import { reacaoDeRedirecionar, redirecionarDisponivel, candidatosAoLado } from '
 import { contraAtaqueDisponivel, escolhaDoAlvo, escolheuContra, resultadoDoContra, situacaoDoContra } from '../core/contraAtaque';
 import { getPosicaoEntidade, getAlcanceMaximo, verificarAlvoNoAlcance } from '../core/alcance';
 import { alternarAcao } from '../core/acoes';
+import { elementoAparente, elementosDeDefesa, temReacaoParaDefender } from '../core/defesaElemental';
+import { lerConfigVantagens, rotuloElemento } from '../core/vantagemElemental';
 import { fichaSemInstintoContra } from '../core/nervos';
 import { ehNomeFantasma } from '../core/ilusoes';
 import { acertoDeveFicarOculto, lerAcertoOculto } from '../core/dadosMestre';
@@ -97,6 +99,7 @@ const pedidoParaFeed = (pendente, alvos) => ({
     ...(contraAtacando(pendente).length > 0 ? { contra: contraAtacando(pendente) } : {}),
     ...(pendente.feedBase.contraDe ? { contraDe: pendente.feedBase.contraDe } : {}),
     ...(golpeEmArea(pendente) ? { area: true } : {}), ...(pendente.semRedirecionar ? { semRedirecionar: true } : {}),
+    ...(pendente.elemento && pendente.elemento !== 'fisico' ? { elemento: pendente.elemento } : {}),
 });
 // Quem escolheu contra-atacar (core/contraAtaque.js) e ainda não tem uma defesa definitiva.
 function contraAtacando(pendente) { return Object.keys(pendente.escolhas || {}).filter(n => escolheuContra(pendente.escolhas[n])); }
@@ -123,16 +126,31 @@ export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtaca
     if (contraDe) feedBase.contraDe = contraDe;
     // O Acerto do Mestre sai oculto (ou não) conforme a escolha de AGORA, não a do momento da publicação.
     if (s.isMestre) feedBase.valorOculto = acertoDeveFicarOculto(feedData, { ehMestre: true, ocultarPorPadrao: lerAcertoOculto() });
-    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}) };
+    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}), elemento: elementoAparente(fichaAtacante) };
     gravarPendentes([...lerPendentes(), pendente]);
     const nomes = alvos.filter(a => a.escolher).map(a => a.nome);
     enviarParaFeed({ tipo: 'sistema', nome: feedData.nome, ts: Date.now(), texto: `${contraDe ? '⚔️' : '🛡️'} ${feedData.nome} ${contraDe ? 'contra-atacou' : 'atacou'} ${nomes.join(', ')}: aguardando a escolha de defesa (Esquiva ou Bloqueio).`, defesaPedido: pedidoParaFeed(pendente, nomes) });
     return true;
 }
 
-export function responderDefesa(pedidoId, alvo, escolha, { nome, porMestre = false } = {}) {
+// 🌊 Elementos com que `alvo` pode se defender agora (vazio sem Reação, com as vantagens desligadas ou sem nenhum elemento).
+export function opcoesDeElemento(alvo) {
+    const ficha = fichaDe(alvo);
+    const { cenario } = estado();
+    return ficha && lerConfigVantagens(cenario).ligado && temReacaoParaDefender(ficha) ? elementosDeDefesa(ficha, alvo, cenario) : [];
+}
+
+// Com `elemento`, gasta a Reação. Confere de novo no clique: se não dá mais (sem Reação, golpe já resolvido), devolve false e nada muda.
+export function responderDefesa(pedidoId, alvo, escolha, { nome, porMestre = false, elemento = '' } = {}) {
     const quem = nome || alvo;
-    enviarParaFeed({ tipo: 'sistema', nome: quem, ts: Date.now(), texto: porMestre ? `🛡️ O Mestre escolheu a defesa de ${alvo}.` : `🛡️ ${alvo} escolheu a defesa.`, defesaEscolha: { id: pedidoId, alvo, escolha, porMestre } });
+    if (elemento) {
+        const pedido = pedidosVisiveis(estado().feedCombate).find(p => p.id === pedidoId && p.alvos.some(a => mesmoNome(a, alvo)));
+        const atual = pedido ? escolhaDoAlvo(pedido, alvo) : null;
+        if (!pedido || (atual && !escolheuContra(atual)) || !opcoesDeElemento(alvo).includes(elemento)) return false;
+        gastarReacao(alvo);
+    }
+    enviarParaFeed({ tipo: 'sistema', nome: quem, ts: Date.now(), texto: `${porMestre ? `🛡️ O Mestre escolheu a defesa de ${alvo}.` : `🛡️ ${alvo} escolheu a defesa.`}${elemento ? ` 🌊 ${alvo} se cerca de ${rotuloElemento(elemento)} (Reação).` : ''}`, defesaEscolha: { id: pedidoId, alvo, escolha, porMestre, ...(elemento ? { elemento } : {}) } });
+    return true;
 }
 
 // 🔀 Em quem `alvo` pode jogar o golpe (core/redirecionar.js): { nome, alcance, candidatos } ou null. `visivel(nome, ficha)` = o que quem
@@ -183,6 +201,16 @@ function gastarReacao(nome, devolver = false) {
     salvarCamposPersonagem(nome, { 'acoes/reacao': copia.acoes.reacao });
 }
 
+// 🌊 O golpe não vai mais acontecer: devolve a Reação de quem já tinha se cercado de um elemento (uma vez por alvo de cada golpe).
+const reacoesDevolvidas = new Set();
+function devolverReacoesDaDefesa(pedidoId, escolhas) {
+    Object.keys(escolhas || {}).filter(n => escolhas[n] && escolhas[n].elemento && fichaDe(n) && !reacoesDevolvidas.has(`${pedidoId}|${n}`)).forEach((n) => {
+        reacoesDevolvidas.add(`${pedidoId}|${n}`);
+        gastarReacao(n, true);
+    });
+}
+const escolhasGuardadas = (pendente) => escolhasDoFeed(estado().feedCombate, pendente.id, pendente.alvos.map(a => a.nome), pendente.escolhas);
+
 const pedidoAberto = (pedidoId, alvo) => pedidosVisiveis(estado().feedCombate).find(p => p.id === pedidoId && p.alvos.some(a => mesmoNome(a, alvo)) && !escolhaDoAlvo(p, alvo)) || null;
 
 // Gasta a Reação de quem redireciona e avisa o aparelho do atacante, que troca o alvo. Confere tudo de novo no clique: com o pedido já
@@ -227,6 +255,9 @@ export function contraAtacarDefesa(pedidoId, alvo, { nome } = {}) {
 }
 
 export function cancelarPedido(pedidoId, { nome = 'SISTEMA' } = {}) {
+    // O guardado aqui sabe de todas as escolhas; o do Feed, repostado, só das de quem faltava.
+    const pendente = lerPendentes().find(p => p.id === pedidoId);
+    devolverReacoesDaDefesa(pedidoId, pendente ? escolhasGuardadas(pendente) : (pedidosVisiveis(estado().feedCombate).find(p => p.id === pedidoId) || {}).escolhas);
     esquecer(pedidoId);
     enviarParaFeed({ tipo: 'sistema', nome, ts: Date.now(), texto: `🛡️ ${nome} cancelou um ataque que aguardava a defesa.`, defesaCancelada: { id: pedidoId } });
 }
@@ -285,6 +316,7 @@ function aplicarDesvioNervoso(id, { dono, para }) {
     const novoAlvo = para && alvo ? quemPodeReceber(nomeAtacante, alvo, CENA_INTEIRA).find(n => mesmoNome(n, para)) : null;
     if (!novoAlvo) { cancelarPorContra(id, dono, { porNervos: true }); return; }
     const s = estado();
+    devolverReacoesDaDefesa(id, escolhasGuardadas(pendente));
     const novo = { ...pendente, desviado: true, semRedirecionar: true, escolhas: {}, alvos: [montarAlvoDoPedido({ nome: novoAlvo, alvoId: idAlvoPersonagem(novoAlvo), nomeAtacante, fichaAtacante: fichaDe(nomeAtacante), principal: true })] };
     gravarPendentes(lista.map(p => (p.id === id ? novo : p)));
     if (s.alvoSelecionado === idAlvoPersonagem(alvo)) s.setAlvoSelecionado?.(idAlvoPersonagem(novoAlvo));
@@ -296,6 +328,7 @@ function aplicarDesvioNervoso(id, { dono, para }) {
 function cancelarPorContra(id, quem, { porNervos = false } = {}) {
     const pendente = lerPendentes().find(p => p.id === id);
     if (!pendente) return;
+    devolverReacoesDaDefesa(id, escolhasGuardadas(pendente));
     esquecer(id);
     const s = estado();
     const { feedBase } = pendente;
@@ -373,7 +406,7 @@ export function pedidosVisiveis(feed) {
     const lista = lerPedidos(feed);
     lerPendentes().forEach((p) => {
         if (lista.some(x => x.id === p.id) || pedidoFechadoNoFeed(feed, p.id)) return;
-        lista.push({ id: p.id, atacante: p.feedBase.nome, ts: p.feedBase.ts, alvos: p.alvos.filter(a => a.escolher).map(a => a.nome), escolhas: p.escolhas || {}, area: golpeEmArea(p), semRedirecionar: !!p.semRedirecionar, ...(p.feedBase.contraDe ? { contraDe: p.feedBase.contraDe } : {}) });
+        lista.push({ id: p.id, atacante: p.feedBase.nome, ts: p.feedBase.ts, alvos: p.alvos.filter(a => a.escolher).map(a => a.nome), escolhas: p.escolhas || {}, area: golpeEmArea(p), semRedirecionar: !!p.semRedirecionar, ...(p.elemento ? { elemento: p.elemento } : {}), ...(p.feedBase.contraDe ? { contraDe: p.feedBase.contraDe } : {}) });
     });
     return lista;
 }

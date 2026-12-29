@@ -554,7 +554,9 @@ export function AtaqueFormProvider({ children }) {
                 if (comEstados.texto) posGolpeLivre.adicionarTextos({ textos: [comEstados.texto] });
                 const danoAposDisputa = aplicarDisputaAoDano(comEstados.dano, disputa);
                 // 🛡️ Alvo-personagem: Reduções/Resistências/Domínio da ficha dele, em sequência.
-                const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasLivres, verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
+                // 🌊 O elemento com que o alvo se defendeu deste Acerto vale também aqui.
+                const itemDoAcerto = Object.values((acertoDoLivre || {}).alvosArea || {}).find(a => a && a.acertou && a.nome === alvoAtaque.nome);
+                const reducaoAlvo = reduzirDanoNoAlvo(alvoAtaque, danoAposDisputa, elementoAtivo, { defesaElemental: itemDoAcerto && itemDoAcerto.defesaElemental, nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasLivres, verdadeiro: danoVerdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), tiposDano: tiposLivres, ajuste: ajusteLivre, cenario: useStore.getState?.()?.cenario, dominioSimples: dominioSimplesAlcanca(minhaFicha, alvoAtaque && alvoAtaque.ficha, useStore.getState?.()?.cenario) });
                 const danoNoAlvo = posGolpeLivre.aplicar(alvoSelecionado, alvoAtaque, reducaoAlvo.final, { atravessou: reducaoAlvo.atravessou });
                 // Escala: dano exibido -> Vida bruta do alvo (core/vitals.js > danoExibidoParaBruto).
                 const hpAnterior = alvoAtaque.hpAtual || 0;
@@ -854,7 +856,7 @@ export function AtaqueFormProvider({ children }) {
                         // 💥 Estados do alvo que somam dano a todo golpe que o atinge (core/condicoes.js > danoAoSerAtingido).
                         const comEstados = danoComEstadosDoAlvo(danoEscalado, dData.ficha, dDataBruto.nome);
                         if (comEstados.texto) posGolpe.adicionarTextos({ textos: [comEstados.texto] });
-                        const reducaoD = reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasDestePoder, armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario) });
+                        const reducaoD = reduzirDanoNoAlvo(dData, aplicarDisputaAoDano(comEstados.dano, disputa), elementoAtivo, { nivelAtacante: nivelNaInteracao(minhaFicha, elementoAtivo), energias: energiasDestePoder, armaRaridade: raridadeDaArma, verdadeiro: golpeVerdadeiro.verdadeiro, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), ...defesaDoGolpe, dominioSimples: dominioSimplesAlcanca(minhaFicha, dData && dData.ficha, defesaDoGolpe.cenario), defesaElemental: alvoHit.defesaElemental });
                         const danoNoAlvo = posGolpe.aplicar(idD, dData, reducaoD.final, { bloqueado: alvoHit.bloqueado, atravessou: reducaoD.atravessou });
                         const hpAntesD = hpDe(idD, dData);
                         const fatorVidaD = fatorDaFicha(dData.ficha);

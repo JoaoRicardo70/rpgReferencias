@@ -3,24 +3,42 @@ import { createPortal } from 'react-dom';
 import useStore from '../../stores/useStore';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { DEFESAS, mesmoNome } from '../../core/escolhaDefesa';
-import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, cancelarPedido, valoresDeDefesa, opcaoDeRedirecionar, redirecionarDefesa, opcaoDeContraAtaque, contraAtacarDefesa } from '../../services/escolhaDefesa';
+import { lerPendentes, ouvirPendentes, resolverPendentes, pedidosVisiveis, responderDefesa, opcoesDeElemento, cancelarPedido, valoresDeDefesa, opcaoDeRedirecionar, redirecionarDefesa, opcaoDeContraAtaque, contraAtacarDefesa } from '../../services/escolhaDefesa';
 import { escolhaDoAlvo, escolheuContra, situacaoDoContra } from '../../core/contraAtaque';
+import { previsaoDaDefesa } from '../../core/defesaElemental';
+import { rotuloElemento } from '../../core/vantagemElemental';
 import { useNomeNaTela } from '../shared/useCegueira';
 import DesvioNervoso, { temDesvioNervoso } from './DesvioNervoso';
 import useVisiveisNoMapa from '../shared/useVisiveisNoMapa';
 
 // 🛡️ Quem é atacado escolhe aqui Esquiva ou Bloqueio, SEM ver o Acerto (core/escolhaDefesa.js). O Mestre escolhe pelos NPCs e pode
 // resolver por um jogador; o atacante vê o que está esperando (e é o aparelho dele que publica o resultado).
-function Opcoes({ alvo, aoEscolher }) {
+const PREVISAO = { protege: ' ✅ protege', piora: ' ⚠️ piora', neutro: ' (neutro)' };
+function Opcoes({ alvo, elementoDoGolpe = '', aoEscolher }) {
     const valores = valoresDeDefesa(alvo);
+    const [elemento, setElemento] = useState('');
+    const elementos = opcoesDeElemento(alvo);
+    const escolhido = elementos.includes(elemento) ? elemento : '';
+    const doGolpe = elementoDoGolpe && elementoDoGolpe !== 'fisico' ? rotuloElemento(elementoDoGolpe) : '';
     return (
+        <>
+        {elementos.length > 0 && (
+            <div className="defesa-escolha-linha defesa-escolha-elemento">
+                <span>🌊 {doGolpe ? `O golpe é de ${doGolpe}. ` : ''}Defender com um elemento (Reação):</span>
+                <select className="input-neon defesa-escolha-quem" value={escolhido} onChange={e => setElemento(e.target.value)} aria-label={`Elemento da defesa de ${alvo}`}>
+                    <option value="">Nenhum</option>
+                    {elementos.map(id => <option key={id} value={id}>{rotuloElemento(id)}{PREVISAO[previsaoDaDefesa(elementoDoGolpe, id)] || ''}</option>)}
+                </select>
+            </div>
+        )}
         <div className="defesa-escolha-botoes">
             {DEFESAS.map(d => (
-                <button key={d.id} type="button" className="btn-neon" onClick={() => aoEscolher(d.id)} aria-label={`${d.nome} de ${alvo}`}>
+                <button key={d.id} type="button" className="btn-neon" onClick={() => aoEscolher(d.id, escolhido)} aria-label={`${d.nome} de ${alvo}`}>
                     {d.rotulo} (CA {Math.floor(valores[d.id]).toLocaleString('pt-BR')})
                 </button>
             ))}
         </div>
+        </>
     );
 }
 
@@ -86,12 +104,15 @@ export default function DefesaEscolhaBarra() {
 
     const pedidos = useMemo(() => pedidosVisiveis(feed), [feed, pendentes]);
 
-    const escolher = (pedido, alvo, escolha, porMestre) => {
+    const escolher = (pedido, alvo, escolha, porMestre, elemento = '') => {
         const chave = `${pedido.id}|${alvo}`;
         if (respondidas[chave]) return;
+        if (responderDefesa(pedido.id, alvo, escolha, { nome: porMestre ? meuNome : alvo, porMestre, ...(elemento ? { elemento } : {}) }) === false) {
+            adicionarAviso?.('Não dá mais para se defender com esse elemento (nada foi gasto). Escolha de novo.', 'alerta');
+            return;
+        }
         setRespondidas(r => ({ ...r, [chave]: true }));
         setResolvendoPor('');
-        responderDefesa(pedido.id, alvo, escolha, { nome: porMestre ? meuNome : alvo, porMestre });
     };
 
     const redirecionar = (pedido, alvo, para) => {
@@ -128,7 +149,7 @@ export default function DefesaEscolhaBarra() {
                     if (contraAtacou(alvo)) {
                         return (
                             <ContraAtaqueEmCurso key={alvo} situacao={situacaoDoContra(feed, pedido, alvo)} alvo={nomeNaTela(alvo)} souEu={souEu} atacante={nomeNaTela(pedido.atacante)}>
-                                <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, !souEu)} />
+                                <Opcoes alvo={alvo} elementoDoGolpe={pedido.elemento} aoEscolher={(e, el) => escolher(pedido, alvo, e, !souEu, el)} />
                             </ContraAtaqueEmCurso>
                         );
                     }
@@ -136,7 +157,7 @@ export default function DefesaEscolhaBarra() {
                     const opcao = opcaoDeRedirecionar(pedido, alvo, { visivel });
                     return (<div key={alvo}>
                         <div className="defesa-escolha-titulo">{nomeNaTela(pedido.atacante)} atacou {mesmoNome(alvo, meuNome) ? 'você' : nomeNaTela(alvo)}. Como {mesmoNome(alvo, meuNome) ? 'você se defende' : 'se defende'}?</div>
-                        <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, !mesmoNome(alvo, meuNome))} />
+                        <Opcoes alvo={alvo} elementoDoGolpe={pedido.elemento} aoEscolher={(e, el) => escolher(pedido, alvo, e, !mesmoNome(alvo, meuNome), el)} />
                         {contra && <ContraAtacar opcao={contra} aoContraAtacar={() => contraAtacar(pedido, alvo)} />}
                         {opcao && <Redirecionar opcao={opcao} alvo={alvo} aoRedirecionar={(para) => redirecionar(pedido, alvo, para)} />}
                     </div>);
@@ -149,7 +170,7 @@ export default function DefesaEscolhaBarra() {
                             <span>⏳ Ataque de {nomeNaTela(pedido.atacante)}: aguardando {contraAtacou(alvo) ? 'o contra-ataque' : 'a defesa'} de <strong>{nomeNaTela(alvo)}</strong></span>
                             {podeResolver && <button type="button" className="btn-neon btn-small" onClick={() => setResolvendoPor(resolvendoPor === `${pedido.id}|${alvo}` ? '' : `${pedido.id}|${alvo}`)}>Resolver por {alvo}</button>}
                         </div>
-                        {podeResolver && resolvendoPor === `${pedido.id}|${alvo}` && <Opcoes alvo={alvo} aoEscolher={(e) => escolher(pedido, alvo, e, true)} />}
+                        {podeResolver && resolvendoPor === `${pedido.id}|${alvo}` && <Opcoes alvo={alvo} elementoDoGolpe={pedido.elemento} aoEscolher={(e, el) => escolher(pedido, alvo, e, true, el)} />}
                     </div>);
                 })}
                 {comNervos && <DesvioNervoso pedido={pedido} faltam={faltam} visivel={visivel} />}

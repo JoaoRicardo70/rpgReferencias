@@ -8,11 +8,13 @@
 // 🔀 A escolha pode ser 'redirecionar' com `para` (core/redirecionar.js): o atacante troca o alvo e pede a defesa ao novo.
 // ⚔️ E pode ser 'contra_atacar' (core/contraAtaque.js), que é PROVISÓRIA: se o contra-ataque não cancelar o golpe, o alvo escolhe
 // Esquiva ou Bloqueio depois, e essa vale. O pedido repostado leva em `contra` quem já escolheu contra-atacar.
+// 🌊 `elemento` na escolha = o alvo gastou a Reação para se defender com ele (core/defesaElemental.js); o pedido traz em `elemento` o do golpe.
 // 🧠 `nervos` na escolha = quem moveu o corpo do alvo para fora do golpe (core/sistemaNervoso.js); `nervosDesvio` { id, dono, para } = o golpe de
 // quem está ligado foi cancelado (sem `para`) ou jogado em outro.
 // ==========================================
 import { resolverAcertoNoAlvo } from './disputaPoder';
 import { normalizarSeBloqueado } from './bloqueioParcial.js';
+import { podeDefenderCom } from './defesaElemental.js';
 
 export const DEFESAS = [
     { id: 'evasiva', rotulo: '🌀 Esquiva', nome: 'Esquiva', proibido: 'indesviavel' },
@@ -26,7 +28,7 @@ export const CONTRA_ATACAR = 'contra_atacar';
 // A escolha gravada no Feed em forma limpa, ou null se não vale.
 function lerEscolha(e) {
     if (!e) return null;
-    if (escolhaValida(e.escolha)) return { escolha: e.escolha, porMestre: !!e.porMestre, ...(e.nervos ? { nervos: String(e.nervos) } : {}) };
+    if (escolhaValida(e.escolha)) return { escolha: e.escolha, porMestre: !!e.porMestre, ...(e.nervos ? { nervos: String(e.nervos) } : {}), ...(podeDefenderCom(e.elemento) ? { elemento: e.elemento } : {}) };
     if (e.escolha === CONTRA_ATACAR) return { escolha: CONTRA_ATACAR, porMestre: !!e.porMestre };
     return e.escolha === REDIRECIONAR && e.para ? { escolha: REDIRECIONAR, para: String(e.para), porMestre: !!e.porMestre } : null;
 }
@@ -44,7 +46,7 @@ export function lerPedidos(feed) {
         if (!f) return;
         if (f.defesaPedido && f.defesaPedido.id) {
             const alvos = Object.values(f.defesaPedido.alvos || {}).filter(Boolean);
-            pedidos.set(f.defesaPedido.id, { id: f.defesaPedido.id, atacante: f.nome, ts: f.ts, alvos, escolhas: Object.fromEntries(Object.values(f.defesaPedido.contra || {}).filter(n => alvos.includes(n)).map(n => [n, { escolha: CONTRA_ATACAR, porMestre: false }])), ...(f.defesaPedido.contraDe ? { contraDe: f.defesaPedido.contraDe } : {}), ...(f.defesaPedido.area ? { area: true } : {}), ...(f.defesaPedido.semRedirecionar ? { semRedirecionar: true } : {}) });
+            pedidos.set(f.defesaPedido.id, { id: f.defesaPedido.id, atacante: f.nome, ts: f.ts, alvos, escolhas: Object.fromEntries(Object.values(f.defesaPedido.contra || {}).filter(n => alvos.includes(n)).map(n => [n, { escolha: CONTRA_ATACAR, porMestre: false }])), ...(f.defesaPedido.contraDe ? { contraDe: f.defesaPedido.contraDe } : {}), ...(f.defesaPedido.area ? { area: true } : {}), ...(f.defesaPedido.semRedirecionar ? { semRedirecionar: true } : {}), ...(f.defesaPedido.elemento ? { elemento: String(f.defesaPedido.elemento) } : {}) });
         }
         if (f.defesaCancelada && f.defesaCancelada.id) fechados.add(f.defesaCancelada.id);
         if (f.tipo === 'acerto' && f.defesaPedidoId) fechados.add(f.defesaPedidoId);
@@ -113,6 +115,7 @@ export function resolverPedido(pendente, escolhas, defesaDe) {
             Object.assign(item, { acertou: false, desviou: true });
             delete item.bloqueado; delete item.evasao;
         }
+        if (item.acertou && registro && registro.elemento) item.defesaElemental = registro.elemento;
         return item;
     });
     return { itens, revelacoes };

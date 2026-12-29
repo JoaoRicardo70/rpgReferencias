@@ -114,7 +114,7 @@ export function resolverAlvoCombate(idAlvo, { personagens, meuNome, divisorPoder
 // `dominioSimples` = o golpe vem do dono de um Domínio Simples que alcança o alvo (core/dominioSimples.js): Resistências ignoradas.
 // `nivelInteracao` = Domínio de quem devolve o golpe, só para as vantagens entre elementos (core/vantagemElemental.js); sem ele vale o nivelAtacante.
 // `energias` = as gastas no golpe (undefined = não se sabe), para o Modo Logia.
-export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelInteracao = null, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0, dominioSimples = false, armaRaridade = '', energias } = {}) {
+export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, nivelInteracao = null, nivelDefensorOverride = null, verdadeiro = false, tipoGolpe = '', tiposDano = [], cenario = null, ajuste = 0, dominioSimples = false, armaRaridade = '', energias, defesaElemental = '' } = {}) {
     const inicial = Math.max(0, Number(dano) || 0);
     if (ehDanoVerdadeiro(verdadeiro)) return { final: inicial, detalhe: [], texto: TEXTO_DANO_VERDADEIRO };
     if (!alvo || !alvo.isPersonagem) return { final: inicial, detalhe: [], texto: '' };
@@ -132,7 +132,7 @@ export function reduzirDanoNoAlvo(alvo, dano, elemento, { nivelAtacante = 0, niv
     if (dominioSimples) passos = passosSobDominioSimples(passos);
     // A configuração e as marcas do Mestre valem mesmo quando a Cena não entra na conta (golpe devolvido).
     passos.push(...passosDaVantagemElemental({
-        elemento: passos.convertido || elemento, nivelAtacante: nivelInteracao ?? nivelAtacante, fichaAlvo: alvo.ficha, nomeAlvo, cenario: cenarioAgora, emVolta: emVoltaNaMesa(alvo.ficha, cenarioAgora),
+        elemento: passos.convertido || elemento, nivelAtacante: nivelInteracao ?? nivelAtacante, fichaAlvo: alvo.ficha, nomeAlvo, cenario: cenarioAgora, emVolta: emVoltaNaMesa(alvo.ficha, cenarioAgora), defesa: defesaElemental,
     }));
     passos.push(...passosDoCenario(cenario, { elemento, tipoGolpe, tiposDano, ajuste }));
     const atravessou = textoAtravessadas(passos, tiposDano);
