@@ -102,7 +102,7 @@ export function resolverPedido(pendente, escolhas, defesaDe) {
         if (proibicao) revelacoes.push({ nome: a.nome, escolha, proibicao });
         const item = resolverAcertoNoAlvo({
             nome: a.nome, defesa, acertoTotal: pendente.acertoTotal, naturalD20: pendente.naturalD20 || null,
-            acertoAutomatico: automatico, poderAtacante: pendente.poderAtacante, poderAlvo,
+            acertoAutomatico: automatico, poderAtacante: pendente.poderAtacante, limitePoder: pendente.limitePoder, poderAlvo,
             extras: { ...(a.extras || {}), tipoDefesa: escolha, ...(proibicao ? { proibicao } : {}) },
         });
         // 🌀 Evasão: esquivou mal de um golpe em área, mas escapa de parte do dano (não de um golpe que acerta sozinho).

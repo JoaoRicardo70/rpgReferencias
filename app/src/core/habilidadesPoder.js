@@ -43,10 +43,11 @@ const texto = (v, limite) => String(v ?? '').trim().slice(0, limite).trim();
 export const ALVOS_HABILIDADE = [{ id: 'si', rotulo: 'Só em mim' }, { id: 'um', rotulo: 'Um alvo' }, { id: 'varios', rotulo: 'Vários alvos' }];
 export const LIMITE_ALVOS_HABILIDADE = 10;
 export const LIMITE_DANO_FIXO = 1e12;
+export const LIMITE_DADOS_DANO = 999; // dados do dano (os dos testes param em 99)
 
 // '4d10+20' ou '300' limpos; '' se não for um valor de dano.
 export function normalizarValorDano(v) {
-    const dado = normalizarDados(v);
+    const dado = normalizarDados(v, LIMITE_DADOS_DANO);
     if (dado) return dado;
     // "1.000" é mil (ponto de milhar), não um.
     let t = String(v ?? '').trim();
@@ -61,15 +62,16 @@ export function normalizarDano(bruto) {
     if (!valor) return null;
     const elemento = texto(bruto.elemento, 30);
     const tiposDano = normalizarTiposDano(bruto.tiposDano);
-    return { valor, ...(elemento ? { elemento } : {}), ...(tiposDano.length ? { tiposDano } : {}), ...(bruto.verdadeiro === true ? { verdadeiro: true } : {}) };
+    return { valor, ...(elemento ? { elemento } : {}), ...(tiposDano.length ? { tiposDano } : {}), ...(bruto.verdadeiro === true ? { verdadeiro: true } : {}), ...(bruto.proporcional === true && normalizarDados(valor, LIMITE_DADOS_DANO) ? { proporcional: true } : {}) };
 }
 
-// { total, texto, ehDado } ou null. Dado conta como dano proporcional à Vida (como nos golpes); número fixo entra como está.
+// { total, texto, ehDado } ou null. O número rolado já é o dano. `ehDado` = a caixa "proporcional à Vida" está marcada (dano.proporcional): cada
+// ponto do dado vale uma fração da Vida do alvo (core/danoProporcional.js), para Habilidades de poucos dados.
 export function rolarDanoDaHabilidade(dano, rng = Math.random) {
     const valor = normalizarValorDano(dano && dano.valor);
     if (!valor) return null;
-    const rolagem = rolarDados(valor, rng);
-    return rolagem ? { total: rolagem.total, texto: `${rolagem.dados} = ${rolagem.total}`, ehDado: true } : { total: Number(valor), texto: valor, ehDado: false };
+    const rolagem = rolarDados(valor, rng, LIMITE_DADOS_DANO);
+    return rolagem ? { total: rolagem.total, texto: `${rolagem.dados} = ${rolagem.total}`, ehDado: dano.proporcional === true } : { total: Number(valor), texto: valor, ehDado: false };
 }
 
 export const temEfeitosAutomaticos = (h) => !!(h && h.tipo !== 'passiva' && (h.dano || (h.estados && h.estados.length) || h.suporte || h.empurrao || h.anula || h.invoca));
@@ -79,9 +81,9 @@ export const precisaDeAlvos = (h) => temEfeitosAutomaticos(h) && h.alvo !== 'si'
 export const maximoDeAlvos = (h) => (h && h.alvo === 'varios' ? Math.max(1, Math.min(LIMITE_ALVOS_HABILIDADE, Math.floor(Number(h.maxAlvos)) || LIMITE_ALVOS_HABILIDADE)) : 1);
 
 // "1d4", "2D6+3", "d20" -> "1d4", "2d6+3", "1d20"; '' se não for um dado válido.
-export function normalizarDados(v) {
-    const m = String(v ?? '').replace(/\s+/g, '').toLowerCase().match(/^(\d{0,2})d(\d{1,4})(\+\d{1,5})?$/);
-    if (!m) return '';
+export function normalizarDados(v, maximo = 99) {
+    const m = String(v ?? '').replace(/\s+/g, '').toLowerCase().match(/^(\d{0,3})d(\d{1,4})(\+\d{1,5})?$/);
+    if (!m || Number(m[1]) > maximo) return '';
     const qtd = m[1] === '' ? 1 : Number(m[1]);
     const faces = Number(m[2]);
     if (qtd < 1 || faces < 2) return '';
@@ -222,8 +224,8 @@ export function descreverLimites(ficha, poder, hab, cenaId = 'default') {
 }
 
 // Rola o dado da Habilidade: { dados, rolados, total } ou null.
-export function rolarDados(dados, rng = Math.random) {
-    const limpo = normalizarDados(dados);
+export function rolarDados(dados, rng = Math.random, maximo = 99) {
+    const limpo = normalizarDados(dados, maximo);
     if (!limpo) return null;
     const [, qtd, faces, bonus] = limpo.match(/^(\d+)d(\d+)(\+\d+)?$/);
     const rolados = Array.from({ length: Number(qtd) }, () => 1 + Math.floor(rng() * Number(faces)));

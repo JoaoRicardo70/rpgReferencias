@@ -14,7 +14,7 @@ import { montarHabilidadesDoGolpe, temFatores } from './configGolpe';
 import { resolverAtaqueSalvo } from './ataquesSalvos';
 import { montarAlvoPersonagem, reduzirDanoNoAlvo } from './alvoCombate';
 import { getPoderParaDisputa, getPoderDoAlvo, calcularDisputaPoder, aplicarDisputaAoDano } from './disputaPoder';
-import { golpeEquipado } from './classesMecanicas';
+import { golpeEquipado, limitePoderDoGolpe } from './classesMecanicas';
 import { tipoDoGolpeDaFicha } from './tipoGolpe';
 import { getVidaMaxBrutaNpc } from './gavetaNpc';
 import { FATOR_EXIBICAO_VITAIS } from './vitals';
@@ -96,6 +96,7 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
         if (!poderes.has(custoBruto)) poderes.set(custoBruto, getPoderParaDisputa(atacante, divisorPoderMesa, { ...golpeEquipado(atacante), custoBruto }));
         return poderes.get(custoBruto);
     };
+    const limitePoder = limitePoderDoGolpe(atacante);
     const rolar = (isCriticoNormal, isCriticoFatal) => {
         const lista = [];
         for (let i = 0; i < amostras; i++) {
@@ -125,7 +126,7 @@ export function simularDanoMedio({ atacante, salvoId = null, nomeNpc, npc, vanta
         const alvoNpc = montarAlvoPersonagem(nomeNpc, fichaNpc, divisorPoderMesa);
         const poderNpc = getPoderDoAlvo(alvoNpc);
         const media = ({ lista }) => lista.reduce((soma, a) => {
-            let dano = aplicarDisputaAoDano(a.dano, calcularDisputaPoder(poderDoGolpe(a.custo), poderNpc));
+            let dano = aplicarDisputaAoDano(a.dano, calcularDisputaPoder(poderDoGolpe(a.custo), poderNpc, limitePoder));
             if (usarReducoes) dano = reduzirDanoNoAlvo(alvoNpc, dano, '', { tipoGolpe, verdadeiro, tiposDano }).final;
             return soma + (Number(dano) || 0);
         }, 0) / lista.length;

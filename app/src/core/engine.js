@@ -510,13 +510,13 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     };
 }
 
+// Trecho da conta do Acerto. O pedido de defesa o tira (services/escolhaDefesa.js): ele entregaria um golpe Indesviável que o alvo bloqueou.
+export const TEXTO_ACERTO_AUTOMATICO = ' | acerto automático';
+
 // `alvo` (opcional): ficha atingida; é com ele que as condições "alvo com estado / vida abaixo de" dos efeitos são checadas.
 // `atacanteMuitoSuperior` (função, opcional): o Poder deste golpe vence o Instinto Superior do alvo? (core/forcaBruta.js)
 // `usarProf` (opcional): se a Proficiência está ligada; com ela, a ficha pode trocar `prof` pela Proficiência da energia do golpe
 // (core/proficienciaEnergia.js). Sem `proficienciaPorEnergia` na ficha, `prof` vale exatamente como vem. `energia` (opcional): energia do golpe.
-// Trecho da conta do Acerto. O pedido de defesa o tira (services/escolhaDefesa.js): ele entregaria um golpe Indesviável que o alvo bloqueou.
-export const TEXTO_ACERTO_AUTOMATICO = ' | acerto automático';
-
 export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia, bonus, sels, minhaFicha, itensEquipados, vantagens = 0, desvantagens = 0, alvo = null, aplicarDesvantagemDoAlvo = true, atacanteMuitoSuperior = null, semDefesa = null }) {
     // Dados: qtd em [0, LIMITE_DADOS_ROLAGEM] (0 = sem dado, usado para totais fixos; a UI já exige >= 1) e faces em [1, LIMITE] (negativo/NaN/Infinity viram o mínimo ou o teto); mesma regra de rolarDadosComVantagem.
     qD = limitarEntradaDeRolagem(qD, 0, LIMITE_DADOS_ROLAGEM);

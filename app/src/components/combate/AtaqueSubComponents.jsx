@@ -329,6 +329,7 @@ export function AtaqueDanoCustomizado() {
 
     const {
         customFormula, setCustomFormula,
+        formulaProporcional, setFormulaProporcional,
         customLetalidade, setCustomLetalidade,
         customEnergiaTipo, setCustomEnergiaTipo,
         customEnergiaCusto, setCustomEnergiaCusto,
@@ -365,6 +366,11 @@ export function AtaqueDanoCustomizado() {
                 <button type="button" className="btn-neon btn-blue combate-btn-icone" onClick={salvarFormula} title="Salvar esta fórmula na memória" aria-label="Salvar esta fórmula">💾</button>
                 <button type="button" className="btn-neon combate-btn-rolar" onClick={() => rolarDanoCustomizado()}>🎲 ROLAR</button>
             </div>
+            {setFormulaProporcional && (
+                <label className="dano-de-dado-check" title="Desmarcado: o alvo sofre o número rolado, como num ataque comum. Marcado: cada ponto rolado vale uma fração da Vida máxima dele (o padrão é 0,5%). Serve para fórmulas pequenas, como 5d10; com centenas de dados o dano explode.">
+                    <input type="checkbox" checked={formulaProporcional === true} onChange={e => setFormulaProporcional(e.target.checked)} /> 🎲 Proporcional à Vida do alvo (só para poucos dados; vale na próxima rolagem)
+                </label>
+            )}
 
             {formulasSalvas.length > 0 && (
                 <div className="combate-formulas">

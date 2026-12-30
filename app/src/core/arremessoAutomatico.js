@@ -62,7 +62,7 @@ export function dadosDoGolpe({ ficha, disputa, dano, vidaAntes, vidaDepois, atra
     const perdida = Math.max(0, (Number(vidaAntes) || 0) - (Number(vidaDepois) || 0));
     return {
         pct: maximo > 0 ? Math.min(100, (perdida / maximo) * 100) : 0,
-        vantagem: disputa?.ativa ? vantagemDePoder(disputa.poderAtacante, disputa.poderDefensor) : 0,
+        vantagem: disputa?.ativa ? vantagemDePoder(disputa.poderDeForca ?? disputa.poderAtacante, disputa.poderDefensor) : 0,
         dano: Math.max(0, Number(dano) || 0),
         anulado: !!atravessou || !!(disputa?.ativa && disputa.fator <= 0),
     };

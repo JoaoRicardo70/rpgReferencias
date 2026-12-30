@@ -15,6 +15,7 @@
 //   Caster:     custo de Mana/Aura/Chakra menor; cada golpe de Conjuração (magia) causa dano como
 //               se o Poder fosse x10 (só na Disputa de Poder do golpe, o Poder exibido não muda).
 //   Assassin:   com a Presença Ocultada, o dano sai como se o Poder fosse x10.
+//   (O x10 de Caster, Assassin e Moon Cancer serve para ALCANÇAR quem é mais forte: ver LIMITE_GOLPE_CLASSE.)
 //   Berserker:  a cada 10% de Vida perdida (o máximo já atingido NÃO volta ao curar) o Poder cresce,
 //               de x1,5 a x20.
 //   Ruler:      Vida x10; em Foco de Proteção (estado de combate), Poder Calculado x10.
@@ -37,6 +38,8 @@ export const MULT_FOCO_ODIO = 10; // Avenger: Vida em Foco de Ódio
 export const MULT_GOLPE_CASTER = 10;
 export const MULT_GOLPE_ASSASSIN = 10;
 export const MULT_GOLPE_MOON_CANCER = 10;
+// Teto do bônus acima em CADA alvo: o Poder do golpe não passa disto x o maior entre o Poder de quem ataca e o do alvo (core/disputaPoder.js).
+export const LIMITE_GOLPE_CLASSE = { comum: 1.5, candidato: 1.75, grand: 2 };
 export const MULT_BONUS_ARMA_DA_CLASSE = 2;
 
 export const BONUS_ACERTO_CLASSE = 3;
@@ -290,6 +293,12 @@ export function getFatorPoderDoGolpe(ficha, golpe) {
     return { fator, motivos };
 }
 
+// O que a Disputa precisa para limitar esse bônus alvo por alvo: { fator (já dentro do Poder do golpe), limite }, ou null sem bônus.
+export function limitePoderDoGolpe(ficha, golpe = golpeEquipado(ficha)) {
+    const { fator } = getFatorPoderDoGolpe(ficha, golpe);
+    return fator > 1 ? { fator, limite: LIMITE_GOLPE_CLASSE[getNivelClasse(ficha)] || LIMITE_GOLPE_CLASSE.comum } : null;
+}
+
 // ---------- Textos (Ficha e Compêndio mostram o MESMO resumo do que o código faz) ----------
 const num = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 
@@ -345,17 +354,18 @@ function montarBase(nivel) {
     const multArma = MULT_ARMA_NIVEL[nivel];
     const arma = (nome, plural) => `${plural}: o Mult Poder da ${nome} equipada vale ${num(multArma)}x o normal (10x vira ${num(10 * multArma)}x). +${acerto} de Acerto e ${vantTxt} nos ataques com ${plural}.`;
     const ber = BERSERKER_NIVEL[nivel];
+    const ateOnde = ` O bônus serve para alcançar quem é mais forte: contra um igual ou mais fraco, ele para em x${num(LIMITE_GOLPE_CLASSE[nivel])} (conta separada para cada alvo).`;
     return {
         saber: arma('Espada', 'Espadas'),
         archer: arma('arma à distância', 'Armas à Distância'),
         lancer: arma('Lança', 'Lanças'),
         rider: `Com a Montaria no campo de batalha: Poder Calculado x${num(MULT_RIDER_MONTADO * e)}, +${acerto} de Acerto e ${vantTxt} nos ataques. Dragões (e raças similares) têm isso de forma passiva.`,
-        caster: `Gasta menos Mana, Aura e Chakra (-${num(REDUCAO_CASTER_NIVEL[nivel])}% de custo). Cada golpe de Conjuração (magia) causa dano como se o Poder Calculado fosse x${num(MULT_GOLPE_CASTER * e)}.`,
-        assassin: `Com a Presença Ocultada, o dano sai como se o Poder Calculado fosse x${num(MULT_GOLPE_ASSASSIN * e)} (além de poder Ocultar a Presença por completo).`,
+        caster: `Gasta menos Mana, Aura e Chakra (-${num(REDUCAO_CASTER_NIVEL[nivel])}% de custo). Cada golpe de Conjuração (magia) causa dano como se o Poder Calculado fosse x${num(MULT_GOLPE_CASTER * e)}.${ateOnde}`,
+        assassin: `Com a Presença Ocultada, o dano sai como se o Poder Calculado fosse x${num(MULT_GOLPE_ASSASSIN * e)} (além de poder Ocultar a Presença por completo).${ateOnde}`,
         berserker: `A cada ${ber.passo}% de Vida perdida o Poder Calculado sobe (de x${num(ber.min)} a x${num(ber.max)}). Curar NÃO tira o ganho: só crescendo com um dano maior que o já recebido.`,
         ruler: `Vida x${num(MULT_RULER_VIDA * e)}. Foco de Proteção (estado de combate, quando a circunstância permite): Poder Calculado x${num(MULT_FOCO_PROTECAO * e)}.`,
         avenger: `Poder Calculado x${num(MULT_AVENGER * e)}. Foco de Ódio (estado de combate, quando a circunstância permite): Vida x${num(MULT_FOCO_ODIO * e)}.`,
-        mooncancer: `Todo Moon Cancer é arauto de algo. Usando algo relacionado ao que representa, o dano sai como se o Poder Calculado fosse x${num(MULT_GOLPE_MOON_CANCER * e)}.`,
+        mooncancer: `Todo Moon Cancer é arauto de algo. Usando algo relacionado ao que representa, o dano sai como se o Poder Calculado fosse x${num(MULT_GOLPE_MOON_CANCER * e)}.${ateOnde}`,
         foreigner: `Está sempre em contato com o VAZIO (o Espaço): Poder Calculado x${num(MULT_FOREIGNER_VAZIO * e)}.`,
         alterego: 'Tem a Classe própria e a de um Ser Selado/Espírito/Pacto. Trocar a Classe equipada em combate gasta uma Ação Bônus.',
         pretender: 'Até um descanso longo, pode usar qualquer Classe que encontrou no dia. Trocar a Classe em combate gasta uma Ação Bônus.'

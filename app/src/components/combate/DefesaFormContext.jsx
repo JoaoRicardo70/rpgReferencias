@@ -121,18 +121,19 @@ export function DefesaFormProvider({ children }) {
     const disputaDefesa = useMemo(() => {
         let nome = null;
         let poder = null;
+        let limitePoder = null; // só vale com o Poder gravado no golpe, que já traz o bônus da Classe
         const escolha = atacanteInc === ATACANTE_AUTO ? (ultimoGolpeRecebido ? `p:${ultimoGolpeRecebido.nome}` : ATACANTE_NENHUM) : atacanteInc;
         if (escolha.startsWith('p:')) {
             nome = escolha.slice(2);
             // Só o golpe mais recente que recebi traz o Poder do momento; outro nome = Poder de agora.
             const golpe = ultimoGolpeRecebido && ultimoGolpeRecebido.nome === nome ? ultimoGolpeRecebido : null;
             const gravado = golpe ? Number(golpe.poderAtacante) : NaN;
-            poder = (golpe && golpe.poderAtacante !== undefined && golpe.poderAtacante !== null && Number.isFinite(gravado))
-                ? gravado
-                : getPoderParaDisputa(personagens?.[nome], divisorPoderMesa);
+            const temGravado = !!golpe && golpe.poderAtacante !== undefined && golpe.poderAtacante !== null && Number.isFinite(gravado);
+            poder = temGravado ? gravado : getPoderParaDisputa(personagens?.[nome], divisorPoderMesa);
+            limitePoder = temGravado ? golpe.limitePoder : null;
         }
         if (!nome) return { nomeAtacante: null, disputa: null };
-        return { nomeAtacante: nome, disputa: calcularDisputaPoder(poder, getPoderParaDisputa(minhaFicha, divisorPoderMesa)) };
+        return { nomeAtacante: nome, disputa: calcularDisputaPoder(poder, getPoderParaDisputa(minhaFicha, divisorPoderMesa), limitePoder) };
     }, [atacanteInc, ultimoGolpeRecebido, personagens, minhaFicha, divisorPoderMesa]);
 
     // 🗡️ Golpe novo no Feed ou outro atacante: os Tipos voltam a vir do golpe.

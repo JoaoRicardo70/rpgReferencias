@@ -32,7 +32,7 @@ import { assinarFalhasDeImagem } from '../../core/imagemVerificada';
 import { escalarEfeitosPorEstagio } from '../../core/estagios';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
 import { escalarDanoPelaVida, getVidaMaxExibidaFicha, getPontosVidaTotal } from '../../core/danoProporcional';
-import { golpeEquipado } from '../../core/classesMecanicas';
+import { golpeEquipado, limitePoderDoGolpe } from '../../core/classesMecanicas';
 import { poderMuitoSuperior } from '../../core/forcaBruta';
 import { alternarAcao, restaurarAcoes } from '../../core/acoes';
 import { ehNpc } from '../../core/tipoPersonagem';
@@ -431,7 +431,8 @@ export function MapaFormProvider({ children }) {
     const atorAtivo = useMemo(
         () => resolverAtorCombate(atorCombateSel, { personagens, isMestre, cenaId: cenaRenderId }),
         [atorCombateSel, personagens, isMestre, cenaRenderId]
-    );    // 🎯 Trocou quem age: as caixas do golpe da vez não passam para o outro.
+    );
+    // 🎯 Trocou quem age: as caixas do golpe da vez não passam para o outro.
     const nomeDoAtor = atorAtivo?.nomeFicha || '';
     useEffect(() => { setMapSemDefesa({}); }, [nomeDoAtor]);
 
@@ -860,8 +861,10 @@ export function MapaFormProvider({ children }) {
     const getDanoDinamicoZona = useCallback((zona) => {
         const storeState = useStore.getState();
         const fichaCaster = (zona.conjurador === storeState.meuNome) ? storeState.minhaFicha : storeState.personagens?.[zona.conjurador];
-        const poderConjurador = fichaCaster ? getPoderParaDisputa(fichaCaster, storeState.divisorPoderMesa, { conjuracao: true, textos: golpeEquipado(fichaCaster).textos }) : null;
-        let baseResult = { dano: zona.danoOriginal || zona.danoAplicado || 0, letalidade: zona.letalidadeOriginal || 0, poderConjurador };
+        const golpeDaZona = fichaCaster ? { conjuracao: true, textos: golpeEquipado(fichaCaster).textos } : null;
+        const poderConjurador = fichaCaster ? getPoderParaDisputa(fichaCaster, storeState.divisorPoderMesa, golpeDaZona) : null;
+        const limitePoder = fichaCaster ? limitePoderDoGolpe(fichaCaster, golpeDaZona) : null;
+        let baseResult = { dano: zona.danoOriginal || zona.danoAplicado || 0, letalidade: zona.letalidadeOriginal || 0, poderConjurador, limitePoder };
         if (!fichaCaster) return baseResult;
 
         let danoBrutoAtual = 0; let letalidadeAtual = 0;
@@ -895,7 +898,7 @@ export function MapaFormProvider({ children }) {
         
         const novoDano = Math.floor((zona.danoOriginal / baseMulti) + diffStatus + diffBruto);
 
-        return { dano: novoDano > 0 ? novoDano : zona.danoOriginal, letalidade: (zona.letalidadeOriginal || 0) + diffLetalidade, poderConjurador };
+        return { dano: novoDano > 0 ? novoDano : zona.danoOriginal, letalidade: (zona.letalidadeOriginal || 0) + diffLetalidade, poderConjurador, limitePoder };
     }, []);
 
     // Dano da Zona contra UM alvo, com a Disputa de Poder (conjurador vs. alvo).
@@ -903,7 +906,7 @@ export function MapaFormProvider({ children }) {
     // do alvo ANTES da Disputa de Poder (core/danoProporcional.js). Zona criada à mão pelo Mestre
     // (sem a marca) continua com o dano exato que ele digitou.
     const aplicarDisputaDaZona = useCallback((din, poderAlvo, vidaAlvo, proporcional, fichaAlvo) => {
-        const disputa = calcularDisputaPoder(din.poderConjurador, poderAlvo);
+        const disputa = calcularDisputaPoder(din.poderConjurador, poderAlvo, din.limitePoder);
         // ❤️‍🔥 Dado proporcional à Vida vira pontos de golpe aqui; a barra recebe a mesma fração pelo caminho normal.
         const base = proporcional ? paraPontos(escalarDanoPelaVida(din.dano, vidaAlvo, getPontosVidaTotal(useStore.getState().cenario)), fatorDaFicha(fichaAlvo)) : din.dano;
         return { dano: aplicarDisputaAoDano(base, disputa), disputa, escalado: !!proporcional };
@@ -1852,10 +1855,11 @@ export function MapaFormProvider({ children }) {
             // ⚖️ A diferença de Poder soma ao Acerto por último (core/disputaPoder.js); mesmo Poder do dano, sem o custo do golpe.
             const poderAtacante = getPoderParaDisputa(fichaAcerto, estadoAtual.divisorPoderMesa, { ...golpeEquipado(fichaAcerto), vantagemLiquida: result.vantagemLiquida || 0, alvo: maxArea > 0 ? null : alvoMapa });
             poderDoAtacante = poderAtacante;
+            const limitePoder = limitePoderDoGolpe(fichaAcerto);
             // O alvo escolhido usa o acerto automático dele ('quando' checado nele); os vizinhos de um golpe em área, só o que não depende de alvo.
             // 🌀 Expansão de Domínio aberta: quem está dentro dela é acertado automaticamente.
             const fichaDoNome = (n) => (chaveDoNome(n) === chaveDoNome(estadoAtual.meuNome || '') ? estadoAtual.minhaFicha : (estadoAtual.personagens || {})[n]);
-            const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: !!(extras && extras.alvoId === alvoSelecionado ? result.acertoAutomatico : result.acertoAutomaticoGeral) || acertoGarantidoPorExpansao(fichaAcerto, fichaDoNome(nome), estadoAtual.cenario), poderAtacante, poderAlvo, extras });
+            const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: !!(extras && extras.alvoId === alvoSelecionado ? result.acertoAutomatico : result.acertoAutomaticoGeral) || acertoGarantidoPorExpansao(fichaAcerto, fichaDoNome(nome), estadoAtual.cenario), poderAtacante, limitePoder, poderAlvo, extras });
 
             // O alvo escolhido entra no golpe (em área ou não).
             alvosAtingidos.push(resolverAlvo(alvoMapa.nome, defesaEfetivaDoAlvo(alvoMapa), getPoderDoAlvo(alvoMapa), { alvoId: alvoSelecionado }));

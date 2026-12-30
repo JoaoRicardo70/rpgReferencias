@@ -7,7 +7,7 @@ import TiposDanoSelecao from '../shared/TiposDanoSelecao';
 import { ListaAplicaEstados } from '../shared/EstadosGolpeEditor';
 import { DURACOES_SUPORTE, TIPOS_ESCUDO_SUPORTE, LIMITES_SUPORTE, ENERGIAS_REGENERAVEIS_SUPORTE, normalizarRestauraSuporte } from '../../core/suporte';
 import { ROTULO_ENERGIA_SUPORTE } from '../../services/suporte';
-import { ALVOS_HABILIDADE, LIMITE_ALVOS_HABILIDADE } from '../../core/habilidadesPoder';
+import { ALVOS_HABILIDADE, LIMITE_ALVOS_HABILIDADE, LIMITE_DADOS_DANO, normalizarDados } from '../../core/habilidadesPoder';
 import ArremessoTecnicaCampos from '../shared/ArremessoTecnicaCampos';
 
 const CURA_VAZIA = { dadosQtd: 0, dadosFaces: 8, fixo: 0, percVida: 0 };
@@ -19,7 +19,7 @@ export function efeitosParaFormulario(h) {
     const s = h.suporte || {};
     return {
         alvo: h.alvo || 'um', maxAlvos: h.maxAlvos || 3, suporteEmMim: !!h.suporteEmMim, empurrao: h.empurrao || '', arremesso: h.arremesso || null,
-        dano: { valor: '', elemento: '', tiposDano: [], verdadeiro: false, ...(h.dano || {}) },
+        dano: { valor: '', elemento: '', tiposDano: [], verdadeiro: false, proporcional: false, ...(h.dano || {}) },
         estados: h.estados || [],
         // 🚫 Anulação e 👥 invocação de cópias (core/anulacao.js, core/invocacao.js): null = não faz.
         anula: h.anula || null,
@@ -63,6 +63,7 @@ export default function EfeitosHabilidadeCampos({ f, mudar, comAnulaInvoca = fal
                         </label>
                         <input className="input-neon" aria-label="Elemento do dano" placeholder="Elemento (opcional)" maxLength={30} value={f.dano.elemento} onChange={e => dano({ elemento: e.target.value })} />
                         <label><input type="checkbox" checked={!!f.dano.verdadeiro} onChange={e => dano({ verdadeiro: e.target.checked })} /> Dano Verdadeiro</label>
+                        {!!normalizarDados(f.dano.valor, LIMITE_DADOS_DANO) && <label title="Desmarcado: o alvo sofre o número rolado. Marcado: cada ponto rolado vale uma fração da Vida máxima dele (o padrão é 0,5%). Serve para poucos dados, como 4d10."><input type="checkbox" checked={!!f.dano.proporcional} onChange={e => dano({ proporcional: e.target.checked })} /> 🎲 Proporcional à Vida do alvo</label>}
                     </div>
                     {!soEmQuemRecebe && <div className="hab-efeitos-linha">
                         <label title="Quantas casas o alvo é empurrado (ou puxado).">👊 Empurra / Puxa

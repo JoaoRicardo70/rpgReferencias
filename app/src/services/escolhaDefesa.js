@@ -8,6 +8,7 @@ import { enviarParaFeed, salvarCamposPersonagem, salvarFichaSilencioso, salvarCe
 import { dispararResultadoDoAcerto } from './gatilhosEventos';
 import { calcularCA, TEXTO_ACERTO_AUTOMATICO } from '../core/engine';
 import { lerSemDefesa } from '../core/semDefesa';
+import { limitePoderDoGolpe } from '../core/classesMecanicas';
 import { temAcertoAutomatico } from '../core/efeitosCondicionais';
 import { acertoGarantidoPorExpansao } from '../core/expansaoDominio';
 import { montarAlvoPersonagem, motivoBloqueioAlvo, idAlvoPersonagem } from '../core/alvoCombate';
@@ -129,7 +130,7 @@ export function abrirPedidoDeDefesa({ feedData, itens, fichaAtacante, poderAtaca
     if (contraDe) feedBase.contraDe = contraDe;
     // O Acerto do Mestre sai oculto (ou não) conforme a escolha de AGORA, não a do momento da publicação.
     if (s.isMestre) feedBase.valorOculto = acertoDeveFicarOculto(feedData, { ehMestre: true, ocultarPorPadrao: lerAcertoOculto() });
-    const pendente = { id, feedBase, alvos, poderAtacante, acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}), elemento: elementoAparente(fichaAtacante), semDefesa: lerSemDefesa(semDefesa) };
+    const pendente = { id, feedBase, alvos, poderAtacante, limitePoder: limitePoderDoGolpe(fichaAtacante), acertoTotal: feedData.acertoTotal, naturalD20: feedData.naturalD20 || null, atacanteSouEu, ...(seBloqueadoDaFicha(fichaAtacante) ? { seBloqueado: seBloqueadoDaFicha(fichaAtacante) } : {}), elemento: elementoAparente(fichaAtacante), semDefesa: lerSemDefesa(semDefesa) };
     gravarPendentes([...lerPendentes(), pendente]);
     const nomes = alvos.filter(a => a.escolher).map(a => a.nome);
     enviarParaFeed({ tipo: 'sistema', nome: feedData.nome, ts: Date.now(), texto: `${contraDe ? '⚔️' : '🛡️'} ${feedData.nome} ${contraDe ? 'contra-atacou' : 'atacou'} ${nomes.join(', ')}: aguardando a escolha de defesa (Esquiva ou Bloqueio).`, defesaPedido: pedidoParaFeed(pendente, nomes) });

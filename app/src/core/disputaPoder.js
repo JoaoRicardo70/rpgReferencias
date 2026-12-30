@@ -55,14 +55,25 @@ export function getPoderDeEntidade(entidade, divisorPoderMesa) {
     return getPoderParaDisputa(entidade.ficha || entidade, divisorPoderMesa);
 }
 
+// 🗡️ O bônus de Poder que algumas Classes têm só no golpe (x10 do Assassin ocultado, Caster em Conjuração, Moon Cancer) alcança quem é mais
+// forte, mas não passa dele: contra CADA alvo, o Poder do golpe para em `limite` x o maior entre o Poder de quem ataca (sem o bônus) e o do alvo.
+// `limitePoder` = { fator, limite } (core/classesMecanicas.js > limitePoderDoGolpe); `poder` já traz o fator. Sem ele, nada muda.
+export function poderLimitadoNoAlvo(poder, poderAlvo, limitePoder) {
+    const fator = Number(limitePoder && limitePoder.fator);
+    const limite = Number(limitePoder && limitePoder.limite);
+    if (!(fator > 1) || !(limite >= 1)) return poder;
+    return Math.min(poder, Math.max(poder / fator, poderAlvo) * limite);
+}
+
 const SEM_DISPUTA = { ativa: false, fator: 1, diferenca: 0, atacanteMaisForte: false, poderAtacante: null, poderDefensor: null };
 
-export function calcularDisputaPoder(poderAtacante, poderDefensor) {
+export function calcularDisputaPoder(poderAtacante, poderDefensor, limitePoder = null) {
     const valido = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
     if (!valido(poderAtacante) || !valido(poderDefensor)) return { ...SEM_DISPUTA };
-    const a = Number(poderAtacante);
     const d = Number(poderDefensor);
-    const base = { ativa: true, poderAtacante: a, poderDefensor: d };
+    const a = poderLimitadoNoAlvo(Number(poderAtacante), d, limitePoder);
+    // Para o arremesso e a força bruta ("muito superior"), o bônus da Classe só empata: quem é igual não vira o dobro por causa dele.
+    const base = { ativa: true, poderAtacante: a, poderDefensor: d, ...(limitePoder ? { poderDeForca: poderLimitadoNoAlvo(Number(poderAtacante), d, { fator: limitePoder.fator, limite: 1 }) } : {}) };
     if (a === d) return { ...base, fator: 1, diferenca: 0, atacanteMaisForte: false };
     if (a > d) {
         const diferenca = d > 0 ? (a - d) / d : Infinity;
@@ -107,8 +118,8 @@ export function bonusAcertoPorDisputa(disputa) {
 // Resolve o acerto contra UM alvo: o Acerto total (já com todos os bônus) + o bônus de Poder contra a defesa.
 // Devolve o item do feed ({ nome, defesa, acertou, poderAcerto?, ...extras }). `poderAcerto` é só QUALITATIVO
 // ('favor' | 'contra'): o feed não entrega o Poder de ninguém (mesma regra de descreverDisputa).
-export function resolverAcertoNoAlvo({ nome, defesa, acertoTotal, poderAtacante, poderAlvo, naturalD20 = null, acertoAutomatico = false, extras = {} }) {
-    const bonus = bonusAcertoPorDisputa(calcularDisputaPoder(poderAtacante, poderAlvo));
+export function resolverAcertoNoAlvo({ nome, defesa, acertoTotal, poderAtacante, limitePoder = null, poderAlvo, naturalD20 = null, acertoAutomatico = false, extras = {} }) {
+    const bonus = bonusAcertoPorDisputa(calcularDisputaPoder(poderAtacante, poderAlvo, limitePoder));
     // 🎲 20 natural sempre acerta e 1 natural sempre falha, seja qual for a defesa e o Poder.
     const acertou = acertoAutomatico ? true : naturalD20 === 20 ? true : naturalD20 === 1 ? false : (Number(acertoTotal) || 0) + bonus >= defesa;
     const item = { nome, defesa, acertou, ...extras };

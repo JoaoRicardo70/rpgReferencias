@@ -50,7 +50,7 @@ export function DefesaSofrerDanoBox() {
             {setTiposDanoInc && <TiposDanoSelecao valor={tiposDanoInc ?? (ultimoGolpeRecebido && (atacanteInc === ATACANTE_AUTO || atacanteInc === `p:${ultimoGolpeRecebido.nome}`) ? ultimoGolpeRecebido.tiposDano : [])} aoMudar={setTiposDanoInc} rotulo="Tipo de Dano recebido" />}
             {/* 🎲 Dano de dado é proporcional à Vida de quem recebe (core/danoProporcional.js) */}
             <label className="dano-de-dado-check" title="Marcado: o número do dado pesa na sua Vida máxima (1 ponto = 0,5% da Vida, valor ajustável pelo Mestre). Desmarque se o dano é um valor fixo.">
-                <input type="checkbox" checked={danoDeDado} onChange={e => setDanoDeDado(e.target.checked)} /> 🎲 É só o número de dados puros, da fórmula livre (proporcional à minha Vida)
+                <input type="checkbox" checked={danoDeDado} onChange={e => setDanoDeDado(e.target.checked)} /> 🎲 O atacante marcou “Proporcional à Vida” (só para poucos dados)
             </label>
             {Array.isArray(reflexosUsaveis) && reflexosUsaveis.length > 0 && (
                 <label className="reflexo-escolha" title="Devolve o ataque que você vai receber (Poder Ativo ou Técnica Equipada com Reflexo).">

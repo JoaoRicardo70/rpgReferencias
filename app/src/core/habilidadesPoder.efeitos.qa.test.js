@@ -13,7 +13,7 @@ describe('normalizarValorDano', () => {
         ['1.000', '1000'], ['12.500.000', '12500000'], ['1.000,9', '1000'], ['2,7', '2'], ['2.7', '2'],
     ])('%j -> %j', (entrada, saida) => expect(normalizarValorDano(entrada)).toBe(saida));
 
-    it.each([[''], ['   '], [null], [undefined], ['0'], ['0,5'], ['-5'], ['abc'], ['4d10-2'], ['100d6'], ['0d6'], ['1d1'], ['10 golpes'], [{}], [NaN], [Infinity]])(
+    it.each([[''], ['   '], [null], [undefined], ['0'], ['0,5'], ['-5'], ['abc'], ['4d10-2'], ['1000d6'], ['0d6'], ['1d1'], ['10 golpes'], [{}], [NaN], [Infinity]])(
         'recusa %j', (v) => expect(normalizarValorDano(v)).toBe(''));
 
     it('limita o dano fixo', () => {
@@ -30,7 +30,8 @@ describe('normalizarDano / rolarDanoDaHabilidade', () => {
         expect(normalizarDano({ valor: 'x' })).toBeNull();
     });
     it('dado usa o rng; fixo entra como esta', () => {
-        expect(rolarDanoDaHabilidade({ valor: '4d10+20' }, () => 0)).toEqual({ total: 24, texto: '4d10+20 = 24', ehDado: true });
+        expect(rolarDanoDaHabilidade({ valor: '4d10+20' }, () => 0)).toEqual({ total: 24, texto: '4d10+20 = 24', ehDado: false });
+        expect(rolarDanoDaHabilidade({ valor: '4d10+20', proporcional: true }, () => 0).ehDado).toBe(true);
         expect(rolarDanoDaHabilidade({ valor: '4d10+20' }, () => 0.999)).toMatchObject({ total: 60 });
         expect(rolarDanoDaHabilidade({ valor: '1.000' })).toEqual({ total: 1000, texto: '1000', ehDado: false });
         expect(rolarDanoDaHabilidade({ valor: '' })).toBeNull();

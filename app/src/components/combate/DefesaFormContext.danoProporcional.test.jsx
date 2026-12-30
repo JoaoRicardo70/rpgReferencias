@@ -181,7 +181,7 @@ describe('DefesaFormContext.sofrerDanoBruto - dano de dado proporcional a MINHA 
 });
 
 describe('DefesaSofrerDanoBox - checkbox de dano de dado', () => {
-    const checkbox = () => screen.getByLabelText(/É só o número de dados puros/);
+    const checkbox = () => screen.getByLabelText(/O atacante marcou .Proporcional à Vida/);
 
     it('renderiza o checkbox DESMARCADO por padrao', () => {
         montar({ filho: <DefesaSofrerDanoBox /> });

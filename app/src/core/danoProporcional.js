@@ -5,6 +5,9 @@
 //   Ex.: 35 no dado contra 200.000 de Vida = 35 × (200.000 ÷ 200) = 35.000.
 // O número 200 ("pontos de dado = Vida total") é da mesa: o Mestre ajusta em cenario.pontosDanoVida.
 //
+// Feito para POUCOS dados: com centenas deles o golpe passaria de várias Vidas inteiras. Por isso a Fórmula Livre do Ataque só usa esta
+// conta com a caixa "Proporcional à Vida do alvo" marcada; sem ela, o número rolado já é o dano.
+//
 // Só vale pra dano que veio de ROLAGEM DE DADOS. Dano digitado direto (Dano Rápido do Mestre,
 // sem a caixa "é dano de dado") entra como está. Depois desta escala ainda acontece o ajuste da
 // Disputa de Poder (core/disputaPoder.js): primeiro a Vida, depois a diferença de Poder.

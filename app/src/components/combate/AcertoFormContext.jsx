@@ -22,7 +22,7 @@ import { emPlanosDiferentes } from '../../core/planoExpansao';
 import { ehNpc } from '../../core/tipoPersonagem';
 import { getPosicaoEntidade } from '../../core/alcance';
 import { getPoderParaDisputa, getPoderDoAlvo, resolverAcertoNoAlvo } from '../../core/disputaPoder';
-import { golpeEquipado } from '../../core/classesMecanicas';
+import { golpeEquipado, limitePoderDoGolpe } from '../../core/classesMecanicas';
 import { poderMuitoSuperior } from '../../core/forcaBruta';
 import { assinaturaDoGolpe, desvantagemPorRepetir } from '../../core/golpeRepetido';
 import { gastarAjudas, gastarBracoMorto } from '../../services/ajudar';
@@ -191,7 +191,8 @@ export function AcertoFormProvider({ children }) {
         const automaticoDoGolpe = alvoDaCondicao ? !!result.acertoAutomatico : !!result.acertoAutomaticoGeral;
         // 🌀 Expansão de Domínio aberta: quem está dentro dela é acertado automaticamente.
         const fichaDoNome = (n) => (chaveDoNome(n) === chaveDoNome(meuNome || '') ? minhaFicha : (personagens || {})[n]);
-        const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: automaticoDoGolpe || acertoGarantidoPorExpansao(minhaFicha, fichaDoNome(nome), cenario), poderAtacante, poderAlvo, extras });
+        const limitePoder = limitePoderDoGolpe(minhaFicha);
+        const resolverAlvo = (nome, defesa, poderAlvo, extras) => resolverAcertoNoAlvo({ nome, defesa, acertoTotal: result.acertoTotal, naturalD20: result.naturalD20 || null, acertoAutomatico: automaticoDoGolpe || acertoGarantidoPorExpansao(minhaFicha, fichaDoNome(nome), cenario), poderAtacante, limitePoder, poderAlvo, extras });
 
         if (maxArea > 0 && centroExplosao) {
             const verificarHit = (posicao, valorDefesa, nomeAlvo, poderAlvo, extras = {}) => {

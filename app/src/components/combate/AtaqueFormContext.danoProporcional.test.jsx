@@ -117,3 +117,22 @@ describe('rolarDanoCustomizado (Modo Deus) - dado proporcional a Vida', () => {
         expect('danoAplicado' in feedEnviado()).toBe(false);
     });
 });
+
+describe('Fórmula Livre: o número rolado já é o dano', () => {
+    const alvo = { Goblin: { __poder: 1000, tipoPersonagem: 'npc', bio: { mesa: 'npc' }, vida: { base: 1000000, atual: 1000000 }, poderes: [], inventario: [], passivas: [] } };
+    it('sem a caixa, o alvo sofre o número da fórmula', () => {
+        montar({ personagens: alvo, alvoSelecionado: 'pj:Goblin' });
+        act(() => { probe.rolarDanoCustomizado('5000'); });
+        expect(feedEnviado()).toMatchObject({ dano: 5000, danoAplicado: 5000, fatorVida: 1 });
+    });
+    it('com a caixa, vale a regra antiga só naquela rolagem', () => {
+        montar({ personagens: alvo, alvoSelecionado: 'pj:Goblin' });
+        act(() => { probe.setFormulaProporcional(true); });
+        act(() => { probe.rolarDanoCustomizado('10'); });
+        expect(feedEnviado().fatorVida).toBeGreaterThan(1);
+        expect(feedEnviado().danoAplicado).toBeGreaterThan(10);
+        expect(probe.formulaProporcional).toBe(false);
+        act(() => { probe.rolarDanoCustomizado('10'); });
+        expect(feedEnviado().danoAplicado).toBe(10);
+    });
+});
