@@ -11,6 +11,7 @@ import { getVidaMaxBrutaNpc } from '../core/gavetaNpc';
 import { getVidaMaxExibidaFicha } from '../core/danoProporcional';
 import { danoExibidoParaBruto, getVitalMxDisplay, getTetoExibidoComFator, FATOR_EXIBICAO_VITAIS } from '../core/vitals';
 import { descreverBuff } from '../core/combos';
+import { fatorCustoDosEstados } from '../core/condicoes';
 import { motivoCustosBloqueados } from '../core/bloqueioDepois';
 import { gastarAcoes, acoesEmFalta } from '../core/acoesTecnica';
 import { registrarGastoDeEnergia } from '../core/zenkaiMedicao';
@@ -22,8 +23,8 @@ export const ROTULO_ENERGIA_SUPORTE = { mana: 'Mana', aura: 'Aura', chakra: 'Cha
 // Soma `ganho` (bruto) à energia sem passar do teto nem baixar quem já está acima dele.
 export const somarEnergia = (atual, ganho, teto) => Math.max(atual, Math.min(teto, atual + ganho));
 
-// Quem recebe o quê. `fichas` = { nome: ficha } de todos (inclui a minha). Devolve { erro } ou { receptores, custo }.
-export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora = Date.now(), rolar }) {
+// Quem recebe o quê. `fichas` = { nome: ficha } de todos (inclui a minha). `ajustarBuffs(nome, buffs, duracao)` (opcional) devolve os deste alvo. Devolve { erro } ou { receptores, custo }.
+export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora = Date.now(), rolar, ajustarBuffs = null }) {
     const s = suporteDoItem(item);
     if (!s) return { erro: 'Este item não tem Cura, Energia, Escudo nem Buffs configurados.' };
     if (s.modo === 'passivo') return { erro: 'Este suporte é passivo: ele já está ligado enquanto o Poder/Item estiver em uso.' };
@@ -58,7 +59,9 @@ export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora 
             });
         }
         if (s.buffs.length > 0) {
-            r.buffsNovos = somarBuffTemporario(ficha.buffsTemporarios, { id: `${item.id}_${agora}_${i}`, nome: item.nome, fonte: meuNome, efeitos: s.buffs, duracao: s.duracao, duracaoModo: s.duracaoModo });
+            const { buffs, duracao } = (ajustarBuffs && ajustarBuffs(nome, s.buffs, s.duracao)) || s;
+            if (buffs !== s.buffs) { r.buffsAplicados = buffs; r.duracaoAplicada = duracao; }
+            r.buffsNovos = somarBuffTemporario(ficha.buffsTemporarios, { id: `${item.id}_${agora}_${i}`, nome: item.nome, fonte: meuNome, efeitos: buffs, duracao, duracaoModo: s.duracaoModo });
         }
         if (s.escudo) {
             // 🛡️ Escudo/Vida temporária para o aliado (core/escudos.js): valor fixo + % da Vida máxima DELE. Mesmo id = renova (não soma); lista cheia = sem espaço.
@@ -74,7 +77,7 @@ export function planejarUsoSuporte({ item, meuNome, fichas, aliados = [], agora 
         receptores.push(r);
     });
     const eu = fichas[meuNome];
-    const custo = s.custoPercentual > 0 && eu ? { energia: s.energia, valor: Math.floor(getVitalMxDisplay(s.energia, eu) * (s.custoPercentual / 100)) } : { energia: s.energia, valor: 0 };
+    const custo = s.custoPercentual > 0 && eu ? { energia: s.energia, valor: Math.floor(getVitalMxDisplay(s.energia, eu) * (s.custoPercentual / 100) * fatorCustoDosEstados(eu, s.energia)) } : { energia: s.energia, valor: 0 };
     // O que cada energia fica de verdade (teto e custo do próprio uso já contados).
     // Quem já está cheio não muda: sem gravação nem texto.
     receptores.forEach((r) => { r.energias = r.energias.filter((e) => {

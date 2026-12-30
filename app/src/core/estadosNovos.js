@@ -231,6 +231,20 @@ export const IDS_ESTADOS_NOVOS = ESTADOS_NOVOS.map(e => e.id);
 const POR_ID = new Map(ESTADOS_NOVOS.map(e => [e.id, e]));
 export const definicaoEstadoNovo = (id) => POR_ID.get(id) || definicaoDaMesa(id);
 
+// `efeito` de um estado que está na ficha, com a força dele (core/condicoes.js > normalizarForca): só os números mudam.
+export function efeitoComForca(def, c) {
+    const ef = def.efeito(c.stacks);
+    const f = Number(c.forca) || 1;
+    if (f === 1) return ef;
+    const saida = { ...ef };
+    // O que já era perto de zero não piora além do próprio piso; Evasiva e Resistência param em 10%.
+    [['evasiva', 0.1], ['resistencia', 0.1], ['mov', 0], ['cura', 0]].forEach(([k, piso]) => {
+        if (ef[k] !== undefined && ef[k] < 1) saida[k] = Math.max(Math.min(ef[k], piso), 1 - (1 - ef[k]) * f);
+    });
+    if (ef.custoDefesa > 0) saida.custoDefesa = ef.custoDefesa * f;
+    return saida;
+}
+
 // Soma (desvantagens), multiplica (mults) ou une (implica) o efeito de CADA estado novo da lista [{ id, stacks }].
 export function somarEfeitosNovos(condicoes) {
     const acc = {
@@ -241,7 +255,7 @@ export function somarEfeitosNovos(condicoes) {
     (condicoes || []).forEach((c) => {
         const def = definicaoEstadoNovo(c.id);
         if (!def) return;
-        const ef = def.efeito(c.stacks);
+        const ef = efeitoComForca(def, c);
         (ef.implica || []).forEach(i => acc.implica.add(i));
         acc.exaustao += ef.exaustao || 0;
         acc.desvTestes += ef.desvTestes || 0;
@@ -264,10 +278,12 @@ export function somarEfeitosNovos(condicoes) {
 const pct = (m) => `${Math.round(m * 100)}%`;
 
 // Frase curta do que UM estado novo faz com `stacks` (gerada do próprio `efeito`, a mesma conta que o motor usa).
-export function descreverEfeitoNovo(id, stacks, fonte = '') {
+export function descreverEfeitoNovo(id, stacks, fonte = '', forca = 1) {
     const def = definicaoEstadoNovo(id);
     if (!def) return '';
-    const ef = def.efeito(stacks);
+    const f = Number(forca) || 1;
+    const ef = efeitoComForca(def, { stacks, forca: f });
+    const dados = (d) => `${Math.max(1, Math.round(d.qtd * stacks * f))}d${d.faces}`;
     const p = [];
     if (ef.perdeTurno) p.push('perde Ação, Ação Bônus e Reação');
     else if (ef.perde) {
@@ -286,9 +302,10 @@ export function descreverEfeitoNovo(id, stacks, fonte = '') {
     if (ef.vantContra > 0) p.push(`quem ataca ganha ${ef.vantContra} vantagem(ns)`);
     if (ef.exaustao > 0) p.push(`soma ${ef.exaustao} nível(is) de Exaustão`);
     if ((ef.implica || []).length) p.push(`conta como ${ef.implica.join(' e ')}`);
-    if (def.dano) p.push(`${def.dano.qtd * stacks}d${def.dano.faces} de dano no começo do turno`);
-    if (def.danoAtingido) p.push(`+${def.danoAtingido.qtd * stacks}d${def.danoAtingido.faces} de dano sempre que for atingido`);
-    if (def.golpeFraco) p.push(`golpes${def.golpeFraco.energia ? ` com ${def.golpeFraco.energia}` : ''} com ${Math.min(100, def.golpeFraco.pct * stacks)}% menos Poder`);
+    if (def.dano) p.push(`${dados(def.dano)} de dano no começo do turno`);
+    if (def.danoAtingido) p.push(`+${dados(def.danoAtingido)} de dano sempre que for atingido`);
+    if (def.golpeFraco) p.push(`golpes${def.golpeFraco.energia ? ` com ${def.golpeFraco.energia}` : ''} com ${Math.round(Math.min(100, def.golpeFraco.pct * stacks * f))}% menos Poder`);
+    if (def.custoMais) p.push(`gastar ${def.custoMais.energia || 'qualquer energia'} custa +${Math.round(def.custoMais.pct * stacks * f)}%`);
     if (def.daMesa && def.perdeCargaComDano) p.push('cada dano sofrido tira 1 carga');
     if (ef.nota) p.push(ef.nota);
     if (fonte && ['intimidado', 'apavorado'].includes(id)) p.push(`o medo vem de ${fonte}`);

@@ -8,7 +8,7 @@ import { resolverEfeitosEntidade } from './efeitos-resolver.js';
 import { efeitosAtivosDoItem } from './efeitosItem.js';
 import { getRegeneracaoManualPct, limitarRegeneracaoPct, REGENERACAO_PCT_MAX } from './regeneracao.js';
 import { getTetoExibidoComFator, FATOR_EXIBICAO_VITAIS } from './vitals.js';
-import { modificadoresDeEstados, stacksDe, nomeDoEstado, cortesDeCuraDosEstadosNovos } from './condicoes.js';
+import { condicoesDaFicha, corteDeCuraDoEstado, modificadoresDeEstados, nomeDoEstado, cortesDeCuraDosEstadosNovos } from './condicoes.js';
 import { curaPassivaDoTurno, curaEnergiasPassivaDoTurno } from './suporte.js';
 import { calcularEficaciaCura } from './engine.js';
 import { paraBarra, vidaMaxEmPontos } from './vidaCombate.js';
@@ -121,12 +121,10 @@ export function detalharRegeneracaoVital(ficha, key, { fatorVida = 1 } = {}) {
     if (key === 'vida') {
         try {
             mult = modificadoresDeEstados(ficha).curaMult;
-            ['sangrando', 'queimado', 'criogenia'].forEach((id) => {
-                const n = stacksDe(ficha, id);
-                if (n > 0) estados.push({ id, nome: nomeDoEstado(id), stacks: n, mult: Math.pow(0.5, n) });
-            });
+            condicoesDaFicha(ficha).filter(c => ['sangrando', 'queimado', 'criogenia'].includes(c.id))
+                .forEach(c => estados.push({ id: c.id, nome: nomeDoEstado(c.id), stacks: c.stacks, mult: corteDeCuraDoEstado(c) }));
             cortesDeCuraDosEstadosNovos(ficha).forEach(c => estados.push(c));
-            if (mult < 1 && estados.reduce((m, e) => m * e.mult, 1) > mult) estados.push({ id: 'exaustao', nome: 'Exaustão 4+', stacks: 1, mult: 0.5 });
+            if (mult < 1 && estados.reduce((m, e) => m * e.mult, 1) > mult * 1.01) estados.push({ id: 'exaustao', nome: 'Exaustão 4+', stacks: 1, mult: 0.5 });
         } catch (e) { mult = 1; }
     }
 

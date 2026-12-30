@@ -10,6 +10,7 @@
 
 import { podeConjurarComoPoder } from './custoPoder.js';
 import { getVitalMxDisplay } from './vitals.js';
+import { fatorCustoDosEstados } from './condicoes.js';
 import { itemAnulado } from './anulacao.js';
 import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
 
@@ -61,9 +62,10 @@ export function custoDoReflexo(ficha, item, custoGolpeTotal = 0) {
     const r = item.reflexo;
     const energia = r.energia;
     if (r.comoPoder && podeConjurarComoPoder(ficha, { semComoPoder: item.semComoPoder })) return { energia, valor: 0, comoPoder: true };
-    if (r.custoModo === 'igual') return { energia, valor: Math.max(0, Math.floor(Number(custoGolpeTotal) || 0)), comoPoder: false };
+    const fator = fatorCustoDosEstados(ficha, energia); // 💸 condição que encarece a energia
+    if (r.custoModo === 'igual') return { energia, valor: Math.max(0, Math.floor((Number(custoGolpeTotal) || 0) * fator)), comoPoder: false };
     const perc = r.custoPercentual;
-    return { energia, valor: perc > 0 ? Math.floor(getVitalMxDisplay(energia, ficha) * (perc / 100)) : 0, comoPoder: false };
+    return { energia, valor: perc > 0 ? Math.floor(getVitalMxDisplay(energia, ficha) * (perc / 100) * fator) : 0, comoPoder: false };
 }
 
 // danoChega = Dano que chegaria ao defensor (já com as defesas dele); danoOriginal = Dano do golpe antes disso.

@@ -29,7 +29,8 @@ const VENCIDOS_PELO_VACUO = ['solar', 'gelo', 'natureza']; // a Energia fica neu
 const MUTUA = { luz: 'trevas', trevas: 'luz', celestial: 'infernal', infernal: 'celestial', criacao: 'destruicao', destruicao: 'criacao' };
 const LEVE = { ether: ['luz', 'trevas'], caos: ['celestial', 'infernal'], cosmos: ['criacao', 'destruicao'] };
 
-export const PADRAO_VANTAGENS = { ligado: true, emSi: 50, emVolta: 25, energia: 25 }; // energia: core/vantagemEnergia.js
+export const PADRAO_VANTAGENS = { ligado: true, emSi: 50, emVolta: 25, energia: 25, energiaEfeito: 50, energiaTurnos: 1 }; // energia: core/vantagemEnergia.js; energiaEfeito e energiaTurnos: core/efeitoEnergia.js
+export const MAX_TURNOS_DA_ENERGIA = 5;
 export const LIMITE_MARCAS = 60;
 export const FONTE_MESTRE = 'Mestre'; // fonte das marcas postas à mão
 export const NIVEIS_QUE_ANULAM = 4;
@@ -107,6 +108,8 @@ export function lerConfigVantagens(cenario) {
         emSi: percentual(c.emSi, PADRAO_VANTAGENS.emSi),
         emVolta: percentual(c.emVolta, PADRAO_VANTAGENS.emVolta),
         energia: percentual(c.energia, PADRAO_VANTAGENS.energia),
+        energiaEfeito: percentual(c.energiaEfeito, PADRAO_VANTAGENS.energiaEfeito),
+        energiaTurnos: Math.min(MAX_TURNOS_DA_ENERGIA, Math.floor(percentual(c.energiaTurnos, PADRAO_VANTAGENS.energiaTurnos))),
         marcas: lista(c.marcas).filter(m => m && m.nome && ler(m.elemento)).slice(0, LIMITE_MARCAS),
     };
 }

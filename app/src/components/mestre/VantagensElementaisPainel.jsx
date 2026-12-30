@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import useStore from '../../stores/useStore';
 import LogiasMestre from './LogiasMestre';
 import { ELEMENTOS_DO_GOLPE } from '../../core/elementos';
-import { FONTE_MESTRE, LIMITE_MARCAS, PADRAO_VANTAGENS, concentracoesDe, lerConfigVantagens, relacaoElemental, rotuloElemento } from '../../core/vantagemElemental';
+import { FONTE_MESTRE, LIMITE_MARCAS, MAX_TURNOS_DA_ENERGIA, PADRAO_VANTAGENS, concentracoesDe, lerConfigVantagens, relacaoElemental, rotuloElemento } from '../../core/vantagemElemental';
 import { FONTE_CENA, elementosDaCena, emVoltaNaMesa } from '../../core/elementosEmVolta';
 import { ehNomeFantasma } from '../../core/ilusoes';
 import { salvarCenarioCompleto } from '../../services/firebase-sync';
@@ -10,6 +10,8 @@ import { salvarCenarioCompleto } from '../../services/firebase-sync';
 // Só os que mudam algum golpe: Vida, Morte, Vazio, Energia e os Kekkei não servem de marca.
 const COM_INTERACAO = ELEMENTOS_DO_GOLPE.filter(e => ELEMENTOS_DO_GOLPE.some(o => relacaoElemental(o.id, e.id)));
 const GRUPOS = Object.values(COM_INTERACAO.reduce((g, e) => { (g[e.categoria] = g[e.categoria] || { titulo: e.categoria, itens: [] }).itens.push(e); return g; }, {}));
+
+const NUMEROS = ['emSi', 'emVolta', 'energia', 'energiaEfeito', 'energiaTurnos'];
 
 function CampoPercentual({ rotulo, valor, aoGravar }) {
     const [texto, setTexto] = useState(String(valor));
@@ -73,13 +75,19 @@ export default function VantagensElementaisPainel() {
     return (
         <details className="glass-panel ativo cenario-dano">
             <summary>🌊 Vantagens Elementais e Modo Logia {cfg.ligado ? (cfg.marcas.length > 0 ? `(${cfg.marcas.length} marca(s))` : '') : '(desligadas)'}</summary>
-            <p className="cenario-dano-nota">Um golpe forte contra o elemento que está no alvo causa mais dano; um fraco, menos. O Domínio de quem está em fraqueza diminui isso: cada nível a mais tira 1/4. Dano Verdadeiro ignora.</p>
+            <p className="cenario-dano-nota">Um golpe forte contra o elemento que está no alvo causa mais dano; um fraco, menos. O Domínio de quem está em fraqueza diminui isso: cada nível a mais tira 1/4. Dano Verdadeiro ignora. A energia muda também os efeitos que o golpe deixa: a que vence os deixa mais fortes e longos, a que perde os deixa mais fracos.</p>
             <div className="cenario-dano-linha">
                 <label><input type="checkbox" checked={cfg.ligado} onChange={e => { const ligado = e.target.checked; gravar(() => ({ ligado })); }} /> Ligadas</label>
                 <CampoPercentual rotulo="Elemento no alvo" valor={cfg.emSi} aoGravar={v => gravar(() => ({ emSi: v }))} />
                 <CampoPercentual rotulo="Só em volta dele" valor={cfg.emVolta} aoGravar={v => gravar(() => ({ emVolta: v }))} />
                 <CampoPercentual rotulo="Energia (Aura > Mana > Chakra > Aura)" valor={cfg.energia} aoGravar={v => gravar(() => ({ energia: v }))} />
-                {(cfg.emSi !== PADRAO_VANTAGENS.emSi || cfg.emVolta !== PADRAO_VANTAGENS.emVolta || cfg.energia !== PADRAO_VANTAGENS.energia) && <button type="button" className="btn-neon" onClick={() => gravar(() => ({ emSi: PADRAO_VANTAGENS.emSi, emVolta: PADRAO_VANTAGENS.emVolta, energia: PADRAO_VANTAGENS.energia }))}>Voltar ao padrão</button>}
+                <CampoPercentual rotulo="Força dos efeitos pela energia" valor={cfg.energiaEfeito} aoGravar={v => gravar(() => ({ energiaEfeito: v }))} />
+                <label>Turnos a mais pela energia{' '}
+                    <select className="input-neon" value={cfg.energiaTurnos} onChange={e => { const energiaTurnos = Number(e.target.value); gravar(() => ({ energiaTurnos })); }}>
+                        {Array.from({ length: MAX_TURNOS_DA_ENERGIA + 1 }, (_, i) => <option key={i} value={i}>{i}</option>)}
+                    </select>
+                </label>
+                {NUMEROS.some(k => cfg[k] !== PADRAO_VANTAGENS[k]) && <button type="button" className="btn-neon" onClick={() => gravar(() => Object.fromEntries(NUMEROS.map(k => [k, PADRAO_VANTAGENS[k]])))}>Voltar ao padrão</button>}
             </div>
             {detectados.length > 0 && (
                 <ul className="vantagens-detectados" aria-label="Detectados nas fichas">

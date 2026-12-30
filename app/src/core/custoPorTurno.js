@@ -16,6 +16,7 @@ import { ligadosDoMesmoGrupo } from './grupoExclusivo.js';
 import { ehGenjutsu } from './ilusoes.js';
 import { cumprirContrato } from './contratoArma.js';
 import { FATOR_EXIBICAO_VITAIS, getTetoExibidoComFator, capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
+import { fatorCustoDosEstados } from './condicoes.js';
 
 export const ENERGIAS_CUSTO = ['mana', 'aura', 'chakra', 'corpo'];
 export const MODOS_CUSTO = ['fixo', 'percMax'];
@@ -97,6 +98,7 @@ function custoDoPoder(ficha, p, saldo, tetos) {
             }
             bruto = tetos[c.energia] * (c.valor / 100);
         }
+        bruto *= fatorCustoDosEstados(ficha, c.energia); // 💸 condição que encarece a energia
         if (!Number.isFinite(bruto)) bruto = Number.MAX_VALUE;
         if (!reg || saldoTemp[c.energia] < bruto) { faltou = c.energia; break; }
         saldoTemp[c.energia] -= bruto;

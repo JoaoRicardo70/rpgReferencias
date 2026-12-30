@@ -14,6 +14,7 @@ import { interpretarFormulaDano } from '../../core/formulaDano';
 import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_DANO, ATRIBUTOS_COM_ESCOPO_ESTADO } from '../../core/efeitosCondicionais';
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
+import { fatorCustoDosEstados } from '../../core/condicoes';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
 import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, faltaEnergiaParaLigar, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho, desligarOutrosDoGrupo, acertarDependentes } from '../../core/custoPorTurno';
 import { ligadosDoMesmoGrupo } from '../../core/grupoExclusivo';
@@ -1381,7 +1382,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
                     const gastosZenkai = [];
                     ['mana', 'aura', 'chakra'].forEach(v => {
                         let maxDisplay = getVitalMxDisplay(v, ficha);
-                        let drain = Math.floor(maxDisplay * (custoFinalPerc / 100));
+                        let drain = Math.floor(maxDisplay * (custoFinalPerc / 100) * fatorCustoDosEstados(ficha, v));
                         let curr = ficha[v]?.atual !== undefined ? ficha[v].atual : maxDisplay;
                         if (!ficha[v]) ficha[v] = {};
                         ficha[v].atual = Math.max(0, curr - drain);

@@ -7,6 +7,7 @@ import useStore from '../stores/useStore';
 import { textoAtravessou } from '../core/modoLogia';
 import { salvarCamposPersonagem } from './firebase-sync';
 import { aplicarEstadoComDuracao, estenderEstadosNegativos } from '../core/duracaoEstados';
+import { ajustarAoAcertarPelaEnergia, ajustarEstadosPelaEnergia } from '../core/efeitoEnergia';
 import { nomeDoEstado, iconeDoEstado, danoAoSerAtingido, descreverDanoDeEstados } from '../core/condicoes';
 import { definicaoEstadoNovo } from '../core/estadosNovos';
 import { resolverEstadosNoAlvo, descreverResolucao, juntarAplicados } from '../core/estadosGolpe';
@@ -24,7 +25,7 @@ import { zenkaiAposGasto } from '../core/zenkaiMedicao';
 export function estadoDoAlvoComEstados(alvo, aplicados, fonte = '') {
     const base = alvo.ficha || {};
     const tmp = { condicoes: base.condicoes, ...(base.duracaoEstados ? { duracaoEstados: base.duracaoEstados } : {}) };
-    juntarAplicados(aplicados).forEach((a) => { aplicarEstadoComDuracao(tmp, a.id, a.stacks, fonte, a.duracao); });
+    juntarAplicados(aplicados).forEach((a) => { aplicarEstadoComDuracao(tmp, a.id, a.stacks, fonte, a.duracao, a.forca); });
     return { condicoes: tmp.condicoes, duracaoEstados: tmp.duracaoEstados };
 }
 
@@ -48,12 +49,15 @@ export function gravarEstadosNoAlvo(idAlvo, alvo, aplicados, fonte = '') {
 
 // Resolve (com teste de resistência do alvo, se houver) e grava. Devolve { texto, alvo } (alvo = o alvo a gravar com o Dano).
 // `turnosExtras`: turnos a mais nos estados com prazo (Nervo 2 de quem bateu, core/sistemaNervoso.js).
-export function aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico = false, fonte = '', turnosExtras = 0 }) {
+// `energia`: { energias, cenario, oculta } do golpe, para a força dos estados (core/efeitoEnergia.js); os avisos dela voltam em `avisos`.
+export function aplicarEstadosDoGolpe({ idAlvo, alvo, estados, critico = false, fonte = '', turnosExtras = 0, energia = null }) {
     if (!alvo || !Array.isArray(estados) || estados.length === 0) return { texto: '', alvo };
     const r = resolverEstadosNoAlvo(estados, alvo.isPersonagem ? alvo.ficha : null, { critico });
+    const ajuste = energia ? ajustarEstadosPelaEnergia(r.aplicados, { ...energia, fichaAlvo: alvo.ficha, nomeAlvo: alvo.nome }) : null;
+    if (ajuste) r.aplicados = ajuste.aplicados;
     if (turnosExtras > 0) r.aplicados = (r.aplicados || []).map(a => (Number(a.duracao) > 0 ? { ...a, duracao: Number(a.duracao) + turnosExtras } : a));
     const alvoFinal = gravarEstadosNoAlvo(idAlvo, alvo, r.aplicados, fonte);
-    return { texto: descreverResolucao(r, alvo.nome), alvo: alvoFinal, aplicados: r.aplicados };
+    return { texto: descreverResolucao(r, alvo.nome), alvo: alvoFinal, aplicados: r.aplicados, avisos: ajuste ? ajuste.avisos : [] };
 }
 
 // Reflexo AUTOMÁTICO do alvo-personagem: o primeiro com `automatico` que ele consiga pagar. Cobra o custo dele e devolve
@@ -110,8 +114,9 @@ const saiComDano = (id) => !!(definicaoEstadoNovo(id) || {}).perdeCargaComDano;
 // Um por golpe: reúne o que acontece em CADA alvo atingido (Reflexo automático, depois os estados) e soma o Dano que volta
 // para o atacante. `aplicar(idAlvo, alvo, dano)` devolve o Dano que o alvo realmente sofre (0 se o Reflexo devolveu tudo).
 // `aoAcertar` (core/aoAcertar.js): o que o ATACANTE ganha ao acertar; vale uma vez por golpe, só se algum alvo sofreu Dano (resultado()).
+// `energias`/`energiaOculta`: as que o golpe gastou (e se ele as esconde): mudam a força dos efeitos em cada alvo (core/efeitoEnergia.js).
 // `marcas` (core/marcas.js): as do golpe (Selo…), para quem só pode ser ferido por elas (ex.: as sombras do Limbo).
-export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [], tiposDano = [], tipoGolpe = '', elemento = '' } = {}) {
+export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0, nomeAtacante = '', custoGolpeTotal = 0, aoAcertar = [], nivel = 'normal', marcas = [], tiposDano = [], tipoGolpe = '', elemento = '', energias = [], energiaOculta = false } = {}) {
     const textos = [];
     const escudosPosAbsorcao = new Map(); // alvo-personagem: lista de escudos gravada após a absorção
     const estadosPosGolpe = new Map(); // alvo-personagem: { condicoes, duracaoEstados } gravados por este golpe (os reusos partem deles)
@@ -126,6 +131,8 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
     const execucoes = new Map(); // alvo-personagem que sofreu Dano: { valor, origem } da execução (core/aoAcertar.js > executarAlvo)
     let avisouSemFicha = false;
     const externos = [];
+    const avisosEnergia = []; // só quem distingue as energias lê (core/vantagemEnergia.js > avisosDeEnergiaVisiveis)
+    const energiaDoGolpe = () => ({ energias, cenario: useStore.getState().cenario, oculta: energiaOculta });
     const roubado = {}; // energia -> bruto tirado dos alvos pelo dreno com `roubar` (vai para quem acertou)
     return {
         // `bloqueado` (core/bloqueioParcial.js): o alvo segurou o golpe, mas parte dele passou; é o que vale dos efeitos do golpe neste alvo.
@@ -158,7 +165,8 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                 if (alvo !== alvoDoGolpe) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, []));
             }
             if (estadosDoAlvo.length > 0 && (devolveu ? dano > 0 : true)) {
-                const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados: estadosDoAlvo, critico, fonte: nomeAtacante, turnosExtras: turnosDoNervo(alvo.isPersonagem ? alvo.ficha : null, nomeAtacante, elemento) });
+                const r = aplicarEstadosDoGolpe({ idAlvo, alvo, estados: estadosDoAlvo, critico, fonte: nomeAtacante, turnosExtras: turnosDoNervo(alvo.isPersonagem ? alvo.ficha : null, nomeAtacante, elemento), energia: energiaDoGolpe() });
+                avisosEnergia.push(...(r.avisos || []));
                 if (r.texto) textos.push(r.texto);
                 if (alvo.isPersonagem && r.aplicados && r.aplicados.length > 0) estadosPosGolpe.set(idAlvo, estadoDoAlvoComEstados(alvo, r.aplicados, nomeAtacante));
             }
@@ -166,7 +174,9 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
                 if (alvo.isPersonagem && alvo.ficha) {
                     // Ficha MAIS RECENTE do alvo no store (a do `alvo` é a do momento do clique): reduz a janela de sobrescrever buffs/energia novos.
                     const fichaFresca = (useStore.getState().personagens || {})[alvo.personagemNome] || alvo.ficha;
-                    const r = resolverAoAcertarNoAlvo(noAlvo, fichaFresca, { critico, nomeAtacante, dano });
+                    const ajuste = ajustarAoAcertarPelaEnergia(noAlvo, { ...energiaDoGolpe(), fichaAlvo: alvo.ficha, nomeAlvo: alvo.nome });
+                    avisosEnergia.push(...ajuste.avisos);
+                    const r = resolverAoAcertarNoAlvo(ajuste.entradas, fichaFresca, { critico, nomeAtacante, dano });
                     const campos = { ...r.campos, ...(r.buffs ? { buffsTemporarios: r.buffs } : {}) };
                     if (Object.keys(campos).length > 0) salvarCamposPersonagem(alvo.personagemNome, campos);
                     Object.keys(r.roubado || {}).forEach((k) => { roubado[k] = (roubado[k] || 0) + r.roubado[k]; });
@@ -213,6 +223,8 @@ export function criarPosGolpe({ estados = [], critico = false, danoOriginal = 0,
         adicionarTextos(r) { ((r && r.textos) || []).forEach(t => textos.push(`🔔 ${t}`)); if (r && Array.isArray(r.externos)) externos.push(...r.externos); },
         // O que os gatilhos dos alvos fazem em quem atacou (services/gatilhosEventos.js > aplicarExternosDeGatilhos).
         externosDosAlvos() { return [...externos]; },
+        // 🔋 Junta aos avisos de energia do golpe (feed.avisosEnergia) os dos efeitos que ele deixou.
+        comAvisosDeEnergia(feed) { return avisosEnergia.length > 0 ? { ...feed, avisosEnergia: [...((feed && feed.avisosEnergia) || []), ...avisosEnergia] } : feed; },
         resultado() { return { textos: [...textos], danoAtacante, ...(danoAtacanteAntesDaCena > 0 ? { danoAtacanteAntesDaCena } : {}), aoAcertar: atingiuComDano ? aoAcertar : [], critico, ...(Object.keys(roubado).length > 0 ? { roubado: { ...roubado } } : {}) }; },
         // 🔔 Algum alvo sofreu Dano? (dispara o evento `acertou` do atacante) e o nível do golpe.
         causouDano() { return atingiuComDano; },

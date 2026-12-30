@@ -9,7 +9,7 @@ import { ENERGIAS_COMO_PODER, getMargemCusto, limitarPercComoPoder, podeConjurar
 import { getVantagensDeClasse, getBonusAcertoDeClasse } from './classesMecanicas.js';
 import { efeitosAtivosDoItem } from './efeitosItem.js';
 import { calcularFatorMultiplicadorForca } from './poder.js';
-import { modificadoresDeEstados } from './condicoes.js';
+import { fatorCustoDosEstados, modificadoresDeEstados } from './condicoes.js';
 import { menorFatorCuraReduzida } from './suporte.js';
 import { motivoDeNaoPerceber, motivoDaVantagemDeSurpresa } from './sentirPresenca.js';
 import { bracoMortoContra } from './nervos.js';
@@ -280,7 +280,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
         let combustao = Math.floor(mx * (custoPerc / 100));
         let redBase = eng.reducaoCusto ? parseFloat(eng.reducaoCusto) : 0;
         let red = Math.min(100, redBase + bEnergia.reducaoCusto);
-        let dreno = Math.floor(combustao * (1 - (red / 100)));
+        // 💸 Condição que encarece a energia (core/condicoes.js > fatorCustoDosEstados): só o que é drenado; o Poder do golpe não muda.
+        let dreno = Math.floor(combustao * (1 - (red / 100)) * fatorCustoDosEstados(minhaFicha, energiaKey));
         return { dreno, combustao };
     }
 
@@ -298,6 +299,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
         if (bruto > 0) custosPoder.push({ energia, bruto, perc: parseFloat(perc) || 0, ...(aplicarReducao ? {} : { semDesgaste: true }) });
     };
     let comoPoderNames = [];
+    // O custo sem o que a condição de QUEM GOLPEIA encareceu: o Reflexo "igual" cobra o golpe, e a condição de quem reflete entra lá.
+    const semCondicao = (valor, energiaKey) => { const f = fatorCustoDosEstados(minhaFicha, energiaKey); return f === 1 ? valor : Math.round(valor / f); };
     // ↩️ Custo CHEIO do golpe (para o Reflexo que cobra o mesmo valor): o que foi gasto + o que "como Poder" teria gasto sem ser Poder.
     let custoCheioExtra = 0;
 
@@ -323,7 +326,7 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
             comoPoderNames.push(escaparHtml(`${hab.nome} ${perc}%`));
             // O Reflexo "igual" cobra o que o golpe custaria: com o desconto do Domínio da Técnica, como no caminho normal.
             let fatorDomCheio = Number.isFinite(hab.fatorCustoDominio) ? Math.min(1, Math.max(0, hab.fatorCustoDominio)) : 1;
-            if (hab.custoPercentual > 0 && !isElemental) custoCheioExtra += calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDomCheio).dreno;
+            if (hab.custoPercentual > 0 && !isElemental) custoCheioExtra += semCondicao(calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDomCheio).dreno, hab.energiaCombustao);
         } else if (hab.custoPercentual > 0) {
             if (isElemental) {
                 // Ressonância Natural (Elemental inato): sem custo, e as três energias entram no Poder do golpe.
@@ -509,7 +512,7 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
         detalheEnergia: txtEng, armaStr,
         detalheConta, drenos, energiaDrenada: true,
         custoPoderBruto, custosPoder,
-        custoCheioTotal: drenos.reduce((s, d) => s + (Number(d.valor) || 0), 0) + custoCheioExtra
+        custoCheioTotal: drenos.reduce((s, d) => s + semCondicao(Number(d.valor) || 0, d.key), 0) + custoCheioExtra
     };
 }
 
@@ -736,7 +739,7 @@ export function calcularReducao({ energiaKey, perc, multBase, minhaFicha, itensE
         let gt = Math.floor(mMax * (perc / 100) * modificadoresDeEstados(minhaFicha).custoDefesaMult);
         let redBase = (minhaFicha[e] && minhaFicha[e].reducaoCusto) ? parseFloat(minhaFicha[e].reducaoCusto) : 0;
         let red = Math.min(100, redBase + bEnergia.reducaoCusto);
-        let cr = Math.floor(gt * (1 - (red / 100)));
+        let cr = Math.floor(gt * (1 - (red / 100)) * fatorCustoDosEstados(minhaFicha, e));
         if ((minhaFicha[e]?.atual || 0) < cr) return { erro: 'Sem energia!' };
         chk.push({ e: e, cr: cr, bb: gt });
     }

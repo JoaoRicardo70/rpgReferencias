@@ -37,6 +37,7 @@ import { fichaComReducaoDeCusto, limparReducaoCusto, limparSemEncadeio } from '.
 import { reutilizacaoDoGolpe, calcularReusos, dadoExtraDoReuso, rotuloDoReuso, limitarReusosPorAlvos, LIMITE_DANOS_POR_GOLPE } from '../../core/reutilizacao';
 import { gravarVidaDoAlvo } from '../../services/danoAlvo';
 import { criarPosGolpe, danoComEstadosDoAlvo } from '../../services/posGolpe';
+import { fatorCustoDosEstados } from '../../core/condicoes';
 import { coletarEstadosDoGolpe } from '../../core/estadosGolpe';
 import { fonteDeEstadosDaArma } from '../../core/armaEspiritualEfeitos';
 import { armaVirtualDaArmaEspiritual } from '../../core/armaEspiritualDano';
@@ -503,7 +504,7 @@ export function AtaqueFormProvider({ children }) {
                 // guardado na escala comprimida — dreno gigantesco e desproporcional. Agora usa
                 // getVitalMxDisplay (mesma escala do "atual").
                 const maxEnergia = getVitalMxDisplay(tipoAtiva, minhaFicha) || 0;
-                const custoCalculado = Math.floor((maxEnergia * percNum) / 100);
+                const custoCalculado = Math.floor(((maxEnergia * percNum) / 100) * fatorCustoDosEstados(minhaFicha, tipoAtiva));
 
                 let drenadoLivre = 0;
                 updateFicha(ficha => {
@@ -545,7 +546,7 @@ export function AtaqueFormProvider({ children }) {
             const meuPoderDisputa = getPoderParaDisputa(minhaFicha, divisorPoderMesa, { ...golpeEquipado(minhaFicha), vantagemLiquida: Number((acertoDoLivre || {}).vantagemLiquida) || 0, alvo: acertoDoLivre && acertoDoLivre.areaEf > 0 ? null : alvoAtaque, energias: energiasLivres });
             let arremessoLivre = null; // o que este golpe conta ao arremesso (core/arremessoAutomatico.js)
             const marcasLivre = marcasDasFontes(armaEquipada ? [armaEquipada] : []); // 🔏 a arma equipada dá a marca (ex.: Selo) ao golpe livre
-            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe, fichaAtacante: minhaFicha }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre, tiposDano: tiposLivres, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), elemento: elementoAtivo });
+            const posGolpeLivre = criarPosGolpe({ estados: coletarEstadosDoGolpe({ extras: minhaFicha.ataqueConfig && minhaFicha.ataqueConfig.estadosGolpe, fichaAtacante: minhaFicha }), danoOriginal: danoReduzido, nomeAtacante: nomeNoFeed, marcas: marcasLivre, tiposDano: tiposLivres, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), elemento: elementoAtivo, energias: energiasLivres, energiaOculta: separarEnergias(minhaFicha, energiasLivres).escondidas.length > 0 });
             if (alvoAtaque && alvoSelecionado) {
                 const disputa = calcularDisputaPoder(meuPoderDisputa, getPoderDoAlvo(alvoAtaque), limitePoder);
                 // O número rolado já é o dano, como no Ataque. Só com a caixa marcada ele vira proporcional à Vida do alvo (core/danoProporcional.js).
@@ -579,6 +580,7 @@ export function AtaqueFormProvider({ children }) {
                 };
             }
 
+            extraFeed = posGolpeLivre.comAvisosDeEnergia(extraFeed);
             extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpeLivre, tiposLivres, danoVerdadeiro, elementoAtivo, energiasLivres), ...(tiposLivres.length > 0 ? { tiposDano: tiposLivres } : {}), ...(ajusteLivre ? { ajusteGolpe: ajusteLivre } : {}) };
             const { visiveis: energiasManual, escondidas: escondidasManual } = separarEnergias(minhaFicha, (tipoAtiva && tipoAtiva !== 'nenhum' && percNum > 0) ? [tipoAtiva] : []);
             const feedData = {
@@ -825,7 +827,7 @@ export function AtaqueFormProvider({ children }) {
         // Só o que ATACA: Poderes e Técnicas em uso e a arma equipada (armadura/acessório não curam em todo golpe).
         const aoAcertarDoGolpe = coletarAoAcertar({ fontes: [...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])] });
         const marcasDoGolpe = marcasDasFontes([...poderesDoGolpe, ...magiasDoGolpe, ...(armaEquipada ? [armaEquipada] : [])]); // 🔏 core/marcas.js
-        const posGolpe = criarPosGolpe({ estados: estadosParaDefensor, critico: isCriticoNormal || isCriticoFatal, danoOriginal: result.dano, nomeAtacante: nomeNoFeed, custoGolpeTotal: ehReuso ? 0 : (result.custoCheioTotal || 0), aoAcertar: aoAcertarDoGolpe, nivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'), marcas: marcasDoGolpe, tiposDano: tiposDoGolpe, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), elemento: elementoAtivo });
+        const posGolpe = criarPosGolpe({ estados: estadosParaDefensor, critico: isCriticoNormal || isCriticoFatal, danoOriginal: result.dano, nomeAtacante: nomeNoFeed, custoGolpeTotal: ehReuso ? 0 : (result.custoCheioTotal || 0), aoAcertar: aoAcertarDoGolpe, nivel: isCriticoFatal ? 'fatal' : (isCriticoNormal ? 'critico' : 'normal'), marcas: marcasDoGolpe, tiposDano: tiposDoGolpe, tipoGolpe: tipoDoGolpeDaFicha(minhaFicha), elemento: elementoAtivo, energias: energiasDestePoder, energiaOculta: energiaDoGolpeOculta });
         const meuUltimoAcerto = [...feedCombate].reverse().find(f => f.nome === nomeNoFeed && f.tipo === 'acerto');
         let extraFeed = {};
         let textoAlvos = "";
@@ -933,6 +935,7 @@ export function AtaqueFormProvider({ children }) {
             };
         }
 
+        extraFeed = posGolpe.comAvisosDeEnergia(extraFeed);
         extraFeed = { ...extraFeed, ...finalizarPosGolpe(posGolpe, tiposDoGolpe, golpeVerdadeiro.verdadeiro, elementoAtivo, energiasDestePoder), ...(tiposDoGolpe.length > 0 ? { tiposDano: tiposDoGolpe } : {}), ...(ajusteDoGolpe ? { ajusteGolpe: ajusteDoGolpe } : {}) };
 
         if (!ehReuso && meuUltimoAcerto && meuUltimoAcerto.zonaIdGerada) {

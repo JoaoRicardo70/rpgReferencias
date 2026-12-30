@@ -14,6 +14,7 @@ import { forcaDoInstinto } from './instintoSuperior.js';
 import { atingidosPeloGolpe } from './adaptacaoTipo.js';
 import { chaveElemento } from './elementos.js';
 import { getTetoExibidoComFator } from './vitals.js';
+import { fatorCustoDosEstados } from './condicoes.js';
 import { aplicarEstadoComDuracao } from './duracaoEstados.js';
 import { NERVOS_MAXIMO, chaveNervos, ligacaoCom, ligacoesDaFicha, itensDeInstinto } from './nervos.js';
 
@@ -183,7 +184,7 @@ export function inicioDeTurnoDosNervos(ficha, { ligacoes = [], causarDano = null
         if (restam > 0) c.instintoRompido = { ...c.instintoRompido, turnos: restam }; else { delete c.instintoRompido; textos.push('🌌 o Instinto voltou'); }
         caminhos.push('combate/instintoRompido');
     }
-    const custo = c.sistemaNervoso && totalDeNervos(ligacoes) > 0 ? custoDeManter(getTetoExibidoComFator('aura', ficha), ligacoes) : 0;
+    const custo = c.sistemaNervoso && totalDeNervos(ligacoes) > 0 ? custoDeManter(getTetoExibidoComFator('aura', ficha), ligacoes) * fatorCustoDosEstados(ficha, 'aura') : 0;
     if (custo > 0) {
         const atual = Number(ficha.aura && ficha.aura.atual) || 0;
         if (atual >= custo) { ficha.aura.atual = atual - custo; textos.push(`🧠 manteve ${totalDeNervos(ligacoes)} Nervo(s) com Aura`); } else {

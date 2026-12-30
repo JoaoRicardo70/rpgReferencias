@@ -98,11 +98,11 @@ export function somarDuracao(mapa, id, novo, existia) {
 }
 
 // Aplica o estado (soma stacks) e cuida da duração. `duracao`: turnos já sorteados (número) ou nada = permanente. Muta a ficha.
-export function aplicarEstadoComDuracao(ficha, id, stacks = 1, fonte = '', duracao = null) {
+export function aplicarEstadoComDuracao(ficha, id, stacks = 1, fonte = '', duracao = null, forca = 1) {
     if (!ficha || !ehEstadoValido(id)) return;
     const existia = condicoesDaFicha(ficha).some(c => c.id === id);
     const mapa = duracoesDaFicha(ficha);
-    aplicarEstadoNaFicha(ficha, id, stacks, fonte);
+    aplicarEstadoNaFicha(ficha, id, stacks, fonte, forca);
     gravarMapa(ficha, somarDuracao(mapa, id, duracao, existia));
 }
 

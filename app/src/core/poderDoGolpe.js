@@ -15,7 +15,7 @@ export function fatorDosEstadosNoGolpe(ficha, energias = []) {
     return condicoesDaFicha(ficha).reduce((fator, c) => {
         const g = (definicaoEstadoNovo(c.id) || {}).golpeFraco;
         if (!g || (g.energia && !energias.includes(g.energia))) return fator;
-        return fator * Math.max(0, 1 - (g.pct * (Number(c.stacks) || 1)) / 100);
+        return fator * Math.max(0, 1 - (g.pct * (Number(c.stacks) || 1) * (Number(c.forca) || 1)) / 100);
     }, 1);
 }
 

@@ -9,6 +9,9 @@ import { alternarAcao, getAcoesExibicao, getCreditoAcaoSegurada, resolverTipoAGa
 import { habilidadeDoItem } from '../core/usoDireto';
 import { motivoItemAnulado } from '../core/anulacao';
 import { desligarPoderNoRascunho } from '../core/custoPorTurno';
+import { ajustarAoAcertarPelaEnergia } from '../core/efeitoEnergia';
+import { separarEnergias } from '../core/energiaEscondida';
+import { energiasDaHabilidade } from '../core/modoLogia';
 import { aplicarRoubadoNoRascunho, resolverAoAcertarNoAlvo } from '../core/aoAcertar';
 import { temImunidadeTotal } from '../core/gatilhosAplicar';
 import { habilidadeEhSecreta } from '../core/habilidadesPoder';
@@ -17,14 +20,20 @@ import { bloqueioPorImunidade } from '../core/marcas';
 
 const fichaDe = (st, nome) => (nome === st.meuNome ? st.minhaFicha : (st.personagens || {})[nome]);
 
-// Tira a energia do alvo e, com `roubar`, entrega ao dono. Devolve a frase do Feed ('' se nada saiu).
-function drenar(alvo, dono, dreno, poder) {
+// Tira a energia do alvo e, com `roubar`, entrega ao dono. Devolve a frase do Feed ('' se nada saiu). A energia da aura muda a força do
+// dreno (core/efeitoEnergia.js); o aviso disso entra em `avisosEnergia`.
+function drenar(alvo, dono, dreno, poder, { avisosEnergia, textosMestre }) {
     const st = useStore.getState();
     const ficha = fichaDe(st, alvo);
     if (!ficha || temImunidadeTotal(ficha) || motivoNaoAgredir(dono, alvo, false) || bloqueioPorImunidade(ficha, poder.marcas, alvo)) return '';
-    const r = resolverAoAcertarNoAlvo([{ tipo: 'drenarEnergiaAlvo', modo: 'percMax', valor: dreno.pct, energia: dreno.energia, ...(dreno.roubar ? { roubar: true } : {}) }], ficha);
+    const energias = alvo === dono ? [] : energiasDaHabilidade(habilidadeDoItem({ ...poder, direto: {} }), poder, true);
+    const ajuste = ajustarAoAcertarPelaEnergia([{ tipo: 'drenarEnergiaAlvo', modo: 'percMax', valor: dreno.pct, energia: dreno.energia, ...(dreno.roubar ? { roubar: true } : {}) }], {
+        energias, fichaAlvo: ficha, nomeAlvo: alvo, cenario: st.cenario, oculta: habilidadeEhSecreta(poder) || separarEnergias(fichaDe(st, dono), energias).escondidas.length > 0,
+    });
+    const r = resolverAoAcertarNoAlvo(ajuste.entradas, ficha);
     const caminho = `${dreno.energia}/atual`;
     if (!Number.isFinite(r.campos[caminho])) return '';
+    avisosEnergia.push(...ajuste.avisos);
     if (alvo === st.meuNome) { st.updateFicha((f) => { f[dreno.energia].atual = r.campos[caminho]; }); salvarFichaSilencioso(); } else salvarCamposPersonagem(alvo, r.campos);
     if (r.roubado) {
         if (dono === st.meuNome) { st.updateFicha((f) => { aplicarRoubadoNoRascunho(f, r.roubado); }); salvarFichaSilencioso(); } else {
@@ -32,7 +41,10 @@ function drenar(alvo, dono, dreno, poder) {
             if (aplicarRoubadoNoRascunho(copia, r.roubado).length > 0) salvarCamposPersonagem(dono, { [caminho]: copia[dreno.energia].atual });
         }
     }
-    return `🕳️ perdeu ${dreno.pct}% de ${dreno.energia}${dreno.roubar ? ' para o dono da aura' : ''}`;
+    // Com a energia mudando o dreno, o número denunciaria isso: vai só para o Mestre.
+    const pct = `${Math.round(ajuste.entradas[0].valor * 10) / 10}%`;
+    if (ajuste.avisos.length > 0) textosMestre.push(`${alvo}: dreno de ${pct}`);
+    return `🕳️ perdeu ${ajuste.avisos.length > 0 ? '' : `${pct} de `}${dreno.energia}${dreno.roubar ? ' para o dono da aura' : ''}`;
 }
 
 // Todas as fichas da mesa. A minha é a do store; a cópia dela em `personagens` (chave sanitizada) sai para a mesma aura não agir duas vezes.
@@ -54,7 +66,7 @@ function agirNoAlvo(nome, { dono, poder, aura }, quando) {
             const r = aplicarEfeitosDaHabilidade({ hab, poder, alvos: [nome], usuario, semArremesso: true });
             textos.push(...r.textos); textosMestre.push(...r.textosMestre); avisosEnergia.push(...(r.avisosEnergia || []));
         }
-        if (aura.dreno) { const t = drenar(nome, dono, aura.dreno, poder); if (t) textos.push(t); }
+        if (aura.dreno) { const t = drenar(nome, dono, aura.dreno, poder, { avisosEnergia, textosMestre }); if (t) textos.push(t); }
         if (textos.length === 0) return;
         // Dono oculto no Mapa ou Habilidade secreta: só o Mestre lê de quem é.
         const segredo = habilidadeEhSecreta(poder) || ocultoPara({ nome: dono, ficha: fichaDe(st, dono), tokensOcultos: st.cenario && st.cenario.tokensOcultos });

@@ -10,6 +10,7 @@
 //   evasiva / resistencia / mov / cura  % perdida POR CARGA
 //   contaComo           lento | imobilizado | incapacitado | vulneravel
 //   golpeFraco          % de Poder perdida POR CARGA nos golpes do portador; golpeFracoEnergia (mana | aura | chakra | corpo) limita aos que gastam essa energia
+//   custoMais           % a mais POR CARGA em tudo que o portador gasta de energia; custoMaisEnergia limita a uma (ausente = todas)
 //   perdeTurno          perde Ação, Ação Bônus e Reação
 //   perdeCargaComDano   cada dano sofrido tira 1 carga (como quem dorme e acorda)
 // Este módulo só importa danoDados.js (que não importa nada): estadosNovos.js importa daqui.
@@ -19,6 +20,7 @@ import { lerDadoDeDano, formatarDadoDeDano } from './danoDados.js';
 export const CONTA_COMO = ['lento', 'imobilizado', 'incapacitado', 'vulneravel'];
 export const PERCENTUAIS_DA_CONDICAO = ['evasiva', 'resistencia', 'mov', 'cura'];
 export const ENERGIAS_DO_GOLPE_FRACO = ['mana', 'aura', 'chakra', 'corpo'];
+export const LIMITE_CUSTO_MAIS = 500;
 const LIMITES = { desvAtaque: 3, desvTestes: 3, vantContra: 2 };
 
 // Ids que o Compêndio dá às condições criadas pelo Mestre. Um id assim vale mesmo antes de o catálogo chegar do servidor.
@@ -37,6 +39,8 @@ export function normalizarMecanica(bruto) {
     PERCENTUAIS_DA_CONDICAO.forEach((k) => { const n = inteiro(m[k], 100); if (n) saida[k] = n; });
     const fraco = inteiro(m.golpeFraco, 100);
     if (fraco) { saida.golpeFraco = fraco; if (ENERGIAS_DO_GOLPE_FRACO.includes(m.golpeFracoEnergia)) saida.golpeFracoEnergia = m.golpeFracoEnergia; }
+    const caro = inteiro(m.custoMais, LIMITE_CUSTO_MAIS);
+    if (caro) { saida.custoMais = caro; if (ENERGIAS_DO_GOLPE_FRACO.includes(m.custoMaisEnergia)) saida.custoMaisEnergia = m.custoMaisEnergia; }
     if (CONTA_COMO.includes(m.contaComo)) saida.contaComo = m.contaComo;
     if (m.perdeTurno === true) saida.perdeTurno = true;
     if (m.perdeCargaComDano === true) saida.perdeCargaComDano = true;
@@ -55,6 +59,7 @@ export function definirEstadoDaMesa(id, bruto) {
         ...(m.danoAtingido ? { danoAtingido: lerDadoDeDano(m.danoAtingido) } : {}),
         ...(m.perdeCargaComDano ? { perdeCargaComDano: true } : {}),
         ...(m.golpeFraco ? { golpeFraco: { pct: m.golpeFraco, energia: m.golpeFracoEnergia || '' } } : {}),
+        ...(m.custoMais ? { custoMais: { pct: m.custoMais, energia: m.custoMaisEnergia || '' } } : {}),
         efeito: (s) => ({
             ...(m.desvAtaque ? { desvAtaque: m.desvAtaque } : {}),
             ...(m.desvTestes ? { desvTestes: m.desvTestes } : {}),

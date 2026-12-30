@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { ELEMENTOS_DO_GOLPE, idElementoDoGolpe } from '../../core/elementos';
 import { PASSO_LOGIA, atravessouOCorpo, chaveDoNome, ehFisicoSemEnergia, energiasNoFeed, logiaLigada } from '../../core/modoLogia';
 import { emVoltaNaMesa } from '../../core/elementosEmVolta';
+import { ajustarEstadosPelaEnergia } from '../../core/efeitoEnergia';
 import { avisoDeEnergia, energiasDoAlvo, passosDaVantagemDeEnergia } from '../../core/vantagemEnergia';
 import { concentracoesDe, lerConfigVantagens, nivelNaInteracao, passosDaVantagemElemental } from '../../core/vantagemElemental';
 import useStore from '../../stores/useStore';
@@ -366,6 +367,12 @@ export function DefesaFormProvider({ children }) {
         const resolucao = !imune && !atravessouOCorpo(passosDefesa) && golpeDoDano && Array.isArray(golpeDoDano.estadosGolpe) && golpeDoDano.estadosGolpe.length > 0 && !jaRecebi && !(usado && danoFinal === 0 && textoReflexo)
             ? resolverEstadosNoAlvo(bloqueado ? estadosNoBloqueio(golpeDoDano.estadosGolpe, bloqueado) : golpeDoDano.estadosGolpe, minhaFicha, { critico: !!golpeDoDano.golpeCritico })
             : null;
+        // 🔋 A energia que o golpe gastou muda a força dos estados em mim (core/efeitoEnergia.js).
+        const forcaDosEstados = resolucao ? ajustarEstadosPelaEnergia(resolucao.aplicados, {
+            energias: energiasNoFeed(golpeDoDano), fichaAlvo: minhaFicha, nomeAlvo: meuNome, cenario: useStore.getState?.()?.cenario,
+            oculta: Object.values(golpeDoDano.energiasEscondidas || {}).length > 0 || golpeDoDano.energiaSecreta === true,
+        }) : null;
+        if (forcaDosEstados) resolucao.aplicados = forcaDosEstados.aplicados;
 
         // Nível do golpe para o evento `atingido`: golpeNivel (feed novo), senão golpeCritico (feed antigo), senão normal.
         const nivelDoGolpe = golpeDoDano && ['normal', 'critico', 'fatal'].includes(golpeDoDano.golpeNivel) ? golpeDoDano.golpeNivel : (golpeDoDano && golpeDoDano.golpeCritico ? 'critico' : 'normal');
@@ -393,7 +400,7 @@ export function DefesaFormProvider({ children }) {
             // 😴 O dano tira 1 carga de Dormindo e afins ANTES de o golpe pôr os estados dele (quem ele faz dormir não acorda com ele mesmo).
             const acordou = !imune && danoFinal > 0 ? perderCargasComDano(ficha, meuNome).textos : [];
             if (resolucao) {
-                juntarAplicados(resolucao.aplicados).forEach(a => aplicarEstadoComDuracao(ficha, a.id, a.stacks, nomeAtacante || '', a.duracao));
+                juntarAplicados(resolucao.aplicados).forEach(a => aplicarEstadoComDuracao(ficha, a.id, a.stacks, nomeAtacante || '', a.duracao, a.forca));
                 if (!ficha.combate) ficha.combate = {};
                 ficha.combate.estadosDoGolpeTs = golpeDoDano.ts;
             }
@@ -437,7 +444,8 @@ export function DefesaFormProvider({ children }) {
         // Quem leva vantagem na Disputa de Poder é informação do Mestre (textoMestre).
         // O número na barra revela a régua de quem defende: vai junto das informações do Mestre.
         const textoMestre = [disputa && disputa.ativa ? descreverDisputa(disputa) : '', contaSoDoMestre ? descreverReducoes(reduzido) : '', textoBarra].filter(Boolean).join(' | ');
-        const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(textoMestre ? { textoMestre } : {}), ...(avisoEnergia ? { avisosEnergia: [avisoEnergia] } : {}) };
+        const avisosEnergia = [...(avisoEnergia ? [avisoEnergia] : []), ...(forcaDosEstados ? forcaDosEstados.avisos : [])];
+        const feedData = { tipo: 'sistema', nome: meuNome, texto: texto, ...(textoMestre ? { textoMestre } : {}), ...(avisosEnergia.length > 0 ? { avisosEnergia } : {}) };
         enviarParaFeed(feedData);
         
         setDanoRecebidoInc('');

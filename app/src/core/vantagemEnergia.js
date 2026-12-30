@@ -3,6 +3,7 @@
 // a que perde, menos. A energia do alvo é a do Escudo que ele declarou (aba Defesa; vale até o próximo turno dele) ou, sem ele, a dos Poderes
 // ligados. As três juntas, o Corpo e a energia desconhecida são neutros. O Domínio não entra: ele é por elemento.
 // A porcentagem é do Mestre: cenario.vantagensElementais.energia (core/vantagemElemental.js > lerConfigVantagens).
+// Aqui é só o DANO; a força dos efeitos que o golpe deixa fica em core/efeitoEnergia.js.
 // ==========================================
 import { fontesDoGolpe } from './fontesDoGolpe.js';
 import { lerCustosPorTurno } from './custoPorTurno.js';
@@ -50,7 +51,7 @@ export function relacaoDeEnergia(doGolpe, doAlvo) {
 }
 
 // Alguma das energias do alvo vem de Habilidade secreta ou está escondida (esconder_*)?
-function energiaDoAlvoOculta(ficha, energias) {
+export function energiaDoAlvoOculta(ficha, energias) {
     if (separarEnergias(ficha, energias).escondidas.length > 0) return true;
     return !energiaDoEscudo(ficha) && fontesDoGolpe(ficha).poderes.some(p => habilidadeEhSecreta(p));
 }

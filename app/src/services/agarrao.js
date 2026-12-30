@@ -48,12 +48,12 @@ export function agarrar(agarrador, alvo) {
     return true;
 }
 
-// Solta o alvo. Devolve o que havia ({ stacks, duracao }) para o Reverter, ou null se não estava agarrado.
+// Solta o alvo. Devolve o que havia ({ stacks, duracao, forca }) para o Reverter, ou null se não estava agarrado.
 export function soltar(alvo) {
     const ficha = fichaDe(alvo);
     const estado = (ficha?.condicoes || []).find(c => c?.id === 'agarrado');
     if (!estado) return null;
-    const antes = { agarrador: estado.fonte || '', stacks: estado.stacks, duracao: ficha.duracaoEstados?.agarrado ?? null };
+    const antes = { agarrador: estado.fonte || '', stacks: estado.stacks, duracao: ficha.duracaoEstados?.agarrado ?? null, ...(estado.forca ? { forca: estado.forca } : {}) };
     mudarEstados(alvo, (f) => { removerEstadoComDuracao(f, 'agarrado'); });
     return antes;
 }
@@ -62,7 +62,7 @@ export function reagarrar(alvo, antes) {
     const agarrador = antes?.agarrador;
     const ficha = fichaDe(alvo);
     if (!antes || !ficha || (ficha.condicoes || []).some(c => c?.id === 'agarrado')) return;
-    mudarEstados(alvo, (f) => { aplicarEstadoComDuracao(f, 'agarrado', antes.stacks, agarrador, antes.duracao); });
+    mudarEstados(alvo, (f) => { aplicarEstadoComDuracao(f, 'agarrado', antes.stacks, agarrador, antes.duracao, antes.forca); });
 }
 
 function gastarAcao(nome) {

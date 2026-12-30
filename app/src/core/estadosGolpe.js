@@ -6,7 +6,7 @@
 // ⚔️ Teste RESISTIDO: `teste.contra` (atributo ou perícia de quem golpeia) no lugar da CD fixa. Quem golpeia rola UMA vez por golpe
 // (fixarTestesResistidos) e o total vira a CD; empate é de quem resiste.
 // ==========================================
-import { ehEstadoValido, MAX_STACKS, nomeDoEstado, iconeDoEstado } from './condicoes.js';
+import { combinarForca, ehEstadoValido, normalizarForca, MAX_STACKS, nomeDoEstado, iconeDoEstado } from './condicoes.js';
 import { getRawBase } from './attributes.js';
 import { modificadorDezena } from './utils.js';
 import { imuneAoEstado, resisteAoEstado } from './efeitosCondicionais.js';
@@ -119,16 +119,17 @@ export function resolverEstadosNoAlvo(estados, fichaAlvo, { critico = false, rol
 }
 
 // Junta o mesmo estado vindo de várias fontes (soma os stacks, até 6). Duração: a MAIOR entre as fontes; se alguma fonte é permanente, o junto é permanente.
+// `forca` (core/efeitoEnergia.js): ausente = 1.
 export function juntarAplicados(aplicados) {
     const mapa = new Map();
     (aplicados || []).forEach((a) => {
         const antes = mapa.get(a.id);
         const dur = normalizarDuracao(a.duracao);
-        if (!antes) { mapa.set(a.id, { stacks: Math.min(MAX_STACKS, a.stacks), duracao: dur }); return; }
+        if (!antes) { mapa.set(a.id, { stacks: Math.min(MAX_STACKS, a.stacks), duracao: dur, forca: normalizarForca(a.forca) }); return; }
         const duracao = antes.duracao === null || dur === null ? null : Math.min(DURACAO_ESTADO_MAX, Math.max(antes.duracao, dur));
-        mapa.set(a.id, { stacks: Math.min(MAX_STACKS, antes.stacks + a.stacks), duracao });
+        mapa.set(a.id, { stacks: Math.min(MAX_STACKS, antes.stacks + a.stacks), duracao, forca: combinarForca(a.id, antes.stacks, antes.forca, a.stacks, a.forca) });
     });
-    return [...mapa.entries()].map(([id, v]) => ({ id, stacks: v.stacks, ...(v.duracao !== null ? { duracao: v.duracao } : {}) }));
+    return [...mapa.entries()].map(([id, v]) => ({ id, stacks: v.stacks, ...(v.duracao !== null ? { duracao: v.duracao } : {}), ...(v.forca !== 1 ? { forca: v.forca } : {}) }));
 }
 
 export function descreverResolucao(r, nomeAlvo = '') {

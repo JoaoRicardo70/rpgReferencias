@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { ENERGIAS_DO_GOLPE_FRACO, CONTA_COMO, PERCENTUAIS_DA_CONDICAO, normalizarMecanica } from '../../core/estadosDaMesa';
+import { ENERGIAS_DO_GOLPE_FRACO, LIMITE_CUSTO_MAIS, CONTA_COMO, PERCENTUAIS_DA_CONDICAO, normalizarMecanica } from '../../core/estadosDaMesa';
 import { lerDadoDeDano } from '../../core/danoDados';
 import { nomeDoEstado } from '../../core/condicoes';
 
@@ -51,6 +51,16 @@ export default function MecanicaCondicaoCampos({ mecanica, onChange }) {
                     </select>
                 </label>
             </div>
+            <div className="estados-golpe-linha">
+                <CampoNumero rotulo="Gastar energia custa +%" max={LIMITE_CUSTO_MAIS} valor={m.custoMais} onMudar={v => mudar('custoMais', v)} />
+                <label className="estados-golpe-check">ao gastar
+                    <select className="input-neon" aria-label="Energia que fica mais cara" value={m.custoMaisEnergia || ''} onChange={e => mudar('custoMaisEnergia', e.target.value)}>
+                        <option value="">qualquer energia</option>
+                        {ENERGIAS_DO_GOLPE_FRACO.map(k => <option key={k} value={k}>{k}</option>)}
+                    </select>
+                </label>
+            </div>
+            <p className="descricoes-ataque-dica">🔋 Escolha a energia que a condição prejudica: causada com a que vence essa energia (Aura &gt; Mana &gt; Chakra &gt; Aura), ela entra mais forte.</p>
             <div className="estados-golpe-linha">
                 <label className="estados-golpe-check">Conta como
                     <select className="input-neon" aria-label="Conta como" value={m.contaComo || ''} onChange={e => mudar('contaComo', e.target.value)}>

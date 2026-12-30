@@ -71,7 +71,12 @@ export const REGRAS_BASE = [
     { id: 'limites', titulo: 'Limites Físicos', cor: '#00ffcc', desc: 'Nenhuma entidade mundana pode passar de 99 num status base sem ascender para Grand ou usar equipamentos lendários.' },
     { id: 'sobrecarga', titulo: 'Sobrecarga de Energia', cor: '#ffcc00', desc: 'Gastar mais da metade da reserva máxima de Mana ou Aura num único turno aplica 1 stack de Exaustão automaticamente no final do turno.' },
     { id: 'ataques_opor', titulo: 'Ataques Oportunos', cor: '#ff4444', desc: 'Atacar uma entidade com Exaustão Nível 2 (Imobilizado) garante vantagem dupla nos dados de acerto.' },
-    { id: 'blindagem', titulo: 'Blindagem de Boss', cor: '#0088ff', desc: 'Ameaças marcadas como [Boss] ou [Beast] limpam 1 stack de todas as condições no início do seu turno naturalmente.' }
+    { id: 'blindagem', titulo: 'Blindagem de Boss', cor: '#0088ff', desc: 'Ameaças marcadas como [Boss] ou [Beast] limpam 1 stack de todas as condições no início do seu turno naturalmente.' },
+    { id: 'energia_aura', titulo: '🔥 Aura (Alma)', cor: '#ffcc00', desc: 'Energia vinda da própria Alma/Espírito do indivíduo. Vence a Mana e perde para o Chakra.' },
+    { id: 'energia_mana', titulo: '🔷 Mana (Mente)', cor: '#0088ff', desc: 'Energia vinda da Mente do indivíduo, canalizada e transmitida pelos Circuitos Mágicos dentro do corpo de cada um. Prejudicar os Circuitos dificulta as Magias e tudo que usa Mana. Vence o Chakra e perde para a Aura.' },
+    { id: 'energia_chakra', titulo: '🌿 Chakra (Natureza)', cor: '#00ffcc', desc: 'Energia natural presente em todos os lugares e, por consequência, em todos os seres. Passa pelo corpo por pontos de Chakra que se conectam e a transmitem. Vence a Aura e perde para a Mana.' },
+    { id: 'energia_corpo', titulo: '🧬 Corpo (Células)', cor: '#ff4444', desc: 'Energia gerada pelo próprio Corpo do indivíduo, diretamente das células. Neutra contra as outras três.' },
+    { id: 'energia_vantagem', titulo: '🔋 Vantagem entre Energias', cor: '#ff00ff', desc: 'Aura > Mana > Chakra > Aura. Não é só dano: a energia que vence também deixa os efeitos (estados, drenos, enfraquecimentos) mais fortes e duradouros, e a que perde os deixa mais fracos. Se o efeito prejudica uma energia, é ela que conta; senão, conta a que o alvo está usando.' }
 ];
 
 

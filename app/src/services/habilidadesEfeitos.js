@@ -6,6 +6,7 @@
 // ==========================================
 import { normalizarTiposDano } from '../core/tiposDano';
 import { ehExpansao } from '../core/expansaoDominio';
+import { ajustarEstadosPelaEnergia, ajustarPenalidadesPelaEnergia, enfraquece } from '../core/efeitoEnergia';
 import { energiasDaHabilidade, textoAtravessou } from '../core/modoLogia';
 import { separarEnergias } from '../core/energiaEscondida';
 import { habilidadeEhSecreta } from '../core/habilidadesPoder';
@@ -36,9 +37,6 @@ import { adicionarAnulacao, descreverAnulacao } from '../core/anulacao';
 
 
 // A Habilidade faz mal a quem recebe? (Dano, Estado ou bônus negativo = penalidade)
-// Multiplicador abaixo de 1 também enfraquece (x0,5 corta pela metade).
-const MULTIPLICADORES = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'];
-const enfraquece = (b) => { const v = parseFloat(b.valor); return v < 0 || (MULTIPLICADORES.includes(String(b.propriedade || '').toLowerCase()) && v < 1); };
 const temPenalidade = (hab) => !!(hab.suporte && (hab.suporte.buffs || []).some(enfraquece));
 export const habilidadeAgride = (hab) => !!(hab && (hab.dano || (hab.estados && hab.estados.length) || hab.empurrao || hab.anula || temPenalidade(hab)));
 
@@ -73,7 +71,7 @@ function descreverSuporte(plano, usuario, textos, textosMestre) {
             if (r.escudo.semEspaco) partes.push('sem espaço para o escudo');
             else { partes.push(secreto ? tipo : `${tipo} de ${r.escudo.total.toLocaleString('pt-BR')}`); if (secreto) secretas.push(`${tipo} ${r.escudo.total.toLocaleString('pt-BR')}`); }
         }
-        if (r.buffsNovos && s.buffs.length > 0) partes.push(`${s.buffs.map(descreverBuff).join('; ')}${duracao}`);
+        if (r.buffsNovos && s.buffs.length > 0) partes.push(`${(r.buffsAplicados || s.buffs).map(descreverBuff).join('; ')}${r.duracaoAplicada > 0 ? ` por ${r.duracaoAplicada} turno(s)` : duracao}`);
         if (partes.length) textos.push(`✨ ${r.nome}: ${partes.join(' + ')}`);
         if (secretas.length) textosMestre.push(`${r.nome}: ${secretas.join(', ')}`);
     });
@@ -117,9 +115,11 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
     });
 
     const atravessados = new Set(); // 🌫️ Modo Logia: o golpe Físico passou por eles, nada mais desta Habilidade pega
+    const energias = energiasDaHabilidade(hab, poder, semArremesso || ehExpansao(poder));
+    const energiaOculta = habilidadeEhSecreta(hab) || habilidadeEhSecreta(poder) || separarEnergias(fichaUsuario, energias).escondidas.length > 0;
+    // 🔋 Contexto da força dos efeitos em cada alvo (core/efeitoEnergia.js). Em quem usa, a energia não muda nada.
+    const energiaEm = (n) => ({ energias: n === usuario.nome ? [] : energias, fichaAlvo: fichaDe(n), nomeAlvo: n, cenario: estado().cenario, oculta: energiaOculta });
     if (hab.dano) {
-        const energias = energiasDaHabilidade(hab, poder, semArremesso || ehExpansao(poder));
-        const energiaOculta = habilidadeEhSecreta(hab) || habilidadeEhSecreta(poder) || separarEnergias(fichaUsuario, energias).escondidas.length > 0;
         const rolagem = rolarDanoDaHabilidade(hab.dano, rng);
         if (rolagem && rolagem.total > 0) {
             textos.push(`💥 Dano: ${rolagem.texto}`);
@@ -194,8 +194,11 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             const ficha = fichaDe(n);
             if (n !== usuario.nome && temImunidadeTotal(ficha)) { textos.push(`${n} está com Imunidade total: nenhum estado entrou`); return; }
             const r = resolverEstadosNoAlvo(estadosDoUso, ficha, { critico: false });
+            const ajuste = ajustarEstadosPelaEnergia(r.aplicados, energiaEm(n));
+            r.aplicados = ajuste.aplicados;
+            avisosEnergia.push(...ajuste.avisos);
             if (r.aplicados.length > 0) {
-                if (n === usuario.nome || n === meuNome) mutar(n, (f) => { juntarAplicados(r.aplicados).forEach(a => aplicarEstadoComDuracao(f, a.id, a.stacks, usuario.nome, a.duracao)); });
+                if (n === usuario.nome || n === meuNome) mutar(n, (f) => { juntarAplicados(r.aplicados).forEach(a => aplicarEstadoComDuracao(f, a.id, a.stacks, usuario.nome, a.duracao, a.forca)); });
                 else gravarEstadosNoAlvo(null, { isPersonagem: true, personagemNome: n, ficha: { ...ficha, ...estadosDepoisDoDano.get(n) } }, r.aplicados, usuario.nome);
             }
             const texto = descreverResolucao(r, n);
@@ -254,7 +257,8 @@ export function aplicarEfeitosDaHabilidade({ hab, poder, alvos = [], usuario, rn
             fichas[n] = f && vidaDepoisDoDano.has(n) ? { ...f, vida: { ...f.vida, atual: vidaDepoisDoDano.get(n) } } : f;
         });
         const rolarCura = rng ? (faces) => 1 + Math.floor(rng() * faces) : undefined;
-        const plano = destinos.length ? planejarUsoSuporte({ item, meuNome: usuario.nome, fichas, aliados, rolar: rolarCura }) : { erro: 'Sem destinatário.' };
+        const ajustarBuffs = (n, buffs, duracao) => { const a = ajustarPenalidadesPelaEnergia(buffs, duracao, energiaEm(n)); avisosEnergia.push(...a.avisos); return a; };
+        const plano = destinos.length ? planejarUsoSuporte({ item, meuNome: usuario.nome, fichas, aliados, rolar: rolarCura, ajustarBuffs }) : { erro: 'Sem destinatário.' };
         if (!plano.erro) {
             plano.receptores.forEach((r) => {
                 const local = r.nome === usuario.nome || r.nome === meuNome;
