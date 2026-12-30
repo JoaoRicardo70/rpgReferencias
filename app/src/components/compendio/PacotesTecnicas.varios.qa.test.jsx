@@ -9,6 +9,8 @@ vi.mock('../../services/firebase-sync', () => ({
 }));
 vi.mock('../../services/registro-sync', () => ({ salvarModelo: vi.fn(() => Promise.resolve(true)) }));
 
+// Os pacotes de PODERES (core/pacotesPoderes.js) têm o próprio teste (PacotesPoderes.qa.test.jsx): aqui ficam de fora.
+vi.mock('../../core/pacotesPoderes', async (importar) => ({ ...(await importar()), PACOTES_PODERES: [] }));
 import PacotesTecnicas from './PacotesTecnicas';
 import useStore from '../../stores/useStore';
 import { PACOTES_TECNICAS, tecnicasDoPacote } from '../../core/pacotesTecnicas';

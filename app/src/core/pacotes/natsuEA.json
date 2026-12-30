@@ -1,0 +1,514 @@
+{
+ "cantico": "I am the bone of my sword\nMoon is my body and darkness is my blood.\nI suffered from more than a thousand lights\nUnknown to life,\nBut known for death.\nHave withstood the curse to endure such evil\nYet, these hands will never hold anything anymore.\nSo, with the pact I summon…\nThe queen of all blades",
+ "danoDocumento": "250d8 + Des x2 + Energia Espiritual x2",
+ "danoVerdadeiraDocumento": "120d4 + Des + E.E",
+ "passivas": [
+  "Afinidade elemental (EA): EA consegue imbuir qualquer elemento que o usuário possua em sua lâmina dando o mesmo dano do elemento utilizado",
+  "Alteração Espiritual (EA): EA pode ter sua forma humanoide (Enuma Elish), mas quando o portador original falar seu nome (EA) ela vira a espada novamente.",
+  "Absorção de armas: EA pode absorver armas de nível inferior a ela.",
+  "Vínculo Espiritual (EA): EA pode se movimentar livremente e atacar inimigos causando seu dano normal. A direção pode ser controlada por Natsu ou por ela mesma.",
+  "Absorção monárquica: EA absorve a alma de seu oponente a cada ataque fortalecendo a Dominação Monárquica.",
+  "Absorção de ataques: O usuário pode encostar sua espada no alvo ou ataque, após fazer isto ele recupera 200 de energia por turno encostado/atacado, o usuário pode também usar esta espada para absorver ataques, para isso ele deve rolar um teste do atributo usado, se passar ele absorve o ataque e recupera metade da energia que foi usada na habilidade.",
+  "Qualquer arma que seja de nível avançado (depende da arma lendária) para baixo, ao ser usada contra esta espada é quebrada se as duas se colidirem, além disso nenhum tipo de armadura pode ser usada contra esta espada contanto que sejam armaduras que não transmitem energia",
+  "O usuário consegue usar tres formas de EA e atacar com ambas, porém uma delas não poderá somar no dano",
+  "Crítico Aprimorado (14), Critico Fatal (19,20) e Proficiência Dobrada para ataques com a EA (Enuma Elish).",
+  "O usuário cura 200 equivalente a vida atual do usuário por ataque",
+  "EA pode dar dano dilacerante ou não",
+  "Toda vez que EA for atacar, o usuário pode usar uma habilidade elemental qualquer na lâmina da EA ou como ação livre",
+  "Ataques a distância, não podem ser bloqueados, apenas esquivados, além de dar um aumento de x2 no dano, acertando forma tangíveis e intangíveis e aumenta em +8 o acerto",
+  "Todo ataque corpo a corpo deixa a cura do alvo por 1/2 durante 1 turno e cada ataque carrega esse efeito, além disso EA corta 100 de Energia equivalente -1 casa e reduzindo em 3 a CA cada ataque, além de usar força x2 no dano e todo dano é tratado como dano Etéreo",
+  "A cada ataque, EA infringe 1 stack de envenenado, mantendo 1 de stack no fim do turno",
+  "Postura perfeita: O usuário enquanto empunhar a EA (independente de qual forma ou arma), terá vantagem para atacar e o inimigo desvantagem para acertar",
+  "Sub Forma — Varus - Aljava: Qualquer arremesso de arma tem seu acerto garantido a longa distância",
+  "Sub Forma — Gloxinia - Bracelete: Aumenta o dano em 2x e diminui o custo em 50 de elementos ate avançado verdadeiro"
+ ],
+ "runas": [
+  "Multiplicação de dano: EA multiplica o dano geral na sua forma base em 10x (caso use Energia Potencial aumenta em 10x) e em sua forma verdadeira 20x (caso use Energia potencial aumenta em 20x), Fantasma nobre x40 e x40 Energia potencial",
+  "Todas as Habilidades de raça que o usuário tenha 100% tem TUDO x4, Acerto e CA em +10",
+  "EA é capaz de cortar o mundo Fisico e Metafísico, ou seja, ela é capaz de cortar ligações espirituais e tudo aquilo que o usuário consiga enxergar"
+ ],
+ "formas": [
+  {
+   "nome": "1 Forma: Pecados",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Ganancia — Tiamat Branca-Gelo",
+     "desc": "EA se torna uma espada de gelo puro, o dano continua o mesmo mas com algumas diferenças:\nO usuário pode erguer sua espada criando uma rajada de gelo a sua volta por 3m, dando 2d8 de dano de gelo;\nTodos os seres em uma área de 4,5 metros tem sua movimentação reduzida em 1d6+1\nApós acertar 3 ataques com a espada, os próximos começaram a afetar o corpo do inimigo, este começará a tomar 2d6 de dano contínuo até o seu próximo turno."
+    },
+    {
+     "nome": "2ª Configuração: Tiamat Verde-Veneno",
+     "desc": "EA tem sua lâmina embainhada com o poderoso veneno de Tiamat, após o usuário acertar um golpe no inimigo, este irá tomar um dano contínuo de 2d6 por 4 turnos. O usuário pode também fazer um ataque em área jogando o veneno em um cone de 4 blocos, todos os seres que forem atingidos tomam os mesmos 2d6 de dano."
+    },
+    {
+     "nome": "3ª Configuração: Tiamat Vermelha-Fogo",
+     "desc": "EA se torna uma espada de fogo, dando mais 10d10 de dano de fogo além de poder atacar um inimigo a 3m do portador, este dano pode ser usado em um ataque em uma área de 6m do portador ou focalizado e jogado em uma linha de 9m."
+    },
+    {
+     "nome": "4ª Configuração: Tiamat Azul-Raio",
+     "desc": "EA se torna uma espada embainhada de raio, assim dando 2d8 de dano elétrico, o inimigo atingido deve fazer um teste de constituição, se falhar este ficará paralisado por 1d4+1 turnos, dano aumentado para 4d8 em dias chuvosos ou quando o inimigo estiver molhado."
+    },
+    {
+     "nome": "5ª Configuração: Tiamat Negra-Vácuo",
+     "desc": "EA se torna uma espada de vácuo, dando 2d10 de dano, quando o portador for atacar o inimigo este, se resistir, perde toda a resistência que estiver utilizando, acertando o ataque."
+    },
+    {
+     "nome": "6ª Configuração: Portões do Inferno",
+     "desc": "o usuário abre 2d8 portões mágicos em volta de si, esses podendo arremessar armas armazenadas na EA, que outrora eram parte dos tesouros de Tiamat, dando 1d6 de dano."
+    }
+   ]
+  },
+  {
+   "nome": "2 Forma: Guardião",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passiva\n2d10 de dano a mais\nx2 dano e Vida, + 5 de CA e Acerto\nx3 cura\n+500 de energia\n+2 evasiva e resistência\n+300 de rec energia"
+    }
+   ]
+  },
+  {
+   "nome": "3 Forma: ???",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passiva: EA ganha uma forma mais resistente se fundindo a gudoudamas criadas pelo o usuário, nessa forma a defesa e a restrição são o principal, assim criando várias formas de se moldar esse material\nResistência a qualquer ataque elemental, kekkei genkai e kekkei Touta"
+    },
+    {
+     "nome": "1ª Configuração: Espada de nunoboko",
+     "desc": "A espada cria em volta de si um bastão de gudoudama nessa forma caso o alvo use alguma defesa elemental, a espada anula acertando o alvo dando 2d10"
+    },
+    {
+     "nome": "2ª Configuração: Iron maiden",
+     "desc": "o usuário cria uma “dama de ferro” com suas gudoudamas prendendo o inimigo lá dentro, após fazer isso o alvo toma 6d10 de dano além de que o usuário pode usar a EA para perfurar o inimigo dentro da dama de ferro (EA é a única arma que pode ser usada para perfurar o inimigo de fora pra dentro)"
+    },
+    {
+     "nome": "3ª Configuração: Armadura do banimento",
+     "desc": "o usuário cria em volta de si mesmo uma proteção de gudoudamas com os seguintes efeitos:\nBloqueio aumentado +8.\nA armadura após ser atingida por uma arma simples/avançada, as armas são banidas e tiradas do controle inimigo assim fazendo com que fiquem sem arma\nA armadura é capaz de absorver projéteis e direcioná-los da forma que o usuário achar agradável"
+    },
+    {
+     "nome": "4ª Configuração: Hadou 90",
+     "desc": "o usuário cria um paralelepípedo feito de gudoudama e aprisiona o alvo dentro dele, a gravidade dentro é aumentada reduzindo o movimento pela metade, sua resistência em -4 e sua esquiva em -10 e sua alma é absorvida aos poucos pela EA, além de ter ataques constantes feitos de gudoudamas para impedir o alvo de usar suas técnicas dando 8d10"
+    }
+   ]
+  },
+  {
+   "nome": "4 Forma: Forma Múltipla/Adição da forma 3,6,11,12,13",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Alteração de forma",
+     "desc": "EA pode virar qualquer equipamento, acessórios e armas simples (mantendo seu dano e passivas normais)."
+    },
+    {
+     "nome": "2ª Configuração: Espada do Raio",
+     "desc": "5d6 de dano elétrico\nO portador ganha 6m de deslocamento adicional\nA espada é tão rápida que o usuário pode como uma passiva usar dois ataques em uma ação, se o fizer o segundo ataque será tão rápido que irá ativar os raios crescentes da lâmina, o inimigo acertado deve rolar um teste de constituição ou perderá 3m de deslocamento além de ficar eletrizado e todo turno por 1d4+1 turnos, cada turno que estiver eletrizado o inimigo recebe 36d6 de dano elétrico.\nArrancada Trovão (Ativa): O usuário pode avançar rapidamente no inimigo como um grandioso trovão, quanto maior o percurso percorrido em uma linha reta mais dano irá dar, sendo 1m percorrido igual a 1d6.\nSe o portador da espada tirar mais de 500 de dano na Arrancada Trovão, este poderá decapitar um membro do inimigo acertado, sendo 1d4 para a escolha do membro."
+    },
+    {
+     "nome": "3ª Configuração: Espada das almas",
+     "desc": "Até 10 almas aumenta em 1d10, após isso de 100 em 100 almas aumenta 1d10 até o infinito\n30.000= 3.000d10\n30.000= 300d10\nDominação monárquica: O usuário após matar seu inimigo com sua espada pode pegar a alma do inimigo para si assim se utilizando de suas habilidades:"
+    }
+   ]
+  },
+  {
+   "nome": "5 Forma: Forma da Fênix",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Poço Resplendor",
+     "desc": "o usuário cura a vida máxima em 300 por turno ele e seus aliados em uma área de 5x5."
+    },
+    {
+     "nome": "2ª Configuração: Campo da fênix",
+     "desc": "O usuário cria um campo flamejante a sua volta dando 2d8 de dano por turno"
+    }
+   ]
+  },
+  {
+   "nome": "6 Forma: ???",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passiva:\nHabilidades de yin dão x2 a mais de dano"
+    },
+    {
+     "nome": "1ª Configuração: Banimento",
+     "desc": "Após acertar um ataque no inimigo, você tenta enviar uma criatura para outro plano de existência."
+    }
+   ]
+  },
+  {
+   "nome": "7 Forma: Forma do Caos",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração",
+     "desc": "O usuário consegue utilizar 1d4+1 rajadas de caos dando 3d8 de dano caótico"
+    },
+    {
+     "nome": "2ª Configuração: Múltiplas sombras",
+     "desc": "O usuário finca sua espada no chão e deve deixá-la lá, enquanto a espada estiver lá, o usuário pode utilizar clones(colonos) sem aparência e de energia caótica, estes clones dão o mesmo dano de um ataque corpo a corpo mais 5d4 de energia caótica."
+    },
+    {
+     "nome": "3ª Configuração: Lâmina do Caos",
+     "desc": "O usuário embainha sua arma em energia do caos, dando 3d8 a mais de dano caótico"
+    },
+    {
+     "nome": "4ª Configuração: Queda Caótica",
+     "desc": "O usuário aponta sua espada para um de seus inimigos que devem fazer um teste de destreza, se falharem, uma grande quantidade de energia caótica em forma de espada caem em cima de seu inimigo, dando 10d4 de dano caótico, se o alvo passar este recebe metade do dano, e se critar no teste o dano é anulado."
+    }
+   ]
+  },
+  {
+   "nome": "8 Forma: Forma Eclipse",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Reduz o custo de Cosmos em 500\nAumenta dano e efeitos em x2\nMelhora respiração do cosmos em x2"
+    }
+   ]
+  },
+  {
+   "nome": "9 Forma: Forma Dimensional",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Nesta forma, Enuma concentra sua forma em poderes dimensionais, nesta forma EA pode:\nO usuário fica Imune a qualquer habilidade em área (como expansão ou congelamento temporal)\nCortes feitos com esta espada tem suas feridas abertas de forma dimensional com a energia mais forte que o usuário possa usar, após isso o usuário pode escolher acertar seu golpe no mesmo espaço, dando o dano da espada 2x ou criar uma nova ferida com outro ataque, só após o segundo corte o alvo poderá se curar daquele dano.\nAtivas:\no usuário pode usar sua espada cortando outro objeto, ao fazer isso, o usuário pode ativar esta habilidade para que o corte no objeto ou no outro inimigo seja nulo é redirecionado para outro alvo em um pequeno portal dimensional, o usuário precisa apenas acertar o primeiro alvo para que o segundo seja afetado.\nO usuário pode enfiar a espada em si mesmo como reação ou em outra pessoa, ao fazer isso o corpo e alma são transportados direto para a alma da espada, a espada continua na realidade, deve passar no mínimo um turno dentro da espada para que depois possa sair dela.\nao usá-la dentro de uma expansão de domínio ou ao enfiá-la em uma expansão de domínio já criada o usuário rola um teste de energia espiritual de dificuldade variável, a espada é capaz de copiar as propriedades da expansão de domínio e usá-la, a expansão de domínio copiada pode ser usada apenas uma vez, tem seus efeitos diminuídos e desvantagem em testes de energia espiritual se o inimigo tente sobrepor sua expansão de domínio em cima da copiada."
+    }
+   ]
+  },
+  {
+   "nome": "10 Forma: Forma da Destruição",
+   "dano": "11d8 dano cortante",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Enuma nesta forma está constantemente imbuída em destruição, assim:\nPassivas\nTodo ataque feito contra inimigo, o dano dado também é considerado de destruição\nEsta arma tem a capacidade de cortar projéteis que não sejam de energias de destruição abaixo\nNão é possível resistir contra esta arma\nNão é possível embainhar energia de criação nesta arma\nQualquer habilidade de destruição imbuída nesta arma tem seu dano aumentado em 2x\nAtivas\n-"
+    }
+   ]
+  },
+  {
+   "nome": "11 Forma: Forma da vida",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passivas:\nDano aumentado em 27d4 em demônios e malfeitores"
+    },
+    {
+     "nome": "1ª Configuração: Julgamento",
+     "desc": "O usuário é capaz de ativar a lança ao bater a ponta do cabo no chão e estender a lança aos céus, a lâmina da mesma começará a brilhar, assim todos os demônios e malfeitores que puderem ver a luz da lâmina devem fazer um teste de constituição (CD Energ Esp) caso falharem, ficarão cegos até passarem ou se ajoelharem perante a lâmina, enquanto a lança estiver apontando aos céus desta mesma forma, uma pequena área de 2 blocos é formada iluminando e formando um círculo de um fogo branco que reluz o dourado da arma, todos os demônios que entrarem ou estiverem nesta área sofrem 30d4 de dano celestial e devem fazer um teste de constituição (CD Energ Esp), caso a falha ocorra o demônio deve utilizar seu próximo turno para sair da área."
+    },
+    {
+     "nome": "2ª Configuração: Louvor",
+     "desc": "Com a ponta da lâmina estendida aos céus, segurando a arma com as duas mãos o usuário deve passar o turno inteiro dele rezando pela ajuda de algum deus, cada ação o usuário pode rezar para 1 deus, para cada prece bem sucedida, no fim do mesmo turno todos os deuses louvados atacam o inimigo com suas respectivas bênçãos, caso ocorra uma falha nada ocorre. Teste do louvor: Teste de Carisma"
+    },
+    {
+     "nome": "3ª Configuração: Milagre vivo",
+     "desc": "Enquanto o usuário portar esta arma, todas as curas de origem celestial se tornam milagres, podendo assim curar além do celestial, as curas são melhoradas pela arma tornando as mesmas em energia de criação caso já não estejam, além disso o portador se torna imune a danos infernais. 1 vez por dia o portador pode receber um milagre, assim podendo escolher entre as opções:\nRecebe os poderes de divindade celestial por 1 turno\nEscolhe passar automaticamente por qualquer teste de habilidade ou resistência\nCura todo o dano tomado no turno passado\nSe o portador utilizar um milagre, a arma perde sua força, assim não sendo mais capaz de usar qualquer outra configuração por 24hrs e dando apenas metade do dano normal."
+    },
+    {
+     "nome": "4ª Configuração: Purificação",
+     "desc": "O usuário é capaz de tocar a ponta da lança em algum ser e ser capaz de entender completamente como um ser morreu do início ao fim, além disso é capaz de diagnosticar e curar qualquer doença ou veneno, gastando um certo custo em energia para isso, e por fim esta é capaz também de purificar/exorcizar demônios se cravado a lança no ser e em um teste bem sucedido de Energ Esp o ser é exorcizado independente do demônio, se um ser estiver com algum tipo de maldição ou magia negra imposta no mesmo, a lança é capaz de mostrar quais são os efeitos de tais maldições/magias negras, mas a mesma não é capaz de retirar os mesmos. Caso a maldição/Magia negra seja muito poderosa a lança apenas poderá dizer se existe ou não naquele ser, mas sem saber quais os efeitos."
+    },
+    {
+     "nome": "5ª Configuração: Fúria Divina",
+     "desc": "O usuário pode utilizar esta habilidade de 3 formas:\nDistância Longa: O usuário estende a lança aos céus clamando e conjurando a fúria de Deus, assim os céus se fecham ficando apenas 2 buracos de sol, um no portador onde a arma brilha e outro no alvo, ao apontar a lança ao alvo o mesmo faz um teste de destreza, caso falhe o usuário toma 20d8 de dano de raio, 30d8 de dano celestial e 35d8 de dano de criação, caso passe, toma apenas metade do dano.\nDistância Média: O usuário segura a arma com as duas mãos enquanto ela carrega durante 1 ação, após isso o mesmo pode apontar a lança e dela sairá uma rajada de luz dourada, o alvo faz um teste de destreza, caso falhe o usuário toma 20d8 de dano solar, 30d8 de dano celestial e 35d8 de dano de criação, caso passe, toma apenas metade do dano.\nDistância Curta: O usuário pode voar em alta velocidade em direção ao alvo (min 12m) ou rodar a lança também em alta velocidade por 1 ação, após isso a lâmina da lança fica envolto de uma energia condensada pela alta velocidade, criando um vácuo entre a lâmina e a fúria divina, caso o usuário acerte o alvo com a lança o mesmo da 20d8 de dano de vácuo, 30d8 de dano celestial e 35d8 de dano de criação."
+    },
+    {
+     "nome": "6ª Configuração: Chamado Divino",
+     "desc": "O usuário enquanto estiver na posse desta arma próximo (4 blocos) de um celestial, faz com que os mesmos tenham vantagem em testes de Sab, Energ Esp, Car, Stamina, Cont, For e Des, caso os mesmos já tenham vantagem, está se acumula com a já existente, as curas e dano dos mesmos é duplicada (X2), além disso os celestiais próximos perdem o limite de vida temporária, se um celestial estiver indo em direção a um demônio, o mesmo terá movimento dobrado. Se não houver nenhum celestial por perto após a ativação desta configuração, o usuário pode chamar um celestial qualquer para dentro da área, independente do onde o celestial esteja, o mesmo é teleportado para a área, o celestial deve ser chamado pelo nome com a frase “Clamo pela sua ajuda, (Nome)”. Enquanto o usuário usar esta forma o mesmo não pode usar a arma para atacar e pode andar livremente, suas reações são reduzidas a 1, se o usuário for atacado o mesmo deve fazer um teste de constituição, se falhar o chamado divino acaba e só poderá ser feito novamente após 12 hrs."
+    },
+    {
+     "nome": "7ª Configuração: O Descanso",
+     "desc": "O Santo Graal toma uma forma junto a escuridão, assim o Ether toma conta da arma, assim o usuário pode utilizar qualquer configuração desta mesma forma, mas os efeitos são trocados:\nJulgamento: Agora o Julgamento funciona apenas em celestiais\nLouvor: O usuário chama demônios ao invés de deuses\nMilagre Vivo: O usuário se torna imune a dano celestial, ao invés de receber o poder de divindade celestial o mesmo dá o dobro de dano em celestiais e diminui pela metade qualquer cura feita por criação de um celestial.\nPurificação: Se o alvo já estiver tomado por um veneno ou doença, com um toque da lança o alvo faz um teste de constituição, na falha o mesmo cai inconsciente, caso o alvo esteja possuído, a lança fará a alma do alvo ir para o inferno e o corpo será entregue ao demônio até que o mesmo seja exorcizado e o corpo desapareça, caso haja um ser que tenha sido abençoado por um celestial, cada golpe da lança faz com que o mesmo perca a benção por 1 ação cada golpe acertado.\nFúria Divina: Os tipos de dano são trocados para infernal e destrutivo, além do vácuo ser trocado por gélido.\nChamado Divino: As vantagens viram desvantagens para os celestiais, as curas são divididas pela metade e o dano não é duplicado, os celestiais perdem a possibilidade de terem vida temporária e caso o portador esteja atrás de um celestial seu movimento é dobrado. o usuário pode atacar e tem suas reações normais, o mesmo ainda pode chamar um demônio para vir a sua ajuda o chamando da forma que quiser, apenas tendo que falar o nome do demônio.[][]"
+    }
+   ]
+  },
+  {
+   "nome": "12 Forma: ???",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Nesta Forma Ea se torna um arco, desta forma EA é capaz de arremessar qualquer forma não verdadeira como se fosse a flecha do arco, tendo os mesmos efeitos das formas e configurações escolhidas.\nEnquanto estiver com o arco em posse, o usuário é capaz de enxergar até onde puder ver no horizonte com perfeição, podendo ver até mesmo detalhes que um olho normal não veria normalmente.\nO usuário escolhe entre usar força ou destreza para utilizar o arco, se utilizar destreza o usuário soma metade do modificador de destreza ao acerto, se utilizar sua força soma seu modificador total de força no dano.\nApós lançar uma espada pelo arco o mesmo pode puxar a espada de onde estiver que ela irá se materializar em sua mão\nO usuário pode, após atirar uma espada, teleportar para a mesma e utilizá-la com os efeitos normais da forma e configurações, mas ao pegar a arma após o teleporte o arco é desfeito junto a esta forma"
+    }
+   ]
+  },
+  {
+   "nome": "13 Forma: ???",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "UBW"
+    }
+   ]
+  },
+  {
+   "nome": "14 Forma: ???",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passiva\nAumenta em\n2x tudo\n+5 de CA e acerto\nAtivas"
+    },
+    {
+     "nome": "1ª Configuração",
+     "desc": "O usuário escolhe uma transformação/técnica e dobra os buffs recebidos"
+    },
+    {
+     "nome": "2ª Configuração",
+     "desc": "O usuário pode escolher utilizar uma forma/técnica como ação livre uma vez por turno"
+    },
+    {
+     "nome": "3ª Configuração",
+     "desc": "O usuário uma vez por turno, pode impedir de ser negada/anulada nesse turno"
+    }
+   ]
+  },
+  {
+   "nome": "15 Forma: Forma da Morte",
+   "dano": "36d4",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passivas:\nO usuário pode imbuir Morte na EA, fazendo com que reduza o custo em ½ de Morte e qualquer custo de lado yin a 0\nHabilidade de morte imbuída tem seu dano aumentado conforme a Espada das Almas\nTodo ataque estaca Necrosado x4\nHabilidade de morte x2\nA cada ataque do usuário, rouba 30 (stackavel) pontos que tem q ser gastos automaticamente em um próximo ataque\nAtivas:\n-"
+    }
+   ]
+  }
+ ],
+ "formasVerdadeiras": [
+  {
+   "nome": "Forma 0: Angra Mainyu + EA (Enuma Elish)",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Zarich",
+     "desc": "Uma garra criada em conjunto com angra mainyu e que só pode ser usada com sua outra parte esquerda, está guarra criada pela EA não possui corte, mas possui 2 outras habilidades:\nEsta garra pode fazer cortes a distância com a energia necrótica do angra dando 50d4 de dano.\nO usuário pode mudar o dano da garra podendo escolher entre dano cortante, necrótico ou absorver atributos.\nO usuário enquanto empunhar esta garra pode usar sua reação para parar um golpe feito com armas físicas até o nível de raridade lendário*, logo após fazer isso o usuário pode fazer um ataque com a outra guerra, este ataque continua contando como sua reação. O usuário tem 3 reações por dia enquanto empunhar esta garra, ao usar as 3 reações, estas são recuperadas após um descanso longo.\nAlém disso, enquanto estiver com esta garra em suas mãos o usuário ganha +80 de destreza e diminui em metade todo o dano necrótico atingido no usuário.\nTodo ataque que voce da marca o inimigo com a marca da caça, multiplicando os efeitos do nidere e do cântico da caça x2 e +10 de acerto e CA\npode se utilizar suas reações e ações bônus (mesmo q n seja seu turno) para anular qualquer habilidade cortável do lado yin\nQuando o usuário tiver a 0 pontos de vida ou menos na deus da morte, o usuário recebe uma ação (break) a mais, +12 de acerto"
+    }
+   ]
+  },
+  {
+   "nome": "1 Forma Verdadeira: Tiamat",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Tiamat Branca-Gelo",
+     "desc": "EA se torna uma espada de gelo puro, o dano continua o mesmo mas com algumas diferenças:\nO usuário pode erguer sua espada criando uma rajada de gelo a sua volta por 3m, dando 30d8 de dano de gelo;\nTodos os seres em uma área de 4,5 metros tem sua movimentação reduzida em 1d6+1\nApós acertar 3 ataques com a espada, os próximos começaram a afetar o corpo do inimigo, este começará a tomar 38d6 de dano contínuo até o seu próximo turno."
+    },
+    {
+     "nome": "2ª Configuração: Tiamat Verde-Veneno",
+     "desc": "EA tem sua lâmina embainhada com o poderoso veneno de Tiamat, após o usuário acertar um golpe no inimigo, este irá tomar um dano contínuo de 23d8 por 4 turnos. O usuário pode também fazer um ataque em área jogando o veneno em um cone de 4 blocos, todos os seres que forem atingidos tomam os mesmos 23d8 de dano."
+    },
+    {
+     "nome": "3ª Configuração: Tiamat Vermelha-Fogo",
+     "desc": "EA se torna uma espada de fogo, dando mais 30d8 de dano de fogo além de poder atacar um inimigo a 3m do portador, este dano pode ser usado em um ataque em uma área de 6m do portador ou focalizado e jogado em uma linha de 9m."
+    },
+    {
+     "nome": "4ª Configuração: Tiamat Azul-Raio",
+     "desc": "EA se torna uma espada embainhada de raio, assim dando 24d8 de dano elétrico, o inimigo atingido deve fazer um teste de constituição, se falhar este ficará paralisado por 1d4+1 turnos, dano aumentado para 36d6 em dias chuvosos ou quando o inimigo estiver molhado."
+    },
+    {
+     "nome": "5ª Configuração: Tiamat Negra-Vácuo",
+     "desc": "EA se torna uma espada de vácuo, dando 33d8 de dano, quando o portador for atacar o inimigo este, se resistir, perde toda a resistência que estiver utilizando, acertando o ataque."
+    },
+    {
+     "nome": "6ª Configuração: Portões do Inferno",
+     "desc": "o usuário abre 2d8 portões mágicos em volta de si, esses podendo arremessar armas básicas ate lendarias armazenadas na EA, que outrora eram parte dos tesouros de Tiamat, dando 57d4 de dano."
+    }
+   ]
+  },
+  {
+   "nome": "2 Forma Verdadeira: Guardião",
+   "dano": "",
+   "configs": []
+  },
+  {
+   "nome": "3 Forma Verdadeira: Forma Gudoudamas/Armadura",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passiva: EA ganha uma forma mais resistente se fundindo a gudoudamas criadas pelo o usuário, nessa forma a defesa e a restrição são o principal, assim criando várias formas de se moldar esse material\nResistência a qualquer ataque elemental e kekkei genkai"
+    },
+    {
+     "nome": "1ª Configuração: Espada de nunoboko",
+     "desc": "A espada cria em volta de si um bastão de gudoudama nessa forma caso o alvo use alguma defesa elemental, a espada anula acertando o alvo dando ?d?"
+    },
+    {
+     "nome": "2ª Configuração: Iron maiden",
+     "desc": "o usuário cria uma “dama de ferro” com suas gudoudamas prendendo o inimigo lá dentro, após fazer isso o alvo toma ?d? de dano além de que o usuário pode usar a EA para perfurar o inimigo dentro da dama de ferro (EA é a única arma que pode ser usada para perfurar o inimigo de fora pra dentro)"
+    },
+    {
+     "nome": "3ª Configuração: Armadura do banimento",
+     "desc": "o usuário cria em volta de si mesmo uma proteção de gudoudamas com os seguintes efeitos:\nBloqueio aumentado +8, mas perde -10 de esquiva\nA armadura após ser atingida por uma arma simples/avançada, as armas são banidas e tiradas do controle inimigo assim fazendo com que fiquem sem arma\nA armadura é capaz de absorver projéteis e direcioná-los da forma que o usuário achar agradável"
+    },
+    {
+     "nome": "4ª Configuração: Hadou 90",
+     "desc": "o usuário cria um paralelepípedo feito de gudoudama e aprisiona o alvo dentro dele, a gravidade dentro é aumentada reduzindo o movimento pela metade, sua resistência em -4 e sua esquiva em -10 e sua alma é absorvida aos poucos pela EA, além de ter ataques constantes feitos de gudoudamas para impedir o alvo de usar suas técnicas dando ?d?"
+    }
+   ]
+  },
+  {
+   "nome": "4 Forma Verdadeira: Forma Múltipla",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Alteração de forma",
+     "desc": "EA pode virar qualquer equipamento, acessórios e armas simples (mantendo seu dano e passivas normais)."
+    },
+    {
+     "nome": "2ª Configuração: Espada do Raio",
+     "desc": "43d6 de dano elétrico\nO portador ganha 6m de deslocamento adicional\nA espada é tão rápida que o usuário pode como uma passiva usar dois ataques em uma ação, se o fizer o segundo ataque será tão rápido que irá ativar os raios crescentes da lâmina, o inimigo acertado deve rolar um teste de constituição ou perderá 3m de deslocamento além de ficar eletrizado e todo turno por 1d4+1 turnos, cada turno que estiver eletrizado o inimigo recebe 36d6 de dano elétrico.\nArrancada Trovão (Ativa): O usuário pode avançar rapidamente no inimigo como um grandioso trovão, quanto maior o percurso percorrido em uma linha reta mais dano irá dar, sendo 1m percorrido igual a 36d6.\nSe o portador da espada tirar mais de 500 de dano na Arrancada Trovão, este poderá decapitar um membro do inimigo acertado, sendo 1d4 para a escolha do membro."
+    },
+    {
+     "nome": "3ª Configuração: Espada das almas",
+     "desc": "45d6 de dano necrótico\nDominação monárquica: O usuário após matar seu inimigo com sua espada pode pegar a alma do inimigo para si assim se utilizando de suas habilidades:\n→ Diretor (AA): Ativa - Aceleração temporal: o usuário pode por alguns instantes aumentar a velocidade de seu corpo com o tempo, podendo dar 2 ataques em 1 ação. Após usar esta habilidade você deve esperar 3 turnos para usar de novo.\n→ Varus:\nPassiva: +2 em destreza e +2 em Stamina, quando Ea estiver em sua forma de arco, o portador terá +1 em rolagens para ataque e mais 30d6 de dano perfurante e 36d6 de dano necrótico.\nAtiva: O portador pode Ativar esta habilidade para fazer com que a EA possa atacar a distância, não importando sua forma, seu alcance é aumentado em 6m e o dano aumentado em 34d6.\nEspada decapitadora (Espada das almas): o usuário quando tirar crítico pode decepar uma parte do corpo do alvo"
+    }
+   ]
+  },
+  {
+   "nome": "5 Forma Verdadeira: Forma da Fênix",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração: Poço Resplendor",
+     "desc": "o usuário cura 25d8+const ele e seus aliados em uma área de 5x5."
+    },
+    {
+     "nome": "2ª Configuração: Campo da fênix",
+     "desc": "O usuário cria um campo flamejante a sua volta dando 20d8 de dano por turno"
+    }
+   ]
+  },
+  {
+   "nome": "6 Forma Verdadeira: Forma da Escuridão",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passiva:\nHabilidades de escuridão e infernais dão 42d6 a mais de dano"
+    },
+    {
+     "nome": "1ª Configuração: Banimento",
+     "desc": "Após acertar um ataque no inimigo, você tenta enviar uma criatura para outro plano de existência. O alvo precisa ser bem sucedido em um teste de resistência de Energia espiritual ou será banido para um plano de existência aleatório."
+    }
+   ]
+  },
+  {
+   "nome": "7 Forma Verdadeira: Forma do Caos",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "1ª Configuração",
+     "desc": "O usuário consegue utilizar 1d4+1 rajadas de caos dando 24d8 de dano caótico"
+    },
+    {
+     "nome": "2ª Configuração: Múltiplas sombras",
+     "desc": "O usuário finca sua espada no chão e deve deixá-la lá, enquanto a espada estiver lá, o usuário pode utilizar clones(colonos) sem aparência e de energia caótica, estes clones dão o mesmo dano de um ataque corpo a corpo mais 67d4 de energia caótica."
+    },
+    {
+     "nome": "3ª Configuração: Lâmina do Caos",
+     "desc": "O usuário embainha sua arma em energia do caos, dando 41d8 a mais de dano caótico"
+    },
+    {
+     "nome": "4ª Configuração: Queda Caótica",
+     "desc": "O usuário aponta sua espada para um de seus inimigos que devem fazer um teste de destreza, se falharem, uma grande quantidade de energia caótica em forma de espada caem em cima de seu inimigo, dando 107d4 de dano caótico, se o alvo passar este recebe metade do dano, e se critar no teste o dano é anulado."
+    }
+   ]
+  },
+  {
+   "nome": "8 Forma Verdadeira: Forma Eclipse",
+   "dano": "",
+   "configs": []
+  },
+  {
+   "nome": "9 Forma Verdadeira: Forma Dimensional",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Nesta forma, Enuma concentra sua forma em poderes dimensionais, nesta forma EA pode:\nAbrir um portal para qualquer lugar no universo presente.\nEnquanto estiver usando esta forma, nenhum portal pode ser aberto em um raio de 12m, apenas portais criados pela EA.\ncortes feitos com esta espada tem suas feridas abertas de forma dimensional, as deixando abertas mesmo que os tente curá-las.\nAtivas:\no usuário pode usar sua espada cortando outro objeto, ao fazer isso, o usuário pode ativar esta habilidade para que o corte no objeto ou no outro inimigo seja nulo é redirecionado para outro alvo em um pequeno portal dimensional, o usuário precisa apenas acertar o primeiro alvo para que o segundo seja afetado.\no usuário pode enfiar a espada em si mesmo como reação, ao fazer isso o corpo e alma do usuário são transportados direto para a alma da espada, a espada continua na realidade, o usuário deve passar no mínimo um turno dentro da espada para que depois possa sair dela.\nao usá-la dentro de uma expansão de domínio ou ao enfiá-la em uma expansão de domínio já criada o usuário rola um teste de energia espiritual de dificuldade variável, a espada é capaz de copiar as propriedades da expansão de domínio e usá-la, a expansão de domínio copiada pode ser usada apenas uma vez, tem seus efeitos diminuídos e desvantagem em testes de energia espiritual se o inimigo tente sobrepor sua expansão de domínio em cima da copiada.\nMuryo kusho\nCosmos em colapso"
+    }
+   ]
+  },
+  {
+   "nome": "10 Forma Verdadeira: Forma da Destruição",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "“ Contarei desde o início, Céu e terra partem-se, a morte parabeniza a destruição, e minha espada partiu o mundo, destruidora de estrelas o inferno dos céus é a chegada da destruição, morra e fique em silêncio, retorne ao início ”\nPassivas\nTodo ataque feito contra inimigo, o dano dado também é considerado de destruição\nEsta arma tem a capacidade de cortar projéteis que não sejam de energias de destruição abaixo\nNão é possível resistir contra esta arma\nNão é possível embainhar energia de criação nesta arma\nQualquer habilidade de destruição imbuída nesta arma tem seu dano aumentado em 3x\n95d4"
+    },
+    {
+     "nome": "1ª Configuração: Enuma Elish",
+     "desc": "2500d4 x nº de ataques"
+    }
+   ]
+  },
+  {
+   "nome": "11 Forma Verdadeira: Forma da Vida (Santo Graal)",
+   "dano": "",
+   "configs": [
+    {
+     "nome": "Passivas e efeitos",
+     "desc": "Passivas:\nDano aumentado em 33d4 em demônios e malfeitores"
+    },
+    {
+     "nome": "1ª Configuração: Julgamento",
+     "desc": "O usuário é capaz de ativar a lança ao bater a ponta do cabo no chão e estender a lança aos céus, a lâmina da mesma começará a brilhar, assim todos os demônios e malfeitores que puderem ver a luz da lâmina devem fazer um teste de constituição (CD Energ Esp) caso falharem, ficarão cegos até passarem ou se ajoelharem perante a lâmina, enquanto a lança estiver apontando aos céus desta mesma forma, uma pequena área de 2 blocos é formada iluminando e formando um círculo de um fogo branco que reluz o dourado da arma, todos os demônios que entrarem ou estiverem nesta área sofrem 30d4 de dano celestial e devem fazer um teste de constituição (CD Energ Esp), caso a falha ocorra o demônio deve utilizar seu próximo turno para sair da área."
+    },
+    {
+     "nome": "2ª Configuração: Louvor",
+     "desc": "Com a ponta da lâmina estendida aos céus, segurando a arma com as duas mãos o usuário deve passar o turno inteiro dele rezando pela ajuda de algum deus, cada ação o usuário pode rezar para 1 deus, para cada prece bem sucedida, no fim do mesmo turno todos os deuses louvados atacam o inimigo com suas respectivas bênçãos, caso ocorra uma falha nada ocorre. Teste do louvor: Teste de Carisma"
+    },
+    {
+     "nome": "3ª Configuração: Milagre vivo",
+     "desc": "Enquanto o usuário portar esta arma, todas as curas de origem celestial se tornam milagres, podendo assim curar além do celestial, as curas são melhoradas pela arma tornando as mesmas em energia de criação caso já não estejam, além disso o portador se torna imune a danos infernais. 1 vez por dia o portador pode receber um milagre, assim podendo escolher entre as opções:\nRecebe os poderes de divindade celestial por 1 turno\nEscolhe passar automaticamente por qualquer teste de habilidade ou resistência\nCura todo o dano tomado no turno passado\nSe o portador utilizar um milagre, a arma perde sua força, assim não sendo mais capaz de usar qualquer outra configuração por 24hrs e dando apenas metade do dano normal."
+    },
+    {
+     "nome": "4ª Configuração: Purificação",
+     "desc": "O usuário é capaz de tocar a ponta da lança em algum ser e ser capaz de entender completamente como um ser morreu do início ao fim, além disso é capaz de diagnosticar e curar qualquer doença ou veneno, gastando um certo custo em energia para isso, e por fim esta é capaz também de purificar/exorcizar demônios se cravado a lança no ser e em um teste bem sucedido de Energ Esp o ser é exorcizado independente do demônio, se um ser estiver com algum tipo de maldição ou magia negra imposta no mesmo, a lança é capaz de mostrar quais são os efeitos de tais maldições/magias negras, mas a mesma não é capaz de retirar os mesmos. Caso a maldição/Magia negra seja muito poderosa a lança apenas poderá dizer se existe ou não naquele ser, mas sem saber quais os efeitos."
+    },
+    {
+     "nome": "5ª Configuração: Fúria Divina",
+     "desc": "O usuário pode utilizar esta habilidade de 3 formas:\nDistância Longa: O usuário estende a lança aos céus clamando e conjurando a fúria de Deus, assim os céus se fecham ficando apenas 2 buracos de sol, um no portador onde a arma brilha e outro no alvo, ao apontar a lança ao alvo o mesmo faz um teste de destreza, caso falhe o usuário toma 20d8 de dano de raio, 30d8 de dano celestial e 35d8 de dano de criação, caso passe, toma apenas metade do dano.\nDistância Média: O usuário segura a arma com as duas mãos enquanto ela carrega durante 1 ação, após isso o mesmo pode apontar a lança e dela sairá uma rajada de luz dourada, o alvo faz um teste de destreza, caso falhe o usuário toma 20d8 de dano solar, 30d8 de dano celestial e 35d8 de dano de criação, caso passe, toma apenas metade do dano.\nDistância Curta: O usuário pode voar em alta velocidade em direção ao alvo (min 12m) ou rodar a lança também em alta velocidade por 1 ação, após isso a lâmina da lança fica envolto de uma energia condensada pela alta velocidade, criando um vácuo entre a lâmina e a fúria divina, caso o usuário acerte o alvo com a lança o mesmo da 20d8 de dano de vácuo, 30d8 de dano celestial e 35d8 de dano de criação."
+    },
+    {
+     "nome": "6ª Configuração: Chamado Divino",
+     "desc": "O usuário enquanto estiver na posse desta arma próximo (4 blocos) de um celestial, faz com que os mesmos tenham vantagem em testes de Sab, Energ Esp, Car, Stamina, Cont, For e Des, caso os mesmos já tenham vantagem, está se acumula com a já existente, as curas e dano dos mesmos é duplicada (X2), além disso os celestiais próximos perdem o limite de vida temporária, se um celestial estiver indo em direção a um demônio, o mesmo terá movimento dobrado. Se não houver nenhum celestial por perto após a ativação desta configuração, o usuário pode chamar um celestial qualquer para dentro da área, independente do onde o celestial esteja, o mesmo é teleportado para a área, o celestial deve ser chamado pelo nome com a frase “Clamo pela sua ajuda, (Nome)”. Enquanto o usuário usar esta forma o mesmo não pode usar a arma para atacar e pode andar livremente, suas reações são reduzidas a 1, se o usuário for atacado o mesmo deve fazer um teste de constituição, se falhar o chamado divino acaba e só poderá ser feito novamente após 12 hrs."
+    },
+    {
+     "nome": "7ª Configuração: O Descanso",
+     "desc": "O Santo Graal toma uma forma junto a escuridão, assim o Ether toma conta da arma, assim o usuário pode utilizar qualquer configuração desta mesma forma, mas os efeitos são trocados:\nJulgamento: Agora o Julgamento funciona apenas em celestiais\nLouvor: O usuário chama demônios ao invés de deuses\nMilagre Vivo: O usuário se torna imune a dano celestial, ao invés de receber o poder de divindade celestial o mesmo dá o dobro de dano em celestiais e diminui pela metade qualquer cura feita por criação de um celestial.\nPurificação: Se o alvo já estiver tomado por um veneno ou doença, com um toque da lança o alvo faz um teste de constituição, na falha o mesmo cai inconsciente, caso o alvo esteja possuído, a lança fará a alma do alvo ir para o inferno e o corpo será entregue ao demônio até que o mesmo seja exorcizado e o corpo desapareça, caso haja um ser que tenha sido abençoado por um celestial, cada golpe da lança faz com que o mesmo perca a benção por 1 ação cada golpe acertado.\nFúria Divina: Os tipos de dano são trocados para infernal e destrutivo, além do vácuo ser trocado por gélido.\nChamado Divino: As vantagens viram desvantagens para os celestiais, as curas são divididas pela metade e o dano não é duplicado, os celestiais perdem a possibilidade de terem vida temporária e caso o portador esteja atrás de um celestial seu movimento é dobrado. o usuário pode atacar e tem suas reações normais, o mesmo ainda pode chamar um demônio para vir a sua ajuda o chamando da forma que quiser, apenas tendo que falar o nome do demônio."
+    }
+   ]
+  },
+  {
+   "nome": "12 Forma Verdadeira: Forma Arqueira",
+   "dano": "",
+   "configs": []
+  },
+  {
+   "nome": "13 Forma Verdadeira: Forma UBW",
+   "dano": "",
+   "configs": []
+  },
+  {
+   "nome": "14 Forma Verdadeira: Forma Avançada",
+   "dano": "",
+   "configs": []
+  },
+  {
+   "nome": "15 Forma Verdadeira: Forma da Morte",
+   "dano": "",
+   "configs": []
+  }
+ ]
+}

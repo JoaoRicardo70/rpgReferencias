@@ -14,6 +14,8 @@ vi.mock('../../core/pacotesTecnicas', async (importar) => {
     return { ...real, PACOTES_TECNICAS: [real.PACOTES_TECNICAS[0]] };
 });
 
+// Os pacotes de PODERES (core/pacotesPoderes.js) têm o próprio teste (PacotesPoderes.qa.test.jsx): aqui ficam de fora.
+vi.mock('../../core/pacotesPoderes', async (importar) => ({ ...(await importar()), PACOTES_PODERES: [] }));
 import PacotesTecnicas from './PacotesTecnicas';
 import useStore from '../../stores/useStore';
 import { salvarModelo } from '../../services/registro-sync';

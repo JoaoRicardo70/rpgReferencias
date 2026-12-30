@@ -23,6 +23,7 @@ import { itemAnulado } from './anulacao.js';
 import { ajudasContra } from './ajudar.js';
 import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
 import { LIMITE_DADOS_ROLAGEM, LIMITE_VANTAGENS_LIQUIDAS } from './limiteDados.js';
+import { bonusLiteralDaAdaptacao } from './adaptacaoInfinita.js';
 
 // Status são gravados 1000x maiores que o número exibido na Ficha (core: Marcados.jsx > FATOR_EXIBICAO_STATUS).
 const FATOR_EXIBICAO_STATUS = 1000;
@@ -66,7 +67,9 @@ export function calcularCA(ficha, tipo, bonusExtra = 0) {
     if (tipo === 'evasiva') atributo = getRawBase(ficha, 'destreza');
     if (tipo === 'resistencia') atributo = getRawBase(ficha, 'forca');
 
-    const total = BASE_CA + reduzirComBonus(atributo, somarBonusBase(ficha, tipo, montarContextoDeCombate(ficha)) + (Number(bonusExtra) || 0));
+    // ♾️ Adaptação Infinita: +8 por turno atingido, LITERAL (fora da redução, como a base da CA).
+    const literal = tipo === 'resistencia' ? bonusLiteralDaAdaptacao(ficha, 'resistencia') : 0;
+    const total = BASE_CA + reduzirComBonus(atributo, somarBonusBase(ficha, tipo, montarContextoDeCombate(ficha)) + (Number(bonusExtra) || 0)) + literal;
     return processarDefesaComCondicoes(ficha, tipo, total);
 }
 
@@ -627,12 +630,15 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const acertoAutomatico = alvo ? temAcertoAutomatico(minhaFicha, alvo, { vantagemLiquida, semDefesa }) : acertoAutomaticoGeral;
     const bonusReduzidos = bonus + bp + iAcerto + bonusClasse + bonusEfeitos;
     const atributoEBonus = reduzirComBonus(atributosBrutos, bonusReduzidos);
+    // ♾️ Adaptação Infinita: +8 de Acerto por turno, LITERAL (fora da redução, como a Proficiência).
+    const acertoAdaptacao = bonusLiteralDaAdaptacao(minhaFicha, 'acerto');
 
     const comSinal = (n) => (n >= 0 ? '+' : '') + n;
     let profBonusTexto = 'Atributo + bônus (reduzido): ' + comSinal(atributoEBonus) + (profEnergia.energia ? ` | Prof (${prof}, ${rotuloEnergiaProficiencia(profEnergia.energia)})` : ' | Prof: +' + prof) +
                          (bonus !== 0 ? ' | Bônus Fixo: ' + comSinal(bonus) : '') +
                          (bp > 0 ? ' | Forma: +' + bp : '') +
                          (bonusEfeitos !== 0 ? ' | Efeitos: ' + comSinal(bonusEfeitos) : '') +
+                         (acertoAdaptacao > 0 ? ' | ♾️ Adaptação Infinita: +' + acertoAdaptacao : '') +
                          (iAcerto > 0 ? ' | Arma: +' + iAcerto : '') +
                          (bonusProfArma > 0 ? ` | Maestria (${nomesProfArma.join(', ')}): +${bonusProfArma}` : '') +
                          (bonusClasse > 0 ? ` | Classe (Rider): +${bonusClasse}` : '') +
@@ -646,9 +652,9 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
                          (acertoAutomatico ? TEXTO_ACERTO_AUTOMATICO : '');
 
     return {
-        acertoTotal: Math.floor(atributoEBonus + sD + prof + bonusProfArma),
+        acertoTotal: Math.floor(atributoEBonus + sD + prof + bonusProfArma + acertoAdaptacao),
         // 🔁 Para a Deflexão (core/deflexao.js): o bônus do acerto SEM o dado e o dado rolado, gravados no feed do golpe.
-        acertoBonus: Math.floor(atributoEBonus + prof + bonusProfArma),
+        acertoBonus: Math.floor(atributoEBonus + prof + bonusProfArma + acertoAdaptacao),
         acertoDados: { qtd: qD, faces: fD },
         ...(naturalD20 ? { naturalD20 } : {}),
         ...(dadoNatural ? { dadoNatural } : {}),

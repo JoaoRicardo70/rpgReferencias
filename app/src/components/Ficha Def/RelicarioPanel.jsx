@@ -18,6 +18,7 @@ import { acertarDependentes, cobrarContrato, desligarOQuePerdeuRequisito } from 
 import { motivoContratoImpede } from '../../core/contratoArma';
 import ArmaFormas from './ArmaFormas';
 import { itemQuebrado } from '../../core/durabilidade';
+import { ehAEA, oQueFaltaNaEA, preencherEA } from '../../core/relicarioEA';
 
 // ==========================================
 // 🎲 CONSTANTES DE RPG (ITENS E ARMAS)
@@ -507,6 +508,27 @@ function MoverReliquia() {
     );
 }
 
+// 📜 Mestre/Co-Mestre: preenche a EA (Terra 0, LV20) só no que ainda está vazio (cântico, passivas, runas, Formas Base e Verdadeiras).
+function PreencherEA() {
+    const { minhaFicha, updateFicha, callSave, reliquia } = useRelicario();
+    const arma = minhaFicha?.[reliquia];
+    if (!arma || !ehAEA(arma)) return null;
+    const falta = oQueFaltaNaEA(arma);
+    if (falta.length === 0) return null;
+    const preencher = () => {
+        if (!window.confirm(`Preencher ${arma.nome || 'a EA'} com a versão Terra 0 (LV20) do documento?\n\nSó o que está vazio: ${falta.map(f => f.rotulo).join(', ')}.\nNome, epíteto, dano, imagens e buffs ficam como estão.`)) return;
+        let feitos = [];
+        updateFicha(f => { if (f[reliquia]) feitos = preencherEA(f[reliquia]); });
+        if (feitos.length) callSave();
+    };
+    return (
+        <div className="relicario-mover relicario-preencher-ea">
+            <span>📜 Faltam {falta.map(f => f.rotulo).join(', ')} da EA (Terra 0, LV20).</span>
+            <button type="button" className="btn-neon relicario-mover-botao" onClick={preencher}>📜 Preencher com a EA LV20</button>
+        </div>
+    );
+}
+
 // ==========================================
 // 🗡️ PÁGINA 1: O ALTAR DA RELÍQUIA
 // ==========================================
@@ -587,6 +609,7 @@ function PaginaAltar() {
             </div>
             <SeletorEstadoArma />
             {isMestre && <MoverReliquia />}
+            {isMestre && <PreencherEA />}
             {!isMestre && !ehFantasma && armaTemTerceiroEstagio(arma) && (
                 <div className="relicario-aviso-mover">⚜️ Esta arma ainda guarda o 3º estágio (Fantasma Nobre) de antes. O Mestre pode movê-la para a parte do Fantasma Nobre.</div>
             )}

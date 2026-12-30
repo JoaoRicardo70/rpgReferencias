@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { bonusLiteralDaAdaptacao } from './adaptacaoInfinita.js';
 import { passarTurnoDaAdaptacaoInfinita, causaDanoPorTurno, CAMINHO_ADAPTACAO_INFINITA } from './adaptacaoInfinitaTurno';
 import { efeitosDaAdaptacaoInfinita, chaveDoGolpe } from './adaptacaoInfinita';
 import { imuneAoEstado, somarEfeitosBase } from './efeitosCondicionais';
@@ -40,7 +41,7 @@ describe('acerto', () => {
         passarTurnoDaAdaptacaoInfinita(f);
         passarTurnoDaAdaptacaoInfinita(f);
         expect(f.combate.adaptacaoInfinita.turnos).toBe(3);
-        expect(somarEfeitosBase(f, 'acerto')).toBe(24);
+        expect(bonusLiteralDaAdaptacao(f, 'acerto')).toBe(24);
     });
     it('turnos gravado inválido recomeça do 0', () => {
         const f = fichaCom(['acerto'], { adaptacaoInfinita: { turnos: 'lixo' } });
@@ -70,7 +71,7 @@ describe('ca (Resistência por turno atingido)', () => {
         f.combate.adaptacaoTipos.total = 3;
         passarTurnoDaAdaptacaoInfinita(f);
         expect(f.combate.adaptacaoInfinita).toMatchObject({ atingido: 2, vistos: 3 });
-        expect(somarEfeitosBase(f, 'resistencia')).toBe(16);
+        expect(bonusLiteralDaAdaptacao(f, 'resistencia')).toBe(16);
     });
     it('vários golpes no mesmo intervalo valem um só turno atingido', () => {
         const f = fichaCom(['ca'], { adaptacaoTipos: { marco: 'k', total: 10 } });

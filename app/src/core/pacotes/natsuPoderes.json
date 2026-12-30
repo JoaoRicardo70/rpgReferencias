@@ -1,0 +1,2077 @@
+{
+ "poderes": [
+  {
+   "nome": "Fênix Negra",
+   "descricao": "Passivas:\nImunidade a elementos primordiais yin, o elemento 1 nivel abaixo do que o usuário consiga utilizar, este o usuário possui resistência, mas não possui nenhum dos dois quando ocorre a junção.\nO usuário reduz o custo das habilidades yin em 1/4\nO usuário pode bloquear ataques com suas cinzas e se os ataques usados forem ataques com armas simples, raras e avançadas ou ataques corpo a corpo que envolvam aura simples, as armas são destruídas pelas cinzas\nx40 em todo dano\n+80 de acerto\nx50 todo status de dano\n+60 CA\nSingularidade:\nPoeira e cinzas: manipulação de uma Força etérea em forma de cinzas/poeira, onde o usuário possui controle total sobre, tendo seu poder equivalente a seu elemento do lado yin mais forte.\nA poeira é usada a distância do usuario, já as cinzas usadas no própro usuario, assim a poeira fina a volta do usuario faz o mesmo sentir seus arredores e manipular a poeira a sua volta para criar pequenos objetos negros.\nPoeira pode ser acumulada.\nRukh Negro: Natsu consegue ver Morte, as intenções de um ser, o quão ligado ao lado yin e a entidade o ser esta, podendo manipular esses aspectos.\nO usuário consegue ver o nível de manipulação e a negatividade de um ser dando um adicional de 20 em CA, além disso por ser Etéreo apenas os que manipulam podem ver e compreender\nOs ruths negros diminuem o custo de Morte e Elementos yin em metade\nAtivas",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Poeira negra",
+     "descricao": "Poeira negra: dão 12d8 de dano Destrutivo que aumentam em 2d10 a cada turno que estiverem em contato com o objeto ou alvo.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "12d8"
+     },
+     "efeitoMesa": "Dano Destrutivo; +2d10 a cada turno em contato com o objeto ou alvo."
+    },
+    {
+     "nome": "Destruição em cadeia",
+     "descricao": "Destruição em cadeia: O usuário pode com uma ação, fazer com que todo o dano de destruição dado no último turno exploda no alvo, dando assim metade do dano dado em destruição.",
+     "tipoAcao": "acao",
+     "efeitoMesa": "Explode no alvo metade do dano de destruição dado no último turno."
+    },
+    {
+     "nome": "Proteção das Cinzas",
+     "descricao": "Proteção das Cinzas : usadas no próprio usuário, o mesmo pode escolher, como uma reação, um local do seu corpo para bloquear antes do ataque ser efetuado, caso o ataque venha a colidir com o local escolhido, todo dano elemental do mesmo nível das cinzas é bloqueado, exceção o alvo precisa ter um nível de manipulação acima do usuario, 1 nível acima, o usuário toma metade do dano, 2 níveis o usuário toma todo o dano.",
+     "tipoAcao": "reacao"
+    },
+    {
+     "nome": "Criado em cinzas",
+     "descricao": "Criado em cinzas: o usuário pode utilizar suas cinzas para fechar ferimentos, puxar membros perdidos, e recuperar feridas, fazendo com que o usuário aumente sua cura em x4 total, além de melhorar todo o dano elemental formado pelo mesmo em 1 nível de manipulação.",
+     "tipoAcao": "acao",
+     "efeitoMesa": "Cura x4 no total e +1 nível de manipulação no dano elemental."
+    },
+    {
+     "nome": "Chuva negra",
+     "descricao": "Chuva negra: uma poeira negra se espalha a volta do usuário, fazendo com que o mesmo consiga sentir e se esquivar mais facilmente de seus inimigos, toda CA ganhada pelo usuário com o poder da fênix é gerada somente para esquiva e o usuário recebe um bônus de +10 em cima da evasiva",
+     "tipoAcao": "acao",
+     "buffs": [
+      {
+       "atributo": "evasiva",
+       "propriedade": "base",
+       "valor": 10
+      }
+     ],
+     "alvo": "si",
+     "efeitoMesa": "Toda CA ganha com a Fênix vai só para a esquiva."
+    },
+    {
+     "nome": "Rukh Negro: teleporte e barreira",
+     "descricao": "O usuário pode se utilizar dos ruths para melhorar a manipulação e energia das habilidades do lado yin, além disso pode se utilizar um \"Teleporte\" com os ruths\nOs ruths podem formar uma barreira à volta do usuário o protegendo de qualquer ataque do elemento yin totalmente",
+     "tipoAcao": "acao"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Todo dano",
+     "atributo": "poder_direto",
+     "propriedade": "mabs",
+     "valor": 40
+    },
+    {
+     "nome": "Todo status de dano",
+     "atributo": "todos_status",
+     "propriedade": "mabs",
+     "valor": 50
+    },
+    {
+     "nome": "Acerto",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 80
+    },
+    {
+     "nome": "CA",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 60
+    },
+    {
+     "nome": "CA",
+     "atributo": "resistencia",
+     "propriedade": "base",
+     "valor": 60
+    },
+    {
+     "nome": "Rukh Negro",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 20
+    },
+    {
+     "nome": "Rukh Negro",
+     "atributo": "resistencia",
+     "propriedade": "base",
+     "valor": 20
+    }
+   ],
+   "notasIA": "Imune a elementos primordiais yin; resistente ao nível abaixo do que consegue usar (nenhum dos dois na junção).\nCusto das habilidades yin em 1/4; os ruths negros cortam pela metade o custo de Morte e elementos yin."
+  },
+  {
+   "nome": "Fênix",
+   "descricao": "Passiva:\nAumenta em 50x o dano geral\n48x de todo status",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Volta das cinzas",
+     "descricao": "Volta das cinzas (Passiva): Quando chegar a 10% da vida o usuário se recupera totalmente, cura nível Perfeita\nDentre 10% e 6%, quando se recuperar, você retira as condições negativas e fica imune a dano após chegar de novo a 10% por um turno, se o alvo acertar 2 fatais nega a imunidade\nDentre 5% a 1%, quando se recuperar, a vida trava em 1 turno, toda vez que o inimigo tentar te atacar todo dano que ele der volta pra ele, além disso o usuário durante o turno no god mode o usuário tem dupla vantagem e com exceção de elementos primordiais, compostos, vida e morte, não tem gastos\n0%. quando se recuperar, o usuário roda 1d4, esse dado decide se o usuário volta com:\n1) todas habilidades voltam com a vida anterior, as formas que tinha ativado evoluem para 1 lv a mais, caso o usuário não tenha esse nível de forma, pode ativar outra forma disponível, caso não tenha forma disponível, o usuário aumenta em x2 as formas ativadas\n2) O usuário não só volta com todas as habilidades, como também o mesmo volta com uma dualidade (demogorgon e angra, god trigger e modo assalto, karma e forma do tempo) ativando automaticamente, quando ativada as formas de dualidade tem seus efeitos x4\n3) O usuário libera toda sua energia de ressuscitação, aliados a volta do mesmo que estiverem caídos se levantam e inimigos sofreram a quantidade de energia do usuário em dano\n4) O usuário escolhe ativar os seguintes efeitos:\nAngra e qualquer forma dele\nExpansão de domínio\nSingularidade\nO usuário ativa uma forma e um olho supremo\nO usuário pode multiplicar os efeitos por 4x, caso o usuário queira aumentar o mp sobre os efeitos, o mesmo pode gastando ? pontos de vida ou morte",
+     "tipoAcao": "passiva",
+     "efeitoMesa": "Aos 10% da Vida volta inteiro (cura Perfeita). 10-6%: limpa condições e imune 1 turno. 5-1%: vida trava 1 turno, dano volta ao atacante. 0%: rola 1d4."
+    },
+    {
+     "nome": "Incinerar",
+     "descricao": "Incinerar (ação): Balançando os braços como asas, o usuário lança uma rajada de calor aos seus inimigos, dando 15d6 de dano de fogo em um cone de 12 blocos.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "15d6",
+      "elemento": "Fogo"
+     },
+     "efeitoMesa": "Cone de 12 blocos."
+    },
+    {
+     "nome": "Penas cortantes da Fênix",
+     "descricao": "Penas cortantes da Fênix :O usuário invoca 4d6 de penas de fogo das asas da fenix, cada uma dando 8d6 de dano cortante e flamejante.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "8d6",
+      "elemento": "Fogo",
+      "tiposDano": [
+       "cortante"
+      ]
+     },
+     "dados": "4d6",
+     "efeitoMesa": "Rola 4d6 penas; cada pena dá 8d6 de dano cortante e flamejante."
+    },
+    {
+     "nome": "Berço da Fênix",
+     "descricao": "Berço da Fênix: O usuário pode invocar em um alvo e passar sua passiva de volta das cinzas ao mesmo, o usuário pode fazer isso 1 vez ao dia por descanso.",
+     "tipoAcao": "acao",
+     "usosMax": 1,
+     "usosPor": "descanso"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Dano geral",
+     "atributo": "poder_direto",
+     "propriedade": "mbase",
+     "valor": 50
+    },
+    {
+     "nome": "Todo status",
+     "atributo": "todos_status",
+     "propriedade": "mbase",
+     "valor": 48
+    }
+   ],
+   "gatilhos": [
+    {
+     "nome": "Volta das cinzas (10% a 6%)",
+     "evento": {
+      "tipo": "vidaAbaixoDe",
+      "de": 10,
+      "ate": 6
+     },
+     "condicoes": [],
+     "limite": {
+      "max": 1,
+      "por": "cena"
+     },
+     "acoes": [
+      {
+       "tipo": "curar",
+       "modo": "percMax",
+       "valor": 100
+      },
+      {
+       "tipo": "limparCondicoes"
+      },
+      {
+       "tipo": "imunidadeTotal",
+       "duracaoTurnos": 1
+      },
+      {
+       "tipo": "mensagem",
+       "texto": "Volta das cinzas: recuperação total, sem condições e imune a dano por 1 turno (2 Fatais do alvo negam a imunidade)."
+      }
+     ]
+    },
+    {
+     "nome": "Volta das cinzas (5% a 1%)",
+     "evento": {
+      "tipo": "vidaAbaixoDe",
+      "de": 5,
+      "ate": 1
+     },
+     "condicoes": [],
+     "limite": {
+      "max": 1,
+      "por": "cena"
+     },
+     "acoes": [
+      {
+       "tipo": "curar",
+       "modo": "percMax",
+       "valor": 100
+      },
+      {
+       "tipo": "imunidadeTotal",
+       "duracaoTurnos": 1
+      },
+      {
+       "tipo": "mensagem",
+       "texto": "Volta das cinzas: a vida trava por 1 turno; todo dano do inimigo volta para ele. God mode: dupla vantagem e sem gastos (menos primordiais, compostos, vida e morte)."
+      }
+     ]
+    },
+    {
+     "nome": "Volta das cinzas (0%)",
+     "evento": {
+      "tipo": "danoQueZeraria"
+     },
+     "condicoes": [],
+     "limite": {
+      "max": 1,
+      "por": "cena"
+     },
+     "acoes": [
+      {
+       "tipo": "anularDano"
+      },
+      {
+       "tipo": "definirVida",
+       "percMax": 100
+      },
+      {
+       "tipo": "rolarTabela",
+       "dado": "1d4",
+       "resultados": [
+        {
+         "ate": 1,
+         "texto": "Todas as habilidades voltam; as formas ativas sobem 1 nível (ou outra forma; sem forma, formas ativas x2).",
+         "acoes": [
+          {
+           "tipo": "mensagem",
+           "texto": "Todas as habilidades voltam; as formas ativas sobem 1 nível (ou outra forma; sem forma, formas ativas x2)."
+          }
+         ]
+        },
+        {
+         "ate": 2,
+         "texto": "Volta com uma dualidade ativa (Demogorgon e Angra, God Trigger e Modo Assalto, Karma e Forma do Tempo), com efeitos x4.",
+         "acoes": [
+          {
+           "tipo": "mensagem",
+           "texto": "Volta com uma dualidade ativa (Demogorgon e Angra, God Trigger e Modo Assalto, Karma e Forma do Tempo), com efeitos x4."
+          }
+         ]
+        },
+        {
+         "ate": 3,
+         "texto": "Libera a energia de ressuscitação: aliados caídos em volta se levantam e os inimigos sofrem a energia do usuário em dano.",
+         "acoes": [
+          {
+           "tipo": "mensagem",
+           "texto": "Libera a energia de ressuscitação: aliados caídos em volta se levantam e os inimigos sofrem a energia do usuário em dano."
+          }
+         ]
+        },
+        {
+         "ate": 4,
+         "texto": "Escolhe ativar: Angra (qualquer forma), Expansão de Domínio, Singularidade ou uma forma e um olho supremo.",
+         "acoes": [
+          {
+           "tipo": "mensagem",
+           "texto": "Escolhe ativar: Angra (qualquer forma), Expansão de Domínio, Singularidade ou uma forma e um olho supremo."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "notasIA": "Pode multiplicar os efeitos por 4x gastando pontos de Vida ou Morte.\nOs gatilhos da Volta das cinzas valem 1 vez por cena cada (ajuste se a mesa usar outro limite)."
+  },
+  {
+   "nome": "Fênix Azul",
+   "descricao": "Passiva:\nO usuário alterna as propriedades da fênix, fazendo com que aumente a velocidade do usuário, aumentando suas rolagens +48 e sua evasiva em +52, aumentando em 48x sua destreza, movimentação aumentada em 5km.\nO usuário aumenta os efeitos do estilo velocidade em destreza 25x, movimentação 8km, evasiva +35.\nAtivas:",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Corrida cerúlea",
+     "descricao": "O usuário pode gastar seu movimento para receber +25 de evasiva",
+     "tipoAcao": "movimento",
+     "buffs": [
+      {
+       "atributo": "evasiva",
+       "propriedade": "base",
+       "valor": 25
+      }
+     ],
+     "duracaoBuffs": 1,
+     "alvo": "si"
+    },
+    {
+     "nome": "Fluxo azul",
+     "descricao": "Fluxo azul: O usuário troca e sacrifica todos os seus pontos de força, e os mesmos são transferidos para sua destreza, mas sua força é zerada, além disso, todo bônus de status vai somente para o status de destreza, todo aumento de CA de resistência vai para evasiva e todo aumento de CA múltiplo aumenta em +5 da quantidade adicionada.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Zona de aceleração",
+     "descricao": "Zona de aceleração: O usuário entra em um estado de concentração e enquanto estiver concentrado o mesmo recebe +15 no valor total de testes de percepção além de o usuário conseguir sentir e perceber todo movimento em um raio de 1km",
+     "tipoAcao": "acao",
+     "efeitoMesa": "+15 no total dos testes de Percepção e sente todo movimento em 1 km enquanto concentrado."
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Rolagens",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 48
+    },
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 52
+    },
+    {
+     "nome": "Destreza",
+     "atributo": "destreza",
+     "propriedade": "mgeral",
+     "valor": 48
+    }
+   ],
+   "notasIA": "Movimentação +5 km. Estilo velocidade: destreza x25, movimentação 8 km, evasiva +35."
+  },
+  {
+   "nome": "Fênix Roxa",
+   "descricao": "Evolução Púrpura (passiva):\nAumenta Inteligência, Sabedoria, Stamina e Energia espiritual em x32 e acerto em +24\nRecebe uma vantagem em todos os testes que não envolvam status de corpo, esta vantagem não pode ser negada.\nTodo ganho de status das fênix, o usuário pode escolher 1 fênix para aumentar o ganho de status e energia total em x4.\nO usuário escolhe entre as energias de mana aura e chakra, uma delas o mesmo recebe uma diminuição de custo de 50% e dos outros 2 25% (nao se aplica a energia potencial)",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Três ativas de uma vez",
+     "descricao": "O usuário pode ativar três ativas da fênix ao mesmo tempo, sem que as mesmas entrem em conflito, o usuário deve escolher ativar as três ao mesmo tempo como uma ação bônus.",
+     "tipoAcao": "bonus"
+    },
+    {
+     "nome": "Evolução Púrpura: status do combate",
+     "descricao": "Evolução Púrpura: O usuário no início do combate escolhe 2 status para multiplicar o mp total em x3, além de escolher +2 status para multiplicar o seu mp total em x2",
+     "tipoAcao": "livre",
+     "efeitoMesa": "No início do combate: 2 status com MP total x3 e mais 2 com x2."
+    },
+    {
+     "nome": "Habilidade em Poder",
+     "descricao": "O usuário tem 10 pontos para distribuir entre 7 níveis para transformar as habilidades em poder, a habilidade transformada aplica os seguintes efeitos:\nDano de todas as energias\n0 custo\nQualquer habilidade que se torna poder anula resistência\nTodos os efeitos e danos da habilidade são melhorados em x2",
+     "tipoAcao": "livre"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Inteligência",
+     "atributo": "inteligencia",
+     "propriedade": "mgeral",
+     "valor": 32
+    },
+    {
+     "nome": "Sabedoria",
+     "atributo": "sabedoria",
+     "propriedade": "mgeral",
+     "valor": 32
+    },
+    {
+     "nome": "Stamina",
+     "atributo": "stamina",
+     "propriedade": "mgeral",
+     "valor": 32
+    },
+    {
+     "nome": "Energia espiritual",
+     "atributo": "energiaEsp",
+     "propriedade": "mgeral",
+     "valor": 32
+    },
+    {
+     "nome": "Acerto",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 24
+    }
+   ],
+   "notasIA": "Vantagem que não pode ser negada em todos os testes que não envolvam status de corpo.\nEscolhe mana, aura ou chakra: -50% de custo nela e -25% nas outras duas (não vale para energia potencial)."
+  },
+  {
+   "nome": "Fênix Amarela",
+   "descricao": "Passivas\nO usuário alterna as propriedades da fênix, fazendo com que aumente a força física do usuário, aumentando suas rolagens em +48 e sua resistência em +52 e aumenta em 48x sua Força\nAtivas:",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Forma dourada",
+     "descricao": "O usuário escolhe uma forma que o mesmo esteja utilizando no momento, esta ganha +35 em resistencia, x25 em força e +25 de acerto.",
+     "tipoAcao": "livre",
+     "efeitoMesa": "A forma escolhida ganha +35 de Resistência, Força x25 e +25 de acerto."
+    },
+    {
+     "nome": "Guarda áurea",
+     "descricao": "O usuário pode gastar sua ação bônus para receber +35 de resistência",
+     "tipoAcao": "bonus",
+     "buffs": [
+      {
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 35
+      }
+     ],
+     "duracaoBuffs": 1,
+     "alvo": "si"
+    },
+    {
+     "nome": "Fluxo Dourado",
+     "descricao": "Fluxo Dourado: O usuário troca e sacrifica todos os seus pontos de destreza, e os mesmos são transferidos para sua Força, mas sua destreza é zerada, além disso, todo bônus de status vai somente para o status de Força, todo aumento de CA de evasiva vai para resistência e todo aumento de CA múltiplo aumenta em +5 da quantidade adicionada.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Potência Explosiva",
+     "descricao": "Potência Explosiva: O usuário pode gastar seu corpo para fortalecer sua força, o gasto funciona como uma energia potencial, porém o usuário gasta metade de energia para receber o mp da energia potencial, além disso todo multiplicador que o usuário gastar energia aumenta em 1, o usuário pode gastar essa energia em um ataque mantendo este efeito ativo, porém manter o efeito ativo também faz com que o usuário perca a quantidade de pontos no turno do mesmo e do oponente",
+     "tipoAcao": "livre"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Rolagens",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 48
+    },
+    {
+     "nome": "Resistência",
+     "atributo": "resistencia",
+     "propriedade": "base",
+     "valor": 52
+    },
+    {
+     "nome": "Força",
+     "atributo": "forca",
+     "propriedade": "mgeral",
+     "valor": 48
+    }
+   ]
+  },
+  {
+   "nome": "Fênix Verde",
+   "descricao": "Passivas\nSua cura aumentada em 32x e constituição é aumentada em 30x, além de aumentar +2 de prestígio de Corpo, Mana, Chakra e Aura por nível, podendo também curar até mesmo dano necrótico e destrutivo, além reparar membros instantaneamente\nO usuário aumenta em x2 a recuperação de energia.\nAtiva:",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Benção esmeralda",
+     "descricao": "O usuário possui 4 bençãos esmeralda que se recuperam após um descanso longo, ao gastar uma benção esmeralda o usuário remove todas as condições incluindo anulações e efeitos contínuos",
+     "tipoAcao": "livre",
+     "usosMax": 4,
+     "usosPor": "descanso",
+     "efeitoMesa": "Remove todas as condições, inclusive anulações e efeitos contínuos."
+    },
+    {
+     "nome": "Leito esmeralda",
+     "descricao": "Leito esmeralda: o usuário pode criar uma área semicircular onde dentro do mesmo, todos os alvos zeram seu status de Stamina para adicionar ao status de constituição, o usuário pode alterar o status trocado dos alvos dentro da área, mas não de si mesmo. Cura total na área x5.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Chuva esmeralda",
+     "descricao": "Chuva esmeralda: O usuário pode a cada turno em que o mesmo cura, escolher de 1 a 4 alvos para receber a mesma cura que o usuário receber neste turno, o usuário também pode marcar um aliado e durante o turno do mesmo, quando este aliado for curado o usuário cura a mesma quantidade também.",
+     "tipoAcao": "livre"
+    },
+    {
+     "nome": "Domínio esmeralda",
+     "descricao": "Domínio esmeralda: Toda vez que o usuário acertar um ataque no alvo o mesmo recebe ⅕ da sua cura total, além disso aliados em um raio de 40m recebem o dobro da cura do usuário.\nToda vez que o usuário acertar 4 fatais no alvo dentro do domínio esmeralda, o mesmo recebe uma benção esmeralda.",
+     "tipoAcao": "acao"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Constituição",
+     "atributo": "constituicao",
+     "propriedade": "mgeral",
+     "valor": 30
+    }
+   ],
+   "notasIA": "Cura x32 (cura até dano necrótico e destrutivo, repara membros na hora); recuperação de energia x2; +2 de prestígio de Corpo, Mana, Chakra e Aura por nível."
+  },
+  {
+   "nome": "Fênix Branca",
+   "descricao": "Passivas:\nResistência a elementos primordiais yang.\nO usuário reduz o custo das habilidades yang em 1/4\nAumenta x50 todos status q nao seja dano\nProteção Celestial: O usuário aumenta vida ganha em x40\nToda forma ou técnica do usuário que não faz o mesmo de receber aumento de vida ou energia, começa a receber um bônus de x20 em vida e energia, caso a forma/técnica já aumente, o usuário recebe um bônus de mais x8 no ganho.\nO usuário só pode escolher 1 forma/técnica para receber este efeito.\nAtiva:\nRuth Branco: Natsu consegue ver Vida, as intenções de um ser, o quao ligado ao lado yang e a Realidade o ser esta, podendo manipular esses aspectos.\nO usuário consegue ver o nível de manipulação e a bondade de um ser dando um adicional de 20 em CA, além disso por ser Ethereo apenas os que manipulam podem ver e compreender",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Condições yang",
+     "descricao": "O usuário é capaz de aplicar condições em elementos do lado yang, qualquer alvo afetado pelos elementos deve rodar um teste, CD Poder, caso o alvo falhe o mesmo recebe a condição total, caso passe, o mesmo recebe a condição parcial.\nO usuário pode impor as seguintes condições:\nVulnerável - 1/2\nCansado - Lento/Fraco\nAdoecido, sem debilitar / ½ envenenamento\nCego - imobilizado",
+     "tipoAcao": "livre"
+    },
+    {
+     "nome": "Ascensão celestial",
+     "descricao": "Ascensão celestial: o usuário pode, utilizando mais 1 ação bônus, logo após ativar uma das seguintes formas, god trigger ou karma, pode aumentar seus efeitos em mais:\nStatus x5\nVida x5\nevasiva +5",
+     "tipoAcao": "bonus"
+    },
+    {
+     "nome": "Ruth Branco: teleporte e barreira",
+     "descricao": "O usuário pode se utilizar dos ruths para melhorar a manipulação e energia das habilidades do lado yang, além disso pode se utilizar um \"Teleporte\" com os ruths\nOs ruths podem formar uma barreira a volta do usuário o protegendo de qualquer ataque do elemento yang totalmente",
+     "tipoAcao": "acao"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Status (menos dano)",
+     "atributo": "todos_status",
+     "propriedade": "mabs",
+     "valor": 50
+    },
+    {
+     "nome": "Proteção Celestial",
+     "atributo": "vida",
+     "propriedade": "mabs",
+     "valor": 40
+    },
+    {
+     "nome": "Ruth Branco",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 20
+    },
+    {
+     "nome": "Ruth Branco",
+     "atributo": "resistencia",
+     "propriedade": "base",
+     "valor": 20
+    }
+   ],
+   "notasIA": "Resistência a elementos primordiais yang; custo das habilidades yang em 1/4."
+  },
+  {
+   "nome": "Fênix Vermelha",
+   "descricao": "Upar todos os elementos fundidos, destruição e criação\nResistência dividindo por 8 (criação destruição e cosmos)\nResistência a elementos fundidos\nx18 em status de ataque\nAprimoramento nos uso de habilidades de tempo",
+   "categoria": "poder",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Vazio roxo",
+     "descricao": "vazio roxo 3200d4",
+     "tipoAcao": "acao",
+     "efeitoMesa": "3200d4 de dano (acima do teto de dados de uma habilidade: role na mesa)."
+    },
+    {
+     "nome": "Reset de habilidade",
+     "descricao": "Reset de habilidade: Toda habilidade que não seja primordial, o usuário pode resetar o uso da habilidade, podendo aplicar certas condições dependendo do elemento. Para elementos primordiais não fundidos você vai recuperar a Energia, porém você gasta sua ação, mas caso utilize o reset o usuário aplica o dano novamente, para elementos fundidos só se recupera a energia",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Tempo livre",
+     "descricao": "O usuário pode escolher uma habilidade de tempo e neste turno essa habilidade não gasta ação. 1 vez a cada 2 turnos",
+     "tipoAcao": "livre",
+     "recargaTurnos": 2
+    },
+    {
+     "nome": "Energia escarlate",
+     "descricao": "Energia escarlate: enquanto estiver com essa habilidade ativa, toda energia que utilizar no ambiente deixa resquícios de energia para trás, por esses resquícios natsu consegue utilizar técnicas já usadas para atacar o inimigo, o alvo tem desvantagem no teste e mesmo que passe toma metade do dano, a não ser que seja um bispo do tempo para cima.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Domínio escarlate",
+     "descricao": "Domínio escarlate: o usuário forma um domínio simples com a fênix, nessa área de 5m o usuário pode gastar reações/ações bônus para rebobinar um ataque já efetuado no inimigo, seja ele bem ou mal sucedido, ataques que foram mal sucedidos rebobinados na visão do alvo o mesmo tem vantagem neste teste, se for fora da visão do alvo roda um teste normal, se for bem sucedido na visão do alvo roda normal se for fora da visão do alvo ele roda com desvantagem",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Sempiternal carmesim",
+     "descricao": "Sempiternal carmesim: a fênix sai do corpo do usuário ficando acima da cabeça como um pássaro vermelho, em volta em um raio de 4m penas vermelhas em espiral ficam girando em uma espiral para dentro do usuário, dentro desta área dá dano constante equivalente ao vazio roxo atual, além disso, todos os inimigos dentro da área são puxados para você em 2m em um teste de força com dupla desvantagem, toda energia gasta nesta área dos inimigos será puxada para o usuário, fazendo com que quanto mais energia os alvos gastem, maior o mp entregue por esta habilidade",
+     "tipoAcao": "acao"
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Status de ataque",
+     "atributo": "todos_status",
+     "propriedade": "mabs",
+     "valor": 18
+    }
+   ],
+   "notasIA": "Resistência a elementos fundidos; resistência dividindo por 8 (Criação, Destruição e Cosmos)."
+  },
+  {
+   "nome": "Fênix do Apocalipse",
+   "descricao": "Fênix do Apocalipse: enquanto o usuário estiver nesta forma o mesmo recebe os seguintes efeitos:\nTodos os multiplicadores das fênix aumentam em 3x, Fênix Negra, Branca e Vermelha tem o multiplicador aumentado em 4x\nEnquanto estiver nesta forma as Fênix não podem ser negadas de qualquer outra fonte\nEsta forma não pode ser copiada ou adquirida de qualquer outra fonte\nEfeitos das Fênix que não sejam seus multiplicadores também são melhorados em x3\nO usuário desta forma recebe os efeitos da Marca da Morte de Angra sem que o mesmo seja ativado ou possa ser sentido como energia do Angra, sendo sentido apenas como energia do usuário\nNesta Forma o usuario também recebe todos os efeitos de seu poder ocular sem que o mesmo esteja ativado, os efeitos do olho são melhorados em x2\nAlém disso o usuário pode escolher receber os efeitos da evolução de seu poder ocular atual mesmo bloqueado\nO usuário pode escolher e mudar com uma ação bônus 1 efeito ocular que não seja do poder ocular usado acima, o usuário apenas necessita possuir este outro poder ocular.\nEX: Rinnegan supremo ativado + 1 efeito do tenseigan",
+   "categoria": "forma",
+   "pasta": "Fênix",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [],
+   "notasIA": "Multiplicadores das Fênix x3 (Negra, Branca e Vermelha x4); outros efeitos das Fênix x3; recebe a Marca da Morte e os efeitos do poder ocular (x2) sem ativar."
+  },
+  {
+   "nome": "Byakugan",
+   "descricao": "Aumento da visão a distância em 2km (Passiva)\nVer a rede de Chakra, os circuitos mágicos e o fluxo de aura (Passiva)\nVisão 360º (ponto cego atrás da 3º vértebra torácica) (Passiva)",
+   "categoria": "ocular",
+   "pasta": "Olho Direito",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Visão Raio-X",
+     "descricao": "Visão Raio-X: O usuário pode ver através de objetos e seres vivos.",
+     "tipoAcao": "livre"
+    },
+    {
+     "nome": "Punho Gentil",
+     "descricao": "Punho Gentil: O usuário ativa o byakugan para ver os pontos de chakra e concentra seu chakra em sua mão para desativar estes pontos, fazendo com que o inimigo não possa se utilizar de chakra dependendo do ataque sofrido. Dano: 2d12 de dano.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "2d12"
+     },
+     "efeitoMesa": "Desativa pontos de chakra: o alvo pode ficar sem usar chakra."
+    },
+    {
+     "nome": "Palma aérea",
+     "descricao": "Palma aérea: O usuário ativa o byakugan e concentra uma grande quantidade de chakra nos punhos, logo após este faz um golpe que se estende junto com o chakra concentrado nos punhos com a mesma força, o golpe avança em uma linha reta até 6m dando 2d12 , todos acertados pelo golpe tomam o dano e tem seu chakra reduzido em 1d10+1.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "2d12"
+     },
+     "efeitoMesa": "Linha reta de 6 m; quem for atingido perde 1d10+1 de chakra."
+    },
+    {
+     "nome": "Rotação",
+     "descricao": "Rotação: O usuário gira em torno de si mesmo e cria a sua volta uma área em sua volta que dissipa e arremessa qualquer projétil físico, se um inimigo encostar na área este tomará 2d12 de dano e perderá 1d10+1 de chakra. Área - círculo de 3m.",
+     "tipoAcao": "reacao",
+     "dano": {
+      "valor": "2d12"
+     },
+     "efeitoMesa": "Círculo de 3 m que dissipa projéteis físicos; quem encostar perde 1d10+1 de chakra."
+    }
+   ],
+   "efeitosPassivos": [
+    {
+     "nome": "Ver rede de chakra, circuitos e aura",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "notasIA": "Visão a distância +2 km; visão 360º (ponto cego atrás da 3ª vértebra torácica)."
+  },
+  {
+   "nome": "Mangekyou Byakugan Eterno",
+   "descricao": "Passivas:\nAumento da visão em 5km podendo ver através de objetos e seres vivos,\nVisão de 360° sem pontos cegos\nVisão Térmica imune a condição de cegueira\nTrue dark vision\npode ver todas as energias do ser e ter uma média de sua energia\nVer uma aura próxima a mente do alvo que demonstra a emoção do mesmo naquele momento\nAumentar em +700 Status\nAumenta a rolagem para ataques em +12 e sua evasiva para +10 enquanto estiver ativo\nO usuário tem vantagem em testes de Percepção e Destreza\nAtivas:",
+   "categoria": "ocular",
+   "pasta": "Olho Direito",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Aura Celestial",
+     "descricao": "Aura Celestial: o espaço a volta do usuário cintila enquanto uma grande quantidade de energia celestial se envolve em seu corpo, ganhando +2000 de vida máxima e +10 de evasiva",
+     "tipoAcao": "acao",
+     "buffs": [
+      {
+       "atributo": "vida",
+       "propriedade": "base",
+       "valor": 2000
+      },
+      {
+       "atributo": "evasiva",
+       "propriedade": "base",
+       "valor": 10
+      }
+     ],
+     "alvo": "si"
+    },
+    {
+     "nome": "Olhar do Julgamento",
+     "descricao": "Olhar do Julgamento: Encarar um demônio/malfeitor faz com que o mesmo seja julgado por suas ações e pecado dando 7d10 de dano radiante, o alvo deve fazer um teste de constituição, se falhar o alvo toma mais 7d10 de dano psíquico, se passar metade do dano,",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "7d10"
+     },
+     "efeitoMesa": "Teste de Constituição: na falha mais 7d10 de dano psíquico; passando, metade."
+    },
+    {
+     "nome": "Clamor celestial",
+     "descricao": "Clamor celestial: Ao encarar um ser que não seja um demônio/malfeitor, o usuário pode fazer um pedido para o alvo, o mesmo deve fazer um teste de sabedoria, na falha o mesmo faz o pedido. O pedido não pode desejar a morte do ser, nem que o próprio se machuque.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Omega Ark",
+     "descricao": "Omega Ark: Enquanto o usuário estiver com o olho ativo, qualquer habilidade que tenha dano celestial pra cima ganha mais 15d4 de dano para cada.",
+     "tipoAcao": "passiva",
+     "efeitoMesa": "+15d4 em cada habilidade de dano celestial para cima."
+    },
+    {
+     "nome": "Visão de Vida",
+     "descricao": "Visão de Vida: Ao olhar para um alvo o usuário pode ver e saber uma mediana da vida e energias máxima do alvo.",
+     "tipoAcao": "livre"
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "base",
+     "valor": 700
+    },
+    {
+     "nome": "Rolagem de ataque",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 12
+    },
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 10
+    },
+    {
+     "nome": "Vantagem em Percepção",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:percepcao"
+    },
+    {
+     "nome": "Vantagem em Destreza",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:destreza"
+    },
+    {
+     "nome": "Imune a cegueira",
+     "atributo": "imune_estado",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "cego"
+    },
+    {
+     "nome": "Ver todas as energias",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "Olho Straach",
+   "descricao": "Visão da quarta dimensao\n+15 de evasiva\n+10 de acerto\n+200 dos status de corpo e aura\nConsegue ver Aura e espiritos a sua volta",
+   "categoria": "ocular",
+   "pasta": "Oculares",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Foco no alvo",
+     "descricao": "O usuario pode encarar e se concentrar em um unico alvo, enquanto estiver concentrado nesse alvo ele recebe +5 de evasiva e +5 de acerto, alem disso o mesmo enquanto mantiver a concentração, no turno do usuario ele ve flashs futuros do inimigo e no turno do alvo ele ve flashs passados do alvo",
+     "tipoAcao": "acao",
+     "buffs": [
+      {
+       "atributo": "evasiva",
+       "propriedade": "base",
+       "valor": 5
+      },
+      {
+       "atributo": "acerto",
+       "propriedade": "base",
+       "valor": 5
+      }
+     ],
+     "alvo": "si"
+    },
+    {
+     "nome": "Percepção temporal",
+     "descricao": "Percepção temporal: o usuario pode após decidir seu ataque, saber como o alvo irá ataca-lo ou contra atacar, descobrindo se seria um ataque corpo a corpo, ou projetil elemental, etc, dando dupla desvantagem no ataque pro inimigo e uma vantagem de ataque",
+     "tipoAcao": "livre",
+     "efeitoMesa": "Dupla desvantagem no ataque do inimigo e uma vantagem no seu."
+    },
+    {
+     "nome": "Previsão de abertura",
+     "descricao": "Previsão de abertura: o usuario pode prever em algum momento futuro uma melhor chance de efetuar um contra ataque ou um ataque certeiro, para isso, quando o usuário atacar ou quando o alvo estiver atacando o usuario pode pedir um teste de SAB para verificar uma abertura, o teste pode ser sempre pedido a qualquer momento, chegando a ter 6 niveis de dificultade, cada nivel de dificuldade a mais é 1 desvantagem a mais no teste, o alvo ao pedir pelo teste saberá a dificuldade antes de dar a certeza que irá fazer o teste, o nivel de dificuldade pode variar no decorrer da batalha",
+     "tipoAcao": "livre"
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 15
+    },
+    {
+     "nome": "Acerto",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 10
+    },
+    {
+     "nome": "Ver aura e espíritos",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "notasIA": "+200 nos status de corpo e aura (escolha na ficha quais)."
+  },
+  {
+   "nome": "Olho Senju",
+   "descricao": "+300 em todo status de corpo e chakra\n+20 de Resistência\n+15 em acerto",
+   "categoria": "ocular",
+   "pasta": "Oculares",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Sentido Natural",
+     "descricao": "O usuário recebe o Sentido Natural: você sente como se fosse um com a natureza a volta, em um raio de 250m o usuário pode observar por qualquer meio natural no ambiente onde ele quiser vendo tudo naquele lugar, isso faz com que o usuário não receba ataques furtivos a não ser que o inimigo não esteja na mesma dimensao",
+     "tipoAcao": "passiva"
+    },
+    {
+     "nome": "Um com a natureza",
+     "descricao": "Um com a natureza: O usuário gasta uma ação bônus para ativar, com este efeito o usuário gasta constantemente 5% de chakra, enquanto o usuario estiver neste modo, todos os elementos que o usuário controla começam a ter vida propria ajudando o usuario\n+10 de Res\n+10 de acerto\nEnquanto o usuario estiver com esta habilidade ativa todos os elementos que ele tiver o maior nivel de manipulação gastam ¼ da energia total necessária, a energia potencial com chakra é diminuída em metade o custo, todos os elementos a sua volta que voce tiver, voce pode transformar eles em suas variantes",
+     "tipoAcao": "bonus",
+     "buffs": [
+      {
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 10
+      },
+      {
+       "atributo": "acerto",
+       "propriedade": "base",
+       "valor": 10
+      }
+     ],
+     "alvo": "si",
+     "efeitoMesa": "Gasta 5% de chakra por turno enquanto ativo."
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Resistência",
+     "atributo": "resistencia",
+     "propriedade": "base",
+     "valor": 20
+    },
+    {
+     "nome": "Acerto",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 15
+    },
+    {
+     "nome": "Sentido Natural: sem ataque furtivo",
+     "atributo": "imune_sneak",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "notasIA": "+300 em todo status de corpo e chakra (escolha na ficha quais)."
+  },
+  {
+   "nome": "Sharingan 4T",
+   "descricao": "Aumentar em +200 os status\nAumenta a rolagem para ataques em +10 e sua evasiva para +8\nO usuário tem vantagem em testes de Percepção e Destreza;\nO usuário consegue ver chakra a sua volta",
+   "categoria": "ocular",
+   "pasta": "Olho Direito",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Percepção Cinética",
+     "descricao": "Percepção Cinética:\nAo usar a habilidade você pode antecipar os movimentos do oponente prevendo o que ele vai usar, com isso o usuário pode:\nNula: 0\nBaixo: 1- 30\nMédio: 31 - 60\nAlto: 61 - 89\nGrande: 90 - 119\nImenso: 120 - 149\nColossal: 150 pra cima\nO usuário consegue ver a quantidade de aura, mana, chakra e corpo do alvo, assim sabendo o quão forte vira o ataque do inimigo\nBaixo: 0 - 6\nMédio: 6 - 9\nAlto: 10 - 14\nGrande: 14 - 20\nImenso: 20 - 30\nColossal: 30 pra cima",
+     "tipoAcao": "livre"
+    },
+    {
+     "nome": "Ver Fraquezas",
+     "descricao": "Ver Fraquezas (ação bônus): O usuário é capaz de analisar o inimigo de forma precisa, a ponto do mesmo conseguir perceber seu estado de vida atual e seus pontos fortes e fracos em questões de energia, podendo então dizer qual a energia que o inimigo mais possui e a que menos possui, além de durante a batalha saber se o inimigo está saudável, muito bem, bem, ruim, mal e muito mal, sendo eles:\n- Saudável - vida cheia ou quase cheia\n- muito bem - vida não está cheia e está mais próxima do médio do que do cheio\n- bem - vida na media\n- ruim - vida abaixo da média\n- mal - vida bem abaixo da média\n- muito mal - vida próxima a zero",
+     "tipoAcao": "bonus"
+    },
+    {
+     "nome": "Genjutsu",
+     "descricao": "Genjutsu (ação): O usuário deve olhar diretamente no olho do inimigo e o mesmo deve ser bem sucedido em um teste de resistência de Sabedoria, se falhar o usuário ficará paralisado por 1d10 turnos além de dar 2d10 + Sab de dano psíquico, pode ser usado também para ao invés de dar dano, alterar os sentidos de seu oponente, toda a vez que o olho estiver ativado, o usuário poderá ver entre ilusões.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "2d10",
+      "tiposDano": [
+       "psiquico"
+      ]
+     },
+     "estados": [
+      {
+       "id": "paralisado",
+       "stacks": 1,
+       "duracao": "1d10",
+       "teste": {
+        "atributo": "sabedoria",
+        "contra": "sabedoria"
+       }
+      }
+     ],
+     "efeitoMesa": "+Sab no dano; pode alterar os sentidos no lugar do dano."
+    },
+    {
+     "nome": "Cópia Perfeita",
+     "descricao": "Cópia Perfeita: O usuário pode utilizar seu olho para copiar uma habilidade que o mesmo tenha presenciado do seu inimigo ou aliado, ao copiar a habilidade o usuário deve ter o conhecimento da manipulação da energia usada na habilidade, além disso quando copiada, a habilidade se mantém em seu dano e custo, além de quando copiada, esta habilidade se torna original do usuário.",
+     "tipoAcao": "livre"
+    }
+   ],
+   "aliases": [
+    "Sharingan 4 Tomões",
+    "Sharingan 4T \"Choku tomoe\""
+   ],
+   "efeitos": [
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "base",
+     "valor": 200
+    },
+    {
+     "nome": "Rolagem de ataque",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 10
+    },
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 8
+    },
+    {
+     "nome": "Vantagem em Percepção",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:percepcao"
+    },
+    {
+     "nome": "Vantagem em Destreza",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:destreza"
+    },
+    {
+     "nome": "Ver chakra",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    },
+    {
+     "nome": "Ver entre ilusões",
+     "atributo": "detectar_ilusao",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "Supremo Mangekyou Sharingan Eterno",
+   "descricao": "Aumento da visão em 5 km podendo ver através de objetos e seres vivos,\nVisão de 360° sem pontos cegos\nVisão Térmica, imune a condição de cegueira\nTrue dark vision, o usuário consegue enxergar chakra mana e aura\nPode ver todas as energias do ser e ter uma média de sua energia\nVer uma aura próxima a mente do alvo que demonstra a emoção do mesmo naquele momento\nAumenta a rolagem para ataques em +30 e sua evasiva para +22 enquanto estiver ativo\nO usuário tem vantagem em testes de Percepção e Destreza\nAumentar em 1000 seus status enquanto estiver ativo;",
+   "categoria": "ocular",
+   "pasta": "Olho Direito",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Aura Celestial",
+     "descricao": "Aura Celestial: o espaço a volta do usuário cintila enquanto uma grande quantidade de energia celestial se envolve em seu corpo, ganhando +4 mi de vida máxima",
+     "tipoAcao": "acao",
+     "efeitoMesa": "+4 milhões de Vida máxima."
+    },
+    {
+     "nome": "Percepção Cinética",
+     "descricao": "Percepção Cinética:\nAo usar a habilidade você pode antecipar os movimentos do oponente prevendo o que ele vai usar, com isso o usuário pode:\nO usuário consegue ler o chakra, aura, mana e seus movimentos corporais do alvo e assim conseguindo usar sua reação de contra ataque para utilizar uma técnica, jutsu, magia ou habilidade de corpo\nBaixo: 0 - 20\nMédio: 21 - 45\nAlto: 46 - 65\nGrande: 66 - 85\nImenso: 86 - 100\nColossal: 100 pra cima\nO usuário consegue ver a quantidade de aura, mana, chakra e corpo do alvo, assim sabendo o quão forte vira o ataque do inimigo\nBaixo: 0 - 6\nMédio: 6 - 9\nAlto: 10 - 14\nGrande: 14 - 20\nImenso: 20 - 30\nColossal: 30 pra cima",
+     "tipoAcao": "reacao"
+    },
+    {
+     "nome": "Ver Fraquezas",
+     "descricao": "Ver Fraquezas (ação bônus): O usuário é capaz de analisar o inimigo de forma precisa, a ponto do mesmo conseguir perceber seu estado de vida atual e seus pontos fortes e fracos em questões de energia, podendo então dizer qual a energia que o inimigo mais possui e a que menos possui, além de durante a batalha saber se o inimigo está saudável, muito bem, bem, ruim, mal e muito mal, sendo eles:\nSaudável - vida cheia ou quase cheia\nmuito bem - vida não está cheia e está mais próxima do médio do que do cheio\nbem - vida na media\nruim - vida abaixo da média\nmal - vida bem abaixo da média\nmuito mal - vida próxima a zero",
+     "tipoAcao": "bonus"
+    },
+    {
+     "nome": "Genjutsu",
+     "descricao": "Genjutsu (ação): O usuário deve olhar diretamente no olho do inimigo e o mesmo deve ser bem sucedido em um teste de resistência de Sabedoria, se falhar o usuário ficará paralisado por 1 turno além de dar 25d4 de dano psíquico, pode ser usado também para ao invés de dar dano, alterar os sentidos de seu oponente, toda a vez que o olho estiver ativado, o usuário poderá ver entre ilusões.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "25d4",
+      "tiposDano": [
+       "psiquico"
+      ]
+     },
+     "estados": [
+      {
+       "id": "paralisado",
+       "stacks": 1,
+       "duracao": 1,
+       "teste": {
+        "atributo": "sabedoria",
+        "contra": "sabedoria"
+       }
+      }
+     ]
+    },
+    {
+     "nome": "Cópia Perfeita",
+     "descricao": "Cópia Perfeita: O usuário pode utilizar seu olho para copiar uma habilidade do inimigo, mas só poderá fazer isso se tiver conhecimento da base da habilidade.. A habilidade copiada terá o mesmo dano e o mesmo custo. Para deixar a habilidade permanente o usuário deve rolar um teste de sabedoria se passar o usuário ganha permanentemente a habilidade.",
+     "tipoAcao": "livre",
+     "efeitoMesa": "Teste de Sabedoria para deixar a habilidade copiada permanente."
+    },
+    {
+     "nome": "Amaterasu",
+     "descricao": "Amaterasu: O usuário atinge o alvo com as chamas destrutivas mais poderosas sendo impossível de desviar ou apagar dando 38d4 de dano destrutivo por turno",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "38d4"
+     },
+     "efeitoMesa": "Dano destrutivo POR TURNO; impossível de desviar ou apagar."
+    },
+    {
+     "nome": "Tsukuyomi",
+     "descricao": "Tsukuyomi: O usuário coloca o alvo em um genjutsu extremamente poderoso, este deve fazer um teste de constituição, se falhar dá 15d10 de dano psíquico se passar o alvo leva metade do dano, além de atordoar o alvo em 2 turnos.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "15d10",
+      "tiposDano": [
+       "psiquico"
+      ]
+     },
+     "estados": [
+      {
+       "id": "atordoado",
+       "stacks": 1,
+       "duracao": 2
+      }
+     ],
+     "efeitoMesa": "Teste de Constituição: passando, metade do dano."
+    },
+    {
+     "nome": "Kamui",
+     "descricao": "Kamui: O usuário consegue ficar intangível 1 vez por rodada para inutilizar um ataque, além de conseguir se teleportar para uma dimensão compacta própria que apenas ele tem acesso.",
+     "tipoAcao": "reacao",
+     "recargaTurnos": 1
+    },
+    {
+     "nome": "Mugen",
+     "descricao": "Mugen: O usuário pode criar uma barreira invisível em qualquer espaço visível que ele possa ver com uma ação, a barreira tem no max 2 m de altura e largura além de ter +10 de resistência e desvantagem no ataque",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Kotoamatsukami",
+     "descricao": "Kotoamatsukami: O usuário coloca o alvo em um genjutsu poderoso que não dá dano, mas força o alvo a fazer uma ação contra vontade do mesmo, o alvo deve rolar um teste de sabedoria",
+     "tipoAcao": "acao",
+     "efeitoMesa": "Teste de Sabedoria do alvo."
+    },
+    {
+     "nome": "Susano'o",
+     "descricao": "Susano’o: O usuário se reveste com uma armadura exoesqueletica que possui várias fases:",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Susano'o: 1 fase",
+     "descricao": "1 fase: o usuário se cobre com as costelas do exoesqueleto que dá +2 de Resistência e seu dano em 1,1x e vida em 1,2x",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 2
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.1
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 1.2
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: 2 fase",
+     "descricao": "2 fase: O usuário faz o esqueleto do torso até sua cabeça para protegê-lo aumentando em +4 sua Resistência e seu dano em 1,2x e vida em 1,3x, sua altura é de 50m",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 4
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.2
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 1.3
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: 3 fase",
+     "descricao": "3 fase: O usuário faz o esqueleto do torso até sua cabeça para protegê-lo, agora o esqueleto possui musculatura aumentando em +6 sua Resistência e seu dano em 1,3x e vida em 1,5x , sua altura é de altura 80m",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 6
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.3
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 1.5
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: 4 fase",
+     "descricao": "4 fase: O usuário faz o esqueleto do torso até sua cabeça para protegê-lo, agora o esqueleto possui uma armadura leve aumentando em +8 sua Resistência, seu dano em 1,4x e sua vida em 1,6x , sua altura é de 100m",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 8
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.4
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 1.6
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: Imperfeito",
+     "descricao": "Imperfeito: O usuário faz o esqueleto do torso até sua cabeça para protegê-lo, agora o esqueleto possui uma armadura pesada aumentando em +9 sua Resistência, seu dano em 1,5x e sua vida em 1,8x, sua altura é de 500m",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 9
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.5
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 1.8
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: Semi Perfeito",
+     "descricao": "Semi Perfeito: o usuário faz um humanoide completo que aumenta sua Resistência em +12 e seu dano em 1,6x e 2x a sua vida , sua altura é de 1km",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 12
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.6
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 2
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: Perfeito",
+     "descricao": "Perfeito: o usuário faz um humanoide completo com uma armadura completa que aumenta sua Resistência em +14 e seu dano em 1,8x e sua vida em 2,3x , sua altura é de 2 km, o usuário também pode se revestir da armadura.",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 14
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 1.8
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 2.3
+      }
+     ]
+    },
+    {
+     "nome": "Susano'o: Indra",
+     "descricao": "Indra: o usuário faz uma junção do susano’o perfeito com sua fênix aumentando sua Resistência em +20 e seu dano em 3x e sua vida em 4x, sua altura é de 2 km, o usuário também pode se revestir da armadura.",
+     "tipoAcao": "acao",
+     "efeitos": [
+      {
+       "nome": "Resistência",
+       "atributo": "resistencia",
+       "propriedade": "base",
+       "valor": 20
+      },
+      {
+       "nome": "Dano",
+       "atributo": "poder_direto",
+       "propriedade": "munico",
+       "valor": 3
+      },
+      {
+       "nome": "Vida",
+       "atributo": "vida",
+       "propriedade": "munico",
+       "valor": 4
+      }
+     ]
+    },
+    {
+     "nome": "Lâmina de Totsuka",
+     "descricao": "Lâmina de totsuka: Uma grande espada que dá 25d4 de dano, se o alvo estiver com menos de 1500 de vida o alvo pode utilizar seu ataque para, se acertar, prender o alvo em um genjutsu e logo após isso sela-lo.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "25d4"
+     },
+     "efeitoMesa": "Alvo abaixo de 1500 de Vida: se acertar, prende num genjutsu e sela."
+    },
+    {
+     "nome": "Espelho Yata",
+     "descricao": "Espelho Yata: Um grandioso escudo que diminui todo o dano de habilidades dos princípios primordiais dos elementos",
+     "tipoAcao": "reacao"
+    },
+    {
+     "nome": "Flecha de Indra",
+     "descricao": "Flecha de Indra: Uma grandiosa flecha de raio que dá 60d10 de dano.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "60d10",
+      "elemento": "Raio"
+     }
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "base",
+     "valor": 1000
+    },
+    {
+     "nome": "Rolagem de ataque",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 30
+    },
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 22
+    },
+    {
+     "nome": "Vantagem em Percepção",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:percepcao"
+    },
+    {
+     "nome": "Vantagem em Destreza",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:destreza"
+    },
+    {
+     "nome": "Imune a cegueira",
+     "atributo": "imune_estado",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "cego"
+    },
+    {
+     "nome": "Ver chakra, mana e aura",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    },
+    {
+     "nome": "Ver entre ilusões",
+     "atributo": "detectar_ilusao",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "Rinnegan",
+   "descricao": "x15 em todo dano\nx3 Status",
+   "categoria": "ocular",
+   "pasta": "Olho Esquerdo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "5 Elementos",
+     "descricao": "5 Elementos (Passiva): (Fogo, Água, Terra, Vento e Relâmpago), fazendo com que o usuário desperte as kekkei genkais elementais e kekkei toutas elementais.",
+     "tipoAcao": "passiva"
+    },
+    {
+     "nome": "Gudoudamas",
+     "descricao": "Gudoudamas: o usuário cria estacas juntando os 5 elementos que dão 2d8 e impedem o alvo de usar chakra,mana ou aura quando fincados em seu corpo",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "2d8"
+     },
+     "efeitoMesa": "Fincadas no corpo, o alvo não usa chakra, mana nem aura."
+    },
+    {
+     "nome": "Caminho Humano",
+     "descricao": "Caminho humano: O usuário deve se concentrar e estar com as mão na mente do ser, se conseguir poderá ler a mente do alvo, se o alvo já estiver morto, a mente só poderá ser lida se este não tiver passado de 1 hr após sua morte.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Caminho Animal",
+     "descricao": "Caminho Animal: O usuário pode invocar criaturas, o usuário e o animal possuem visão compartilhada",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Caminho Preta",
+     "descricao": "Caminho Preta: O usuário pode absorver habilidades de chakra, aura e mana, após absorvê-los o usuário recupera 30 de chakra, mana e aura, o usuário pode usar esta habilidade 3 vezes ao dia.",
+     "tipoAcao": "reacao",
+     "usosMax": 3,
+     "usosPor": "descanso",
+     "efeitoMesa": "Absorve a habilidade e recupera 30 de chakra, mana e aura."
+    },
+    {
+     "nome": "Shinra Tensei",
+     "descricao": "Caminho Deva: o usuário consegue utilizar atração e repulsão:\nShinra Tensei (Repulsão) o usuário consegue repelir tudo a sua volta em uma onda de choque, os afetados devem rolar um teste de força e será arremessado por 6m, se falhar o alvo tomara 8d10 de dano e ficara caído, se passar o alvo tomara metade do dano, o tempo de recarga é de 1 turno",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "8d10"
+     },
+     "recargaTurnos": 1,
+     "estados": [
+      {
+       "id": "caido",
+       "stacks": 1,
+       "teste": {
+        "atributo": "forca",
+        "contra": "poder"
+       }
+      }
+     ],
+     "efeitoMesa": "Arremessa 6 m; passando no teste de Força, metade do dano."
+    },
+    {
+     "nome": "Banshou Ten'in",
+     "descricao": "Banshou tein'in (Atração): o usuário atrai seus inimigos em um cone de 8x8 e os afetados devem fazer um teste de força ou serão atraídos até o usuário",
+     "tipoAcao": "acao",
+     "efeitoMesa": "Cone 8x8; teste de Força ou é puxado até o usuário."
+    },
+    {
+     "nome": "Caminho Naraka",
+     "descricao": "Caminho Naraka: O usuário cria um objeto onde se pode colocar um ser vivo dentro dele e guardá-lo se ainda estiver vivo, este se quiser sair deve fazer um teste de resistência de stamina CD, se o alvo estiver morto/caído e for colocado dentro do objeto este passa 2 turnos lá dentro se recuperando, logo após volta com seus status máximos.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Caminho Ashura: Balas",
+     "descricao": "Caminho Ashura: o usuário transforma temporariamente uma parte de seu corpo em partes mecânicas, podendo acessar armas e bombas\nBalas: 1d10 de dano perfurante",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "1d10",
+      "tiposDano": [
+       "perfurante"
+      ]
+     }
+    },
+    {
+     "nome": "Caminho Ashura: Mísseis",
+     "descricao": "Mísseis: 3d6 de dano explosivo",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "3d6"
+     },
+     "efeitoMesa": "Dano explosivo."
+    },
+    {
+     "nome": "Chibaku Tensei",
+     "descricao": "Caminho Exterior:\nChibaku Tensei: o usuário cria um centro de gravidade que atrai TUDO (menos o usuário) dentro de seu alcance, para não ser atraído os afetados devem rolar um teste de força ou serão esmagados contra tudo que vier tomando 10d10, logo após isso os destroços tomam a aparência de um meteoro podendo causar 18d10 de dano explosivo, seres que já estiverem dentro do meteoro tomam 2d10 de dano a mais. Custo 8 de chakra",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "10d10"
+     },
+     "custo": {
+      "modo": "fixo",
+      "valor": 8,
+      "energia": "chakra"
+     },
+     "efeitoMesa": "Teste de Força para não ser atraído; depois o meteoro dá 18d10 explosivo (+2d10 para quem já está dentro)."
+    },
+    {
+     "nome": "Amenotejikara",
+     "descricao": "Amenotejikara: o usuário troca de lugar com qualquer corpo seja grande ou pequeno de lugar em seu campo de visão, após a troca o mesmo deve esperar por 1 turno.",
+     "tipoAcao": "acao",
+     "recargaTurnos": 1
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Todo dano",
+     "atributo": "poder_direto",
+     "propriedade": "mformas",
+     "valor": 15
+    },
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "mformas",
+     "valor": 3
+    }
+   ]
+  },
+  {
+   "nome": "Rinnegan Supremo",
+   "descricao": "x20 em todo dano\n+x5 em todo status",
+   "categoria": "ocular",
+   "pasta": "Olho Esquerdo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Limbo",
+     "descricao": "Limbo: o usuário cria 1d4 sombras de sua semelhança invisíveis a olho nu, essas sombras podem atacar o alvo designado e também imunes a ataques com exceções de selos",
+     "tipoAcao": "acao",
+     "dados": "1d4",
+     "efeitoMesa": "1d4 sombras invisíveis que atacam o alvo; imunes a ataques, menos selos."
+    },
+    {
+     "nome": "Anulação de habilidade",
+     "descricao": "Anulação de habilidade: O usuário nega uma habilidade e atributo, do alvo até seu próximo turno. reação, o usuário pode usar esta habilidade 1 vez a cada 1 turnos, e não estaca.",
+     "tipoAcao": "reacao",
+     "recargaTurnos": 1
+    },
+    {
+     "nome": "Izanagi",
+     "descricao": "Izanagi: o usuário pode manipular o destino e a realidade em volta dele e o que ele ver em um tempo de 1 minuto, o usuário pode usar esta habilidade 2 vezes a cada dia",
+     "tipoAcao": "acao",
+     "usosMax": 2,
+     "usosPor": "descanso"
+    },
+    {
+     "nome": "Amenotejikara avançado",
+     "descricao": "Amenotejikara avançado: o usuário agora consegue mover mais de 1 pessoa em seu campo de visão e não necessariamente precisa trocar de lugar com alguém para isso, após mover o usuário deve esperar por 2 turno para usar novamente",
+     "tipoAcao": "acao",
+     "recargaTurnos": 2
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Todo dano",
+     "atributo": "poder_direto",
+     "propriedade": "mformas",
+     "valor": 20
+    },
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "mformas",
+     "valor": 5
+    }
+   ]
+  },
+  {
+   "nome": "Rinne-Sharingan",
+   "descricao": "Daikokuten:\nO usuário manipula todo espaço a sua volta em torno de 600m\n25x de dano em ataques.\nUsuários ativado tem visão em 360º junto com a percepção cinética\nUsuários conseguem distinguir e procurar resquícios de energia a sua volta, podendo encontrar inimigos à distância;\nVantagem em ataques\nControle de energias ao redor de 600m\n+x7 de status\nAumenta a rolagem para ataques em +24 e sua evasiva para +20\nO usuário tem vantagem em testes de Percepção e Destreza;\nO usuário consegue detectar energia\nO usuário consegue liberar os circuitos de mana, rede de chakra e fluxo de mana",
+   "categoria": "ocular",
+   "pasta": "Olho Esquerdo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Absorção de energia",
+     "descricao": "Absorção de 100% da energia gasta em um ataque contra o usuário. Total de 4 a cada 2 turnos",
+     "tipoAcao": "reacao",
+     "efeitoMesa": "Até 4 vezes a cada 2 turnos."
+    },
+    {
+     "nome": "Sukunahikona",
+     "descricao": "Sukunahikona: O usuário altera proporções de tudo à sua volta, fazendo com que ataques tantos seus quanto dos seus inimigos fiquem maiores ou menores, assim como seu próprio corpo.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Percepção Cinética",
+     "descricao": "Percepção Cinética:\nAo usar a habilidade você pode antecipar os movimentos do oponente prevendo o que ele vai usar, com isso o usuário pode:\nO usuário consegue ler o chakra, aura, mana e seus movimentos corporais do alvo e assim conseguindo usar sua reação de contra ataque para utilizar uma técnica, jutsu, magia ou habilidade de corpo em uma precisão próxima da exata\nBaixo: 0 - 20\nMédio: 21 - 45\nAlto: 46 - 65\nGrande: 66 - 85\nImenso: 86 - 100\nColossal: 100 pra cima\nO usuário consegue ver a quantidade de aura, mana, chakra e corpo do alvo, assim sabendo o quão forte vira o ataque do inimigo em uma precisão próxima da exata\nBaixo: 0 - 6\nMédio: 6 - 9\nAlto: 10 - 14\nGrande: 14 - 20\nImenso: 20 - 30\nColossal: 30 pra cima",
+     "tipoAcao": "reacao"
+    },
+    {
+     "nome": "Tsukuyomi Infinito",
+     "descricao": "Tsukuyomi Infinito: O usuário coloca até 4 alvos em um genjutsu eterno, os alvos devem rodar um teste de sabedoria, se falhar só pode ser impedido por um poder ocular de mesmo nível ou superior ou poder equivalente ao olho, no genjutsu o alvo fica atordoado, paralizado, em choque ou inconsciente, podendo também tomar ações que o usuário ordene ao alvo",
+     "tipoAcao": "acao",
+     "efeitoMesa": "Até 4 alvos, teste de Sabedoria; só um poder ocular de mesmo nível ou maior desfaz."
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Daikokuten: dano",
+     "atributo": "poder_direto",
+     "propriedade": "mformas",
+     "valor": 25
+    },
+    {
+     "nome": "Daikokuten: status",
+     "atributo": "todos_status",
+     "propriedade": "mformas",
+     "valor": 7
+    },
+    {
+     "nome": "Vantagem em ataques",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "ataque"
+    },
+    {
+     "nome": "Rolagem de ataque",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 24
+    },
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 20
+    },
+    {
+     "nome": "Vantagem em Percepção",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:percepcao"
+    },
+    {
+     "nome": "Vantagem em Destreza",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:destreza"
+    },
+    {
+     "nome": "Detectar energia",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "Rinnegan Indra",
+   "descricao": "Dano em x35\nRedução de dano em metade, abaixo do cosmos, destruição e criação\nx10 de status",
+   "categoria": "ocular",
+   "pasta": "Olho Esquerdo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Criação",
+     "descricao": "Criação: Toda habilidade que você crie sem criação tem seu custo zerado e com criação reduz o custo em 20 e aumenta o dano em 63d4",
+     "tipoAcao": "passiva"
+    },
+    {
+     "nome": "Destruição",
+     "descricao": "Destruição: Toda habilidade de destruição tem seu dano aumentado em 63d4 e seu custo reduzido em 20",
+     "tipoAcao": "passiva",
+     "efeitoMesa": "+63d4 de dano e -20 de custo nas habilidades de destruição."
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Dano",
+     "atributo": "poder_direto",
+     "propriedade": "mformas",
+     "valor": 35
+    },
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "mformas",
+     "valor": 10
+    },
+    {
+     "nome": "Metade do dano",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 50
+    }
+   ],
+   "notasIA": "A redução pela metade vale contra o que está abaixo de Cosmos, Destruição e Criação."
+  },
+  {
+   "nome": "Rinnegan Eterno",
+   "descricao": "60x de dano em ataques.\nUsuários conseguem distinguir e procurar resquícios de energia a sua volta, podendo encontrar inimigos à distância;\nVantagem dupla em ataques\nControle de energias ao redor de 2km\nx20 de status",
+   "categoria": "ocular",
+   "pasta": "Olho Esquerdo",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Manipulação do espaço",
+     "descricao": "Manipulação de todo espaço a volta em torno de 2km, custando o mesmo custo de criação",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Anulação perfeita",
+     "descricao": "Anulação perfeita: pelo resto da batalha, o alvo pode ter 3 coisas anuladas",
+     "tipoAcao": "reacao",
+     "usosMax": 1,
+     "usosPor": "cena"
+    },
+    {
+     "nome": "Ilusão perfeita",
+     "descricao": "Ilusão perfeita: o usuário cria ‘hologramas’ do que quiser",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Amenotejikara dimensional",
+     "descricao": "Amenotejikara dimensional: o usuário consegue teleportar para qualquer lugar dentro de 24m, podendo também cancelar o teleporte e teleportar partes separadas de seu corpo",
+     "tipoAcao": "movimento"
+    },
+    {
+     "nome": "Absorção de energia",
+     "descricao": "Absorção de 100% da energia gasta em um ataque contra o usuário.",
+     "tipoAcao": "reacao"
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Dano",
+     "atributo": "poder_direto",
+     "propriedade": "mformas",
+     "valor": 60
+    },
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "mformas",
+     "valor": 20
+    },
+    {
+     "nome": "Vantagem dupla em ataques",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 2,
+     "escopo": "ataque"
+    },
+    {
+     "nome": "Achar resquícios de energia",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "Olho da Marca da Morte",
+   "descricao": "Manipulação perfeita sobre o espaço e a matéria sendo ambos tanto elementos físicos como elementos metafísicos, esse efeito é aplicado em todas as habilidades que usuário manipula\n13x de dano em ataques.\nVantagem tripla em ataques\n+300 status",
+   "categoria": "ocular",
+   "pasta": "Oculares",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Antimatéria",
+     "descricao": "Gerar antimatéria\nManipulação Absoluta de anti materia",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Todas as dimensões",
+     "descricao": "Com esse olho você consegue ver TODAS as dimensões e manipular elas perfeitamente",
+     "tipoAcao": "livre"
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Dano",
+     "atributo": "poder_direto",
+     "propriedade": "mformas",
+     "valor": 13
+    },
+    {
+     "nome": "Vantagem tripla em ataques",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 3,
+     "escopo": "ataque"
+    },
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "base",
+     "valor": 300
+    }
+   ]
+  },
+  {
+   "nome": "Fusão 1",
+   "descricao": "Aumento da visão a distância em 3km (Passiva)\nVer as energias do alvo e aquelas a sua volta (Passiva)\nUsuario capaz de ver e analisar o passado e futuro em poucos segundos (Passiva)\nVer as energias do alvo como rastros do passado e futuro dos alvos em seu campo de visão (Passiva)\nVisão 360º (Passiva)\nVisão Raio-X.\nAumentar em +450 os status\nAumenta a rolagem para ataques em +25 e sua evasiva para +22\nO usuário tem vantagem em testes de Percepção e Destreza;\nO usuário consegue ver a quantidade de aura, mana, chakra e corpo do alvo além da quantidade que o mesmo esteja usando em um ataque em %.\nEconomia de energia: O usuario recebe, enquanto usar este olho, metade do custo da energia potencial para suas habilidades.",
+   "categoria": "ocular",
+   "pasta": "Oculares",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "subHabilidades": [
+    {
+     "nome": "Ver Fraquezas",
+     "descricao": "Ver Fraquezas: O usuário é capaz de analisar o inimigo de forma precisa, a ponto do mesmo conseguir perceber os movimentos de seu alvo de forma precisa podendo usar uma reação para esquivar de um ataque corpo a corpo ou projetil elemental, além disso o mesmo pode rolar um teste de percepção que começa com 4 desvantagens, cada turno que passa a desvantagem diminui em 1, ate não haver mais devantagens, após isso o usuario pode gastar suas reações para também contra atacar o alvo ou ganhar uma vantagem no prox ataque, caso o usuario consiga esquivar ou bloquear um ataque.",
+     "tipoAcao": "reacao"
+    },
+    {
+     "nome": "Genjutsu",
+     "descricao": "Genjutsu (ação): O alvo deve estar no raio de visão do usuario, assim mesmo que o alvo não esteja olhando diretamente, o alvo apenas precisa poder ser visto pelo usuario, o mesmo deve ser bem sucedido em um teste de resistência de Sabedoria, se falhar o usuário ficará paralisado por 1d10 turnos além de dar 2d10 + Sab de dano psíquico, pode ser usado também para ao invés de dar dano, alterar os sentidos de seu oponente, toda a vez que o olho estiver ativado, o usuário poderá ver entre ilusões.",
+     "tipoAcao": "acao",
+     "dano": {
+      "valor": "2d10",
+      "tiposDano": [
+       "psiquico"
+      ]
+     },
+     "estados": [
+      {
+       "id": "paralisado",
+       "stacks": 1,
+       "duracao": "1d10",
+       "teste": {
+        "atributo": "sabedoria",
+        "contra": "sabedoria"
+       }
+      }
+     ],
+     "efeitoMesa": "Basta o alvo estar no campo de visão; +Sab no dano."
+    },
+    {
+     "nome": "Cópia Perfeita",
+     "descricao": "Cópia Perfeita: O usuário pode utilizar seu olho para copiar uma habilidade que o mesmo tenha presenciado do seu inimigo ou aliado, ao copiar a habilidade o usuário deve ter o conhecimento da manipulação da energia usada na habilidade, além disso quando copiada, a habilidade se mantém em seu dano e custo, além de quando copiada, esta habilidade se torna original do usuário.",
+     "tipoAcao": "livre"
+    },
+    {
+     "nome": "Percepção temporal",
+     "descricao": "Percepção temporal: o usuario pode após decidir seu ataque, saber como o alvo irá ataca-lo ou contra atacar, descobrindo se seria um ataque corpo a corpo, ou projetil elemental, etc, dando dupla desvantagem no ataque pro inimigo e uma vantagem de ataque",
+     "tipoAcao": "livre"
+    },
+    {
+     "nome": "Previsão de abertura",
+     "descricao": "Previsão de abertura: o usuario pode prever em algum momento futuro uma melhor chance de efetuar um contra ataque ou um ataque certeiro, para isso, quando o usuário atacar ou quando o alvo estiver atacando o usuario pode pedir um teste de SAB para verificar uma abertura, o teste pode ser sempre pedido a qualquer momento, chegando a ter 6 niveis de dificultade, cada nivel de dificuldade a mais é 1 desvantagem a mais no teste, o alvo ao pedir pelo teste saberá a dificuldade antes de dar a certeza que irá fazer o teste, o nivel de dificuldade pode variar no decorrer da batalha",
+     "tipoAcao": "livre"
+    }
+   ],
+   "efeitos": [
+    {
+     "nome": "Status",
+     "atributo": "todos_status",
+     "propriedade": "base",
+     "valor": 450
+    },
+    {
+     "nome": "Rolagem de ataque",
+     "atributo": "acerto",
+     "propriedade": "base",
+     "valor": 25
+    },
+    {
+     "nome": "Evasiva",
+     "atributo": "evasiva",
+     "propriedade": "base",
+     "valor": 22
+    },
+    {
+     "nome": "Vantagem em Percepção",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:percepcao"
+    },
+    {
+     "nome": "Vantagem em Destreza",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:destreza"
+    },
+    {
+     "nome": "Ver energias",
+     "atributo": "ver_energia_escondida",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "notasIA": "Sharingan + Byakugan + Olho Straach 1 + Olho Senju 1. Economia de energia: metade do custo da energia potencial."
+  },
+  {
+   "nome": "Réquiem da Singularidade",
+   "descricao": "Expansão de Domínio Aberta (80%). Antes chamada Domínio Absoluto da Morte.\n🌌 Complemento: graças à Singularidade, toda Expansão de Domínio que o Natsu vê pode ser usada sozinha ou aberta JUNTO com o Réquiem.\nDano tomado volta para o inimigo e dano dado ao inimigo é o dobro\nTodo o dano dentro da expansão é considerado destruição, resistência é anulada e imunidade se torna resistência\nTodos os 5 sentidos do inimigo são “destruídos”\nTestes de resistência dos inimigos com desvantagem dupla\nQualquer habilidade que o inimigo utilize que tenha uma forma fora de seu corpo a mesma é destruída pelo ambiente a sua volta e anulada\nCada turno que passa, para aqueles que estiverem dentro do domínio, vão perdendo seu conhecimento e seus status, alimentando o usuário com aquilo que for perdido, levando o conhecimento a ele.\nSe o alvo morrer, a alma irá diretamente à espada EA, com a dominação monárquica, além de levar seu conhecimento e habilidades que o usuário ainda não tenha.\n“Todos os ataques acertam e todos são considerados críticos\"\nQualquer habilidade usada pelo alvo que o usuário tenha controle ou conhecimento pode ser anulada ou jogada de volta com a mesma intensidade para o alvo.\nO usuário na expansão ganha o dobro de ataques;\nO usuário em sua expansão tem conhecimento completo sobre os medos do alvo;\nTodo alvo morto dentro da expansão é levado para o inferno do usuário ou destruída;\nToda habilidade yin tem seus custos zerados;\nTodas as habilidades e buffs são triplicados;\nQuando o usuário ativa sua expansão, o mesmo se torna imune a todas as habilidades já utilizadas anteriormente pelo inimigo, além do usuário se tornar resistente ao poder do inimigo.\nApós passar 3 turnos o usuário tem domínio total do poder do alvo pré definido, podendo o manter permanentemente",
+   "categoria": "expansao",
+   "pasta": "Expansão de Domínio",
+   "antigos": [
+    "Domínio Absoluto da Morte",
+    "Domínio da Morte"
+   ],
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "expansao": {
+    "tipo": "aberta",
+    "efeitosInimigos": {
+     "estados": [
+      {
+       "id": "cegosurdo",
+       "stacks": 1
+      },
+      {
+       "id": "enlouquecido",
+       "stacks": 1,
+       "teste": {
+        "atributo": "sabedoria",
+        "contra": "energiaEsp"
+       }
+      }
+     ]
+    }
+   },
+   "efeitos": [
+    {
+     "nome": "Dano dado em dobro",
+     "atributo": "poder_direto",
+     "propriedade": "munico",
+     "valor": 2
+    },
+    {
+     "nome": "Todos são críticos",
+     "atributo": "critico_automatico",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "subHabilidades": [
+    {
+     "nome": "Demogorgon na expansão",
+     "descricao": "O usuário invoca o demogorgon em seu estado atual dentro da expansão, quando invocado recebe uma sombra animalesca a sua volta do angra, sua forma contínua mas apenas a sombra do angra pode ser vista, suas garras são trocadas pelas Tawrich e Zarich, possuindo seus efeitos e dano triplicado.\nQualquer inimigo que puder ver esta criatura deve rolar um teste de sabedoria, CD (energia espiritual +5) se falhar no teste o alvo fica intimidado e apavorado, perdendo seu turno até que passe.",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Faixas da morte",
+     "descricao": "O usuário ao utilizar o angra dentro de sua expansão recebe as faixas da morte, as faixas podem ser usadas para ataques ou selamentos, dando 800d4 de dano, enquanto estiver desta forma o usuário ganha +12 de resistência.",
+     "tipoAcao": "acao",
+     "efeitoMesa": "800d4 de dano (acima do teto de dados: role na mesa); +12 de Resistência com o Angra."
+    },
+    {
+     "nome": "Loucura do domo",
+     "descricao": "O alvo deve fazer um teste de resistência de sabedoria CD, se falhar começará a enlouquecer dentro do domo tomando 126d4 de dano psíquico por turno (tanto do alvo quanto do usuário), cada turno falhado o CD é aumentado em 1.",
+     "tipoAcao": "passiva",
+     "efeitoMesa": "126d4 psíquico por turno em quem falhar (CD +1 a cada falha)."
+    },
+    {
+     "nome": "Consumo da destruição",
+     "descricao": "Dentro da área da expansão o corpo, além das energias é lentamente consumido pela energia da destruição que permeia o ambiente, sendo consumidos 1000 de energia por turno além de dar 375d4 de dano",
+     "tipoAcao": "passiva",
+     "efeitoMesa": "Quem está dentro perde 1000 de energia e toma 375d4 por turno."
+    },
+    {
+     "nome": "Adaptação de domínio",
+     "descricao": "Adaptação de domínio: Natsu pode pegar outra expansão e adaptar suas características para a mesma",
+     "tipoAcao": "acao"
+    },
+    {
+     "nome": "Esfera do Verg Avesta",
+     "descricao": "Durante a expansão, cada turno que passa a esfera gira e deixa seu verg avesta mais eficiente\n1 turno x4\n2 turnos x6\n3 turnos x8\n4 turnos x10\n5 turnos x25",
+     "tipoAcao": "passiva"
+    }
+   ],
+   "notasIA": "Testes de resistência dos inimigos com desvantagem dupla.\nDano tomado volta ao inimigo; dano dentro é Destruição (resistência anulada, imunidade vira resistência); dobro de ataques; habilidades e buffs x3; custo zero no yin.\nQuem fica dentro perde 1000 de energia e toma 375d4 por turno; falhando em Sabedoria enlouquece e toma 126d4 psíquico por turno (CD +1 a cada falha)."
+  },
+  {
+   "nome": "Reino Carmesim",
+   "descricao": "🌌 Expansão de Domínio de Ketsuda, vista pela Singularidade: usa sozinha ou junto com o Réquiem da Singularidade.\nControla todo o lado Yin dentro do território, seu e do inimigo, assim o inimigo tem desvantagem dupla em qualquer rolagem feita;\nO usuário tem conhecimento total do alvo dentro do domínio, assim podendo saber exatamente todos os poderes do inimigo. Com este conhecimento o usuário vai além podendo prever a próxima ação do inimigo, quando o usuário for atacado este pode rolar um teste de Destreza (13), se falhar no teste, tomará apenas metade do dano, e toda habilidade que necessite de canalização, estas não funcionam e não irão dar dano ao alvo;\nO usuário pode usar seu shunpo em qualquer lugar do domínio, o shunpo pode ser utilizado como uma ação bônus logo depois do ataque, quando acabar o usuário pode se teleportar para onde quiser mas sem atacar;\nOs alvos dentro da expansão começam a afundar em meio ao mar negro, cada ataque que o alvo faça que continue no mar negro o mesmo vai afundando aos poucos, ao final do terceiro turno do oponente o mesmo é completamente consumido pelo mar negro\nCaso o inimigo esteja já afundando, o mesmo é agarrado pelo mar e deve fazer um teste de força para sair, cada ataque que o alvo passar afundando o mesmo aumenta a CD para sair do mar em +3\nAlvos completamente imersos no mar negro tem todas as suas informações expostas ao usuário ( Vida, Energias, Poder, etc. ) além do mesmo ter que a cada ataque do mesmo rodar um teste de constituição, cada falha da 130d4 de dano, até um total de 8 falhas o mesmo se afoga e fica inconsciente\nQuanto mais os alvos afundam no mar, têm seus poderes anulados, a cada turno que ele passa afundando, um poder de escolha do usuário é anulado, se ele afundar por completo, todos os poderes do alvo são anulados.",
+   "categoria": "expansao",
+   "pasta": "Expansão de Domínio",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "expansao": {
+    "tipo": "fechada"
+   },
+   "subHabilidades": [],
+   "notasIA": "Vista em Ketsuda. Confira o tipo (Fechada/Aberta) e a área com a ficha de origem."
+  },
+  {
+   "nome": "Oto Patama",
+   "descricao": "🌌 Expansão de Domínio de Pele, vista pela Singularidade: usa sozinha ou junto com o Réquiem da Singularidade.\nTodos os ataques em inimigos dentro do território acertam;\nO usuário tem o dobro de ataques dentro da expansão\nO usuário reduz o custo de habilidades de aura pela metade\nEnquanto a mesma durar o usuário ganha melhorias em seus sentidos:\nO usuário é capaz de olhar para um ser vivo e compreender sua anatomia, podendo assim distinguir quanto tal corpo poderia resistir aos seus golpes, tendo um valor médio da resistência do alvo.\nO usuário tem visão de 360 graus dentro da expansão\nO usuário é incapaz de ficar cego, ganhando true dark vision\nO usuário se torna imune a vantagens de ataques de oportunidade\nO usuário é capaz de ver, ouvir e sentir qualquer inimigo em furtividade ou invisível dentro da expansão\nCom os sentidos apurados o usuário é capaz de sentir e reagir mais rapidamente aos ataques inimigos, assim o usuário é capaz de contra atacar seu inimigo toda vez que o mesmo errar um ataque, quando o ataque inimigo for feito a distância o usuário ganha +14 em evasiva\nDentro da área de expansão o usuário pode distinguir a vida do alvo em um valor próximo ao atual\nCom uma melhor percepção sensorial o usuário é capaz de levar sua atenção e força para membros específicos do corpo, assim fazendo com que o mesmo seja capaz de dar o dobro de dano em ataques (acumulativo) e ganhar +6 de resistência\nA divisão de resistência do usuário sempre será divida em 1 numero acima do normal\nAinda que tenha seus sentidos aguçados, o usuário na expansão é incapaz de receber qualquer condição negativa como cegueira, surdez, etc. Além de se tornar imune a qualquer tipo de ilusão e genjutsu, podendo os diferenciar do que é real e o que não.",
+   "categoria": "expansao",
+   "pasta": "Expansão de Domínio",
+   "danoQtd": 0,
+   "danoFaces": 0,
+   "custoPercentual": 0,
+   "alcance": 0,
+   "area": 0,
+   "tipoAcao": "",
+   "expansao": {
+    "tipo": "fechada"
+   },
+   "subHabilidades": [],
+   "notasIA": "Vista em Pele. Confira o tipo (Fechada/Aberta) e a área com a ficha de origem."
+  }
+ ]
+}

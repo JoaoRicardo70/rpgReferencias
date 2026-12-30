@@ -29,7 +29,7 @@ import {
     proximoDegrau, divisorIndividualDaFicha, ligarReducaoAutomatica, desligarReducaoAutomatica,
 } from '../../core/singularidadeAcesso';
 import {
-    arquivoDaSingularidade, resolverItemDaEntrada, podeDesbloquear, desbloquearEntrada, entradaJaDesbloqueada,
+    arquivoDaSingularidade, resolverItemDaEntrada, podeDesbloquear, desbloquearEntrada, entradaJaDesbloqueada, entradaEhExpansao,
     confirmarEntrada, descartarEntrada, adicionarEntradaLivre, rotuloCategoriaEntrada,
 } from '../../core/singularidade';
 
@@ -442,7 +442,7 @@ function PaginaArquivo() {
         <div className="fade-in classif-pagina classif-pagina--singularidade">
             <div className="classif-cat-cabeca">
                 <div className="classif-cat-titulo">📜 Arquivo da Singularidade</div>
-                <div className="classif-cat-regra">Ela contém tudo, mas só se usa o que se conhece. O que alguém usar na luta em que você está entra aqui como <strong>visto</strong>; o Mestre confirma, e cada Despertar desbloqueia um item <strong>de vez</strong> (é técnica sua, não cópia).</div>
+                <div className="classif-cat-regra">Ela contém tudo, mas só se usa o que se conhece. O que alguém usar na luta em que você está entra aqui como <strong>visto</strong>; o Mestre confirma, e cada Despertar desbloqueia um item <strong>de vez</strong> (é técnica sua, não cópia). Toda <strong>Expansão de Domínio</strong> que você vir aberta na sua cena já entra conhecida e desbloqueia <strong>sem gastar Despertar</strong>: use sozinha ou junto com o Réquiem da Singularidade.</div>
             </div>
             <div className="singular-numeros"><span>✨ <strong>{desp.livres}</strong> Despertar{desp.livres === 1 ? '' : 'es'} livre{desp.livres === 1 ? '' : 's'}</span><span>Acesso {desp.acesso}%</span></div>
 
@@ -471,13 +471,14 @@ function PaginaArquivo() {
                         const item = resolverItemDaEntrada(e, personagens);
                         const feito = entradaJaDesbloqueada(minhaFicha, e.id);
                         const pode = feito ? { ok: false, motivo: '' } : podeDesbloquear(minhaFicha, e, item);
+                        const expansao = entradaEhExpansao(e, item);
                         return (
                             <li key={e.id} className={`singular-item${feito ? ' singular-item--feito' : ''}`}>
                                 <span className="singular-item-nome">{e.nome}{e.extrauniversal ? ' 🌠' : ''}</span>
                                 <span className="singular-item-meta">{rotuloCategoriaEntrada(e)} · {e.origem === 'livre' ? (e.extrauniversal ? 'extrauniversal' : 'escrito pelo Mestre') : `visto em ${e.dono}`}</span>
                                 {feito ? <span className="singular-item-estado">🔓 desbloqueado</span> : (
                                     <span className="singular-item-acoes">
-                                        <button type="button" className="singular-botao" disabled={!pode.ok} title={pode.motivo || undefined} aria-label={`Desbloquear ${e.nome}`} onClick={() => desbloquear(e)}>🌌 Desbloquear</button>
+                                        <button type="button" className="singular-botao" disabled={!pode.ok} title={pode.motivo || undefined} aria-label={`Desbloquear ${e.nome}`} onClick={() => desbloquear(e)}>{expansao ? '🌀 Desbloquear (grátis)' : '🌌 Desbloquear'}</button>
                                         {!pode.ok && pode.motivo && <span className="singular-item-motivo">{pode.motivo}</span>}
                                         {isMestre && <button type="button" className="singular-botao singular-botao--fraco" aria-label={`Tirar ${e.nome} do Arquivo`} onClick={() => mexer(f => { descartarEntrada(f, e.id); })}>Tirar</button>}
                                     </span>

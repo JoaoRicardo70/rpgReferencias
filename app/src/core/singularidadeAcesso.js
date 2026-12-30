@@ -47,10 +47,13 @@ export function itensDesbloqueados(ficha) {
     return [...comoLista(ficha?.poderes), ...comoLista(ficha?.ataquesElementais)].filter(i => i && typeof i === 'object' && i.despertarSingularidade && typeof i.despertarSingularidade === 'object');
 }
 
+// Expansões de Domínio vistas entram sem gastar Despertar (`despertarSingularidade.gratis`): a Singularidade tem todas as que vê.
+export const desbloqueioGratis = (item) => !!(item && item.despertarSingularidade && item.despertarSingularidade.gratis === true);
+
 export function resumoDespertares(ficha) {
     const acesso = acessoDaSingularidade(ficha);
     const total = despertaresTotais(acesso);
-    const usados = itensDesbloqueados(ficha).length;
+    const usados = itensDesbloqueados(ficha).filter(i => !desbloqueioGratis(i)).length;
     return { acesso, efetivo: acessoEfetivo(acesso), total, usados, livres: Math.max(0, total - usados) };
 }
 

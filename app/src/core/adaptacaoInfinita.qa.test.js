@@ -3,7 +3,7 @@ import {
     REGRAS_ADAPTACAO_INFINITA, IDS_REGRAS_ADAPTACAO, TABELA_ADAPTACAO_INFINITA, BONUS_ACERTO_POR_TURNO, BONUS_CA_POR_TURNO,
     ESTADOS_PARA_RESISTIR, ESTADOS_PARA_IMUNIDADE, LIMITE_DIFICULDADE_ANALISE, CAMPOS_INFINITOS_EM_TIPOS,
     regrasDaAdaptacao, regraLigada, algumaRegraLigada, precisaContarGolpes, definirRegra, chaveDoGolpe, linhaDaChave,
-    resistenciaInfinita, efeitosDaAdaptacaoInfinita, resumoDaAdaptacaoInfinita, rotuloDaChave, contarGolpesInfinitos,
+    resistenciaInfinita, efeitosDaAdaptacaoInfinita, bonusLiteralDaAdaptacao, resumoDaAdaptacaoInfinita, rotuloDaChave, contarGolpesInfinitos,
     contarEstadosEQueda, analiseDaLuta, comecarAnalise, gastarAcaoNaAnalise, cancelarAnalise, zerarAdaptacaoInfinita, estadoDaLuta,
 } from './adaptacaoInfinita';
 import { golpesRecebidos, registrarGolpesRecebidos, fichaSemContarOGolpe } from './adaptacaoTipo';
@@ -226,18 +226,23 @@ describe('efeitosDaAdaptacaoInfinita', () => {
         expect(efeitosDaAdaptacaoInfinita(fichaCom([], { adaptacaoInfinita: { turnos: 3 } }))).toEqual([]);
         expect(efeitosDaAdaptacaoInfinita(null)).toEqual([]);
     });
-    it('acerto: 8 x turnos; zero turnos não gera efeito', () => {
-        expect(efeitosDaAdaptacaoInfinita(fichaCom(['acerto']))).toEqual([]);
-        const e = efeitosDaAdaptacaoInfinita(fichaCom(['acerto'], { adaptacaoInfinita: { turnos: 3 } }));
-        expect(e).toEqual([expect.objectContaining({ atributo: 'acerto', propriedade: 'base', valor: 24 })]);
+    // +8 LITERAL: não é mais efeito BASE (que entra na redução); é bonusLiteralDaAdaptacao, somado inteiro no Acerto e na CA.
+    it('acerto: 8 x turnos literal; zero turnos = 0; não vira efeito BASE', () => {
+        expect(bonusLiteralDaAdaptacao(fichaCom(['acerto']), 'acerto')).toBe(0);
+        const f = fichaCom(['acerto'], { adaptacaoInfinita: { turnos: 3 } });
+        expect(bonusLiteralDaAdaptacao(f, 'acerto')).toBe(24);
+        expect(efeitosDaAdaptacaoInfinita(f)).toEqual([]);
     });
-    it('ca: 8 x turnos atingido', () => {
-        const e = efeitosDaAdaptacaoInfinita(fichaCom(['ca'], { adaptacaoInfinita: { atingido: 2, turnos: 9 } }));
-        expect(e).toEqual([expect.objectContaining({ atributo: 'resistencia', propriedade: 'base', valor: 16 })]);
+    it('ca: 8 x turnos atingido literal', () => {
+        const f = fichaCom(['ca'], { adaptacaoInfinita: { atingido: 2, turnos: 9 } });
+        expect(bonusLiteralDaAdaptacao(f, 'resistencia')).toBe(16);
+        expect(bonusLiteralDaAdaptacao(f, 'acerto')).toBe(0);
+        expect(efeitosDaAdaptacaoInfinita(f)).toEqual([]);
     });
     it('turnos gravados sem a regra correspondente não valem', () => {
-        expect(efeitosDaAdaptacaoInfinita(fichaCom(['ca'], { adaptacaoInfinita: { turnos: 5 } }))).toEqual([]);
-        expect(efeitosDaAdaptacaoInfinita(fichaCom(['acerto'], { adaptacaoInfinita: { atingido: 5 } }))).toEqual([]);
+        expect(bonusLiteralDaAdaptacao(fichaCom(['ca'], { adaptacaoInfinita: { turnos: 5 } }), 'acerto')).toBe(0);
+        expect(bonusLiteralDaAdaptacao(fichaCom(['acerto'], { adaptacaoInfinita: { atingido: 5 } }), 'resistencia')).toBe(0);
+        expect(bonusLiteralDaAdaptacao(null, 'acerto')).toBe(0);
     });
     it('resistencia: condições com 5 dão resiste_estado, com 6 imune_estado; abaixo de 5 nada', () => {
         const e = efeitosDaAdaptacaoInfinita(fichaCom(['resistencia'], tipos({ estados: { queimado: 6, sangrando: 5, lento: 4 } })));
@@ -262,11 +267,13 @@ describe('efeitosDaAdaptacaoInfinita', () => {
         const e = efeitosDaAdaptacaoInfinita(f);
         expect(e.filter(x => x.escopo === 'queimado')).toEqual([expect.objectContaining({ atributo: 'imune_estado' })]);
     });
-    it('entram em coletarEfeitos e em somarEfeitosBase', () => {
+    it('o +8 literal fica fora de coletarEfeitos/somarEfeitosBase (não passa pela redução)', () => {
         const f = fichaCom(['acerto', 'ca'], { adaptacaoInfinita: { turnos: 2, atingido: 1 } });
-        expect(coletarEfeitos(f).filter(e => String(e.nome).startsWith('Adaptação Infinita'))).toHaveLength(2);
-        expect(somarEfeitosBase(f, 'acerto')).toBe(16);
-        expect(somarEfeitosBase(f, 'resistencia')).toBe(8);
+        expect(coletarEfeitos(f).filter(e => String(e.nome).startsWith('Adaptação Infinita'))).toHaveLength(0);
+        expect(somarEfeitosBase(f, 'acerto')).toBe(0);
+        expect(somarEfeitosBase(f, 'resistencia')).toBe(0);
+        expect(bonusLiteralDaAdaptacao(f, 'acerto')).toBe(16);
+        expect(bonusLiteralDaAdaptacao(f, 'resistencia')).toBe(8);
     });
     it('imuneAoEstado / resisteAoEstado leem os efeitos', () => {
         const f = fichaCom(['resistencia'], tipos({ estados: { queimado: 6, sangrando: 5 } }));
@@ -648,5 +655,23 @@ describe('portador que converte o elemento recebido (converter_elemento)', () =>
     it('4 golpes de Fogo contados: um golpe de Fogo (convertido em Água) fica Imune', () => {
         const p = getPassosReducaoDano(comConversor({ 'basicos:fogo': 4 }), 'Fogo', 'Fogo');
         expect(p).toContainEqual(expect.objectContaining({ origem: 'adaptacao', percentual: 100 }));
+    });
+});
+
+// +8 literal no total: o Acerto e a CA sobem exatamente 8 por turno (fora da redução).
+import { calcularCA, calcularAcerto } from './engine.js';
+describe('+8 literal no Acerto e na CA', () => {
+    it('calcularCA de Resistência sobe 8 por turno atingido', () => {
+        const base = fichaCom(['ca'], { adaptacaoInfinita: { atingido: 0 } });
+        const com = fichaCom(['ca'], { adaptacaoInfinita: { atingido: 2 } });
+        expect(calcularCA(com, 'resistencia') - calcularCA(base, 'resistencia')).toBe(16);
+        expect(calcularCA(com, 'evasiva') - calcularCA(base, 'evasiva')).toBe(0);
+    });
+    it('calcularAcerto sobe 8 por turno (no bônus e no total)', () => {
+        const args = (f) => ({ qD: 0, fD: 20, prof: 0, usarProf: false, bonus: 0, sels: ['forca'], minhaFicha: f, itensEquipados: [] });
+        const sem = calcularAcerto(args(fichaCom(['acerto'], { adaptacaoInfinita: { turnos: 0 } })));
+        const com = calcularAcerto(args(fichaCom(['acerto'], { adaptacaoInfinita: { turnos: 3 } })));
+        expect(com.acertoBonus - sem.acertoBonus).toBe(24);
+        expect(com.acertoTotal - sem.acertoTotal).toBe(24);
     });
 });

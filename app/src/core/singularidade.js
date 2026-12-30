@@ -6,11 +6,15 @@
 //   • Marcos: Infinities a partir de 50%; outras Singularidades e Poderes extrauniversais a partir de 75%.
 //   • Arquivo: o que o portador conhece. Capacidade usada na luta em que ele está entra como "visto" (pendente) e o Mestre
 //     confirma; o Mestre também escreve entradas livres (coisas que não estão em nenhuma ficha).
+//   • Expansões de Domínio: toda Expansão que o portador VÊ aberta (na cena dele) entra no Arquivo já conhecida e desbloqueia sem
+//     gastar Despertar. Usa sozinha ou junto com o Réquiem da Singularidade (as Expansões do mesmo dono não disputam entre si).
 //   • Redução automática: o divisor de Poder passa a seguir o acesso, calibrado no divisor que a ficha já usava.
 // Dados: ficha.hierarquia.singularidadeAcesso, ficha.hierarquia.singularidadeReducao = { ligada, acessoRef, divisorRef },
 //        ficha.singularidade = { arquivo: [entrada], marcoVisto }, item desbloqueado com `despertarSingularidade: { entradaId, em }`.
 // ==========================================
 import { categoriaDoPoderFicha, idCategoriaPoder, infoCategoriaPoder } from './categoriasPoder.js';
+import { expansoesAbertas, fichaDentro } from './expansaoDominio.js';
+import { getPosicaoEntidade } from './alcance.js';
 import { prepararItemEnsinado } from './ensinar.js';
 import { aplicarExcecaoRaca } from './racas.js';
 
@@ -22,7 +26,7 @@ export { TIPO_ENTRADA_TECNICA } from './singularidadeAcesso.js';
 export {
     PASSO_ACESSO, MARCO_SALTO, FATOR_SALTO, MARCO_INFINITY, MARCO_EXTRA, ACESSO_EFETIVO_MAX, MARCOS_SINGULARIDADE,
     ehASingularidade, acessoDaSingularidade, normalizarAcesso, acessoEfetivo, despertaresTotais, itensDesbloqueados,
-    resumoDespertares, proximoDegrau, motivoMarco, divisorIndividualDaFicha, ligarReducaoAutomatica, desligarReducaoAutomatica,
+    resumoDespertares, proximoDegrau, motivoMarco, divisorIndividualDaFicha, ligarReducaoAutomatica, desligarReducaoAutomatica, desbloqueioGratis,
 } from './singularidadeAcesso.js';
 import { TIPO_ENTRADA_TECNICA, PASSO_ACESSO, ehASingularidade, itensDesbloqueados, resumoDespertares, motivoMarco } from './singularidadeAcesso.js';
 
@@ -76,6 +80,48 @@ export function registrarVisto(f, { dono, tipo, id, nome, categoria }, agora = D
     if (lista.length >= LIMITE_ARQUIVO || lista.filter(e => e.estado === 'pendente').length >= LIMITE_PENDENTES) return null;
     lista.push(nova);
     return nova;
+}
+
+export const CATEGORIA_EXPANSAO_VISTA = 'expansao';
+// Só a Expansão VISTA ABERTA no Mapa (registrarExpansaoVista marca `vistaAberta`) desbloqueia de graça; entrada livre do Mestre
+// ou capturada de um golpe segue a regra normal (gasta Despertar).
+export const entradaEhExpansao = (entrada, item = null) => !!entrada && entrada.tipo === TIPO_ENTRADA_PODER && entrada.origem === 'visto' && entrada.vistaAberta === true
+    && (item ? categoriaDoPoderFicha(item) === CATEGORIA_EXPANSAO_VISTA : idCategoriaPoder(entrada.categoria) === CATEGORIA_EXPANSAO_VISTA);
+
+// Expansão vista: entra (ou passa a) conhecida, sem o Mestre confirmar — ela estava aberta no Mapa, na cena do portador.
+// Devolve a entrada (nova ou a que já existia e mudou) ou null.
+export function registrarExpansaoVista(f, { dono, id, nome }, agora = Date.now()) {
+    if (!f || !ehASingularidade(f) || !texto(nome) || !texto(dono)) return null;
+    const lista = garantirArquivo(f);
+    const nova = {
+        id: `x${agora.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+        origem: 'visto', estado: 'conhecido', dono: texto(dono), tipo: TIPO_ENTRADA_PODER,
+        itemId: texto(id), nome: texto(nome).slice(0, 120), categoria: CATEGORIA_EXPANSAO_VISTA, vistaAberta: true, ts: agora,
+    };
+    const ja = lista.find(e => mesmaFonte(e, nova));
+    if (ja) {
+        if (ja.estado === 'conhecido' && ja.categoria === CATEGORIA_EXPANSAO_VISTA && ja.vistaAberta === true) return null;
+        ja.estado = 'conhecido';
+        ja.categoria = CATEGORIA_EXPANSAO_VISTA;
+        ja.vistaAberta = true;
+        return ja;
+    }
+    if (lista.length >= LIMITE_ARQUIVO) return null;
+    lista.push(nova);
+    return nova;
+}
+
+// Expansões que o portador está vendo agora: as abertas por OUTROS na cena em que o token dele está (numa Expansão de plano
+// isolado, só se ele estiver dentro dela). `fichas` = { nome: ficha }, com a própria. Devolve [{ dono, id, nome }].
+export function expansoesQueVejo(fichas, eu, cenaId) {
+    const minha = fichas && fichas[eu];
+    if (!minha || !cenaId) return [];
+    const pos = getPosicaoEntidade(minha, cenaId);
+    const naCena = !!pos && (!pos.cenaId || pos.cenaId === cenaId);
+    return expansoesAbertas(fichas, cenaId)
+        .filter(x => x.dono !== eu && x.poder && texto(x.poder.nome))
+        .filter(x => (x.ativa && x.ativa.plano ? fichaDentro(x.ativa, minha, null) : naCena))
+        .map(x => ({ dono: x.dono, id: texto(x.poder.id), nome: texto(x.poder.nome) }));
 }
 
 export function confirmarEntrada(f, id) {
@@ -138,6 +184,7 @@ export function podeDesbloquear(ficha, entrada, item) {
     const { livres, acesso } = resumoDespertares(ficha);
     const marco = motivoMarco(categoriaDaEntrada(entrada, item), acesso, { extrauniversal: entrada.extrauniversal === true });
     if (marco) return { ok: false, motivo: marco };
+    if (entradaEhExpansao(entrada, item)) return { ok: true, motivo: '', gratis: true }; // Expansão vista: não gasta Despertar
     if (livres <= 0) return { ok: false, motivo: `Sem Despertar livre (o próximo vem com +${PASSO_ACESSO}% de acesso).` };
     return { ok: true, motivo: '' };
 }
@@ -154,8 +201,10 @@ export function desbloquearEntrada(f, entrada, item, novoId, agora = Date.now())
     }
     if (entrada.tipo === TIPO_ENTRADA_PODER) aplicarExcecaoRaca(novo, true); // ela contém tudo: a Raça não barra (nem numa entrada livre)
     novo.id = novoId;
-    novo.despertarSingularidade = { entradaId: entrada.id, em: agora, ...(entrada.origem === 'livre' ? {} : { de: entrada.dono }), ...(entrada.extrauniversal ? { extrauniversal: true } : {}) };
-    const nota = `🌌 Desbloqueado pela Singularidade${entrada.origem === 'livre' ? '' : ` (visto em ${entrada.dono})`}`;
+    const gratis = entradaEhExpansao(entrada, item);
+    novo.despertarSingularidade = { entradaId: entrada.id, em: agora, ...(entrada.origem === 'livre' ? {} : { de: entrada.dono }), ...(entrada.extrauniversal ? { extrauniversal: true } : {}), ...(gratis ? { gratis: true } : {}) };
+    if (gratis) { novo.ativa = false; delete novo.expansaoAtiva; }
+    const nota = `🌌 Desbloqueado pela Singularidade${entrada.origem === 'livre' ? '' : ` (visto em ${entrada.dono})`}${gratis ? '; abre sozinha ou junto com o Réquiem da Singularidade, sem gastar Despertar' : ''}`;
     novo.notasIA = novo.notasIA ? `${nota}. ${novo.notasIA}` : nota;
     if (entrada.tipo === TIPO_ENTRADA_TECNICA) {
         novo.equipado = false;

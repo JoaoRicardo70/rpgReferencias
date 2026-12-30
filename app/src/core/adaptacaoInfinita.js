@@ -126,16 +126,24 @@ export function resistenciaInfinita(ficha, elemento, armaRaridade = '') {
     return null;
 }
 
-// Efeitos BASE para core/efeitosCondicionais.js > coletarEfeitos: Acerto, Resistência e imunidades/resistências a condições.
+// +8 LITERAL (decisão do Mestre): o bônus de Acerto por turno e o de Resistência (CA) por turno atingido entram INTEIROS no total,
+// somados depois da redução do atributo (core/engine.js > calcularAcerto e calcularCA), como a Proficiência. Antes eram efeitos BASE,
+// que entram na redução e valiam bem menos que +8. `tipo`: 'acerto' ou 'resistencia'. 0 se a regra não estiver ligada.
+export function bonusLiteralDaAdaptacao(ficha, tipo) {
+    if (!ficha || !algumaRegraLigada(ficha)) return 0;
+    const luta = estadoDaLuta(ficha);
+    if (tipo === 'acerto') return regraLigada(ficha, 'acerto') ? BONUS_ACERTO_POR_TURNO * inteiro(luta.turnos) : 0;
+    if (tipo === 'resistencia') return regraLigada(ficha, 'ca') ? BONUS_CA_POR_TURNO * inteiro(luta.atingido) : 0;
+    return 0;
+}
+
+// Efeitos BASE para core/efeitosCondicionais.js > coletarEfeitos: imunidades/resistências a condições (o +8 de Acerto/Resistência é literal, acima).
 export function efeitosDaAdaptacaoInfinita(ficha) {
     if (!algumaRegraLigada(ficha)) return [];
     const efeitos = [];
     const luta = estadoDaLuta(ficha);
     const dados = tiposDe(ficha);
-    const turnos = inteiro(luta.turnos);
-    const atingido = inteiro(luta.atingido);
-    if (regraLigada(ficha, 'acerto') && turnos > 0) efeitos.push({ nome: 'Adaptação Infinita: Acerto', atributo: 'acerto', propriedade: 'base', valor: BONUS_ACERTO_POR_TURNO * turnos });
-    if (regraLigada(ficha, 'ca') && atingido > 0) efeitos.push({ nome: 'Adaptação Infinita: Resistência', atributo: 'resistencia', propriedade: 'base', valor: BONUS_CA_POR_TURNO * atingido });
+    // +8 de Acerto / Resistência: LITERAIS, somados depois da redução (bonusLiteralDaAdaptacao, acima), não como efeito BASE.
     const imunes = new Set();
     const resistidos = new Set();
     if (regraLigada(ficha, 'resistencia')) {
