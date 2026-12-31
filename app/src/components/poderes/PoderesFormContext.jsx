@@ -55,6 +55,7 @@ import { normalizarGatilhos, achaGatilhoDoPoder } from '../../core/gatilhos';
 import { conferirLimitesProgressao } from '../../core/receitasProgressao';
 import { dispararEventoNaFicha, forcarGatilhoNaFicha, rngPreSorteado } from '../../core/gatilhosAplicar';
 import { ESTAGIOS_PADRAO, normalizarEstagios, limitarEstagio } from '../../core/estagios';
+import { moverPoderNaFicha, motivoNaoMover, textoMovido } from '../../core/moverPoder';
 import { SECOES_PADRAO, chaveRascunhoPoder, chaveAbaRascunhoPoder, rascunhoVazio, rascunhoDoPoder, rascunhoTemConteudo, rascunhoTemAlteracao, rascunhoDifere, completarRascunho } from '../../core/rascunhoPoder';
 
 // 🪜 Rascunho do bloco "Estágios" do editor — nomes ficam como texto (um por linha) enquanto edita.
@@ -1168,6 +1169,41 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         salvarFichaSilencioso();
     }, [minhaFicha, togglePoder, updateFicha, salvarFichaSilencioso]);
 
+    // 📦 Arrastar um cartão para outra categoria (aba) ou pasta, ou "Mover para..." no Gerenciar (core/moverPoder.js).
+    // destino: { categoria?, pasta? } (pasta undefined = automática). `abrir`: troca para a aba de destino e abre a pasta.
+    const moverPoder = useCallback((id, destino = {}, { abrir = true } = {}) => {
+        const st = lerStoreRascunho();
+        const p = (fichaRef.current?.poderes || []).find(po => po && String(po.id) === String(id));
+        if (!p) return false;
+        // O formulário grava a categoria da aba aberta: mover o item que está sendo reescrito (nesta aba ou no rascunho de
+        // qualquer outra categoria) desfaria a troca ao gravar.
+        const editandoEmAlgumRascunho = CATEGORIAS_PODER.some(c => {
+            const r = st?.rascunhosPoder?.[chaveRascunhoPoder(meuNome, c.id)];
+            return r && r.poderEditandoId != null && String(r.poderEditandoId) === String(id);
+        });
+        if ((poderEditandoId != null && String(poderEditandoId) === String(id)) || editandoEmAlgumRascunho) { st?.adicionarAviso?.(`Termine ou cancele a edição de "${p.nome}" antes de movê-lo.`, 'alerta'); return false; }
+        const previa = motivoNaoMover(fichaRef.current, p, destino.categoria || categoriaDoPoderFicha(p), { isMestre });
+        if (previa) { st?.adicionarAviso?.(previa, 'alerta'); return false; }
+        const racasPadrao = racasAcessoPadraoParaFicha(cenarioMesaRef.current, fichaRef.current);
+        const origem = categoriaDoPoderFicha(p);
+        // Trocar de categoria com o item ligado mudaria regras no meio (Forma ativa gera Fadiga): desliga antes, pagando o
+        // que desligar custa (dano ao desligar, bloqueio, gatilhos), para mover não virar um jeito de desligar de graça.
+        // O id do arrasto chega em texto: usa o do próprio item (togglePoder compara com ===).
+        const destinoCat = destino.categoria ? idCategoriaPoder(destino.categoria) : origem;
+        if (p.ativa && destinoCat && destinoCat !== origem) togglePoder(p.id);
+        let res = null;
+        updateFicha((ficha) => { res = moverPoderNaFicha(ficha, p.id, destino, { isMestre, racasPadrao }); });
+        if (!res || !res.ok) { if (res?.motivo) st?.adicionarAviso?.(res.motivo, 'alerta'); return false; }
+        if (!res.mudou) return true;
+        salvarFichaSilencioso();
+        st?.adicionarAviso?.(textoMovido(p.nome, res, res.categoria !== origem), 'info');
+        if (abrir) {
+            if (res.categoria !== (idCategoriaPoder(abaAtual) || abaAtual)) trocarAba(res.categoria);
+            abrirPastaDoPoder(res.categoria, res.pasta);
+        }
+        return true;
+    }, [poderEditandoId, meuNome, isMestre, updateFicha, salvarFichaSilencioso, abaAtual, trocarAba, abrirPastaDoPoder, togglePoder]);
+
     const vincularArmaAoPoder = useCallback((poderId, armaId) => {
         updateFicha((ficha) => {
             if (!ficha.poderes) return;
@@ -1515,7 +1551,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         formRef, vincularRef,
         addEfeitoTemp, removerEfeitoTemp, editarEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp, editarEfeitoPassivoTemp,
         handleImageUpload, salvarNovoPoder, definirRacasAcessoDoPoder, editarPoder, cancelarEdicaoPoder,
-        togglePoder, deletarPoder, vincularArmaAoPoder, salvarFormaPoder,
+        togglePoder, deletarPoder, moverPoder, vincularArmaAoPoder, salvarFormaPoder,
         deletarFormaPoder, ativarFormaPoder,
         armasEquipadas, itensFiltrados, relatorioAuditoria,
         curMana, curAura, curChakra, energiaElemental, danoBruto,
@@ -1532,7 +1568,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         uploadingImg, vincularAberto, poderPreparandoId, overchargeAtivo,
         addEfeitoTemp, removerEfeitoTemp, editarEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp, editarEfeitoPassivoTemp,
         handleImageUpload, salvarNovoPoder, definirRacasAcessoDoPoder, editarPoder, cancelarEdicaoPoder,
-        togglePoder, deletarPoder, vincularArmaAoPoder, salvarFormaPoder,
+        togglePoder, deletarPoder, moverPoder, vincularArmaAoPoder, salvarFormaPoder,
         deletarFormaPoder, ativarFormaPoder,
         armasEquipadas, itensFiltrados, relatorioAuditoria,
         curMana, curAura, curChakra, energiaElemental, danoBruto,

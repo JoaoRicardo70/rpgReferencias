@@ -42,6 +42,7 @@ import EstagioControle from './EstagioControle';
 import { ContadoresDoPoderEditor, ContadoresNoCartao } from './ContadoresDoPoder';
 import EstagiosMarcosEditor from './EstagiosMarcosEditor';
 import { escalarEfeitosPorEstagio, previaEstagios, getMaximoEstagio, normalizarEstagios } from '../../core/estagios';
+import { AlcaArrastarPoder, AlvoSoltarPoder, MoverPoderGerenciar } from './MoverPoder';
 import { construirArvorePastas, segmentosPasta, chavePastaAberta, NOME_SEM_PASTA } from '../../core/pastas';
 import { rotuloComPolaridade } from '../../core/polaridade';
 import { montarPromptImportacao, prepararImportacao } from '../../core/importadorIA';
@@ -354,7 +355,7 @@ export function PoderesNavegacaoLivro({ idBase = 'poderes-categoria' }) {
     const fichaNav = ctx ? ctx.minhaFicha : null;
     const temDisponiveis = useMemo(() => disponiveisParaJogador(cenarioNav, fichaNav).length > 0, [cenarioNav, fichaNav]); // 📚 a aba de Habilidades de Raça aparece se a biblioteca tem algo para a Raça dele
     if (!ctx) return FALLBACK;
-    const { abaAtual, trocarAba, minhaFicha, isMestre } = ctx;
+    const { abaAtual, trocarAba, minhaFicha, isMestre, moverPoder } = ctx;
 
     // Habilidades/Formas/Poderes sempre; Oculares/Infinity/Singularidade só se o Mestre liberou na ficha (Marcados > pág. 4)
     // ou se a ficha já tem poderes ali (os dados nunca ficam escondidos). Lista única em core/categoriasPoder.js.
@@ -381,10 +382,13 @@ export function PoderesNavegacaoLivro({ idBase = 'poderes-categoria' }) {
     return (
         <>
             <div className="grimorio-abas grimorio-abas--categorias" role="tablist" aria-label="Categorias do Livro dos Poderes" onKeyDown={aoTeclar}>
+                {/* 📦 Soltar um cartão numa aba move o item para essa categoria; parado em cima, a aba abre (para soltar numa pasta dela). */}
                 {abas.map(a => (
-                    <button key={a.id} id={`${idBase}-aba-${a.id}`} type="button" role="tab" aria-selected={abaEfetiva === a.id} aria-controls={`${idBase}-painel`} tabIndex={abaEfetiva === a.id ? 0 : -1} className={`grimorio-aba${abaEfetiva === a.id ? ' ativa' : ''}`} onClick={() => trocarAba(a.id)}>
+                    <AlvoSoltarPoder as="button" key={a.id} id={`${idBase}-aba-${a.id}`} type="button" role="tab" aria-selected={abaEfetiva === a.id} aria-controls={`${idBase}-painel`} tabIndex={abaEfetiva === a.id ? 0 : -1} className={`grimorio-aba${abaEfetiva === a.id ? ' ativa' : ''}`} onClick={() => trocarAba(a.id)}
+                        aoSoltar={(id) => moverPoder && moverPoder(id, { categoria: a.id })}
+                        aoDemorar={a.id === abaEfetiva ? undefined : () => trocarAba(a.id)}>
                         {a.rotulo}
-                    </button>
+                    </AlvoSoltarPoder>
                 ))}
             </div>
             {abaAtual === 'singularidade' && <p className="grimorio-aba-dica grimorio-aba-dica--grau">{grau ? `Singularidade ${grau}. ` : ''}Impossível de copiar ou ensinar.</p>}
@@ -916,7 +920,7 @@ export function PoderesLista() {
         abaAtual, itensFiltrados, poderPreparandoId, setPoderPreparandoId,
         setOverchargeAtivo, togglePoder, vincularAberto, setVincularAberto,
         vincularRef, minhaFicha, cenaAtivaId, armasEquipadas, vincularArmaAoPoder,
-        editarPoder, deletarPoder, overchargeAtivo, curMana, curAura, curChakra,
+        editarPoder, deletarPoder, moverPoder, overchargeAtivo, curMana, curAura, curChakra,
         energiaElemental, danoBruto, dispararAtaque,
         salvarFormaPoder, deletarFormaPoder, ativarFormaPoder,
         renomearPastaForma, pastasAbertas, alternarPasta, definirPastasAbertas, mudarEstagioPoder, isMestre, alternarGatilhoMestre, alternarArmadoGatilho, forcarGatilhoMestre, definirRacasAcessoDoPoder, liberarRequisitosPoder
@@ -1010,6 +1014,7 @@ export function PoderesLista() {
 
                             {/* ── Cabeçalho: retrato, nome e selos; o botão de ligar/usar sempre à mão ── */}
                             <header className="gp-cab">
+                                {nivel === 0 && <AlcaArrastarPoder poder={p} />}
                                 {p.imagemUrl && <img className="grimorio-poder-img" src={p.imagemUrl} alt="" loading="lazy" />}
                                 <div className="gp-cab-texto">
                                     <h3 className="gp-nome">
@@ -1308,6 +1313,7 @@ export function PoderesLista() {
                                     <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm" onClick={() => editarPoder(p.id)}>Reescrever</button>
                                     <button type="button" className="btn-neon btn-red grimorio-btn grimorio-btn--sm" onClick={() => deletarPoder(p.id)}>Rasgar</button>
                                 </div>
+                                {nivel === 0 && <MoverPoderGerenciar poder={p} />}
                                 <EnsinarBotao tipo="poder" item={p} />
                                 {isMestre && ehHabilidadeDeRaca(p) && <PublicarNaBiblioteca poder={p} />}
                             </section>
@@ -1332,7 +1338,11 @@ export function PoderesLista() {
         const aberta = !!pastasAbertas[chavePastaAberta(abaAtual, no.caminho)];
         const ehSemPasta = no.caminho === SEM_PASTA && nivel === 0 && no.semPastaVirtual;
         return (
-            <div key={no.caminho} className={nivel > 0 ? 'pasta-no pasta-no--sub' : 'pasta-no'}>
+            // 📦 Soltar um cartão na pasta (cabeçalho ou dentro dela): vai para esta categoria e esta pasta ("Sem Pasta" tira da pasta).
+            // Fechada, a pasta abre se o cartão ficar parado em cima (para soltar numa subpasta).
+            <AlvoSoltarPoder key={no.caminho} className={nivel > 0 ? 'pasta-no pasta-no--sub' : 'pasta-no'}
+                aoSoltar={(id) => moverPoder && moverPoder(id, { categoria: abaAtual, pasta: ehSemPasta ? '' : no.caminho }, { abrir: false })}
+                aoDemorar={aberta ? undefined : () => alternarAberta(no.caminho)}>
                 <div className="grimorio-pasta-cab">
                     <button type="button" className="grimorio-pasta-toggle" aria-expanded={aberta} onClick={() => alternarAberta(no.caminho)}>
                         <span aria-hidden="true">{aberta ? '▼' : '▶'}</span> 📁 {no.nome} <span className="grimorio-pasta-total">({no.total})</span>
@@ -1349,7 +1359,7 @@ export function PoderesLista() {
                         {no.filhos.map(f => renderPasta(f, nivel + 1))}
                     </>
                 )}
-            </div>
+            </AlvoSoltarPoder>
         );
     };
 
@@ -1362,7 +1372,8 @@ export function PoderesLista() {
     }
 
     return (
-        <div className="grimorio-lista">
+        // 📦 Soltar um cartão na lista (fora de uma pasta): vai para esta categoria; a pasta segue core/moverPoder.js.
+        <AlvoSoltarPoder className="grimorio-lista" aoSoltar={(id) => moverPoder && moverPoder(id, { categoria: abaAtual }, { abrir: false })}>
             <RascunhoSexta campo="poderes" />
             {/* 🔀 Juntar Formas e Poderes num só (core/fusao.js) */}
             <FusaoPainel />
@@ -1386,7 +1397,7 @@ export function PoderesLista() {
             ) : (
                 itensSoltos.map(p => renderItem(p))
             )}
-        </div>
+        </AlvoSoltarPoder>
     );
 }
 
