@@ -26,6 +26,7 @@ import { calcularFatorMultiplicadorForca } from './poder.js';
 // normal — nunca "pula" de notação e aparenta encolher.
 // ---------------------------------------------------------------------------
 
+// A Forma que multiplica os vitais aqui é a de um Pacto sincronizado: multiplicador de Poder vira Poder direto e não mexe nos vitais.
 // Réplica EXATA da lógica de exibição de StatusSubComponents.jsx/Marcados.jsx/DiarioNPC.jsx —
 // simula o que o jogador REALMENTE vê na tela, não só o dado bruto armazenado.
 function calcVitalScaleLocal(rawMx, key, rawMxParaEscala = rawMx) {
@@ -64,15 +65,15 @@ describe('core/vitals - REGRESSÃO: mudança de escala de notação (calcVitalSc
         const ficha = {
             vida: { base: 99999999, atual: 90000000, mFormas: 1.0 }, // 8 dígitos, sem compressão (p=0)
             forca: { base: 100 },
-            poderes: [{ id: 'p1', categoria: 'forma', ativa: false, nome: 'Modo Vida',
+            seresSelados: [{ id: 's1', ativo: false, nome: 'Modo Vida',
                 efeitos: [{ atributo: 'vida', propriedade: 'mformas', valor: 2 }] }], // empurra pra 9 dígitos
-            inventario: [], passivas: [], seresSelados: [], combate: {}
+            inventario: [], passivas: [], poderes: [], combate: {}
         };
 
         const rawAntes = getMaximo(ficha, 'vida');
         const exibidoAntes = oQueOJogadorVe(ficha, 'vida');
 
-        simulaToggle(ficha, f => { f.poderes[0].ativa = true; }, ['vida']);
+        simulaToggle(ficha, f => { f.seresSelados[0].ativo = true; }, ['vida']);
 
         const rawDepois = getMaximo(ficha, 'vida');
         const exibidoDepois = oQueOJogadorVe(ficha, 'vida');
@@ -87,15 +88,17 @@ describe('core/vitals - REGRESSÃO: mudança de escala de notação (calcVitalSc
         const ficha = {
             vida: { base: 99999999, atual: 90000000, mFormas: 1.0 },
             forca: { base: 100 },
-            poderes: [{ id: 'p1', categoria: 'forma', ativa: false, nome: 'Modo Vida',
+            seresSelados: [{ id: 's1', ativo: false, nome: 'Modo Vida',
                 efeitos: [{ atributo: 'vida', propriedade: 'mformas', valor: 2 }] }],
-            inventario: [], passivas: [], seresSelados: [], combate: {}
+            inventario: [], passivas: [], poderes: [], combate: {}
         };
 
         const exibidoInicial = oQueOJogadorVe(ficha, 'vida');
 
-        simulaToggle(ficha, f => { f.poderes[0].ativa = true; }, ['vida']);
-        simulaToggle(ficha, f => { f.poderes[0].ativa = false; }, ['vida']);
+        const rawInicial = getMaximo(ficha, 'vida');
+        simulaToggle(ficha, f => { f.seresSelados[0].ativo = true; }, ['vida']);
+        expect(getMaximo(ficha, 'vida')).toBeGreaterThan(rawInicial);
+        simulaToggle(ficha, f => { f.seresSelados[0].ativo = false; }, ['vida']);
 
         const exibidoFinal = oQueOJogadorVe(ficha, 'vida');
         expect(exibidoFinal).toBe(exibidoInicial);
@@ -105,12 +108,12 @@ describe('core/vitals - REGRESSÃO: mudança de escala de notação (calcVitalSc
         const ficha = {
             mana: { base: 999999999, atual: 500000000, mFormas: 1.0 }, // mana: limite=9, 9 dígitos exatos -> p=0
             forca: { base: 100 },
-            poderes: [{ id: 'p1', categoria: 'forma', ativa: false, nome: 'Modo Mana',
+            seresSelados: [{ id: 's1', ativo: false, nome: 'Modo Mana',
                 efeitos: [{ atributo: 'mana', propriedade: 'mformas', valor: 10 }] }], // empurraria pra 10 dígitos no máximo COMPLETO
-            inventario: [], passivas: [], seresSelados: [], combate: {}
+            inventario: [], passivas: [], poderes: [], combate: {}
         };
 
-        simulaToggle(ficha, f => { f.poderes[0].ativa = true; }, ['mana']);
+        simulaToggle(ficha, f => { f.seresSelados[0].ativo = true; }, ['mana']);
 
         const rawMaxCompletoDepois = getMaximo(ficha, 'mana');
         const rawMaxEstavelDepois = getMaximoSemFormas(ficha, 'mana');
@@ -172,12 +175,12 @@ describe('core/vitals - REGRESSÃO: mudança de escala de notação (calcVitalSc
             // mana: limite=9. 999.999.999 (9 dígitos) -> ativar a MESMA Forma dobra pra 10 dígitos.
             mana: { base: 999999999, atual: 500000000, mFormas: 1.0 },
             forca: { base: 100 },
-            poderes: [{ id: 'p1', categoria: 'forma', ativa: false, nome: 'Modo Duplo',
+            seresSelados: [{ id: 's1', ativo: false, nome: 'Modo Duplo',
                 efeitos: [
                     { atributo: 'vida', propriedade: 'mformas', valor: 2 },
                     { atributo: 'mana', propriedade: 'mformas', valor: 2 },
                 ] }],
-            inventario: [], passivas: [], seresSelados: [], combate: {}
+            inventario: [], passivas: [], poderes: [], combate: {}
         };
 
         // Quantidade ABSOLUTA (exibido * 10^p) na unidade com Multiplicador de Força — a escala p é a de
@@ -191,13 +194,17 @@ describe('core/vitals - REGRESSÃO: mudança de escala de notação (calcVitalSc
         const vidaAntes = absoluto('vida');
         const manaAntes = absoluto('mana');
 
-        simulaToggle(ficha, f => { f.poderes[0].ativa = true; }, ['vida', 'mana']);
+        const rawVida = getMaximo(ficha, 'vida');
+        const rawMana = getMaximo(ficha, 'mana');
+        simulaToggle(ficha, f => { f.seresSelados[0].ativo = true; }, ['vida', 'mana']);
+        expect(getMaximo(ficha, 'vida')).toBeGreaterThan(rawVida);
+        expect(getMaximo(ficha, 'mana')).toBeGreaterThan(rawMana);
 
         // Nenhuma das duas perde quantidade por causa da mudança de notação, cada uma na sua própria escala.
         expect(absoluto('vida')).toBeGreaterThanOrEqual(vidaAntes - margem('vida'));
         expect(absoluto('mana')).toBeGreaterThanOrEqual(manaAntes - margem('mana'));
 
-        simulaToggle(ficha, f => { f.poderes[0].ativa = false; }, ['vida', 'mana']);
+        simulaToggle(ficha, f => { f.seresSelados[0].ativo = false; }, ['vida', 'mana']);
 
         // Ciclo completo (ativar+desativar) preserva a quantidade absoluta final de AMBAS (margem de floor).
         expect(Math.abs(absoluto('vida') - vidaAntes)).toBeLessThanOrEqual(margem('vida'));

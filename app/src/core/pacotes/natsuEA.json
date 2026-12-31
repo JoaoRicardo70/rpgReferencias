@@ -510,5 +510,37 @@
    "dano": "",
    "configs": []
   }
- ]
+ ],
+ "efeitosEstados": {
+  "base": {
+   "efeitos": [
+    {
+     "nome": "Runa: Multiplicação de dano",
+     "atributo": "poder_direto",
+     "propriedade": "mgeral",
+     "valor": 10
+    }
+   ]
+  },
+  "verdadeira": {
+   "efeitos": [
+    {
+     "nome": "Runa: Multiplicação de dano",
+     "atributo": "poder_direto",
+     "propriedade": "mgeral",
+     "valor": 20
+    }
+   ]
+  },
+  "fantasma": {
+   "efeitos": [
+    {
+     "nome": "Runa: Multiplicação de dano",
+     "atributo": "poder_direto",
+     "propriedade": "mgeral",
+     "valor": 40
+    }
+   ]
+  }
+ }
 }

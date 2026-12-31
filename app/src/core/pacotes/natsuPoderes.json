@@ -60,16 +60,10 @@
    ],
    "efeitosPassivos": [
     {
-     "nome": "Todo dano",
-     "atributo": "poder_direto",
+     "nome": "Todo status de dano → Poder",
      "propriedade": "mabs",
-     "valor": 40
-    },
-    {
-     "nome": "Todo status de dano",
-     "atributo": "todos_status",
-     "propriedade": "mabs",
-     "valor": 50
+     "valor": 50,
+     "atributo": "poder_direto"
     },
     {
      "nome": "Acerto",
@@ -160,12 +154,6 @@
      "atributo": "poder_direto",
      "propriedade": "mbase",
      "valor": 50
-    },
-    {
-     "nome": "Todo status",
-     "atributo": "todos_status",
-     "propriedade": "mbase",
-     "valor": 48
     }
    ],
    "gatilhos": [
@@ -337,6 +325,12 @@
    ],
    "efeitosPassivos": [
     {
+     "nome": "Destreza → Poder",
+     "propriedade": "mgeral",
+     "valor": 48,
+     "atributo": "poder_direto"
+    },
+    {
      "nome": "Rolagens",
      "atributo": "acerto",
      "propriedade": "base",
@@ -347,12 +341,6 @@
      "atributo": "evasiva",
      "propriedade": "base",
      "valor": 52
-    },
-    {
-     "nome": "Destreza",
-     "atributo": "destreza",
-     "propriedade": "mgeral",
-     "valor": 48
     }
    ],
    "notasIA": "Movimentação +5 km. Estilo velocidade: destreza x25, movimentação 8 km, evasiva +35."
@@ -388,28 +376,10 @@
    ],
    "efeitosPassivos": [
     {
-     "nome": "Inteligência",
-     "atributo": "inteligencia",
+     "nome": "Inteligência, Sabedoria, Stamina, Energia espiritual → Poder",
      "propriedade": "mgeral",
-     "valor": 32
-    },
-    {
-     "nome": "Sabedoria",
-     "atributo": "sabedoria",
-     "propriedade": "mgeral",
-     "valor": 32
-    },
-    {
-     "nome": "Stamina",
-     "atributo": "stamina",
-     "propriedade": "mgeral",
-     "valor": 32
-    },
-    {
-     "nome": "Energia espiritual",
-     "atributo": "energiaEsp",
-     "propriedade": "mgeral",
-     "valor": 32
+     "valor": 32,
+     "atributo": "poder_direto"
     },
     {
      "nome": "Acerto",
@@ -465,6 +435,12 @@
    ],
    "efeitosPassivos": [
     {
+     "nome": "Força → Poder",
+     "propriedade": "mgeral",
+     "valor": 48,
+     "atributo": "poder_direto"
+    },
+    {
      "nome": "Rolagens",
      "atributo": "acerto",
      "propriedade": "base",
@@ -475,12 +451,6 @@
      "atributo": "resistencia",
      "propriedade": "base",
      "valor": 52
-    },
-    {
-     "nome": "Força",
-     "atributo": "forca",
-     "propriedade": "mgeral",
-     "valor": 48
     }
    ]
   },
@@ -522,10 +492,10 @@
    ],
    "efeitosPassivos": [
     {
-     "nome": "Constituição",
-     "atributo": "constituicao",
+     "nome": "Constituição → Poder",
      "propriedade": "mgeral",
-     "valor": 30
+     "valor": 30,
+     "atributo": "poder_direto"
     }
    ],
    "notasIA": "Cura x32 (cura até dano necrótico e destrutivo, repara membros na hora); recuperação de energia x2; +2 de prestígio de Corpo, Mana, Chakra e Aura por nível."
@@ -560,16 +530,10 @@
    ],
    "efeitosPassivos": [
     {
-     "nome": "Status (menos dano)",
-     "atributo": "todos_status",
+     "nome": "Status (menos dano), Proteção Celestial → Poder",
      "propriedade": "mabs",
-     "valor": 50
-    },
-    {
-     "nome": "Proteção Celestial",
-     "atributo": "vida",
-     "propriedade": "mabs",
-     "valor": 40
+     "valor": 50,
+     "atributo": "poder_direto"
     },
     {
      "nome": "Ruth Branco",
@@ -633,10 +597,10 @@
    ],
    "efeitosPassivos": [
     {
-     "nome": "Status de ataque",
-     "atributo": "todos_status",
+     "nome": "Status de ataque → Poder",
      "propriedade": "mabs",
-     "valor": 18
+     "valor": 18,
+     "atributo": "poder_direto"
     }
    ],
    "notasIA": "Resistência a elementos fundidos; resistência dividindo por 8 (Criação, Destruição e Cosmos)."
@@ -1151,22 +1115,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 1.2,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 2
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.1
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 1.2
       }
      ]
     },
@@ -1176,22 +1134,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 1.3,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 4
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.2
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 1.3
       }
      ]
     },
@@ -1201,22 +1153,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 1.5,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 6
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.3
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 1.5
       }
      ]
     },
@@ -1226,22 +1172,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 1.6,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 8
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.4
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 1.6
       }
      ]
     },
@@ -1251,22 +1191,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 1.8,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 9
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.5
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 1.8
       }
      ]
     },
@@ -1276,22 +1210,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 2,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 12
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.6
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 2
       }
      ]
     },
@@ -1301,22 +1229,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 2.3,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 14
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 1.8
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 2.3
       }
      ]
     },
@@ -1326,22 +1248,16 @@
      "tipoAcao": "acao",
      "efeitos": [
       {
+       "nome": "Vida → Poder",
+       "propriedade": "munico",
+       "valor": 4,
+       "atributo": "poder_direto"
+      },
+      {
        "nome": "Resistência",
        "atributo": "resistencia",
        "propriedade": "base",
        "valor": 20
-      },
-      {
-       "nome": "Dano",
-       "atributo": "poder_direto",
-       "propriedade": "munico",
-       "valor": 3
-      },
-      {
-       "nome": "Vida",
-       "atributo": "vida",
-       "propriedade": "munico",
-       "valor": 4
       }
      ]
     },
@@ -1545,12 +1461,6 @@
      "atributo": "poder_direto",
      "propriedade": "mformas",
      "valor": 15
-    },
-    {
-     "nome": "Status",
-     "atributo": "todos_status",
-     "propriedade": "mformas",
-     "valor": 3
     }
    ]
   },
@@ -1599,12 +1509,6 @@
      "atributo": "poder_direto",
      "propriedade": "mformas",
      "valor": 20
-    },
-    {
-     "nome": "Status",
-     "atributo": "todos_status",
-     "propriedade": "mformas",
-     "valor": 5
     }
    ]
   },
@@ -1649,12 +1553,6 @@
      "atributo": "poder_direto",
      "propriedade": "mformas",
      "valor": 25
-    },
-    {
-     "nome": "Daikokuten: status",
-     "atributo": "todos_status",
-     "propriedade": "mformas",
-     "valor": 7
     },
     {
      "nome": "Vantagem em ataques",
@@ -1729,12 +1627,6 @@
      "valor": 35
     },
     {
-     "nome": "Status",
-     "atributo": "todos_status",
-     "propriedade": "mformas",
-     "valor": 10
-    },
-    {
      "nome": "Metade do dano",
      "atributo": "reducao_dano",
      "propriedade": "base",
@@ -1789,12 +1681,6 @@
      "atributo": "poder_direto",
      "propriedade": "mformas",
      "valor": 60
-    },
-    {
-     "nome": "Status",
-     "atributo": "todos_status",
-     "propriedade": "mformas",
-     "valor": 20
     },
     {
      "nome": "Vantagem dupla em ataques",

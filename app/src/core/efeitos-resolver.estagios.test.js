@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolverEfeitosEntidade } from './efeitos-resolver';
 import { getBuffs, getMaximo } from './attributes';
+import { getPoderDiretoMultiplier } from './poder';
 
 function poderComEstagio(extra = {}) {
     return {
@@ -78,8 +79,9 @@ describe('core/attributes — getBuffs/getMaximo refletem o estágio', () => {
     it('multiplicador (mgeral) também escala com o estágio', () => {
         const p1 = poderComEstagio({ efeitos: [{ atributo: 'forca', propriedade: 'mgeral', valor: 1.5 }], efeitosPassivos: [], estagioAtual: 1 });
         const p3 = poderComEstagio({ efeitos: [{ atributo: 'forca', propriedade: 'mgeral', valor: 1.5 }], efeitosPassivos: [], estagioAtual: 3 });
-        const b1 = getBuffs(ficha(p1), 'forca').mgeral;
-        const b3 = getBuffs(ficha(p3), 'forca').mgeral;
-        expect(b3).toBeGreaterThan(b1);
+        // Multiplicador de Poder vale como Poder direto, não no getBuffs. Estágio 1: 1,5 = x1,5. Estágio 3 (fator 3): 1,5 x 3 = x4,5.
+        expect(getPoderDiretoMultiplier(ficha(p1))).toBe(1.5);
+        expect(getPoderDiretoMultiplier(ficha(p3))).toBe(4.5);
+        expect(getBuffs(ficha(p3), 'forca')._hasBuff.mgeral).toBe(false);
     });
 });

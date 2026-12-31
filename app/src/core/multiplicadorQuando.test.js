@@ -12,6 +12,11 @@ const fichaCom = (efeitos, extra = {}) => ({
     forca: { base: 1000, nome: 'Força' }, iniciativa: 0, inventario: [],
     poderes: [{ id: 'p1', nome: 'P', ativa: true, efeitos }], ...extra,
 });
+// getBuffs so multiplica com fonte que nao seja Poder do Grimorio (multiplicador de Poder vira Poder direto): aqui, um Pacto sincronizado.
+const fichaPacto = (efeitos, extra = {}) => ({
+    forca: { base: 1000, nome: 'Força' }, iniciativa: 0, inventario: [], poderes: [],
+    seresSelados: [{ id: 's1', nome: 'S', ativo: true, efeitos }], ...extra,
+});
 const direto = (extra) => ({ nome: 'd', atributo: 'poder_direto', propriedade: 'mgeral', valor: '3', ...extra });
 
 describe('helpers de multiplicador com quando', () => {
@@ -47,30 +52,36 @@ describe('helpers de multiplicador com quando', () => {
 
 describe('getBuffs - multiplicador com quando', () => {
     it('REGRESSAO: sem quando (e com quando vazio/sempre) da exatamente os mesmos numeros', () => {
-        const base = getBuffs(fichaCom([ef(), ef({ propriedade: 'mformas', valor: '1.5' }), ef({ propriedade: 'munico', valor: '2' })]), 'forca');
+        const base = getBuffs(fichaPacto([ef(), ef({ propriedade: 'mformas', valor: '1.5' }), ef({ propriedade: 'munico', valor: '2' })]), 'forca');
         expect(base.mgeral).toBe(2); expect(base.mformas).toBe(1.5); expect(base.munico).toEqual([2]);
-        const com = getBuffs(fichaCom([ef({ quando: '' }), ef({ propriedade: 'mformas', valor: '1.5', quando: 'sempre' }), ef({ propriedade: 'munico', valor: '2' })]), 'forca');
+        const com = getBuffs(fichaPacto([ef({ quando: '' }), ef({ propriedade: 'mformas', valor: '1.5', quando: 'sempre' }), ef({ propriedade: 'munico', valor: '2' })]), 'forca');
         expect(com.mgeral).toBe(base.mgeral); expect(com.mformas).toBe(base.mformas); expect(com.munico).toEqual(base.munico);
         expect(com._hasBuff).toEqual(base._hasBuff);
     });
     it('em_combate: so vale com iniciativa ativa', () => {
         const efs = [ef({ quando: 'em_combate' })];
-        expect(getBuffs(fichaCom(efs, { iniciativa: 0 }), 'forca')._hasBuff.mgeral).toBe(false);
-        expect(getBuffs(fichaCom(efs, { iniciativa: 0 }), 'forca')._hasBuff.mgeral).toBe(false);
-        const b = getBuffs(fichaCom(efs, { iniciativa: 12 }), 'forca');
+        expect(getBuffs(fichaPacto(efs, { iniciativa: 0 }), 'forca')._hasBuff.mgeral).toBe(false);
+        expect(getBuffs(fichaPacto(efs, { iniciativa: 0 }), 'forca')._hasBuff.mgeral).toBe(false);
+        const b = getBuffs(fichaPacto(efs, { iniciativa: 12 }), 'forca');
         expect(b.mgeral).toBe(2); expect(b._hasBuff.mgeral).toBe(true);
     });
     it('empunhando_arma e empunhando_arma:tipo', () => {
         const arma = { equipado: true, tipo: 'arma', armaTipo: 'Espada', nome: 'E' };
-        expect(getBuffs(fichaCom([ef({ quando: 'empunhando_arma' })]), 'forca')._hasBuff.mgeral).toBe(false);
-        expect(getBuffs(fichaCom([ef({ quando: 'empunhando_arma' })], { inventario: [arma] }), 'forca').mgeral).toBe(2);
-        expect(getBuffs(fichaCom([ef({ quando: 'empunhando_arma:espada' })], { inventario: [arma] }), 'forca').mgeral).toBe(2);
-        expect(getBuffs(fichaCom([ef({ quando: 'empunhando_arma:lanca' })], { inventario: [arma] }), 'forca')._hasBuff.mgeral).toBe(false);
+        expect(getBuffs(fichaPacto([ef({ quando: 'empunhando_arma' })]), 'forca')._hasBuff.mgeral).toBe(false);
+        expect(getBuffs(fichaPacto([ef({ quando: 'empunhando_arma' })], { inventario: [arma] }), 'forca').mgeral).toBe(2);
+        expect(getBuffs(fichaPacto([ef({ quando: 'empunhando_arma:espada' })], { inventario: [arma] }), 'forca').mgeral).toBe(2);
+        expect(getBuffs(fichaPacto([ef({ quando: 'empunhando_arma:lanca' })], { inventario: [arma] }), 'forca')._hasBuff.mgeral).toBe(false);
     });
     it('condicao de alvo ja salva NAO aplica o multiplicador', () => {
-        const f = fichaCom([ef({ quando: 'alvo_com_estado:surpreso' }), ef({ propriedade: 'mabs', quando: 'alvo_vida_abaixo:50' })], { iniciativa: 5 });
+        const f = fichaPacto([ef({ quando: 'alvo_com_estado:surpreso' }), ef({ propriedade: 'mabs', quando: 'alvo_vida_abaixo:50' })], { iniciativa: 5 });
         const b = getBuffs(f, 'forca');
         expect(b._hasBuff.mgeral).toBe(false); expect(b._hasBuff.mabs).toBe(false);
+    });
+    it('o mesmo efeito num Poder nao multiplica o Status: vira Poder direto, respeitando o quando', () => {
+        const efs = [ef({ quando: 'em_combate' })];
+        expect(getBuffs(fichaCom(efs, { iniciativa: 12 }), 'forca')._hasBuff.mgeral).toBe(false);
+        expect(getPoderDiretoMultiplier(fichaCom(efs, { iniciativa: 0 }))).toBe(1);
+        expect(getPoderDiretoMultiplier(fichaCom(efs, { iniciativa: 12 }))).toBe(2);
     });
     it('quando em efeito que NAO e multiplicador continua sem ser lido por getBuffs (comportamento antigo)', () => {
         const f = fichaCom([{ nome: 'b', atributo: 'forca', propriedade: 'base', valor: '10', quando: 'em_combate' }]);

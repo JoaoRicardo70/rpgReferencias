@@ -53,8 +53,8 @@ describe('getBuffs', () => {
 
     it('applies "todos_status" to physical stats only', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mbase', atributo: 'todos_status', valor: '2.0' }]
             }]
         };
@@ -69,8 +69,8 @@ describe('getBuffs', () => {
 
     it('applies "todas_energias" to energy stats only', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mgeral', atributo: 'todas_energias', valor: '3.0' }]
             }]
         };
@@ -83,8 +83,8 @@ describe('getBuffs', () => {
 
     it('applies "geral" to all stats', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mformas', atributo: 'geral', valor: '5.0' }]
             }]
         };
@@ -95,8 +95,8 @@ describe('getBuffs', () => {
 
     it('accumulates munico as array', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [
                     { propriedade: 'munico', atributo: 'forca', valor: '2.0' },
                     { propriedade: 'munico', atributo: 'forca', valor: '3.0' }
@@ -208,8 +208,8 @@ describe('isStatBuffed', () => {
 
     it('returns true when power multiplier exceeds 1.0', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mbase', atributo: 'forca', valor: '2.0' }]
             }]
         };
@@ -218,8 +218,8 @@ describe('isStatBuffed', () => {
 
     it('checks all physical stats when key is "status"', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mbase', atributo: 'destreza', valor: '2.0' }]
             }]
         };

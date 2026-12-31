@@ -13,24 +13,58 @@ describe('oQueFaltaNaEA / preencherEA', () => {
     it('vazia: falta tudo; preenche com ids únicos e não muta o JSON', () => {
         const original = JSON.stringify(EA_LV20);
         const r = { nome: 'EA' };
-        expect(oQueFaltaNaEA(r).map(c => c.campo)).toEqual(CAMPOS_EA.map(c => c.campo));
-        expect(preencherEA(r, 1000)).toEqual(['Cântico', 'Passivas', 'Runas', 'Formas Base', 'Formas Verdadeiras']);
+        expect(oQueFaltaNaEA(r, 'fantasmaNobre').map(c => c.campo)).toEqual(CAMPOS_EA.map(c => c.campo));
+        expect(preencherEA(r, 1000, 'fantasmaNobre')).toEqual(['Cântico', 'Passivas', 'Runas', 'Formas Base', 'Formas Verdadeiras', 'Poder direto da Runa']);
+        expect(Object.keys(r.efeitosEstados).sort()).toEqual(['base', 'fantasma', 'verdadeira']);
+        [['base', 10], ['verdadeira', 20], ['fantasma', 40]].forEach(([est, valor]) => {
+            expect(r.efeitosEstados[est].efeitos).toEqual([expect.objectContaining({ atributo: 'poder_direto', propriedade: 'mgeral', valor })]);
+        });
         expect([r.passivas.length, r.runas.length, r.formas.length, r.formasVerdadeiras.length]).toEqual([18, 3, 15, 16]);
         expect(r.cantico).toBe(EA_LV20.cantico);
         expect(new Set(idsDe(r)).size).toBe(idsDe(r).length);
         expect(r.nome).toBe('EA');
         expect(r.danoBase).toBeUndefined();
-        expect(oQueFaltaNaEA(r)).toEqual([]);
-        expect(preencherEA(r)).toEqual([]);
+        expect(oQueFaltaNaEA(r, 'fantasmaNobre')).toEqual([]);
+        expect(preencherEA(r, 2000, 'fantasmaNobre')).toEqual([]);
+        r.efeitosEstados.base.efeitos[0].valor = 999; // o preenchido é cópia: editar não mexe no JSON
         expect(JSON.stringify(EA_LV20)).toBe(original);
     });
     it('nunca sobrescreve o que já existe', () => {
         const meu = { nome: 'EA', cantico: 'meu', passivas: [{ id: 1, texto: 'p' }], runas: [], formas: [{ id: 2, nome: 'F' }], formasVerdadeiras: [] };
         const r = JSON.parse(JSON.stringify(meu));
-        expect(preencherEA(r, 5)).toEqual(['Runas', 'Formas Verdadeiras']);
+        expect(preencherEA(r, 5)).toEqual(['Runas', 'Formas Verdadeiras', 'Poder direto da Runa']);
         expect(r.cantico).toBe('meu');
         expect(r.passivas).toEqual(meu.passivas);
         expect(r.formas).toEqual(meu.formas);
+    });
+    it('Poder direto da Runa: só preenche estágio sem Buff; aplicaEstados e suporte ficam', () => {
+        const meuBuff = [{ atributo: 'forca', propriedade: 'base', valor: 3 }];
+        const r = { efeitosEstados: {
+            base: { efeitos: meuBuff.map(e => ({ ...e })), aplicaEstados: [{ id: 'queimando' }] },
+            verdadeira: { efeitos: [], aplicaEstados: [{ id: 'sangrando' }], suporte: { cura: 5 } },
+        } };
+        preencherEA(r, 1, 'fantasmaNobre');
+        expect(r.efeitosEstados.base).toEqual({ efeitos: meuBuff, aplicaEstados: [{ id: 'queimando' }] });
+        expect(r.efeitosEstados.verdadeira.aplicaEstados).toEqual([{ id: 'sangrando' }]);
+        expect(r.efeitosEstados.verdadeira.suporte).toEqual({ cura: 5 });
+        expect(r.efeitosEstados.verdadeira.efeitos.map(e => e.valor)).toEqual([20]);
+        expect(r.efeitosEstados.fantasma.efeitos.map(e => e.valor)).toEqual([40]);
+        expect(oQueFaltaNaEA(r, 'fantasmaNobre').map(c => c.campo)).not.toContain('efeitosEstados');
+    });
+    // A Arma Espiritual vai só até a Forma Verdadeira: um bloco 'fantasma' a faria parecer guardar o 3º estágio.
+    it('na Arma Espiritual o Fantasma Nobre não é preenchido (só Base x10 e Verdadeira x20)', () => {
+        const r = { nome: 'EA', acessoArma: true };
+        preencherEA(r, 1, 'armaEspiritual');
+        expect(Object.keys(r.efeitosEstados).sort()).toEqual(['base', 'verdadeira']);
+        expect(oQueFaltaNaEA(r, 'armaEspiritual').map(c => c.campo)).not.toContain('efeitosEstados');
+    });
+    it('sem dizer qual relíquia: o Fantasma só entra com acessoFantasma', () => {
+        const sem = { nome: 'EA' };
+        preencherEA(sem, 1);
+        expect(Object.keys(sem.efeitosEstados).sort()).toEqual(['base', 'verdadeira']);
+        const com = { nome: 'EA', acessoFantasma: true };
+        preencherEA(com, 1);
+        expect(Object.keys(com.efeitosEstados).sort()).toEqual(['base', 'fantasma', 'verdadeira']);
     });
     it('cântico só com espaços conta como vazio', () => expect(oQueFaltaNaEA({ cantico: '  ' }).map(c => c.campo)).toContain('cantico'));
     it('lista guardada como objeto (Firebase) não é trocada', () => {

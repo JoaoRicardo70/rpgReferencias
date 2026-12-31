@@ -103,10 +103,13 @@ describe('getBuffs - Config de Forma de Poder nao conta duas vezes', () => {
     it("forca: base 10 + forma 100 + forma passiva 1000 + config 10000 + config passiva 100000 = 111110 (cada um uma vez)", () => {
         expect(getBuffs(fi(poder()), 'forca').base).toBe(111110);
     });
-    it("dano: mgeral 1 + 2 + 3 = 6 (config nao duplica a forma)", () => {
+    it("dano: mgeral 1, 2 e 3 do mesmo Poder viram Poder direto e fica so o maior (x3), uma unica fonte", () => {
         const b = getBuffs(fi(poder()), 'dano');
-        expect(b.mgeral).toBe(6);
-        expect(b.fontesMgeral).toHaveLength(3);
+        expect(b._hasBuff.mgeral).toBe(false);
+        expect(b.fontesMgeral).toHaveLength(0);
+        const fontes = [];
+        expect(getPoderDiretoMultiplier(fi(poder()), fontes)).toBe(3);
+        expect(fontes).toEqual([{ nome: 'Poder: P (Dano → Poder)', propriedade: 'mgeral', valor: 3 }]);
     });
     it('sem configAtivaId usa a primeira Config e mantem o mesmo total', () => {
         expect(getBuffs(fi(poder({ configAtivaId: null })), 'forca').base).toBe(111110);
@@ -114,11 +117,13 @@ describe('getBuffs - Config de Forma de Poder nao conta duas vezes', () => {
     it('desativar a Forma remove forma e config', () => {
         const b = getBuffs(fi(poder({ formaAtivaId: null, configAtivaId: null })), 'forca');
         expect(b.base).toBe(10);
-        expect(getBuffs(fi(poder({ formaAtivaId: null, configAtivaId: null })), 'dano').mgeral).toBe(1);
+        const fontes = [];
+        expect(getPoderDiretoMultiplier(fi(poder({ formaAtivaId: null, configAtivaId: null })), fontes)).toBe(1); // so o mgeral 1 do proprio Poder
+        expect(fontes.map(f => f.valor)).toEqual([1]);
     });
     it('Poder inativo: sem efeitos ativos (base e forma), ficam passivo da forma e Config', () => {
         expect(getBuffs(fi(poder({ ativa: false })), 'forca').base).toBe(1000 + 10000 + 100000);
-        expect(getBuffs(fi(poder({ ativa: false })), 'dano').mgeral).toBe(3);
+        expect(getPoderDiretoMultiplier(fi(poder({ ativa: false })))).toBe(3); // so a Config (a Forma nao tem multiplicador passivo)
     });
     it('Forma com acumulaFormaBase=false esconde os efeitos base do Poder, config segue valendo', () => {
         const p = poder({ formas: [{ ...forma, acumulaFormaBase: false }] });

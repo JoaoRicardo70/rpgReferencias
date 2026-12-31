@@ -48,8 +48,19 @@ describe('RelicarioPanel — Preencher com a EA LV20', () => {
     });
     it('jogador não vê o botão', () => { montar({ nome: 'EA' }, false); expect(botao()).toBeNull(); });
     it('outra arma não mostra o botão', () => { montar({ nome: 'Excalibur' }); expect(botao()).toBeNull(); });
+    const listas = () => ({ nome: 'EA', cantico: 'a', passivas: [{ id: 1, texto: 'x' }], runas: [{ id: 2, texto: 'x' }], formas: [{ id: 3, configs: [] }], formasVerdadeiras: [{ id: 4, configs: [] }] });
+    const buff = () => ({ efeitos: [{ atributo: 'poder_direto', propriedade: 'mgeral', valor: 1 }] });
     it('EA já completa não mostra o botão', () => {
-        montar({ nome: 'EA', cantico: 'a', passivas: [{ id: 1, texto: 'x' }], runas: [{ id: 2, texto: 'x' }], formas: [{ id: 3, configs: [] }], formasVerdadeiras: [{ id: 4, configs: [] }] });
+        montar({ ...listas(), efeitosEstados: { base: buff(), verdadeira: buff(), fantasma: buff() } });
         expect(botao()).toBeNull();
+    });
+    it('Arma Espiritual com Base e Verdadeira preenchidas já está completa (o Fantasma não conta nela)', () => {
+        montar({ ...listas(), efeitosEstados: { base: buff(), verdadeira: buff() } });
+        expect(botao()).toBeNull();
+    });
+    it('falta o Buff de um estágio: o botão continua aparecendo', () => {
+        // Na Arma Espiritual o estágio Fantasma não entra; falta o Buff da Verdadeira.
+        montar({ ...listas(), efeitosEstados: { base: buff() } });
+        expect(botao()).not.toBeNull();
     });
 });

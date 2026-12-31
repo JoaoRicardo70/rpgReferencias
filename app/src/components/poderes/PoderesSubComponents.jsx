@@ -34,6 +34,7 @@ import { blocosDoPoder, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriasNaoLiberadas, idCategoriaPoder, usaMaestriaRequerida, textoGrauSingularidade, DICA_LIBERAR_CATEGORIAS } from '../../core/categoriasPoder';
 import { SECOES_FORM, resumirSecoes, rascunhoTemConteudo } from '../../core/rascunhoPoder';
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { viraPoderDireto } from '../../core/multiplicadorComoPoder';
 import FormasEditor from '../shared/FormasEditor';
 import BotaoCatalogoRacas from '../shared/BotaoCatalogoRacas';
 import EstagioControle from './EstagioControle';
@@ -120,6 +121,9 @@ const FALLBACK = <div style={{ opacity: 0.5, padding: 10 }}>Poderes provider nã
 // 🔥 Só nesta aba (Habilidades/Formas/Poderes do Grimório): "PODER (Direto)" multiplica o Poder do
 // Scouter diretamente, sem passar por nenhum Status/Energia/Vida — não existe em ArsenalPanel/
 // FormasEditor porque só o Grimório (ficha.poderes) é lido por getPoderDiretoMultiplier (Marcados.jsx).
+//
+// ⚡ Multiplicador (mbase/mgeral/mformas/mabs/munico) de Status, Vida ou Energia num Poder não multiplica mais o Status:
+// vale como Poder direto do mesmo tipo (core/multiplicadorComoPoder.js); a lista de efeitos avisa isso.
 //
 // ⚖️ O alvo DANO fica de fora daqui: os Multiplicadores de Dano não multiplicam mais o dano (só o
 // Poder Calculado), e o Grimório só mexe no Poder pelo PODER (Direto) — um efeito de DANO aqui
@@ -650,7 +654,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item">
-                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}</span>
+                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoTemp(i)} title="Remover efeito">✖</button>
                                 </div>
                             );
@@ -684,7 +688,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item passivo">
-                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}</span>
+                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoPassivoTemp(i)} title="Remover efeito passivo">✖</button>
                                 </div>
                             );

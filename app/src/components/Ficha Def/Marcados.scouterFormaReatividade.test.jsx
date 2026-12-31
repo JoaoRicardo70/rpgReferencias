@@ -5,36 +5,21 @@ import useStore from '../../stores/useStore';
 import { ESCALA_PODER_CALCULADO } from '../../core/poder.js';
 
 // ---------------------------------------------------------------------------
-// QA — Regressão: o Poder do Scouter agora IGNORA os bônus de Status/Energia/
-// Vida (mFormas incluído) que vêm do Grimório (ficha.poderes — Habilidades/
-// Formas/Poderes). Esses bônus continuam valendo normalmente no resto da
-// Ficha (Radar, barras de Vida/Mana/etc, painel de Status) — só saem da
-// leitura do Scouter.
+// QA — Poderes do Grimório (ficha.poderes) e o Poder do Scouter.
 //
-// Antes desta mudança, getGlobalMultipliers() somava, para cada um dos 6
-// eixos (vida/mana/aura/chakra/corpo/status), o bônus dinâmico de mFormas
-// vindo de poderes[]/inventario[]/seresSelados[] ao grupo MFORMAS — inclusive
-// quando esse bônus vinha de uma entrada do Grimório. Agora esse cálculo usa
-// getEfetivoMFormas(ficha, eixo, /*ignorarPoderes*/ true), que passa
-// ignorarPoderes=true para getBuffs() e por isso nunca mais lê ficha.poderes.
-// Quem quiser que uma entrada do Grimório afete o Poder do Scouter usa agora
-// o campo dedicado "PODER (Direto)" (atributo:'poder_direto' — ver
-// Marcados.poderDiretoGrimorio.test.jsx).
+// Regra atual: multiplicador de Status/Vida/Energia/Dano (mFormas incluído) de um
+// Poder do Grimório vale como Poder direto do MESMO tipo (core/poder.js >
+// getPoderDiretoMultiplier), aplicado depois da injeção de Ascensão. Ele NÃO entra
+// em getBuffs, então não move glob.finalF, Ascensão/Prestígio nem o máximo de vida.
 //
-// O campo ESTÁTICO ficha.<attr>.mFormas (escrito por fora do Grimório, ex.:
-// pela aba Status) não é afetado por essa mudança — continua contando
-// normalmente no Scouter, como prova o terceiro describe abaixo.
+// O campo ESTÁTICO ficha.<attr>.mFormas (escrito por fora do Grimório, ex.: pela aba
+// Status) continua contando no Scouter por glob.finalF.
 //
-// Como getGlobalMultipliers/getEfetivoMFormas não são exportadas, a
-// validação é feita renderizando o MarcadosPanel real e lendo a leitura
-// auxiliar em notação científica do Scouter (mesmo padrão dos demais
-// arquivos de teste do Scouter, ex.: Marcados.scouterFormulaAscensao.test.jsx).
+// A validação é feita renderizando o MarcadosPanel real e lendo a leitura auxiliar
+// em notação científica do Scouter.
 //
-// 🔽 ESCALA (core/poder.js): Poder Calculado é dividido por ESCALA_PODER_CALCULADO no fim do
-// pipeline (aplicarEscalaPoderCalculado) — o valor já mudou de 1 (sem escala) -> 1000 ->
-// 100.000 em pedidos sucessivos do usuário. Este arquivo deriva as leituras esperadas de
-// ESCALA_PODER_CALCULADO (importado direto de core/poder.js) via exibirPoder(), em vez de
-// números mágicos.
+// 🔽 ESCALA (core/poder.js): as leituras esperadas derivam de ESCALA_PODER_CALCULADO
+// via exibirPoder(), em vez de números mágicos.
 // ---------------------------------------------------------------------------
 function escalarPoder(valorBruto) {
     return Math.floor(valorBruto / ESCALA_PODER_CALCULADO);
@@ -119,7 +104,7 @@ function lerPoderGlobalExibido() {
     return Number(span.textContent);
 }
 
-describe('MarcadosPanel — Grimório (poderes[]) com mformas tageado num eixo específico NÃO move mais o Scouter', () => {
+describe('MarcadosPanel — Grimório (poderes[]) com mformas num eixo move o Scouter como Poder direto', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.confirm = vi.fn(() => true);
@@ -134,9 +119,9 @@ describe('MarcadosPanel — Grimório (poderes[]) com mformas tageado num eixo e
     // overflow real de Prestígio, que contaminaria ascensaoGeralEfetiva além do ascensaoBase=1
     // puro (ver mesmo mecanismo documentado em Marcados.divisorPoderGM.test.jsx). O divisor
     // minúsculo (1e-12) neutraliza esse overflow, preservando PODER_COM_ASCENSAO_BASE exato.
-    // glob.finalF fica travado em 1 nos dois estados (ligado/desligado) porque
-    // getEfetivoMFormas agora ignora buffs vindos de ficha.poderes.
-    it('ativar uma Forma via poderes[] com efeito atributo:"vida"/propriedade:"mformas" NÃO altera mais a leitura do Scouter', () => {
+    // glob.finalF fica em 1 nos dois estados; ligado, o mformas 2 vale como Poder direto x2:
+    // leitura = 276.963.590,59 x 2 = 553.927.181,19.
+    it('ativar uma Forma via poderes[] com efeito atributo:"vida"/propriedade:"mformas" multiplica a leitura do Scouter por 2 (Poder direto)', () => {
         const ficha = fichaMinimaScouter({
             vida: { base: 600000000 },
             divisores: { vida: 0.000000000001 },
@@ -151,8 +136,8 @@ describe('MarcadosPanel — Grimório (poderes[]) com mformas tageado num eixo e
         mockState.updateFicha((f) => { f.poderes[0].ativa = true; });
         rerender(<MarcadosPanel />);
         const valorLigado = lerPoderGlobalExibido();
-        expect(valorLigado).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE));
-        expect(valorLigado).toBe(valorDesligado);
+        expect(valorLigado).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 2));
+        expect(valorLigado).toBeGreaterThan(valorDesligado);
 
         mockState.updateFicha((f) => { f.poderes[0].ativa = false; });
         rerender(<MarcadosPanel />);
@@ -161,7 +146,7 @@ describe('MarcadosPanel — Grimório (poderes[]) com mformas tageado num eixo e
     });
 });
 
-describe('MarcadosPanel — cobertura multi-eixo: a exclusão vale para qualquer eixo, não só "vida" (eixo status, âncora "forca")', () => {
+describe('MarcadosPanel — cobertura multi-eixo: o Poder direto vale para qualquer eixo, não só "vida" (eixo status, âncora "forca")', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.confirm = vi.fn(() => true);
@@ -180,7 +165,7 @@ describe('MarcadosPanel — cobertura multi-eixo: a exclusão vale para qualquer
     // mesmo baseline PODER_COM_ASCENSAO_BASE — ver comentário no describe acima). Verificado
     // que, ao contrário do eixo vida, este cenário não precisa de divisores.status
     // neutralizador (conferido rodando a fórmula real em Node).
-    it('ativar uma Forma via poderes[] com efeito atributo:"forca"/propriedade:"mformas" NÃO altera mais a leitura do Scouter (eixo status)', () => {
+    it('ativar uma Forma via poderes[] com efeito atributo:"forca"/propriedade:"mformas" multiplica a leitura por 2 (eixo status, Poder direto)', () => {
         const ficha = fichaMinimaScouter({
             forca: { base: 480000000 },
             poderes: [{ nome: 'Forma de Combate', ativa: false, efeitos: [{ atributo: 'forca', propriedade: 'mformas', valor: 2 }] }],
@@ -194,8 +179,8 @@ describe('MarcadosPanel — cobertura multi-eixo: a exclusão vale para qualquer
         mockState.updateFicha((f) => { f.poderes[0].ativa = true; });
         rerender(<MarcadosPanel />);
         const valorLigado = lerPoderGlobalExibido();
-        expect(valorLigado).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE));
-        expect(valorLigado).toBe(valorDesligado);
+        expect(valorLigado).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 2));
+        expect(valorLigado).toBeGreaterThan(valorDesligado);
 
         mockState.updateFicha((f) => { f.poderes[0].ativa = false; });
         rerender(<MarcadosPanel />);
@@ -221,11 +206,10 @@ describe('MarcadosPanel — campo ESTÁTICO ficha.<attr>.mFormas (fora do Grimó
     // (não o poderComAscensao final diretamente) por 3, então a leitura esperada é
     // PODER_COM_ASCENSAO_BASE*3 (a injeção de Ascensão continua a mesma nos dois casos).
     //
-    // Rota B (buff dinâmico via poderes[] ativo): agora IGNORADA pelo Scouter
-    // (ver describes acima) — glob.finalF fica em 1, leitura = PODER_COM_ASCENSAO_BASE. As
-    // duas leituras NÃO são mais iguais, ao contrário do comportamento anterior à exclusão
-    // do Grimório do cálculo do Scouter.
-    it('campo estático mFormas=3 continua valendo no Scouter; o mesmo bônus vindo de poderes[] não conta mais', () => {
+    // Rota B (mformas 3 de um Poder ativo): Poder direto x3, depois da injeção de Ascensão;
+    // como a injeção aqui é x(1+1) linear sobre o mesmo valor, também dá BASE*3.
+    // As duas juntas: finalF 3 x Poder direto 3 = BASE*9.
+    it('campo estático mFormas=3 (finalF) e mformas 3 de poderes[] (Poder direto) dão x3 cada e x9 juntos', () => {
         const fichaEstatica = fichaMinimaScouter({
             vida: { base: 600000000 },
             divisores: { vida: 0.000000000001 },
@@ -245,14 +229,19 @@ describe('MarcadosPanel — campo ESTÁTICO ficha.<attr>.mFormas (fora do Grimó
         montarMockUseStoreReativo(fichaBuff);
         render(<MarcadosPanel />);
         const leituraBuff = lerPoderGlobalExibido();
+        cleanup();
+
+        montarMockUseStoreReativo({ ...fichaBuff, forca: { base: 0, mFormas: 3 } });
+        render(<MarcadosPanel />);
+        const leituraJuntas = lerPoderGlobalExibido();
 
         expect(leituraEstatica).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 3));
-        expect(leituraBuff).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE));
-        expect(leituraEstatica).not.toBe(leituraBuff);
+        expect(leituraBuff).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 3));
+        expect(leituraJuntas).toBe(exibirPoder(PODER_COM_ASCENSAO_BASE * 9));
     });
 });
 
-describe('MarcadosPanel — Grimório (poderes[]) não infla o Poder INDIRETAMENTE via Ascensão/Prestígio', () => {
+describe('MarcadosPanel — Grimório (poderes[]) não infla o Poder INDIRETAMENTE via Ascensão/Prestígio (só o Poder direto)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         window.confirm = vi.fn(() => true);
@@ -304,12 +293,11 @@ describe('MarcadosPanel — Grimório (poderes[]) não infla o Poder INDIRETAMEN
         };
     }
 
-    // Se um efeito de poderes[] com atributo:'vida'/propriedade:'mformas' NÃO for excluído
-    // do cálculo de Ascensão (regressão), ele empurraria o gargalo de "vida" pra cima do das
-    // outras 5 categorias, mudando ascensaoGeralEfetivaParaPoder e portanto a leitura do
-    // Scouter. Com a exclusão correta (ignorarPoderes=true em calcularPrestAtual/
-    // getEfetivoMFormas), ativar este Poder NÃO deve mudar a leitura do Scouter em nada.
-    it('efeito de poderes[] com atributo:"vida"/propriedade:"mformas" NÃO altera a Ascensão/Prestígio usada pelo Poder, mesmo quando "vida" é o gargalo do mínimo entre as 6 categorias', () => {
+    // Se o mformas de vida de um Poder vazasse pra Ascensão, a leitura mudaria por outro fator
+    // além do x60 do Poder direto. A referência é a mesma ficha com o efeito escrito como
+    // poder_direto mformas 60 (que nunca entra em getBuffs): as leituras têm de ser idênticas.
+
+    it('efeito de poderes[] com atributo:"vida"/propriedade:"mformas" não altera a Ascensão/Prestígio (só multiplica x60 como Poder direto), mesmo quando "vida" é o gargalo do mínimo entre as 6 categorias', () => {
         const ficha = fichaComGargaloDeVida({
             poderes: [{ nome: 'Forma Vital Extrema', ativa: false, efeitos: [{ atributo: 'vida', propriedade: 'mformas', valor: 60 }] }],
         });
@@ -322,11 +310,19 @@ describe('MarcadosPanel — Grimório (poderes[]) não infla o Poder INDIRETAMEN
         rerender(<MarcadosPanel />);
         const valorLigado = lerPoderGlobalExibido();
 
-        expect(valorLigado).toBe(valorDesligado);
+        // 3 algarismos significativos na leitura: a razão pode fugir de 60 em no máximo ~1%.
+        expect(Math.abs(valorLigado / valorDesligado - 60)).toBeLessThan(0.6);
 
         mockState.updateFicha((f) => { f.poderes[0].ativa = false; });
         rerender(<MarcadosPanel />);
         const valorRevertido = lerPoderGlobalExibido();
         expect(valorRevertido).toBe(valorDesligado);
+
+        cleanup();
+        montarMockUseStoreReativo(fichaComGargaloDeVida({
+            poderes: [{ nome: 'Direto', ativa: true, efeitos: [{ atributo: 'poder_direto', propriedade: 'mformas', valor: 60 }] }],
+        }));
+        render(<MarcadosPanel />);
+        expect(lerPoderGlobalExibido()).toBe(valorLigado);
     });
 });

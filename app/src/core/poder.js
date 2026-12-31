@@ -12,6 +12,13 @@ import { getMultiplicadorBonusArma } from './classesMecanicas.js';
 import { fatorAdaptacao } from './adaptacao.js';
 import { chaveReliquiaEmUso } from './acessoArmaEspiritual.js';
 import { efeitosDaEntropia } from './entropia.js';
+import { efeitosDaArmaEspiritual } from './armaEspiritualEfeitos.js';
+import { itemAnulado } from './anulacao.js';
+import { viraPoderDireto, entradasDePoderDireto } from './multiplicadorComoPoder.js';
+
+const minusculoAtr = (e) => String((e && e.atributo) || '').toLowerCase();
+const ROTULOS_ALVO = { todos_status: 'Status', todas_energias: 'Energias', energiaesp: 'Energia Espiritual', geral: 'Geral', status: 'Status' };
+const rotuloAlvo = (a) => ROTULOS_ALVO[a] || (a ? a.charAt(0).toUpperCase() + a.slice(1) : 'Status');
 import { ehPropriedadeMultiplicador, passaQuandoMultiplicador, montarContextoDeCombate } from './efeitosCondicionais.js';
 import { divisorIndividualDaFicha } from './singularidadeAcesso.js';
 
@@ -381,15 +388,34 @@ export function getPoderDiretoMultiplier(ficha, fontes = null) {
                 else if (grupos.hasOwnProperty(prop)) { grupos[prop][val < 1 || e.bonus ? 'bonus' : 'fator'] += val; if (fontes) fontes.push({ nome, propriedade: prop, valor: val }); }
             });
         };
+        const somarEntrada = (prop, val, bonus) => {
+            if (prop === 'munico') unicos.push(val);
+            else if (grupos.hasOwnProperty(prop)) grupos[prop][bonus ? 'bonus' : 'fator'] += val;
+        };
 
+        // ⚡ Poderes do Grimório: o Poder direto e os multiplicadores de Status/Vida/Energia/Dano (que viram Poder direto do
+        // mesmo tipo) entram juntos, e em cada Poder fica só o maior de cada tipo (core/multiplicadorComoPoder.js).
         (ficha.poderes || []).forEach(p => {
-            if (!p) return;
+            // 🚫 Poder anulado (core/anulacao.js): nada dele conta até o próximo turno do portador, igual ao getBuffs.
+            if (!p || itemAnulado(ficha, 'poderes', p.id)) return;
             const resolved = resolverEfeitosEntidade(p, ficha);
             const nome = `Poder: ${p.nome || 'sem nome'}`;
-            if (p.ativa) processar(resolved.efeitos, nome);
-            processar(resolved.efeitosPassivos, nome);
             const cfg = efeitosDaConfigAtiva(p);
-            if (cfg) { processar(cfg.efeitos, nome); processar(cfg.efeitosPassivos, nome); }
+            const todos = [
+                ...(p.ativa && Array.isArray(resolved.efeitos) ? resolved.efeitos : []),
+                ...(Array.isArray(resolved.efeitosPassivos) ? resolved.efeitosPassivos : []),
+                ...(cfg && Array.isArray(cfg.efeitos) ? cfg.efeitos : []),
+                ...(cfg && Array.isArray(cfg.efeitosPassivos) ? cfg.efeitosPassivos : []),
+            ].filter(e => {
+                if (!e || !(minusculoAtr(e) === 'poder_direto' || viraPoderDireto(e))) return false;
+                if (!e.quando || !ehPropriedadeMultiplicador((e.propriedade || '').toLowerCase())) return true;
+                if (!contextoMult) contextoMult = montarContextoDeCombate(ficha);
+                return passaQuandoMultiplicador(e, contextoMult);
+            });
+            entradasDePoderDireto(todos).forEach(x => {
+                somarEntrada(x.propriedade, x.valor, x.bonus);
+                if (fontes) fontes.push({ nome: x.convertido ? `${nome} (${rotuloAlvo(x.atributo)} → Poder)` : nome, propriedade: x.propriedade, valor: x.valor });
+            });
         });
 
         // 🔥 Pactos/Entidades Seladas (ficha.seresSelados) também podem carregar um
@@ -407,6 +433,11 @@ export function getPoderDiretoMultiplier(ficha, fontes = null) {
 
         // 🌀 Entropia da Entidade (core/entropia.js): as ativas com efeito de Poder Direto.
         processar(efeitosDaEntropia(ficha), 'Entropia');
+
+        // ⚔️ Relíquia em uso (Arma Espiritual ou Fantasma Nobre): o Poder direto dos Buffs do estado em vigor
+        // (core/armaEspiritualEfeitos.js; ex.: a Runa de Multiplicação da EA, x10 Base, x20 Verdadeira, x40 Fantasma).
+        const efeitosReliquia = efeitosDaArmaEspiritual(ficha);
+        processar(efeitosReliquia, `Relíquia: ${(efeitosReliquia[0] && efeitosReliquia[0].nome) || 'em uso'}`);
 
         // 🎒 Itens equipados: mesma regra do getBuffs (core/attributes.js).
         (ficha.inventario || []).forEach(item => {

@@ -159,33 +159,26 @@ describe('MarcadosPanel — Sincronização Grimório -> Scouter: ficha.ataquesE
         expect(comDuasEntradas).toBe(comUmaEntradaSomada);
     });
 
-    // 🔥 Mudança de comportamento intencional: getGlobalMultipliers() agora ignora
-    // qualquer efeito estruturado vindo de ficha.poderes (Grimório — Habilidades/
-    // Formas/Poderes), inclusive os com atributo:'geral'/'dano'. Só o texto livre
-    // (MBASE:/MGERAL:/etc) das categorias legadas (passivas/habilidades/
-    // transformacoes/magias/relicarios/itens/ataquesElementais) continua somando
-    // nos totais compartilhados — o Grimório usa agora o campo dedicado
-    // "PODER (Direto)" (atributo:'poder_direto') para afetar o Scouter.
-    it('um poder ativo estruturado (mgeral: +8) do Grimório NÃO soma mais nos totais globais; ataquesElementais (MBASE: +5) continua somando normalmente', () => {
-        const semNenhumBuff = renderELerPoderGlobal({});
-        const apenasAtaque = renderELerPoderGlobal({
-            ataquesElementais: [{ nome: 'Ataque MBASE', equipado: true, descricao: 'MBASE: +5' }],
-        });
-        const apenasPoder = renderELerPoderGlobal({
-            poderes: [{ nome: 'Poder MGERAL', ativa: true, efeitos: [{ atributo: 'geral', propriedade: 'mgeral', valor: 8 }] }],
-        });
-        const combinacaoAtaqueEPoder = renderELerPoderGlobal({
-            ataquesElementais: [{ nome: 'Ataque MBASE', equipado: true, descricao: 'MBASE: +5' }],
-            poderes: [{ nome: 'Poder MGERAL', ativa: true, efeitos: [{ atributo: 'geral', propriedade: 'mgeral', valor: 8 }] }],
-        });
+    // Um efeito estruturado de ficha.poderes (Grimório) não soma nos totais globais (MBASE/MGERAL...):
+    // o multiplicador vale como Poder direto do mesmo tipo, que multiplica a leitura por fora.
+    // Sem outra fonte de Poder direto, mgeral 8 = x8. O texto livre das categorias legadas
+    // (ataquesElementais etc.) continua somando nos totais globais.
+    it('um poder ativo estruturado (mgeral: +8) do Grimório entra como Poder direto x8; ataquesElementais (MBASE: +5) continua somando nos totais globais', () => {
+        const poderes = [{ nome: 'Poder MGERAL', ativa: true, efeitos: [{ atributo: 'geral', propriedade: 'mgeral', valor: 8 }] }];
+        const poderesDiretos = [{ nome: 'Direto', ativa: true, efeitos: [{ atributo: 'poder_direto', propriedade: 'mgeral', valor: 8 }] }];
+        const ataquesElementais = [{ nome: 'Ataque MBASE', equipado: true, descricao: 'MBASE: +5' }];
 
-        // O poder do Grimório sozinho não move a leitura (mgeral:+8 é ignorado).
-        expect(apenasPoder).toBe(semNenhumBuff);
-        // O ataque elemental (categoria legada, texto livre) continua valendo normalmente.
+        const semNenhumBuff = renderELerPoderGlobal({});
+        const apenasAtaque = renderELerPoderGlobal({ ataquesElementais });
+        const apenasPoder = renderELerPoderGlobal({ poderes });
+        const combinacaoAtaqueEPoder = renderELerPoderGlobal({ ataquesElementais, poderes });
+
+        // Leituras com 3 algarismos significativos: a razão pode fugir de 8 em ~1%.
+        expect(Math.abs(apenasPoder / semNenhumBuff - 8)).toBeLessThan(0.09);
+        expect(apenasPoder).toBe(renderELerPoderGlobal({ poderes: poderesDiretos }));
         expect(apenasAtaque).toBeGreaterThan(semNenhumBuff);
-        // Combinar os dois produz a MESMA leitura que só o ataque elemental sozinho —
-        // o poder do Grimório não contribui em nada para o total.
-        expect(combinacaoAtaqueEPoder).toBe(apenasAtaque);
+        expect(Math.abs(combinacaoAtaqueEPoder / apenasAtaque - 8)).toBeLessThan(0.09);
+        expect(combinacaoAtaqueEPoder).toBe(renderELerPoderGlobal({ ataquesElementais, poderes: poderesDiretos }));
     });
 
     it('deletado=true numa entrada equipada de ataquesElementais EXCLUI a entrada do cálculo (mesmo guard !item.deletado compartilhado por todas as categorias)', () => {

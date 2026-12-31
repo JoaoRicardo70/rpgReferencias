@@ -63,8 +63,9 @@ describe('bônus (abaixo de 1), negativos, zero e inválidos', () => {
         expect(mult([pd('mgeral', v)])).toBe(1);
         expect(mult([pd('mgeral', 50), pd('mgeral', v)])).toBe(50);
     });
-    it('efeito nulo, outro atributo e propriedade desconhecida são ignorados', () => {
-        expect(mult([null, { atributo: 'forca', propriedade: 'mgeral', valor: 9 }, pd('base', 9)])).toBe(1);
+    it('efeito nulo e propriedade base são ignorados; multiplicador de Status de Poder vira Poder direto (x9)', () => {
+        expect(mult([null, { atributo: 'forca', propriedade: 'mgeral', valor: 9 }, pd('base', 9)])).toBe(9);
+        expect(mult([null, { atributo: 'forca', propriedade: 'base', valor: 9 }, pd('base', 9)])).toBe(1);
     });
 });
 

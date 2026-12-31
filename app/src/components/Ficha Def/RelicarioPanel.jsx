@@ -513,12 +513,12 @@ function PreencherEA() {
     const { minhaFicha, updateFicha, callSave, reliquia } = useRelicario();
     const arma = minhaFicha?.[reliquia];
     if (!arma || !ehAEA(arma)) return null;
-    const falta = oQueFaltaNaEA(arma);
+    const falta = oQueFaltaNaEA(arma, reliquia);
     if (falta.length === 0) return null;
     const preencher = () => {
-        if (!window.confirm(`Preencher ${arma.nome || 'a EA'} com a versão Terra 0 (LV20) do documento?\n\nSó o que está vazio: ${falta.map(f => f.rotulo).join(', ')}.\nNome, epíteto, dano, imagens e buffs ficam como estão.`)) return;
+        if (!window.confirm(`Preencher ${arma.nome || 'a EA'} com a versão Terra 0 (LV20) do documento?\n\nSó o que está vazio: ${falta.map(f => f.rotulo).join(', ')}.\nNome, epíteto, dano, imagens e os Buffs já escritos ficam como estão (o Poder direto da Runa só entra no estágio que ainda não tem nenhum Buff).`)) return;
         let feitos = [];
-        updateFicha(f => { if (f[reliquia]) feitos = preencherEA(f[reliquia]); });
+        updateFicha(f => { if (f[reliquia]) feitos = preencherEA(f[reliquia], Date.now(), reliquia); });
         if (feitos.length) callSave();
     };
     return (
@@ -789,7 +789,7 @@ function BlocoEfeitosReais({ estado }) {
             </div>
             {isMestre ? (
                 <>
-                    <EditorBuffs buffs={buffs} onChange={gravarBuffs} rotulo="Buffs enquanto equipada" />
+                    <EditorBuffs buffs={buffs} onChange={gravarBuffs} rotulo="Buffs enquanto equipada" comPoderDireto />
                     <EstadosGolpeEditor colecao={reliquia} estado={estado} />
                     <SuporteEditor colecao={reliquia} estado={estado} />
                 </>

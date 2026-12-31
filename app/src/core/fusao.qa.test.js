@@ -3,7 +3,7 @@ import {
     criarFusao, definirFusaoPerfeita, atualizarFusao, previaFusao, podeFundir, itensParaFundir, lerFusao,
     categoriasDaFusao, conflitoDeFusao, fusaoParaCopia,
 } from './fusao.js';
-import { efeitosPerfeitos } from './fusaoConta.js';
+import { efeitosPerfeitos, multiplicadoresDaFusao } from './fusaoConta.js';
 import { efeitosDoEstagio } from './estagios.js';
 import { resolverEfeitosEntidade } from './efeitos-resolver.js';
 import { getPoderDiretoMultiplier } from './poder.js';
@@ -15,7 +15,7 @@ import { renomearNasReferencias } from './requisitosHabilidade.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const ef = (propriedade, valor, extra = {}) => ({ atributo: 'poder_direto', propriedade, valor: String(valor), ...extra });
-const st = (propriedade, valor) => ({ atributo: 'forca', propriedade, valor: String(valor) });
+const st = (propriedade, valor, atributo = 'forca') => ({ atributo, propriedade, valor: String(valor) });
 const poder = (id, nome, efeitos, extra = {}) => ({ id, nome, categoria: 'forma', ativa: false, efeitos, efeitosPassivos: [], ...extra });
 const vital = () => ({ base: 100000000, mBase: 1, mGeral: 1, mFormas: 1, mAbsoluto: 1, mUnico: '1.0', atual: 100 });
 const fichaCom = (poderes, extra = {}) => ({
@@ -81,18 +81,63 @@ describe('contas da Fusão (calculadas à mão)', () => {
         expect(estados(f, [1, 2, 3])).toEqual({ imperfeita: 8.5, perfeita: 19.5 });
     });
 
-    it('atributo: força 900 e 50000; penalidade mformas 0,5 fica somando', () => {
+    // Os multiplicadores de Força da Fusão (um Poder) valem como Poder direto, não no getBuffs.
+    const forca = () => {
         const f = dois([st('mformas', 50), st('mgeral', 4)], [st('mformas', 50), st('mgeral', 5)]);
         fundir(f, [1, 2]);
         ligarPoderNoRascunho(f, 900);
-        expect(getMultiplicadorTotal(f, 'forca')).toBe(900);
+        return f;
+    };
+    it('atributo: força Imperfeita 900 = (50 + 50) x (4 + 5)', () => {
+        expect(getPoderDiretoMultiplier(forca())).toBe(900);
+    });
+
+    it('atributo: força Perfeita 50000 = (50 x 50) x (4 x 5)', () => {
+        const f = forca();
         definirFusaoPerfeita(f, 900, true);
-        expect(getMultiplicadorTotal(f, 'forca')).toBe(50000);
+        expect(getPoderDiretoMultiplier(f)).toBe(50000);
+        expect(getBuffs(f, 'forca')._hasBuff.mformas).toBe(false);
+        expect(getBuffs(f, 'forca')._hasBuff.mgeral).toBe(false);
+    });
+
+    // Força mformas vale como Poder direto, então 0,5 é bônus (x1,5), como no Poder direto escrito à mão.
+    it('atributo: mformas 50 e 0,5 (bônus x1,5): Imperfeita soma 50 + 0,5 = x50,5; Perfeita multiplica 50 x 1,5 = x75', () => {
         const g = dois([st('mformas', 50)], [st('mformas', 0.5)]);
         fundir(g, [1, 2]);
         ligarPoderNoRascunho(g, 900);
+        expect(getPoderDiretoMultiplier(g)).toBe(50.5);
         definirFusaoPerfeita(g, 900, true);
-        expect(getBuffs(g, 'forca').mformas).toBe(50.5);
+        expect(getPoderDiretoMultiplier(g)).toBe(75);
+    });
+
+    // Ficha antiga (sem conversão): a conta da Fusão segue o motor, só o maior de cada tipo DENTRO de cada origem.
+    it('duas origens como a Fênix Negra antiga (Poder x40 + Status x50 Absoluto): cada uma vale x50; Imperfeita 100, Perfeita 2500', () => {
+        const origem = () => [{ nome: 'pd', atributo: 'poder_direto', propriedade: 'mabs', valor: 40 }, st('mabs', 50, 'todos_status')];
+        const g = dois(origem(), origem());
+        fundir(g, [1, 2]);
+        ligarPoderNoRascunho(g, 900);
+        expect(getPoderDiretoMultiplier(g)).toBe(100);
+        definirFusaoPerfeita(g, 900, true);
+        expect(getPoderDiretoMultiplier(g)).toBe(2500);
+    });
+
+    it('origem com 4 Status x32 Geral (como a Fênix Roxa antiga) e outra com Poder x2: vale 32 e 2; Imperfeita 34, Perfeita 64', () => {
+        const g = dois(['inteligencia', 'sabedoria', 'stamina', 'energiaEsp'].map(a => st('mgeral', 32, a)), [{ nome: 'pd', atributo: 'poder_direto', propriedade: 'mgeral', valor: 2 }]);
+        fundir(g, [1, 2]);
+        ligarPoderNoRascunho(g, 900);
+        expect(getPoderDiretoMultiplier(g)).toBe(34);
+        expect(multiplicadoresDaFusao(g.poderes.find(p => p.fusao)).map(m => m.automatico)).toEqual([34]);
+        definirFusaoPerfeita(g, 900, true);
+        expect(getPoderDiretoMultiplier(g)).toBe(64);
+    });
+
+    it('atributo de Status e Poder direto do mesmo tipo entram no mesmo grupo da Perfeita: todos_status x50 e poder_direto x50 = x2500', () => {
+        const g = dois([st('mabs', 50, 'todos_status')], [{ nome: 'pd', atributo: 'poder_direto', propriedade: 'mabs', valor: 50 }]);
+        fundir(g, [1, 2]);
+        ligarPoderNoRascunho(g, 900);
+        expect(getPoderDiretoMultiplier(g)).toBe(100);
+        definirFusaoPerfeita(g, 900, true);
+        expect(getPoderDiretoMultiplier(g)).toBe(2500);
     });
 
     it('o que não é multiplicador (base) fica igual', () => {
@@ -101,7 +146,8 @@ describe('contas da Fusão (calculadas à mão)', () => {
         definirFusaoPerfeita(f, 900, true);
         ligarPoderNoRascunho(f, 900);
         expect(getBuffs(f, 'forca').base).toBe(60);
-        expect(getBuffs(f, 'forca').mformas).toBe(6);
+        expect(getBuffs(f, 'forca')._hasBuff.mformas).toBe(false);
+        expect(getPoderDiretoMultiplier(f)).toBe(6); // Perfeita: 2 x 3, agora no Poder direto
     });
 
     it('não altera as origens', () => {

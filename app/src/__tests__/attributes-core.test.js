@@ -9,6 +9,7 @@ import {
     getMultiplicadorTotal,
     getMaximo,
 } from '../core/attributes.js';
+import { getPoderDiretoMultiplier } from '../core/poder.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -42,6 +43,12 @@ function efeito(propriedade, atributo, valor) {
 
 function itemEquipado(efeitos = [], efeitosPassivos = []) {
     return { equipado: true, efeitos, efeitosPassivos };
+}
+
+// Multiplicador de Status num Poder do Grimório vira Poder direto (não entra no getBuffs);
+// para testar o mecanismo de multiplicador a fonte é um Pacto sincronizado.
+function comPacto(efeitos, overrides = {}) {
+    return fichaBase({ seresSelados: [{ ativo: true, efeitos, efeitosPassivos: [] }], ...overrides });
 }
 
 // ---------------------------------------------------------------------------
@@ -229,40 +236,28 @@ describe('getPoderTotalDaAbaPoderes', () => {
     });
 
     it('calcula produto de mbase * mgeral * mformas * mabs', () => {
-        const ficha = fichaBase({
-            poderes: [
-                poderAtivo([
+        const ficha = comPacto([
                     efeito('mbase', 'forca', 2.0),
                     efeito('mgeral', 'forca', 3.0),
-                ]),
-            ],
-        });
+                ]);
         const total = getPoderTotalDaAbaPoderes(ficha, 'forca');
         expect(total).toBe(6.0);
     });
 
     it('munico e multiplicado no produto final', () => {
-        const ficha = fichaBase({
-            poderes: [
-                poderAtivo([
+        const ficha = comPacto([
                     efeito('mbase', 'forca', 2.0),
                     efeito('munico', 'forca', 3.0),
-                ]),
-            ],
-        });
+                ]);
         const total = getPoderTotalDaAbaPoderes(ficha, 'forca');
         expect(total).toBe(6.0);
     });
 
     it('multiplos munico sao multiplicados entre si', () => {
-        const ficha = fichaBase({
-            poderes: [
-                poderAtivo([
+        const ficha = comPacto([
                     efeito('munico', 'forca', 2.0),
                     efeito('munico', 'forca', 4.0),
-                ]),
-            ],
-        });
+                ]);
         const total = getPoderTotalDaAbaPoderes(ficha, 'forca');
         expect(total).toBe(8.0);
     });
@@ -279,23 +274,17 @@ describe('isStatBuffed', () => {
     });
 
     it('retorna true quando multiplicador total > 1.0 para o stat', () => {
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'forca', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'forca', 2.0)]);
         expect(isStatBuffed(ficha, 'forca')).toBe(true);
     });
 
     it('retorna false para stat diferente do buffado', () => {
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'forca', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'forca', 2.0)]);
         expect(isStatBuffed(ficha, 'destreza')).toBe(false);
     });
 
     it('statKey "status" retorna true se qualquer status fisico estiver buffado', () => {
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'destreza', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'destreza', 2.0)]);
         expect(isStatBuffed(ficha, 'status')).toBe(true);
     });
 
@@ -305,9 +294,7 @@ describe('isStatBuffed', () => {
     });
 
     it('statKey "status" NAO e afetado apenas por buff de mana (energia)', () => {
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'mana', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'mana', 2.0)]);
         expect(isStatBuffed(ficha, 'status')).toBe(false);
     });
 });
@@ -442,18 +429,13 @@ describe('getMultiplicadorTotal', () => {
 
     it('quando buff de mbase existe, soma ficha + buff (tratando 1.0 da ficha como 0)', () => {
         // ficha.mBase = '1.0' (default) + buff de 2.0 => (0) + 2.0 = 2.0
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'forca', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'forca', 2.0)]);
         expect(getMultiplicadorTotal(ficha, 'forca')).toBe(2.0);
     });
 
     it('quando buff de mbase existe e ficha tem mBase customizado, soma ficha + buff', () => {
         // ficha.mBase = '3.0' (nao default) + buff de 2.0 => 3.0 + 2.0 = 5.0
-        const ficha = fichaBase({
-            forca: { base: 1000, mBase: '3.0', mGeral: '1.0', mFormas: '1.0', mAbsoluto: '1.0', mUnico: '1.0' },
-            poderes: [poderAtivo([efeito('mbase', 'forca', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'forca', 2.0)], { forca: { base: 1000, mBase: '3.0', mGeral: '1.0', mFormas: '1.0', mAbsoluto: '1.0', mUnico: '1.0' } });
         expect(getMultiplicadorTotal(ficha, 'forca')).toBe(5.0);
     });
 
@@ -481,9 +463,7 @@ describe('getMaximo', () => {
     });
 
     it('inclui multiplicadores nos calculos', () => {
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'forca', 2.0)])],
-        });
+        const ficha = comPacto([efeito('mbase', 'forca', 2.0)]);
         // base = 1000, mult = 2.0 => 2000
         expect(getMaximo(ficha, 'forca')).toBe(2000);
     });
@@ -561,14 +541,19 @@ describe('integracao — passivas, poderes e inventario juntos', () => {
         expect(buffsSemPassivas.base).toBe(100);
     });
 
-    it('buff de todos_status via poder ativo afeta todos os status fisicos', () => {
-        const ficha = fichaBase({
-            poderes: [poderAtivo([efeito('mbase', 'todos_status', 3.0)])],
-        });
+    it('buff de todos_status via pacto ativo afeta todos os status fisicos', () => {
+        const ficha = comPacto([efeito('mbase', 'todos_status', 3.0)]);
         expect(getBuffs(ficha, 'forca').mbase).toBe(3.0);
         expect(getBuffs(ficha, 'destreza').mbase).toBe(3.0);
         // nao afeta mana (energia)
         expect(getBuffs(ficha, 'mana').mbase).toBe(1.0);
+    });
+
+    it('o mesmo todos_status num Poder ativo nao multiplica o Status: vira Poder direto x3', () => {
+        const ficha = fichaBase({ poderes: [poderAtivo([efeito('mbase', 'todos_status', 3.0)])] });
+        expect(getBuffs(ficha, 'forca')._hasBuff.mbase).toBe(false);
+        expect(getMaximo(ficha, 'forca')).toBe(1000);
+        expect(getPoderDiretoMultiplier(ficha)).toBe(3);
     });
 });
 
@@ -592,14 +577,18 @@ describe('getBuffs — ignorarPoderes (5o parametro)', () => {
         expect(semPoderes.base).toBe(200);
     });
 
-    it('ignorarPoderes=true tambem exclui efeitos passivos e multiplicadores (mgeral) vindos de poderes[]', () => {
+    it('ignorarPoderes=true tambem exclui efeitos passivos de poderes[]; o mgeral de Poder nunca entra no getBuffs (vira Poder direto x8)', () => {
         const ficha = fichaBase({
-            poderes: [poderInativo([], [efeito('mgeral', 'geral', 8)])],
+            poderes: [poderInativo([], [efeito('base', 'forca', 70), efeito('mgeral', 'geral', 8)])],
         });
         const comPoderes = getBuffs(ficha, 'forca', false, false, false);
         const semPoderes = getBuffs(ficha, 'forca', false, false, true);
 
-        expect(comPoderes.mgeral).toBe(8);
+        expect(comPoderes.base).toBe(70);
+        expect(semPoderes.base).toBe(0);
+        expect(comPoderes.mgeral).toBe(1.0);
+        expect(comPoderes._hasBuff.mgeral).toBe(false);
+        expect(getPoderDiretoMultiplier(ficha)).toBe(8); // passivo vale com o Poder desligado
         expect(semPoderes.mgeral).toBe(1.0);
         expect(semPoderes._hasBuff.mgeral).toBe(false);
     });

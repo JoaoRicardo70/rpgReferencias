@@ -129,16 +129,19 @@ export function definirFusaoPerfeita(ficha, id, perfeita) {
 }
 
 // Põe à mão o valor de um multiplicador na Imperfeita (vazio = volta para a soma automática). false se o valor não serve ou não mudou.
-export function definirValorImperfeita(ficha, id, chave, valor) {
+// `chaveAntiga` (opcional, core/fusaoConta.js): a chave de antes da regra do Poder direto; o valor gravado nela sai junto.
+export function definirValorImperfeita(ficha, id, chave, valor, chaveAntiga = '') {
     const p = acharPoder(ficha, id);
     const f = lerFusao(p);
     const vazio = String(valor ?? '').trim() === '';
     const novo = vazio ? null : valorManualValido(valor);
     if (!f || !chave || (!vazio && novo === null)) return false;
+    const antiga = chaveAntiga && chaveAntiga !== chave ? chaveAntiga : '';
+    const temAntiga = !!antiga && (f.manuais || []).some(m => m.chave === antiga);
     const atual = (f.manuais || []).find(m => m.chave === chave)?.valor ?? null;
-    if (atual === (novo === null ? null : String(novo))) return false;
+    if (!temAntiga && atual === (novo === null ? null : String(novo))) return false;
     const { manuais = [], ...resto } = f;
-    const outros = manuais.filter(m => m.chave !== chave);
+    const outros = manuais.filter(m => m.chave !== chave && (!antiga || m.chave !== antiga));
     const novos = novo === null ? outros : [...outros, { chave, valor: String(novo) }];
     mudarMantendoVitais(ficha, p, () => { p.fusao = { ...resto, ...(novos.length ? { manuais: novos } : {}) }; });
     return true;

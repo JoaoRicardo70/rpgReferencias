@@ -6,6 +6,7 @@ import {
 } from './estagios';
 import { resolverEfeitosEntidade } from './efeitos-resolver';
 import { getBuffs, getMaximo } from './attributes';
+import { getPoderDiretoMultiplier } from './poder';
 
 const BASE = [{ atributo: 'geral', propriedade: 'mgeral', valor: 10 }];
 
@@ -268,14 +269,21 @@ describe('core/efeitos-resolver — marcos', () => {
         expect(resolverEfeitosEntidade(item).efeitos).toBe(BASE);
         expect(resolverEfeitosEntidade(null)).toEqual({ efeitos: [], efeitosPassivos: [] });
     });
-    it('getBuffs/getMaximo no 7º: mgeral 120 e munico 1.5 aplicados', () => {
+    it('no 7º o marco vale como Poder direto (mgeral 120 x munico 1.5); o Status não é mais multiplicado', () => {
         const ficha = (n) => ({ forca: { base: 100 }, vida: { base: 100 }, poderes: [portoes(n)], inventario: [], passivas: [], seresSelados: [], combate: {} });
-        const b7 = getBuffs(ficha(7), 'forca');
-        expect(b7.mgeral).toBe(120);
-        expect(b7.munico).toEqual([1.5]);
-        const b6 = getBuffs(ficha(6), 'forca');
-        expect(b6.mgeral).toBe(60);
-        expect(b6.munico).toEqual([]);
-        expect(getMaximo(ficha(7), 'forca')).toBeGreaterThan(getMaximo(ficha(6), 'forca'));
+        const fontes7 = [];
+        expect(getPoderDiretoMultiplier(ficha(7), fontes7)).toBe(180); // 120 x 1,5 (marco, crescimento 0)
+        expect(fontes7.map(f => [f.propriedade, f.valor])).toEqual([['mgeral', 120], ['munico', 1.5]]);
+        const fontes6 = [];
+        expect(getPoderDiretoMultiplier(ficha(6), fontes6)).toBe(60); // base 10 x (1 + 5 x 100%), sem munico
+        expect(fontes6.map(f => [f.propriedade, f.valor])).toEqual([['mgeral', 60]]);
+        const semPoder = { ...ficha(7), poderes: [] };
+        ['forca', 'vida'].forEach(k => {
+            const b = getBuffs(ficha(7), k);
+            expect(b._hasBuff.mgeral).toBe(false);
+            expect(b.munico).toEqual([]);
+            expect(getMaximo(ficha(7), k)).toBe(getMaximo(semPoder, k));
+            expect(getMaximo(ficha(6), k)).toBe(getMaximo(semPoder, k));
+        });
     });
 });

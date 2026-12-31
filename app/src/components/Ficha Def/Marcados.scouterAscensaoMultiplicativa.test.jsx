@@ -396,10 +396,9 @@ describe('MarcadosPanel — multiplicadorAscensao compõe multiplicativamente co
     // Ficha com vida=60.000.000.000 (Poder_Base=1e11, amortecido (^0,9) ≈ 7.943.282.347,24),
     // ascensaoBase=3, forma ativa em Vida (vida.mFormas=2, campo ESTÁTICO, fora
     // do Grimório — soma (2-1)=1 ao grupo MFORMAS -> glob.finalF=1+1=2). O
-    // buff MGERAL:+5 vem de ficha.poderes (Grimório), que agora é IGNORADO
-    // pelo cálculo do Scouter (ver Marcados.scouterFormaReatividade.test.jsx)
-    // -> glob.totalDano fica em 1 (finalB=finalG=finalA=finalUni=1, sem mais
-    // nenhuma fonte).
+    // MGERAL:+5 vem de um Poder do Grimório: multiplicador de Status de Poder vale
+    // como Poder direto do mesmo tipo (x5), aplicado DEPOIS da injeção de Ascensão
+    // (mesmo estágio do mUnico). Não entra em glob.totalDano (que fica em 1).
     // 🔽 vida bumped em sessões sucessivas (600.000 -> 600.000.000 -> 60.000.000.000,
     // acompanhando os aumentos de ESCALA_PODER_CALCULADO) pra manter dígitos suficientes
     // depois da divisão — e divisores.vida MINÚSCULO (1e-12) adicionado pela mesma razão dos
@@ -413,12 +412,13 @@ describe('MarcadosPanel — multiplicadorAscensao compõe multiplicativamente co
     // poderMultiplicado escala EXATAMENTE pela mesma razão de multiplicadorAscensao
     // (1.1^3/1.1^1=1.1^2=1,21) — prova que o multiplicador de Ascensão se combina
     // multiplicativamente com finalF (que ficou fixo em 2 nos dois casos), em vez de
-    // interferir ou ser sobrescrito por ele. O buff MGERAL do Grimório fica de fora da conta
-    // nos dois casos (totalDano=1), confirmando a exclusão do Grimório do cálculo do Scouter.
+    // interferir ou ser sobrescrito por ele. O Poder direto x5 (do MGERAL:+5 do Grimório)
+    // multiplica os dois casos por igual: baseline = 34.950.442.327,87 x 5 = 174.752.211.639,34;
+    // combinado = 84.580.070.433,44 x 5 = 422.900.352.167,21.
     const PODER_COM_ASCENSAO_BASELINE_FORMA = 34950442327.86841;
     const PODER_COM_ASCENSAO_COMBINADO = 84580070433.44157;
 
-    it('combina Ascensão (multiplicadorAscensao=1,331) com Forma estática ativa (finalF=2); o buff MGERAL:+5 do Grimório é ignorado', () => {
+    it('combina Ascensão (multiplicadorAscensao=1,331) com Forma estática ativa (finalF=2) e com o MGERAL:+5 do Grimório como Poder direto x5', () => {
         const fichaBase = () => fichaMinimaScouter({
             vida: { base: 60000000000, mFormas: 2 },
             divisores: { vida: 0.000000000001 },
@@ -434,8 +434,8 @@ describe('MarcadosPanel — multiplicadorAscensao compõe multiplicativamente co
         render(<MarcadosPanel />);
         const leituraCombinada = lerPoderGlobalExibido();
 
-        expect(leituraBaseline).toBe(exibirPoder(PODER_COM_ASCENSAO_BASELINE_FORMA));
-        expect(leituraCombinada).toBe(exibirPoder(PODER_COM_ASCENSAO_COMBINADO));
+        expect(leituraBaseline).toBe(exibirPoder(PODER_COM_ASCENSAO_BASELINE_FORMA * 5));
+        expect(leituraCombinada).toBe(exibirPoder(PODER_COM_ASCENSAO_COMBINADO * 5));
         expect(leituraCombinada).toBeGreaterThan(leituraBaseline);
     });
 });

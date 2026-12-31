@@ -5,6 +5,7 @@ import { PoderesFormProvider, usePoderesForm } from './PoderesFormContext';
 import useStore from '../../stores/useStore';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { getMaximo } from '../../core/attributes';
+import { getPoderDiretoMultiplier } from '../../core/poder';
 
 // ---------------------------------------------------------------------------
 // QA — PoderesFormContext.jsx > deletarFormaPoder(poderId, formaId): mesmo bugfix
@@ -75,8 +76,29 @@ describe('PoderesFormContext — deletarFormaPoder(): apagar uma sub-Forma SEM e
     });
 });
 
-describe('PoderesFormContext — deletarFormaPoder(): apagar a sub-Forma ATIVA com efeito em mFormas encolhe o máximo e rescala ".atual" no mesmo golpe', () => {
-    it('apagar a sub-Forma atualmente ativa (com efeito mformas) encolhe o máximo de vida e rescala ".atual" proporcionalmente, sem deixar acima do novo teto', () => {
+describe('PoderesFormContext — deletarFormaPoder(): apagar a sub-Forma ATIVA encolhe o máximo e rescala ".atual" no mesmo golpe', () => {
+    // O máximo vital só é mexido pelo bônus fixo (propriedade 'base') de um Poder; o multiplicador dele vira Poder direto.
+    it('apagar a sub-Forma ativa (com bônus fixo de mana) encolhe o máximo de 200 para 100 e não deixa ".atual" acima do novo teto', () => {
+        const ficha = {
+            mana: { base: 100, atual: 200 },
+            poderes: [{
+                id: 1, nome: 'Bankai', categoria: 'forma', ativa: true, formaAtivaId: 'sf1', efeitos: [],
+                formas: [{ id: 'sf1', nome: 'Sub-Forma Poderosa', efeitos: [{ atributo: 'mana', propriedade: 'base', valor: 100 }] }],
+            }],
+        };
+        montarStore({ minhaFicha: ficha });
+        render(<PoderesFormProvider><Harness /></PoderesFormProvider>);
+
+        expect(getMaximo(ficha, 'mana')).toBe(200); // base 100 + 100 da Forma
+        act(() => { probe.deletarFormaPoder(1, 'sf1'); });
+
+        expect(getMaximo(ficha, 'mana')).toBe(100);
+        expect(ficha.poderes[0].formas.length).toBe(0);
+        expect(ficha.poderes[0].formaAtivaId).toBeNull();
+        expect(ficha.mana.atual).toBe(100);
+    });
+
+    it('apagar a sub-Forma ativa com mformas de vida não muda o máximo nem ".atual"; só tira o Poder direto x2', () => {
         const ficha = {
             vida: { base: 100, atual: 100, mFormas: 1.0 },
             poderes: [{
@@ -88,13 +110,14 @@ describe('PoderesFormContext — deletarFormaPoder(): apagar a sub-Forma ATIVA c
         render(<PoderesFormProvider><Harness /></PoderesFormProvider>);
 
         const maxAntes = getMaximo(ficha, 'vida');
+        expect(getPoderDiretoMultiplier(ficha)).toBe(2);
         act(() => { probe.deletarFormaPoder(1, 'sf1'); });
-        const maxDepois = getMaximo(ficha, 'vida');
 
-        expect(maxDepois).toBeLessThan(maxAntes);
+        expect(getMaximo(ficha, 'vida')).toBe(maxAntes);
+        expect(getPoderDiretoMultiplier(ficha)).toBe(1);
         expect(ficha.poderes[0].formas.length).toBe(0);
         expect(ficha.poderes[0].formaAtivaId).toBeNull();
-        expect(ficha.vida.atual).toBeLessThanOrEqual(maxDepois);
+        expect(ficha.vida.atual).toBe(100);
     });
 
     it('apagar uma sub-Forma que NÃO é a ativa (formaAtivaId aponta pra OUTRA) não mexe no máximo nem em formaAtivaId', () => {
@@ -116,7 +139,8 @@ describe('PoderesFormContext — deletarFormaPoder(): apagar a sub-Forma ATIVA c
         const maxDepois = getMaximo(ficha, 'vida');
 
         expect(ficha.poderes[0].formaAtivaId).toBe('sf1'); // continua apontando pra sf1
-        expect(maxDepois).toBe(maxAntes); // sf1 continua ativa -> máximo inalterado
+        expect(maxDepois).toBe(maxAntes); // máximo inalterado
+        expect(getPoderDiretoMultiplier(ficha)).toBe(2); // sf1 continua ativa: só o mformas 2 dela
         expect(ficha.poderes[0].formas.find(f => f.id === 'sf2')).toBeUndefined();
     });
 });

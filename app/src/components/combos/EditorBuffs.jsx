@@ -1,37 +1,52 @@
 import React, { useState, useCallback } from 'react';
-import { ATRIBUTOS_AGRUPADOS_SEM_ESTADO, getPropriedadesDoAtributo } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS_SEM_ESTADO, GRUPO_PODER_DIRETO, getPropriedadesDoAtributo } from '../../core/efeitos-constants';
+import { PROPRIEDADES_MULTIPLICADOR } from '../../core/multiplicadorComoPoder';
 import { normalizarBuff, descreverBuff, LIMITES } from '../../core/combos';
 import { ATRIBUTO_DANO_DADOS } from '../../core/danoDados';
 import { normalizarQuando } from '../../core/efeitosCondicionais';
 import CondicaoDoEfeito from '../shared/CondicaoDoEfeito';
 
+// ⚡ Poder direto só onde o motor o lê (core/poder.js > getPoderDiretoMultiplier): os Buffs da relíquia em uso (comPoderDireto).
+// Combos e Suporte não o oferecem (lá ele não faria nada). Só multiplicador: mbase, mgeral, mformas, mabs, munico.
+const propriedadesDe = (atributo) => (atributo === 'poder_direto' ? PROPRIEDADES_MULTIPLICADOR : getPropriedadesDoAtributo(atributo));
+
+function buffDePoderDireto(propriedade, valor) {
+    const v = parseFloat(String(valor).replace(',', '.'));
+    if (!Number.isFinite(v) || !PROPRIEDADES_MULTIPLICADOR.includes(propriedade)) return null;
+    if (propriedade === 'munico' && v <= 0) return null;
+    return { nome: '', atributo: 'poder_direto', propriedade, valor: Math.round(v * 1000) / 1000 };
+}
+
 // Lista de buffs (os mesmos efeitos das Habilidades/Poderes: atributo + propriedade + valor) de um golpe ou de um nível de Follow Up.
-export default function EditorBuffs({ buffs, onChange, rotulo = 'Buffs' }) {
+export default function EditorBuffs({ buffs, onChange, rotulo = 'Buffs', comPoderDireto = false }) {
     const [atributo, setAtributo] = useState('dano');
     const [propriedade, setPropriedade] = useState('base');
     const [valor, setValor] = useState('');
     // 🎲 Só o bônus de dado de dano (valor "NdM") aceita condição ("Quando") nos buffs de Combo/Suporte.
     const [quando, setQuando] = useState('');
     const ehDado = atributo === ATRIBUTO_DANO_DADOS;
-    const propriedades = getPropriedadesDoAtributo(atributo);
+    const propriedades = propriedadesDe(atributo);
+    const grupos = comPoderDireto ? [...ATRIBUTOS_AGRUPADOS_SEM_ESTADO, GRUPO_PODER_DIRETO] : ATRIBUTOS_AGRUPADOS_SEM_ESTADO;
 
     const trocarAtributo = useCallback((novo) => {
         // O dado ("20d6") e o número não se misturam: trocar de um para o outro limpa o valor e a condição digitados.
         if ((novo === ATRIBUTO_DANO_DADOS) !== (atributo === ATRIBUTO_DANO_DADOS)) { setValor(''); setQuando(''); }
         setAtributo(novo);
-        const opcoes = getPropriedadesDoAtributo(novo);
+        const opcoes = propriedadesDe(novo);
         setPropriedade((atual) => (opcoes.includes(atual) ? atual : opcoes[0]));
     }, [atributo]);
 
     const adicionar = useCallback(() => {
         const condicao = ehDado ? normalizarQuando(quando) : '';
         if (condicao === null) { window.alert('A condição está incompleta: escolha o estado ou informe o número.'); return; }
-        const novo = normalizarBuff({ atributo, propriedade, valor, ...(condicao ? { quando: condicao } : {}) });
+        const novo = atributo === 'poder_direto'
+            ? (comPoderDireto ? buffDePoderDireto(propriedade, valor) : null)
+            : normalizarBuff({ atributo, propriedade, valor, ...(condicao ? { quando: condicao } : {}) });
         if (!novo || buffs.length >= LIMITES.buffs) { if (!novo && ehDado) window.alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.'); return; }
         onChange([...buffs, novo]);
         setValor('');
         setQuando('');
-    }, [atributo, propriedade, valor, quando, ehDado, buffs, onChange]);
+    }, [atributo, propriedade, valor, quando, ehDado, buffs, onChange, comPoderDireto]);
 
     return (
         <div className="combo-buffs">
@@ -45,7 +60,7 @@ export default function EditorBuffs({ buffs, onChange, rotulo = 'Buffs' }) {
             ))}
             <div className="combo-buff-novo">
                 <select className="input-neon" aria-label="Atributo do buff" value={atributo} onChange={(e) => trocarAtributo(e.target.value)}>
-                    {ATRIBUTOS_AGRUPADOS_SEM_ESTADO.map(g => (
+                    {grupos.map(g => (
                         <optgroup key={g.label} label={g.label}>{g.options.map(o => <option key={o} value={o}>{o}</option>)}</optgroup>
                     ))}
                 </select>

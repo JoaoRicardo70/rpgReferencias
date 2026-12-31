@@ -1,5 +1,5 @@
 // ==========================================
-// 🔀 CONTA DA FUSÃO PERFEITA — lógica pura, sem imports (core/estagios.js depende dela). O resto da Fusão mora em core/fusao.js.
+// 🔀 CONTA DA FUSÃO PERFEITA — lógica pura; só importa core/multiplicadorComoPoder.js, que não importa nada (core/estagios.js depende dela). O resto da Fusão mora em core/fusao.js.
 // Cada efeito que veio de uma origem leva `origemFusao` (1 a 4). Na Fusão Perfeita, o multiplicador que aparece em duas ou mais
 // origens vira um só, com o PRODUTO (x50 e x50 = x2500). Só multiplicam fatores acima de 1: penalidades e o resto ficam como estão.
 // Se o produto não passa da soma (1,5 e 1,5), ficam somando: a Perfeita nunca vale menos que a Imperfeita.
@@ -7,6 +7,8 @@
 // Na Imperfeita, cada multiplicador repetido entre as origens pode ter um valor posto à mão no lugar da soma, guardado em
 //   poder.fusao.manuais: [{ chave, valor }] (a chave é a assinatura do efeito). A Perfeita continua saindo dos valores das origens.
 // ==========================================
+import { viraPoderDireto, fatorDePoderDireto } from './multiplicadorComoPoder.js';
+
 const MULTIPLICADORES = new Set(['mbase', 'mgeral', 'mformas', 'mabs', 'munico']);
 const numero = (v) => { const t = String(v ?? '').trim().replace(',', '.'); return t === '' ? NaN : Number(t); };
 const prop = (e) => String(e.propriedade || '').toLowerCase();
@@ -17,16 +19,21 @@ const multiplicaNaFusao = (e) => !!e && Number(e.origemFusao) >= 1 && MULTIPLICA
 const FORA_DA_ASSINATURA = new Set(['nome', 'valor', 'bonus', 'fixo', 'propriedade', 'origemFusao']);
 // Sem `quando` e 'sempre' são a mesma condição (core/efeitosCondicionais.js). O Firebase apaga null e coleções vazias.
 const semValor = (k, v) => v === undefined || v === null || v === '' || (typeof v === 'object' && Object.keys(v).length === 0) || (k === 'quando' && v === 'sempre');
-const assinatura = (e) => `${prop(e)}|${JSON.stringify(Object.keys(e).filter(k => !FORA_DA_ASSINATURA.has(k) && !semValor(k, e[k])).sort().map(k => [k, e[k]]))}`;
+// ⚡ Multiplicador de Status/Vida/Dano de Poder vale como Poder direto (core/multiplicadorComoPoder.js): entra no mesmo grupo dele.
+const atributoNaConta = (e) => (viraPoderDireto(e) ? 'poder_direto' : e.atributo);
+const assinaturaCom = (e, atributo) => `${prop(e)}|${JSON.stringify(Object.keys(e).filter(k => !FORA_DA_ASSINATURA.has(k) && !semValor(k, e[k])).sort().map(k => [k, k === 'atributo' ? atributo : e[k]]))}`;
+const assinatura = (e) => assinaturaCom(e, atributoNaConta(e));
+// A chave de antes da regra nova (com o atributo do jeito que está), para um valor posto à mão antigo continuar valendo.
+const assinaturaAntiga = (e) => assinaturaCom(e, e.atributo);
 
 // Quanto os multiplicadores iguais de UMA origem valem juntos, pela regra de cada campo (core/poder.js e core/attributes.js).
+// Poder direto e multiplicador convertido seguem o motor (core/multiplicadorComoPoder.js): só o maior dentro da origem.
+// Com `usados` de várias origens (a soma da Imperfeita), o maior é escolhido em cada uma e depois elas somam.
 function fatorDaOrigem(efeitos) {
+    if (atributoNaConta(efeitos[0]) === 'poder_direto') return fatorDePoderDireto(efeitos);
     const ehUnico = prop(efeitos[0]) === 'munico';
     if (ehUnico) return efeitos.reduce((t, e) => t * numero(e.valor), 1);
-    if (efeitos[0].atributo !== 'poder_direto') return efeitos.reduce((t, e) => t + numero(e.valor), 0);
-    let fator = 0, bonus = 0; // Poder Direto: abaixo de 1 é bônus (0,5 = x1,5)
-    efeitos.forEach(e => { const v = numero(e.valor); if (v < 1 || e.bonus) bonus += v; else fator += v; });
-    return (fator || 1) + bonus;
+    return efeitos.reduce((t, e) => t + numero(e.valor), 0);
 }
 
 // Os multiplicadores que se repetem em duas ou mais origens: [{ chave, usados, soma, produto }].
@@ -47,7 +54,7 @@ function gruposRepetidos(efeitos) {
         const produto = fortes.reduce((t, x) => t * x.fator, 1);
         if (fortes.length < 2 || !Number.isFinite(produto)) return;
         const usados = fortes.flatMap(x => x.lista);
-        saida.push({ chave, usados, soma: fatorDaOrigem(usados), produto });
+        saida.push({ chave, chaveAntiga: assinaturaAntiga(usados[0]), usados, soma: fatorDaOrigem(usados), produto });
     });
     return saida;
 }
@@ -84,7 +91,7 @@ export const lerManuais = (fusao) => {
 export function multiplicadoresDaFusao(poder) {
     if (!poder || !poder.fusao || !Array.isArray(poder.efeitos)) return [];
     const manuais = new Map(lerManuais(poder.fusao).map(m => [m.chave, m.valor]));
-    return gruposRepetidos(poder.efeitos).map(({ chave, usados, soma }) => ({ chave, efeito: usados[0], automatico: Math.round(soma * 1e6) / 1e6, manual: manuais.get(chave) ?? null }));
+    return gruposRepetidos(poder.efeitos).map(({ chave, chaveAntiga, usados, soma }) => ({ chave, chaveAntiga, efeito: usados[0], automatico: Math.round(soma * 1e6) / 1e6, manual: manuais.get(chave) ?? manuais.get(chaveAntiga) ?? null }));
 }
 
 // Lido muitas vezes por render: a conta fica guardada por lista. Só nas congeladas (o estado do Immer): um rascunho ainda pode mudar.
@@ -103,7 +110,7 @@ function efeitosImperfeitos(efeitos, fusao) {
     const guardado = congelados ? guardadasManuais.get(efeitos) : null;
     if (guardado && guardado.manuais === fusao.manuais) return guardado.saida;
     const manuais = new Map(lerManuais(fusao).map(m => [m.chave, Number(m.valor)]));
-    const saida = manuais.size ? trocarGrupos(efeitos, 'Fusão Imperfeita', g => manuais.get(g.chave) ?? null) : efeitos;
+    const saida = manuais.size ? trocarGrupos(efeitos, 'Fusão Imperfeita', g => manuais.get(g.chave) ?? manuais.get(g.chaveAntiga) ?? null) : efeitos;
     if (congelados) guardadasManuais.set(efeitos, { manuais: fusao.manuais, saida });
     return saida;
 }

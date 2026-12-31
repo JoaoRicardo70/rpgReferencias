@@ -85,6 +85,11 @@ function montarMockUseStoreReativo(fichaInicial) {
     return mockState;
 }
 
+// Razão entre duas leituras: cada uma tem 3 algarismos significativos, então a razão pode fugir do fator em ~1%.
+function esperarFator(depois, antes, fator) {
+    expect(Math.abs(depois / antes - fator)).toBeLessThan(fator * 0.011);
+}
+
 // Localiza o span da leitura auxiliar em notação científica do Scouter
 // (ex: "1.37E9") — é o único texto do componente que casa com esse padrão,
 // então a busca é estável independente da escala/formatação do número
@@ -105,12 +110,9 @@ describe('MarcadosPanel — Scouter Holográfico (poderGlobal) reage em TEMPO RE
         cleanup();
     });
 
-    // 🔥 Mudança de comportamento intencional: o Grimório (ficha.poderes — Habilidades/
-    // Formas/Poderes) foi excluído do cálculo do Poder do Scouter (ver
-    // Marcados.scouterGrimorioSync.test.jsx) — ele continua alterando Status/Energias/
-    // Vida normalmente no resto da Ficha, só não move mais esta leitura. Ligar/desligar
-    // um efeito estruturado de poderes[] agora NÃO altera mais o Scouter.
-    it('poderes[].efeitos: ligar ativa=true NÃO altera mais o Scouter (Grimório excluído do cálculo)', () => {
+    // Multiplicador de Status de um Poder do Grimório vale como Poder direto do mesmo tipo: move o
+    // Scouter enquanto o Poder está ligado (mgeral 8 = x8, sem outra fonte de Poder direto na ficha).
+    it('poderes[].efeitos: ligar ativa=true multiplica o Scouter por 8 (Poder direto)', () => {
         const ficha = fichaBaseScouter({
             poderes: [{ nome: 'Explosão de Ki', ativa: false, efeitos: [{ atributo: 'geral', propriedade: 'mgeral', valor: 8 }] }],
         });
@@ -123,10 +125,10 @@ describe('MarcadosPanel — Scouter Holográfico (poderGlobal) reage em TEMPO RE
         rerender(<MarcadosPanel />);
         const valorLigado = lerPoderGlobalExibido();
 
-        expect(valorLigado).toBe(valorDesligado);
+        esperarFator(valorLigado, valorDesligado, 8);
     });
 
-    it('poderes[].efeitos: desligar ativa=false também NÃO altera o Scouter (inverso do teste anterior)', () => {
+    it('poderes[].efeitos: desligar ativa=false divide o Scouter por 8 (inverso do teste anterior)', () => {
         const ficha = fichaBaseScouter({
             poderes: [{ nome: 'Explosão de Ki', ativa: true, efeitos: [{ atributo: 'geral', propriedade: 'mgeral', valor: 8 }] }],
         });
@@ -139,7 +141,7 @@ describe('MarcadosPanel — Scouter Holográfico (poderGlobal) reage em TEMPO RE
         rerender(<MarcadosPanel />);
         const valorDesligado = lerPoderGlobalExibido();
 
-        expect(valorDesligado).toBe(valorLigado);
+        esperarFator(valorLigado, valorDesligado, 8);
     });
 
     it('inventario[].equipado: equipar o item AUMENTA o Scouter (efeitos só contam quando equipado)', () => {
@@ -206,12 +208,9 @@ describe('MarcadosPanel — Scouter Holográfico (poderGlobal) reage em TEMPO RE
         expect(valorInativo).toBeLessThan(valorAtivo);
     });
 
-    // 🔥 getBuffs() ainda trata efeitosPassivos de poderes[] como incondicionais (contam
-    // com ativa=true ou ativa=false) para o resto da Ficha (Status/Energias/Vida) — mas
-    // o Grimório inteiro (ativos E passivos) foi excluído do cálculo do Poder do Scouter,
-    // então essa incondicionalidade deixou de ser observável NESTA leitura: o valor fica
-    // preso no mesmo baseline sem buff nos dois estados.
-    it('poderes[].efeitosPassivos: com o Grimório excluído do Scouter, ativa=true ou ativa=false mostram o MESMO número do baseline sem nenhum poder', () => {
+    // efeitosPassivos de poderes[] valem com o Poder ligado ou desligado, também no Poder direto:
+    // os dois estados leem o baseline x8.
+    it('poderes[].efeitosPassivos: ativa=true ou ativa=false mostram o MESMO número, x8 sobre o baseline sem nenhum poder', () => {
         const passivo = [{ atributo: 'geral', propriedade: 'mgeral', valor: 8 }];
 
         const fichaDesligada = fichaBaseScouter({
@@ -237,8 +236,7 @@ describe('MarcadosPanel — Scouter Holográfico (poderGlobal) reage em TEMPO RE
         render(<MarcadosPanel />);
         const valorBaseline = lerPoderGlobalExibido();
 
-        expect(valorComAtivaTrue).toBe(valorBaseline);
-        expect(valorComAtivaFalse).toBe(valorBaseline);
+        esperarFator(valorComAtivaTrue, valorBaseline, 8);
     });
 
     it('reatividade real: o useMemo recalcula via re-render normal do React com uma nova referência de ficha (simulando o Immer), não via chamada manual de função interna', () => {
@@ -254,12 +252,11 @@ describe('MarcadosPanel — Scouter Holográfico (poderGlobal) reage em TEMPO RE
         const { rerender } = render(<MarcadosPanel />);
         const valorInicial = lerPoderGlobalExibido();
 
-        // O Grimório (poderes[]) foi excluído do cálculo do Scouter — ativar este poder
-        // não move mais a leitura (ver describe "reage em TEMPO REAL" acima).
+        // Poder do Grimório com mgeral 3: Poder direto x3.
         mockState.updateFicha((f) => { f.poderes[0].ativa = true; });
         rerender(<MarcadosPanel />);
         const valorAposPoder = lerPoderGlobalExibido();
-        expect(valorAposPoder).toBe(valorInicial);
+        esperarFator(valorAposPoder, valorInicial, 3);
 
         mockState.updateFicha((f) => { f.inventario[0].equipado = true; });
         rerender(<MarcadosPanel />);

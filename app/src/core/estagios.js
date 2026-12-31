@@ -27,6 +27,7 @@
 // ==========================================
 
 import { efeitosDaFusao } from './fusaoConta.js';
+import { viraPoderDireto } from './multiplicadorComoPoder.js';
 
 // Teto de segurança pra técnicas "sem limite": evita valores infinitos (que quebram o JSON do
 // Firebase e a matemática dos atributos) se alguém digitar um estágio absurdo.
@@ -207,7 +208,8 @@ export function marcoParaRascunho(m) {
 const ATRIBUTOS_QUE_NAO_ESCALAM = ['sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'ignora_contrato', 'converter_elemento', 'dominio_elemental', 'elemento_no_corpo', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'vantagem', 'desvantagem', 'piso_d20', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'imune_estado', 'resiste_estado', 'imune_surpresa', 'dano_dados', 'perceber_sem_visao', 'evasao', 'ajudar_bonus'];
 
 // Poder Direto abaixo de 1 é bônus (0,5 = +50%, core/poder.js; menos no Único): ao crescer continua sendo, mesmo que passe de 1 (`bonus`).
-export const marcaDeBonus = (e, base) => (e.atributo === 'poder_direto' && String(e.propriedade || '').toLowerCase() !== 'munico' && base < 1 ? { bonus: true } : {});
+// Multiplicador de Status/Vida de Poder também: vale como Poder direto (core/multiplicadorComoPoder.js).
+export const marcaDeBonus = (e, base) => ((e.atributo === 'poder_direto' || viraPoderDireto(e)) && String(e.propriedade || '').toLowerCase() !== 'munico' && base < 1 ? { bonus: true } : {});
 
 export function escalarPorFator(efeitos, fator) {
     const lista = efeitos || [];

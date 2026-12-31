@@ -9,6 +9,7 @@ import { getMaximo } from '../../core/attributes';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
 import { passaQuandoMultiplicador, montarContextoDeCombate } from '../../core/efeitosCondicionais';
 import { calcularCA } from '../../core/engine';
+import { semMultiplicadoresDePoder } from '../../core/multiplicadorComoPoder';
 import { calcularBarrasVida, getVitalMax, getVitalMaxEstavel, FATOR_EXIBICAO_VITAIS } from '../../core/vitals';
 import { calcularFatorMultiplicadorForca, calcularPoderAtual } from '../../core/poder';
 import { formatarPoderCosmico } from '../../core/utils';
@@ -101,7 +102,8 @@ function getEnergiasSupremas(ficha) {
                 }
             }
         });
-        (ficha.poderes || []).filter(p => p.ativa).forEach(p => processarEfeitos(p.efeitos));
+        // ⚡ Multiplicador de Status/Vida de Poder vale como Poder direto, não aqui (core/multiplicadorComoPoder.js), igual à Ficha.
+        (ficha.poderes || []).filter(p => p.ativa).forEach(p => processarEfeitos(semMultiplicadoresDePoder(p.efeitos)));
         let efetivoMFormas = (mFormas === 1.0 && hasMFormas ? 0 : mFormas) + bMFormas;
         const multForma = efetivoMFormas >= 10 ? (efetivoMFormas / 10) : 1;
         return Math.floor(baseP * multForma);

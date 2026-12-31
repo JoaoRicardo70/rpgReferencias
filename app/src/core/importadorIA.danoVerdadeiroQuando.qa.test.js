@@ -104,9 +104,9 @@ describe('quando em multiplicador no importador', () => {
         const poder = finalComDestino({ nome: 'X', multiplicadores: [mult({ valor: 5, quando: 'em_combate' }), { nome: 'd', atributo: 'poder_direto', valor: 3, tipo: 'geral', quando: 'em_combate' }] });
         const ficha = (iniciativa) => ({ forca: { base: 1000 }, iniciativa, inventario: [], poderes: [{ ...poder, ativa: true }] });
         expect(getBuffs(ficha(0), 'forca')._hasBuff.mgeral).toBe(false);
-        expect(getBuffs(ficha(3), 'forca').mgeral).toBe(5);
+        expect(getBuffs(ficha(3), 'forca')._hasBuff.mgeral).toBe(false); // multiplicador de Poder não vai pro Status
         expect(getPoderDiretoMultiplier(ficha(0))).toBe(1);
-        expect(getPoderDiretoMultiplier(ficha(3))).toBe(3);
+        expect(getPoderDiretoMultiplier(ficha(3))).toBe(5); // Força x5 vira Poder direto; no mesmo Poder fica só o maior: max(5, 3)
     });
 });
 

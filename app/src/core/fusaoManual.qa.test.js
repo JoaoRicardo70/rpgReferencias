@@ -4,6 +4,7 @@ import { multiplicadoresDaFusao, valorManualValido, lerManuais, efeitosDaFusao }
 import { getPoderDiretoMultiplier } from './poder.js';
 import { ligarPoderNoRascunho } from './custoPorTurno.js';
 import { prepararItemEnsinado } from './ensinar.js';
+import { capturarMaximosAtuais, rescalarVitaisProporcional } from './vitals.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const ef = (propriedade, valor, extra = {}) => ({ atributo: 'poder_direto', propriedade, valor: String(valor), ...extra });
@@ -262,7 +263,25 @@ describe('Vida e Energias com a Fusão ligada', () => {
         expect([f.mana.atual, f.vida.atual]).toEqual([1000, 50]);
     });
 
+    // Multiplicador de Poder (a Fusão é um) não multiplica mais a Vida/Energias: a proporção do corte é testada com um Pacto.
     it('baixar o teto corta o atual na mesma proporção do multiplicador', () => {
+        const efs = ['mana', 'vida'].map(atributo => ({ atributo, propriedade: 'mformas', valor: '300' }));
+        const f = { ...fichaCom([]), seresSelados: [{ id: 's', nome: 'Pacto', ativo: true, efeitos: efs, efeitosPassivos: [] }] };
+        const mudar = (v) => {
+            const antes = capturarMaximosAtuais(f);
+            f.seresSelados[0].efeitos.forEach(e => { e.valor = String(v); });
+            rescalarVitaisProporcional(f, antes);
+        };
+        f.mana.atual = 1e30;
+        mudar(30);
+        const em30 = f.mana.atual;
+        f.mana.atual = 1e30;
+        mudar(3);
+        expect(em30).toBeLessThan(1e30);
+        expect(em30 / f.mana.atual).toBeCloseTo(10, 3); // teto x30 / teto x3
+    });
+
+    it('o manual da Fusão não muda o teto da mana: o multiplicador de Poder não mexe nos vitais', () => {
         const f = montarVitais();
         todos(f, 300);
         f.mana.atual = 1e30;
@@ -271,7 +290,7 @@ describe('Vida e Energias com a Fusão ligada', () => {
         f.mana.atual = 1e30;
         todos(f, 3);
         expect(em30).toBeLessThan(1e30);
-        expect(em30 / f.mana.atual).toBeCloseTo(10, 3);
+        expect(f.mana.atual).toBe(em30);
     });
 });
 
@@ -285,5 +304,38 @@ describe('Forma separada somando com a Fusão (getPoderDiretoMultiplier)', () =>
         expect(getPoderDiretoMultiplier(f)).toBe(300 + valor);
         definirFusaoPerfeita(f, 900, true);
         expect(getPoderDiretoMultiplier(f)).toBe(total);
+    });
+});
+
+// ⚡ Valor posto à mão antes da regra do Poder direto: a chave guardada usava o atributo do Status (ex.: todos_status).
+describe('valor à mão salvo na chave antiga (multiplicador de Status)', () => {
+    const st = (propriedade, valor) => ({ atributo: 'todos_status', propriedade, valor: String(valor) });
+    const comManualAntigo = () => {
+        const f = montar([st('mformas', 50)], [st('mformas', 50)]);
+        const m = multiplicadoresDaFusao(achar(f))[0];
+        expect(m.chaveAntiga).not.toBe(m.chave);
+        achar(f).fusao = { ...achar(f).fusao, manuais: [{ chave: m.chaveAntiga, valor: '7' }] };
+        return { f, m };
+    };
+
+    it('continua valendo: a tela mostra 7 e o Poder direto usa x7 (soma automática seria 100)', () => {
+        const { f } = comManualAntigo();
+        expect(multiplicadoresDaFusao(achar(f))[0].manual).toBe('7');
+        expect(multCom(f)).toBe(7);
+    });
+
+    it('voltar para automático tira a chave antiga, e a soma volta a x100', () => {
+        const { f, m } = comManualAntigo();
+        expect(definirValorImperfeita(f, 900, m.chave, '', m.chaveAntiga)).toBe(true);
+        expect(lerManuais(achar(f).fusao)).toEqual([]);
+        expect(multCom(f)).toBe(100);
+    });
+
+    it('gravar um valor novo troca o antigo, e removê-lo depois não traz o antigo de volta', () => {
+        const { f, m } = comManualAntigo();
+        expect(definirValorImperfeita(f, 900, m.chave, 300, m.chaveAntiga)).toBe(true);
+        expect(lerManuais(achar(f).fusao)).toEqual([{ chave: m.chave, valor: '300' }]);
+        expect(definirValorImperfeita(f, 900, m.chave, '', m.chaveAntiga)).toBe(true);
+        expect(multCom(f)).toBe(100);
     });
 });

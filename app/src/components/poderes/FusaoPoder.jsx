@@ -111,7 +111,7 @@ function ValorImperfeita({ mult, aoGravar }) {
     const gravar = () => {
         const n = valorManualValido(texto);
         const igual = texto.trim() === '' ? mult.manual === null : n !== null && String(n) === mult.manual;
-        if (igual || !aoGravar(mult.chave, texto)) setTexto(paraTela(mult.manual));
+        if (igual || !aoGravar(mult.chave, texto, mult.chaveAntiga)) setTexto(paraTela(mult.manual));
     };
     return (
         <label className="fusao-valor" title="Vale só enquanto a Fusão está Imperfeita. Vazio = soma automática. Não vale nos estágios com efeitos próprios. A Perfeita continua multiplicando os valores das origens.">
@@ -133,9 +133,9 @@ export function FusaoNoCartao({ poder }) {
     if (!fusao || !ficha) return null;
     const perfeita = !fusao.perfeita;
     const liberar = () => { updateFicha((f) => { definirFusaoPerfeita(f, poder.id, perfeita); }); callSave(); };
-    const gravarValor = (chave, valor) => {
+    const gravarValor = (chave, valor, chaveAntiga) => {
         let ok = false;
-        updateFicha((f) => { ok = definirValorImperfeita(f, poder.id, chave, valor); });
+        updateFicha((f) => { ok = definirValorImperfeita(f, poder.id, chave, valor, chaveAntiga); });
         if (ok) callSave();
         else adicionarAviso?.('Digite um número a partir de 1, ou deixe vazio para somar.', 'alerta');
         return ok;

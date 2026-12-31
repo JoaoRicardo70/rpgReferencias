@@ -3670,6 +3670,7 @@ body.reduzir-animacoes .cena-card, body.reduzir-animacoes .cenas-regiao-painel {
 .grimorio-form-efeito-lista { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
 .grimorio-form-efeito-item { font-size: 0.9em; padding: 5px 10px; border-left: 2px solid currentColor; display: flex; justify-content: space-between; gap: 8px; opacity: 0.9; }
 .grimorio-form-efeito-item.passivo { opacity: 0.8; }
+.grimorio-efeito-vira-poder { font-size: 0.85em; opacity: 0.75; margin-left: 6px; }
 .ficha-papel .grimorio-form-efeito-remover { border: none !important; background: transparent !important; opacity: 0.6; cursor: pointer; }
 .grimorio-form-efeito-remover { cursor: pointer; background: transparent; border: none; color: inherit; opacity: 0.6; }
 .grimorio-form-efeito-remover:hover { opacity: 1; color: var(--cor-secundaria); }

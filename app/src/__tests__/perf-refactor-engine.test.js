@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { calcularDano, calcularReducao } from '../core/engine.js';
 import { getMaximo, getBuffs } from '../core/attributes.js';
 
-function buildFicha({ poderes = [] } = {}) {
+function buildFicha({ poderes = [], seresSelados = [] } = {}) {
     return {
         forca: { base: 100, nome: 'Forca', mBase: 1.0, mGeral: 1.0, mFormas: 1.0, mAbsoluto: 1.0, mUnico: '1.0', reducaoCusto: 0, regeneracao: 0 },
         destreza: { base: 80, nome: 'Destreza', mBase: 1.0, mGeral: 1.0, mFormas: 1.0, mAbsoluto: 1.0, mUnico: '1.0', reducaoCusto: 0, regeneracao: 0 },
@@ -23,6 +23,7 @@ function buildFicha({ poderes = [] } = {}) {
         chakra: { base: 1000, nome: 'Chakra', atual: 100000, mBase: 1.0, mGeral: 1.0, mFormas: 1.0, mAbsoluto: 1.0, mUnico: '1.0', reducaoCusto: 0, regeneracao: 0 },
         dano: { base: 0, mBase: 1.0, mGeral: 1.0, mFormas: 1.0, mAbsoluto: 1.0, mPotencial: 1.0, mUnico: '1.0', reducaoCusto: 0, regeneracao: 0 },
         poderes,
+        seresSelados,
         inventario: [],
         ataquesElementais: [],
     };
@@ -99,9 +100,10 @@ describe('perf refactor — calcularDano energy drain matches manual calculation
     });
 
     it('drain reflects a buffed max-energy (mgeral buff on mana) consistently', () => {
+        // Multiplicador de energia vem de um Pacto (num Poder viraria Poder direto).
         const ficha = buildFicha({
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mgeral', atributo: 'todas_energias', valor: '4.0' }],
             }],
         });
@@ -128,10 +130,11 @@ describe('perf refactor — calcularDano energy drain matches manual calculation
         const ficha = buildFicha({
             poderes: [{
                 ativa: true,
-                efeitos: [
-                    { propriedade: 'reducaocusto', atributo: 'mana', valor: '25' },
-                    { propriedade: 'mgeral', atributo: 'todas_energias', valor: '2.0' },
-                ],
+                efeitos: [{ propriedade: 'reducaocusto', atributo: 'mana', valor: '25' }],
+            }],
+            seresSelados: [{
+                ativo: true,
+                efeitos: [{ propriedade: 'mgeral', atributo: 'todas_energias', valor: '2.0' }],
             }],
         });
         const hab = makeHabConfig({ dadosQtd: 1, dadosFaces: 6, custoPercentual: 40, energiaCombustao: 'mana' });

@@ -7,6 +7,7 @@ import { efeitosDeBuffsTemporarios, efeitosDeSuportePassivo } from './suporte.js
 import { efeitosDaArmaEspiritual } from './armaEspiritualEfeitos.js';
 import { efeitosAtivosDoItem, efeitosDaConfigAtiva } from './efeitosItem.js';
 import { atributoAnulado, itemAnulado } from './anulacao.js';
+import { semMultiplicadoresDePoder } from './multiplicadorComoPoder.js';
 import { ehPropriedadeMultiplicador, passaQuandoMultiplicador, montarContextoDeCombate } from './efeitosCondicionais.js';
 import { getEfeitosFixosDeClasse, removerEfeitosLegados, ehBerserker, calcularGanhoBerserker, registrarResolvedorNivelClasse, getNivelClasse } from './classesMecanicas.js';
 
@@ -196,13 +197,15 @@ export function getBuffs(ficha, statKey, ignorarPassivas = false, avoidLoop = fa
             // 🚫 Habilidade anulada por alguém: nem os efeitos ativos nem os passivos dela contam até o próximo turno do portador.
             if (itemAnulado(ficha, 'poderes', p.id)) continue;
             let resolved = resolverEfeitosEntidade(p, ficha);
-            if (p.ativa) processarEfeitos(resolved.efeitos, `Poder: ${p.nome}`);
-            processarEfeitos(resolved.efeitosPassivos, `Poder(Pass): ${p.nome}`);
+            // ⚡ Multiplicador de Status/Vida/Energia/Dano de Poder não multiplica mais o Status: vale como Poder direto
+            // (core/multiplicadorComoPoder.js, lido em core/poder.js > getPoderDiretoMultiplier). Bônus fixos continuam aqui.
+            if (p.ativa) processarEfeitos(semMultiplicadoresDePoder(resolved.efeitos), `Poder: ${p.nome}`);
+            processarEfeitos(semMultiplicadoresDePoder(resolved.efeitosPassivos), `Poder(Pass): ${p.nome}`);
             // Modo (Config) da Forma Mística ativa do Poder; sem Forma ativa não entra nada.
             const cfgForma = efeitosDaConfigAtiva(p);
             if (cfgForma) {
-                processarEfeitos(cfgForma.efeitos, `[Forma] ${p.nome}`);
-                processarEfeitos(cfgForma.efeitosPassivos, `[Forma Passiva] ${p.nome}`);
+                processarEfeitos(semMultiplicadoresDePoder(cfgForma.efeitos), `[Forma] ${p.nome}`);
+                processarEfeitos(semMultiplicadoresDePoder(cfgForma.efeitosPassivos), `[Forma Passiva] ${p.nome}`);
             }
         }
     }

@@ -29,8 +29,12 @@ function buildBuffedFicha() {
     ficha.mana = { base: 50000, atual: 999999, mBase: 1.0, mGeral: 1.0, mFormas: 1.0, mAbsoluto: 1.0, mUnico: '1.0', reducaoCusto: 0 };
     ficha.poderes = [{
         ativa: true,
+        efeitos: [{ propriedade: 'base', atributo: 'forca', valor: '500' }],
+    }];
+    // Os multiplicadores vêm de um Pacto: num Poder eles virariam Poder direto e não entrariam no getBuffs.
+    ficha.seresSelados = [{
+        ativo: true,
         efeitos: [
-            { propriedade: 'base', atributo: 'forca', valor: '500' },
             { propriedade: 'mbase', atributo: 'forca', valor: '2.0' },
             { propriedade: 'mgeral', atributo: 'geral', valor: '1.5' },
             { propriedade: 'mformas', atributo: 'forca', valor: '0.5' },
@@ -78,8 +82,8 @@ describe('perf refactor — attributes.js buffsCache equivalence', () => {
             const comCache = getMultiplicadorTotal(ficha, 'forca', false, buffs);
 
             expect(comCache).toBe(semCache);
-            // mBase: hasBuff -> (1.0 -> 0) + 2.0 (poder) + 1.0 (passiva) = 3.0
-            // mGeral: hasBuff -> (1.0 -> 0) + 1.5 (poder, atributo "geral") = 1.5
+            // mBase: hasBuff -> (1.0 -> 0) + 2.0 (pacto) + 1.0 (passiva) = 3.0
+            // mGeral: hasBuff -> (1.0 -> 0) + 1.5 (pacto, atributo "geral") = 1.5
             // mFormas: hasBuff -> (1.0 -> 0) + 0.5 = 0.5
             // mAbsoluto: hasBuff -> (1.0 -> 0) + 3.0 = 3.0
             expect(comCache).toBeCloseTo(3.0 * 1.5 * 0.5 * 3.0);

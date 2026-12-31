@@ -56,11 +56,19 @@ export function fichaRealista(extra = {}) {
     return { ...ficha, ...extra };
 }
 
-// Valores a mao da ficha realista SEM "quando":
-//  forca: mgeral = 3 (Kaioken 1x3) + 2 (Espada) + 4 (Kurama) = 9; mbase = 0.5; mformas = 0.1x3 = 0.3; mabs = 0.2 + 0.5 = 0.7; munico = [2, 1.5]
-//  Poder aba Poderes (forca) = 0.5 * 9 * 0.3 * 0.7 * 3 = 0.5*9=4.5; *0.3=1.35; *0.7=0.945; *3=2.835
-//  Poder Direto = mbase 0.5 (abaixo de 1 = bonus: 1.5) * mgeral 2 * mformas vazio (1) * mabs 1x3=3 * munico 2 = 1.5*2*1*3*2 = 18
+// Valores a mao da ficha realista SEM "quando".
+// REGRA: multiplicador de Status/Dano dos PODERES vira Poder direto do mesmo tipo (nao entra mais no getBuffs);
+// dentro de cada Poder, por tipo, fica SO O MAIOR. Itens, Pacto e Passiva continuam no getBuffs.
+//  getBuffs(forca): mgeral = 2 (Espada) + 4 (Kurama) = 6; mbase e mformas sem fonte (neutros 1); mabs = 0.5 (passivo da Espada); munico = [1.5] (Treino)
+//  Poder aba Poderes (forca) = 6 * 0.5 * 1.5 = 4.5
+//  Poder Direto, por origem:
+//    Kaioken (ativos x3): mgeral 1x3=3 (convertido); mformas 0.1x3=0.3 (convertido, bonus); mabs 1x3=3 (ja era direto); mbase 0.5 (passivo, convertido, bonus)
+//    Dormente (desligado, so passivo): mabs 0.2 (convertido, bonus)
+//    Modo: mgeral 2 (ja era direto); munico 2 (da Config, convertido)
+//    Espada: munico 2; mbase 0.5 (bonus)
+//  mbase = 1 + 0.5 + 0.5 = 2; mgeral = 3 + 2 = 5; mformas = 1 + 0.3 = 1.3; mabs = 3 + 0.2 = 3.2; munico = 2 * 2 = 4
+//  Total = 2 * 5 * 1.3 * 3.2 * 4 = 166.4
 //  Global (dano): finalB = 1+2 = 3; finalG = 1 + 1.5 + 1 (Kurama) = 3.5; finalA = 1; finalP = 2; finalUni = 2*3*1.25 = 7.5
-export const ESPERADO_FORCA = { mgeral: 9, mbase: 0.5, mformas: 0.3, mabs: 0.7, munico: [2, 1.5], aba: 2.835 };
-export const ESPERADO_DIRETO = 18;
+export const ESPERADO_FORCA = { mgeral: 6, mbase: 1, mformas: 1, mabs: 0.5, munico: [1.5], aba: 4.5 };
+export const ESPERADO_DIRETO = 166.4;
 export const ESPERADO_GLOBAL = { finalB: 3, finalG: 3.5, finalA: 1, finalP: 2, finalUni: 7.5, totalDano: 3 * 3.5 * 1 * 2 };

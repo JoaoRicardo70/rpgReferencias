@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getDivisorPara, getPrestigioReal, calcPAtual, getRank } from '../core/prestige.js';
+import { getPoderDiretoMultiplier } from '../core/poder.js';
 
 function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -142,10 +143,11 @@ describe('calcPAtual', () => {
         expect(result.valor).toBe(50);
     });
 
+    // O multiplicador de Status vem de um Pacto; num Poder ele vira Poder direto e não mexe no prestígio.
     it('sets divisor to 10 when powers are active', () => {
         const ficha = {
-            poderes: [{
-                ativa: true,
+            seresSelados: [{
+                ativo: true,
                 efeitos: [{ propriedade: 'mbase', atributo: 'forca', valor: '2.0' }]
             }],
             divisores: { vida: 1, status: 1, mana: 1, aura: 1, chakra: 1, corpo: 1 }
@@ -153,6 +155,18 @@ describe('calcPAtual', () => {
         const result = calcPAtual(ficha, 'forca', 50);
         expect(result.divisorAtualizado).toBe(true);
         expect(ficha.divisores.status).toBe(10); // forca maps to "status" uiKey
+    });
+
+    it('multiplicador de um Poder nao mexe no divisor: vira Poder direto x2', () => {
+        const ficha = {
+            poderes: [{ ativa: true, efeitos: [{ propriedade: 'mbase', atributo: 'forca', valor: '2.0' }] }],
+            divisores: { vida: 1, status: 1, mana: 1, aura: 1, chakra: 1, corpo: 1 }
+        };
+        const result = calcPAtual(ficha, 'forca', 50);
+        expect(result.divisorAtualizado).toBe(false);
+        expect(ficha.divisores.status).toBe(1);
+        expect(result.valor).toBe(50);
+        expect(getPoderDiretoMultiplier(ficha)).toBe(2);
     });
 
     it('resets divisor to 1 when powers are removed', () => {
