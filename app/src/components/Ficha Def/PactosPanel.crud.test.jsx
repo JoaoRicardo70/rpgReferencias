@@ -153,7 +153,8 @@ describe('PactosPanel — rascunho de Buffs Ativos/Passivos (antes de salvar o P
         fireEvent.change(screen.getAllByPlaceholderText('Valor')[0], { target: { value: '7' } });
         fireEvent.click(screen.getAllByText('+')[0]);
 
-        expect(screen.getByText(/Garra Flamejante:.*\+7/)).toBeDefined();
+        expect(screen.getByText(/Garra Flamejante: forca base/)).toBeDefined();
+        expect(screen.getByLabelText('Valor de Garra Flamejante').value).toBe('7');
     });
 
     it('clicar no "X" do chip remove o buff da lista do rascunho', () => {

@@ -3,6 +3,8 @@ import { capturarMaximosAtuais, rescalarVitaisProporcional } from '../../core/vi
 import { ATRIBUTOS_AGRUPADOS_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import { CLASSES_OPTIONS } from '../ficha/FichaFormContext';
 import FormasEditor from '../shared/FormasEditor';
+import ValorDoEfeito from '../shared/ValorDoEfeito';
+import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
 import { useFichaAtiva, useCallSaveAtivo } from './FichaAlvoContext';
 import { normalizarValorDanoDados } from '../../core/danoDados';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
@@ -45,6 +47,8 @@ const AreaMagica = ({ valor, onChange, onBlur, placeholder, styleExtra = {}, ari
 
 const estadoInicialDraft = { nome: '', descricao: '', elemento: '', classe: '', zeraCusto: false, efeitos: [], efeitosPassivos: [] };
 
+const rotuloEfeito = (e) => `${e.nome}: ${String(e.atributo || '').replace(/_/g, ' ')} ${e.propriedade || ''}`.replace(/\s+/g, ' ').trim();
+
 const textoEfeito = (e) => {
     const v = String(e.valor ?? '');
     const sinal = /^[-+]/.test(v) ? '' : '+';
@@ -55,7 +59,7 @@ const textoEfeito = (e) => {
 // render (dentro do corpo de outro componente) faz o React desmontar e remontar
 // toda a subárvore a cada tecla digitada, derrubando o foco do campo de texto e
 // embaralhando a digitação — por isso recebe addEfeito/removeEfeito por prop.
-const EditorEfeitos = ({ titulo, tipo, isAtivo, draftBuffs, novo, setNovo, addEfeito, removeEfeito }) => (
+const EditorEfeitos = ({ titulo, tipo, isAtivo, draftBuffs, novo, setNovo, addEfeito, removeEfeito, editarEfeito }) => (
     <fieldset className={`pacto-efeitos pacto-efeitos--${tipo}`}>
         <legend className="pacto-efeitos-titulo">{titulo}</legend>
         <div className="pacto-efeitos-form">
@@ -73,7 +77,8 @@ const EditorEfeitos = ({ titulo, tipo, isAtivo, draftBuffs, novo, setNovo, addEf
             <ul className="pacto-chips">
                 {draftBuffs.map((e, i) => (
                     <li key={i} className={`pacto-chip pacto-chip--${tipo}`}>
-                        <span>{textoEfeito(e)}</span>
+                        <span>{rotuloEfeito(e)}</span>
+                        <ValorDoEfeito efeito={e} onChange={novoEfeito => editarEfeito(isAtivo, i, novoEfeito)} />
                         <button type="button" className="pacto-chip-remover" aria-label={`Remover ${e.nome}`} onClick={() => removeEfeito(isAtivo, i)}>X</button>
                     </li>
                 ))}
@@ -121,7 +126,7 @@ export default function PactosPanel() {
         const chave = isAtivo ? 'efeitos' : 'efeitosPassivos';
         const dado = rascunho.atributo === 'dano_dados' ? normalizarValorDanoDados(rascunho.valor) : null;
         if (rascunho.atributo === 'dano_dados' && !dado) { alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.'); return; }
-        setDraft(d => ({ ...d, [chave]: [...d[chave], { nome: rascunho.nome.trim(), atributo: rascunho.atributo, propriedade: dado ? 'base' : rascunho.propriedade, valor: dado || rascunho.valor }] }));
+        setDraft(d => ({ ...d, [chave]: [...d[chave], { nome: rascunho.nome.trim(), atributo: rascunho.atributo, propriedade: dado ? 'base' : rascunho.propriedade, valor: dado || comPontoDecimal(rascunho.valor) }] }));
         if (isAtivo) setNovoAtivo({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' });
         else setNovoPassivo({ nome: '', atributo: 'forca', propriedade: 'base', valor: '' });
     };
@@ -129,6 +134,12 @@ export default function PactosPanel() {
     const removeEfeito = (isAtivo, index) => {
         const chave = isAtivo ? 'efeitos' : 'efeitosPassivos';
         setDraft(d => ({ ...d, [chave]: d[chave].filter((_, i) => i !== index) }));
+    };
+
+    // ✏️ Muda só o valor de um efeito já na lista (core/editarEfeito.js), sem apagar e criar de novo.
+    const editarEfeito = (isAtivo, index, efeito) => {
+        const chave = isAtivo ? 'efeitos' : 'efeitosPassivos';
+        setDraft(d => ({ ...d, [chave]: trocarEfeito(d[chave], index, efeito) }));
     };
 
     const salvarPacto = () => {
@@ -315,8 +326,8 @@ export default function PactosPanel() {
                         Zera custo do Elemento Base passivamente?
                     </label>
                     <AreaMagica valor={draft.descricao} onChange={v => setCampoDraft('descricao', v)} placeholder="História, condições do pacto, e narrativas do que acontece quando o poder dele transborda..." ariaLabel="Descrição do pacto" />
-                    <EditorEfeitos titulo="💥 Buffs Ativos (injetados ao sincronizar)" tipo="ativo" isAtivo={true} draftBuffs={draft.efeitos} novo={novoAtivo} setNovo={setNovoAtivo} addEfeito={addEfeito} removeEfeito={removeEfeito} />
-                    <EditorEfeitos titulo="🛡️ Buffs Passivos (passados para a hospedeira ao sincronizar)" tipo="passivo" isAtivo={false} draftBuffs={draft.efeitosPassivos} novo={novoPassivo} setNovo={setNovoPassivo} addEfeito={addEfeito} removeEfeito={removeEfeito} />
+                    <EditorEfeitos titulo="💥 Buffs Ativos (injetados ao sincronizar)" tipo="ativo" isAtivo={true} draftBuffs={draft.efeitos} novo={novoAtivo} setNovo={setNovoAtivo} addEfeito={addEfeito} removeEfeito={removeEfeito} editarEfeito={editarEfeito} />
+                    <EditorEfeitos titulo="🛡️ Buffs Passivos (passados para a hospedeira ao sincronizar)" tipo="passivo" isAtivo={false} draftBuffs={draft.efeitosPassivos} novo={novoPassivo} setNovo={setNovoPassivo} addEfeito={addEfeito} removeEfeito={removeEfeito} editarEfeito={editarEfeito} />
                     <div className="pacto-form-acoes">
                         <button type="button" className="pacto-botao pacto-botao--principal" onClick={salvarPacto}>{editandoId ? '💾 SALVAR MUDANÇAS' : '+ FORJAR PACTO'}</button>
                         {(editandoId || seresSelados.length > 0) && <button type="button" className="pacto-botao pacto-botao--perigo" onClick={cancelarEdicao}>CANCELAR</button>}
