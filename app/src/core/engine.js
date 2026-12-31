@@ -735,13 +735,15 @@ export function calcularReducao({ energiaKey, perc, multBase, minhaFicha, itensE
         // bruto de getMaximo, então o gasto calculado sobre o bruto ficava desproporcional ao
         // comparar/subtrair contra "atual".
         let mMax = getVitalMxDisplay(e, minhaFicha);
-        // 🩸 Queimado/Sangrando encarecem a Energia gasta para se defender (core/condicoes.js).
+        // 🩸 Queimado/Sangrando encarecem a Energia gasta para se defender (core/condicoes.js), sem aumentar o Escudo:
+        // ele nasce da energia que se escolheu investir (`investido`), não do que os estados fazem perder a mais.
+        let investido = Math.floor(mMax * (perc / 100));
         let gt = Math.floor(mMax * (perc / 100) * modificadoresDeEstados(minhaFicha).custoDefesaMult);
         let redBase = (minhaFicha[e] && minhaFicha[e].reducaoCusto) ? parseFloat(minhaFicha[e].reducaoCusto) : 0;
         let red = Math.min(100, redBase + bEnergia.reducaoCusto);
         let cr = Math.floor(gt * (1 - (red / 100)) * fatorCustoDosEstados(minhaFicha, e));
         if ((minhaFicha[e]?.atual || 0) < cr) return { erro: 'Sem energia!' };
-        chk.push({ e: e, cr: cr, bb: gt });
+        chk.push({ e: e, cr: cr, bb: investido });
     }
 
     let drenos = [];
