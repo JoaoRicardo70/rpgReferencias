@@ -5,6 +5,8 @@ import { normalizarBuff, descreverBuff, LIMITES } from '../../core/combos';
 import { ATRIBUTO_DANO_DADOS } from '../../core/danoDados';
 import { normalizarQuando } from '../../core/efeitosCondicionais';
 import CondicaoDoEfeito from '../shared/CondicaoDoEfeito';
+import ValorDoEfeito from '../shared/ValorDoEfeito';
+import { trocarEfeito } from '../../core/editarEfeito';
 
 // ⚡ Poder direto só onde o motor o lê (core/poder.js > getPoderDiretoMultiplier): os Buffs da relíquia em uso (comPoderDireto).
 // Combos e Suporte não o oferecem (lá ele não faria nada). Só multiplicador: mbase, mgeral, mformas, mabs, munico.
@@ -48,6 +50,14 @@ export default function EditorBuffs({ buffs, onChange, rotulo = 'Buffs', comPode
         setQuando('');
     }, [atributo, propriedade, valor, quando, ehDado, buffs, onChange, comPoderDireto]);
 
+    // ✏️ Muda só o valor de um buff já na lista; o que não vale para ele é recusado (false = o campo volta ao que era).
+    const trocarValor = useCallback((i, editado) => {
+        const novo = editado.atributo === 'poder_direto' ? buffDePoderDireto(editado.propriedade, editado.valor) : normalizarBuff(editado);
+        if (!novo) { window.alert('Este valor não serve para este buff. Ele continua como estava.'); return false; }
+        onChange(trocarEfeito(buffs, i, { ...buffs[i], ...novo, nome: buffs[i].nome ?? novo.nome }));
+        return novo;
+    }, [buffs, onChange]);
+
     return (
         <div className="combo-buffs">
             <span className="combo-rotulo">{rotulo}</span>
@@ -55,6 +65,7 @@ export default function EditorBuffs({ buffs, onChange, rotulo = 'Buffs', comPode
             {buffs.map((b, i) => (
                 <div key={`${b.atributo}-${b.propriedade}-${i}`} className="combo-buff">
                     <span>{descreverBuff(b)}</span>
+                    <ValorDoEfeito efeito={b} onChange={(novo) => trocarValor(i, novo)} />
                     <button type="button" className="combo-mini" aria-label={`Remover buff ${descreverBuff(b)}`} onClick={() => onChange(buffs.filter((_, j) => j !== i))}>✕</button>
                 </div>
             ))}

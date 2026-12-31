@@ -165,7 +165,7 @@ export function normalizarQuando(valor) {
 // (forca, dano, status... lidos por core/attributes.js > getBuffs) não checam condição, então o sistema NÃO aceita condição neles:
 // um efeito "dano +10 quando empunhando espada" valeria sempre. Condição nesses atributos descarta o efeito (falha fechada).
 export const ATRIBUTOS_COM_QUANDO = [
-    'acerto', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'desvantagem', 'piso_d20',
+    'acerto', 'ca', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'desvantagem', 'piso_d20',
     'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'sentir_presenca', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos',
 ];
 // ---------- ✖️ Multiplicadores com condição ----------
@@ -382,9 +382,13 @@ export function escopoPassa(efeito, rolagem, padrao = 'ataque') {
 // ---------- ➕ Somas ----------
 
 // Valores numéricos dos efeitos BASE de um atributo que passam na condição (e, se pedido, no escopo).
+// 🛡️ `ca` conta como Evasiva e como Resistência ao mesmo tempo (o mesmo valor nas duas).
+const contaPara = (atributoDoEfeito, atributo) => atributoDoEfeito === atributo
+    || (atributoDoEfeito === 'ca' && (atributo === 'evasiva' || atributo === 'resistencia'));
+
 export function valoresDeEfeitos(ficha, atributo, { contexto = {}, rolagem = null, escopoPadrao = 'ataque' } = {}) {
     return coletarEfeitos(ficha, contexto && contexto.nomePortador)
-        .filter(e => e.atributo === atributo && e.propriedade === 'base' && passaQuando(e, contexto) && (!rolagem || escopoPassa(e, rolagem, escopoPadrao)))
+        .filter(e => contaPara(e.atributo, atributo) && e.propriedade === 'base' && passaQuando(e, contexto) && (!rolagem || escopoPassa(e, rolagem, escopoPadrao)))
         .map(e => parseFloat(e.valor) || 0);
 }
 
@@ -395,7 +399,7 @@ export function fontesDoEfeito(ficha, atributo, contexto = {}) {
     ['poderes', 'passivas', 'inventario'].forEach((lista) => {
         (ficha[lista] || []).forEach((entidade) => {
             if (!entidade) return;
-            const vale = coletarEfeitos({ contadores: ficha.contadores, [lista]: [entidade] }).some(e => e.atributo === atributo && e.propriedade === 'base' && parseFloat(e.valor) > 0 && passaQuando(e, contexto));
+            const vale = coletarEfeitos({ contadores: ficha.contadores, [lista]: [entidade] }).some(e => contaPara(e.atributo, atributo) && e.propriedade === 'base' && parseFloat(e.valor) > 0 && passaQuando(e, contexto));
             if (vale) nomes.push(String(entidade.nome || 'sem nome'));
         });
     });

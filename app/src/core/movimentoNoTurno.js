@@ -16,7 +16,7 @@ export const LIMITE_MAX_ESCALA_MOVIMENTO = 100;
 export const LIMITE_FATOR_MOVIMENTO = 1e6;
 
 // Atributos de efeito que aceitam a escala por movimento (o dado de dano usa "NdM por quadrado").
-export const ATRIBUTOS_COM_ESCALA_MOVIMENTO = ['dano_dados', 'acerto', 'evasiva', 'resistencia', 'dano'];
+export const ATRIBUTOS_COM_ESCALA_MOVIMENTO = ['dano_dados', 'acerto', 'ca', 'evasiva', 'resistencia', 'dano'];
 export const efeitoAceitaEscalaMovimento = (atributo) => ATRIBUTOS_COM_ESCALA_MOVIMENTO.includes(String(atributo ?? '').trim().toLowerCase());
 
 export function quadradosNoTurno(ficha) {

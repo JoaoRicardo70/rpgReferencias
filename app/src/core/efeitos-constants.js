@@ -55,9 +55,10 @@ export const ATRIBUTOS_AGRUPADOS = [
         label: '👣 MOVIMENTO (informativo)',
         options: ['movimento', 'velocidade_zero']
     },
+    // 🛡️ Defesa (propriedade BASE): ca soma o mesmo valor à Evasiva E à Resistência (core/efeitosCondicionais.js > contaPara).
     {
-        label: 'DEFESA (CA)',
-        options: ['evasiva', 'resistencia']
+        label: 'DEFESA (CA = Evasiva + Resistência)',
+        options: ['ca', 'evasiva', 'resistencia']
     },
     {
         label: 'ESPECIAIS (GLOBAIS)',
@@ -176,7 +177,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar', 'contra_cancelar', 'contra_cancelar_livre'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'dominio_elemental', 'elemento_no_corpo', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
+const SO_BASE = new Set(['ca', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'dominio_elemental', 'elemento_no_corpo', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

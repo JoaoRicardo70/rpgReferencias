@@ -36,6 +36,7 @@ import { SECOES_FORM, resumirSecoes, rascunhoTemConteudo } from '../../core/rasc
 import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import { viraPoderDireto } from '../../core/multiplicadorComoPoder';
 import FormasEditor from '../shared/FormasEditor';
+import ValorDoEfeito from '../shared/ValorDoEfeito';
 import BotaoCatalogoRacas from '../shared/BotaoCatalogoRacas';
 import EstagioControle from './EstagioControle';
 import { ContadoresDoPoderEditor, ContadoresNoCartao } from './ContadoresDoPoder';
@@ -438,10 +439,10 @@ export function PoderesFormEditor() {
         nomeEfeito, setNomeEfeito, novoAtr, setNovoAtr, novoProp, setNovoProp, novoVal, setNovoVal,
         novoQuando, setNovoQuando, novoEscopo, setNovoEscopo, novoQuandoPassivo, setNovoQuandoPassivo, novoEscopoPassivo, setNovoEscopoPassivo,
         novoEscala, setNovoEscala, novoEscalaPassivo, setNovoEscalaPassivo,
-        addEfeitoTemp, efeitosTemp, removerEfeitoTemp,
+        addEfeitoTemp, efeitosTemp, removerEfeitoTemp, editarEfeitoTemp,
         nomeEfeitoPassivo, setNomeEfeitoPassivo, novoAtrPassivo, setNovoAtrPassivo,
         novoPropPassivo, setNovoPropPassivo, novoValPassivo, setNovoValPassivo,
-        addEfeitoPassivoTemp, efeitosTempPassivos, removerEfeitoPassivoTemp,
+        addEfeitoPassivoTemp, efeitosTempPassivos, removerEfeitoPassivoTemp, editarEfeitoPassivoTemp,
         salvarNovoPoder, cancelarEdicaoComConfirmacao, formRef, minhaFicha,
         secoesAbertas, setSecoesAbertas, rascunhoAtual
     } = ctx;
@@ -654,7 +655,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item">
-                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
+                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoTemp(i, novo)} />{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoTemp(i)} title="Remover efeito">✖</button>
                                 </div>
                             );
@@ -688,7 +689,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item passivo">
-                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'} {e.valor}</strong>{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
+                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoPassivoTemp(i, novo)} />{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoPassivoTemp(i)} title="Remover efeito passivo">✖</button>
                                 </div>
                             );

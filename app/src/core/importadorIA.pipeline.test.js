@@ -212,10 +212,8 @@ describe('importador v2 - prompt', () => {
         ATRIBUTOS_EFEITO.forEach(a => expect(p).toContain(a));
         ESTADOS.forEach(e => expect(p).toContain(e.id));
     });
-    it('ensina CA em dois efeitos (evasiva e resistencia)', () => {
-        expect(p).toMatch(/DOIS efeitos/);
-        expect(p).toContain('"atributo":"evasiva"');
-        expect(p).toContain('"atributo":"resistencia"');
+    it('ensina CA com um efeito só (ca)', () => {
+        expect(p).toMatch(/"atributo":"ca","propriedade":"base"/);
     });
     it('ensina acerto e a reação reduzir_dano', () => {
         expect(p).toContain('"atributo":"acerto"');

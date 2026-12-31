@@ -11,6 +11,7 @@ import { verificarAcessoHabilidadeRaca } from '../../core/racasAcesso';
 import { poderBloqueadoParaDono } from '../../core/racasVisibilidade';
 import { ATRIBUTO_DANO_DADOS, normalizarValorDanoDados, normalizarDadosExtra, normalizarStatusFatores, resumirFormulaDeDano } from '../../core/danoDados';
 import { interpretarFormulaDano } from '../../core/formulaDano';
+import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
 import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_DANO, ATRIBUTOS_COM_ESCOPO_ESTADO } from '../../core/efeitosCondicionais';
 import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
@@ -236,7 +237,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     // Monta o efeito com a condição ("quando") e o escopo opcionais; devolve null (e avisa) se algum estiver incompleto.
     // Condição e escopo só valem nos atributos que os leem; valores que sobraram de outro atributo escolhido antes são ignorados.
     const montarEfeitoNovo = useCallback((nome, atributo, propriedade, valorDigitado, quando, escopo, escalaForm = ESCALA_VAZIA) => {
-        let valor = valorDigitado;
+        let valor = comPontoDecimal(valorDigitado); // "2,5" = 2.5
         // 🎲 Dado de dano: o valor é "NdM" (ex.: 20d6), sempre na propriedade base; escrito de outro jeito não entra.
         if (atributo === ATRIBUTO_DANO_DADOS) {
             valor = normalizarValorDanoDados(valorDigitado);
@@ -310,6 +311,10 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
     const removerEfeitoTemp = useCallback((index) => {
         setEfeitosTemp(efeitosTemp.filter((_, i) => i !== index));
     }, [efeitosTemp, setEfeitosTemp]);
+
+    // ✏️ Muda só o valor de um efeito já na lista (core/editarEfeito.js), sem apagar e criar de novo.
+    const editarEfeitoTemp = useCallback((index, efeito) => setEfeitosTemp(trocarEfeito(efeitosTemp, index, efeito)), [efeitosTemp, setEfeitosTemp]);
+    const editarEfeitoPassivoTemp = useCallback((index, efeito) => setEfeitosTempPassivos(trocarEfeito(efeitosTempPassivos, index, efeito)), [efeitosTempPassivos, setEfeitosTempPassivos]);
 
     const addEfeitoPassivoTemp = useCallback(() => {
         if (!novoValPassivo || !nomeEfeitoPassivo.trim()) { alert('Preencha o nome e o valor do efeito passivo!'); return; }
@@ -1508,7 +1513,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         uploadingImg, setUploadingImg, vincularAberto, setVincularAberto,
         poderPreparandoId, setPoderPreparandoId, overchargeAtivo, setOverchargeAtivo,
         formRef, vincularRef,
-        addEfeitoTemp, removerEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp,
+        addEfeitoTemp, removerEfeitoTemp, editarEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp, editarEfeitoPassivoTemp,
         handleImageUpload, salvarNovoPoder, definirRacasAcessoDoPoder, editarPoder, cancelarEdicaoPoder,
         togglePoder, deletarPoder, vincularArmaAoPoder, salvarFormaPoder,
         deletarFormaPoder, ativarFormaPoder,
@@ -1525,7 +1530,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         nomeEfeito, novoAtr, novoProp, novoVal, novoQuando, novoEscopo, novoQuandoPassivo, novoEscopoPassivo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo,
         uploadingImg, vincularAberto, poderPreparandoId, overchargeAtivo,
-        addEfeitoTemp, removerEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp,
+        addEfeitoTemp, removerEfeitoTemp, editarEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp, editarEfeitoPassivoTemp,
         handleImageUpload, salvarNovoPoder, definirRacasAcessoDoPoder, editarPoder, cancelarEdicaoPoder,
         togglePoder, deletarPoder, vincularArmaAoPoder, salvarFormaPoder,
         deletarFormaPoder, ativarFormaPoder,

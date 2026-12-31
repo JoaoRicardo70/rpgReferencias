@@ -1,6 +1,6 @@
 // ==========================================
 // ☠️ EFEITOS QUE VALEM COMO PENALIDADE PARA OS INIMIGOS DO PORTADOR — espelho de core/efeitosDeAliados.js.
-//   Um efeito de Poder (ativo/passivo) marcado `valeParaInimigos: true` (atributo evasiva, resistencia ou acerto, valor NEGATIVO) vira penalidade para
+//   Um efeito de Poder (ativo/passivo) marcado `valeParaInimigos: true` (atributo ca, evasiva, resistencia ou acerto, valor NEGATIVO) vira penalidade para
 //   quem é INIMIGO do portador (core/lados.js > relacaoEntre === 'hostil') e está na CENA ATIVA, enquanto a condição do efeito valer PARA O PORTADOR
 //   (ex.: `quando: 'estado_em_campo:presa'` = "há alguém com o estado Presa na cena"; sem contexto a condição falha fechada).
 //   • Defensor PERSONAGEM (jogador/NPC com ficha): core/efeitosCondicionais.js > coletarEfeitos soma estes efeitos aos dele; o efeito dono NUNCA se aplica
@@ -17,11 +17,15 @@ import { itemAnulado } from './anulacao.js';
 import useStore from '../stores/useStore.js';
 import { ehExpansao, fichaDentro, LIMITE_PENALIDADE_EXPANSAO, protegidoPorDominioSimples, colideComExpansaoDe } from './expansaoDominio.js';
 
-export const ATRIBUTOS_PARA_INIMIGOS = ['evasiva', 'resistencia', 'acerto'];
+export const ATRIBUTOS_PARA_INIMIGOS = ['ca', 'evasiva', 'resistencia', 'acerto'];
 export const LIMITE_PENALIDADE_INIMIGOS = 20;
 
 const norm = (t) => String(t ?? '').trim().toLowerCase();
 export const efeitoPodeValerParaInimigos = (atributo) => ATRIBUTOS_PARA_INIMIGOS.includes(norm(atributo));
+
+// `ca` vira Evasiva + Resistência antes das travas: assim o "um por Poder" e o teto por atributo valem para cada uma das duas.
+const separarCA = (lista) => (lista || []).flatMap(e => (e && typeof e === 'object' && norm(e.atributo) === 'ca'
+    ? [{ ...e, atributo: 'evasiva' }, { ...e, atributo: 'resistencia' }] : [e]));
 
 const sanitizarNome = (n) => (!n ? '' : String(n).replace(/[.#$\[\]\/]/g, '_').trim());
 
@@ -53,7 +57,7 @@ export function coletarEfeitosDeInimigos({ defensor, personagens, cenario, cenaI
             const r = resolverEfeitosEntidade(p, portador, nome);
             // Dedup só entre portadores DIFERENTES com o mesmo Poder/atributo; dentro do mesmo Poder todos os efeitos que passam valem (o teto acumulado continua).
             const vistosDoPoder = new Set();
-            const juntar = (lista) => (lista || []).forEach((e) => {
+            const juntar = (lista) => separarCA(lista).forEach((e) => {
                 if (!e || typeof e !== 'object' || e.valeParaInimigos !== true || !efeitoPodeValerParaInimigos(e.atributo)) return;
                 if (norm(e.propriedade ?? 'base') !== 'base') return;
                 const valor = parseFloat(e.valor);

@@ -106,7 +106,7 @@ ATRIBUTOS VÁLIDOS de um efeito (use exatamente estes nomes): ${ATRIBUTOS_EFEITO
 PROPRIEDADE: use "base" (soma fixa) na grande maioria. Outras: reducaocusto, regeneracao (em % do máximo por turno), elemento_inato.
 
 COMO TRADUZIR
-- "+N de CA" ou "+N na CA": crie DOIS efeitos, {"atributo":"evasiva","propriedade":"base","valor":N} e {"atributo":"resistencia","propriedade":"base","valor":N}.
+- "+N de CA" ou "+N na CA": {"atributo":"ca","propriedade":"base","valor":N} (sobe a Evasiva e a Resistência juntas; "evasiva" ou "resistencia" só se o texto falar de uma delas).
 - "+N de Acerto" ou "+N na rolagem de ataque": {"atributo":"acerto","propriedade":"base","valor":N}.
 - "+N em Força/Destreza/Inteligência...": {"atributo":"forca" (ou destreza, inteligencia...),"propriedade":"base","valor":N}.
 - "reduz o dano em X%": {"atributo":"reducao_dano","propriedade":"base","valor":X}. "Nega/reduz N de todo dano" (valor fixo, por golpe): {"atributo":"reducao_dano_fixa","propriedade":"base","valor":N}.

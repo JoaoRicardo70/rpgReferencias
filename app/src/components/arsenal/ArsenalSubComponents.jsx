@@ -16,6 +16,7 @@ import { blocosDoItem, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import { tiposArmaDaMesa } from '../../core/requisitosHabilidade';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import ValorDoEfeito from '../shared/ValorDoEfeito';
 import FormasEditor from '../shared/FormasEditor';
 import AlvoDaReducao from '../shared/AlvoDaReducao';
 import DurabilidadeItem from './DurabilidadeItem';
@@ -151,7 +152,7 @@ export function ArsenalDadosDano() {
 export function ArsenalEfeitosAtivos() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
-    const { nomeEfeito, setNomeEfeito, novoAtr, setNovoAtr, novoProp, setNovoProp, novoVal, setNovoVal, novoEscopo, setNovoEscopo, efeitosTempArsenal, addEfeitoTemp, removerEfeitoTemp } = ctx;
+    const { nomeEfeito, setNomeEfeito, novoAtr, setNovoAtr, novoProp, setNovoProp, novoVal, setNovoVal, novoEscopo, setNovoEscopo, efeitosTempArsenal, addEfeitoTemp, removerEfeitoTemp, editarEfeitoTemp } = ctx;
 
     return (
         <>
@@ -184,7 +185,7 @@ export function ArsenalEfeitosAtivos() {
                         const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes(prop);
                         return (
                             <div key={i} style={{ color: 'var(--txt-ciano)', fontSize: '0.9em', marginBottom: 5, background: 'rgba(0,255,255,0.1)', padding: '5px 10px', borderLeft: '2px solid #0ff', display: 'flex', justifyContent: 'space-between' }}>
-                                <span><strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'} {e.valor || 0}</strong>{textoContraDoEfeito(e)}</span>
+                                <span><strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoTemp(i, novo)} />{textoContraDoEfeito(e)}</span>
                                 <button onClick={() => removerEfeitoTemp(i)} style={{ background: 'transparent', color: 'var(--txt-vermelho)', border: 'none', cursor: 'pointer' }}>X</button>
                             </div>
                         );
@@ -198,7 +199,7 @@ export function ArsenalEfeitosAtivos() {
 export function ArsenalEfeitosPassivos() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
-    const { nomeEfeitoPassivo, setNomeEfeitoPassivo, novoAtrPassivo, setNovoAtrPassivo, novoPropPassivo, setNovoPropPassivo, novoValPassivo, setNovoValPassivo, novoEscopoPassivo, setNovoEscopoPassivo, efeitosTempPassivosArsenal, addEfeitoPassivoTemp, removerEfeitoPassivoTemp } = ctx;
+    const { nomeEfeitoPassivo, setNomeEfeitoPassivo, novoAtrPassivo, setNovoAtrPassivo, novoPropPassivo, setNovoPropPassivo, novoValPassivo, setNovoValPassivo, novoEscopoPassivo, setNovoEscopoPassivo, efeitosTempPassivosArsenal, addEfeitoPassivoTemp, removerEfeitoPassivoTemp, editarEfeitoPassivoTemp } = ctx;
 
     return (
         <>
@@ -231,7 +232,7 @@ export function ArsenalEfeitosPassivos() {
                         const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes(prop);
                         return (
                             <div key={i} style={{ color: 'var(--txt-magenta)', fontSize: '0.9em', marginBottom: 5, background: 'rgba(255,0,255,0.1)', padding: '5px 10px', borderLeft: '2px solid #f0f', display: 'flex', justifyContent: 'space-between' }}>
-                                <span>PASSIVO: <strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'} {e.valor || 0}</strong>{textoContraDoEfeito(e)}</span>
+                                <span>PASSIVO: <strong style={{ color: 'var(--txt-forte)' }}>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <strong style={{ color: 'var(--txt-ouro)' }}>{isMult ? '(x)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoPassivoTemp(i, novo)} />{textoContraDoEfeito(e)}</span>
                                 <button onClick={() => removerEfeitoPassivoTemp(i)} style={{ background: 'transparent', color: 'var(--txt-vermelho)', border: 'none', cursor: 'pointer' }}>X</button>
                             </div>
                         );

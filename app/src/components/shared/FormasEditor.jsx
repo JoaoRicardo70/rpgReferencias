@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { imagemParaFicha } from '../../services/imagemFicha';
 import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
+import ValorDoEfeito from './ValorDoEfeito';
 import { normalizarValorDanoDados } from '../../core/danoDados';
 import { normalizarGenjutsu } from '../../core/ilusoes';
 import { GenjutsuCampos } from './GenjutsuEditor';
@@ -123,7 +125,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
             if (!cfg.efeitos) cfg.efeitos = [];
             const dadoA = cfg.tAtrA === 'dano_dados' ? normalizarValorDanoDados(cfg.tValA) : null;
             if (cfg.tAtrA === 'dano_dados' && !dadoA) return alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.');
-            cfg.efeitos.push({ nome: cfg.tNomeA.trim(), atributo: cfg.tAtrA || 'forca', propriedade: dadoA ? 'base' : (cfg.tPropA || 'base'), valor: dadoA || cfg.tValA, ...campoEscopoDaReducao(cfg.tAtrA, cfg.tEscA) });
+            cfg.efeitos.push({ nome: cfg.tNomeA.trim(), atributo: cfg.tAtrA || 'forca', propriedade: dadoA ? 'base' : (cfg.tPropA || 'base'), valor: dadoA || comPontoDecimal(cfg.tValA), ...campoEscopoDaReducao(cfg.tAtrA, cfg.tEscA) });
             cfg.tValA = '';
             cfg.tEscA = '';
             cfg.tNomeA = '';
@@ -132,7 +134,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
             if (!cfg.efeitosPassivos) cfg.efeitosPassivos = [];
             const dadoP = cfg.tAtrP === 'dano_dados' ? normalizarValorDanoDados(cfg.tValP) : null;
             if (cfg.tAtrP === 'dano_dados' && !dadoP) return alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.');
-            cfg.efeitosPassivos.push({ nome: cfg.tNomeP.trim(), atributo: cfg.tAtrP || 'forca', propriedade: dadoP ? 'base' : (cfg.tPropP || 'base'), valor: dadoP || cfg.tValP, ...campoEscopoDaReducao(cfg.tAtrP, cfg.tEscP) });
+            cfg.efeitosPassivos.push({ nome: cfg.tNomeP.trim(), atributo: cfg.tAtrP || 'forca', propriedade: dadoP ? 'base' : (cfg.tPropP || 'base'), valor: dadoP || comPontoDecimal(cfg.tValP), ...campoEscopoDaReducao(cfg.tAtrP, cfg.tEscP) });
             cfg.tValP = '';
             cfg.tEscP = '';
             cfg.tNomeP = '';
@@ -150,6 +152,12 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
             novas[cIdx].efeitosPassivos = (novas[cIdx].efeitosPassivos || []).filter((_, i) => i !== eIdx);
         }
         setEditando({ ...editando, configs: novas });
+    };
+
+    // ✏️ Só o valor muda (core/editarEfeito.js): não precisa apagar e criar o efeito de novo.
+    const editarEfeitoDaConfig = (cIdx, eIdx, isAtivo, efeito) => {
+        const campo = isAtivo ? 'efeitos' : 'efeitosPassivos';
+        setEditando({ ...editando, configs: (editando.configs || []).map((c, i) => (i === cIdx && c ? { ...c, [campo]: trocarEfeito(c[campo], eIdx, efeito) } : c)) });
     };
 
     const salvar = () => {
@@ -325,7 +333,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                         if(!e) return null;
                                         return (
                                         <div key={eIdx} style={{ color: 'var(--txt-ciano)', fontSize: '0.8em', display: 'flex', justifyContent: 'space-between', background: 'rgba(0,255,255,0.05)', padding: 4, marginBottom: 2 }}>
-                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}{textoContraDoEfeito(e)}</span>
+                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoDaConfig(cIdx, eIdx, true, novo)} />{textoContraDoEfeito(e)}</span>
                                             <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} {...propsDeBotao(() => removeEfeitoFromConfig(cIdx, eIdx, true), 'Remover efeito')}>X</span>
                                         </div>
                                     )})}
@@ -348,7 +356,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                         if(!e) return null;
                                         return (
                                         <div key={eIdx} style={{ color: 'var(--txt-magenta)', fontSize: '0.8em', display: 'flex', justifyContent: 'space-between', background: 'rgba(255,0,255,0.05)', padding: 4, marginBottom: 2 }}>
-                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: {e.valor}{textoContraDoEfeito(e)}</span>
+                                            <span>{e.nome ? `[${e.nome}] ` : ''}[{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] {(e.propriedade || '').toUpperCase()}: <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoDaConfig(cIdx, eIdx, false, novo)} />{textoContraDoEfeito(e)}</span>
                                             <span style={{ color: 'var(--txt-vermelho)', cursor: 'pointer' }} {...propsDeBotao(() => removeEfeitoFromConfig(cIdx, eIdx, false), 'Remover efeito')}>X</span>
                                         </div>
                                     )})}

@@ -13,6 +13,7 @@ import { campoEscopoDaReducao } from '../../core/alvoDano';
 import { itemQuebrado } from '../../core/durabilidade';
 import { aplicarSemDefesa, lerSemDefesa } from '../../core/semDefesa';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
+import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
 
 // Tipos de arma: lista única em core/requisitosHabilidade.js (TIPOS_ARMA), mais os criados pelo Mestre.
 export const ARMA_TIPOS = TIPOS_ARMA.map(t => t.id);
@@ -77,7 +78,7 @@ export function ArsenalFormProvider({ children }) {
         if (!novoVal || !nomeEfeito.trim()) { alert('Preencha o nome e o valor do efeito!'); return; }
         const dado = novoAtr === 'dano_dados' ? normalizarValorDanoDados(novoVal) : null;
         if (novoAtr === 'dano_dados' && !dado) { alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.'); return; }
-        setEfeitosTempArsenal([...efeitosTempArsenal, { nome: nomeEfeito.trim(), atributo: novoAtr, propriedade: dado ? 'base' : novoProp, valor: dado || novoVal, ...campoEscopoDaReducao(novoAtr, novoEscopo) }]);
+        setEfeitosTempArsenal([...efeitosTempArsenal, { nome: nomeEfeito.trim(), atributo: novoAtr, propriedade: dado ? 'base' : novoProp, valor: dado || comPontoDecimal(novoVal), ...campoEscopoDaReducao(novoAtr, novoEscopo) }]);
         setNovoVal('');
         setNomeEfeito('');
         setNovoEscopo('');
@@ -87,11 +88,15 @@ export function ArsenalFormProvider({ children }) {
         setEfeitosTempArsenal(efeitosTempArsenal.filter((_, i) => i !== index));
     }, [efeitosTempArsenal, setEfeitosTempArsenal]);
 
+    // ✏️ Muda só o valor de um efeito já na lista (core/editarEfeito.js).
+    const editarEfeitoTemp = useCallback((index, efeito) => setEfeitosTempArsenal(trocarEfeito(efeitosTempArsenal, index, efeito)), [efeitosTempArsenal, setEfeitosTempArsenal]);
+    const editarEfeitoPassivoTemp = useCallback((index, efeito) => setEfeitosTempPassivosArsenal(trocarEfeito(efeitosTempPassivosArsenal, index, efeito)), [efeitosTempPassivosArsenal, setEfeitosTempPassivosArsenal]);
+
     const addEfeitoPassivoTemp = useCallback(() => {
         if (!novoValPassivo || !nomeEfeitoPassivo.trim()) { alert('Preencha o nome e o valor do efeito passivo!'); return; }
         const dado = novoAtrPassivo === 'dano_dados' ? normalizarValorDanoDados(novoValPassivo) : null;
         if (novoAtrPassivo === 'dano_dados' && !dado) { alert('Dado de dano inválido: escreva no formato NdM, por exemplo 20d6.'); return; }
-        setEfeitosTempPassivosArsenal([...efeitosTempPassivosArsenal, { nome: nomeEfeitoPassivo.trim(), atributo: novoAtrPassivo, propriedade: dado ? 'base' : novoPropPassivo, valor: dado || novoValPassivo, ...campoEscopoDaReducao(novoAtrPassivo, novoEscopoPassivo) }]);
+        setEfeitosTempPassivosArsenal([...efeitosTempPassivosArsenal, { nome: nomeEfeitoPassivo.trim(), atributo: novoAtrPassivo, propriedade: dado ? 'base' : novoPropPassivo, valor: dado || comPontoDecimal(novoValPassivo), ...campoEscopoDaReducao(novoAtrPassivo, novoEscopoPassivo) }]);
         setNovoValPassivo('');
         setNomeEfeitoPassivo('');
         setNovoEscopoPassivo('');
@@ -336,6 +341,8 @@ export function ArsenalFormProvider({ children }) {
         removerEfeitoTemp,
         addEfeitoPassivoTemp,
         removerEfeitoPassivoTemp,
+        editarEfeitoTemp,
+        editarEfeitoPassivoTemp,
         salvarNovoItem,
         editarItem,
         cancelarEdicaoItem,
@@ -351,7 +358,7 @@ export function ArsenalFormProvider({ children }) {
         nomeEfeito, novoAtr, novoProp, novoVal, novoEscopo, novoEscopoPassivo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo,
         itemEditandoId, efeitosTempArsenal, efeitosTempPassivosArsenal, inventario,
-        addEfeitoTemp, removerEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp,
+        addEfeitoTemp, removerEfeitoTemp, addEfeitoPassivoTemp, removerEfeitoPassivoTemp, editarEfeitoTemp, editarEfeitoPassivoTemp,
         salvarNovoItem, editarItem, cancelarEdicaoItem, toggleEquiparItem,
         deletarItem, salvarFormaItem, deletarFormaItem, ativarFormaItem, atualizarCampoItem,
     ]);
