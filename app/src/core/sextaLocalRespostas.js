@@ -13,6 +13,7 @@ import { nomeDoEstado, iconeDoEstado, condicoesDaFicha, resumoDosEstados } from 
 import { resumirEfeitoParaCartao } from './efeitoResumo.js';
 import { acharItemPorNome, acharNoCompendio, semAcento } from './sextaLocal.js';
 import { comentario, reacaoAoMomento, falaDeConversa } from './falasSexta.js';
+import { responderAnalise } from './sextaLocalAnalise.js';
 import { fatosDaMemoria } from './sextaFeiraSessao.js';
 
 const LIMITE_LISTA = 30;
@@ -77,16 +78,16 @@ function textoDoEstado(id, estado) {
 }
 
 const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "manda um recado para Fulano: ..."';
-const MAIS_EXEMPLOS = '- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
-const AJUDA_CRIAR = '- Criar: "crie uma técnica de fogo que queima", "crie uma Forma com poder x5". Ajustar: "mais forte", "deixa a <técnica> com alcance 10"';
-const AJUDA_MESTRE = '- Mestre: "poder do grupo", "crie o npc Fulano", "memoriza que ...", "coloca chuva no mapa"';
+const MAIS_EXEMPLOS = '- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "qual minha técnica mais forte?", "compara <uma> com <outra>", "avalia <poder>", "me dá uma dica"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
+const AJUDA_CRIAR = '- Criar: "crie uma técnica de fogo que queima", "crie uma Forma com poder x5", "crie uma espada lendária que rouba vida", "crie um combo: Soco, Chute, Joelhada". Ajustar: "mais forte", "deixa a <técnica> com alcance 10"';
+const AJUDA_MESTRE = '- Mestre: "poder do grupo", "crie o npc Fulano", "monte a tier list", "memoriza que ...", "coloca chuva no mapa"';
 
 // Quando não há plano (ou ele falhou) e a IA não pode responder. `motivo`: 'soLocal' | 'semResposta'.
 // `recentes`: as últimas respostas dela (não repete fala nem a lista de exemplos); `sugestoes`: há botões de "você quis dizer".
 export function respostaSemIA({ motivo = 'soLocal', criacao = false, tom = 'jogador', persona = 'sexta', recentes = [], sugestoes = false, sorteio = Math.random() } = {}) {
     const chefe = persona === 'bb' ? ', Senpai' : tom === 'criador' ? ', chefe' : tom === 'mestre' ? ', Mestre' : '';
     if (criacao) {
-        return `Isso eu só crio com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Sem ela eu já faço técnica, poder, habilidade e Forma: diga "crie uma técnica de fogo que queima" e eu pergunto o que faltar (para o Mestre, NPC também: "crie o npc Fulano").`;
+        return `Isso eu só crio com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Sem ela eu já faço técnica, poder, Forma, item, Combo e Follow Up: diga "crie uma técnica de fogo que queima" e eu pergunto o que faltar (para o Mestre, NPC e Tier List também: "crie o npc Fulano").`;
     }
     const jaViuExemplos = recentes.some(r => typeof r === 'string' && r.includes('"quanto de vida eu tenho?"'));
     const exemplos = jaViuExemplos ? 'Diga "ajuda" para rever o que eu respondo na hora.' : `O que eu respondo na hora:\n${EXEMPLOS}`;
@@ -140,6 +141,8 @@ async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', p
     const ficha = estado.minhaFicha || null;
     const ehEu = (nome) => !nome || nome === estado.meuNome;
 
+    const analise = await responderAnalise(plano, { ficha, estado, pedir, achar: (nome) => acharItemPorNome(ficha, nome) });
+    if (analise) return analise.erro !== undefined ? falhou(analise) : analise;
     switch (plano.id) {
         case 'vital': {
             const r = await pedir('consultar_ficha', a.alvo ? { nome: a.alvo } : {});

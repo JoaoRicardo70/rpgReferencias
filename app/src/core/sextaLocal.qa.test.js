@@ -214,7 +214,7 @@ describe('só vale quando fala de alguém da mesa', () => {
         expect(ler('quanto de vida tem o João?').args.alvo).toBe('João');
         expect(ler('distância entre o Bruno e eu').args).toEqual({ ate: 'Bruno' });
     });
-    it.each(['o que é isso?', 'sexta, o que eu faço agora?', 'eu ataco com fogo', 'como funciona um motor', 'o que é o amor'])('sem IA, "%s" não vira regra', (t) => {
+    it.each(['o que é isso?', 'eu ataco com fogo', 'como funciona um motor', 'o que é o amor'])('sem IA, "%s" não vira regra', (t) => {
         expect(ler(t, { semIA: true })).toBeNull();
     });
 });

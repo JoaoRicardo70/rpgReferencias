@@ -25,8 +25,10 @@ import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
 import { NIVEIS_RACIOCINIO, nivelDoPedido, configuracaoDePensamento, rodadasDoNivel, prazoPrimeiroTexto } from '../../core/raciocinioSexta';
 import { entenderLocal, pareceCriacao, talvezNaReferencia, sugerirLocal } from '../../core/sextaLocal';
 import { responderLocal, respostaSemIA, limparErro } from '../../core/sextaLocalRespostas';
-import { comecarNpc, criacaoPendente, perguntaDoNpc, avancarNpc, lerNpcColado, ehNpcColado } from '../../core/npcGuiado';
+import { comecarNpc, criacaoPendente, perguntaDoNpc, avancarNpc, lerNpcColado, ehNpcColado, ajusteDoNpc } from '../../core/npcGuiado';
 import { comecarCriacao, perguntaDaCriacao, avancarCriacao, argsDaCriacao, lerCriacaoColada, ehCriacaoColada, lerAjuste, cartaoParaAjustar, itemCitado, ajustesRapidos, nomeDoTipo, FERRAMENTA as FERRAMENTA_DA_CRIACAO } from '../../core/criacaoGuiada';
+import { pedidoDeTierList, ranksPorPoder } from '../../core/criacaoCombo';
+import { AMEACAS_NPC } from '../../core/npcSexta';
 import { normal } from '../../core/mecanicasTexto';
 import { overridesDoCompendio } from '../../core/compendioBase';
 import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
@@ -129,8 +131,15 @@ function momentoLocal({ mesa, meuNome, foto }) {
     try { fadigaPct = s.minhaFicha ? Number(calcularFadigaAtual(s.minhaFicha)) || 0 : 0; } catch (e) { /* ficha incompleta: sem comentário de cansaço */ }
     return { ...base, suaVez: !!(foto && foto.emCombate && foto.vezDe && foto.vezDe === meuNome), errosSeguidos, acertosSeguidos, fadigaPct };
 }
+const LIMITE_NPC_GUARDADO = 20000;
 const TEXTO_NPC_COLADO = '📥 Ficha de NPC colada da outra IA';
 const TEXTO_CRIACAO_COLADA = '📥 Criação colada da outra IA';
+const COMO_AJUSTAR = {
+    magia: 'Quer mudar algo? Toque num ajuste ou escreva do seu jeito ("alcance 10", "adiciona sangrando por 2 turnos", "muda o nome para ...").',
+    item: 'Quer mudar algo? Toque num ajuste ou escreva do seu jeito ("raridade lendária", "acerto +3", "rouba 5% de vida", "muda o nome para ...").',
+    combo: 'Quer mudar algo? Escreva do seu jeito ("adiciona Chute Final (acerto +2)", "tira o último golpe", "muda o nome para ...").',
+    followup: 'Quer mudar o nome ou a descrição? É só escrever ("muda o nome para ...").',
+};
 // ✏️ "mais forte", "alcance 10": ajusta o cartão aberto (com a IA ligada, só o que ela mesma montou sem a IA) ou, sem a IA, algo da
 // ficha citado pelo nome. { tipo, editar, nome, alvo?, args } | { aviso } | null.
 function ajusteLocal(texto, { historico, semIA, ficha }) {
@@ -138,13 +147,13 @@ function ajusteLocal(texto, { historico, semIA, ficha }) {
     // "coloca sangrando no Bruno" é sobre o Bruno, não sobre a técnica.
     if (nomesConhecidos().some(n => n.length >= 3 && t.includes(` ${normal(n).replace(/[^a-z0-9]+/g, ' ').trim()} `)) && !/\bnome\b|\bdescricao\b/.test(t)) return null;
     const citado = itemCitado(texto, ficha);
-    const lido = citado ? lerAjuste(citado.texto, citado.tipo, citado.item) : null;
+    const lido = citado ? lerAjuste(citado.texto, citado.tipo, citado.item, { ficha }) : null;
     const aberto = cartaoParaAjustar(historico);
     // Citou algo da ficha ("deixa a Bola Ardente com alcance 12"): é dela que se fala, não do cartão aberto com outro nome.
     const daFicha = !!lido && !(aberto && normal(aberto.cartao.objeto.nome) === normal(citado.item.nome));
     if (aberto && !daFicha && (semIA || aberto.local)) {
         const { cartao } = aberto;
-        const doCartao = lerAjuste(texto, cartao.tipo, cartao.objeto);
+        const doCartao = lerAjuste(texto, cartao.tipo, cartao.objeto, { ficha });
         if (doCartao) return doCartao.aviso ? { ...doCartao, opcoes: ajustesRapidos(cartao.tipo, cartao.objeto) } : { tipo: cartao.tipo, editar: cartao.id, nome: cartao.objeto.nome, ...(cartao.alvo ? { alvo: cartao.alvo } : {}), args: doCartao.args };
     }
     if (!lido || !semIA) return null;
@@ -1349,11 +1358,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // próprio app, com as mesmas ferramentas e permissões, sem chamar a IA. Anexo e foto da tela são sempre da IA.
             const podeLocal = !textoAnexo && !comTela;
             // 👹 NPC sem a IA (core/npcGuiado.js): perguntas ou a ficha colada de outra IA; sai o mesmo cartão da IA (só Mestre).
-            const montarNpc = async (args, criacao = null) => {
-                const r = await ferramentasBase.executar('propor_npc', args);
+            const montarNpc = async (args, criacao = null, substitui = null) => {
+                const r = await ferramentasBase.executar('propor_npc', { ...args, ...(substitui ? { substitui } : {}) });
                 if (!r || r.erro) return { texto: `Não consegui montar a ficha: ${[limparErro(r && r.erro), ...((r && r.avisos) || [])].join(' ')}`, acao: true, ...(criacao ? { criacao } : {}) };
                 const ajustes = (r.ajustes || []).slice(0, 5).map(a => `- ${a}`).join('\n');
-                return { texto: `👹 **${args.nome}** está pronto para você conferir. Os números saíram da ameaça e da média do grupo; nada entra na mesa até você criar pelo cartão abaixo.${ajustes ? `\n\n${ajustes}` : ''}`, fala: `${args.nome} está pronto. Confira o cartão.`, acao: true };
+                const ameaca = (AMEACAS_NPC.find(x => x.id === args.ameaca) || {}).rotulo;
+                // Guardado com a mensagem para o "mais forte" refazer a mesma ficha em outro nível (core/npcGuiado.js > ajusteDoNpc).
+                const guardar = ameaca && JSON.stringify(args).length <= LIMITE_NPC_GUARDADO ? { npcArgs: args, opcoes: ['Mais forte', 'Mais fraco'] } : {};
+                return { ...guardar, texto: `👹 **${args.nome}** ${substitui ? `agora é ameaça ${ameaca}` : 'está pronto'} para você conferir. Os números saíram da ameaça e da média do grupo; nada entra na mesa até você criar pelo cartão abaixo.${substitui ? ' Vida, atributos e energias acompanharam; técnicas e arma ficaram com os mesmos dados.' : ''}${ajustes ? `\n\n${ajustes}` : ''}`, fala: `${args.nome} está pronto. Confira o cartão.`, acao: true };
             };
             const perguntarNpc = (criacao, antes = '') => {
                 if (criacao.etapa === 'colar') {
@@ -1365,8 +1377,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 const p = perguntaDoNpc(criacao);
                 return { texto: [antes, p.texto].filter(Boolean).join('\n\n'), fala: p.fala || p.texto, acao: true, criacao, opcoes: [...p.opcoes, 'Cancelar'] };
             };
-            // 🛠️ Técnica, poder, habilidade e Forma sem a IA (core/criacaoGuiada.js): qualquer um, para a própria ficha (o Mestre, para qualquer uma).
-            const fichaDe = (alvo) => (!preferencias.mesa ? null : alvo && sanitizarNome(alvo) !== sanitizarNome(meuNome || '') ? (loja.personagens || {})[alvo] || null : loja.minhaFicha || null);
+            // 🛠️ Técnica, poder, Forma, item, Combo e Follow Up sem a IA (core/criacaoGuiada.js): qualquer um, para a própria ficha (o Mestre, para qualquer uma).
+            const fichaDe = (alvo) => (!preferencias.mesa ? null : alvo && sanitizarNome(alvo) !== sanitizarNome(meuNome || '') ? (isMestre && (loja.personagens || {})[alvo]) || null : loja.minhaFicha || null);
             const avisosDoCartao = (r, antes = []) => [...new Set([...antes, ...((r && r.ajustes) || []), ...((r && r.equilibrio) || [])])].slice(0, 6).map(a => `- ${a}`).join('\n');
             // "🎲 4d10: de 4 a 40, média 22 · ⛽ 8% da energia"
             const numerosDoCartao = () => {
@@ -1382,7 +1394,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 if (!r || r.erro) return { texto: `Não consegui montar: ${[limparErro(r && r.erro), ...((r && r.avisos) || [])].join(' ')}`, acao: true };
                 const lista = avisosDoCartao(r, avisos);
                 return {
-                    texto: [`✨ **${args.nome}** está no cartão abaixo para você conferir. Nada entrou na ficha ainda.`, numerosDoCartao(), lista, 'Quer mudar algo? Toque num ajuste ou escreva do seu jeito ("alcance 10", "adiciona sangrando por 2 turnos", "muda o nome para ...").'].filter(Boolean).join('\n\n'),
+                    texto: [`✨ **${args.nome}** está no cartão abaixo para você conferir. Nada entrou na ficha ainda.`, numerosDoCartao(), lista, COMO_AJUSTAR[criacao.tipo] || COMO_AJUSTAR.magia].filter(Boolean).join('\n\n'),
                     fala: `${args.nome} está no cartão. Confira, e me diga se quer mudar algo.`, acao: true, opcoes: ajustesDoCartao(),
                 };
             };
@@ -1400,6 +1412,20 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     fala: 'Os cartões estão prontos. Confira antes de aplicar.', acao: true, ...(feitas.length === 1 ? { opcoes: ajustesDoCartao() } : {}),
                 };
             };
+            // 🏆 Tier List sem a IA (core/criacaoCombo.js, só Mestre): os ranks ditos, ou o Poder de cada um comparado ao do mais forte.
+            const montarTierList = async (pedido) => {
+                let { ranks } = pedido;
+                if (pedido.porPoder) {
+                    const grupo = await ferramentasBase.executar('poder_do_grupo', {});
+                    ranks = grupo && !grupo.erro ? ranksPorPoder(grupo.jogadores).filter(x => !(pedido.fora || []).includes(x.nome)) : [];
+                }
+                const r = ranks && ranks.length ? await ferramentasBase.executar('propor_tier_list', { ranks }) : null;
+                if (!r || r.erro) return { texto: `Não consegui montar a Tier List: ${r ? limparErro(r.erro) : 'não achei ninguém com Poder na mesa.'}`, acao: true };
+                return {
+                    texto: [`🏆 Tier List pronta no cartão abaixo. Nada mudou ainda.`, ranks.map(x => `- **${x.rank}** ${x.nome}`).join('\n'), pedido.porPoder ? 'A régua foi só o Poder Calculado de cada um, comparado ao mais forte. Para decidir você, diga os ranks: "tier list: Fulano em S, Beltrano em A+".' : '', avisosDoCartao(r)].filter(Boolean).join('\n\n'),
+                    fala: 'A Tier List está no cartão. Confira antes de aplicar.', acao: true,
+                };
+            };
             const ajustar = async (ajuste) => {
                 if (ajuste.aviso) return { texto: ajuste.aviso, acao: true, ...(ajuste.opcoes ? { opcoes: ajuste.opcoes } : {}) };
                 const r = await ferramentasBase.executar(FERRAMENTA_DA_CRIACAO[ajuste.tipo], { ...ajuste.args, editar: ajuste.editar, ...(ajuste.alvo ? { alvo: ajuste.alvo } : {}) });
@@ -1415,7 +1441,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                         fala: antes || 'Copie a instrução, leve para a outra IA e cole a resposta aqui.', acao: true, criacao, opcoes: ['Perguntas', 'Cancelar'], copiar: 'criacao',
                     };
                 }
-                const p = perguntaDaCriacao(criacao, { semResumo });
+                const p = perguntaDaCriacao(criacao, { semResumo, ficha: fichaDe(criacao.dados.alvo) });
                 return { texto: [antes, p.texto].filter(Boolean).join('\n\n'), fala: p.fala, acao: true, criacao, opcoes: [...p.opcoes, 'Cancelar'] };
             };
             const passoDaCriacao = async (semIA, soConsulta) => {
@@ -1424,8 +1450,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 const pendente = andando && andando.tipo === 'npc' && !isMestre ? null : andando;
                 if (ehCriacaoColada(msgUsuario)) { const lida = lerCriacaoColada(msgUsuario); return lida.ok ? montarColadas(lida, pendente && pendente.tipo === lida.tipo ? pendente : null) : { texto: lida.erro, acao: true }; }
                 if (!pendente) {
+                    const tier = isMestre && (semIA || /\bsem (?:a )?ia\b/i.test(msgUsuario)) ? pedidoDeTierList(msgUsuario, preferencias.mesa ? nomesConhecidos() : []) : null;
+                    if (tier) return montarTierList(tier);
                     const criacao = comecarCriacao(msgUsuario, { semIA, nomes: preferencias.mesa ? nomesConhecidos() : [], ficha: fichaDe('') });
+                    if (criacao && criacao.dados.alvo && !isMestre && sanitizarNome(criacao.dados.alvo) !== sanitizarNome(meuNome || '')) return { texto: 'Você só cria para o próprio personagem: para outra pessoa, só o Mestre.', acao: true };
                     if (criacao) return criacao.etapa === 'pronto' ? montarCriacao(criacao) : perguntarCriacao(criacao);
+                    const npc = isMestre ? ajusteDoNpc(msgUsuario, historicoBase) : null;
+                    if (npc) return npc.aviso ? { texto: npc.aviso, acao: true } : montarNpc(npc.args, null, npc.substitui);
                     const nova = isMestre ? comecarNpc(msgUsuario, { semIA }) : null;
                     if (nova) return perguntarNpc(nova);
                     const ajuste = ajusteLocal(msgUsuario, { historico: historicoBase, semIA, ficha: fichaDe('') });
@@ -1446,7 +1477,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 // Pergunta que o sistema não sabe: não perde o que já foi respondido. (Uma história pode terminar em "?".)
                 if (perguntou && !(['historia', 'descricao'].includes(pendente.etapa) && msgUsuario.length > 40) && !(pendente.etapa === 'colar' && msgUsuario.includes('{'))) return perguntarCriacao(pendente, `Essa eu não respondo no meio da criação: termine ${ehNpc ? 'o NPC' : 'o que começou'} ou toque em Cancelar.`);
                 if (!ehNpc) {
-                    const passo = avancarCriacao(pendente, msgUsuario);
+                    const passo = avancarCriacao(pendente, msgUsuario, { ficha: fichaDe(pendente.dados.alvo) });
                     if (passo.cancelado) return { texto: `Criação cancelada (${nomeDoTipo(pendente.tipo)}). Nada foi gravado.`, acao: true };
                     if (passo.colado) return montarColadas(passo.colado, pendente);
                     return passo.pronto ? montarCriacao(passo.criacao) : perguntarCriacao(passo.criacao, passo.aviso);
@@ -1470,7 +1501,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             };
             const mensagemLocal = (r) => ({
                 role: 'ai', texto: r.texto, persona, local: r.acao ? 'acao' : 'consulta',
-                ...(r.plano ? { plano: r.plano } : {}), ...(r.criacao ? { criacao: r.criacao } : {}), ...(r.opcoes && r.opcoes.length ? { opcoes: r.opcoes } : {}), ...(r.copiar ? { copiar: r.copiar } : {}),
+                ...(r.plano ? { plano: r.plano } : {}), ...(r.criacao ? { criacao: r.criacao } : {}), ...(r.opcoes && r.opcoes.length ? { opcoes: r.opcoes } : {}), ...(r.copiar ? { copiar: r.copiar } : {}), ...(r.npcArgs ? { npcArgs: r.npcArgs } : {}),
                 ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}),
             });
             // O cartão antigo de um ajuste sai de cena (fica no histórico como "substituído pela v2").
@@ -1629,7 +1660,8 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         const pendente = criacaoPendente(historico);
         if (pendente && (isMestre || pendente.tipo !== 'npc')) return true;
         if (ehCriacaoColada(texto) || comecarCriacao(texto, { semIA: true, ficha: preferencias.mesa ? useStore.getState().minhaFicha : null })) return true;
-        if (isMestre && (ehNpcColado(texto) || comecarNpc(texto, { semIA: true }))) return true;
+        if (isMestre && pedidoDeTierList(texto)) return true;
+        if (isMestre && (ajusteDoNpc(texto, historico) || ehNpcColado(texto) || comecarNpc(texto, { semIA: true }))) return true;
         if (ajusteLocal(texto, { historico, semIA: true, ficha: preferencias.mesa ? useStore.getState().minhaFicha : null })) return true;
         const plano = entenderLocal(texto, { ...contextoLocal(preferencias.mesa, isMestre, historico), semIA: true });
         return !!plano && plano.id !== 'conversa';

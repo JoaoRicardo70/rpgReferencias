@@ -59,8 +59,8 @@ describe('lerMecanicas: frases em pt-BR', () => {
         expect(r.avisos).toHaveLength(1);
     });
     it.each([
-        ['empurra o alvo', 'empurrar ou puxar o alvo'], ['teleporta até ele', 'teleporte'], ['invoca um clone', 'invocar criaturas ou clones'],
-        ['rouba vida', 'roubar vida ou energia'], ['ficar invisível', 'ficar invisível'], ['quebra a barreira', 'ignorar ou quebrar defesas'], ['ignora a defesa', 'ignorar ou quebrar defesas'],
+        ['teleporta até ele', 'teleporte'], ['invoca um clone', 'invocar criaturas ou clones'],
+        ['ficar invisível', 'ficar invisível'], ['quebra a barreira', 'ignorar ou quebrar defesas'], ['ignora a defesa', 'ignorar ou quebrar defesas'],
     ])('sem mecânica: %s', (frase, item) => { expect(lerMecanicas(frase).semMecanica).toContain(item); });
     it('o que não está escrito não aparece', () => {
         expect(lerMecanicas('')).toEqual({});

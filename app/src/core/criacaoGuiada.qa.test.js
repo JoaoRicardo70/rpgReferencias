@@ -25,7 +25,7 @@ describe('comecarCriacao', () => {
         expect(c).not.toBeNull();
         soTextos(c);
     });
-    it.each(['', 'faz o golpe', 'faz chover', 'crie um npc', 'crie Shoto', 'crie um item', 'crie uma música', 'como criar uma técnica?', 'crie uma técnica {', `crie uma técnica ${'x'.repeat(700)}`])('não é criação: %s', (t) => {
+    it.each(['', 'faz o golpe', 'faz chover', 'crie um npc', 'crie Shoto', 'crie um mapa', 'crie uma música', 'como criar uma técnica?', 'crie uma técnica {', `crie uma técnica ${'x'.repeat(700)}`])('não é criação: %s', (t) => {
         expect(comecar(t)).toBeNull();
     });
     it('sem semIA só com "sem ia" no texto', () => {
@@ -191,7 +191,7 @@ describe('lerAjuste', () => {
     });
     it('sem objeto ou tipo desconhecido', () => {
         expect(lerAjuste('mais forte', 'magia', null)).toBeNull();
-        expect(lerAjuste('mais forte', 'item', magia)).toBeNull();
+        expect(lerAjuste('mais forte', 'npc', magia)).toBeNull();
     });
     it('botões rápidos', () => {
         expect(ajustesRapidos('magia', magia)).toEqual(['Mais forte', 'Mais fraca', 'Mais alcance', 'Em área']);

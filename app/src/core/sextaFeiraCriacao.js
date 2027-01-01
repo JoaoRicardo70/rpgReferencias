@@ -26,7 +26,7 @@ import { converterEfeitoDeCura } from './curaPercentual.js';
 import { normalizarPasta } from './pastas.js';
 import { normalizarTipoAcao } from './acoesTecnica.js';
 import { normalizarUsos } from './usosPoder.js';
-import { normalizarAoAcertar } from './aoAcertar.js';
+import { normalizarAoAcertar, LIMITE_AO_ACERTAR } from './aoAcertar.js';
 import { lerCustosPorTurno, custoPorTurnoParaSalvar } from './custoPorTurno.js';
 import { normalizarEscudoAoLigar } from './escudos.js';
 import { normalizarRecargaConfig, recargaDigitadaInvalida, LIMITE_RECARGA } from './recargaPoder.js';
@@ -40,7 +40,7 @@ import { USOS_HABILIDADE, normalizarUsoHabilidade, rotuloUsoHabilidade } from '.
 import { normalizarDireto } from './usoDireto.js';
 import { TIPOS_ARMA as LISTA_TIPOS_ARMA, descreverNasceDe, descreverRequisito, referenciasParaCopia } from './requisitosHabilidade.js';
 import { CATEGORIA_EXPANSAO, AREA_BASE_MAX, TIPOS_EXPANSAO, ehExpansao, normalizarExpansao } from './expansaoDominio.js';
-import { EMPURRAO_MAXIMO } from './empurrao.js';
+import { EMPURRAO_MAXIMO, normalizarEmpurrao, normalizarTecnica } from './empurrao.js';
 import { MARCAS_SEM_DEFESA, aplicarSemDefesa, textoSemDefesa } from './semDefesa.js';
 import { RAIO_DOMINIO_SIMPLES_MAX, normalizarDominioSimples } from './dominioSimples.js';
 import { ALVOS_AURA, ENERGIAS_AURA, RAIO_AURA_MAX, normalizarAura } from './auraTurno.js';
@@ -358,6 +358,24 @@ function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = [
 }
 
 // ---------- 🩸 Estados, ↩️ Reflexo e ✨ Suporte (campos opcionais das criações) ----------
+// 💚 Ao acertar (core/aoAcertar.js), em Poderes, Técnicas e armas: o golpe lê das três fontes.
+function anexarAoAcertar(objeto, d, avisos) {
+    const pedidos = Array.isArray(d.aoAcertar) ? d.aoAcertar : [];
+    const validos = normalizarAoAcertar(pedidos);
+    if (validos.length) objeto.aoAcertar = validos;
+    if (validos.length < pedidos.length) avisos.push(`${pedidos.length - validos.length} efeito(s) "ao acertar" inválido(s) ou acima de ${LIMITE_AO_ACERTAR} ficaram de fora.`);
+}
+function descreverAoAcertar(e) {
+    const nomeEnergia = { mana: 'Mana', aura: 'Aura', chakra: 'Chakra', corpo: 'Corpo' }[e.energia] || e.energia;
+    const quanto = e.modo === 'percMax' ? `${e.valor}%` : e.modo === 'percAtual' ? `${e.valor}% do atual` : String(e.valor);
+    const texto = {
+        curarAtacante: `cura ${quanto} da Vida de quem acertou`, energiaAtacante: `devolve ${quanto} de ${nomeEnergia}`, drenarEnergiaAlvo: `${e.roubar ? 'rouba' : 'drena'} ${quanto} de ${nomeEnergia} do alvo`,
+        debuffAlvo: `o alvo perde ${e.valor} de ${{ evasiva: 'Evasiva', resistencia: 'Resistência', acerto: 'Acerto', cd: 'CD' }[e.atributo] || e.atributo} por ${e.duracao} turno(s)${e.empilha ? ', acumula' : ''}`,
+        reduzirCuraAlvo: `a cura do alvo cai para ${Math.round(e.fator * 100)}% por ${e.duracao} turno(s)`, estenderDebuffAlvo: `prolonga os debuffs do alvo em ${e.valor} turno(s)`,
+        repetirDanoAlvo: `${e.valor}% do dano volta no próximo turno do alvo`, executarAlvo: `executa o alvo que sobrar com até ${e.valor}% da Vida`,
+    }[e.tipo];
+    return texto ? `${texto}${e.apenasCritico ? ' (só em crítico)' : ''}` : '';
+}
 // O campo só entra no objeto se o normalizado não for vazio/nulo; o que for descartado vira aviso.
 function anexarEstadosReflexoSuporte(objeto, d, avisos, { reflexo = true } = {}) {
     if (Array.isArray(d.aplicaEstados) && d.aplicaEstados.length) {
@@ -397,6 +415,8 @@ export function descreverExtrasProposta(objeto) {
         const extra = [teste, e.apenasCritico ? 'só em crítico' : '', e.duracao ? `por ${descreverDuracaoSpec(e.duracao)}` : ''].filter(Boolean).join(', ');
         linhas.push(`${iconeDoEstado(e.id)} Aplica ${nomeDoEstado(e.id)} x${e.stacks}${extra ? ` (${extra})` : ''}`);
     });
+    (objeto.aoAcertar || []).forEach((e) => { const txt = descreverAoAcertar(e); if (txt) linhas.push(`💥 Ao acertar: ${txt}`); });
+    if (objeto.empurrao) linhas.push(`💨 ${objeto.arremesso?.puxa ? 'Puxa' : 'Empurra'} ${objeto.empurrao} casa(s)`);
     if (objeto.reflexo) {
         const modo = { devolver: 'Devolver', compartilhar: 'Compartilhar', contra: 'Contra-golpe' }[objeto.reflexo.modo] || objeto.reflexo.modo;
         linhas.push(`↩️ Reflexo: ${modo} ${objeto.reflexo.mult}%${objeto.reflexo.automatico ? ' · automático' : ''}${objeto.reflexo.gastaReacao ? ' · gasta Reação' : ''}`);
@@ -601,9 +621,14 @@ export function normalizarPoder(dados, opcoesCriacao = {}) {
         const aoDesligar = normalizarAoDesligar(d.aoDesligar);
         if (aoDesligar) objeto.aoDesligar = aoDesligar; else avisos.push('Efeito ao desligar ignorado: precisa de dadosQtd e dadosFaces maiores que zero.');
     }
-    // 💚 Ao acertar (core/aoAcertar.js): cura/energia de quem acertou; só grava o que for válido.
-    const aoAcertar = normalizarAoAcertar(d.aoAcertar);
-    if (aoAcertar.length > 0) objeto.aoAcertar = aoAcertar;
+    anexarAoAcertar(objeto, d, avisos);
+    // 💨 Empurra/puxa quem for atingido (core/empurrao.js): vira um pedido de arremesso que o Mestre confirma no Mapa.
+    const casasEmpurrao = normalizarEmpurrao(d.empurrao);
+    if (casasEmpurrao) {
+        objeto.empurrao = casasEmpurrao;
+        const arremesso = normalizarTecnica(d.arremesso);
+        if (arremesso) objeto.arremesso = arremesso;
+    }
     // 🔔 Gatilhos (core/gatilhos.js): validados por normalizarGatilhos; a IA nunca decide o modo, então chegam OPCIONAIS e DESARMADOS
     // (o dono arma no Poder). O que for inválido ou passar dos limites vira aviso, nunca "meio gatilho".
     if (d.gatilhos !== undefined && d.gatilhos !== null && d.gatilhos !== '') {
@@ -860,6 +885,7 @@ export function normalizarMagia(dados) {
         avisos.push(`Sem dados de dano: o teto de ${nivelDados ? nivelDados.rotulo : objeto.elemento} é ${dadosLimitados.limite} (até ${sugestao}d10).`);
     }
     anexarEstadosReflexoSuporte(objeto, d, avisos);
+    anexarAoAcertar(objeto, d, avisos);
     if (!objeto.nome) avisos.push('Falta o nome.');
     return { objeto, avisos, valido: !!objeto.nome };
 }
@@ -885,7 +911,7 @@ export function normalizarItem(dados) {
         efeitosPassivos: normalizarEfeitos(d.efeitosPassivos, 'evasiva', avisos, 'Efeito passivo', [], { poderDireto: true }),
         equipado: false,
     };
-    if (arma) anexarSemDefesa(objeto, d);
+    if (arma) { anexarSemDefesa(objeto, d); anexarAoAcertar(objeto, d, avisos); }
     anexarEstadosReflexoSuporte(objeto, d, avisos, { reflexo: false });
     if (!objeto.nome) avisos.push('Falta o nome.');
     return { objeto, avisos, valido: !!objeto.nome };
@@ -1203,6 +1229,8 @@ const camposDoUso = (nomes) => ({ ...Object.fromEntries(nomes.map(k => [k, HABIL
 const DIRETO_SCHEMA = { type: 'OBJECT', description: 'Só com uso direto: o que acontece com os alvos ao usar. Editando, mande só o que muda (null tira).', properties: { ...camposDoUso(['dano', 'suporte', 'suporteEmMim', 'alvo', 'maxAlvos', 'efeitoMesa', 'secreta', 'invoca']), empurrao: { type: 'INTEGER', description: `Casas que empurra o alvo (1 a ${EMPURRAO_MAXIMO}).` } } };
 const ENTRADA_EXPANSAO_SCHEMA = { type: 'OBJECT', description: 'O que cada inimigo sofre, uma vez, ao entrar.', properties: camposDoUso(['dano', 'efeitoMesa']) };
 
+// O mesmo `aoAcertar` de propor_habilidade (explicado lá), para Técnicas e armas sem repetir o texto inteiro.
+const AO_ACERTAR_CURTO_SCHEMA = { type: 'ARRAY', description: 'O que acontece quando o golpe acerta: mesmo formato do aoAcertar de propor_habilidade. Ex.: roubo de vida = [{"tipo":"curarAtacante","modo":"percMax","valor":5}]. Em item, só arma.', items: { type: 'OBJECT', properties: { tipo: { type: 'STRING' }, modo: { type: 'STRING' }, valor: { type: 'NUMBER' }, energia: { type: 'STRING' }, atributo: { type: 'STRING' }, duracao: { type: 'INTEGER' }, roubar: { type: 'BOOLEAN' }, fator: { type: 'NUMBER' }, empilha: { type: 'BOOLEAN' }, apenasCritico: { type: 'BOOLEAN' } }, required: ['tipo'] } };
 export const DECLARACOES_CRIACAO = [
     {
         name: 'propor_habilidade',
@@ -1232,6 +1260,8 @@ export const DECLARACOES_CRIACAO = [
                 tipoAcao: { type: 'STRING', enum: ['acao', 'bonus', 'reacao', 'movimento', 'livre'], description: 'Ação gasta ao usar (vazio = automático).' },
                 notasIA: { type: 'STRING', description: 'Regras que não cabem nos campos (condições, usos, gatilhos), em frases curtas.' },
                 aoAcertar: { type: 'ARRAY', description: 'O que acontece quando o golpe atinge e causa Dano (até 6): em QUEM ACERTOU (curarAtacante, energiaAtacante) ou no ALVO personagem (drenarEnergiaAlvo; debuffAlvo = reduz Evasiva/Resistência/Acerto do alvo por alguns turnos dele; estenderDebuffAlvo = os debuffs que ele já tem duram mais `valor` turnos; repetirDanoAlvo = `valor`% do dano volta no próximo turno dele; executarAlvo = cai a 0 se sobrar com `valor`% da Vida máxima ou menos). Ex.: [{"tipo":"curarAtacante","modo":"percMax","valor":5},{"tipo":"debuffAlvo","atributo":"evasiva","valor":3,"duracao":2,"empilha":true}].', items: { type: 'OBJECT', properties: { tipo: { type: 'STRING', enum: ['curarAtacante', 'energiaAtacante', 'drenarEnergiaAlvo', 'debuffAlvo', 'reduzirCuraAlvo', 'estenderDebuffAlvo', 'repetirDanoAlvo', 'executarAlvo'] }, fator: { type: 'NUMBER', description: 'Só reduzirCuraAlvo: fator da cura do alvo (0.01 a 1; 0.5 = metade). Use duracao (turnos do alvo). valor pode ficar fora.' }, atributo: { type: 'STRING', enum: ['evasiva', 'resistencia', 'acerto', 'cd'], description: 'Só debuffAlvo: o que o alvo perde (resistencia = save; cd = CD das habilidades dele). valor = pontos perdidos.' }, duracao: { type: 'INTEGER', description: 'Só debuffAlvo: turnos do alvo (1 a 20).' }, empilha: { type: 'BOOLEAN', description: 'Só debuffAlvo: cada golpe soma um debuff novo.' }, maximo: { type: 'NUMBER', description: 'Só debuffAlvo com empilha: teto do acúmulo em pontos (ex.: valor 5 e maximo 15 = para em -15).' }, roubar: { type: 'BOOLEAN', description: 'Só drenarEnergiaAlvo: quem acertou recebe exatamente o que saiu do alvo.' }, modo: { type: 'STRING', enum: ['fixo', 'percAtual', 'percMax'], description: 'fixo = valor na escala exibida (como o Dano); percAtual = % do valor atual; percMax = % do máximo.' }, valor: { type: 'NUMBER' }, energia: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'], description: 'Só com energiaAtacante e drenarEnergiaAlvo.' }, apenasCritico: { type: 'BOOLEAN' } }, required: ['tipo'] } },
+                empurrao: { type: 'INTEGER', description: `Casas que o golpe empurra quem for atingido (1 a ${EMPURRAO_MAXIMO}); o Mestre confirma no Mapa. Omita se não empurra.` },
+                arremesso: { type: 'OBJECT', description: 'Só com empurrao: {"puxa":true} para PUXAR em vez de empurrar.', properties: { puxa: { type: 'BOOLEAN' } } },
                 usosMax: { type: 'INTEGER', description: 'Quantas vezes pode ser ligada (1 a 99). Omita se for ilimitada.' },
                 custoPorTurno: { type: 'ARRAY', description: 'Energia cobrada no início de cada turno enquanto o Poder está ligado; um item por energia (ex.: 10% de corpo e 10% de aura = 2 itens). Omita se não houver.', items: { type: 'OBJECT', properties: { modo: { type: 'STRING', enum: ['fixo', 'percMax'] }, valor: { type: 'NUMBER' }, energia: { type: 'STRING', enum: ['mana', 'aura', 'chakra', 'corpo'] } } } },
                 cobrarAoAtivar: { type: 'BOOLEAN', description: 'true se o custo por turno também é cobrado UMA vez ao ligar/ativar (ex.: Portões, Instinto). Só com custoPorTurno. Omita se não.' },
@@ -1321,6 +1351,7 @@ export const DECLARACOES_CRIACAO = [
                 dadoPorAlvo: { type: 'STRING', description: 'Opcional: dado somado por alvo atingido ALÉM do primeiro num ataque de Área ("o dano aumenta em 2d6 por inimigo afetado" = "2d6").' },
                 alcanceQuad: { type: 'NUMBER' }, areaQuad: { type: 'NUMBER' },
                 alvosAfetados: { type: 'STRING', enum: ALVOS_MAGIA }, duracaoZona: { type: 'INTEGER' },
+                aoAcertar: AO_ACERTAR_CURTO_SCHEMA,
                 aplicaEstados: ESTADOS_SCHEMA, reflexo: REFLEXO_SCHEMA, suporte: SUPORTE_SCHEMA,
             },
             required: ['nome', 'elemento'],
@@ -1342,7 +1373,7 @@ export const DECLARACOES_CRIACAO = [
                 bonusTipo: { type: 'STRING', enum: BONUS_ITEM }, bonusValor: { type: 'NUMBER' },
                 dadosQtd: { type: 'INTEGER' }, dadosFaces: { type: 'INTEGER' }, alcance: { type: 'NUMBER' },
                 efeitos: EFEITOS_SCHEMA_PODER, efeitosPassivos: EFEITOS_SCHEMA_PODER,
-                aplicaEstados: ESTADOS_SCHEMA, suporte: SUPORTE_SCHEMA,
+                aplicaEstados: ESTADOS_SCHEMA, suporte: SUPORTE_SCHEMA, aoAcertar: AO_ACERTAR_CURTO_SCHEMA,
             },
             required: ['nome', 'tipo'],
         },
@@ -1413,7 +1444,7 @@ export const FERRAMENTA_DO_LOTE = {
 const ROTULO_LOTE = { propor_varias_habilidades: 'habilidades/poderes', propor_varias_magias: 'Técnicas Elementais (magias)', propor_varios_itens: 'itens do Arsenal' };
 function declaracaoDeLote(nomeLote, nomeBase) {
     const base = DECLARACOES_CRIACAO.find(d => d.name === nomeBase);
-    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, tipoInstinto, uso, nasceDe, requisitos, dominioSimples, indesviavel, imbloqueavel, ...todos } = base.parameters.properties;
+    const { substitui, editar, alvo, removerHabilidades, grupoExclusivo, tipoInstinto, uso, nasceDe, requisitos, dominioSimples, indesviavel, imbloqueavel, aoAcertar, empurrao, arremesso, ...todos } = base.parameters.properties;
     // Só os campos principais (os esquemas grandes de efeitos, gatilhos e suporte ficam de fora para não pesar cada
     // mensagem): efeito elaborado se ajusta depois no cartão, com a ferramenta individual (editar = id do cartão).
     const camposItem = Object.fromEntries(Object.entries(todos).filter(([, v]) => JSON.stringify(v).length <= LIMITE_CAMPO_LOTE));

@@ -11,6 +11,7 @@
 // ==========================================
 import { ESTADOS } from './condicoes.js';
 import { TEMAS_REGRAS } from './regrasMesaSexta.js';
+import { planoDeAnalise } from './sextaLocalAnalisePlano.js';
 import { HORAS, CLIMAS } from './clima3D.js';
 import { CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, REGRAS_BASE, mesclarCompendio } from './compendioBase.js';
 
@@ -480,6 +481,9 @@ export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = fals
     if (continua) return continua;
     const sorte = planoDeSorte(t, original);
     if (sorte) return sorte.soSemIA && !semIA ? null : sorte;
+    // ⚖️ Conta que o app sabe fazer (o mais forte, comparar, avaliar, dica do turno).
+    const analise = planoDeAnalise(t, { ficha, achar: (nome) => acharItemPorNome(ficha, nome) });
+    if (analise) return analise.soSemIA && !semIA ? null : analise;
     if (PRECISA_DE_IA.test(t)) return ctx.isMestre ? planoDoClima(t) : null;
     for (const padrao of PADROES) {
         const plano = padrao(t, ctx);
@@ -525,6 +529,7 @@ const ATALHOS_POR_PALAVRA = [
     [/^(?:fadiga|cansaco|cansad[oa])$/, 'Qual minha fadiga?'], [/^(?:vez|turnos?|iniciativa)$/, 'De quem é a vez?'],
     [/^(?:estados?|condicoes|debuffs?)$/, 'Quais estados eu tenho?'], [/^(?:combate|luta|batalha|mesa|situacao)$/, 'Me atualiza'],
     [/^(?:poderes|habilidades)$/, 'Quais meus poderes?'], [/^(?:tecnicas?|magias?)$/, 'Quais minhas técnicas?'], [/^(?:itens|armas?|inventario)$/, 'Quais meus itens?'],
+    [/^(?:atributos?|forca|destreza|inteligencia|sabedoria|carisma|stamina)$/, 'Quais meus atributos?'], [/^(?:dominios?)$/, 'Quais meus domínios?'], [/^(?:pactos?)$/, 'Quais meus pactos?'], [/^(?:dica|ajuda|estrategia|tatica|jogada)$/, 'Me dá uma dica'],
     [/^(?:prestigio|pontos)$/, 'Quantos pontos de prestígio eu tenho?'], [/^(?:memoria|lembra)$/, 'O que você lembra?'],
 ];
 export function sugerirLocal(texto, { ficha = null, nomes = [], isMestre = false, compendio = null, limite = 3 } = {}) {

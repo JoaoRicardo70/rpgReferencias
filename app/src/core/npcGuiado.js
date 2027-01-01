@@ -95,15 +95,32 @@ export function comecarNpc(texto, { semIA = false } = {}) {
 
 // ---------- andamento ----------
 const etapaSeguinte = (dados) => ETAPAS.find(e => !dados[e]) || 'pronto';
-// Criação em andamento (NPC, técnica ou poder: core/criacaoGuiada.js): a da última mensagem da Sexta (recados no meio não contam).
+// Criação em andamento (NPC ou as de core/criacaoGuiada.js): a da última mensagem da Sexta (recados no meio não contam).
 export function criacaoPendente(historico) {
     const lista = Array.isArray(historico) ? historico : [];
     for (let i = lista.length - 1; i >= 0; i--) {
         const m = lista[i];
         if (!m || m.tipo === 'recado') continue;
-        return m.role === 'ai' && m.criacao && ['npc', 'magia', 'poder'].includes(m.criacao.tipo) && m.criacao.etapa ? { ...m.criacao, dados: { ...(m.criacao.dados || {}) } } : null;
+        return m.role === 'ai' && m.criacao && ['npc', 'magia', 'poder', 'item', 'combo', 'followup'].includes(m.criacao.tipo) && m.criacao.etapa ? { ...m.criacao, dados: { ...(m.criacao.dados || {}) } } : null;
     }
     return null;
+}
+
+// 👹 "mais forte", "mais fraco", "ameaça elite" no cartão de NPC que ela montou sem a IA (msg.npcArgs): a mesma ficha em outro nível.
+// → { args, substitui } | { aviso } | null.
+export function ajusteDoNpc(texto, historico) {
+    const t = simplificar(texto);
+    const pedido = /^(?:(?:deixa|deixe|faz|quero) (?:ele |ela |o npc )?)?mais (forte|poderos[oa]|frac[oa]|leve)$|^(?:(?:muda|mude|troca|troque|coloca) )?(?:a )?ameaca (?:para |pra |de )?(.+)$/.exec(t);
+    if (!pedido) return null;
+    const ultima = [...(Array.isArray(historico) ? historico : [])].reverse().find(m => m && m.role === 'ai' && m.tipo !== 'recado');
+    const cartao = ultima && ultima.npcArgs && (ultima.propostas || []).find(p => p && p.tipo === 'npc' && p.estado === 'nova');
+    if (!cartao) return null;
+    const ids = AMEACAS_NPC.map(a => a.id);
+    const hoje = ids.indexOf(ultima.npcArgs.ameaca);
+    const nova = pedido[2] ? ids.indexOf(PALAVRAS_AMEACA[pedido[2]]) : hoje + (/^(?:forte|poderos)/.test(pedido[1]) ? 1 : -1);
+    if (pedido[2] && nova < 0) return { aviso: `As ameaças são: ${AMEACAS_NPC.map(a => a.rotulo).join(', ')}.` };
+    if (nova < 0 || nova >= ids.length) return { aviso: `**${ultima.npcArgs.nome}** já está na ${nova < 0 ? 'menor' : 'maior'} ameaça.` };
+    return { args: { ...ultima.npcArgs, ameaca: ids[nova] }, substitui: cartao.id };
 }
 
 // A pergunta da etapa: { texto, fala, opcoes }.

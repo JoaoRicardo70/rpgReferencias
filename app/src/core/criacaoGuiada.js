@@ -1,13 +1,16 @@
 // ==========================================
-// 🛠️ TÉCNICA E PODER SEM A IA — lógica pura. A pessoa diz o que quer ("crie uma técnica de fogo que queima, forte"), a Sexta-Feira
+// 🛠️ CRIAR SEM A IA — lógica pura. A pessoa diz o que quer ("crie uma técnica de fogo que queima, forte"), a Sexta-Feira
 // lê as mecânicas do texto (core/mecanicasTexto.js), pergunta só o que faltou e monta o mesmo pedido da IA (propor_magia ou
 // propor_habilidade, core/sextaFeiraCriacao.js): dados dentro do teto do elemento, custo padrão, estados e bônus da lista do app. Sai
 // um cartão para conferir; nada é gravado aqui. Também lê a resposta colada de outra IA e ajusta um cartão aberto ("mais forte").
+// Item do Arsenal (core/criacaoItem.js), Combo e Follow Up (core/criacaoCombo.js) seguem o mesmo caminho, cada um com as suas etapas.
 //
-// O andamento vai na mensagem dela (msg.criacao = { tipo: 'magia' | 'poder', etapa, dados, feitas }), como no NPC (core/npcGuiado.js):
+// O andamento vai na mensagem dela (msg.criacao = { tipo: 'magia' | 'poder' | 'item' | 'combo' | 'followup', etapa, dados, feitas }), como no NPC (core/npcGuiado.js):
 // só textos. `dados`: nome, alvo, pedido (a frase do começo) e a resposta de cada etapa.
 // ==========================================
-import { lerMecanicas, juntarMecanicas, elementoDaResposta, normal, FORCAS } from './mecanicasTexto.js';
+import { lerMecanicas, juntarMecanicas, elementoDaResposta, normal, textoDoBonus, textoDoBonusInteiro, textoAoAcertar, textoDoEmpurrao, mesmoBonus, FORCAS } from './mecanicasTexto.js';
+import { criacaoDeItem, PALAVRAS_DE_ITEM, NAO_E_ITEM, tipoDoTexto, pecaDoTexto, raridadeDoTexto, efeitoDoItem, juntarEfeitos } from './criacaoItem.js';
+import { criacaoDeCombo, criacaoDeFollowUp, ajustarCombo, lerGolpes } from './criacaoCombo.js';
 import { getNivelLimiteDados, textoLimitesDados } from './limiteDados.js';
 import { custoPadraoDaTecnica, faixaCustoDoElemento } from './custoPadrao.js';
 import { DECLARACOES_CRIACAO, ELEMENTOS_CONHECIDOS } from './sextaFeiraCriacao.js';
@@ -15,23 +18,29 @@ import { IDS_CATEGORIA_PODER, CATEGORIAS_PODER } from './categoriasPoder.js';
 import { ESTADOS, nomeDoEstado } from './condicoes.js';
 import { extrairJson } from './importadorIA.js';
 import { simplificar, acharPessoa } from './sextaLocal.js';
+import { LIMITE_AO_ACERTAR } from './aoAcertar.js';
 
-export const FORMATOS = { magia: 'tecnica-sexta', poder: 'poder-sexta' };
-export const FERRAMENTA = { magia: 'propor_magia', poder: 'propor_habilidade' };
+export const FORMATOS = { magia: 'tecnica-sexta', poder: 'poder-sexta', item: 'item-sexta', combo: 'combo-sexta', followup: 'followup-sexta' };
+export const FERRAMENTA = { magia: 'propor_magia', poder: 'propor_habilidade', item: 'propor_item', combo: 'propor_combo', followup: 'propor_follow_up' };
+const MODULOS = { item: criacaoDeItem, combo: criacaoDeCombo, followup: criacaoDeFollowUp }; // as que têm etapas próprias
+const COM_GOLPES = ['combo', 'followup'];
 export const MAX_COLADOS = 10;
 const LIMITE_COLADO = 80000;
 const MAX_NOME = 80;
 const PULAR = 'pular';
 const OPCAO_INSTRUCAO = '📋 Instrução para outra IA';
 const OPCAO_CRIAR_JA = '✅ Criar já';
+const OPCAO_TECNICA = '✨ É uma técnica'; // "uma lâmina de vento", "um manto de sombras": pode ser a peça ou o golpe
 const cortar = (t, max) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, max).trim();
 
 // ---------- começar ----------
 const TIPOS_PEDIDO = [
     ['magia', /^(?:t[eé]cnicas?(?: elementa(?:l|is))?|magias?|jutsus?|ninjutsus?|feiti[cç]os?|golpes?|ataques?|respira[cç](?:[aã]o|[oõ]es)|kata)(?![\p{L}])/iu],
+    ['followup', /^follow[ -]?ups?(?![\p{L}])/iu], ['combo', /^(?:combos?|sequ[eê]ncias? de golpes)(?![\p{L}])/iu],
     ['poder', /^(?:poder(?:es)? ocular(?:es)?|habilidades?|poder(?:es)?|passivas?|formas?|transforma[cç](?:[aã]o|[oõ]es)|olhos?|dojutsu)(?![\p{L}])/iu],
 ];
 const CATEGORIA_DO_PEDIDO = [['ocular', /\b(?:ocular(?:es)?|olhos?|dojutsu)\b/], ['forma', /\b(?:forma|transformacao)\b/], ['habilidade', /\b(?:habilidade|passiva)\b/], ['poder', /\bpoder\b/]];
+const RE_ITEM = new RegExp(`^(?:${PALAVRAS_DE_ITEM})(?![a-z])`);
 const VERBO = /^(?:me )?(?:(?:eu )?(?:quero|queria|preciso|vamos|pode|consegue)(?: que voc[eê])? )?(?:cri(?:e|a|ar)|mont(?:e|a|ar)|faz(?:er)?|faça|ger(?:e|a|ar)|invent(?:e|a|ar)|bol(?:e|a|ar)) (?:pra mim |para mim )?(?:(uma|um|a|o|minha|meu|outra|outro) )?(?:nov[ao] )?/iu;
 // Onde o nome acaba: "Punho de Brasa que queima", "Muralha, alcance 5", "Lótus com 3d10".
 const FIM_DO_NOME = /\s*(?:[,;:(\n]|\.(?:\s|$)|\s(?:que|com|alcance|custo|custando|para|pra|por|em [aá]rea|usando|forte|fraca|leve|m[aá]xima|cura|causa|deixa|\d+d\d+)(?=\s|$))/iu;
@@ -64,17 +73,29 @@ export function comecarCriacao(texto, { semIA = false, nomes = [], ficha = null 
     if (!v) return null;
     if (/\bfaz(?:er)?\b|\bfaça\b/iu.test(v[0]) && (!/^(?:uma?|outr[oa])$/i.test(v[1] || '') || itemCitado(limpo, ficha))) return null;
     let resto = limpo.slice(v[0].length);
-    const tipo = TIPOS_PEDIDO.find(([, re]) => re.test(resto));
-    if (!tipo) return null;
-    const palavra = tipo[1].exec(resto)[0];
+    let tipo = TIPOS_PEDIDO.find(([, re]) => re.test(resto));
+    let palavra = tipo ? tipo[1].exec(resto)[0] : '';
+    const inteiro = resto;
+    if (!tipo) {
+        // 🗡️ "uma espada", "um anel", "um item". Tirar o acento não muda o tamanho do texto (NFC), então o corte vale no original.
+        const achado = RE_ITEM.exec(normal(resto));
+        if (!achado || NAO_E_ITEM.test(normal(resto))) return null;
+        // "um escudo de gelo que absorve 20%" é técnica de proteção; "um escudo" sozinho é a peça do Arsenal.
+        const protecao = /^escudos?$/.test(achado[0]) && (elementoDaResposta(resto.slice(achado[0].length).replace(/^\s*(?:de|do|da)\s+/iu, '').split(/[\s,]/)[0] || '') || /\babsorve|\d ?%/.test(normal(resto)));
+        tipo = protecao ? TIPOS_PEDIDO[0] : ['item'];
+        palavra = protecao ? '' : resto.slice(0, achado[0].length);
+    }
     resto = resto.slice(palavra.length).trim();
     const dados = {};
     // "... para o Bruno": quem recebe (o Mestre; jogador só cria para si, e a ferramenta recusa o resto).
-    const para = /\s*\b(?:para|pra|pro)\s+(?:o |a )?(\p{Lu}[\p{L}\d' -]{1,60}?)\s*(?=[,.;]|$)/u.exec(resto);
+    const para = /\s*\b(?:para|pra|pro)\s+(?:o |a )?(\p{Lu}[\p{L}\d' -]{1,60}?)\s*(?=[,.;:]|$|\s(?:com|que|chamad[oa])\s)/u.exec(resto);
     const pessoa = para && acharPessoa(nomes, para[1]);
     if (pessoa) { dados.alvo = pessoa; resto = resto.replace(para[0], ' ').trim(); }
-    const achado = separarNome(resto);
-    if (achado.nome) dados.nome = achado.nome;
+    if (COM_GOLPES.includes(tipo[0])) return comecarGolpes(tipo[0], resto, dados, ficha);
+    // "a Espada do Rei Demônio": a palavra do item faz parte do nome.
+    const nomeInteiro = tipo[0] === 'item' && /^\p{Lu}/u.test(palavra) ? NOME_PROPRIO.exec(inteiro) : null;
+    const achado = nomeInteiro && nomeInteiro[0].length > palavra.length && !pessoa ? { nome: cortar(nomeInteiro[0], MAX_NOME), resto: inteiro.slice(nomeInteiro[0].length) } : separarNome(resto);
+    if (achado.nome && !(tipo[0] === 'item' && raridadeDoTexto(achado.nome) && !/\s/.test(achado.nome))) dados.nome = achado.nome;
     // O nome também conta como pista ("Punho de Fogo" é de Fogo; "Muralha de Gelo" é escudo), mas o que foi dito depois manda.
     const pedido = achado.resto.replace(/\s+/g, ' ').replace(/ +([,;.])/g, '$1').replace(/^[,;. ]+/, '').trim();
     if (pedido) dados.pedido = pedido.slice(0, 500);
@@ -83,7 +104,25 @@ export function comecarCriacao(texto, { semIA = false, nomes = [], ficha = null 
         dados.categoria = categoria;
         if (/passiva/i.test(palavra) || /^passiva/i.test(resto)) dados.funcao = 'reforco';
     }
-    const criacao = { tipo: tipo[0], dados, feitas: '' };
+    const criacao = { tipo: tipo[0], dados: tipo[0] === 'item' ? criacaoDeItem.completar({ ...dados, ...tipoDoTexto(palavra), ...pecaDoTexto(palavra) }) : dados, feitas: '' };
+    return { ...criacao, etapa: etapaSeguinte(criacao) };
+}
+// "chamado Tempestade: Soco, Chute → Final": aqui a maiúscula do começo é um golpe, não o nome.
+function comecarGolpes(tipo, texto, dados, ficha) {
+    let resto = texto.replace(/^[:,.\s]+/, '');
+    const titulo = /^(?:chamad[oa]|de nome|com o nome(?: de)?|nome:?)?\s*["“]?([^:"”,;→>]{2,60}?)["”]?\s*:\s*(?=\S)/iu.exec(resto);
+    if (titulo) { dados.nome = cortar(titulo[1], MAX_NOME); resto = resto.slice(titulo[0].length); } else {
+        const marca = /^(?:chamad[oa]|de nome|com o nome(?: de)?)\s+["“]?(.+?)["”]?(?=\s+(?:com|que|gastando|usando)\s|\s*[,;→>]|$)/iu.exec(resto) || /^["“]([^"”]{2,60})["”]/.exec(resto);
+        if (marca) { dados.nome = cortar(marca[1], MAX_NOME); resto = resto.slice(marca[0].length).replace(/^[\s,;]+/, ''); } else if (tipo === 'followup') {
+            const proprio = NOME_PROPRIO.exec(resto);
+            if (proprio) { dados.nome = cortar(proprio[0], MAX_NOME); resto = resto.slice(proprio[0].length).replace(/^[\s,;]+/, ''); }
+        }
+    }
+    // "forte de fogo com Punho Rubro e Chute": o que vem antes não é golpe (se o que vem depois tem cara de nome).
+    resto = resto.replace(/^(?:(?:\p{Ll}[\p{L}]*\s+){1,4}(?:com|usando|que usa)\s+(?=(?:os? |as? )?\p{Lu})|(?:com|usando|que usa)\s+(?:os golpes\s+)?|de\s+)/u, '').trim();
+    if (tipo === 'combo' && resto && lerGolpes(resto, ficha).golpes.length >= 2) dados.golpes = resto;
+    else if (resto) dados.pedido = resto.slice(0, 500);
+    const criacao = { tipo, dados: MODULOS[tipo].completar(dados), feitas: '' };
     return { ...criacao, etapa: etapaSeguinte(criacao) };
 }
 
@@ -102,6 +141,7 @@ function respostaDeForca(dados, doPedido) {
     if (!dados.forca || dados.forca === PULAR) return null;
     return lerForca(dados.forca, dados.funcao || doPedido || (lerMecanicas(dados.nome || '').funcao));
 }
+const semCondicaoNoSuporte = (b) => !!b.quando && b.atributo !== 'dano_dados';
 // O tipo de cada resposta na hora de ler: o texto do pedido, e depois cada etapa por cima.
 export function mecanicasDaCriacao({ tipo, dados = {} }) {
     const doNome = lerMecanicas(dados.nome || '');
@@ -120,12 +160,19 @@ export function mecanicasDaCriacao({ tipo, dados = {} }) {
     ];
     const r = juntarMecanicas(...leituras);
     if (tipo === 'poder' && dados.categoria === 'forma') r.funcao = 'reforco';
+    // O reforço de Suporte não guarda condição (core/suporte.js): valeria sempre, então o bônus condicionado fica de fora, com aviso.
+    if (tipo === 'magia' || ['cura', 'escudo'].includes(r.funcao)) {
+        const fora = (r.bonus || []).filter(semCondicaoNoSuporte);
+        if (fora.length) { r.bonusFora = fora; r.bonus = r.bonus.filter(b => !semCondicaoNoSuporte(b)); if (!r.bonus.length) delete r.bonus; }
+    }
     return r;
 }
 
 // ---------- andamento ----------
+const temEfeitoNoAlvo = (m) => !!((m.estados || []).length || (m.aoAcertar || []).length || (m.debuffs || []).length || m.empurrao);
 export function etapaSeguinte(criacao) {
     const { tipo, dados = {} } = criacao;
+    if (MODULOS[tipo]) return MODULOS[tipo].etapa({ ...criacao, dados });
     const m = mecanicasDaCriacao(criacao);
     const falta = (k) => dados[k] === undefined;
     const fere = ['ataque', 'teste'].includes(m.funcao);
@@ -135,7 +182,7 @@ export function etapaSeguinte(criacao) {
     if (m.funcao !== 'reforco' && falta('forca') && !m.forca && !m.dados && m.percentual === undefined && m.valor === undefined) return 'forca';
     if (m.funcao === 'reforco' && falta('bonus') && !(m.bonus || []).length) return 'bonus';
     if (fere && falta('alcance') && m.alcance === undefined && m.area === undefined) return 'alcance';
-    if (fere && falta('efeitos') && !(m.estados || []).length) return 'efeitos';
+    if (fere && falta('efeitos') && !temEfeitoNoAlvo(m)) return 'efeitos';
     if (tipo === 'poder' && falta('custo') && m.custo === undefined) return 'custo';
     if (falta('descricao')) return 'descricao';
     return 'pronto';
@@ -148,20 +195,27 @@ const ESTADOS_DO_ELEMENTO = [
 ];
 const estadosSugeridos = (elemento) => ((ESTADOS_DO_ELEMENTO.find(([re]) => re.test(normal(elemento || ''))) || [null, ['sangrando', 'atordoado']])[1]).filter(id => ESTADOS.some(e => e.id === id));
 
-const NOME_TIPO = { magia: 'técnica', poder: 'poder' };
-const rotulo = (criacao) => (criacao.tipo === 'magia' ? 'técnica' : criacao.dados.categoria === 'forma' ? 'Forma' : criacao.dados.categoria === 'poder' || criacao.dados.categoria === 'ocular' ? 'poder' : 'habilidade');
-const artigo = (criacao) => (rotulo(criacao) === 'poder' ? 'o' : 'a');
-const podeCriarJa = (criacao, m) => !!m.funcao && (criacao.tipo === 'poder' || !!m.elemento) && !(m.funcao === 'reforco' && !(m.bonus || []).length);
+const NOME_TIPO = { magia: 'técnica', poder: 'poder', item: 'item', combo: 'Combo', followup: 'Follow Up' };
+const rotulo = (criacao) => (MODULOS[criacao.tipo] ? MODULOS[criacao.tipo].rotulo(criacao) : criacao.tipo === 'magia' ? 'técnica' : criacao.dados.categoria === 'forma' ? 'Forma' : criacao.dados.categoria === 'poder' || criacao.dados.categoria === 'ocular' ? 'poder' : 'habilidade');
+const artigo = (criacao) => ((MODULOS[criacao.tipo] ? !MODULOS[criacao.tipo].feminino(criacao) : rotulo(criacao) === 'poder') ? 'o' : 'a');
+const podeCriarJa = (criacao, m) => (MODULOS[criacao.tipo] ? MODULOS[criacao.tipo].podeCriarJa(criacao) : !!m.funcao && (criacao.tipo === 'poder' || !!m.elemento) && !(m.funcao === 'reforco' && !(m.bonus || []).length));
 
+const podeSerTecnica = (c) => c.tipo === 'item' && !!c.dados.peca && !!lerMecanicas(c.dados.pedido || '').elemento;
 // A pergunta da etapa: { texto, fala?, opcoes }. Na primeira ela também diz o que já entendeu.
-export function perguntaDaCriacao(criacao, { semResumo = false } = {}) {
-    const m = mecanicasDaCriacao(criacao);
+// `ficha`: a de quem recebe (Combo e Follow Up sugerem os golpes dela).
+export function perguntaDaCriacao(criacao, { semResumo = false, ficha = null } = {}) {
+    const modulo = MODULOS[criacao.tipo];
+    const m = modulo ? {} : mecanicasDaCriacao(criacao);
     const etapa = etapaSeguinte(criacao);
     const primeira = !criacao.feitas;
-    const entendido = primeira && !semResumo ? resumoDoEntendido(criacao, m) : '';
+    const entendido = primeira && !semResumo ? resumoDoEntendido(criacao, m, ficha) : '';
     const fim = podeCriarJa(criacao, m) ? [OPCAO_CRIAR_JA] : [];
     const outra = primeira ? [OPCAO_INSTRUCAO] : [];
     const montar = (texto, opcoes, fala = texto) => ({ texto: [entendido, texto].filter(Boolean).join('\n\n'), fala, opcoes: [...opcoes, ...fim, ...outra] });
+    if (modulo) {
+        const [texto, opcoes, fala] = modulo.pergunta(criacao, { ficha });
+        return montar(texto, primeira && podeSerTecnica(criacao) ? [...opcoes, OPCAO_TECNICA] : opcoes, fala);
+    }
     const limite = (getNivelLimiteDados(m.elemento) || {}).limite;
     switch (etapa) {
         case 'elemento': return montar('De qual elemento ela é?', ['Fogo', 'Água', 'Raio', 'Vento', 'Terra', 'Gelo', 'Luz', 'Trevas', 'Neutro']);
@@ -172,7 +226,7 @@ export function perguntaDaCriacao(criacao, { semResumo = false } = {}) {
             : `Quão forte? Pode dizer os dados também (ex.: "4d10").${limite && criacao.tipo === 'magia' ? ` O teto de dados de ${m.elemento} é ${limite}.` : ''}`, ['Leve', 'Média', 'Forte', 'Máxima']);
         case 'bonus': return montar('Quais bônus? Escreva do seu jeito, ex.: "acerto +5, evasiva +3, poder x10".', ['Acerto +3', 'Evasiva +3', 'Resistência +3', 'CA +2', ...(criacao.tipo === 'poder' ? ['Poder x2'] : [])]);
         case 'alcance': return montar('De que distância? Se pegar mais gente, diga a área (ex.: "alcance 8, área 2").', ['Corpo a corpo', 'Alcance 6', 'Alcance 12', 'Alcance 6, área 2']);
-        case 'efeitos': return montar('Deixa algum estado em quem for atingido? Pode dizer os turnos (ex.: "queimado por 2 turnos").', ['Nenhum', ...estadosSugeridos(m.elemento).map(nomeDoEstado)]);
+        case 'efeitos': return montar(`Acontece algo com quem for atingido? Um estado ("queimado por 2 turnos"), roubar vida ou energia, executar${criacao.tipo === 'poder' ? ', empurrar' : ''}...`, ['Nenhum', ...estadosSugeridos(m.elemento).map(nomeDoEstado), 'Rouba vida', ...(criacao.tipo === 'poder' ? ['Empurra 3 casas'] : [])]);
         case 'custo': return montar(m.funcao === 'reforco' ? 'Gasta energia? Ex.: "10% de aura por turno" ou "20% de mana".' : 'Quanto gasta ao usar? Ex.: "10% de mana".', ['Sem custo', '5% de mana', '10% de mana', ...(m.funcao === 'reforco' ? ['5% de aura por turno'] : ['20% de mana'])]);
         case 'descricao': return montar('Como é em cena? Conte com as suas palavras, ou deixa que eu escrevo.', ['Escreve você']);
         default: return { texto: '', opcoes: [] };
@@ -180,24 +234,18 @@ export function perguntaDaCriacao(criacao, { semResumo = false } = {}) {
 }
 
 const ROTULO_FUNCAO = { ataque: 'ataque', teste: 'ataque com teste de resistência', cura: 'cura', escudo: 'escudo', reforco: 'reforço' };
-function textoDoBonus(b) {
-    const nome = { poder_direto: 'Poder', todas_energias: 'redução de custo', vida: 'cura recebida', dano_dados: 'dano extra', reducao_dano: 'redução de dano', ca: 'CA' }[b.atributo] || b.atributo.replace(/_/g, ' ');
-    if (b.dado) return `${nome} +${b.dado}`;
-    if (b.atributo === 'poder_direto') return `${nome} x${b.valor}`;
-    return `${nome} ${b.valor >= 0 ? '+' : ''}${b.valor}${['todas_energias', 'vida', 'reducao_dano'].includes(b.atributo) ? '%' : ''}`;
-}
-function resumoDoEntendido(criacao, m) {
-    const partes = [
+function resumoDoEntendido(criacao, m, ficha = null) {
+    const partes = (MODULOS[criacao.tipo] ? MODULOS[criacao.tipo].resumo(criacao, { ficha }) : [
         m.elemento, ROTULO_FUNCAO[m.funcao], m.dados ? `${m.dados.qtd}d${m.dados.faces}` : m.forca ? { leve: 'leve', media: 'média', forte: 'forte', maxima: 'no máximo' }[m.forca] : '',
         m.percentual !== undefined ? `${m.percentual}%` : '', m.alcance !== undefined ? `alcance ${m.alcance}` : '', m.area ? `área ${m.area}` : '',
-        ...(m.estados || []).map(e => `${nomeDoEstado(e.id)}${e.duracao ? ` por ${e.duracao} turno(s)` : ''}`), ...(m.bonus || []).map(textoDoBonus), m.custo !== undefined ? `custo ${m.custo}%` : '',
-    ].filter(Boolean);
+        ...(m.estados || []).map(e => `${nomeDoEstado(e.id)}${e.duracao ? ` por ${e.duracao} turno(s)` : ''}`), ...(m.bonus || []).map(textoDoBonusInteiro), ...(m.aoAcertar || []).map(textoAoAcertar), m.empurrao ? textoDoEmpurrao(m.empurrao) : '', m.custo !== undefined ? `custo ${m.custo}%` : '',
+    ]).filter(Boolean);
     const titulo = criacao.dados.nome ? `**${criacao.dados.nome}**` : `${artigo(criacao) === 'o' ? 'um' : 'uma'} ${rotulo(criacao)}`;
     return `🛠️ Certo: ${titulo}${partes.length ? ` (${partes.join(' · ')})` : ''}${criacao.dados.alvo ? ` para ${criacao.dados.alvo}` : ''}.`;
 }
 
 // Lê a resposta. Mesmo retorno do NPC: { criacao, aviso? } | { cancelado } | { instrucao, criacao } | { pronto: true, criacao }.
-export function avancarCriacao(criacao, resposta) {
+export function avancarCriacao(criacao, resposta, { ficha = null } = {}) {
     const t = simplificar(resposta).replace(/^[^a-z0-9+]+/, '');
     const dados = { ...(criacao.dados || {}) };
     const nova = (d, feitas = criacao.feitas) => { const c = { ...criacao, dados: d, feitas: feitas || '' }; return { ...c, etapa: etapaSeguinte(c) }; };
@@ -208,6 +256,7 @@ export function avancarCriacao(criacao, resposta) {
         const ultima = feitas.pop();
         if (!ultima) return { criacao, aviso: 'Já estamos no começo.' };
         delete dados[ultima];
+        if (['tipoItem', 'armaTipo'].includes(ultima)) { delete dados.armaTipo; delete dados.peca; } // "espada" respondeu as duas de uma vez
         return { criacao: nova(dados, feitas.join(',')) };
     }
     if (criacao.etapa === 'colar') {
@@ -217,7 +266,12 @@ export function avancarCriacao(criacao, resposta) {
     }
     if (/^(?:instrucao(?: para outra ia)?|outra ia|copiar(?: instrucao)?)$/.test(t)) return { instrucao: true, criacao: { ...criacao, etapa: 'colar' } };
     const etapa = etapaSeguinte(criacao);
-    const atuais = mecanicasDaCriacao(criacao);
+    if (podeSerTecnica(criacao) && /^(?:e |quero )?uma tecnica$/.test(t)) {
+        const c = { tipo: 'magia', dados: { ...(dados.nome ? { nome: dados.nome } : {}), ...(dados.alvo ? { alvo: dados.alvo } : {}), pedido: `${dados.peca} ${dados.pedido}` }, feitas: '' };
+        return { criacao: { ...c, etapa: etapaSeguinte(c) } };
+    }
+    const modulo = MODULOS[criacao.tipo];
+    const atuais = modulo ? {} : mecanicasDaCriacao(criacao);
     if (podeCriarJa(criacao, atuais) && /^(?:criar ja|cria ja|crie ja|pronto|termina|terminar|finaliza|finalizar)$/.test(t)) return { pronto: true, criacao };
     const feitas = [criacao.feitas, etapa].filter(Boolean).join(',');
     const pulou = /^(?:pular|pula|nao sei|tanto faz|nada)$/.test(t);
@@ -226,6 +280,12 @@ export function avancarCriacao(criacao, resposta) {
         const c = nova(dados, feitas);
         return c.etapa === 'pronto' ? { pronto: true, criacao: c } : { criacao: c, ...(aviso ? { aviso } : {}) };
     };
+    if (modulo) {
+        const r = modulo.responder(criacao, resposta, { t, pulou, ficha });
+        if (r.valor === undefined) return { criacao, aviso: r.aviso };
+        Object.assign(dados, r.extras || {});
+        return seguir(r.valor, r.aviso);
+    }
     const lido = lerMecanicas(resposta);
     switch (etapa) {
         case 'elemento': {
@@ -249,6 +309,7 @@ export function avancarCriacao(criacao, resposta) {
         }
         case 'bonus': {
             if (!(lido.bonus || []).length) return { criacao, aviso: 'Não achei um bônus que o app conheça. Ex.: "acerto +5", "evasiva +3", "poder x10".' };
+            if (criacao.tipo === 'magia' && lido.bonus.every(semCondicaoNoSuporte)) return { criacao, aviso: 'Reforço de técnica não guarda condição: diga um bônus que valha sempre, ou crie como poder.' };
             return seguir(cortar(resposta, 400), (lido.avisos || []).join(' '));
         }
         case 'alcance':
@@ -257,7 +318,7 @@ export function avancarCriacao(criacao, resposta) {
             return lido.alcance !== undefined || lido.area !== undefined ? seguir(cortar(resposta, 120)) : { criacao, aviso: 'Diga em casas ou metros (ex.: "alcance 8" ou "12 metros").' };
         case 'efeitos':
             if (pulou || /^(?:nenhum|nenhuma|nao|sem(?: estado| efeito)?s?)$/.test(t)) return seguir('nenhum');
-            return (lido.estados || []).length ? seguir(cortar(resposta, 300)) : { criacao, aviso: `Não conheço esse estado. Alguns que existem: ${['sangrando', 'queimado', 'paralisado', 'atordoado', 'lento', 'cego'].map(nomeDoEstado).join(', ')}.` };
+            return temEfeitoNoAlvo(lido) ? seguir(cortar(resposta, 300)) : { criacao, aviso: `Não conheço esse efeito. Dá para dizer "rouba 5% de vida", "executa abaixo de 10%" ou um estado. Alguns que existem: ${['sangrando', 'queimado', 'paralisado', 'atordoado', 'lento', 'cego'].map(nomeDoEstado).join(', ')}.` };
         case 'custo':
             if (pulou) return seguir(PULAR);
             if (/^\d{1,3}$/.test(t)) return seguir(`custo ${t}%`);
@@ -340,19 +401,30 @@ function escreverDescricao(nome, m, tipo) {
 const camposComuns = (m) => ({
     ...(m.indesviavel ? { indesviavel: true } : {}), ...(m.imbloqueavel ? { imbloqueavel: true } : {}),
 });
+// Tudo o que acontece ao acertar: "o alvo perde 3 de resistência" (CA = Evasiva e Resistência) e o roubo de vida, execução...
+function aoAcertarDe(m) {
+    const debuffs = (m.debuffs || []).flatMap(b => (b.atributo === 'ca' ? ['evasiva', 'resistencia'] : [b.atributo]).map(atributo => ({ tipo: 'debuffAlvo', atributo, valor: b.valor, duracao: m.duracao || Number(DURACAO_PADRAO) })));
+    return [...(m.aoAcertar || []), ...debuffs].slice(0, LIMITE_AO_ACERTAR);
+}
+const efeitoDoPoder = (b, categoria) => ({ nome: cortar(textoDoBonus(b), 60), ...b, propriedade: b.propriedade === 'mult' ? (categoria === 'forma' ? 'mformas' : 'mgeral') : b.propriedade });
 // Respostas → { ferramenta, args, avisos }. `ficha`: a de quem recebe (régua dos dados de um poder).
 export function argsDaCriacao(criacao, { ficha = null } = {}) {
     const { tipo, dados = {} } = criacao;
+    if (MODULOS[tipo]) return { ferramenta: FERRAMENTA[tipo], ...MODULOS[tipo].args(criacao, { ficha, suporteDe, estadosDe, aoAcertarDe }) };
     const m = mecanicasDaCriacao(criacao);
     if (!m.funcao) m.funcao = 'ataque';
     const nome = cortar(dados.nome, MAX_NOME) || nomeInventado(criacao, m);
     const avisos = [...(m.avisos || [])];
+    if (m.bonusFora) avisos.push(`Cura, escudo e reforço de técnica não guardam bônus com condição (${m.bonusFora.map(textoDoBonusInteiro).join(', ')}): ficou de fora. Para ter, crie como poder.`);
     const escrita = dados.descricao && dados.descricao !== 'escrever' ? dados.descricao : '';
-    const semMec = [...(m.semMecanica || []), ...((m.debuffs || []).length && !(tipo === 'poder' && ['ataque', 'teste'].includes(m.funcao)) ? ['diminuir a defesa ou o acerto do alvo (em Poder dá)'] : [])];
+    const fere = ['ataque', 'teste'].includes(m.funcao);
+    // Poder ligado também soma o que acontece ao acertar; cura e escudo não acertam ninguém.
+    const acerta = fere || (tipo === 'poder' && m.funcao === 'reforco');
+    const semMec = [...(m.semMecanica || []), ...(!acerta && ((m.debuffs || []).length || (m.aoAcertar || []).length) ? ['efeitos ao acertar (só em golpe)'] : []), ...(m.empurrao && !(tipo === 'poder' && acerta) ? ['empurrar ou puxar (em Poder dá)'] : [])];
     if (semMec.length) avisos.push(`Ainda não tem mecânica aqui para ${semMec.join(', ')}: ficou escrito na descrição, para o Mestre resolver na mesa.`);
     const descricao = [escrita || escreverDescricao(nome, m, tipo), semMec.length ? `Na mesa: ${cortar(dados.pedido, 300) || semMec.join(', ')}.` : ''].filter(Boolean).join('\n\n');
     const base = { nome, descricao, ...(dados.alvo ? { alvo: dados.alvo } : {}), ...camposComuns(m) };
-    const fere = ['ataque', 'teste'].includes(m.funcao);
+    const aoAcertar = acerta ? aoAcertarDe(m) : [];
     if (tipo === 'magia') {
         const elemento = m.elemento || 'Neutro';
         const astral = (faixaCustoDoElemento(elemento) || {}).id === 'astrais';
@@ -372,6 +444,8 @@ export function argsDaCriacao(criacao, { ficha = null } = {}) {
             args.dadosExtraQtd = d.qtd; args.dadosExtraFaces = d.faces;
             if (m.funcao === 'teste' && m.savingAttr) args.savingAttr = m.savingAttr;
             if ((m.estados || []).length) args.aplicaEstados = estadosDe(m);
+            if (aoAcertar.length) args.aoAcertar = aoAcertar;
+            if ((m.bonus || []).length) avisos.push(`Técnica de ataque não guarda bônus próprio (${m.bonus.map(textoDoBonusInteiro).join(', ')}): para ter os dois, crie como poder.`);
         } else {
             args.suporte = suporteDe(m, custo, m.energia);
             if ((m.bonus || []).some(b => b.atributo === 'poder_direto')) avisos.push('Multiplicador de Poder só existe em Poder ou Forma, não em técnica: ele ficou de fora. Para ter, crie como poder ou Forma.');
@@ -391,36 +465,37 @@ export function argsDaCriacao(criacao, { ficha = null } = {}) {
         Object.assign(args, { uso: 'ataque', dadosQtd: d.qtd, dadosFaces: d.faces, custoPercentual: custo, alcance: Math.max(1, casas(m.alcance, 1)), area: casas(m.area, 0) });
         if (m.verdadeiro) args.danoVerdadeiro = true;
         if ((m.estados || []).length) args.aplicaEstados = estadosDe(m);
-        // 🔻 "o alvo perde 3 de resistência": debuff ao acertar (CA = Evasiva e Resistência).
-        const debuffs = (m.debuffs || []).flatMap(b => (b.atributo === 'ca' ? ['evasiva', 'resistencia'] : [b.atributo]).map(atributo => ({ tipo: 'debuffAlvo', atributo, valor: b.valor, duracao: m.duracao || Number(DURACAO_PADRAO) })));
-        if (debuffs.length) args.aoAcertar = debuffs.slice(0, 6);
+        if ((m.bonus || []).length) args.efeitos = m.bonus.slice(0, 12).map(b => efeitoDoPoder(b, categoria)); // valem no próprio golpe
     } else if (m.funcao === 'reforco') {
-        const padraoMult = categoria === 'forma' ? 'mformas' : 'mgeral';
-        args.efeitos = (m.bonus || []).slice(0, 12).map(b => ({ nome: cortar(textoDoBonus(b), 60), ...b, propriedade: b.propriedade === 'mult' ? padraoMult : b.propriedade }));
+        args.efeitos = (m.bonus || []).slice(0, 12).map(b => efeitoDoPoder(b, categoria));
         if (custo > 0 && m.porTurno) args.custoPorTurno = [{ modo: 'percMax', valor: custo, energia }];
         else if (custo > 0) args.custoPercentual = custo;
     } else {
         args.suporte = suporteDe(m, custo, energia);
     }
+    if (aoAcertar.length) args.aoAcertar = aoAcertar;
+    if (m.empurrao && acerta) { args.empurrao = m.empurrao.casas; if (m.empurrao.puxa) args.arremesso = { puxa: true }; }
     return { ferramenta: FERRAMENTA.poder, args, avisos };
 }
 
 // ---------- ajustar um cartão aberto ou algo da ficha ----------
 const PASSO = { mais: 1.3, menos: 0.75 };
-const MUDAR = /^(?:agora )?(?:muda|mude|mudar|troca|troque|coloca|coloque|bota|bote|poe|ponha|deixa|deixe|aumenta|aumente|diminui|diminua|reduz|reduza|tira|tire|remove|remova|adiciona|adicione|acrescenta|faz|faca|sem|com|mais|menos|dano|alcance|area|em area|corpo a corpo|custo|nome|descricao|\d{1,3}d\d{1,4})\b|^(?:[+-] ?\d|(?:acerto|evasiva|esquiva|resistencia|ca|poder|vantagem) (?:[+-]|x) ?\d)/;
+const MUDAR = /^(?:agora )?(?:muda|mude|mudar|troca|troque|coloca|coloque|bota|bote|poe|ponha|deixa|deixe|aumenta|aumente|diminui|diminua|reduz|reduza|tira|tire|remove|remova|adiciona|adicione|acrescenta|faz|faca|sem|com|mais|menos|dano|alcance|area|em area|corpo a corpo|custo|nome|descricao|raridade|tipo|transforma|vira|vampirico|(?:empurra|puxa)(?=$| (?:(?:o |os )?(?:alvos?|inimigos?)|(?:em |por |ate )?\d))|(?:rouba|suga|drena)(?= (?:\d|(?:a )?(?:vida|mana|aura|chakra|corpo|energia)))|executa(?= (?:\d|abaixo|quem|(?:o )?(?:alvo|inimigo)))|\d{1,3}d\d{1,4}|\d{1,4} (?:casas?|metros?|m|quadrados?|de (?:alcance|area|custo)))\b|^(?:[+-] ?\d|(?:acerto|evasiva|esquiva|resistencia|ca|poder|vantagem) (?:[+-]|x) ?\d)/;
 const OUTRO_ASSUNTO = /^com sono$|\b(?:mapa|clima|cena|feed|ficha|musica|volume|de mim|em mim|comigo|minha vida|meu personagem)\b/;
-const OUTRA_CRIACAO = /\b(?:uma?|outr[oa]|nov[oa]) (?:nov[oa] )?(?:tecnica|magia|jutsu|feitico|golpe|ataque|poder|habilidade|forma|npc|item|arma)\b/; // "faz uma técnica de gelo" não é ajuste
+const OUTRA_CRIACAO = /\b(?:uma?|outr[oa]|nov[oa]) (?:nov[oa] )?(?:tecnica|magia|jutsu|feitico|golpe|ataque|poder|habilidade|forma|npc|item|arma|combo|follow ?up)\b/; // "faz uma técnica de gelo" não é ajuste
 // Botões que fazem sentido para o cartão que acabou de sair.
 export function ajustesRapidos(tipo, objeto) {
     const o = objeto || {};
+    if (tipo === 'combo') return ['Adiciona Golpe Final (acerto +2)', 'Tira o último golpe'];
+    if (tipo === 'followup') return [];
     const fere = (Number(tipo === 'magia' ? o.dadosExtraQtd : o.dadosQtd) || 0) > 0;
-    const temNumero = fere || !!(o.suporte && (o.suporte.cura || o.suporte.escudo)) || listaDe(o.efeitos).length > 0;
-    return [...(temNumero ? ['Mais forte', 'Mais fraca'] : []), ...(fere ? ['Mais alcance', Number(tipo === 'magia' ? o.areaQuad : o.area) > 0 ? 'Sem área' : 'Em área'] : [])];
+    const temNumero = fere || !!(o.suporte && (o.suporte.cura || o.suporte.escudo)) || [...listaDe(o.efeitos), ...(tipo === 'item' ? listaDe(o.efeitosPassivos) : [])].length > 0;
+    return [...(temNumero ? ['Mais forte', 'Mais fraca'] : []), ...(fere && tipo === 'item' ? ['Mais alcance', 'Sangrando'] : fere ? ['Mais alcance', Number(tipo === 'magia' ? o.areaQuad : o.area) > 0 ? 'Sem área' : 'Em área'] : [])];
 }
 
 // "mais forte", "alcance 10", "adiciona queimado por 2 turnos", "muda o nome para X" → args do que muda (sem `editar`), ou null se não é
 // um ajuste. `tipo`: 'magia' | 'poder'; `objeto`: como está hoje. { aviso } = entendeu, mas não dá.
-export function lerAjuste(texto, tipo, objeto) {
+export function lerAjuste(texto, tipo, objeto, { ficha = null } = {}) {
     const original = String(texto || '').trim();
     if (!objeto || !FERRAMENTA[tipo] || !original || original.length > 400 || /\?\s*$/.test(original)) return null;
     const t = normal(original).replace(/[.!]+$/, '').replace(/^(?:sexta(?:[- ]feira)?|bb)[, ]+/, '');
@@ -429,12 +504,17 @@ export function lerAjuste(texto, tipo, objeto) {
     if (nome) return { args: { nome: cortar(nome[1], MAX_NOME) } };
     const desc = /^(?:agora )?(?:muda|mude|troca|troque|coloca|coloque)?\s*(?:a\s+)?descri[cç][aã]o\s*(?:para|pra|por|:)?\s+(.+)$/isu.exec(original);
     if (desc) return { args: { descricao: desc[1].trim().slice(0, 2000) } };
+    if (tipo === 'combo') return ajustarCombo(original.replace(/^(?:sexta(?:[- ]feira)?|bb)[, ]+/i, ''), objeto, ficha);
+    if (tipo === 'followup') return null;
     const magia = tipo === 'magia';
+    const item = tipo === 'item';
+    const kEfeitos = item ? 'efeitosPassivos' : 'efeitos'; // no item, o que ela põe vale com ele equipado
     const [kQtd, kFaces, kAlc, kArea, kCusto] = magia ? ['dadosExtraQtd', 'dadosExtraFaces', 'alcanceQuad', 'areaQuad', 'custoValor'] : ['dadosQtd', 'dadosFaces', 'alcance', 'area', 'custoPercentual'];
     const atual = (k) => Number(objeto[k]) || 0;
     const args = {};
     // "troca 4d10 por 6d10": vale o segundo.
     const m = lerMecanicas(t.replace(/^(?:troca|troque|muda|mude|substitui|substitua) (?:os? |de )?\d{1,3} ?d ?\d{1,4} (?:por|para|pra) /, 'dano '));
+    if ((m.semMecanica || []).includes('um bônus que só vale em certa situação')) return { aviso: 'Essa condição o app não tem, e sem ela o bônus valeria sempre. As que existem: em combate, empunhando uma arma, alvo com um estado, alvo com a Vida abaixo de X%, primeiro ataque do turno.' };
     const suporte = objeto.suporte && typeof objeto.suporte === 'object' ? objeto.suporte : null;
     const mais = /\b(?:mais|aumenta|aumente)\b/.test(t);
     const menos = /\b(?:menos|diminui|diminua|reduz|reduza)\b|\bmais (?:fraca|fraco|leve|curt[oa]|barat[oa])\b/.test(t);
@@ -482,8 +562,8 @@ export function lerAjuste(texto, tipo, objeto) {
             if (!menos && atual(kQtd) >= cabe) return { aviso: `**${objeto.nome}** já está no teto de dados de ${objeto.elemento} (${limite}). Para ir além, só com a versão Verdadeira do elemento ou um elemento mais alto.` };
             if (menos && qtd === atual(kQtd)) return { aviso: `**${objeto.nome}** já está no mínimo de dados.` };
             args[kQtd] = Math.min(qtd, cabe); args[kFaces] = atual(kFaces);
-        } else if (!magia && listaDe(objeto.efeitos).length) {
-            args.efeitos = listaDe(objeto.efeitos).map((e) => {
+        } else if (!magia && listaDe(objeto[kEfeitos]).length) {
+            args[kEfeitos] = listaDe(objeto[kEfeitos]).map((e) => {
                 const v = Number(e.valor);
                 if (!Number.isFinite(v) || v <= 0 || e.atributo === 'dano_dados') return e;
                 const novo = fator(v);
@@ -499,6 +579,7 @@ export function lerAjuste(texto, tipo, objeto) {
     else if ((mais || menos) && /\barea\b/.test(t) && !/\barea(?: de| para)? \d/.test(t)) args[kArea] = menos ? Math.max(0, atual(kArea) - 1) : atual(kArea) + 1;
     else if (m.area !== undefined) args[kArea] = casas(relativo && m.area ? atual(kArea) + sinal * m.area : m.area, 0);
     // Estados: soma aos que já tem, ou tira.
+    if (m.estados && item && objeto.tipo !== 'arma') return { aviso: `**${objeto.nome}** não é arma: estado em quem é atingido só vale em arma.` };
     if (m.estados || m.tirarEstados) {
         const hoje = listaDe(objeto.aplicaEstados);
         // "troca o queimado por sangrando": o primeiro sai.
@@ -512,22 +593,57 @@ export function lerAjuste(texto, tipo, objeto) {
     }
     if ((m.bonus || []).length) {
         if (relativo) {
-            const hoje = [...listaDe(objeto.efeitos), ...listaDe(suporte && suporte.buffs)];
+            const hoje = [...listaDe(objeto[kEfeitos]), ...listaDe(suporte && suporte.buffs)];
             m.bonus = m.bonus.map((b) => {
-                const tem = b.dado || b.atributo === 'poder_direto' ? null : hoje.find(e => e.atributo === b.atributo && e.propriedade === b.propriedade);
+                const tem = b.dado || b.atributo === 'poder_direto' ? null : hoje.find(e => mesmoBonus(e, b));
                 return tem ? { ...b, valor: (Number(tem.valor) || 0) + sinal * Math.abs(b.valor) } : b;
             });
         }
         if (magia) {
             const buffs = m.bonus.filter(b => b.atributo !== 'poder_direto');
+            if (buffs.some(semCondicaoNoSuporte)) return { aviso: 'Reforço de técnica não guarda condição: o bônus valeria sempre. Diga sem a condição, ou crie como poder.' };
             if (!buffs.length) return { aviso: 'Multiplicador de Poder só existe em Poder ou Forma, não em técnica.' };
             const base = suporte || suporteDe({ funcao: 'reforco' }, atual(kCusto));
             args.suporte = { ...base, buffs: [...listaDe(base.buffs).filter(b => !buffs.some(n => n.atributo === b.atributo && n.propriedade === b.propriedade)), ...buffs] };
         } else {
-            const padraoMult = objeto.categoria === 'forma' ? 'mformas' : 'mgeral';
-            const novos = m.bonus.map(b => ({ nome: cortar(textoDoBonus(b), 60), ...b, propriedade: b.propriedade === 'mult' ? padraoMult : b.propriedade }));
-            args.efeitos = [...listaDe(objeto.efeitos).filter(e => !novos.some(n => n.atributo === e.atributo && n.propriedade === e.propriedade)), ...novos];
+            args[kEfeitos] = juntarEfeitos(listaDe(objeto[kEfeitos]), m.bonus.map(b => (item ? efeitoDoItem(b) : efeitoDoPoder(b, objeto.categoria))));
         }
+    }
+    // 💥 "rouba 5% de vida", "tira a execução", "empurra 4 casas".
+    const tirar = /^(?:agora )?(?:tira|tire|remove|remova|sem)\b/.test(t);
+    const acertos = aoAcertarDe(m);
+    if (acertos.length) {
+        const podeAcertar = atual(kQtd) > 0 || (!magia && !item && listaDe(objeto.efeitos).length > 0);
+        const hoje = listaDe(objeto.aoAcertar);
+        const mesmo = (a, b) => a.tipo === b.tipo && (a.atributo || '') === (b.atributo || '');
+        if (tirar) {
+            const ficam = hoje.filter(e => !acertos.some(a => a.tipo === e.tipo || (/Energia/.test(a.tipo) && /Energia/.test(e.tipo))));
+            if (ficam.length === hoje.length) return { aviso: `**${objeto.nome}** não tem isso ao acertar.` };
+            args.aoAcertar = ficam;
+        } else if (!podeAcertar) return { aviso: `**${objeto.nome}** não é um golpe: efeito ao acertar só vale em algo que ataca.` };
+        else args.aoAcertar = [...hoje.filter(e => !acertos.some(a => mesmo(a, e))), ...acertos].slice(0, LIMITE_AO_ACERTAR);
+    }
+    if (m.empurrao) {
+        if (magia || item) return { aviso: 'Empurrar e puxar só existem em Poder e habilidade.' };
+        if (tirar) args.empurrao = 0;
+        else { args.empurrao = m.empurrao.casas; args.arremesso = m.empurrao.puxa ? { puxa: true } : null; }
+    }
+    // "tira o bônus de acerto": sai pelo nome do atributo.
+    const sai = /^(?:agora )?(?:tira|tire|remove|remova) (?:(?:o|a|os|as) )?(?:bonus )?(?:d[aeo] )?([a-z ]+)$/.exec(t);
+    const alvoDoTirar = sai && !Object.keys(args).length ? (lerMecanicas(`${sai[1]} +1`).bonus || [])[0] : null;
+    if (alvoDoTirar) {
+        const hoje = listaDe(objeto[kEfeitos]);
+        const ficam = hoje.filter(e => e.atributo !== alvoDoTirar.atributo);
+        if (ficam.length === hoje.length) return { aviso: `**${objeto.nome}** não dá esse bônus.` };
+        return { args: { [kEfeitos]: ficam } };
+    }
+    if (item) {
+        const novoTipo = objeto.tipo === 'arma' && /\b(?:tipo|transforma|vira)\b/.test(t) ? tipoDoTexto(t).armaTipo : '';
+        if (novoTipo && novoTipo !== objeto.armaTipo) args.armaTipo = novoTipo;
+        const raridade = raridadeDoTexto(t);
+        if (raridade && raridade !== objeto.raridade) args.raridade = raridade;
+        const servem = semCampos(args, ['area', 'custoPercentual']);
+        if (m.area !== undefined || m.custo !== undefined) return Object.keys(servem).length ? { args: servem } : { aviso: 'Item não tem área nem custo de energia no app.' };
     }
     if (m.custo !== undefined && m.custo > 0 && relativo) m.custo = Math.max(0, Math.min(100, (Number(suporte ? suporte.custoPercentual : atual(kCusto)) || 0) + sinal * m.custo));
     if (m.custo !== undefined) {
@@ -538,6 +654,7 @@ export function lerAjuste(texto, tipo, objeto) {
     if (m.imbloqueavel) args.imbloqueavel = true;
     if (m.acao) { if (suporte) args.suporte = { ...(args.suporte || suporte), acao: { bonus: 'bonus', reacao: 'reacao', livre: 'nenhuma' }[m.acao] }; else if (!magia) args.tipoAcao = m.acao; }
     if (m.alvos && magia && (m.alvos === 'inimigos' || /\b(?:so|apenas) aliados\b/.test(t))) args.alvosAfetados = m.alvos;
+    if (item) return Object.keys(args).length ? { args } : null;
     if (!magia && m.verdadeiro) args.danoVerdadeiro = true;
     if (!magia && m.recarga) args.recargaTurnos = String(m.recarga);
     if (!magia && m.usosMax) { args.usosMax = m.usosMax; args.usosPor = m.usosPor; }
@@ -545,7 +662,9 @@ export function lerAjuste(texto, tipo, objeto) {
     return Object.keys(args).length ? { args } : null;
 }
 
-// O cartão aberto que dá para ajustar (técnica ou poder), se ainda é o assunto: nas últimas respostas dela.
+const semCampos = (o, campos) => Object.fromEntries(Object.entries(o).filter(([k]) => !campos.includes(k)));
+
+// O cartão aberto que dá para ajustar, se ainda é o assunto: nas últimas respostas dela.
 const RESPOSTAS_ATRAS = 3;
 export function cartaoParaAjustar(historico) {
     const lista = (Array.isArray(historico) ? historico : []).filter(m => m && m.role === 'ai' && m.tipo !== 'recado').slice(-RESPOSTAS_ATRAS);
@@ -564,7 +683,7 @@ export function itemCitado(texto, ficha) {
     const original = String(texto || '').trim();
     if (!ficha || !original || original.length > 400) return null;
     const t = normal(original);
-    const todos = [['magia', ficha.ataquesElementais], ['poder', ficha.poderes]].flatMap(([tipo, l]) => listaDe(l).filter(i => normal(i.nome).length >= 4).map(item => ({ tipo, item, n: normal(item.nome) })));
+    const todos = [['magia', ficha.ataquesElementais], ['poder', ficha.poderes], ['item', ficha.inventario], ['combo', ficha.combos], ['followup', ficha.followUps]].flatMap(([tipo, l]) => listaDe(l).filter(i => normal(i.nome).length >= 4).map(item => ({ tipo, item, n: normal(item.nome) })));
     const achado = todos.filter(x => new RegExp(`(^|[^a-z0-9])${x.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(t)).sort((a, b) => b.n.length - a.n.length)[0];
     if (!achado) return null;
     const pos = t.indexOf(achado.n);
@@ -573,13 +692,16 @@ export function itemCitado(texto, ficha) {
 }
 
 // ---------- outra IA ----------
+const REGRA_AO_ACERTAR = '- "aoAcertar" (só em golpe): curarAtacante (rouba vida), energiaAtacante e drenarEnergiaAlvo ("energia": mana | aura | chakra | corpo; "roubar": true passa para quem usa), debuffAlvo ("atributo": evasiva | resistencia | acerto | cd, "valor", "duracao"), executarAlvo e repetirDanoAlvo ("valor" em %), reduzirCuraAlvo ("fator": 0.5, "duracao").';
 const IDS_ESTADOS = () => ESTADOS.map(e => e.id).join(', ');
 export function montarPromptCriacao({ tipo = 'magia', dados = {} } = {}) {
-    const m = mecanicasDaCriacao({ tipo, dados });
+    const modulo = MODULOS[tipo];
+    const m = modulo ? {} : mecanicasDaCriacao({ tipo, dados });
     const pedido = [dados.nome ? `chamad${tipo === 'magia' ? 'a' : 'o'} "${dados.nome}"` : '', m.elemento ? `de ${m.elemento}` : '', dados.pedido ? `com esta ideia: ${dados.pedido}` : ''].filter(Boolean).join(', ');
     const comum = `Se for de um personagem ou obra conhecida, seja fiel; se não, invente com coerência. Escreva em português do Brasil. Pode criar mais de uma se fizer sentido para a ideia (até ${MAX_COLADOS}).
 
 Responda SÓ com um JSON, sem nada antes ou depois, neste formato:`;
+    if (modulo) return modulo.instrucao({ formato: FORMATOS[tipo], pedido: [pedido, dados.golpes ? `com os golpes: ${dados.golpes}` : ''].filter(Boolean).join(', '), comum, estados: IDS_ESTADOS(), max: MAX_COLADOS });
     const suporte = '"suporte": { "cura": { "percVida": 10 }, "escudo": { "percVida": 20, "tipo": "escudo" }, "buffs": [{ "atributo": "acerto", "propriedade": "base", "valor": 3 }], "duracao": 3, "alvos": "si | aliados | ambos", "maxAlvos": 1 }';
     if (tipo === 'magia') {
         return `Crie uma técnica elemental para o meu RPG de anime ${pedido || '(escreva a ideia aqui)'}. ${comum}
@@ -590,6 +712,7 @@ Responda SÓ com um JSON, sem nada antes ou depois, neste formato:`;
     "tipoMecanica": "ataque | saving | suporte", "savingAttr": "só em saving: destreza, constituicao, sabedoria...",
     "dadosExtraQtd": 4, "dadosExtraFaces": 10, "alcanceQuad": 6, "areaQuad": 0, "alvosAfetados": "todos | inimigos | aliados",
     "aplicaEstados": [{ "id": "queimado", "stacks": 1, "duracao": "2" }],
+    "aoAcertar": [{ "tipo": "curarAtacante", "modo": "percMax", "valor": 5 }],
     ${suporte}
   }]
 }
@@ -598,6 +721,7 @@ Regras:
 - Elementos que existem: ${ELEMENTOS_CONHECIDOS.join(', ')}.
 - Dano máximo dos dados (quantidade x faces) por nível: ${textoLimitesDados()}. Técnica leve usa perto de 25% do limite; a mais forte, o limite.
 - NÃO mande custo: o meu sistema calcula pela força. Alcance e área em casas de 1,5 m.
+${REGRA_AO_ACERTAR}
 - "suporte" só para cura, escudo ou reforço (aí "tipoMecanica" é "suporte" e sem dados de dano). Tire os campos que não usar.
 - Estados que existem (use o id): ${IDS_ESTADOS()}.`;
     }
@@ -611,6 +735,7 @@ Regras:
     "efeitos": [{ "nome": "", "atributo": "acerto | evasiva | resistencia | ca | forca | destreza | poder_direto...", "propriedade": "base", "valor": 3 }],
     "custoPorTurno": [{ "modo": "percMax", "valor": 5, "energia": "mana | aura | chakra | corpo" }],
     "aplicaEstados": [{ "id": "amedrontado", "stacks": 1, "duracao": "2" }],
+    "aoAcertar": [{ "tipo": "curarAtacante", "modo": "percMax", "valor": 5 }], "empurrao": 0,
     ${suporte}
   }]
 }
@@ -618,6 +743,7 @@ Regras:
 Regras:
 - "uso": "ligar" = bônus enquanto ligado ("efeitos"); "ataque" = um golpe (dados e custo). Forma é sempre "ligar".
 - NÃO existe multiplicador de dano, de Vida nem de Status. Multiplicador é só de Poder: { "atributo": "poder_direto", "propriedade": "mbase | mgeral | mformas | mabs | munico", "valor": 10 } (10 = x10). Em Forma use "mformas".
+${REGRA_AO_ACERTAR} "empurrao": casas que o golpe empurra; para puxar, some "arremesso": { "puxa": true }.
 - Custo em % da energia (5 a 30 é comum). Alcance e área em casas de 1,5 m. Tire os campos que não usar.
 - Estados que existem (use o id): ${IDS_ESTADOS()}.
 - O que não couber nestes campos, escreva em "notasIA".`;
@@ -625,7 +751,7 @@ Regras:
 
 const CONTROLE = new Set(['alvo', 'substitui', 'editar', 'removerHabilidades']);
 const CAMPOS = Object.fromEntries(Object.entries(FERRAMENTA).map(([tipo, nome]) => [tipo, new Set(Object.keys((DECLARACOES_CRIACAO.find(d => d.name === nome) || { parameters: { properties: {} } }).parameters.properties).filter(k => !CONTROLE.has(k)))]));
-export const ehCriacaoColada = (texto) => { const m = /"formato"\s*:\s*"(tecnica-sexta|poder-sexta)"/.exec(String(texto || '')); return m ? Object.keys(FORMATOS).find(k => FORMATOS[k] === m[1]) : null; };
+export const ehCriacaoColada = (texto) => { const m = /"formato"\s*:\s*"(tecnica-sexta|poder-sexta|item-sexta|combo-sexta|followup-sexta)"/.exec(String(texto || '')); return m ? Object.keys(FORMATOS).find(k => FORMATOS[k] === m[1]) : null; };
 function lerSolto(bruto) {
     try { return JSON.parse(bruto); } catch (e) { /* tenta sem a vírgula sobrando */ }
     try { return JSON.parse(bruto.replace(/,(\s*[}\]])/g, '$1')); } catch (e) { return null; }
@@ -644,8 +770,8 @@ export function lerCriacaoColada(texto, tipoPadrao = 'magia') {
         if (!bruto) { if (s[pos] === '{') break; pos += 1; continue; }
         achouBloco = true;
         const v = lerSolto(bruto);
-        const lista = Array.isArray(v) ? v : v && typeof v === 'object' ? (['itens', 'tecnicas', 'magias', 'poderes', 'habilidades'].map(k => v[k]).find(Array.isArray) || (typeof v.nome === 'string' ? [v] : [])) : [];
-        const validos = lista.map(x => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k, val]) => !['nome', 'descricao', 'elemento', 'categoria', 'tipoMecanica', 'notasIA'].includes(k) || typeof val !== 'object')) : x)).filter(x => x && typeof x === 'object' && !Array.isArray(x) && typeof x.nome === 'string' && x.nome.trim());
+        const lista = Array.isArray(v) ? v : v && typeof v === 'object' ? (['itens', 'tecnicas', 'magias', 'poderes', 'habilidades', 'armas', 'combos', 'followUps'].map(k => v[k]).find(Array.isArray) || (typeof v.nome === 'string' ? [v] : [])) : [];
+        const validos = lista.map(x => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k, val]) => !['nome', 'descricao', 'elemento', 'categoria', 'tipoMecanica', 'notasIA', 'tipo', 'armaTipo', 'raridade', 'quando', 'acao'].includes(k) || typeof val !== 'object')) : x)).filter(x => x && typeof x === 'object' && !Array.isArray(x) && typeof x.nome === 'string' && x.nome.trim());
         if (validos.length) {
             const tipo = (v && !Array.isArray(v) && Object.keys(FORMATOS).find(k => FORMATOS[k] === v.formato)) || tipoPadrao;
             const itens = validos.slice(0, MAX_COLADOS).map(x => Object.fromEntries(Object.entries(x).filter(([k, val]) => CAMPOS[tipo].has(k) && val !== null && val !== '' && !(Array.isArray(val) && !val.length))));

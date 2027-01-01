@@ -24,7 +24,7 @@ const ROTULOS = {
     alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
     suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
     iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
-    custoValor: 'Custo', grupoExclusivo: 'Grupo (só um por vez)', indesviavel: 'Indesviável', imbloqueavel: 'Imbloqueável', uso: 'Como se usa', direto: 'Efeitos do uso direto', nasceDe: 'Nasce de', requisitos: 'Requisitos', expansao: 'Expansão de Domínio', dominioSimples: 'Domínio Simples', tipoInstinto: 'Tipo de Instinto', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', alcanceQuad: 'Alcance', areaQuad: 'Área', alvosAfetados: 'Alvos', savingAttr: 'Atributo do teste', energiaCombustao: 'Energia', tipoAcao: 'Ação', custoPorTurno: 'Custo por turno', danoVerdadeiro: 'Dano Verdadeiro', recargaTurnos: 'Recarga (turnos)', usosMax: 'Usos', usosPor: 'Usos por', duracaoZona: 'Duração da zona', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
+    custoValor: 'Custo', grupoExclusivo: 'Grupo (só um por vez)', indesviavel: 'Indesviável', imbloqueavel: 'Imbloqueável', uso: 'Como se usa', direto: 'Efeitos do uso direto', nasceDe: 'Nasce de', requisitos: 'Requisitos', expansao: 'Expansão de Domínio', dominioSimples: 'Domínio Simples', tipoInstinto: 'Tipo de Instinto', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', alcanceQuad: 'Alcance', areaQuad: 'Área', alvosAfetados: 'Alvos', savingAttr: 'Atributo do teste', energiaCombustao: 'Energia', tipoAcao: 'Ação', custoPorTurno: 'Custo por turno', danoVerdadeiro: 'Dano Verdadeiro', recargaTurnos: 'Recarga (turnos)', usosMax: 'Usos', usosPor: 'Usos por', duracaoZona: 'Duração da zona', aoAcertar: 'Ao acertar', empurrao: 'Empurra (casas)', arremesso: 'Como empurra', bonusTipo: 'Bônus', bonusValor: 'Valor do bônus', armaTipo: 'Tipo de arma', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
 };
 const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
 const MAX_TEXTO = 60;
@@ -43,9 +43,17 @@ const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // 🧩 As habilidades de dentro do Poder ganham id novo a cada versão completa do cartão: o id não conta como mudança.
 const comparavel = (k, v) => (k === 'habilidades' && Array.isArray(v) ? v.map(h => (h && typeof h === 'object' ? { ...h, id: undefined } : h)) : v);
 
+const AO_ACERTAR = {
+    curarAtacante: 'rouba vida', energiaAtacante: 'recupera energia', drenarEnergiaAlvo: 'drena energia', debuffAlvo: 'enfraquece o alvo', reduzirCuraAlvo: 'corta a cura do alvo',
+    estenderDebuffAlvo: 'prolonga debuffs', repetirDanoAlvo: 'repete o dano', executarAlvo: 'executa',
+};
 // Rótulo de um item de lista (efeito, estado, buff…): nome, id ou atributo.
 function rotuloItem(item) {
     if (!item || typeof item !== 'object') return curto(item) || '?';
+    if (AO_ACERTAR[item.tipo]) {
+        const numero = item.fator ?? item.valor;
+        return [AO_ACERTAR[item.tipo], item.energia || item.atributo, numero === undefined ? '' : `${numero}${/^perc/.test(item.modo || '') || ['executarAlvo', 'repetirDanoAlvo'].includes(item.tipo) ? '%' : ''}`].filter(Boolean).join(' ');
+    }
     // Um requisito pode não ter nome próprio: o item que precisa estar ligado, os tipos de arma ou "desarmado".
     const base = item.nome || item.id || item.atributo || item.ref?.nome || (Array.isArray(item.valores) && item.valores.join('/')) || item.tipo || '?';
     // "acerto +7" já diz o número: sem repetir "(acerto) = 7".
