@@ -1,4 +1,5 @@
 import { contarAliadosEmCampoDaMesa, normalizarFiltroAliado, nomeDoPortador } from './aliadosEmCampo.js';
+import { amplificarResultado } from './amplificar.js';
 import { normalizarEscalaMovimento, quadradosContados } from './movimentoNoTurno.js';
 import { lerDadoDeDano, formatarDadoDeDano, ATRIBUTO_DANO_DADOS, LIMITES_DANO_DADOS } from './danoDados.js';
 import { enfraquecerInstinto } from './nervos.js';
@@ -17,7 +18,9 @@ export function resolverEfeitosEntidade(entidade, fonte, nomePortador = '') {
     // `fonte` = a ficha do portador (usa ficha.contadores e, para "por aliado", a mesa) ou, direto, a lista de contadores.
     const contadores = Array.isArray(fonte) ? fonte : fonte.contadores;
     const ficha = Array.isArray(fonte) ? null : fonte;
-    return enfraquecerInstinto(entidade, ficha, escalarResultado(r, contadores, ficha, nomePortador));
+    // 🔆 Amplificadores de outras técnicas da ficha (core/amplificar.js): multiplicam os efeitos numéricos deste poder.
+    const resultado = enfraquecerInstinto(entidade, ficha, escalarResultado(r, contadores, ficha, nomePortador));
+    return ficha ? amplificarResultado(resultado, ficha, entidade) : resultado;
 }
 
 // 🔢 Escala (M8/M9). SOMA, nunca multiplica: valor final = valor + fator x (valor do contador) [+ fator x aliados em campo].

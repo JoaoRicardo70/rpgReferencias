@@ -57,6 +57,7 @@ import { dispararEventoNaFicha, forcarGatilhoNaFicha, rngPreSorteado } from '../
 import { ESTAGIOS_PADRAO, normalizarEstagios, limitarEstagio } from '../../core/estagios';
 import { moverPoderNaFicha, motivoNaoMover, textoMovido } from '../../core/moverPoder';
 import { normalizarEscopoDoCusto } from '../../core/reducaoCustoEscopo';
+import { ATRIBUTOS_AMPLIFICAR, normalizarEscopoAmplificar } from '../../core/amplificar';
 import { SECOES_PADRAO, chaveRascunhoPoder, chaveAbaRascunhoPoder, rascunhoVazio, rascunhoDoPoder, rascunhoTemConteudo, rascunhoTemAlteracao, rascunhoDifere, completarRascunho } from '../../core/rascunhoPoder';
 
 // 🪜 Rascunho do bloco "Estágios" do editor — nomes ficam como texto (um por linha) enquanto edita.
@@ -272,6 +273,12 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         }
         // 💸 Redução de Custo com escopo: só nas técnicas daquele elemento/categoria/polaridade (core/reducaoCustoEscopo.js).
         if (String(propriedade || '').toLowerCase() === 'reducaocusto') esc = normalizarEscopoDoCusto(escopo) || '';
+        // 🔆 Amplificar: precisa dizer quais técnicas (core/amplificar.js).
+        if (ATRIBUTOS_AMPLIFICAR.includes(atributo)) {
+            esc = normalizarEscopoAmplificar(escopo);
+            if (!esc) { alert('Amplificar: diga quais técnicas, como pasta:Fênix, poder:Fênix Negra ou nome:Fênix.'); return null; }
+            if (!(parseFloat(valor) > 1)) { alert('Amplificar: use um valor maior que 1 (3 = os efeitos valem o triplo).'); return null; }
+        }
         // 🔢 Escalas (core/efeitos-resolver.js): por contador e/ou por aliado em campo; fator numérico diferente de 0 (até 1.000.000); dado de dano não escala.
         const escalas = montarEscalasDoEfeito(escalaForm, atributo);
         if (escalas.erro) { alert(escalas.erro); return null; }

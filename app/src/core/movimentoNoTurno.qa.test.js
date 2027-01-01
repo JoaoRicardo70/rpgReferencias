@@ -291,7 +291,7 @@ describe('efeitos informativos movimento / velocidade_zero', () => {
     const ef = (atributo, valor, extra = {}) => ({ atributo, propriedade: 'base', valor: String(valor), ...extra });
 
     it('ficha vazia / nula = neutro', () => {
-        const n = { bonusQuadrados: 0, velocidadeZero: false, mult: 1, semMovimento: false, quadradosNoTurno: 0, emCombate: false };
+        const n = { bonusQuadrados: 0, bonusKm: 0, velocidadeZero: false, mult: 1, semMovimento: false, quadradosNoTurno: 0, emCombate: false };
         expect(resumoDeMovimento({})).toEqual(n);
         expect(resumoDeMovimento(null)).toEqual(n);
         expect(resumoDeMovimento('x')).toEqual(n);

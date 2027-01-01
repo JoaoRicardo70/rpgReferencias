@@ -10,8 +10,8 @@ const NAO_ESCALAM = ['vantagem', 'desvantagem', 'piso_d20', 'margem_critico', 'm
 
 describe('ATRIBUTOS_COM_QUANDO / ATRIBUTOS_COM_ESCOPO', () => {
     it('listas exatas', () => {
-        expect([...ATRIBUTOS_COM_QUANDO].sort()).toEqual(['acerto', 'ca', 'evasiva', 'resistencia', 'iniciativa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'acerto_automatico', 'dano_dados', 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'sentir_presenca', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', ...NAO_ESCALAM].sort());
-        expect(ATRIBUTOS_COM_ESCOPO).toEqual(['vantagem', 'desvantagem', 'piso_d20', 'expertise']);
+        expect([...ATRIBUTOS_COM_QUANDO].sort()).toEqual(['acerto', 'ca', 'evasiva', 'resistencia', 'iniciativa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'acerto_automatico', 'dano_dados', 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'sentir_presenca', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'vantagem_garantida', ...NAO_ESCALAM].sort());
+        expect(ATRIBUTOS_COM_ESCOPO).toEqual(['vantagem', 'vantagem_garantida', 'desvantagem', 'piso_d20', 'expertise']);
     });
     it('todo atributo com escopo tambem aceita quando', () => {
         ATRIBUTOS_COM_ESCOPO.forEach(a => expect(ATRIBUTOS_COM_QUANDO).toContain(a));

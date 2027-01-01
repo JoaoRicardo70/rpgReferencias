@@ -105,6 +105,12 @@ CAMPOS DE CADA ITEM
 ATRIBUTOS VÁLIDOS de um efeito (use exatamente estes nomes): ${ATRIBUTOS_EFEITO.join(', ')}
 PROPRIEDADE: use "base" (soma fixa) na grande maioria. Outras: reducaocusto, regeneracao (em % do máximo por turno), elemento_inato.
 - "Reduz o custo das habilidades <Yin / de um elemento / de uma categoria> em N%": {"atributo":"todas_energias" (ou a energia: mana, aura, chakra, corpo),"propriedade":"reducaocusto","valor":N,"escopo":"pol:yin" | "pol:yang" | "<elemento>" | "<categoria>"} (1/4 = 25, metade = 50, custo zero = 100). Sem "escopo" = todas as técnicas daquela energia.
+- Escopo combinado (Redução de Dano e de Custo): "só dos Primordiais Yin" = "escopo":"cat:elementos-primordiais&pol:yin" (categoria & polaridade).
+- "Vantagem que não pode ser negada" (em ataques/testes): {"atributo":"vantagem_garantida","propriedade":"base","valor":1,"escopo":"ataque" | "teste" | "teste:<perícia ou atributo>"}.
+- "Cura aumentada em Nx": {"atributo":"vida","propriedade":"efetividade_cura","valor":N-1} (x32 = 31; +50% = 0.5).
+- "Movimentação +N km" (viagem): {"atributo":"movimento_km","propriedade":"base","valor":N}.
+- Expansão de Domínio: "inimigos dentro fazem testes de resistência com desvantagem dupla": {"atributo":"desvantagem_resistencia_inimigos","propriedade":"base","valor":2} em "efeitos".
+- "Os efeitos/multiplicadores das outras técnicas X aumentam em Nx": {"atributo":"amplificar","propriedade":"base","valor":N,"escopo":"pasta:<pasta>" | "poder:<nome>" | "nome:<começo do nome>"} (só o ganho de status: atributo "amplificar_status").
 
 COMO TRADUZIR
 - "+N de CA" ou "+N na CA": {"atributo":"ca","propriedade":"base","valor":N} (sobe a Evasiva e a Resistência juntas; "evasiva" ou "resistencia" só se o texto falar de uma delas).

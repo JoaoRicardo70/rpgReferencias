@@ -10,10 +10,11 @@ import { modificadoresDeEstados } from './condicoes.js';
 import { quadradosNoTurno } from './movimentoNoTurno.js';
 
 export const LIMITE_BONUS_MOVIMENTO = 1000;
+export const LIMITE_BONUS_KM = 100000;
 
 // { bonusQuadrados, velocidadeZero, mult, semMovimento, quadradosNoTurno, emCombate }. Ficha vazia = tudo neutro.
 export function resumoDeMovimento(ficha, nomePortador = '') {
-    const neutro = { bonusQuadrados: 0, velocidadeZero: false, mult: 1, semMovimento: false, quadradosNoTurno: 0, emCombate: false };
+    const neutro = { bonusQuadrados: 0, bonusKm: 0, velocidadeZero: false, mult: 1, semMovimento: false, quadradosNoTurno: 0, emCombate: false };
     if (!ficha || typeof ficha !== 'object') return neutro;
     try {
         const contexto = montarContextoDeCombate(ficha, null, nomePortador);
@@ -22,8 +23,11 @@ export function resumoDeMovimento(ficha, nomePortador = '') {
         const estados = modificadoresDeEstados(ficha);
         const emCombate = Number(ficha.iniciativa) > 0;
         const zeroPorEfeito = soma('velocidade_zero') > 0;
+        // 🧭 movimento_km: deslocamento de viagem, em quilômetros (fora do grid).
+        const bonusKm = Math.max(-LIMITE_BONUS_KM, Math.min(LIMITE_BONUS_KM, soma('movimento_km')));
         return {
             bonusQuadrados: bonus,
+            bonusKm,
             velocidadeZero: zeroPorEfeito || !!estados.semMovimento,
             mult: Number.isFinite(estados.movimentoMult) ? estados.movimentoMult : 1,
             semMovimento: !!estados.semMovimento,
@@ -40,6 +44,7 @@ export function textoDeMovimento(r) {
     if (r.velocidadeZero) partes.push('velocidade 0');
     else {
         if (r.bonusQuadrados) partes.push(`${r.bonusQuadrados > 0 ? '+' : ''}${r.bonusQuadrados} quadrado(s) de movimento`);
+        if (r.bonusKm) partes.push(`${r.bonusKm > 0 ? '+' : ''}${String(r.bonusKm).replace('.', ',')} km de movimentação`);
         if (r.mult !== 1) partes.push(`deslocamento x${r.mult}`);
     }
     if (r.emCombate && r.quadradosNoTurno > 0) partes.push(`${r.quadradosNoTurno} quadrado(s) percorridos no turno`);

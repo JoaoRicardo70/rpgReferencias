@@ -4,6 +4,7 @@ import { ESTADOS } from '../../core/condicoes';
 import { ENERGIAS_DO_GOLPE } from '../../core/energiasDaFicha';
 import AlvoDaReducao from './AlvoDaReducao';
 import { GRUPOS_ALVO_CUSTO, normalizarEscopoDoCusto, PROPRIEDADE_REDUCAO_CUSTO } from '../../core/reducaoCustoEscopo';
+import { ATRIBUTOS_AMPLIFICAR } from '../../core/amplificar';
 import { SKILLS, SAVES } from '../combate/TestesFormContext';
 
 // Condições que não pedem complemento depois dos dois pontos.
@@ -24,6 +25,18 @@ export default function CondicaoDoEfeito({ atributo, propriedade, quando, onQuan
     const baseEscopo = e.base || '';
     const comEscopo = ATRIBUTOS_COM_ESCOPO.includes(atributo);
     const comEscopoEstado = ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo);
+    // 🔆 Amplificar: quais técnicas (core/amplificar.js). Texto livre no formato pasta:/poder:/nome:.
+    if (ATRIBUTOS_AMPLIFICAR.includes(String(atributo || '').toLowerCase())) {
+        return (
+            <div className="condicao-efeito">
+                <label className="condicao-efeito-campo">
+                    <span>Técnicas</span>
+                    <input type="text" value={escopo || ''} onChange={ev => onEscopo(ev.target.value)} aria-label="Quais técnicas são amplificadas"
+                        placeholder="pasta:Fênix · poder:Fênix Negra · nome:Fênix" maxLength={90} />
+                </label>
+            </div>
+        );
+    }
     // 💸 Redução de Custo: opcionalmente só nas técnicas de um elemento, categoria ou polaridade (core/reducaoCustoEscopo.js).
     if (String(propriedade || '').toLowerCase() === PROPRIEDADE_REDUCAO_CUSTO) {
         return (

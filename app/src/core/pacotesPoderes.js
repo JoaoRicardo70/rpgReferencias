@@ -162,8 +162,10 @@ const lugarDoEfeito = (e) => {
 const MECANICAS_ATUALIZAVEIS = new Set(['reducao_dano', 'reducao_dano_fixa', 'vantagem', 'desvantagem', 'desvantagem_atacante', 'piso_d20',
     'imune_estado', 'resiste_estado', 'imune_sneak', 'imune_surpresa', 'ver_energia_escondida', 'detectar_ilusao', 'detectar_ilusao_dano',
     'sentir_presenca', 'perceber_sem_visao', 'percepcao_poder', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'margem_critico',
-    'margem_critico_fatal', 'critico_automatico', 'acerto_automatico', 'converter_elemento', 'expertise']);
-const ehAtualizavel = (e) => String((e && e.propriedade) || '').toLowerCase() === 'reducaocusto' || MECANICAS_ATUALIZAVEIS.has(String((e && e.atributo) || '').toLowerCase());
+    'margem_critico_fatal', 'critico_automatico', 'acerto_automatico', 'converter_elemento', 'expertise',
+    'vantagem_garantida', 'desvantagem_resistencia_inimigos', 'movimento_km', 'amplificar', 'amplificar_status']);
+const PROPRIEDADES_ATUALIZAVEIS = new Set(['reducaocusto', 'efetividade_cura']);
+const ehAtualizavel = (e) => PROPRIEDADES_ATUALIZAVEIS.has(String((e && e.propriedade) || '').toLowerCase()) || MECANICAS_ATUALIZAVEIS.has(String((e && e.atributo) || '').toLowerCase());
 const LISTAS_DE_EFEITO = ['efeitos', 'efeitosPassivos'];
 export function efeitosQueFaltam(naFicha, poder) {
     const saida = {};

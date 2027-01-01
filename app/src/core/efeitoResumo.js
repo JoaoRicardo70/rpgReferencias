@@ -32,6 +32,7 @@ export function resumirEfeitoParaCartao(e, prefixo = '') {
     if (contra) extras.push(contra);
     const noCusto = textoEscopoDoCusto(e).trim();
     if (noCusto) extras.push(noCusto);
+    if (['amplificar', 'amplificar_status'].includes(String(e.atributo || '').toLowerCase()) && e.escopo) extras.push(`em ${e.escopo}`);
     const quando = String(e.quando ?? '').trim();
     if (quando && quando !== 'sempre') extras.push(`quando ${quando.replace(/_/g, ' ').replace(':', ' ')}`);
     if (e.escalaContador && typeof e.escalaContador === 'object') extras.push('escala com contador');

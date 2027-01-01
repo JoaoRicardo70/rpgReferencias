@@ -18,7 +18,7 @@ const criarModelos = (poderes) => poderes.reduce((mapa, p, i) => {
     return { ...mapa, [m.modelo.id]: m.modelo };
 }, {});
 
-const custosDaFenixNegra = (p) => ['Custo das habilidades Yin -1/4', 'Rukh Negro: custo de Morte e Yin pela metade'].map(n => p.efeitosPassivos.find(e => e.nome === n));
+const custosDaFenixNegra = (p) => ['Custo das habilidades Yin -1/4', 'Rukh Negro: custo de Morte e Yin pela metade', 'Imune a elementos primordiais Yin'].map(n => p.efeitosPassivos.find(e => e.nome === n));
 
 describe('PACOTES_PODERES / poderesDoPacote', () => {
     it('3 pacotes com 9, 13 e 3 itens', () => {
@@ -139,7 +139,7 @@ describe('planoDeEntrega / adicionarPoderesNaFicha', () => {
         const original = { id: 9, nome, descricao: 'minha', categoria: 'expansao', ativa: true, efeitos: [{ atributo: 'forca', propriedade: 'base', valor: 2 }], habilidades: [{ id: 'h', nome: 'x' }], expansaoAtiva: { cenaId: 'c' } };
         const f = { poderes: [copia(original)] };
         expect(adicionarPoderesNaFicha(f, [dominio()])).toEqual({ novos: 0, completados: 0, renomeados: 1, atualizados: 1 });
-        const mecanicas = ['Todos são críticos', 'Dobro de ataques', 'Custo zero no Yin'].map(n => dominio().efeitos.find(e => e.nome === n));
+        const mecanicas = ['Todos são críticos', 'Dobro de ataques', 'Custo zero no Yin', 'Inimigos com desvantagem dupla nos testes de resistência'].map(n => dominio().efeitos.find(e => e.nome === n));
         expect(f.poderes).toEqual([{ ...original, nome: 'Réquiem da Singularidade', efeitos: [...original.efeitos, ...mecanicas] }]);
         expect(adicionarPoderesNaFicha(f, [dominio()])).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 0 });
     });

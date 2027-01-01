@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { aplicarVantagemGarantida } from '../../core/vantagemGarantida';
+import { desvantagemNaResistencia } from '../../core/expansaoPenalidades';
 import useStore from '../../stores/useStore';
 import { enviarParaFeed } from '../../services/firebase-sync';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
@@ -127,19 +129,27 @@ export function TestesFormProvider({ children }) {
         const mesa = useStore.getState?.() || {};
         const alvo = mesa.alvoSelecionado ? resolverAlvoCombate(mesa.alvoSelecionado, { personagens: mesa.personagens, meuNome: mesa.meuNome, divisorPoderMesa: mesa.divisorPoderMesa }) : null;
         const desvAlvo = alvo && alvo.nome !== meuNome ? desvantagemParaDetectar(alvo.ficha, skillId) : 0;
-        const desvTotal = desvEstado + desvEfeito + desvAlvo;
-        const usaVantDesv = vantEfeito > 0 || desvTotal > 0;
+        // 🌀 Dentro da Expansão de um inimigo com desvantagem_resistencia_inimigos: testes de resistência com desvantagem (core/expansaoPenalidades.js).
+        const desvExpansao = isSavingThrow ? desvantagemNaResistencia({ ficha: minhaFicha, nome: meuNome, personagens: mesa.personagens, cenario: mesa.cenario }) : 0;
+        const desvBruta = desvEstado + desvEfeito + desvAlvo + desvExpansao;
+        // 🎲 Vantagem garantida (core/vantagemGarantida.js): nenhuma desvantagem a cancela.
+        const vantGarantida = somaEfeitos('vantagem_garantida', 'ataque');
+        const saldo = aplicarVantagemGarantida(vantEfeito, desvBruta, vantGarantida);
+        const desvTotal = saldo.desvantagens;
+        const usaVantDesv = saldo.vantagens > 0 || desvTotal > 0;
         let rolagem = rolarDado(qD, fD);
         let textoDesv = '';
         let dadoMantido = null;
         if (usaVantDesv) {
-            const r = rolarDadosComVantagem(qD, fD, vantEfeito, desvTotal);
+            const r = rolarDadosComVantagem(qD, fD, saldo.vantagens, desvTotal);
             rolagem = { sum: r.sD, details: [r.rolagemTexto] };
             dadoMantido = r.mantidos && r.mantidos.length === 1 ? r.mantidos[0] : null;
             if (desvEstado > 0) textoDesv += ` <br/> 🩸 ${desvEstado} desvantagem(ns) por estado negativo`;
             if (vantEfeito > 0) textoDesv += ` <br/> 🎲 ${vantEfeito} vantagem(ns) por efeito`;
             if (desvAlvo > 0) textoDesv += ` <br/> 🥷 ${desvAlvo} desvantagem(ns): alvo difícil de detectar`;
             if (desvEfeito > 0) textoDesv += ` <br/> 🎲 ${desvEfeito} desvantagem(ns) por efeito`;
+            if (desvExpansao > 0) textoDesv += ` <br/> 🌀 ${desvExpansao} desvantagem(ns): dentro da Expansão de um inimigo`;
+            if (vantGarantida > 0) textoDesv += ` <br/> 🎲 ${vantGarantida} vantagem(ns) que não pode(m) ser negada(s)${desvBruta > 0 ? ` (as ${desvBruta} desvantagem(ns) não valem)` : ''}`;
         }
         // Piso do d20 ("7 ou menos vale 8"): só com um único d20.
         let ajustePiso = 0;

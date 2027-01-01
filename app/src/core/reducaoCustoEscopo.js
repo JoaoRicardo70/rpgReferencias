@@ -10,7 +10,7 @@ import { normalizarAlvoDano, rotuloAlvoDano, GRUPOS_ALVO_DANO } from './alvoDano
 import { golpeEhDoAlvo } from './reducaoDano.js';
 
 export const PROPRIEDADE_REDUCAO_CUSTO = 'reducaocusto';
-const FORA_DO_CUSTO = /^(tipo|dano):/;
+const FORA_DO_CUSTO = /(^|&)(tipo|dano):/; // também numa parte de um escopo combinado ("fogo&tipo:golpe")
 
 // Escopo canônico ('' = todas as técnicas) ou null se não serve para custo.
 export function normalizarEscopoDoCusto(valor) {

@@ -19,6 +19,7 @@ import { motivoContratoImpede } from '../../core/contratoArma';
 import ArmaFormas from './ArmaFormas';
 import { itemQuebrado } from '../../core/durabilidade';
 import { ehAEA, oQueFaltaNaEA, preencherEA } from '../../core/relicarioEA';
+import { armasAbsorviveis, absorverArmas, danoDaArmaAbsorvida, devolverArmaAbsorvida } from '../../core/absorcaoEA';
 
 // ==========================================
 // 🎲 CONSTANTES DE RPG (ITENS E ARMAS)
@@ -529,6 +530,52 @@ function PreencherEA() {
     );
 }
 
+// 👑 Dominação Monárquica (core/absorcaoEA.js): o dono absorve as armas do inventário de raridade menor que a da EA.
+// Elas saem do inventário e ficam guardadas na relíquia. As Almas sobem sozinhas a cada golpe com Dano (contador da ficha).
+function AbsorverArmasEA() {
+    const { minhaFicha, updateFicha, callSave, reliquia } = useRelicario();
+    const arma = minhaFicha?.[reliquia];
+    if (!arma || !ehAEA(arma)) return null;
+    const podem = armasAbsorviveis(minhaFicha, reliquia);
+    const guardadas = Array.isArray(arma.armasAbsorvidas) ? arma.armasAbsorvidas : [];
+    if (podem.length === 0 && guardadas.length === 0) return null;
+    const absorver = () => {
+        if (!window.confirm(`Absorver ${podem.length} arma(s) na ${arma.nome || 'EA'}?\n\n${podem.map(i => i.nome || 'Arma').join(', ')}\n\nElas saem do inventário e ficam guardadas na relíquia.`)) return;
+        let nomes = [];
+        updateFicha(f => { nomes = absorverArmas(f, reliquia, podem.map(i => i.id)); });
+        if (nomes.length) callSave();
+    };
+    const devolver = (indice) => {
+        let nome = null;
+        updateFicha(f => { nome = devolverArmaAbsorvida(f, reliquia, indice); });
+        if (nome) callSave();
+    };
+    return (
+        <div className="relicario-mover relicario-absorver-armas">
+            {podem.length > 0 && (
+                <>
+                    <span>👑 {podem.length} arma(s) do inventário podem ser absorvidas (raridade menor que a da EA).</span>
+                    <button type="button" className="btn-neon relicario-mover-botao" onClick={absorver}>👑 Absorver armas</button>
+                </>
+            )}
+            {guardadas.length > 0 && (
+                <details className="relicario-armas-absorvidas">
+                    <summary>🗡️ Armas absorvidas ({guardadas.length})</summary>
+                    <ul>{guardadas.map((g, i) => {
+                        const dano = danoDaArmaAbsorvida(g);
+                        return (
+                            <li key={`${g.id}_${i}`}>
+                                {g.nome || 'Arma'} · {g.raridade || 'comum'}{dano ? ` · ${dano}` : ''}
+                                <button type="button" className="btn-neon relicario-devolver-arma" onClick={() => devolver(i)}>↩ Devolver ao inventário</button>
+                            </li>
+                        );
+                    })}</ul>
+                </details>
+            )}
+        </div>
+    );
+}
+
 // ==========================================
 // 🗡️ PÁGINA 1: O ALTAR DA RELÍQUIA
 // ==========================================
@@ -610,6 +657,7 @@ function PaginaAltar() {
             <SeletorEstadoArma />
             {isMestre && <MoverReliquia />}
             {isMestre && <PreencherEA />}
+            <AbsorverArmasEA />
             {!isMestre && !ehFantasma && armaTemTerceiroEstagio(arma) && (
                 <div className="relicario-aviso-mover">⚜️ Esta arma ainda guarda o 3º estágio (Fantasma Nobre) de antes. O Mestre pode movê-la para a parte do Fantasma Nobre.</div>
             )}

@@ -33,7 +33,7 @@ import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDoPoder, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriasNaoLiberadas, idCategoriaPoder, usaMaestriaRequerida, textoGrauSingularidade, DICA_LIBERAR_CATEGORIAS } from '../../core/categoriasPoder';
 import { SECOES_FORM, resumirSecoes, rascunhoTemConteudo } from '../../core/rascunhoPoder';
-import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_AMPLIFICAR, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
 import { viraPoderDireto } from '../../core/multiplicadorComoPoder';
 import FormasEditor from '../shared/FormasEditor';
 import ValorDoEfeito from '../shared/ValorDoEfeito';
@@ -43,6 +43,7 @@ import { ContadoresDoPoderEditor, ContadoresNoCartao } from './ContadoresDoPoder
 import EstagiosMarcosEditor from './EstagiosMarcosEditor';
 import { escalarEfeitosPorEstagio, previaEstagios, getMaximoEstagio, normalizarEstagios } from '../../core/estagios';
 import { normalizarEscopoDoCusto } from '../../core/reducaoCustoEscopo';
+import { ATRIBUTOS_AMPLIFICAR, normalizarEscopoAmplificar } from '../../core/amplificar';
 import { AlcaArrastarPoder, AlvoSoltarPoder, MoverPoderGerenciar } from './MoverPoder';
 import { construirArvorePastas, segmentosPasta, chavePastaAberta, NOME_SEM_PASTA } from '../../core/pastas';
 import { rotuloComPolaridade } from '../../core/polaridade';
@@ -95,9 +96,12 @@ const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
 // Ao trocar o atributo, o escopo fica se ainda servir. Na Redução de Custo o escopo é o elemento das técnicas (core/reducaoCustoEscopo.js)
 // e não depende do atributo (mana, aura...): trocar de energia não pode apagá-lo e virar uma redução para tudo.
-const escopoSobrevive = (escopo, atributo, propriedade) => (String(propriedade || '').toLowerCase() === 'reducaocusto'
-    ? normalizarEscopoDoCusto(escopo) !== null
-    : normalizarEscopo(escopo, atributo) !== null);
+const escopoSobrevive = (escopo, atributo, propriedade) => {
+    if (ATRIBUTOS_AMPLIFICAR.includes(String(atributo || '').toLowerCase())) return !!normalizarEscopoAmplificar(escopo);
+    return String(propriedade || '').toLowerCase() === 'reducaocusto'
+        ? normalizarEscopoDoCusto(escopo) !== null
+        : normalizarEscopo(escopo, atributo) !== null;
+};
 
 // Texto da condição e do escopo de um efeito na lista (vazio se não tiver nenhum).
 const textoCondicaoEfeito = (e) => [e.quando ? ` · quando: ${e.quando.replace(':', ' ')}` : '', e.escopo ? (textoContraDoEfeito(e) || ` · vale em: ${e.escopo.replace(':', ' ')}`) : '', e.escalaContador ? ` · escala: ${e.escalaContador.fator > 0 ? '+' : ''}${e.escalaContador.fator} por ponto do contador` : '', e.valeParaAliados ? ' · vale para aliados em campo' : '', e.valeParaInimigos ? ' · penalidade para os inimigos em campo' : '', e.escalaMovimento ? ` · escala: ${e.escalaMovimento.fator > 0 ? '+' : ''}${e.escalaMovimento.fator} por quadrado percorrido (teto ${e.escalaMovimento.max})` : '', e.escalaAliados ? ` · escala: ${e.escalaAliados.fator > 0 ? '+' : ''}${e.escalaAliados.fator} por aliado em campo${e.escalaAliados.filtro ? ` (${e.escalaAliados.filtro})` : ''}` : ''].join('');
@@ -142,6 +146,7 @@ const ATRIBUTOS_PODERES = [
     GRUPO_DOMINIO_ELEMENTAL,
     GRUPO_ELEMENTO_NO_CORPO,
     { label: '⚡ POTÊNCIA DO SCOUTER', options: ['poder_direto'] },
+    GRUPO_AMPLIFICAR,
     GRUPO_REACOES,
     GRUPO_IDENTIFICACAO
 ];
@@ -867,7 +872,7 @@ export function PoderesFormEditor() {
                                     estagiosEditor={estagiosEditor}
                                     setEstagiosEditor={setEstagiosEditor}
                                     efeitosBase={efeitosTemp}
-                                    atributos={ATRIBUTOS_PODERES.filter(g => g !== GRUPO_REACOES && g !== GRUPO_IDENTIFICACAO)}
+                                    atributos={ATRIBUTOS_PODERES.filter(g => g !== GRUPO_REACOES && g !== GRUPO_IDENTIFICACAO && g !== GRUPO_AMPLIFICAR)}
                                     propriedades={PROPRIEDADE_OPTIONS}
                                 />
                                 <PreviaEstagios efeitosBase={efeitosTemp} estagiosEditor={estagiosEditor} />

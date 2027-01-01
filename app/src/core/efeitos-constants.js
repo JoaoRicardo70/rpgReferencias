@@ -29,11 +29,14 @@ export const ATRIBUTOS_AGRUPADOS = [
     //   sistema_nervoso_livre — valor 1 = sem limite de Nervos por rodada e com vários inimigos ligados ao mesmo tempo
     //   sem_nervos — valor 1 = o corpo não tem nervos (golem, espírito...): não pode ser ligado
     //   nervos_sem_controle — valor 1 = copiou a Forma sem o controle: não cria Nervos e se fere a cada turno
+    //   vantagem_garantida — +N dados de vantagem que NENHUMA desvantagem cancela (escopo como a vantagem). core/vantagemGarantida.js
+    //   desvantagem_resistencia_inimigos — numa Expansão de Domínio aberta: inimigos dentro rolam testes de resistência com N
+    //   desvantagens (efeito ativo da Expansão). core/expansaoPenalidades.js
     //   imune_surpresa — valor maior que 0 = não pode ficar Surpreso (golpes não aplicam; marcar à mão pede confirmação) e quem o ataca
     //   escondido ou invisível não ganha a Vantagem da surpresa
     {
         label: '🎲 ROLAGENS E CRÍTICO',
-        options: ['vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'imune_surpresa', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle']
+        options: ['vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'vantagem_garantida', 'desvantagem_resistencia_inimigos', 'desvantagem_atacante', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'imune_surpresa', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle']
     },
     // 🛡️ Estados (core/efeitosCondicionais.js, core/estadosGolpe.js): propriedade BASE, valor 1, e o ESCOPO é o estado (ou 'todos').
     //   imune_estado — não recebe o estado de golpe/marcação ("imune a Queimado")
@@ -51,15 +54,19 @@ export const ATRIBUTOS_AGRUPADOS = [
     // 👣 Movimento (core/movimentoInfo.js): INFORMATIVO (mostrado na ficha e no Mapa; o Mapa não limita o deslocamento). Propriedade BASE.
     //   movimento — bônus de deslocamento em QUADRADOS (+2, +10...); aceita 'quando'.
     //   velocidade_zero — valor maior que 0 = a velocidade (deslocamento) do portador é 0 enquanto o efeito valer.
+    //   movimento_km — bônus de deslocamento em QUILÔMETROS (viagem, fora do grid: "+5 km de movimentação").
     {
         label: '👣 MOVIMENTO (informativo)',
-        options: ['movimento', 'velocidade_zero']
+        options: ['movimento', 'velocidade_zero', 'movimento_km']
     },
     // 🛡️ Defesa (propriedade BASE): ca soma o mesmo valor à Evasiva E à Resistência (core/efeitosCondicionais.js > contaPara).
     {
         label: 'DEFESA (CA = Evasiva + Resistência)',
         options: ['ca', 'evasiva', 'resistencia']
     },
+    // 🔆 Amplificar (core/amplificar.js, propriedade BASE): multiplica por N os efeitos numéricos de OUTRAS técnicas da ficha.
+    //   O escopo diz quais: 'pasta:<pasta>', 'poder:<nome exato>' ou 'nome:<começo do nome>' (sem acento/maiúscula).
+    //   amplificar — todos os efeitos numéricos (multiplicadores e bônus); amplificar_status — só Status, Vida, energias e Poder direto.
     {
         label: 'ESPECIAIS (GLOBAIS)',
         options: ['todos_status', 'todas_energias', 'geral', 'especial']
@@ -159,12 +166,22 @@ export const GRUPO_DOMINIO_ELEMENTAL = { label: '🌪️ DOMÍNIO DE UM ELEMENTO
 export const GRUPO_ELEMENTO_NO_CORPO = { label: '🌊 ELEMENTO NO CORPO (1 = normal, 2 = Verdadeiro)', options: ['elemento_no_corpo'] };
 export const ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO = [...ATRIBUTOS_AGRUPADOS_SEM_ESTADO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, GRUPO_PODER_DIRETO];
 
+// efetividade_cura: a cura que o portador recebe vale mais (0,5 = +50%; 31 = x32). core/engine.js > calcularEficaciaCura
 export const PROPRIEDADE_OPTIONS = [
-    'base', 'mbase', 'mgeral', 'mformas', 'mabs', 'munico', 'furia_berserker', 'reducaocusto', 'regeneracao', 'elemento_inato', 'bonus_acerto'
+    'base', 'mbase', 'mgeral', 'mformas', 'mabs', 'munico', 'furia_berserker', 'reducaocusto', 'regeneracao', 'elemento_inato', 'bonus_acerto', 'efetividade_cura'
 ];
 
 // ↩️ Reações (core/reacoes.js): a capacidade de reagir é um EFEITO da técnica, ao lado dos demais (Poder Direto, passivas...).
 // O ATRIBUTO diz QUANDO a Reação pode ser usada e a PROPRIEDADE diz O QUE ela faz; o valor é a % (reduzir_dano) ou o +N (aumentar_ca).
+// 🔆 Amplificar (core/amplificar.js, propriedade BASE): multiplica por N os efeitos numéricos de OUTRAS técnicas da ficha.
+//   O escopo diz quais: 'pasta:<pasta>', 'poder:<nome exato>' ou 'nome:<começo do nome>' (sem acento/maiúscula).
+//   amplificar — todos os efeitos numéricos (multiplicadores e bônus); amplificar_status — só Status, Vida, energias e Poder direto.
+//   Na mesma técnica vale o MAIOR amplificador que a atinge (não multiplicam entre si). Fora da lista comum de propósito:
+//   só vale escrito direto no efeito de um Poder do Grimório (ativo ou passivo), então só o editor do Grimório o oferece.
+export const GRUPO_AMPLIFICAR = {
+    label: '🔆 AMPLIFICAR OUTRAS TÉCNICAS',
+    options: ['amplificar', 'amplificar_status']
+};
 export const GRUPO_REACOES = {
     label: '↩️ REAÇÕES (quando usar)',
     options: ['reacao_errou', 'reacao_acertou', 'reacao_sempre', 'reacao_aliado']
@@ -177,7 +194,7 @@ export const GRUPO_IDENTIFICACAO = {
 export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_ataque', 'reduzir_dano', 'aumentar_ca', 'rerolar_ataque', 'redirecionar', 'contra_cancelar', 'contra_cancelar_livre'];
 
 // Atributos que só fazem sentido com a propriedade BASE (o valor é a quantidade/porcentagem).
-const SO_BASE = new Set(['ca', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'dominio_elemental', 'elemento_no_corpo', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
+const SO_BASE = new Set(['ca', 'vantagem_garantida', 'desvantagem_resistencia_inimigos', 'movimento_km', 'amplificar', 'amplificar_status', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'dominio_elemental', 'elemento_no_corpo', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
 export function getPropriedadesDoAtributo(atributo) {

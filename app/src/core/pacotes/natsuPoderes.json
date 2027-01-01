@@ -108,9 +108,16 @@
      "propriedade": "reducaocusto",
      "valor": 50,
      "escopo": "pol:yin"
+    },
+    {
+     "nome": "Imune a elementos primordiais Yin",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 100,
+     "escopo": "cat:elementos-primordiais&pol:yin"
     }
    ],
-   "notasIA": "Imune a elementos primordiais yin; resistente ao nível abaixo do que consegue usar (nenhum dos dois na junção)."
+   "notasIA": "Resistente ao nível abaixo do que consegue usar (nem a imunidade Yin nem isso valem na junção)."
   },
   {
    "nome": "Fênix",
@@ -355,9 +362,15 @@
      "atributo": "evasiva",
      "propriedade": "base",
      "valor": 52
+    },
+    {
+     "nome": "Movimentação +5 km",
+     "atributo": "movimento_km",
+     "propriedade": "base",
+     "valor": 5
     }
    ],
-   "notasIA": "Movimentação +5 km. Estilo velocidade: destreza x25, movimentação 8 km, evasiva +35."
+   "notasIA": "Estilo velocidade: destreza x25, movimentação 8 km, evasiva +35."
   },
   {
    "nome": "Fênix Roxa",
@@ -428,6 +441,41 @@
      "propriedade": "base",
      "valor": 1,
      "escopo": "teste:energiaesp"
+    },
+    {
+     "nome": "Vantagem que não pode ser negada: Inteligência",
+     "atributo": "vantagem_garantida",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:inteligencia"
+    },
+    {
+     "nome": "Vantagem que não pode ser negada: Sabedoria",
+     "atributo": "vantagem_garantida",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:sabedoria"
+    },
+    {
+     "nome": "Vantagem que não pode ser negada: Carisma",
+     "atributo": "vantagem_garantida",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:carisma"
+    },
+    {
+     "nome": "Vantagem que não pode ser negada: Energia Espiritual",
+     "atributo": "vantagem_garantida",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:energiaesp"
+    },
+    {
+     "nome": "Status da Fênix escolhida x4 (troque a Fênix no editor)",
+     "atributo": "amplificar_status",
+     "propriedade": "base",
+     "valor": 4,
+     "escopo": "poder:Fênix Negra"
     }
    ],
    "notasIA": "Vantagem que não pode ser negada em todos os testes que não envolvam status de corpo.\nEscolhe mana, aura ou chakra: -50% de custo nela e -25% nas outras duas (não vale para energia potencial)."
@@ -538,6 +586,12 @@
      "propriedade": "mgeral",
      "valor": 30,
      "atributo": "poder_direto"
+    },
+    {
+     "nome": "Cura x32",
+     "atributo": "vida",
+     "propriedade": "efetividade_cura",
+     "valor": 31
     }
    ],
    "notasIA": "Cura x32 (cura até dano necrótico e destrutivo, repara membros na hora); recuperação de energia x2; +2 de prestígio de Corpo, Mana, Chakra e Aura por nível."
@@ -595,9 +649,15 @@
      "propriedade": "reducaocusto",
      "valor": 25,
      "escopo": "pol:yang"
+    },
+    {
+     "nome": "Resistência a elementos primordiais Yang",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 50,
+     "escopo": "cat:elementos-primordiais&pol:yang"
     }
-   ],
-   "notasIA": "Resistência a elementos primordiais yang; custo das habilidades yang em 1/4."
+   ]
   },
   {
    "nome": "Fênix Vermelha",
@@ -700,7 +760,37 @@
    "area": 0,
    "tipoAcao": "",
    "subHabilidades": [],
-   "notasIA": "Multiplicadores das Fênix x3 (Negra, Branca e Vermelha x4); outros efeitos das Fênix x3; recebe a Marca da Morte e os efeitos do poder ocular (x2) sem ativar."
+   "notasIA": "Multiplicadores das Fênix x3 (Negra, Branca e Vermelha x4); outros efeitos das Fênix x3; recebe a Marca da Morte e os efeitos do poder ocular (x2) sem ativar.",
+   "efeitos": [
+    {
+     "nome": "Efeitos das Fênix x3",
+     "atributo": "amplificar",
+     "propriedade": "base",
+     "valor": 3,
+     "escopo": "nome:Fênix"
+    },
+    {
+     "nome": "Fênix Negra x4",
+     "atributo": "amplificar",
+     "propriedade": "base",
+     "valor": 4,
+     "escopo": "poder:Fênix Negra"
+    },
+    {
+     "nome": "Fênix Branca x4",
+     "atributo": "amplificar",
+     "propriedade": "base",
+     "valor": 4,
+     "escopo": "poder:Fênix Branca"
+    },
+    {
+     "nome": "Fênix Vermelha x4",
+     "atributo": "amplificar",
+     "propriedade": "base",
+     "valor": 4,
+     "escopo": "poder:Fênix Vermelha"
+    }
+   ]
   },
   {
    "nome": "Byakugan",
@@ -2028,6 +2118,12 @@
      "propriedade": "reducaocusto",
      "valor": 100,
      "escopo": "pol:yin"
+    },
+    {
+     "nome": "Inimigos com desvantagem dupla nos testes de resistência",
+     "atributo": "desvantagem_resistencia_inimigos",
+     "propriedade": "base",
+     "valor": 2
     }
    ],
    "subHabilidades": [
@@ -2065,7 +2161,7 @@
      "tipoAcao": "passiva"
     }
    ],
-   "notasIA": "Testes de resistência dos inimigos com desvantagem dupla.\nDano tomado volta ao inimigo; dano dentro é Destruição (resistência anulada, imunidade vira resistência); dobro de ataques; habilidades e buffs x3; custo zero no yin.\nQuem fica dentro perde 1000 de energia e toma 375d4 por turno; falhando em Sabedoria enlouquece e toma 126d4 psíquico por turno (CD +1 a cada falha)."
+   "notasIA": "Dano tomado volta ao inimigo; dano dentro é Destruição (resistência anulada, imunidade vira resistência); dobro de ataques; habilidades e buffs x3; custo zero no yin.\nQuem fica dentro perde 1000 de energia e toma 375d4 por turno; falhando em Sabedoria enlouquece e toma 126d4 psíquico por turno (CD +1 a cada falha)."
   },
   {
    "nome": "Reino Carmesim",

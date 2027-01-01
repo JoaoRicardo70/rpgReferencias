@@ -25,8 +25,23 @@ export function elementoNaCategoria(elemento, alvo) {
     return !!el && alvoDaCategoria(el.categoria) === alvo;
 }
 
+// 🔗 Alvo COMBINADO "parte&parte" (ex.: 'cat:elementos-primordiais&pol:yin' = só os Primordiais Yin): vale quando TODAS as partes
+// valem (core/reducaoDano.js > alvoCombina). Cada parte segue as regras de um alvo simples; 'todos' não entra numa combinação.
+export const SEPARADOR_ALVO_COMBINADO = '&';
+
 // Alvo em forma canônica ('' = todo dano) ou null se não existir no sistema.
 export function normalizarAlvoDano(valor) {
+    const texto = String(valor ?? '');
+    if (texto.includes(SEPARADOR_ALVO_COMBINADO)) {
+        const partes = texto.split(SEPARADOR_ALVO_COMBINADO).map(p => normalizarAlvoSimples(p));
+        if (partes.some(p => !p)) return null; // parte inválida ou "todo dano" numa combinação
+        const unicas = [...new Set(partes)];
+        return unicas.length === 1 ? unicas[0] : unicas.join(SEPARADOR_ALVO_COMBINADO);
+    }
+    return normalizarAlvoSimples(valor);
+}
+
+function normalizarAlvoSimples(valor) {
     const bruto = normalizarNome(valor);
     if (!bruto || bruto === 'todos') return '';
     if (bruto.startsWith(PREFIXO_TIPO_DANO)) return infoTipoDano(bruto.slice(PREFIXO_TIPO_DANO.length)) ? bruto : null;
@@ -42,6 +57,7 @@ export function normalizarAlvoDano(valor) {
 // Nome curto, sem ícone ("Todo dano", "Elementos Avançados", "Fogo"). Desconhecido volta como veio.
 export function rotuloAlvoDano(alvo) {
     const a = String(alvo || '');
+    if (a.includes(SEPARADOR_ALVO_COMBINADO)) return a.split(SEPARADOR_ALVO_COMBINADO).map(rotuloAlvoDano).join(' + ');
     if (!a || a === 'todos') return 'Todo dano';
     if (a.startsWith(PREFIXO_CATEGORIA)) return (CATEGORIAS_ALVO.find(c => c.id === a) || { nome: a }).nome;
     if (a.startsWith(PREFIXO_TIPO_DANO)) { const t = infoTipoDano(a.slice(PREFIXO_TIPO_DANO.length)); return t ? t.nome : a; }
@@ -87,6 +103,8 @@ export const GRUPOS_ALVO_DANO = [
     { titulo: 'Tipo de ataque', itens: [{ id: 'tipo:projetil', rotulo: '🏹 Projéteis (à distância)' }, { id: 'tipo:golpe', rotulo: '👊 Golpes (corpo a corpo)' }] },
     { titulo: 'Tipo de Dano', itens: TIPOS_DANO.map(t => ({ id: `${PREFIXO_TIPO_DANO}${t.id}`, rotulo: `${t.icone} ${t.nome}` })) },
     { titulo: 'Polaridade do elemento', itens: Object.values(POLARIDADES).map(p => ({ id: `pol:${p.id}`, rotulo: `${p.icone} Elemento ${p.nome}` })) },
+    // 🔗 Categoria só de uma polaridade ("imune aos Primordiais Yin").
+    { titulo: 'Categoria de uma polaridade', itens: CATEGORIAS_ALVO.flatMap(c => Object.values(POLARIDADES).filter(p => p.id !== 'neutro').map(p => ({ id: `${c.id}${SEPARADOR_ALVO_COMBINADO}pol:${p.id}`, rotulo: `${p.icone} ${c.nome} ${p.nome}` }))) },
     ...CATEGORIAS_ELEMENTO.map(c => ({ titulo: c, itens: ELEMENTOS_SISTEMA.filter(e => e.categoria === c).map(e => ({ id: e.id, rotulo: `${e.icone} ${e.nome}` })) })),
 ];
 // Só elementos (converter_elemento e dominio_elemental).

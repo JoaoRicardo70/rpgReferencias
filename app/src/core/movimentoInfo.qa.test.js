@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resumoDeMovimento, textoDeMovimento, LIMITE_BONUS_MOVIMENTO } from './movimentoInfo';
 
-const NEUTRO = { bonusQuadrados: 0, velocidadeZero: false, mult: 1, semMovimento: false, quadradosNoTurno: 0, emCombate: false };
+const NEUTRO = { bonusQuadrados: 0, bonusKm: 0, velocidadeZero: false, mult: 1, semMovimento: false, quadradosNoTurno: 0, emCombate: false };
 const poderCom = (efeitos, extra = {}) => ({ id: 'p1', nome: 'Poder', ativa: true, efeitos, ...extra });
 const ef = (atributo, valor, extra = {}) => ({ atributo, propriedade: 'base', valor: String(valor), ...extra });
 

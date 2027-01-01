@@ -20,7 +20,7 @@ const textoLista = (v) => [...new Set(comoLista(v).map(s => String(s ?? '').trim
 const TIPOS = { acao: 'acao', 'acao bonus': 'bonus', bonus: 'bonus', reacao: 'reacao', movimento: 'movimento', livre: 'livre', 'acao livre': 'livre', passiva: 'passiva', passivo: 'passiva' };
 
 // Bônus temporário não leva "escopo": os atributos que precisam dele (imunidades, vantagem, piso do d20) ficam com o Mestre.
-const PRECISAM_DE_ESCOPO = ['imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20'];
+const PRECISAM_DE_ESCOPO = ['imune_estado', 'resiste_estado', 'vantagem', 'vantagem_garantida', 'desvantagem', 'piso_d20'];
 const ATRIBUTOS_DE_BUFF = ATRIBUTOS_AGRUPADOS.flatMap(g => g.options).filter(a => !PRECISAM_DE_ESCOPO.includes(a));
 
 // Os campos de uma Habilidade, para entrar nos prompts.

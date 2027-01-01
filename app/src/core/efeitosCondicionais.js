@@ -165,7 +165,7 @@ export function normalizarQuando(valor) {
 // (forca, dano, status... lidos por core/attributes.js > getBuffs) não checam condição, então o sistema NÃO aceita condição neles:
 // um efeito "dano +10 quando empunhando espada" valeria sempre. Condição nesses atributos descarta o efeito (falha fechada).
 export const ATRIBUTOS_COM_QUANDO = [
-    'acerto', 'ca', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'desvantagem', 'piso_d20',
+    'acerto', 'ca', 'evasiva', 'resistencia', 'iniciativa', 'vantagem', 'vantagem_garantida', 'desvantagem', 'piso_d20',
     'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'desvantagem_atacante', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'acerto_automatico', ATRIBUTO_DANO_DADOS, 'movimento', 'velocidade_zero', 'perceber_sem_visao', 'poder_do_golpe', 'golpe_repetido', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'sentir_presenca', 'ignora_contrato', 'imbuir_arma', 'imbuir_arma_turnos',
 ];
 // ---------- ✖️ Multiplicadores com condição ----------
@@ -204,7 +204,7 @@ export function passaQuandoMultiplicador(efeito, contexto = {}) {
 }
 
 // Atributos em que o escopo (a que rolagem vale) faz sentido.
-export const ATRIBUTOS_COM_ESCOPO = ['vantagem', 'desvantagem', 'piso_d20', 'expertise'];
+export const ATRIBUTOS_COM_ESCOPO = ['vantagem', 'vantagem_garantida', 'desvantagem', 'piso_d20', 'expertise'];
 // Atributos cujo escopo é UM ESTADO (id de core/condicoes.js > ESTADOS) ou 'todos': imune_estado (não recebe o estado) e
 // resiste_estado (vantagem no teste de resistência contra o estado).
 export const ATRIBUTOS_COM_ESCOPO_ESTADO = ['imune_estado', 'resiste_estado'];

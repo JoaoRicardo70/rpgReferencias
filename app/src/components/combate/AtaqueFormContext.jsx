@@ -68,6 +68,7 @@ import { absorverGastoDoGolpe } from '../../services/absorverGasto';
 import { avaliarRequisitos } from '../../core/requisitosHabilidade';
 import { capacidadesDoGolpe } from '../../core/singularidade';
 import { energiaDaTecnica, gravarEnergiaNaTecnica } from '../../core/energiaTecnica';
+import { chaveDaEAEmUso, absorverAlma } from '../../core/absorcaoEA';
 
 // 🌀 Dano rolado com uma figura falsa mirada (core/ilusoes.js): a figura reage como o Mestre escolheu.
 function golpearCloneMirado(dano) {
@@ -618,6 +619,12 @@ export function AtaqueFormProvider({ children }) {
         const { textos, danoAtacante, danoAtacanteAntesDaCena = 0, aoAcertar, critico, roubado } = pg.resultado();
         // 🔔 Gatilhos `acertou` (core/gatilhos.js): UMA vez por golpe (também em área), só se algum alvo sofreu Dano.
         if (pg.causouDano()) { const g = dispararEventoMeu({ tipo: 'acertou', nivel: pg.golpe().nivel }, { nome: nomeNoFeed, mantemSemEncadeio: true, alvo: pg.alvoAtingido() }); g.textos.forEach(t => textos.push(`🔔 ${t}`)); }
+        // 👑 Dominação Monárquica (core/absorcaoEA.js): com a EA equipada, cada golpe que causa Dano absorve 1 Alma.
+        if (pg.causouDano() && chaveDaEAEmUso(minhaFicha)) {
+            let almas = null;
+            updateFicha(ficha => { almas = absorverAlma(ficha); });
+            if (almas !== null) { salvarFichaSilencioso(); textos.push(`👑 Dominação Monárquica: +1 Alma absorvida (${almas}).`); }
+        }
         // 🔔 Gatilhos de quem foi atingido que agem em mim (dano devolvido, estado, enfraquecer).
         aplicarExternosDeGatilhos(pg.externosDosAlvos()).forEach(t => textos.push(`🔔 ${t}`));
         // 💚 Ao acertar (core/aoAcertar.js): cura/energia de quem acertou, UMA vez por golpe e só se algum alvo sofreu Dano.

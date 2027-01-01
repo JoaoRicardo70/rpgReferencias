@@ -124,6 +124,8 @@ export function habilidadeEstaLigada(r) {
 
 function alvoCombina(alvo, elemento, el, tipoGolpe = '', tipos = []) {
     if (alvo === ELEMENTO_TODOS) return true;
+    // 🔗 Alvo combinado (core/alvoDano.js): todas as partes precisam valer.
+    if (typeof alvo === 'string' && alvo.includes('&')) return alvo.split('&').every(a => a && alvoCombina(a, elemento, el, tipoGolpe, tipos));
     if (alvo.startsWith(PREFIXO_TIPO_DANO)) return tipos.includes(alvo.slice(PREFIXO_TIPO_DANO.length));
     // Golpe só Mágico/Energético sem elemento não é "físico" (core/tiposDano.js).
     if (chaveElemento(alvo) === 'fisico' && ehGolpeSemFisico(tipos)) return false;

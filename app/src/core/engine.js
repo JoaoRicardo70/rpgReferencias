@@ -5,6 +5,7 @@ import { contarDigitos, reduzirComBonus, BASE_CA } from './utils.js';
 import { escaparHtml } from './escaparHtml.js';
 import { getMaximo, getBuffs, getRawBase, getPoderesDefesa, getEfeitosDeClasse } from './attributes.js';
 import { getVitalMxDisplay } from './vitals.js';
+import { aplicarVantagemGarantida } from './vantagemGarantida.js';
 import { reducaoCustoDoGolpe } from './reducaoCustoEscopo.js';
 import { ENERGIAS_COMO_PODER, getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder, custoBrutoDeEnergia, somarCustosBrutos } from './custoPoder.js';
 import { getVantagensDeClasse, getBonusAcertoDeClasse } from './classesMecanicas.js';
@@ -20,6 +21,7 @@ import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { resolverProficienciaPorEnergia, rotuloEnergiaProficiencia } from './proficienciaEnergia.js';
 import { escalarEfeitosPorContador } from './efeitos-resolver.js';
+import { fatoresDeAmplificacao, amplificarLista } from './amplificar.js';
 import { itemAnulado } from './anulacao.js';
 import { ajudasContra } from './ajudar.js';
 import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
@@ -579,9 +581,14 @@ export function calcularAcerto({ qD, fD, prof: profInformada, usarProf, energia,
     const bracoMorto = bracoMortoContra(minhaFicha, alvo && typeof alvo === 'object' ? alvo.personagemNome || alvo.nome : '');
     const totalDesvantagens = (parseInt(desvantagens) || 0) + desvantagemEstados + desvantagemEfeitos + (bracoMorto ? 1 : 0);
     // 🗡️ Saldo do golpe: vai no feed do Acerto e decide "ataque com vantagem"/Sneak Attack no Acerto, no Crítico e no Dano.
-    const vantagemLiquida = totalVantagens - totalDesvantagens;
+    // 🎲 Vantagem garantida (core/vantagemGarantida.js): nenhuma desvantagem a cancela.
+    const rolagemFinal = aplicarVantagemGarantida(totalVantagens, totalDesvantagens, somaEfeitos('vantagem_garantida', 'ataque'));
+    const vantagemLiquida = rolagemFinal.vantagens - rolagemFinal.desvantagens;
     const contextoDoGolpe = montarContextoDeCombate(minhaFicha, alvo, '', { vantagemLiquida });
-    let { sD, rolagemTexto, mantidos } = rolarDadosComVantagem(qD, fD, totalVantagens, totalDesvantagens);
+    let { sD, rolagemTexto, mantidos } = rolarDadosComVantagem(qD, fD, rolagemFinal.vantagens, rolagemFinal.desvantagens);
+    if (rolagemFinal.desvantagens === 0 && totalDesvantagens > 0 && somaEfeitos('vantagem_garantida', 'ataque') > 0) {
+        rolagemTexto = `${rolagemTexto || ''} (🎲 vantagem que não pode ser negada: ${totalDesvantagens} desvantagem(ns) ignorada(s))`.trim();
+    }
     // Piso do d20 ("7 ou menos vale 8"): só com um único d20; vale ANTES de decidir o 20/1 natural (um 1 que vira 8 não é falha crítica).
     if (pisoD20 > 0 && qD === 1 && fD === 20 && mantidos && mantidos.length === 1 && mantidos[0] < pisoD20) {
         sD += pisoD20 - mantidos[0];
@@ -817,7 +824,13 @@ export function calcularEficaciaCura(ficha) {
         });
     };
 
-    (ficha.poderes || []).forEach(p => { if (!p || itemAnulado(ficha, 'poderes', p.id)) return; if(p.ativa) scanCura(escalarEfeitosPorContador(p.efeitos, ficha.contadores, ficha)); scanCura(escalarEfeitosPorContador(p.efeitosPassivos, ficha.contadores, ficha)); });
+    // 🔆 Amplificar (core/amplificar.js): "os efeitos das outras Fênix x3" também multiplicam o bônus de cura delas (como o resolvedor).
+    (ficha.poderes || []).forEach(p => {
+        if (!p || itemAnulado(ficha, 'poderes', p.id)) return;
+        const f = fatoresDeAmplificacao(ficha, p);
+        if (p.ativa) scanCura(amplificarLista(escalarEfeitosPorContador(p.efeitos, ficha.contadores, ficha), f));
+        scanCura(amplificarLista(escalarEfeitosPorContador(p.efeitosPassivos, ficha.contadores, ficha), f));
+    });
     (ficha.inventario || []).forEach(i => { if(i.equipado) { scanCura(efeitosAtivosDoItem(i)); scanCura(i.efeitosPassivos); } });
     (ficha.passivas || []).forEach(p => scanCura(p.efeitos));
 
