@@ -10,6 +10,7 @@ import { lerChamada, assinarChamada, registrarConversa, retomarChamada, podeOuvi
 import { statusDaChamada } from '../../core/chamadaSexta';
 import MarkdownSexta from './MarkdownSexta';
 import { montarPromptNpc } from '../../core/npcGuiado';
+import { montarPromptCriacao } from '../../core/criacaoGuiada';
 import { ROTULO_TIPO, descreverDestinoPedido } from '../../core/sextaFeiraCriacao';
 import { regrasSemMecanica, pedidoParaEncaixar } from '../../core/revisaoProposta';
 import DetalhesCriacao from './DetalhesCriacao';
@@ -339,9 +340,9 @@ function AprovarTodos({ propostas, msgIdx }) {
 }
 
 // 📋 Instrução para criar o NPC em outra IA (core/npcGuiado.js). Sem acesso à área de transferência, o texto aparece para copiar à mão.
-function CopiarInstrucaoNpc({ dados }) {
+function CopiarInstrucao({ criacao }) {
     const [estado, setEstado] = useState('');
-    const texto = useMemo(() => montarPromptNpc(dados), [dados]);
+    const texto = useMemo(() => (criacao && criacao.tipo !== 'npc' ? montarPromptCriacao(criacao) : montarPromptNpc(criacao?.dados)), [criacao]);
     const copiar = useCallback(async () => {
         try { await navigator.clipboard.writeText(texto); setEstado('copiado'); } catch (e) { setEstado('manual'); }
     }, [texto]);
@@ -371,9 +372,9 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
                     <button type="button" className="sexta-chip-btn vermelho sexta-msg-retry" onClick={ctx.tentarDeNovo} disabled={ctx.carregando}>↻ Tentar de novo</button>
                 )}
             </div>
-            {papel === 'ai' && ultima && ctx && (msg.copiar === 'npc' || (Array.isArray(msg.opcoes) && msg.opcoes.length > 0)) && (
+            {papel === 'ai' && ultima && ctx && (msg.copiar || (Array.isArray(msg.opcoes) && msg.opcoes.length > 0)) && (
                 <div className="sexta-msg-opcoes" role="group" aria-label="Respostas rápidas">
-                    {msg.copiar === 'npc' && <CopiarInstrucaoNpc dados={msg.criacao?.dados} />}
+                    {msg.copiar && <CopiarInstrucao criacao={msg.criacao} />}
                     {(msg.opcoes || []).map(o => <button key={o} type="button" className="sexta-chip-btn" disabled={ctx.carregando} onClick={() => ctx.enviarMensagem(o)}>{o}</button>)}
                 </div>
             )}

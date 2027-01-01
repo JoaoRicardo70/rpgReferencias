@@ -24,7 +24,7 @@ const ROTULOS = {
     alcance: 'Alcance', area: 'Área', efeitos: 'Efeitos', efeitosPassivos: 'Efeitos passivos', aplicaEstados: 'Estados aplicados',
     suporte: 'Suporte', reflexo: 'Reflexo', tipoMecanica: 'Mecânica', tipo: 'Tipo', raridade: 'Raridade', passos: 'Passos',
     iniciador: 'Iniciador', niveis: 'Níveis', ranks: 'Ranks', pasta: 'Pasta', multiplicadores: 'Multiplicadores',
-    custoValor: 'Custo', grupoExclusivo: 'Grupo (só um por vez)', indesviavel: 'Indesviável', imbloqueavel: 'Imbloqueável', uso: 'Como se usa', direto: 'Efeitos do uso direto', nasceDe: 'Nasce de', requisitos: 'Requisitos', expansao: 'Expansão de Domínio', dominioSimples: 'Domínio Simples', tipoInstinto: 'Tipo de Instinto', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
+    custoValor: 'Custo', grupoExclusivo: 'Grupo (só um por vez)', indesviavel: 'Indesviável', imbloqueavel: 'Imbloqueável', uso: 'Como se usa', direto: 'Efeitos do uso direto', nasceDe: 'Nasce de', requisitos: 'Requisitos', expansao: 'Expansão de Domínio', dominioSimples: 'Domínio Simples', tipoInstinto: 'Tipo de Instinto', habilidades: 'Habilidades de dentro', dadosExtraQtd: 'Dados extras (qtd.)', dadosExtraFaces: 'Dados extras (faces)', dadoPorAlvo: 'Dado por alvo extra', dadoPorCusto: 'Dado por energia extra', bloqueioDepois: 'Bloqueio depois do uso', testeAtivar: 'Teste para ligar', auraTurno: 'Aura por turno', alcanceQuad: 'Alcance', areaQuad: 'Área', alvosAfetados: 'Alvos', savingAttr: 'Atributo do teste', energiaCombustao: 'Energia', tipoAcao: 'Ação', custoPorTurno: 'Custo por turno', danoVerdadeiro: 'Dano Verdadeiro', recargaTurnos: 'Recarga (turnos)', usosMax: 'Usos', usosPor: 'Usos por', duracaoZona: 'Duração da zona', custoPercentualMax: 'Custo máximo (%)', custoValorMax: 'Custo máximo', armaTipo: 'Tipo de arma', quando: 'Quando', acoesPermitidas: 'Ações permitidas',
 };
 const IGNORAR = new Set(['id', 'naoAplicado', 'notasIA']);
 const MAX_TEXTO = 60;
@@ -48,8 +48,10 @@ function rotuloItem(item) {
     if (!item || typeof item !== 'object') return curto(item) || '?';
     // Um requisito pode não ter nome próprio: o item que precisa estar ligado, os tipos de arma ou "desarmado".
     const base = item.nome || item.id || item.atributo || item.ref?.nome || (Array.isArray(item.valores) && item.valores.join('/')) || item.tipo || '?';
+    // "acerto +7" já diz o número: sem repetir "(acerto) = 7".
+    if (item.atributo && item.nome && new RegExp(`(?:^|[^\\d])${String(item.dado || Math.abs(Number(item.valor)))}$`).test(item.nome)) return String(item.nome);
     if (item.atributo && item.valor !== undefined) return `${base}${item.nome ? ` (${item.atributo})` : ''} = ${item.dado || item.valor}`;
-    if (item.stacks) return `${base} ×${item.stacks}`;
+    if (item.stacks) return `${base} ×${item.stacks}${['string', 'number'].includes(typeof item.duracao) ? ` por ${item.duracao} turno(s)` : ''}`;
     return String(base);
 }
 
@@ -65,8 +67,14 @@ export function diferencasProposta(antes, depois) {
         const dado = (o) => (o.dadosQtd && o.dadosFaces ? `${o.dadosQtd}d${o.dadosFaces}` : '—');
         linhas.push(`Dados: ${dado(a)} → ${dado(d)}`);
     }
+    const temExtras = ['dadosExtraQtd', 'dadosExtraFaces'].some(k => !igual(a[k], d[k])) && !!(a.dadosExtraQtd || d.dadosExtraQtd);
+    if (temExtras) {
+        const dado = (o) => (o.dadosExtraQtd && o.dadosExtraFaces ? `${o.dadosExtraQtd}d${o.dadosExtraFaces}` : '—');
+        linhas.push(`Dados: ${dado(a)} → ${dado(d)}`);
+    }
     chaves.forEach((k) => {
         if ((k === 'dadosQtd' || k === 'dadosFaces') && temDados) return;
+        if ((k === 'dadosExtraQtd' || k === 'dadosExtraFaces') && temExtras) return;
         if (igual(comparavel(k, a[k]), comparavel(k, d[k]))) return;
         const rotulo = ROTULOS[k] || k;
         const va = a[k];

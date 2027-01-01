@@ -78,6 +78,7 @@ function textoDoEstado(id, estado) {
 
 const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "manda um recado para Fulano: ..."';
 const MAIS_EXEMPLOS = '- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
+const AJUDA_CRIAR = '- Criar: "crie uma técnica de fogo que queima", "crie uma Forma com poder x5". Ajustar: "mais forte", "deixa a <técnica> com alcance 10"';
 const AJUDA_MESTRE = '- Mestre: "poder do grupo", "crie o npc Fulano", "memoriza que ...", "coloca chuva no mapa"';
 
 // Quando não há plano (ou ele falhou) e a IA não pode responder. `motivo`: 'soLocal' | 'semResposta'.
@@ -85,7 +86,7 @@ const AJUDA_MESTRE = '- Mestre: "poder do grupo", "crie o npc Fulano", "memoriza
 export function respostaSemIA({ motivo = 'soLocal', criacao = false, tom = 'jogador', persona = 'sexta', recentes = [], sugestoes = false, sorteio = Math.random() } = {}) {
     const chefe = persona === 'bb' ? ', Senpai' : tom === 'criador' ? ', chefe' : tom === 'mestre' ? ', Mestre' : '';
     if (criacao) {
-        return `Criar do zero é a parte que eu faço com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Para Poderes e Técnicas dá para seguir sem ela (e, para o Mestre, NPC também: "crie o npc Fulano"): no Grimório, abra o **Círculo de Invocação (IA)**, copie a instrução, cole em qualquer IA e traga a resposta de volta.`;
+        return `Isso eu só crio com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Sem ela eu já faço técnica, poder, habilidade e Forma: diga "crie uma técnica de fogo que queima" e eu pergunto o que faltar (para o Mestre, NPC também: "crie o npc Fulano").`;
     }
     const jaViuExemplos = recentes.some(r => typeof r === 'string' && r.includes('"quanto de vida eu tenho?"'));
     const exemplos = jaViuExemplos ? 'Diga "ajuda" para rever o que eu respondo na hora.' : `O que eu respondo na hora:\n${EXEMPLOS}`;
@@ -337,7 +338,7 @@ async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', p
             return semIA ? { texto: `Nada sobre "${termo}" na lore da mesa.`, erro: true } : null;
         }
         case 'ajuda': return {
-            texto: `O que eu respondo na hora, sem IA:\n${EXEMPLOS}\n${MAIS_EXEMPLOS}${estado.isMestre ? `\n${AJUDA_MESTRE}` : ''}`, fala: 'Coloquei uns exemplos na tela.',
+            texto: `O que eu respondo na hora, sem IA:\n${EXEMPLOS}\n${MAIS_EXEMPLOS}\n${AJUDA_CRIAR}${estado.isMestre ? `\n${AJUDA_MESTRE}` : ''}`, fala: 'Coloquei uns exemplos na tela.',
             opcoes: ['Como estou?', 'Me atualiza', 'De quem é a vez?', 'Me conta uma piada'],
         };
         // 📡 Panorama: só o que a pessoa já pode ver, com o que merece atenção em primeiro lugar.

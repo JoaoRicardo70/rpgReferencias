@@ -95,13 +95,13 @@ export function comecarNpc(texto, { semIA = false } = {}) {
 
 // ---------- andamento ----------
 const etapaSeguinte = (dados) => ETAPAS.find(e => !dados[e]) || 'pronto';
-// Criação em andamento: a da última mensagem da Sexta (recados no meio não contam). null = nenhuma.
+// Criação em andamento (NPC, técnica ou poder: core/criacaoGuiada.js): a da última mensagem da Sexta (recados no meio não contam).
 export function criacaoPendente(historico) {
     const lista = Array.isArray(historico) ? historico : [];
     for (let i = lista.length - 1; i >= 0; i--) {
         const m = lista[i];
         if (!m || m.tipo === 'recado') continue;
-        return m.role === 'ai' && m.criacao && m.criacao.tipo === 'npc' && m.criacao.etapa ? { ...m.criacao, dados: { ...(m.criacao.dados || {}) } } : null;
+        return m.role === 'ai' && m.criacao && ['npc', 'magia', 'poder'].includes(m.criacao.tipo) && m.criacao.etapa ? { ...m.criacao, dados: { ...(m.criacao.dados || {}) } } : null;
     }
     return null;
 }
