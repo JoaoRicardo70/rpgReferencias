@@ -23,7 +23,7 @@ import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } fr
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
 import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
 import { NIVEIS_RACIOCINIO, nivelDoPedido, configuracaoDePensamento, rodadasDoNivel, prazoPrimeiroTexto } from '../../core/raciocinioSexta';
-import { entenderLocal, pareceCriacao } from '../../core/sextaLocal';
+import { entenderLocal, pareceCriacao, talvezNaReferencia, sugerirLocal } from '../../core/sextaLocal';
 import { responderLocal, respostaSemIA, limparErro } from '../../core/sextaLocalRespostas';
 import { comecarNpc, criacaoPendente, perguntaDoNpc, avancarNpc, lerNpcColado, ehNpcColado } from '../../core/npcGuiado';
 import { overridesDoCompendio } from '../../core/compendioBase';
@@ -41,7 +41,7 @@ import { lerChamada } from '../../services/chamadaSexta';
 import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '../../core/confiancaSexta';
 import { montarFichaNpc } from '../../core/npcSexta';
 import { criarRascunho, VALIDADE_ACAO_RASCUNHO_MS } from '../../core/rascunhoSexta';
-import { climaDaConversa, tomDaSexta } from '../../core/personalidadeSexta';
+import { climaDaConversa, tomDaSexta, sorteRecente, periodoDoDia } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
 import {
     montarLinhasSessao, listarDestinosRegistros, montarPedidoResumo, extrairDestinoSugerido, montarTextoMemoria,
@@ -114,6 +114,19 @@ const contextoLocal = (mesa, isMestre, historico) => {
         compendio: mesa ? overridesDoCompendio(s.personagens, s.minhaFicha) : null,
     };
 };
+// 🎭 As últimas respostas dela (para não repetir fala) e o que está acontecendo agora (core/falasSexta.js).
+const RESPOSTAS_LEMBRADAS = 16;
+const respostasRecentes = (historico) => (historico || []).filter(m => m && m.role === 'ai' && m.tipo !== 'recado' && typeof m.texto === 'string').slice(-RESPOSTAS_LEMBRADAS).map(m => m.texto);
+function momentoLocal({ mesa, meuNome, foto }) {
+    const agora = new Date();
+    const base = { agora, periodo: periodoDoDia(agora.getHours()) };
+    if (!mesa) return base;
+    const s = useStore.getState();
+    const { errosSeguidos, acertosSeguidos } = sorteRecente(s.feedCombate, meuNome);
+    let fadigaPct = 0;
+    try { fadigaPct = s.minhaFicha ? Number(calcularFadigaAtual(s.minhaFicha)) || 0 : 0; } catch (e) { /* ficha incompleta: sem comentário de cansaço */ }
+    return { ...base, suaVez: !!(foto && foto.emCombate && foto.vezDe && foto.vezDe === meuNome), errosSeguidos, acertosSeguidos, fadigaPct };
+}
 const TEXTO_NPC_COLADO = '📥 Ficha de NPC colada da outra IA';
 const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -1196,7 +1209,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
                 carregarFichaReferencia: (nome) => referenciaComCache(nome),
                 // Gravar na memória permanente (vai no prompt de todos) pede o OK do Mestre: o modelo pode ter sido induzido por texto de jogador.
                 memorizar: async ({ texto, soMestre }) => {
-                    const ok = await dialogos.confirmar({ titulo: '📌 Memorizar este fato?', mensagem: `A ${dadosDaPersona(persona).nome} quer gravar na memória da mesa${soMestre ? ' (só Mestre)' : ''}:
+                    const ok = await dialogos.confirmar({ titulo: '📌 Memorizar este fato?', mensagem: `A ${dadosDaPersona(persona).nome} quer gravar na memória da mesa${soMestre ? ' (🔒 só o Mestre vê)' : ' (👥 todos da mesa poderão ver)'}:
 
 ${texto}`, textoConfirmar: 'Memorizar' });
                     if (!ok) return false;
@@ -1341,8 +1354,12 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 // Outra pergunta ("de quem é a vez?") ou comando ("abre o mapa") no meio da criação: atende e volta para onde estava.
                 const perguntou = /\?\s*$/.test(msgUsuario);
                 const plano = entenderLocal(msgUsuario, { ...contextoLocal(preferencias.mesa, isMestre, historicoBase), semIA });
-                if (plano && (perguntou || plano.acao) && !(soConsulta && plano.acao)) {
-                    const r = await responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, tom: clima.tom, persona, semIA: true });
+                // ❤️ Pode ser sobre a pessoa: responde só isso, a sério, e a criação fica esperando. (Na história do NPC é do personagem.)
+                if (plano && plano.id === 'cuidado' && !['historia', 'colar'].includes(pendente.etapa)) return { ...await responderLocal(plano, { executar: ferramentasBase.executar, ...voz }), criacao: pendente };
+                // Um nome ou uma história que lembre esses pedidos ("D20", "memoriza: ...") é resposta da criação.
+                const daCriacao = plano && ['rolar', 'sortear', 'memorizar', 'cuidado'].includes(plano.id);
+                if (plano && !daCriacao && (perguntou || plano.acao) && !(soConsulta && plano.acao)) {
+                    const r = await responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, ...voz, semIA: true });
                     if (r) { const volta = perguntarNpc(pendente); return { ...volta, texto: `${r.texto}\n\n👹 Voltando ao NPC: ${volta.texto}`, fala: `${r.fala || r.texto} Voltando ao NPC. ${volta.fala}` }; }
                 }
                 // Pergunta que o sistema não sabe: não perde o que já foi respondido. (Uma história pode terminar em "?".)
@@ -1352,16 +1369,17 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 if (passo.pronto) return montarNpc(passo.pronto, pendente.etapa === 'colar' ? pendente : null);
                 return perguntarNpc(passo.criacao, passo.aviso);
             };
-            const estadoLocal = { ...(preferencias.mesa ? estadoMesa : { meuNome, isMestre }), naoEntendi: lerNaoEntendi() };
+            const estadoLocal = { ...(preferencias.mesa ? estadoMesa : { meuNome, isMestre }), naoEntendi: lerNaoEntendi(), memoria: preferencias.memoria ? loja.sextaFeiraMemoria || {} : null };
+            const voz = { tom: clima.tom, persona, recentes: respostasRecentes(historicoBase), momento: momentoLocal({ mesa: preferencias.mesa, meuNome, foto }) };
             const tentarLocal = async (semIA, { soConsulta = false } = {}) => {
                 if (!podeLocal) return null;
                 const npc = await passoDoNpc(semIA, soConsulta);
                 if (npc) return npc;
-                const plano = entenderLocal(msgUsuario, { ...contextoLocal(preferencias.mesa, isMestre, historicoBase), semIA });
+                const plano = entenderLocal(msgUsuario, { ...contextoLocal(preferencias.mesa, isMestre, historicoBase), semIA }) || (semIA ? talvezNaReferencia(msgUsuario) : null);
                 if (soConsulta && plano && plano.acao) return null; // nunca repete marcar, abrir, recado ou clima
                 if (!plano || (!preferencias.lore && ['lore', 'quem'].includes(plano.id) && !semIA)) return null;
-                const r = await responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, tom: clima.tom, persona, semIA });
-                return r && !r.acao && !r.erro ? { ...r, plano: { id: plano.id, args: plano.args } } : r;
+                const r = await responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, ...voz, semIA });
+                return r && !r.acao && !r.erro ? { ...r, plano: { id: plano.id, args: r.args || plano.args } } : r;
             };
             const mensagemLocal = (r) => ({
                 role: 'ai', texto: r.texto, persona, local: r.acao ? 'acao' : 'consulta',
@@ -1380,7 +1398,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     // Sem chave neste aparelho: o aviso com o botão 🔑 (a pessoa pode querer a IA). Com "Só local" ligado, ela diz o que sabe.
                     if (!preferencias.soLocal) { falaGradual?.terminar(''); avisarSemChave(); return false; }
                     if (!pareceCriacao(msgUsuario)) anotarNaoEntendi(msgUsuario);
-                    return publicarLocal({ texto: respostaSemIA({ motivo: 'soLocal', criacao: pareceCriacao(msgUsuario), tom: clima.tom, persona }), fala: 'Isso não está no sistema.' });
+                    // 💡 "Era alguma destas?": botões com o que ela sabe responder e lembra o que foi escrito.
+                    const criacao = pareceCriacao(msgUsuario);
+                    const sugestoes = criacao ? [] : sugerirLocal(msgUsuario, contextoLocal(preferencias.mesa, isMestre, historicoBase));
+                    return publicarLocal({
+                        texto: respostaSemIA({ motivo: 'soLocal', criacao, ...voz, sugestoes: sugestoes.length > 0 }), opcoes: sugestoes,
+                        fala: sugestoes.length ? `Isso eu não achei. Você quis dizer: ${sugestoes[0]}` : 'Isso não está no sistema.',
+                    });
                 }
             }
             socorroLocal = async () => {

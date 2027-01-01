@@ -132,7 +132,7 @@ describe('outros planos', () => {
     });
     it('conversa varia com o tom', async () => {
         const p = { id: 'conversa', args: { tipo: 'oi' } };
-        expect((await responder(p, estado(), { tom: 'perigo' })).texto).toContain('Mestre');
+        expect((await responder(p, estado(), { tom: 'perigo' })).texto).toContain('Vida baixa'); // quem está em perigo pode ser um jogador: não é chamado de Mestre
         expect((await responder(p, estado(), { persona: 'bb' })).texto).toContain('Senpai');
     });
 });

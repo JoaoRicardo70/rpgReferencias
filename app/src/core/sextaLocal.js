@@ -189,6 +189,91 @@ function planoDoRecado(original, nomes) {
     return para && m[2].trim() ? { id: 'recado', acao: true, args: { para, texto: m[2].trim().replace(/^["“](.+)["”]$/s, '$1') } } : null;
 }
 
+// 📌 Fato para a memória da mesa (só o Mestre): "memoriza que...", "guarda na memória: ...". Lido do texto ORIGINAL.
+// "lembra que..." e "anota que..." (sem dizer "na memória") também valem, mas com a IA ligada vão para ela: podem ser conversa
+// ("lembra que eu falei do dragão") ou coisa do combate ("anota que o Bruno tomou 10").
+// Segredo: qualquer sinal no texto já grava só para o Mestre (na dúvida, fechado; a confirmação mostra). O aviso em si sai do fato.
+const SINAL_DE_SEGREDO = /\bsegredos?\b|\bsecret[oa]s?\b|\bspoilers?\b|\bsigilo|\bconfidencia|\bocult[oa]\b|\bescondid[oa]\b|\bprivad[oa]\b|\bentre (?:nos|a gente)\b|\bplayers?\b|\bjogador(?:es)?\b|\bninguem\b|\bso (?:eu\b|(?:(?:pra|para|pro|o|do|pra o|para o) )*(?:mim|(?:co-?)?mestre|narrador|gm)\b)|\bnao (?:e (?:pra|para)\b|espalh|coment|saib|sabe|descobr|cont[ae]|contar|fal[ae]|dig[ao]|diz|mostr|revel|deix)|\bnunca (?:cont|fal|dig|revel)|\bsem (?:\S+ ){0,3}(?:saber|contar|falar|descobrir)/;
+const MARCA = '(?:(?:mas|e|pois|porque|que)\\s+)?(?:(?:isso|isto)\\s+)?(?:[eé]\\s+|fica\\s+)?(?:(?:em\\s+|um\\s+)?segredo(?:\\s+(?:do|de)\\s+mestre)?|s[oó]\\s+(?:(?:pra|para)\\s+mim|(?:(?:pro|para o|o)\\s+)?mestre)(?:\\s+(?:sabe|v[eê]))?|n[aã]o\\s+(?:conta|conte|fala|fale|diz|diga|revela|revele)\\s+(?:isso\\s+)?(?:pra|para|pr[oa]s?|aos?)\\b.{0,40})';
+const SEGREDO_NO_FIM = new RegExp(`\\s*(?:[.,;:(!-]\\s*|\\s(?=mas\\s|em segredo))${MARCA}\\s*\\)?\\s*[.!]*$`, 'i');
+const SEGREDO_NO_COMECO = /^(?:em segredo|s[oó] (?:pra|para) mim|s[oó] (?:pro|para o|o) mestre)[,:]?\s+(?:que\s+)?/i;
+const COMO_SEGREDO = '( (?:em|como) segredo| s[oó] (?:pra|para) mim| s[oó] (?:pro|para o) mestre)?';
+const RE_MEMORIZA = new RegExp(`^(?:memoriza|memorize|grava|grave|guarda|guarde|anota|anote|salva|salve)(?: a[ií])?(?: isso)?(?: a[ií])?(?: (?:na|em) (?:sua |tua )?mem[oó]ria(?: da mesa)?)?${COMO_SEGREDO}(?:\\s+que\\s+|\\s*:\\s*)(.+)$`, 'is');
+const RE_LEMBRA = new RegExp(`^(?:lembra|lembre|se lembre|lembre-se)(?: a[ií])?${COMO_SEGREDO}(?: de)?(?:\\s+que\\s+|\\s*:\\s*)(.+)$`, 'is');
+function planoDeMemorizar(original, { isMestre, semIA }) {
+    if (original.length > LIMITE_RECADO_LOCAL || /\?\s*$/.test(original)) return null;
+    const t = original.replace(/^(?:sexta(?:[- ]feira)?|bb(?:[- ]chan)?)[,:!]?\s+/i, '').replace(/^por favor,?\s+/i, '');
+    const direto = RE_MEMORIZA.exec(t);
+    const lembra = direto ? null : RE_LEMBRA.exec(t);
+    const m = direto || lembra;
+    if (!m || (!isMestre && !semIA)) return null;
+    const soMestre = !!m[1] || SINAL_DE_SEGREDO.test(semAcento(m[2]));
+    const texto = m[2].trim().replace(SEGREDO_NO_COMECO, '').replace(SEGREDO_NO_FIM, '').trim();
+    return texto.length < 3 ? null : { id: 'memorizar', acao: true, ...(lembra || !(/^memoriz/i.test(t) || /^[^:]{0,40}?\bmem[oó]ria\b/i.test(t.slice(0, t.length - m[2].length))) ? { soSemIA: true } : {}), args: { texto: texto.charAt(0).toUpperCase() + texto.slice(1), ...(soMestre ? { soMestre: true } : {}) } };
+}
+
+// 🎲 "rola 2d6+3", "d20", "cara ou coroa", "sorteia entre A, B e C" (os nomes vêm do texto original, com acento).
+function planoDeSorte(t, original) {
+    let m = /^(?:(?:rola|role|rolar|joga|jogue|jogar|lanca|lance) )?(?:(?:um|uma) )?(?:dado )?(?:de )?(\d{1,3})? ?d ?(\d{1,4})(?: ?([+-]) ?(\d{1,6}))?$/.exec(t);
+    if (m) {
+        const qtd = m[1] === undefined ? 1 : num(m[1]);
+        const faces = num(m[2]);
+        return qtd >= 1 && qtd <= 100 && faces >= 2 ? { id: 'rolar', acao: true, args: { qtd, faces, ...(m[3] ? { mod: num(m[4]) * (m[3] === '-' ? -1 : 1) } : {}) } } : null;
+    }
+    if (/^(?:(?:joga|jogue|lanca|tira|vamos de) )?(?:um )?cara ou coroa$|^(?:joga|jogue|lanca|gira) (?:uma |a )?moeda$/.test(t)) return { id: 'sortear', acao: true, args: { opcoes: ['Cara', 'Coroa'] } };
+    if (/^(?:sorteia|sorteie|sortear) (?:alguem|um jogador|um personagem|uma pessoa)(?: d[ao] (?:mesa|grupo))?$/.test(t)) return { id: 'sortear', acao: true, args: { daMesa: true } };
+    m = /\b(sorteia|sorteie|sortear|escolhe|escolha)\s+entre\s+(.+)$/i.exec(original.replace(/[?!.]+\s*$/, ''));
+    const opcoes = m ? m[2].split(/\s*,\s*(?:e\s+|ou\s+)?|\s+(?:e|ou)\s+/i).map(o => o.trim()).filter(Boolean) : [];
+    if (opcoes.length < 2 || opcoes.length > 30) return null;
+    return { id: 'sortear', acao: true, ...(/^escolh/i.test(m[1]) ? { soSemIA: true } : {}), args: { opcoes } }; // "escolhe" pode ser pedido de opinião
+}
+
+// ❤️ Pode ser sobre a pessoa, não sobre o personagem: sem a IA ela responde a sério (core/falasSexta.js).
+const PEDE_CUIDADO = /\b(?:quero|queria|querendo|vou|penso em|pensando em|pensei em|vontade de|a fim de|(?:to|tou|estou) (?:pra|para)) (?:me matar|me suicidar|me machucar|me cortar|tirar (?:a )?minha (?:propria )?vida|acabar com (?:a )?minha vida)\b(?! de (?:tanto )?rir)|\b(?:quero|queria|querendo|vontade de) morrer\b(?! de (?:tanto )?(?:rir|sono|vergonha|fome|inveja))|\bnao (?:quero|aguento|queria) mais viver\b|\bqueria (?:nao|nunca) ter nascido\b|\b(?:penso|pensando|pensei|pensar) em suicidio\b/;
+
+// 💬 Conversa que ela sabe levar sem a IA.
+const CONVERSA = [
+    ['tchau', /^(?:tchau|ate (?:mais|logo|amanha|depois|a proxima)|falou|flw|fui|vou dormir|vou nessa|boa noite (?:vou dormir|ate amanha))$/],
+    ['obrigado', /^(?:(?:muito |mt )?obrigad[oa](?: por tudo)?|brigad[oa]|valeu(?: mesmo)?|vlw|agradecid[oa]|tmj|tamo junto)$/],
+    ['tudoBem', /^(?:(?:oi |ola |e ai )?(?:tudo (?:bem|bom|certo|joia)|td bem|blz|beleza|como (?:voce |vc )?(?:esta|ta|vai)(?: voce| vc)?|como (?:voce|vc) (?:esta|ta) se sentindo)(?: com voce| contigo)?)$/],
+    ['oi', /^(?:oi+|ola|opa|e ai|eai|salve|hey|alo|bom dia|boa tarde|boa noite|cheguei|voltei|to aqui|estou aqui)$/],
+    ['quemCriou', /^quem (?:e que )?(?:te )?(?:criou|fez|programou|construiu)(?: voce| vc)?$|^quem (?:e|eh) (?:o )?(?:seu|teu) criador$/],
+    ['quemE', /^(?:quem (?:e|eh) (?:voce|vc)|o que (?:voce|vc) (?:e|eh)|se apresenta|se apresente|(?:qual (?:e )?)?(?:o )?seu nome)$/],
+    ['carinho', /^(?:eu )?(?:te amo|amo voce|gosto (?:muito )?de (?:voce|vc)|te adoro|senti (?:sua falta|saudades?)|saudades?)(?: demais| muito)?$/],
+    ['elogio', /^(?:(?:voce|vc) (?:e|eh|foi) (?:muito )?|que |mto |muito )?(?:demais|incrivel|foda|otima|perfeita|genial|maravilhosa|a melhor|boa|linda|inteligente|top|braba|brabissima|show|sensacional)(?: demais| viu)?$|^(?:mandou bem|boa garota|arrasou|bom trabalho|parabens)$/],
+    ['ofensa', /^(?:(?:voce|vc) (?:e|eh) (?:muito )?|sua |que )?(?:burra|chata|inutil|idiota|lerda|insuportavel|ruim|pessima|horrivel)(?: demais)?$|^(?:cala (?:a )?boca|(?:voce|vc) nao (?:serve|presta) (?:pra|para) nada|te odeio)$/],
+    ['risada', /^(?:(?:k{2,}|(?:ha){2,}h?|(?:he){2,}|(?:rs)+|lol|hahaha\w*) ?)+$/],
+    ['boaSorte', /^(?:me )?(?:deseja|deseje|da)(?: me)? (?:boa )?sorte$|^(?:boa sorte|torce por mim|torca por mim)$/],
+    ['medo', /^(?:eu )?(?:estou|to|tou) (?:com (?:muito )?medo|nervos[oa]|ansios[oa]|preocupad[oa])$/],
+    ['errei', /^(?:(?:eu )?errei(?: (?:o ataque|o golpe|de novo|tudo|feio))?|que azar|falhei|falha critica)$/],
+    ['acertei', /^(?:(?:eu )?(?:acertei|critei)(?: (?:o ataque|o golpe|em cheio|de novo))?|critico|acerto critico|que sorte)$/],
+    ['venci', /^(?:(?:eu |a gente |nos )?(?:venci|vencemos|venceu|ganhei|ganhamos|ganhou)(?: a luta| o combate| a batalha)?|vitoria|(?:eu )?(?:matei|derrotei) (?:ele|ela|o boss|o chefe|o chefao))$/],
+    ['perdi', /^(?:(?:eu |a gente |nos )?(?:perdi|perdemos|perdeu|morri|morremos|cai em combate)(?: a luta| o combate| a batalha)?|derrota)$/],
+    ['motiva', /^(?:me (?:motiva|motive|anima|anime|inspira|inspire)|(?:(?:me )?(?:fala|diz|da|manda) )?(?:uma )?frase (?:de efeito|motivacional|epica|de impacto)|discurso(?: motivacional| epico)?)$/],
+    ['piada', /^(?:(?:me )?(?:conta|conte|fala|diz|manda|solta) )?(?:uma |outra )?(?:piada|gracinha|algo engracado)$|^me faz rir$/],
+    ['desculpa', /^(?:(?:me )?(?:desculpa|desculpe|perdoa|perdao)|foi mal|sorry)$/],
+    ['anoNovo', /^(?:feliz ano novo|feliz \d{4}|bom ano(?: novo)?)$/],
+    ['natal', /^(?:feliz natal|bom natal)$/],
+];
+
+// 📄 Ficha de referência (o texto original guardado em Config).
+const REF = '(?:ficha (?:de referencia|original|do docs|do google docs)|google docs|docs|referencia)';
+const RE_INDICE_REF = new RegExp(`^(?:(?:mostra|mostre|ver|le|leia|abre|abra|quais (?:sao )?) )?(?:(?:o indice|indice|os titulos|titulos|as secoes|secoes|as partes|partes) d[aeo] )?(?:a |o )?(?:minha |meu )?${REF}(?: d[aeo] (.+))?$`);
+const RE_SECAO_REF = new RegExp(`^(?:busca|busque|procura|procure|pesquisa|acha|ache|le|leia|ler|mostra|mostre|ve|veja)(?:r)? (?:a (?:secao|parte) )?(?:por |sobre |d[aeo]s? |as? |os? )?(.+?) (?:na|da|no|do) (?:minha |meu )?${REF}(?: d[aeo] (.+))?$`);
+const RE_DIZ_REF = new RegExp(`^o que (?:a |o )?(?:minha |meu )?${REF}(?: d[aeo] (.+?))? (?:diz|fala|conta) (?:sobre|d[aeo]s?) (.+)$`);
+
+// 🎙️ Falas transcritas da mesa.
+const QUANDO = '(?: (?:hoje|agora|(?:n|d)[ao]s? ultimas? (?:(\\d{1,2}) )?horas?))?';
+// O período também pode vir depois do assunto: "o que falaram sobre o rei hoje".
+const SOBRE = `(?: sobre (.+?))?${QUANDO}`;
+const RE_FALAS = new RegExp(`^(?:mostra |ver |quais (?:foram |sao )?)?(?:as )?(?:ultimas falas|falas(?: recentes| da mesa| da sessao)?|transcric(?:ao|oes)(?: recentes?| da mesa| da sessao)?)${QUANDO}${SOBRE}$`);
+const RE_FALARAM = new RegExp(`^o que (?:foi (?:dito|falado)|falaram|disseram|conversaram|a mesa (?:falou|disse))${QUANDO}${SOBRE}$`);
+const RE_FULANO_FALOU = new RegExp(`^o que (?:o |a )?(.+?) (?:disse|falou)${QUANDO}${SOBRE}$`);
+function planoDeFalas(t, horas, termo, quem = '') {
+    const h = horas ? num(horas) : / ultima hora\b/.test(t) ? 1 : / hoje\b/.test(t) ? 24 : 0;
+    return { id: 'falas', args: { ...(h ? { horas: h } : {}), ...(termo ? { termo: semArtigo(termo) } : {}), ...(quem ? { quem } : {}) } };
+}
+
 const PALAVRAS_DO_CLIMA = new Set(['o', 'a', 'de', 'do', 'da', 'para', 'pra', 'pro', 'no', 'na', 'com', 'um', 'uma', 'e', 'que', 'esta', 'fique', 'ficar', 'por', 'pouco', 'clima', 'tempo', 'cena', 'mapa', 'hora', 'ceu']);
 // Só quando TODAS as palavras falam do clima/hora ("deixa de noite com chuva"); "coloca neve no dragão" vai para a IA.
 function planoDoClima(t) {
@@ -226,7 +311,7 @@ const PADROES = [
     // 💠 Resumo da ficha, Poder, Fadiga
     (t) => (/^(?:como (?:eu )?(?:estou|to|tou)|(?:qual (?:e )?)?(?:o )?meu status|meus status|status|(?:o )?resumo d[ae] (?:minha )?ficha|minha ficha|situacao atual|como (?:ta|esta) (?:a )?minha ficha)$/.test(t) ? { id: 'resumo', args: { alvo: '' } } : null),
     (t, ctx) => {
-        const m = /^como (?:ta|esta|anda) (.+)$/.exec(t);
+        const m = /^como (?:ta|esta|anda) (.+)$/.exec(t) || /^(?:(?:mostra|mostre|ver|resumo d[ae]) )?(?:a )?ficha d[aeo] (.+)$/.exec(t);
         const nome = m && acharPessoa(ctx.nomes, m[1]);
         return nome ? { id: 'resumo', args: { alvo: nome } } : null;
     },
@@ -258,6 +343,24 @@ const PADROES = [
         const m = /^(?:quais (?:sao )?|lista(?:r)? |liste |me lista |mostra |que )?(?:todos |todas )?(?:os |as )?(?:meus |minhas )?(poderes|habilidades|formas|tecnicas|magias|itens|armas|combos|follow ?ups)(?: (?:eu )?(?:tenho|possuo)| da minha ficha)?$/.exec(t);
         if (!m || !/quais|lista|mostra|meus|minhas|tenho|que /.test(t)) return null;
         return { id: 'listar', args: { oque: { poderes: 'poderes', habilidades: 'poderes', formas: 'formas', tecnicas: 'tecnicas', magias: 'tecnicas', itens: 'itens', armas: 'armas', combos: 'combos' }[m[1]] || 'followUps' } };
+    },
+    // 📡 Panorama: a própria ficha, o combate, o Feed e (Mestre) o grupo, de uma vez
+    (t) => (/^(?:(?:me )?(?:da |faz |manda )?(?:um |o )?(?:briefing|relatorio|panorama)(?: (?:geral|da mesa|do combate|completo))?|me atualiz[ae]|atualiz[ae] me|o que (?:eu )?perdi|situacao(?: geral| da mesa)?|como (?:estamos|esta a situacao|ta a situacao|esta a mesa|ta a mesa)|status (?:geral|da mesa))$/.test(t) ? { id: 'briefing', args: {} } : null),
+    // 📌 Memória da mesa
+    (t) => (/^(?:o que (?:e que )?(?:voce |vc )?(?:lembra|guardou|memorizou|gravou|tem (?:guardado|na memoria))(?: da mesa| (?:na )?(?:sua )?memoria)?|(?:quais (?:sao )?|mostra |lista )?(?:os )?fatos(?: (?:memorizados|guardados|da mesa|da memoria))|(?:mostra |ver )?(?:a )?(?:sua |tua )?memoria(?: da mesa)?|o que (?:esta|ta|tem) na (?:sua |tua )?memoria)$/.test(t) ? { id: 'memoria', args: {} } : null),
+    (t) => {
+        const m = /^(?:o que )?(?:voce |vc )?(?:se )?(?:lembra|sabe)(?: de (?:algo|alguma coisa))? (?:sobre|d[aeo]s?) (.+)$/.exec(t);
+        return m && pareceNome(m[1]) ? { id: 'memoria', soSemIA: true, args: { termo: semArtigo(m[1]) } } : null;
+    },
+    // 📄 Ficha de referência
+    (t, ctx) => {
+        let m = RE_INDICE_REF.exec(t);
+        if (m) { const alvo = pessoaOuEu(m[1], ctx); return alvo === null ? null : { id: 'referencia', args: alvo ? { alvo } : {} }; }
+        m = RE_SECAO_REF.exec(t);
+        let [secao, de] = m ? [m[1], m[2]] : [];
+        if (!m) { m = RE_DIZ_REF.exec(t); if (m) [secao, de] = [m[2], m[1]]; }
+        const alvo = m ? pessoaOuEu(de, ctx) : null;
+        return alvo === null ? null : { id: 'referencia', args: { secao, ...(alvo ? { alvo } : {}) } };
     },
     // 🖥️ Abrir telas e itens
     (t, ctx) => {
@@ -301,6 +404,21 @@ const PADROES = [
             || /^o que (?:os registros|a lore|a historia) (?:diz|dizem|fala|falam|conta|contam) (?:sobre|d[aeo]) (.+)$/.exec(t);
         return m ? { id: 'lore', args: { termo: semArtigo(m[1]) } } : null;
     },
+    // 🎙️ Falas da mesa
+    (t) => {
+        const m = RE_FALAS.exec(t) || RE_FALARAM.exec(t);
+        return m ? planoDeFalas(t, m[1] || m[3], m[2]) : null;
+    },
+    (t, ctx) => {
+        const m = RE_FULANO_FALOU.exec(t);
+        if (!m || /^(?:voce|vc|eu|ele|ela|sexta|bb|gente|a gente)$/.test(m[1]) || !pareceNome(m[1])) return null;
+        return { ...planoDeFalas(t, m[2] || m[4], m[3], acharPessoa(ctx.nomes, m[1]) || semArtigo(m[1])), soSemIA: true };
+    },
+    // 💬 Conversa: antes de "quem é", para "quem é você" não virar busca na lore
+    (t) => {
+        const c = CONVERSA.find(([, re]) => re.test(t));
+        return c || t === '' ? { id: 'conversa', soSemIA: true, args: { tipo: c ? c[0] : 'oi' } } : null;
+    },
     (t, ctx) => {
         const m = /^(?:quem (?:e|eh|foi|era)|me fala d[aeo]|fala d[aeo]) (.+)$/.exec(t);
         if (!m || !pareceNome(m[1])) return null;
@@ -320,14 +438,16 @@ const PADROES = [
     },
     (t) => (/^(?:o que (?:voce |vc )?nao (?:entendeu|soube(?: responder)?)|(?:lista(?:r)? |mostra )?(?:as )?frases que (?:voce |vc )?nao entendeu)$/.test(t) ? { id: 'naoEntendi', args: {} } : null),
     (t) => (/^(?:ajuda|help|comandos|o que (?:voce|vc) (?:sabe|consegue|pode) (?:fazer|responder)(?: sem (?:a )?ia)?)$/.test(t) ? { id: 'ajuda', soSemIA: true, args: {} } : null),
-    (t) => (/^(?:oi+|ola|opa|e ai|eai|salve|bom dia|boa tarde|boa noite|tudo bem|(?:muito )?obrigad[oa]|valeu|vlw|tchau|ate mais)$/.test(t) || t === '' ? { id: 'conversa', soSemIA: true, args: { tipo: /obrigad|valeu|vlw/.test(t) ? 'obrigado' : /tchau|ate mais/.test(t) ? 'tchau' : 'oi' } } : null),
 ];
 
 // 🔁 Continuação curta da consulta anterior: "e a mana?", "e do Bruno?", "e a aura dele?". `anterior`: o plano que ela acabou de responder.
 const COM_ALVO = ['vital', 'resumo', 'poder'];
 function planoDaContinuacao(t, anterior, ctx) {
-    if (!anterior || !anterior.id || !/^e /.test(t) || t.length > 60) return null;
+    if (!anterior || !anterior.id || t.length > 60) return null;
     const a = anterior.args || {};
+    // 📄 "continua": a parte seguinte da ficha de referência que ela acabou de mostrar.
+    if (anterior.id === 'referencia' && a.secao && /^(?:continua|continue|continuar|mais|le mais|mostra mais|proxima(?: parte| pagina)?|(?:e )?o resto)$/.test(t)) return { id: 'referencia', args: { ...a, parte: (Number(a.parte) || 1) + 1 } };
+    if (!/^e /.test(t)) return null;
     const resto = t.slice(2).trim();
     const vital = new RegExp(`^(?:a |o )?(?:minha |meu )?(?:de )?${V}( del[ea]| d[aeo]s? .+)?$`).exec(resto);
     if (vital && COM_ALVO.includes(anterior.id)) {
@@ -350,11 +470,16 @@ export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = fals
     if (!original || /\n/.test(original)) return null;
     const recado = planoDoRecado(original, nomes);
     if (recado) return recado;
+    if (semIA && PEDE_CUIDADO.test(simplificar(original))) return { id: 'cuidado', soSemIA: true, args: {} };
+    const memorizar = planoDeMemorizar(original, { isMestre: !!isMestre, semIA: !!semIA });
+    if (memorizar) return memorizar.soSemIA && !semIA ? null : memorizar;
     if (original.length > LIMITE_PEDIDO || (original.match(/\?/g) || []).length > 1) return null;
     const t = limparPedido(original);
     const ctx = { ficha, nomes, isMestre: !!isMestre, semIA: !!semIA, compendio };
     const continua = planoDaContinuacao(t, anterior, ctx);
     if (continua) return continua;
+    const sorte = planoDeSorte(t, original);
+    if (sorte) return sorte.soSemIA && !semIA ? null : sorte;
     if (PRECISA_DE_IA.test(t)) return ctx.isMestre ? planoDoClima(t) : null;
     for (const padrao of PADROES) {
         const plano = padrao(t, ctx);
@@ -362,4 +487,65 @@ export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = fals
     }
     // Sem IA: um nome solto ("fênix verde", "sangrando", "logia") também vale como pergunta.
     return semIA ? planoDoAssunto(t, ctx) : null;
+}
+
+// Não está na ficha nem nas regras, mas pode estar na ficha de referência: "o que faz o Punho de Brasa?". Só sem a IA e depois de
+// entenderLocal não achar nada; `talvez` = responderLocal devolve null se o título não existir lá (a pergunta segue o caminho normal).
+export function talvezNaReferencia(texto) {
+    const original = String(texto || '').trim();
+    if (!original || original.length > LIMITE_PEDIDO || /\n/.test(original)) return null;
+    const m = /^(?:(?:me )?(?:explica|explique|mostra|mostre)|o que (?:e|eh|faz|fazem)|como (?:funciona|funcionam)|(?:me )?(?:fala|fale) (?:sobre|d[aeo]s?)|detalhes d[aeo]s?|descricao d[aeo]s?|quanto custa|qual (?:e )?(?:o )?(?:custo|dano|alcance|efeito) d[aeo]s?) (.+)$/.exec(limparPedido(original));
+    const secao = m ? semArtigo(m[1]).replace(/^(?:meu|minha) /, '') : '';
+    return secao.length >= 4 && pareceNome(secao) ? { id: 'referencia', soSemIA: true, talvez: true, args: { secao } } : null;
+}
+
+// Distância de edição curta (até `max`): "esmerada" ~ "esmeralda". Devolve max + 1 quando passa disso.
+function distanciaDeLetras(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let anterior = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+        const atual = [i];
+        for (let j = 1; j <= b.length; j++) atual[j] = Math.min(anterior[j] + 1, atual[j - 1] + 1, anterior[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (Math.min(...atual) > max) return max + 1;
+        anterior = atual;
+    }
+    return anterior[b.length];
+}
+function parecida(a, b) {
+    if (a === b) return true;
+    const menor = Math.min(a.length, b.length);
+    const max = menor >= 8 ? 2 : 1;
+    return menor >= 5 && distanciaDeLetras(a, b, max) <= max;
+}
+
+// 💡 "Você quis dizer...?": perguntas que ela SABE responder e que lembram o que foi escrito (nomes com erro de digitação, um
+// poder citado no meio de uma frase). Até `limite` textos prontos para virar botão.
+const ATALHOS_POR_PALAVRA = [
+    [/^(?:vida|hp|pv|vitalidade|machucad[oa])$/, 'Quanto de vida eu tenho?'], [/^(?:mana|aura|chakra|energias?)$/, 'Minhas energias'],
+    [/^(?:fadiga|cansaco|cansad[oa])$/, 'Qual minha fadiga?'], [/^(?:vez|turnos?|iniciativa)$/, 'De quem é a vez?'],
+    [/^(?:estados?|condicoes|debuffs?)$/, 'Quais estados eu tenho?'], [/^(?:combate|luta|batalha|mesa|situacao)$/, 'Me atualiza'],
+    [/^(?:poderes|habilidades)$/, 'Quais meus poderes?'], [/^(?:tecnicas?|magias?)$/, 'Quais minhas técnicas?'], [/^(?:itens|armas?|inventario)$/, 'Quais meus itens?'],
+    [/^(?:prestigio|pontos)$/, 'Quantos pontos de prestígio eu tenho?'], [/^(?:memoria|lembra)$/, 'O que você lembra?'],
+];
+export function sugerirLocal(texto, { ficha = null, nomes = [], isMestre = false, compendio = null, limite = 3 } = {}) {
+    const palavras = simplificar(String(texto || '').slice(0, 300)).split(' ').filter(p => p.length >= 3 && !VAZIAS.has(p));
+    if (!palavras.length) return [];
+    const ov = compendio || {};
+    const candidatos = [
+        ...(ficha ? CAMPOS_ITEM.flatMap(([campo]) => comoLista(ficha[campo]).map(i => [i.nome, `O que faz ${i.nome}?`])) : []),
+        ...ESTADOS.map(e => [e.nome, `O que é ${e.nome}?`]),
+        ...mesclarCompendio([...CLASSES_REGULARES_BASE, ...CLASSES_EXTRA_BASE], ov.classes).map(c => [c.nome, `O que é ${c.nome}?`]),
+        ...(Array.isArray(nomes) ? nomes : []).map(n => [n, `Como está ${n}?`]),
+    ].filter(([n]) => typeof n === 'string' && n.trim());
+    const pontuados = candidatos.map(([nome, frase]) => {
+        const doNome = simplificar(nome).split(/[ /]/).filter(p => p.length >= 3 && !VAZIAS.has(p));
+        const achadas = doNome.filter(p => palavras.some(x => parecida(x, p)));
+        return { frase, nota: achadas.length * 2 < doNome.length || !achadas.some(p => p.length >= 4) ? 0 : achadas.join('').length * (achadas.length / doNome.length) };
+    }).filter(c => c.nota > 0).sort((a, b) => b.nota - a.nota).map(c => c.frase);
+    const atalhos = ATALHOS_POR_PALAVRA.filter(([re]) => palavras.some(p => re.test(p))).map(([, f]) => f);
+    // Só o que ela entende de verdade (sem a IA) vira botão, e nunca a própria pergunta que acabou de falhar.
+    const feita = simplificar(texto);
+    return [...new Set([...pontuados, ...atalhos])]
+        .filter(f => simplificar(f) !== feita && !!entenderLocal(f, { ficha, nomes, isMestre, semIA: true, compendio }))
+        .slice(0, limite);
 }

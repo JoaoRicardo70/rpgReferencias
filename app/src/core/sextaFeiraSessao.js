@@ -98,10 +98,14 @@ export function extrairDestinoSugerido(texto, destinos) {
 
 // Memória da mesa (fatos que o Mestre mandou a Sexta-Feira guardar) no texto da instrução de
 // sistema. Fatos "só Mestre" ficam de fora para jogadores. Os mais recentes têm prioridade.
-export function montarTextoMemoria(memoria, isMestre, limite = LIMITE_MEMORIA_IA) {
-    const fatos = (memoria && typeof memoria === 'object' ? Object.values(memoria) : [])
+// Fatos que esta pessoa pode ver (segredo do Mestre só para ele), do mais novo para o mais antigo.
+export function fatosDaMemoria(memoria, isMestre) {
+    return (memoria && typeof memoria === 'object' ? Object.values(memoria) : [])
         .filter(f => f && typeof f.texto === 'string' && f.texto.trim() && (isMestre || !f.soMestre))
         .sort((a, b) => (Number(b.em) || 0) - (Number(a.em) || 0));
+}
+export function montarTextoMemoria(memoria, isMestre, limite = LIMITE_MEMORIA_IA) {
+    const fatos = fatosDaMemoria(memoria, isMestre);
     const linhas = [];
     let total = 0;
     for (const f of fatos) {

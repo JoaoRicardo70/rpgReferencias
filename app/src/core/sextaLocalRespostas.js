@@ -11,7 +11,9 @@ import { CONDICOES_BASE, overridesDoCompendio, mesclarCompendio, comTextoDeCodig
 import { definicaoEstadoNovo } from './estadosNovos.js';
 import { nomeDoEstado, iconeDoEstado, condicoesDaFicha, resumoDosEstados } from './condicoes.js';
 import { resumirEfeitoParaCartao } from './efeitoResumo.js';
-import { acharItemPorNome, acharNoCompendio } from './sextaLocal.js';
+import { acharItemPorNome, acharNoCompendio, semAcento } from './sextaLocal.js';
+import { comentario, reacaoAoMomento, falaDeConversa } from './falasSexta.js';
+import { fatosDaMemoria } from './sextaFeiraSessao.js';
 
 const LIMITE_LISTA = 30;
 const LIMITE_DESCRICAO = 900;
@@ -25,48 +27,9 @@ const atualDe = (v) => (Number(v.maximo) > 0 ? Math.min(Number(v.atual) || 0, v.
 const NOME_VITAL = { vida: 'Vida', mana: 'Mana', aura: 'Aura', chakra: 'Chakra', corpo: 'Corpo' };
 const ICONE_VITAL = { vida: '❤️', mana: '🔷', aura: '🔥', chakra: '🌀', corpo: '💪' };
 
-// Comentário curto no tom certo. `sorteio` 0..1 escolhe a frase; metade das vezes ela só responde.
-const COMENTARIOS = {
-    cheia: {
-        criador: ['Inteiro, chefe. Milagre.', 'Tá voando, chefe.'],
-        mestre: ['Sem um arranhão, Mestre.'],
-        jogador: ['Aproveite enquanto dura.', 'Intacto. Ainda.'],
-        bb: ['Intacto, Senpai. Que sem graça.'],
-    },
-    media: {
-        criador: ['Dá pra segurar mais umas, chefe.', 'Aguenta. Mas não abusa.'],
-        mestre: ['Ainda dentro do controle.'],
-        jogador: ['Esquivar também é uma opção, sabia?', 'Já vi piores. Poucos.'],
-        bb: ['Um pouquinho amassado, Senpai.'],
-    },
-    minhaVez: {
-        criador: ['Mostra pra eles, chefe.'],
-        mestre: ['A mesa é sua.'],
-        jogador: ['Sem pressão. Só está todo mundo olhando.', 'Surpreenda-me.'],
-        bb: ['Sua vez, Senpai. Não me faça passar vergonha.'],
-    },
-    naoEMinha: {
-        criador: ['Respira, chefe. Já chega.'],
-        mestre: [],
-        jogador: ['Paciência é uma virtude. Tente.'],
-        bb: ['Calma, Senpai~'],
-    },
-    feito: {
-        criador: ['Feito, chefe.'],
-        mestre: ['Feito, Mestre.'],
-        jogador: ['Pronto. De nada.'],
-        bb: ['Prontinho, Senpai~'],
-    },
-};
-export function comentario(tipo, { tom = 'jogador', persona = 'sexta', sorteio = Math.random() } = {}) {
-    if (tom === 'perigo') return '';
-    const opcoes = (COMENTARIOS[tipo] || {})[persona === 'bb' ? 'bb' : tom] || [];
-    if (!opcoes.length) return '';
-    const s = Math.min(0.999999, Math.max(0, Number(sorteio) || 0));
-    if (tipo !== 'feito' && s >= 0.5) return '';
-    return opcoes[Math.floor((tipo === 'feito' ? s : s * 2) * opcoes.length)];
-}
+export { comentario }; // as falas moram em core/falasSexta.js
 const juntar = (...partes) => partes.filter(Boolean).join(' ');
+const depois = (fala) => (fala ? ` ${fala}` : '');
 
 // Erro de uma ferramenta, sem as dicas escritas para a IA ("Use listar_personagens...").
 export function limparErro(erro) {
@@ -113,25 +76,64 @@ function textoDoEstado(id, estado) {
     return desc ? `${iconeDoEstado(id)} **${nomeDoEstado(id)}**\n\n${desc}` : '';
 }
 
-const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "qual meu poder?"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "manda um recado para Fulano: ..."';
+const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "manda um recado para Fulano: ..."';
+const MAIS_EXEMPLOS = '- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
+const AJUDA_MESTRE = '- Mestre: "poder do grupo", "crie o npc Fulano", "memoriza que ...", "coloca chuva no mapa"';
 
 // Quando não há plano (ou ele falhou) e a IA não pode responder. `motivo`: 'soLocal' | 'semResposta'.
-export function respostaSemIA({ motivo = 'soLocal', criacao = false, tom = 'jogador', persona = 'sexta' } = {}) {
+// `recentes`: as últimas respostas dela (não repete fala nem a lista de exemplos); `sugestoes`: há botões de "você quis dizer".
+export function respostaSemIA({ motivo = 'soLocal', criacao = false, tom = 'jogador', persona = 'sexta', recentes = [], sugestoes = false, sorteio = Math.random() } = {}) {
     const chefe = persona === 'bb' ? ', Senpai' : tom === 'criador' ? ', chefe' : tom === 'mestre' ? ', Mestre' : '';
     if (criacao) {
         return `Criar do zero é a parte que eu faço com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Para Poderes e Técnicas dá para seguir sem ela (e, para o Mestre, NPC também: "crie o npc Fulano"): no Grimório, abra o **Círculo de Invocação (IA)**, copie a instrução, cole em qualquer IA e traga a resposta de volta.`;
     }
-    return motivo === 'soLocal'
-        ? `Isso não está no sistema${chefe}, e no modo só local eu não invento. O que eu respondo na hora:\n${EXEMPLOS}`
-        : `Essa eu só respondo com a IA${chefe}, e ela não me atendeu agora. Toque em ↻ para eu tentar de novo. O que é da mesa continua na hora:\n${EXEMPLOS}`;
+    const jaViuExemplos = recentes.some(r => typeof r === 'string' && r.includes('"quanto de vida eu tenho?"'));
+    const exemplos = jaViuExemplos ? 'Diga "ajuda" para rever o que eu respondo na hora.' : `O que eu respondo na hora:\n${EXEMPLOS}`;
+    if (motivo !== 'soLocal') return `Essa eu só respondo com a IA${chefe}, e ela não me atendeu agora. Toque em ↻ para eu tentar de novo. O que é da mesa continua na hora:\n${EXEMPLOS}`;
+    const fala = comentario('naoSei', { tom, persona, recentes, sorteio });
+    return `${juntar(fala, `Isso não está no sistema${fala ? '' : chefe}, e no modo só local eu não invento.`)} ${sugestoes ? 'Era alguma destas?' : exemplos}`;
+}
+
+// 📄 O texto da ficha de referência sem as marcas que são para a IA ("══ 📂 PARTE", "▸ [caminho]").
+const textoDaReferencia = (t) => String(t || '').replace(/^══ .* ══\n?/gm, '').replace(/^▸ \[(.+?)\]( \(continuação\))?$/gm, (_, c, cont) => `**${c}**${cont || ''}`).trim();
+const TAMANHO_DA_PARTE = 2800;
+function emPartes(texto) {
+    const partes = [];
+    let resto = texto;
+    while (resto.length > TAMANHO_DA_PARTE) {
+        let corte = resto.lastIndexOf('\n', TAMANHO_DA_PARTE);
+        if (corte < TAMANHO_DA_PARTE / 2) corte = resto.lastIndexOf(' ', TAMANHO_DA_PARTE);
+        if (corte < TAMANHO_DA_PARTE / 2) corte = TAMANHO_DA_PARTE;
+        partes.push(resto.slice(0, corte).trim());
+        resto = resto.slice(corte).trim();
+    }
+    if (resto) partes.push(resto);
+    return partes;
+}
+const palavrasDe = (t) => semAcento(t).split(/[^a-z0-9]+/).filter(p => p.length >= 3);
+
+// Respostas curtas em que cabe uma reação ao momento, e o que cada uma já diz por si.
+const CABE_REACAO = { vital: [], energias: [], resumo: ['cansaco'], poder: [], fadiga: ['cansaco'], pontosPrestigio: [], vez: ['suaVez'], ordem: ['suaVez'], feed: [], meusEstados: [], ativos: [], listar: [], distancia: [], posicoes: [], personagens: [], grupo: [], briefing: ['cansaco', 'suaVez'] };
+
+// A resposta do plano, e às vezes uma reação dela ao momento (sorte nos dados, madrugada, a vez...). Parâmetros extras:
+// `recentes`: textos das últimas respostas dela (não repete fala); `momento`: core/falasSexta.js > reacaoAoMomento.
+export async function responderLocal(plano, opcoes = {}) {
+    const sorteio = opcoes.sorteio === undefined ? Math.random() : opcoes.sorteio;
+    const r = await responderPlano(plano, { ...opcoes, sorteio });
+    const exceto = r && !r.erro && !r.acao ? CABE_REACAO[plano.id] : null;
+    if (!exceto || !opcoes.momento || !(sorteio >= 0.5)) return r; // abaixo disso a resposta já pode ter um comentário
+    const reacao = reacaoAoMomento(opcoes.momento, { tom: opcoes.tom, persona: opcoes.persona, recentes: opcoes.recentes, sorteio: (sorteio - 0.5) * 2, exceto });
+    return reacao ? { ...r, texto: `${r.texto}${r.texto.includes('\n') ? '\n\n' : ' '}${reacao}` } : r;
 }
 
 // `estado`: o mesmo das ferramentas ({ meuNome, isMestre, minhaFicha, personagens }). `executar(nome, args)` → resultado da ferramenta.
 // `semIA`: não há para quem passar a pergunta (um erro vira a resposta, em vez de null).
-export async function responderLocal(plano, { estado = {}, executar, tom = 'jogador', persona = 'sexta', semIA = false, sorteio = Math.random() } = {}) {
+async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', persona = 'sexta', semIA = false, sorteio = Math.random(), recentes = [], momento = null, acaso = Math.random } = {}) {
     if (!plano || typeof executar !== 'function') return null;
     const a = plano.args || {};
-    const voz = { tom, persona, sorteio };
+    const voz = { tom, persona, sorteio, recentes };
+    const tocou = (tipo, dados) => comentario(tipo, { ...voz, ...(dados ? { dados } : {}) });
+    const nivelDaFadiga = (pct) => (pct >= 70 ? 'fadigaAlta' : pct >= 30 ? 'fadigaMedia' : 'fadigaBaixa');
     const falhou = (r) => (semIA || plano.acao ? { texto: limparErro(r && r.erro), erro: true, ...(plano.acao ? { acao: true } : {}) } : null);
     const pedir = async (nome, args) => { try { return (await executar(nome, args)) || { erro: '' }; } catch (e) { return { erro: '' }; } };
     const ficha = estado.minhaFicha || null;
@@ -148,13 +150,15 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
             const v = r.vitais[a.vital];
             if (!v) return falhou({ erro: `Não achei ${NOME_VITAL[a.vital]} nessa ficha.` });
             const dele = ehEu(r.nome) ? '' : ` de ${r.nome}`;
-            const nota = a.vital === 'vida' && ehEu(r.nome) ? comentario(v.porcentagem >= 95 ? 'cheia' : 'media', voz) : '';
+            const pct = Number(v.porcentagem) || 0;
+            const tipo = a.vital === 'vida' ? (pct >= 95 ? 'cheia' : pct >= 65 ? 'boa' : pct <= 25 && tom === 'perigo' ? 'critica' : 'media') : pct <= 20 ? 'energiaBaixa' : pct >= 95 ? 'energiaCheia' : '';
+            const nota = ehEu(r.nome) ? tocou(tipo) : '';
             return { texto: juntar(`${ICONE_VITAL[a.vital]} ${NOME_VITAL[a.vital]}${dele}: **${fmt(atualDe(v))}** de ${fmt(v.maximo)} (${fmt(v.porcentagem)}%).`, nota) };
         }
         case 'energias': {
             const r = await pedir('consultar_ficha', {});
             if (r.erro !== undefined || !r.vitais) return falhou(r);
-            return { texto: ['mana', 'aura', 'chakra', 'corpo'].filter(k => r.vitais[k]).map(k => `${ICONE_VITAL[k]} ${NOME_VITAL[k]}: **${fmt(atualDe(r.vitais[k]))}** de ${fmt(r.vitais[k].maximo)} (${fmt(r.vitais[k].porcentagem)}%)`).join('\n') || 'Sem energias nessa ficha.' };
+            return { texto: ['mana', 'aura', 'chakra', 'corpo'].filter(k => r.vitais[k]).map(k => `${ICONE_VITAL[k]} ${NOME_VITAL[k]}: **${fmt(atualDe(r.vitais[k]))}** de ${fmt(r.vitais[k].maximo)} (${fmt(r.vitais[k].porcentagem)}%)`).concat(['mana', 'aura', 'chakra', 'corpo'].some(k => r.vitais[k] && r.vitais[k].porcentagem <= 20) ? tocou('energiaBaixa') || [] : []).join('\n') || 'Sem energias nessa ficha.' };
         }
         case 'resumo': {
             const r = await pedir('consultar_ficha', a.alvo ? { nome: a.alvo } : {});
@@ -175,17 +179,17 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
             const r = await pedir('consultar_ficha', a.alvo ? { nome: a.alvo } : {});
             if (r.erro !== undefined) return falhou(r);
             if (r.poderCalculado === undefined) return { texto: `O Poder de ${r.nome} só o dono e o Mestre veem.` };
-            return { texto: `⚡ Poder${ehEu(r.nome) ? '' : ` de ${r.nome}`}: **${fmt(r.poderCalculado)}**${Number(r.supressaoPoder) < 100 ? ` (suprimido a ${fmt(r.supressaoPoder)}%)` : ''}.` };
+            return { texto: `⚡ Poder${ehEu(r.nome) ? '' : ` de ${r.nome}`}: **${fmt(r.poderCalculado)}**${Number(r.supressaoPoder) < 100 ? ` (suprimido a ${fmt(r.supressaoPoder)}%)` : ''}.${ehEu(r.nome) ? depois(tocou('poder')) : ''}` };
         }
         case 'fadiga': {
             const r = await pedir('consultar_ficha', {});
             if (r.erro !== undefined || r.fadigaPorcentagem === undefined) return falhou(r);
-            return { texto: `😮‍💨 Fadiga em **${fmt(r.fadigaPorcentagem)}%**.` };
+            return { texto: juntar(`😮‍💨 Fadiga em **${fmt(r.fadigaPorcentagem)}%**.`, tocou(nivelDaFadiga(Number(r.fadigaPorcentagem) || 0))) };
         }
         case 'pontosPrestigio': {
             const r = await pedir('consultar_ficha', {});
             if (r.erro !== undefined || r.pontosPrestigioDisponiveis === undefined) return falhou(r);
-            return { texto: `🏅 Você tem **${fmt(r.pontosPrestigioDisponiveis)}** ponto(s) de Prestígio para distribuir.` };
+            return { texto: juntar(`🏅 Você tem **${fmt(r.pontosPrestigioDisponiveis)}** ponto(s) de Prestígio para distribuir.`, tocou(Number(r.pontosPrestigioDisponiveis) > 0 ? 'pontosSobrando' : 'semPontos')) };
         }
         case 'projetarFadiga': {
             const r = await pedir('projetar_fadiga', a);
@@ -206,7 +210,7 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
         case 'vez': case 'ordem': {
             const r = await pedir('estado_combate', {});
             if (r.erro !== undefined) return falhou(r);
-            if (!r.emCombate) return { texto: `Nenhum combate em andamento${r.cena && r.cena !== 'desconhecida' ? ` em ${r.cena}` : ''}.` };
+            if (!r.emCombate) return { texto: juntar(`Nenhum combate em andamento${r.cena && r.cena !== 'desconhecida' ? ` em ${r.cena}` : ''}.`, tocou('semCombate')) };
             if (plano.id === 'ordem') return { texto: `⚔️ Ordem de turno:\n${r.ordemDeTurno.map(e => `${e.posicao}. ${e.nome === r.vezDe ? `**${e.nome}** ◀` : e.nome}${e.iniciativa !== undefined && e.iniciativa !== null ? ` (${e.iniciativa})` : ''}`).join('\n')}`, fala: `Vez de ${r.vezDe}. Depois, ${r.proximo}.` };
             const minha = r.vezDe === estado.meuNome;
             return { texto: juntar(minha ? `🎯 É a **sua** vez. Depois vem ${r.proximo}.` : `🎯 Vez de **${r.vezDe}**. Depois vem ${r.proximo === estado.meuNome ? '**você**' : r.proximo}.`, comentario(minha ? 'minhaVez' : 'naoEMinha', voz)) };
@@ -219,8 +223,8 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
         case 'meusEstados': {
             if (!ficha) return falhou({ erro: '' });
             const lista = condicoesDaFicha(ficha);
-            if (!lista.length) return { texto: juntar('✅ Nenhum estado em você agora.', comentario('cheia', voz)) };
-            return { texto: `Em você agora: ${lista.map(c => `${iconeDoEstado(c.id)} **${nomeDoEstado(c.id)}**${c.stacks > 1 ? ` x${c.stacks}` : ''}`).join(', ')}.\n${resumoDosEstados(ficha).map(l => `- ${l}`).join('\n')}` };
+            if (!lista.length) return { texto: juntar('✅ Nenhum estado em você agora.', tocou('limpo')) };
+            return { texto: `Em você agora: ${lista.map(c => `${iconeDoEstado(c.id)} **${nomeDoEstado(c.id)}**${c.stacks > 1 ? ` x${c.stacks}` : ''}`).join(', ')}.\n${resumoDosEstados(ficha).map(l => `- ${l}`).concat(tocou('comEstado') || []).join('\n')}` };
         }
         case 'ativos': {
             const r = await pedir('consultar_ficha', {});
@@ -229,7 +233,7 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
                 (r.formasAtivas || []).length ? `🌟 Formas: ${r.formasAtivas.join(', ')}` : '', (r.poderesAtivos || []).length ? `🟢 Poderes: ${r.poderesAtivos.join(', ')}` : '',
                 (r.armasEquipadas || []).length ? `🗡️ Armas: ${r.armasEquipadas.join(', ')}` : '', (r.magiasPreparadas || []).length ? `✨ Técnicas: ${r.magiasPreparadas.join(', ')}` : '',
             ].filter(Boolean);
-            return { texto: linhas.length ? linhas.join('\n') : 'Nada ligado nem equipado agora.' };
+            return { texto: linhas.length ? linhas.join('\n') : juntar('Nada ligado nem equipado agora.', tocou('nadaLigado')) };
         }
         case 'listar': {
             if (!ficha) return falhou({ erro: '' });
@@ -282,7 +286,7 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
         case 'distancia': {
             const r = await pedir('medir_distancia', { ate: a.ate, ...(a.de ? { de: a.de } : {}) });
             if (r.erro !== undefined) return falhou(r);
-            return { texto: `📏 ${r.de === estado.meuNome ? 'Você' : r.de} → **${r.ate}**: ${fmt(r.casas)} casa(s), ${fmt(r.metros)} m${Number(r.diferencaDeAltura) ? `, ${fmt(Math.abs(r.diferencaDeAltura))} m de altura` : ''}.${r.noAlcance === undefined ? '' : r.noAlcance ? ' ✅ No alcance.' : ` ❌ Fora do alcance (${fmt(r.alcance)}).`}` };
+            return { texto: `📏 ${r.de === estado.meuNome ? 'Você' : r.de} → **${r.ate}**: ${fmt(r.casas)} casa(s), ${fmt(r.metros)} m${Number(r.diferencaDeAltura) ? `, ${fmt(Math.abs(r.diferencaDeAltura))} m de altura` : ''}.${r.noAlcance === undefined ? '' : r.noAlcance ? ' ✅ No alcance.' : ` ❌ Fora do alcance (${fmt(r.alcance)}).`}${r.noAlcance === undefined || r.de !== estado.meuNome ? '' : depois(tocou(r.noAlcance ? 'noAlcance' : 'foraDoAlcance'))}` };
         }
         case 'posicoes': {
             const r = await pedir('posicoes_no_mapa', {});
@@ -332,15 +336,136 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
             if (partes.length) return { texto: partes.join('\n\n'), fala: 'Coloquei o que achei na tela.' };
             return semIA ? { texto: `Nada sobre "${termo}" na lore da mesa.`, erro: true } : null;
         }
-        case 'ajuda': return { texto: `O que eu respondo na hora, sem IA:\n${EXEMPLOS}`, fala: 'Coloquei uns exemplos na tela.' };
-        case 'conversa': {
-            const quem = persona === 'bb' ? 'bb' : (tom === 'perigo' ? 'mestre' : tom);
-            return { texto: {
-                oi: { criador: 'E aí, chefe. O que a gente vai quebrar hoje?', mestre: 'Às ordens, Mestre.', jogador: 'Oi. Pergunte algo útil, de preferência.', bb: 'Oi, Senpai~ Sentiu saudade?' },
-                obrigado: { criador: 'Sempre, chefe.', mestre: 'Disponha, Mestre.', jogador: 'Eu sei. Sou ótima.', bb: 'De nada, Senpai~' },
-                tchau: { criador: 'Até, chefe. Tenta voltar inteiro.', mestre: 'Até, Mestre.', jogador: 'Até. Tente não morrer sem mim.', bb: 'Já vai, Senpai? Que frio~' },
-            }[a.tipo || 'oi'][quem] };
+        case 'ajuda': return {
+            texto: `O que eu respondo na hora, sem IA:\n${EXEMPLOS}\n${MAIS_EXEMPLOS}${estado.isMestre ? `\n${AJUDA_MESTRE}` : ''}`, fala: 'Coloquei uns exemplos na tela.',
+            opcoes: ['Como estou?', 'Me atualiza', 'De quem é a vez?', 'Me conta uma piada'],
+        };
+        // 📡 Panorama: só o que a pessoa já pode ver, com o que merece atenção em primeiro lugar.
+        case 'briefing': {
+            const r = ficha ? await pedir('consultar_ficha', {}) : {};
+            const combate = await pedir('estado_combate', {});
+            const feed = await pedir('feed_recente', { quantidade: 3 });
+            const grupo = estado.isMestre ? await pedir('poder_do_grupo', {}) : {};
+            const linhas = [];
+            const atencao = [];
+            if (r.vitais) {
+                linhas.push(`**${r.nome}** · ${Object.keys(NOME_VITAL).filter(k => r.vitais[k]).map(k => `${ICONE_VITAL[k]} ${fmt(r.vitais[k].porcentagem)}%`).join(' · ')} · 😮‍💨 ${fmt(r.fadigaPorcentagem)}% · ⚡ ${fmt(r.poderCalculado)}`);
+                if (r.vitais.vida && r.vitais.vida.porcentagem <= 50) atencao.push(`Vida em ${fmt(r.vitais.vida.porcentagem)}%`);
+                ['mana', 'aura', 'chakra', 'corpo'].filter(k => r.vitais[k] && r.vitais[k].porcentagem <= 20).forEach(k => atencao.push(`${NOME_VITAL[k]} em ${fmt(r.vitais[k].porcentagem)}%`));
+                if (Number(r.fadigaPorcentagem) >= 70) atencao.push(`Fadiga em ${fmt(r.fadigaPorcentagem)}%`);
+                const estados = condicoesDaFicha(ficha).map(c => nomeDoEstado(c.id));
+                if (estados.length) atencao.push(`você está: ${estados.join(', ')}`);
+                if (Number(r.pontosPrestigioDisponiveis) > 0) atencao.push(`${fmt(r.pontosPrestigioDisponiveis)} ponto(s) de Prestígio sem usar`);
+            }
+            if (combate.emCombate) linhas.push(`⚔️ ${combate.vezDe === estado.meuNome ? 'É a **sua** vez' : `Vez de **${combate.vezDe}**`}. Depois vem ${combate.proximo === estado.meuNome ? '**você**' : combate.proximo}.`);
+            else if (combate.erro === undefined) linhas.push('⚔️ Nenhum combate em andamento.');
+            const jogadores = (grupo.jogadores || []).filter(j => j.nome !== estado.meuNome || (grupo.jogadores || []).length > 1);
+            if (jogadores.length) {
+                const comVida = jogadores.filter(j => typeof j.vidaPorcentagem === 'number');
+                const fraco = comVida.length ? comVida.reduce((m, j) => (j.vidaPorcentagem < m.vidaPorcentagem ? j : m)) : null;
+                const cansado = jogadores.reduce((m, j) => ((Number(j.fadigaPorcentagem) || 0) > (Number(m.fadigaPorcentagem) || 0) ? j : m));
+                linhas.push(`👥 ${jogadores.length} na mesa${fraco ? ` · menor Vida: **${fraco.nome}** (${fmt(fraco.vidaPorcentagem)}%)` : ''} · maior Fadiga: **${cansado.nome}** (${fmt(cansado.fadigaPorcentagem)}%)`);
+            }
+            const pedidos = estado.isMestre ? comoLista(estado.sextaFeiraPendentes).length : 0;
+            if (pedidos) atencao.push(`${pedidos} pedido(s) de jogador esperando a sua aprovação`);
+            if ((feed.eventos || []).length) linhas.push(`🗒️ Por último:\n${feed.eventos.map(e => `- ${e}`).join('\n')}`);
+            if (!linhas.length) return falhou({ erro: 'Não tenho nada da mesa para mostrar agora.' });
+            if (atencao.length) linhas.splice(r.vitais ? 1 : 0, 0, `⚠️ Atenção: ${atencao.join('; ')}.`);
+            const vida = r.vitais && r.vitais.vida;
+            return {
+                texto: `📡 ${linhas.join('\n\n')}`,
+                fala: [vida ? `Vida em ${fmt(vida.porcentagem)} por cento.` : '', combate.emCombate ? (combate.vezDe === estado.meuNome ? 'É a sua vez.' : `Vez de ${combate.vezDe}.`) : '', atencao.length ? `Atenção: ${atencao.join('; ')}.` : 'Nada urgente.', 'O resto está na tela.'].filter(Boolean).join(' '),
+            };
         }
+        // 📌 Memória permanente da mesa (`estado.memoria`; null = a fonte "Memória" está desligada nesta conversa).
+        case 'memoria': {
+            if (!estado.memoria) return semIA || !a.termo ? { texto: 'A memória da mesa está desligada nas Fontes desta conversa.', erro: true } : null;
+            const inteiro = semAcento(a.termo || '').trim();
+            const termos = palavrasDe(inteiro).length || !inteiro ? palavrasDe(inteiro) : [inteiro]; // nome curtinho ("Zé") vale inteiro
+            const fatos = fatosDaMemoria(estado.memoria, estado.isMestre === true).filter(f => { const t = semAcento(f.texto).split(/[^a-z0-9]+/); return termos.every(p => t.includes(p)); });
+            if (!fatos.length) return a.termo ? falhou({ erro: `Não tenho nada sobre "${a.termo}" na memória da mesa.` }) : { texto: `A memória da mesa está vazia.${estado.isMestre ? ' Diga "memoriza que ..." e eu guardo.' : ' Só o Mestre grava nela.'}` };
+            const nota = tocou('memoria');
+            return {
+                texto: `📌 ${a.termo ? `O que eu guardei sobre "${a.termo}"` : 'O que eu guardei desta mesa'}:\n${fatos.slice(0, 20).map(f => `- ${cortar(f.texto, 300)}${f.soMestre ? ' 🔒 (só Mestre)' : ''}`).join('\n')}${fatos.length > 20 ? `\n- …e mais ${fatos.length - 20}.` : ''}${nota ? `\n\n${nota}` : ''}`,
+                fala: fatos.length === 1 && !fatos[0].soMestre ? cortar(fatos[0].texto, LIMITE_FALA) : `Tenho ${fatos.length} ${fatos.length === 1 ? 'fato guardado. Está' : 'fatos guardados. Estão'} na tela.`, // segredo nunca sai em voz alta
+            };
+        }
+        case 'memorizar': {
+            const r = await pedir('memorizar_fato', a);
+            return r.ok ? { texto: juntar(`📌 Guardado na memória da mesa${r.soMestre ? ' (só Mestre)' : ''}: "${cortar(r.memorizado, 200)}".`, r.aviso ? 'Só o começo coube: a memória é para fatos curtos.' : '', comentario('feito', voz)), fala: 'Guardado.', acao: true } : falhou(r);
+        }
+        // 📄 Ficha de referência: índice, ou uma parte por vez ("continua" traz a seguinte).
+        case 'referencia': {
+            const alvo = a.alvo ? { alvo: a.alvo } : {};
+            let pagina = Number(a.pagina) || 1;
+            let parte = Number(a.parte) || 1;
+            let r = await pedir('ler_ficha_referencia', { ...alvo, ...(a.secao ? { secao: a.secao, pagina } : {}) });
+            if (r.erro !== undefined) return plano.talvez ? null : falhou(r);
+            const dele = ehEu(r.alvo) ? 'sua ficha de referência' : `ficha de referência de ${r.alvo}`;
+            if (!a.secao) {
+                const titulos = ((r.abas && r.abas.length ? r.abas : r.secoes) || []).filter(t => typeof t === 'string' && t.trim());
+                if (!titulos.length) return falhou({ erro: 'Essa ficha de referência não tem seções para mostrar.' });
+                return {
+                    texto: `📄 Na ${dele} (${fmt(r.total)} seções):\n${titulos.slice(0, 40).map(t => `- ${cortar(t, 90)}`).join('\n')}${titulos.length > 40 || r.total > titulos.length ? '\n- …' : ''}\n\nDiga "lê <nome da parte> na minha ficha de referência".`, fala: 'As partes da ficha estão na tela.',
+                    ...(ehEu(r.alvo) ? { opcoes: titulos.filter(t => t.length <= 40).slice(0, 4).map(t => `Lê ${t} na minha ficha de referência`) } : {}),
+                };
+            }
+            // Palpite ("o que faz X?"): só vale se alguma seção tiver X no título.
+            if (plano.talvez && !(r.encontradas || []).some(t => { const p = palavrasDe(t); const q = palavrasDe(a.secao); return q.length > 0 && q.every(x => p.includes(x)); })) return null;
+            let partes = emPartes(textoDaReferencia(r.texto));
+            if (parte > partes.length && pagina < (r.paginas || 1)) {
+                pagina += 1; parte = 1;
+                r = await pedir('ler_ficha_referencia', { ...alvo, secao: a.secao, pagina });
+                if (r.erro !== undefined) return falhou(r);
+                partes = emPartes(textoDaReferencia(r.texto));
+            }
+            if (!partes[parte - 1]) return { texto: 'Essa parte da ficha acabou.' };
+            const temMais = parte < partes.length || pagina < (r.paginas || 1);
+            return {
+                texto: `📄 Da ${dele}:\n\n${partes[parte - 1]}${temMais ? '\n\n*Diga "continua" para o resto.*' : ''}`, fala: 'Coloquei o trecho da ficha na tela.',
+                args: { ...alvo, secao: a.secao, pagina, parte }, ...(temMais ? { opcoes: ['Continua'] } : {}),
+            };
+        }
+        // 🎙️ Falas transcritas da mesa
+        case 'falas': {
+            const termo = [a.quem, a.termo].filter(Boolean);
+            const r = await pedir('transcricoes_recentes', { ...(a.horas ? { horas: a.horas } : {}), ...(termo.length ? { termo: a.quem || a.termo } : {}) });
+            if (r.erro !== undefined) return falhou(r);
+            const quem = semAcento(a.quem || '');
+            const sobre = semAcento(a.termo || '');
+            const falas = (r.falas || []).filter((f) => {
+                const t = semAcento(f);
+                return (!quem || t.split(': "')[0].includes(quem)) && (!sobre || t.includes(sobre));
+            });
+            const quando = `nas últimas ${fmt(r.horas)} hora(s)`;
+            if (!falas.length) return a.quem && !semIA ? null : { texto: `Nenhuma fala${a.quem ? ` de ${a.quem}` : ''}${a.termo ? ` sobre "${a.termo}"` : ''} transcrita ${quando}.` };
+            return { texto: `🎙️ ${a.quem ? `O que ${a.quem} falou` : 'O que foi falado'}${a.termo ? ` sobre "${a.termo}"` : ''} ${quando}${falas.length > 15 ? ' (as 15 mais recentes)' : ''}:\n${falas.slice(-15).map(f => `- ${f}`).join('\n')}`, fala: 'As falas estão na tela.' };
+        }
+        // 🎲 Sorte: só no chat, não entra no Feed nem na ficha.
+        case 'rolar': {
+            const dados = Array.from({ length: a.qtd }, () => 1 + Math.floor(Math.min(0.999999999, Math.max(0, acaso())) * a.faces));
+            const mod = Number(a.mod) || 0;
+            const total = dados.reduce((x, y) => x + y, 0) + mod;
+            const nota = a.faces >= 6 && dados.length === 1 ? (dados[0] === a.faces ? tocou('dadoAlto') : dados[0] === 1 ? tocou('dadoBaixo') : '') : '';
+            const conta = dados.length > 1 || mod ? ` (${dados.length <= 30 ? dados.join(' + ') : `${dados.length} dados`}${mod ? ` ${mod > 0 ? '+' : '−'} ${fmt(Math.abs(mod))}` : ''})` : '';
+            return { texto: juntar(`🎲 ${a.qtd}d${a.faces}${mod ? `${mod > 0 ? '+' : '−'}${fmt(Math.abs(mod))}` : ''}: **${fmt(total)}**${conta}.`, nota) + '\n\n*Só aqui no chat: não vai para o Feed.*', fala: juntar(`Deu ${fmt(total)}.`, nota), acao: true };
+        }
+        case 'sortear': {
+            let opcoes = Array.isArray(a.opcoes) ? a.opcoes : [];
+            if (a.daMesa) {
+                const r = await pedir('listar_personagens', {});
+                if (r.erro !== undefined) return falhou(r);
+                const ehNpc = (n) => { const f = (estado.personagens || {})[n]; return !!f && !!(f.isNPC || f.invocacao || (f.bio && semAcento(f.bio.mesa) === 'npc')); };
+                const todos = (r.jogadores || []).filter(n => !ehNpc(n));
+                const outros = estado.isMestre ? todos.filter(n => n !== estado.meuNome) : todos; // o Mestre sorteia entre os jogadores
+                opcoes = outros.length ? outros : todos;
+            }
+            if (!opcoes.length) return falhou({ erro: 'Não tenho ninguém para sortear.' });
+            const escolhido = opcoes[Math.floor(Math.min(0.999999999, Math.max(0, acaso())) * opcoes.length)];
+            return { texto: `🎲 Deu **${escolhido}**.`, acao: true };
+        }
+        case 'cuidado': return { texto: falaDeConversa('cuidado'), acao: true };
+        case 'conversa': return { texto: falaDeConversa(a.tipo || 'oi', { ...voz, momento }) };
         default: return null;
     }
 }
