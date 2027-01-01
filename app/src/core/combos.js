@@ -19,6 +19,7 @@
 // Este módulo é puro e não importa nada além de efeitos-constants (attributes.js importa este arquivo).
 // ==========================================
 import { ATRIBUTOS_AGRUPADOS, getPropriedadesDoAtributo } from './efeitos-constants.js';
+import { converterEfeitoDeCura, percentualDeCura, textoCuraPercentual } from './curaPercentual.js';
 import { ATRIBUTO_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito } from './danoDados.js';
 
 export const TIPOS_GOLPE = [
@@ -60,7 +61,8 @@ export const rotuloAcaoGolpe = (id) => (Object.prototype.hasOwnProperty.call(NOM
 // ---------- Buffs (efeitos) ----------
 
 // { nome, atributo, propriedade, valor } válido ou null. A propriedade cai numa opção válida para o atributo.
-export function normalizarBuff(e) {
+export function normalizarBuff(entrada) {
+    const e = converterEfeitoDeCura(entrada); // 💚 multiplicador de cura antigo vira % direta (core/curaPercentual.js)
     if (!e || typeof e !== 'object') return null;
     const atributo = String(e.atributo ?? '').trim().toLowerCase() === 'energiaesp' ? 'energiaEsp' : String(e.atributo ?? '').trim();
     if (!ATRIBUTOS_BUFF.includes(atributo)) return null;
@@ -87,6 +89,8 @@ function normalizarBuffs(lista) {
 export function descreverBuff(b) {
     if (!b) return '';
     if (b.atributo === ATRIBUTO_DANO_DADOS) return `dado de dano +${b.valor}${b.quando ? ` (${String(b.quando).replace(/_/g, ' ').replace(':', ' ')})` : ''}`;
+    const pctCura = percentualDeCura(b);
+    if (pctCura !== null) return `cura ${textoCuraPercentual(pctCura)}`;
     const sinal = b.valor > 0 ? '+' : '';
     const mult = String(b.propriedade).startsWith('m');
     return `${String(b.atributo).replace(/_/g, ' ')} (${b.propriedade}) ${sinal}${b.valor}${mult ? 'x' : ''}`;

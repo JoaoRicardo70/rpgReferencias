@@ -14,6 +14,7 @@
 // ==========================================
 import { itemAnulado } from './anulacao.js';
 import { ATRIBUTOS_AGRUPADOS, getPropriedadesDoAtributo } from './efeitos-constants.js';
+import { converterEfeitoDeCura } from './curaPercentual.js';
 import { blocoEfetivoDaArma } from './armaEspiritualEfeitos.js';
 import { reliquiaEmUso, nomePadraoReliquia } from './acessoArmaEspiritual.js';
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, normalizarValorDanoDados, dadoDoEfeito } from './danoDados.js';
@@ -127,7 +128,7 @@ export function normalizarSuporte(s) {
         if (Object.keys(energias).length > 0) cura.energias = energias;
     }
     const temCura = cura && (cura.dadosQtd > 0 || cura.fixo > 0 || cura.percVida > 0 || !!cura.energias);
-    const buffs = (Array.isArray(s.buffs) ? s.buffs : []).filter(buffValido).slice(0, LIMITES_SUPORTE.buffs).map(buffNormalizado);
+    const buffs = (Array.isArray(s.buffs) ? s.buffs : []).map(converterEfeitoDeCura).filter(buffValido).slice(0, LIMITES_SUPORTE.buffs).map(buffNormalizado);
     const passivo = s.modo === 'passivo';
     // O escudo só vale no uso ativo (o suporte passivo vale só em quem está com o Poder/Item e não cria escudos).
     const escudo = passivo ? null : normalizarEscudoSuporte(s.escudo);

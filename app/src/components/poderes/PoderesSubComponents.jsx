@@ -33,7 +33,8 @@ import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDoPoder, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriasNaoLiberadas, idCategoriaPoder, usaMaestriaRequerida, textoGrauSingularidade, DICA_LIBERAR_CATEGORIAS } from '../../core/categoriasPoder';
 import { SECOES_FORM, resumirSecoes, rascunhoTemConteudo } from '../../core/rascunhoPoder';
-import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_AMPLIFICAR, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS, PROPRIEDADE_OPTIONS, GRUPO_AMPLIFICAR, GRUPO_REACOES, GRUPO_IDENTIFICACAO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, getPropriedadesDoAtributo, ajustarPropriedade, rotuloPropriedade } from '../../core/efeitos-constants';
+import { percentualDeCura, textoCuraPercentual } from '../../core/curaPercentual';
 import { viraPoderDireto } from '../../core/multiplicadorComoPoder';
 import FormasEditor from '../shared/FormasEditor';
 import ValorDoEfeito from '../shared/ValorDoEfeito';
@@ -658,9 +659,9 @@ export function PoderesFormEditor() {
                             ))}
                         </select>
                         <select value={novoProp} onChange={e => setNovoProp(e.target.value)}>
-                            {getPropriedadesDoAtributo(novoAtr).map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                            {getPropriedadesDoAtributo(novoAtr).map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
                         </select>
-                        <input type="text" className="grimorio-form-efeito-valor" placeholder={novoAtr === 'dano_dados' ? 'Ex.: 20d6' : 'Valor'} value={novoVal} onChange={e => setNovoVal(e.target.value)} />
+                        <input type="text" className="grimorio-form-efeito-valor" placeholder={novoAtr === 'dano_dados' ? 'Ex.: 20d6' : novoProp === 'cura_percentual' ? '% (300 = x4)' : 'Valor'} value={novoVal} onChange={e => setNovoVal(e.target.value)} />
                         <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm grimorio-form-efeito-add" onClick={addEfeitoTemp} title="Adicionar efeito ativo">+</button>
                     </div>
                     <CondicaoDoEfeito atributo={novoAtr} propriedade={novoProp} quando={novoQuando} onQuando={setNovoQuando} escopo={novoEscopo} onEscopo={setNovoEscopo} />
@@ -671,7 +672,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item">
-                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoTemp(i, novo)} />{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
+                                    <span><strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{rotuloPropriedade(e.propriedade)}]: <strong>{isMult ? '(x)' : percentualDeCura(e) !== null ? '(%)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoTemp(i, novo)} />{percentualDeCura(e) !== null && <em className="grimorio-efeito-vira-poder"> 💚 cura {textoCuraPercentual(percentualDeCura(e))}</em>}{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoTemp(i)} title="Remover efeito">✖</button>
                                 </div>
                             );
@@ -692,9 +693,9 @@ export function PoderesFormEditor() {
                             ))}
                         </select>
                         <select value={novoPropPassivo} onChange={e => setNovoPropPassivo(e.target.value)}>
-                            {getPropriedadesDoAtributo(novoAtrPassivo).map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                            {getPropriedadesDoAtributo(novoAtrPassivo).map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
                         </select>
-                        <input type="text" className="grimorio-form-efeito-valor" placeholder={novoAtrPassivo === 'dano_dados' ? 'Ex.: 20d6' : 'Valor'} value={novoValPassivo} onChange={e => setNovoValPassivo(e.target.value)} />
+                        <input type="text" className="grimorio-form-efeito-valor" placeholder={novoAtrPassivo === 'dano_dados' ? 'Ex.: 20d6' : novoPropPassivo === 'cura_percentual' ? '% (300 = x4)' : 'Valor'} value={novoValPassivo} onChange={e => setNovoValPassivo(e.target.value)} />
                         <button type="button" className="btn-neon grimorio-btn grimorio-btn--sm grimorio-form-efeito-add" onClick={addEfeitoPassivoTemp} title="Adicionar efeito passivo">+</button>
                     </div>
                     <CondicaoDoEfeito atributo={novoAtrPassivo} propriedade={novoPropPassivo} quando={novoQuandoPassivo} onQuando={setNovoQuandoPassivo} escopo={novoEscopoPassivo} onEscopo={setNovoEscopoPassivo} />
@@ -705,7 +706,7 @@ export function PoderesFormEditor() {
                             const isMult = ['mbase', 'mgeral', 'mformas', 'mabs', 'munico'].includes((e.propriedade || '').toLowerCase());
                             return (
                                 <div key={i} className="grimorio-form-efeito-item passivo">
-                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{(e.propriedade || '').toUpperCase()}]: <strong>{isMult ? '(x)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoPassivoTemp(i, novo)} />{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
+                                    <span>[PASSIVO] <strong>{e.nome || '(Sem nome)'}</strong> [{(e.atributo || '').replace(/_/g, ' ').toUpperCase()}] - [{rotuloPropriedade(e.propriedade)}]: <strong>{isMult ? '(x)' : percentualDeCura(e) !== null ? '(%)' : '(+)'}</strong> <ValorDoEfeito efeito={e} onChange={novo => editarEfeitoPassivoTemp(i, novo)} />{percentualDeCura(e) !== null && <em className="grimorio-efeito-vira-poder"> 💚 cura {textoCuraPercentual(percentualDeCura(e))}</em>}{textoCondicaoEfeito(e)}{viraPoderDireto(e) && <em className="grimorio-efeito-vira-poder"> ⚡ vale como Poder direto ({(e.propriedade || '').toUpperCase()})</em>}</span>
                                     <button type="button" className="grimorio-form-efeito-remover" onClick={() => removerEfeitoPassivoTemp(i)} title="Remover efeito passivo">✖</button>
                                 </div>
                             );

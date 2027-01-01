@@ -22,6 +22,7 @@ import { EVENTOS_GATILHO, ACOES_GATILHO, LIMITE_GATILHOS_POR_FONTE, LIMITE_ACOES
 import { lerGatilhosDaIA, marcarGatilhosPendentes, gatilhoFaltaResponder, decidirModoDoGatilho, finalizarGatilho } from './gatilhosImportacao';
 import { referenciasParaCopia } from './requisitosHabilidade.js';
 import { normalizarUsoHabilidade } from './usoHabilidade.js';
+import { converterEfeitoDeCura } from './curaPercentual';
 
 export const ROTULO_CATEGORIA = Object.fromEntries(LISTA_CATEGORIAS.map(c => [c.id, c.nome]));
 
@@ -107,7 +108,7 @@ PROPRIEDADE: use "base" (soma fixa) na grande maioria. Outras: reducaocusto, reg
 - "Reduz o custo das habilidades <Yin / de um elemento / de uma categoria> em N%": {"atributo":"todas_energias" (ou a energia: mana, aura, chakra, corpo),"propriedade":"reducaocusto","valor":N,"escopo":"pol:yin" | "pol:yang" | "<elemento>" | "<categoria>"} (1/4 = 25, metade = 50, custo zero = 100). Sem "escopo" = todas as técnicas daquela energia.
 - Escopo combinado (Redução de Dano e de Custo): "só dos Primordiais Yin" = "escopo":"cat:elementos-primordiais&pol:yin" (categoria & polaridade).
 - "Vantagem que não pode ser negada" (em ataques/testes): {"atributo":"vantagem_garantida","propriedade":"base","valor":1,"escopo":"ataque" | "teste" | "teste:<perícia ou atributo>"}.
-- "Cura aumentada em Nx": {"atributo":"vida","propriedade":"efetividade_cura","valor":N-1} (x32 = 31; +50% = 0.5).
+- Cura: todo aumento de cura é % direta na cura. "Cura +P%": {"atributo":"vida","propriedade":"cura_percentual","valor":P}; "cura aumentada em Nx" = (N-1)x100 (x4 = 300; x32 = 3100); "cura pela metade" = -50.
 - "Movimentação +N km" (viagem): {"atributo":"movimento_km","propriedade":"base","valor":N}.
 - Expansão de Domínio: "inimigos dentro fazem testes de resistência com desvantagem dupla": {"atributo":"desvantagem_resistencia_inimigos","propriedade":"base","valor":2} em "efeitos".
 - "Os efeitos/multiplicadores das outras técnicas X aumentam em Nx": {"atributo":"amplificar","propriedade":"base","valor":N,"escopo":"pasta:<pasta>" | "poder:<nome>" | "nome:<começo do nome>"} (só o ganho de status: atributo "amplificar_status").
@@ -270,7 +271,7 @@ const descreverEfeito = (e) => `${e && e.nome ? `${e.nome}: ` : ''}${e && e.atri
 
 // Tira os efeitos que não vamos importar (multiplicadores) ou que não têm valor numérico; o que sair vira texto em `naoAplicado`.
 function separarEfeitosImportaveis(lista, naoAplicado) {
-    return (Array.isArray(lista) ? lista : []).filter((e) => {
+    return (Array.isArray(lista) ? lista : []).map(converterEfeitoDeCura).filter((e) => {
         if (!e || typeof e !== 'object') {
             if (typeof e === 'string' && e.trim()) naoAplicado.push(`Efeito em formato inválido não importado (${e.trim()})`);
             return false;

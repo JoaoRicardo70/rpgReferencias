@@ -4,11 +4,14 @@ import { descreverGatilho } from '../../core/gatilhos';
 import { CATEGORIAS_PODER } from '../../core/categoriasPoder';
 import { trocarElementoDaPrevia } from '../../core/importadorTecnicas';
 import { selosDaPrevia } from '../../core/importadorHabilidades';
+import { percentualDeCura, textoCuraPercentual } from '../../core/curaPercentual';
 
 // Opções do seletor de categoria (lista única em core/categoriasPoder.js); `categoriasPermitidas` (ids) restringe às liberadas pro personagem.
 const CATEGORIAS = CATEGORIAS_PODER.map(c => ({ id: c.id, rotulo: c.singular }));
 
-const textoEfeito = (e) => (e.multiplicador
+const textoEfeito = (e) => (percentualDeCura(e) !== null
+    ? `CURA ${textoCuraPercentual(percentualDeCura(e))}`
+    : e.multiplicador
     ? `x${e.valor} em ${String(e.atributo || '').replace(/_/g, ' ').toUpperCase()}`
     : `${String(e.atributo || '').replace(/_/g, ' ').toUpperCase()} ${String(e.propriedade || '').toUpperCase()} ${e.valor}`);
 

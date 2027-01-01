@@ -9,7 +9,7 @@ import { aplicarVantagemGarantida } from './vantagemGarantida.js';
 import { reducaoCustoDoGolpe } from './reducaoCustoEscopo.js';
 import { ENERGIAS_COMO_PODER, getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder, custoBrutoDeEnergia, somarCustosBrutos } from './custoPoder.js';
 import { getVantagensDeClasse, getBonusAcertoDeClasse } from './classesMecanicas.js';
-import { efeitosAtivosDoItem } from './efeitosItem.js';
+import { efeitosAtivosDoItem, efeitosDaConfigAtiva } from './efeitosItem.js';
 import { calcularFatorMultiplicadorForca } from './poder.js';
 import { fatorCustoDosEstados, modificadoresDeEstados } from './condicoes.js';
 import { menorFatorCuraReduzida } from './suporte.js';
@@ -20,8 +20,8 @@ import { somarEfeitosBase, valoresDeEfeitos, montarContextoDeCombate, condicoesD
 import { fatoresDaFonte, dadosExtraDaFonte } from './danoDados.js';
 import { armaVirtualDaArmaEspiritual } from './armaEspiritualDano.js';
 import { resolverProficienciaPorEnergia, rotuloEnergiaProficiencia } from './proficienciaEnergia.js';
-import { escalarEfeitosPorContador } from './efeitos-resolver.js';
-import { fatoresDeAmplificacao, amplificarLista } from './amplificar.js';
+import { resolverEfeitosEntidade } from './efeitos-resolver.js';
+import { percentualDeCura, fatorDaCuraPercentual } from './curaPercentual.js';
 import { itemAnulado } from './anulacao.js';
 import { ajudasContra } from './ajudar.js';
 import { motivoEnergiaBloqueada } from './bloqueioDepois.js';
@@ -815,24 +815,46 @@ export function calcularEficaciaCura(ficha) {
     
     const multFinal = modificadoresDeEstados(ficha).curaMult;
 
-    let bonusBuffs = 0;
+    // 💚 Cura em % direta (core/curaPercentual.js): cada efeito de cura é uma porcentagem; elas somam e o total multiplica a cura.
+    let somaPct = 0;
     const scanCura = (efeitos) => {
-        (efeitos || []).forEach(e => {
-            if (e && e.propriedade === 'efetividade_cura') {
-                bonusBuffs += parseFloat(e.valor) || 0;
-            }
+        (Array.isArray(efeitos) ? efeitos : []).forEach(e => {
+            const pct = percentualDeCura(e);
+            if (pct !== null) somaPct += pct;
         });
     };
 
-    // 🔆 Amplificar (core/amplificar.js): "os efeitos das outras Fênix x3" também multiplicam o bônus de cura delas (como o resolvedor).
+    // Mesmas fontes que attributes.js > getBuffs lê (Poderes, Modo da Forma, itens e suas Formas, Pactos e suas Formas).
+    const scanConfig = (entidade) => { const cfg = efeitosDaConfigAtiva(entidade); if (cfg) { scanCura(cfg.efeitos); scanCura(cfg.efeitosPassivos); } };
+    const formaAtiva = (entidade) => (entidade && entidade.formaAtivaId && Array.isArray(entidade.formas) ? entidade.formas.find(f => f && f.id === entidade.formaAtivaId) : null) || null;
+    // Poderes pelo mesmo resolvedor do resto da ficha: Forma ativa, Estágio, escala por contador e 🔆 Amplificar entram juntos.
     (ficha.poderes || []).forEach(p => {
         if (!p || itemAnulado(ficha, 'poderes', p.id)) return;
-        const f = fatoresDeAmplificacao(ficha, p);
-        if (p.ativa) scanCura(amplificarLista(escalarEfeitosPorContador(p.efeitos, ficha.contadores, ficha), f));
-        scanCura(amplificarLista(escalarEfeitosPorContador(p.efeitosPassivos, ficha.contadores, ficha), f));
+        const r = resolverEfeitosEntidade(p, ficha);
+        if (p.ativa) scanCura(r.efeitos);
+        scanCura(r.efeitosPassivos);
+        scanConfig(p);
     });
-    (ficha.inventario || []).forEach(i => { if(i.equipado) { scanCura(efeitosAtivosDoItem(i)); scanCura(i.efeitosPassivos); } });
+    (ficha.inventario || []).forEach(i => {
+        if (!i || !i.equipado) return;
+        const forma = formaAtiva(i);
+        if (!forma || forma.acumulaFormaBase !== false) { scanCura(efeitosAtivosDoItem(i)); scanCura(i.efeitosPassivos); }
+        if (forma) {
+            if (efeitosDaConfigAtiva(i)) scanConfig(i);
+            else { scanCura(forma.efeitos); scanCura(forma.efeitosPassivos); }
+        }
+    });
+    (ficha.seresSelados || []).forEach(ser => {
+        if (!ser || !ser.ativo) return;
+        // O resolvedor já junta a Forma ativa do Pacto (sem Config); o Modo (Config) entra à parte, como nos Poderes.
+        const r = resolverEfeitosEntidade(ser, ficha);
+        scanCura(r.efeitos);
+        scanCura(r.efeitosPassivos);
+        scanConfig(ser);
+    });
     (ficha.passivas || []).forEach(p => scanCura(p.efeitos));
+    // Classe, buffs temporários de Suporte, Suporte passivo, Combos, Entropia e EA: os mesmos efeitos que o resto da ficha lê.
+    scanCura(getEfeitosDeClasse(ficha));
 
-    return multFinal * (1 + bonusBuffs) * menorFatorCuraReduzida(ficha);
+    return multFinal * fatorDaCuraPercentual(somaPct) * menorFatorCuraReduzida(ficha);
 }

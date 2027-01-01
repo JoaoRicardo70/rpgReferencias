@@ -157,6 +157,7 @@ const lugarDoEfeito = (e) => {
     const prop = String((e && e.propriedade) || '').toLowerCase();
     const atr = String((e && e.atributo) || '').toLowerCase();
     if (atr === 'poder_direto' || viraPoderDireto(e)) return `poder_direto|${prop}`;
+    if (prop === 'efetividade_cura' || prop === 'cura_percentual') return 'cura_percentual'; // % de cura: antigo e novo ocupam o mesmo lugar
     return `${atr}|${prop}|${String((e && e.escopo) || '').toLowerCase()}`;
 };
 const MECANICAS_ATUALIZAVEIS = new Set(['reducao_dano', 'reducao_dano_fixa', 'vantagem', 'desvantagem', 'desvantagem_atacante', 'piso_d20',
@@ -164,7 +165,7 @@ const MECANICAS_ATUALIZAVEIS = new Set(['reducao_dano', 'reducao_dano_fixa', 'va
     'sentir_presenca', 'perceber_sem_visao', 'percepcao_poder', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'margem_critico',
     'margem_critico_fatal', 'critico_automatico', 'acerto_automatico', 'converter_elemento', 'expertise',
     'vantagem_garantida', 'desvantagem_resistencia_inimigos', 'movimento_km', 'amplificar', 'amplificar_status']);
-const PROPRIEDADES_ATUALIZAVEIS = new Set(['reducaocusto', 'efetividade_cura']);
+const PROPRIEDADES_ATUALIZAVEIS = new Set(['reducaocusto', 'efetividade_cura', 'cura_percentual']);
 const ehAtualizavel = (e) => PROPRIEDADES_ATUALIZAVEIS.has(String((e && e.propriedade) || '').toLowerCase()) || MECANICAS_ATUALIZAVEIS.has(String((e && e.atributo) || '').toLowerCase());
 const LISTAS_DE_EFEITO = ['efeitos', 'efeitosPassivos'];
 export function efeitosQueFaltam(naFicha, poder) {

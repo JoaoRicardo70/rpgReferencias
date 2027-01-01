@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { capturarMaximosAtuais, rescalarVitaisProporcional } from '../../core/vitals';
-import { ATRIBUTOS_AGRUPADOS_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade, rotuloPropriedade } from '../../core/efeitos-constants';
 import { CLASSES_OPTIONS } from '../ficha/FichaFormContext';
 import FormasEditor from '../shared/FormasEditor';
 import ValorDoEfeito from '../shared/ValorDoEfeito';
@@ -68,7 +68,7 @@ const EditorEfeitos = ({ titulo, tipo, isAtivo, draftBuffs, novo, setNovo, addEf
                 {ATRIBUTOS_PACTOS.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace('_', ' ').toUpperCase()}</option>)}</optgroup>)}
             </select>
             <select className="pacto-select" aria-label={`Propriedade do efeito (${tipo})`} value={novo.propriedade} onChange={e => setNovo(n => ({ ...n, propriedade: e.target.value }))}>
-                {getPropriedadesDoAtributo(novo.atributo).map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                {getPropriedadesDoAtributo(novo.atributo).map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
             </select>
             <CampoMagico valor={novo.valor} onChange={v => setNovo(n => ({ ...n, valor: v }))} placeholder="Valor" ariaLabel={`Valor do efeito (${tipo})`} />
             <button type="button" className="pacto-botao" aria-label={`Adicionar efeito ${tipo}`} onClick={() => addEfeito(isAtivo)}>+</button>

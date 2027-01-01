@@ -588,10 +588,10 @@
      "atributo": "poder_direto"
     },
     {
-     "nome": "Cura x32",
+     "nome": "Cura +3100% (x32)",
      "atributo": "vida",
-     "propriedade": "efetividade_cura",
-     "valor": 31
+     "propriedade": "cura_percentual",
+     "valor": 3100
     }
    ],
    "notasIA": "Cura x32 (cura até dano necrótico e destrutivo, repara membros na hora); recuperação de energia x2; +2 de prestígio de Corpo, Mana, Chakra e Aura por nível."

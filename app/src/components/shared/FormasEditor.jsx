@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { imagemParaFicha } from '../../services/imagemFicha';
-import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade, rotuloPropriedade } from '../../core/efeitos-constants';
 import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
 import ValorDoEfeito from './ValorDoEfeito';
 import { normalizarValorDanoDados } from '../../core/danoDados';
@@ -323,7 +323,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                             {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}</optgroup>)}
                                         </select>
                                         <select className="input-neon" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tPropA || 'base'} onChange={e => handleConfigChange(cIdx, 'tPropA', e.target.value)}>
-                                            {getPropriedadesDoAtributo(cfg.tAtrA || 'forca').map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                                            {getPropriedadesDoAtributo(cfg.tAtrA || 'forca').map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
                                         </select>
                                         <input className="input-neon" type="text" placeholder="Val" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tValA || ''} onChange={e => handleConfigChange(cIdx, 'tValA', e.target.value)} />
                                         <button className="btn-neon btn-blue" onClick={() => addEfeitoToConfig(cIdx, true)} style={{ padding: '4px 10px', margin: 0 }}>+</button>
@@ -346,7 +346,7 @@ export default function FormasEditor({ className, itemRaridade, formas, formaAti
                                             {ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO.map(g => <optgroup key={g.label} label={g.label}>{g.options.map(a => <option key={a} value={a}>{a.replace(/_/g, ' ').toUpperCase()}</option>)}</optgroup>)}
                                         </select>
                                         <select className="input-neon" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tPropP || 'base'} onChange={e => handleConfigChange(cIdx, 'tPropP', e.target.value)}>
-                                            {getPropriedadesDoAtributo(cfg.tAtrP || 'forca').map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                                            {getPropriedadesDoAtributo(cfg.tAtrP || 'forca').map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
                                         </select>
                                         <input className="input-neon" type="text" placeholder="Val" style={{ padding: 4, fontSize: '0.8em' }} value={cfg.tValP || ''} onChange={e => handleConfigChange(cIdx, 'tValP', e.target.value)} />
                                         <button className="btn-neon" onClick={() => addEfeitoToConfig(cIdx, false)} style={{ padding: '4px 10px', margin: 0, borderColor: '#f0f', color: 'var(--txt-magenta)' }}>+</button>

@@ -10,6 +10,7 @@
 // core/poder.js (getPoderDiretoMultiplier), como as demais fontes.
 // ==========================================
 import { ATRIBUTOS_AGRUPADOS, getPropriedadesDoAtributo } from './efeitos-constants.js';
+import { converterEfeitoDeCura, percentualDeCura, textoCuraPercentual } from './curaPercentual.js';
 import { ATRIBUTO_DANO_DADOS, normalizarValorDanoDados, dadoDoEfeito } from './danoDados.js';
 
 export const LIMITES_ENTROPIA = { entropias: 12, efeitos: 12, nome: 60, descricao: 400 };
@@ -33,7 +34,8 @@ export function propriedadesDoEfeito(atributo) {
 }
 
 // { nome, atributo, propriedade, valor } válido ou null.
-export function normalizarEfeitoEntropia(e) {
+export function normalizarEfeitoEntropia(entrada) {
+    const e = converterEfeitoDeCura(entrada); // 💚 multiplicador de cura antigo vira % direta (core/curaPercentual.js)
     if (!e || typeof e !== 'object') return null;
     const atributo = String(e.atributo ?? '').trim().toLowerCase() === 'energiaesp' ? 'energiaEsp' : String(e.atributo ?? '').trim();
     if (!ATRIBUTOS_ENTROPIA.includes(atributo)) return null;
@@ -82,6 +84,8 @@ export function efeitosDaEntropia(ficha) {
 export function descreverEfeitoEntropia(ef) {
     if (!ef) return '';
     if (ef.atributo === ATRIBUTO_DANO_DADOS) return `dado de dano +${ef.valor}`;
+    const pctCura = percentualDeCura(ef);
+    if (pctCura !== null) return `cura ${textoCuraPercentual(pctCura)}`;
     const sinal = Number(ef.valor) > 0 ? '+' : '';
     return `${String(ef.atributo).replace(/_/g, ' ')} (${ef.propriedade}) ${sinal}${ef.valor}`;
 }

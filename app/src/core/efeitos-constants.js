@@ -166,9 +166,10 @@ export const GRUPO_DOMINIO_ELEMENTAL = { label: '🌪️ DOMÍNIO DE UM ELEMENTO
 export const GRUPO_ELEMENTO_NO_CORPO = { label: '🌊 ELEMENTO NO CORPO (1 = normal, 2 = Verdadeiro)', options: ['elemento_no_corpo'] };
 export const ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO = [...ATRIBUTOS_AGRUPADOS_SEM_ESTADO, GRUPO_DOMINIO_ELEMENTAL, GRUPO_ELEMENTO_NO_CORPO, GRUPO_PODER_DIRETO];
 
-// efetividade_cura: a cura que o portador recebe vale mais (0,5 = +50%; 31 = x32). core/engine.js > calcularEficaciaCura
+// cura_percentual: % somada direto na cura que o portador recebe (+50 = +50%; +300 = x4; +3100 = x32). core/curaPercentual.js.
+// O antigo efetividade_cura (fração: 0,5 = +50%) continua valendo, mas sai da lista: ao editar ele vira cura_percentual.
 export const PROPRIEDADE_OPTIONS = [
-    'base', 'mbase', 'mgeral', 'mformas', 'mabs', 'munico', 'furia_berserker', 'reducaocusto', 'regeneracao', 'elemento_inato', 'bonus_acerto', 'efetividade_cura'
+    'base', 'mbase', 'mgeral', 'mformas', 'mabs', 'munico', 'furia_berserker', 'reducaocusto', 'regeneracao', 'elemento_inato', 'bonus_acerto', 'cura_percentual'
 ];
 
 // ↩️ Reações (core/reacoes.js): a capacidade de reagir é um EFEITO da técnica, ao lado dos demais (Poder Direto, passivas...).
@@ -197,6 +198,9 @@ export const PROPRIEDADES_REACAO = ['contra_ataque', 'atacar_atacante', 'atacar_
 const SO_BASE = new Set(['ca', 'vantagem_garantida', 'desvantagem_resistencia_inimigos', 'movimento_km', 'amplificar', 'amplificar_status', 'sistema_nervoso', 'sistema_nervoso_livre', 'sem_nervos', 'nervos_sem_controle', 'instinto_superior', 'engana_instinto', 'instinto_incapacitado', 'concentrar_bonus', 'concentrar_livre', 'sentir_presenca', 'ignora_contrato', 'converter_elemento', 'dominio_elemental', 'elemento_no_corpo', 'imbuir_arma', 'imbuir_arma_turnos', 'expertise', 'dificil_de_detectar', 'esconder_mana', 'esconder_aura', 'esconder_chakra', 'esconder_corpo', 'ver_energia_escondida', 'desviar_projetil', 'imune_sneak', 'descanso_curto', 'converter_energia', 'poder_do_golpe', 'golpe_repetido', 'adaptacao_tipo', 'adaptacao_tipo_teto', 'acerto', 'imune_surpresa', 'imune_estado', 'resiste_estado', 'vantagem', 'desvantagem', 'piso_d20', 'iniciativa', 'margem_critico', 'margem_critico_fatal', 'critico_automatico', 'critico_fatal_automatico', 'mult_critico', 'mult_critico_fatal', 'acerto_automatico', 'desvantagem_atacante', 'reducao_dano', 'reducao_dano_fixa', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'percepcao_poder', 'ocultacao_poder', 'identificar_tipo_ataque', 'identificar_energia', 'detectar_ilusao', 'detectar_ilusao_dano', 'perceber_sem_visao', 'dano_dados', 'movimento', 'velocidade_zero', 'evasao', 'ajudar_bonus']);
 
 // Propriedades que fazem sentido para o atributo escolhido (Ação/Reação não têm Multiplicador; Reação escolhe o efeito).
+// Nome da propriedade na tela: a de cura aparece como "CURA (%)"; as outras, como sempre (em maiúsculas).
+export const rotuloPropriedade = (p) => (String(p) === 'cura_percentual' ? 'CURA (%)' : String(p || '').toUpperCase());
+
 export function getPropriedadesDoAtributo(atributo) {
     const a = String(atributo || '');
     if (a.startsWith('reacao_')) return PROPRIEDADES_REACAO;

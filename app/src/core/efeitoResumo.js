@@ -6,6 +6,7 @@
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, formatarDadoDeDano, dadoDoEfeito } from './danoDados.js';
 import { textoContraDoEfeito } from './alvoDano.js';
 import { textoEscopoDoCusto } from './reducaoCustoEscopo.js';
+import { percentualDeCura, textoCuraPercentual } from './curaPercentual.js';
 
 export function valorDoEfeitoParaCartao(e) {
     if (!e || typeof e !== 'object') return '+0';
@@ -24,6 +25,9 @@ export function valorDoEfeitoParaCartao(e) {
 
 export function resumirEfeitoParaCartao(e, prefixo = '') {
     if (!e || typeof e !== 'object') return '';
+    // 💚 Cura em % direta (o formato antigo aparece já convertido): "[CURA] +3100% (x32)".
+    const pctCura = percentualDeCura(e);
+    if (pctCura !== null) return `${prefixo}[CURA] ${textoCuraPercentual(pctCura)}`;
     const atributo = String(e.atributo || '').replace(/_/g, ' ').toUpperCase();
     const extras = [];
     if (e.valeParaInimigos === true) extras.push('inimigos');

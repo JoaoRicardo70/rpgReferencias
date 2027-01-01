@@ -16,6 +16,7 @@ import { contadoresDoPoder, normalizarContadorRascunho } from './contadores';
 import { normalizarDadosExtra, normalizarStatusFatores } from './danoDados';
 import { reutilizacaoFormVazio, reutilizacaoParaForm } from './reutilizacao';
 import { ESTAGIOS_PADRAO, normalizarEstagios, temEstagios, marcoParaRascunho } from './estagios';
+import { converterListaDeCura } from './curaPercentual.js';
 
 export const SECOES_FORM = ['basico', 'origem', 'combate', 'efeitos', 'gatilhos', 'avancado'];
 export const SECOES_PADRAO = Object.freeze({ basico: true, origem: false, combate: false, efeitos: false, gatilhos: false, avancado: false });
@@ -88,6 +89,10 @@ export function completarRascunho(r) {
     out.dadosExtra = normalizarDadosExtra(out.dadosExtra).lista;
     out.statusFatores = normalizarStatusFatores(out.statusFatores).fatores;
     ['gatilhos', 'gatilhosDescartados', 'contadoresRascunho', 'efeitos', 'efeitosPassivos', 'custoTurnoExtras'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    // 💚 Multiplicador de cura antigo (efetividade_cura) vira % direta (core/curaPercentual.js) dos dois lados da comparação de rascunho:
+    // abrir um poder antigo não conta como alteração.
+    out.efeitos = converterListaDeCura(out.efeitos);
+    out.efeitosPassivos = converterListaDeCura(out.efeitosPassivos);
     return out;
 }
 

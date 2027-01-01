@@ -105,8 +105,8 @@ export function fatoresDeAmplificacao(ficha, poder) {
     return { todos, status };
 }
 
-// A Eficácia de Cura (propriedade efetividade_cura, no atributo vida) não é ganho de Status: só o `amplificar` geral a atinge.
-const ehDeStatus = (e) => minusculo(e.propriedade) !== 'efetividade_cura' && (ALVOS_STATUS.has(minusculo(e.atributo)) || viraPoderDireto(e));
+// A cura em % (cura_percentual, e o antigo efetividade_cura, no atributo vida) não é ganho de Status: só o `amplificar` geral a atinge.
+const ehDeStatus = (e) => !['efetividade_cura', 'cura_percentual'].includes(minusculo(e.propriedade)) && (ALVOS_STATUS.has(minusculo(e.atributo)) || viraPoderDireto(e));
 
 // Uma lista de efeitos amplificada (cópias só dos que mudam; a mesma lista se nada muda).
 export function amplificarLista(efeitos, { todos = 1, status = 1 } = {}) {

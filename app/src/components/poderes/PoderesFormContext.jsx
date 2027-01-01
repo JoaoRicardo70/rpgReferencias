@@ -409,7 +409,7 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         setMaestriaRequeridaPoder(r.maestriaRequerida);
         setPastaPoder(r.pasta);
         setEstagiosEditorBruto(r.estagios);
-        setEfeitosTemp(r.efeitos);
+        setEfeitosTemp(r.efeitos); // cura antiga já vem em % (completarRascunho > core/curaPercentual.js)
         setEfeitosTempPassivos(r.efeitosPassivos);
         setNomeEfeito(r.nomeEfeito);
         setNovoAtr(r.novoAtr);

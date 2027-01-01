@@ -15,7 +15,7 @@ import FormularioRecolhivel from '../shared/FormularioRecolhivel';
 import { blocosDoItem, etiquetasDeEstados } from '../../core/fichaTecnica';
 import { resumirEfeitoParaCartao } from '../../core/efeitoResumo';
 import { tiposArmaDaMesa } from '../../core/requisitosHabilidade';
-import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade } from '../../core/efeitos-constants';
+import { ATRIBUTOS_AGRUPADOS_ITEM_SEM_ESTADO, getPropriedadesDoAtributo, ajustarPropriedade, rotuloPropriedade } from '../../core/efeitos-constants';
 import ValorDoEfeito from '../shared/ValorDoEfeito';
 import FormasEditor from '../shared/FormasEditor';
 import AlvoDaReducao from '../shared/AlvoDaReducao';
@@ -168,7 +168,7 @@ export function ArsenalEfeitosAtivos() {
                     ))}
                 </select>
                 <select className="input-neon" value={novoProp} onChange={e => setNovoProp(e.target.value)}>
-                    {getPropriedadesDoAtributo(novoAtr).map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                    {getPropriedadesDoAtributo(novoAtr).map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
                 </select>
                 <input className="input-neon" type="text" placeholder="Valor" value={novoVal} onChange={e => setNovoVal(e.target.value)} />
                 <button className="btn-neon btn-blue" onClick={addEfeitoTemp} style={{ padding: '5px 10px' }}>+ Efeito</button>
@@ -215,7 +215,7 @@ export function ArsenalEfeitosPassivos() {
                     ))}
                 </select>
                 <select className="input-neon" value={novoPropPassivo} onChange={e => setNovoPropPassivo(e.target.value)}>
-                    {getPropriedadesDoAtributo(novoAtrPassivo).map(p => <option key={p} value={p}>{p.toUpperCase()}</option>)}
+                    {getPropriedadesDoAtributo(novoAtrPassivo).map(p => <option key={p} value={p}>{rotuloPropriedade(p)}</option>)}
                 </select>
                 <input className="input-neon" type="text" placeholder="Valor" value={novoValPassivo} onChange={e => setNovoValPassivo(e.target.value)} />
                 <button className="btn-neon" style={{ padding: '5px 10px', borderColor: '#f0f', color: 'var(--txt-magenta)' }} onClick={addEfeitoPassivoTemp}>+ Passivo</button>
