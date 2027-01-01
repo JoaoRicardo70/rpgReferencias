@@ -612,6 +612,7 @@ function PainelContextoSexta() {
         { chave: 'memoria', rotulo: '📌 Memória', dica: 'Fatos que o Mestre mandou lembrar' },
         { chave: 'voz', rotulo: '🔊 Voz', dica: 'Ler as respostas em voz alta' },
         { chave: 'soLocal', rotulo: '⚡ Só local', dica: 'Responde só com o que está no sistema, na hora e sem usar a IA (não cria nem conversa livre). A voz e o microfone escolhidos continuam como estão' },
+        { chave: 'confirmarAcoes', rotulo: '✅ Confirmar ações', dica: 'Pergunta antes de mexer na ficha (ligar poder, gastar energia, dano, cura, estados, turno). Desligado, ela faz na hora; "desfazer" continua valendo' },
     ];
 
     return (

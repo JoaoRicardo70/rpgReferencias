@@ -1,4 +1,3 @@
-import { motivoItemAnulado } from '../../core/anulacao';
 import React, { createContext, useContext, useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { efeitosAtivosDoItem } from '../../core/efeitosItem';
 import { dadosLimitadosDaTecnica } from '../../core/limiteDados';
@@ -8,6 +7,7 @@ import { normalizarGatilho, normalizarEfeito, normalizarValorReacao } from '../.
 import useStore from '../../stores/useStore';
 import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { enviarParaFeed } from '../../services/firebase-sync';
+import { alternarTecnica } from '../../services/alternarNaFicha';
 import { useFichaAtiva, useCallSaveAtivo } from '../Ficha Def/FichaAlvoContext';
 import { conexaoDaForca } from '../../core/forca';
 import { definirNivelDominio, categoriaDominioDoCapitulo } from '../../core/dominios';
@@ -20,7 +20,7 @@ import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
 import { normalizarUsoTecnica } from '../../core/usoHabilidade';
 import { lerSemDefesa } from '../../core/semDefesa';
 import { categoriaFlexivel, categoriaFixa, energiaGravadaPelaRegra, normalizarEnergiasDasTecnicas, contarEnergiasForaDaRegra } from '../../core/energiaTecnica';
-import { avaliarRequisitos, textoFaltaRequisitos, normalizarOrigem, normalizarRequisitos, chaveTecnica, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
+import { normalizarOrigem, normalizarRequisitos, chaveTecnica, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
 
 // ============================================================================
 // 🔮 CONSTANTES MÁGICAS E REGRAS DO SISTEMA
@@ -622,25 +622,9 @@ export function ElementosFormProvider({ children }) {
     }, [minhaFicha.ataquesElementais, setElemEditandoId, updateFicha, abasDinamicas, salvarFichaSilencioso]);
 
     const toggleEquiparElem = useCallback((id) => {
-        let faltou = '';
-        updateFicha((ficha) => {
-            if (!ficha.ataquesElementais) return;
-            const itemIndex = ficha.ataquesElementais.findIndex(i => i.id === id);
-            if (itemIndex === -1) return;
-            const t = ficha.ataquesElementais[itemIndex];
-            // 🌳 Requisitos (core/requisitosHabilidade.js): sem eles, a Técnica não é equipada.
-            if (!t.equipado) {
-                // 🚫 Técnica anulada por alguém (core/anulacao.js): não é preparada até o próximo turno.
-                const anulada = motivoItemAnulado(ficha, 'ataquesElementais', t);
-                if (anulada) { faltou = anulada; return; }
-                const req = avaliarRequisitos(ficha, t, cenarioMesa);
-                if (!req.ok) { faltou = textoFaltaRequisitos(t, req); return; }
-            }
-            t.equipado = !t.equipado;
-            if (!t.equipado) desligarOQuePerdeuRequisito(ficha);
-        });
-        if (faltou) { alert(faltou); return; }
-        salvarFichaSilencioso();
+        const r = alternarTecnica({ id, cenario: cenarioMesa, updateFicha });
+        if (r.gravou) salvarFichaSilencioso();
+        if (r.aviso) alert(r.aviso);
     }, [updateFicha, salvarFichaSilencioso, cenarioMesa]);
 
     // ⚙️ Atalho do Mapa: energia da combustão e "conjurar como Poder" da técnica (core/opcoesGolpe.js), gravados nela.

@@ -1,6 +1,4 @@
-import { motivoItemAnulado } from '../../core/anulacao';
-import { rolarTesteAtivar, registrarFalhaAoAtivar } from '../../core/testeAtivar';
-import { iniciarBloqueioDepois, motivoCustosBloqueados, textoBloqueioIniciado } from '../../core/bloqueioDepois';
+import { motivoCustosBloqueados } from '../../core/bloqueioDepois';
 import { itemDeFora } from '../../core/grimorioCartao';
 import { normalizarTipoAcao } from '../../core/acoesTecnica';
 import { CATEGORIAS_PODER, categoriasVisiveisNaFicha, categoriaDoPoderFicha, idCategoriaPoder, usaMaestriaRequerida } from '../../core/categoriasPoder';
@@ -13,22 +11,18 @@ import { ATRIBUTO_DANO_DADOS, normalizarValorDanoDados, normalizarDadosExtra, no
 import { interpretarFormulaDano } from '../../core/formulaDano';
 import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
 import { normalizarQuando, normalizarQuandoMultiplicador, ehPropriedadeMultiplicador, normalizarEscopo, ATRIBUTOS_COM_QUANDO, ATRIBUTOS_COM_ESCOPO, ATRIBUTOS_COM_ESCOPO_DANO, ATRIBUTOS_COM_ESCOPO_ESTADO } from '../../core/efeitosCondicionais';
-import { normalizarUsos, limiteDeUsos, podeUsar, gastarUso, descreverUsos } from '../../core/usosPoder';
+import { normalizarUsos } from '../../core/usosPoder';
 import { registrarGastoDeEnergia } from '../../core/zenkaiMedicao';
 import { fatorCustoDosEstados } from '../../core/condicoes';
 import { ESCALA_VAZIA, montarEscalasDoEfeito } from '../../core/escalaEfeito';
-import { custoPorTurnoParaSalvar, lerCustosPorTurno, cobrarCustoDeAtivacao, faltaEnergiaParaLigar, desligarNaEdicao, desligarSemCascata, desligarPoderNoRascunho, desligarOutrosDoGrupo, acertarDependentes } from '../../core/custoPorTurno';
-import { ligadosDoMesmoGrupo } from '../../core/grupoExclusivo';
-import { fotoDoEquipado, guardadasDesde } from '../../core/contratoArma';
+import { custoPorTurnoParaSalvar, lerCustosPorTurno, desligarNaEdicao, desligarPoderNoRascunho, acertarDependentes } from '../../core/custoPorTurno';
 import { normalizarUsoHabilidade, tipoAcaoDoUso } from '../../core/usoHabilidade';
 import { aplicarSemDefesa, lerSemDefesa } from '../../core/semDefesa';
 import { avaliarRequisitos, textoFaltaRequisitos, normalizarOrigem, normalizarRequisitos, chavePoder, valorDaOrigem, comNomesNasReferencias, renomearNasReferencias } from '../../core/requisitosHabilidade';
-import { normalizarRecargaConfig, recargaDigitadaInvalida, emRecarga, mensagemRecarga, iniciarRecarga } from '../../core/recargaPoder';
-import { rolarAoDesligar, aplicarDanoEmSiMesmo } from '../../core/aoDesligar';
-import { fatorDaFicha } from '../../services/vidaCombate';
+import { normalizarRecargaConfig, recargaDigitadaInvalida } from '../../core/recargaPoder';
+import { alternarPoder } from '../../services/alternarNaFicha';
 import React, { createContext, useContext, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import useStore from '../../stores/useStore';
-import { anotarAlvoDaArea } from '../../core/auraTurno';
 import { rascunhoRecente } from '../../core/rascunhoSexta';
 import { disponiveisParaJogador } from '../../core/bibliotecaRacial';
 import { getMaximo } from '../../core/attributes';
@@ -49,11 +43,11 @@ import { getVitalMxDisplay, capturarMaximosAtuais, rescalarVitaisProporcional } 
 import { calcularGanhoFadigaOvercharge, calcularMultiplicadorOvercharge } from '../../core/dominios';
 import { calcularGanhoFadigaMaestriaInsuficiente } from '../../core/fadiga';
 import { definirEstagio, mudarContador, contadoresDoPoder, contadoresAvulsos, listaDeContadores, novoIdContador, normalizarContadorRascunho, referenciasDoContador, semReferenciasDoContador, planejarContadoresDoPoder, aplicarContadoresDoPoder, LIMITE_CONTADORES } from '../../core/contadores';
-import { sincronizarEscudoDoPoder, normalizarEscudoAoLigar } from '../../core/escudos';
+import { normalizarEscudoAoLigar } from '../../core/escudos';
 import { reutilizacaoFormVazio, reutilizacaoDoForm } from '../../core/reutilizacao';
 import { normalizarGatilhos, achaGatilhoDoPoder } from '../../core/gatilhos';
 import { conferirLimitesProgressao } from '../../core/receitasProgressao';
-import { dispararEventoNaFicha, forcarGatilhoNaFicha, rngPreSorteado } from '../../core/gatilhosAplicar';
+import { forcarGatilhoNaFicha, rngPreSorteado } from '../../core/gatilhosAplicar';
 import { ESTAGIOS_PADRAO, normalizarEstagios, limitarEstagio } from '../../core/estagios';
 import { moverPoderNaFicha, motivoNaoMover, textoMovido } from '../../core/moverPoder';
 import { normalizarEscopoDoCusto } from '../../core/reducaoCustoEscopo';
@@ -865,136 +859,17 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
         return alterou;
     }, [isMestre, updateFicha, salvarFichaSilencioso]);
 
-    // 🔥 O ESCUDO ANTI-DRENAGEM (Resolve a perda acidental de energia ao Ligar a Forma) 🔥
+    // 🔥 O ESCUDO ANTI-DRENAGEM (Resolve a perda acidental de energia ao Ligar a Forma): a regra inteira mora em services/alternarNaFicha.js,
+    // a mesma que a Sexta-Feira usa quando a pessoa pede "liga a <Forma>".
     // `opcoes.semAoDesligar`: desligar por edição/exclusão não cobra o "ao desligar" (core/aoDesligar.js), só o desligar manual.
     const togglePoder = useCallback((id, opcoes) => {
-        // 🔁 Usos limitados (core/usosPoder.js): ligar uma técnica sem usos restantes é barrado; ligar gasta 1 uso. Desligar não gasta.
-        const atual = (minhaFicha.poderes || []).find(po => po && po.id === id);
-        // 🎯 Uso direto em alvos (core/usoDireto.js) não liga: tem o botão Usar.
-        if (atual && !atual.ativa && atual.uso === 'direto') { alert(`"${atual.nome}" é de uso direto: use o botão ⚡ Usar.`); return; }
-        // 🚫 Anulada por alguém (core/anulacao.js): não liga até o próximo turno. Desligar sempre pode.
-        if (atual && !atual.ativa && motivoItemAnulado(minhaFicha, 'poderes', atual)) { alert(motivoItemAnulado(minhaFicha, 'poderes', atual)); return; }
-        if (atual && !atual.ativa && !podeUsar(minhaFicha, atual, cenaAtivaId)) {
-            alert(`"${atual.nome}" já usou todos os usos (${descreverUsos(minhaFicha, atual, cenaAtivaId)}). Eles voltam ao ${limiteDeUsos(atual).por === 'cena' ? 'trocar de cena ou descansar' : 'descansar'}.`);
-            return;
-        }
-        // ⏳ Recarga em turnos (core/recargaPoder.js): ligar de novo só depois de esperar; ligar inicia a contagem.
-        if (atual && !atual.ativa && emRecarga(atual)) { alert(mensagemRecarga(atual)); return; }
-        // ⛔ Energia bloqueada depois de outra Habilidade (core/bloqueioDepois.js): o que gasta essa energia para ficar ligado não liga.
-        const bloqueioEnergia = atual && !atual.ativa ? motivoCustosBloqueados(minhaFicha, lerCustosPorTurno(atual.custoPorTurno).custos) : '';
-        if (bloqueioEnergia) { alert(`"${atual.nome}" não liga. ${bloqueioEnergia}`); return; }
-        // 🔒 Habilidade de Raça bloqueada (não despertou / Domínio insuficiente): não liga. Desligar sempre pode.
-        if (atual && !atual.ativa) {
-            const bloq = poderBloqueado(cenarioMesaRef.current, minhaFicha, atual);
-            if (bloq.bloqueado) { alert(`"${atual.nome}" está bloqueada. ${poderBloqueadoParaDono(cenarioMesaRef.current, minhaFicha, atual, useStore.getState().isMestre).motivo}`); return; }
-            // 🌳 Requisitos (core/requisitosHabilidade.js): Forma/Habilidade ligada, arma, Pacto... Sem eles, não liga.
-            const req = avaliarRequisitos(minhaFicha, atual, cenarioMesaRef.current);
-            if (!req.ok) { alert(textoFaltaRequisitos(atual, req)); return; }
-        }
-        // 🎲 Teste para ligar (core/testeAtivar.js): rola fora do rascunho para o Immer não rolar de novo.
-        const semEnergia = atual && !atual.ativa ? faltaEnergiaParaLigar(minhaFicha, atual) : '';
-        if (semEnergia) { alert(semEnergia); return; } // sem energia nem rola: a tentativa não se perde
-        const teste = atual && !atual.ativa ? rolarTesteAtivar(minhaFicha, atual) : null;
-        let testeValeu = false;
-        // 💥 Ao desligar à mão (core/aoDesligar.js): rola os dados fora do rascunho para o dano não se repetir se o Immer reexecutar.
-        const danoAoDesligar = atual && atual.ativa && !(opcoes && opcoes.semAoDesligar) ? rolarAoDesligar(atual) : 0;
-        // 🔀 Quem sai na troca de grupo (core/grupoExclusivo.js) desliga como se fosse à mão: o dano ao desligar também rola aqui fora.
-        const danosDaTroca = atual && !atual.ativa ? Object.fromEntries(ligadosDoMesmoGrupo(minhaFicha, atual).map(x => [String(x.id), rolarAoDesligar(x)])) : {};
-        // Dano realmente aplicado no rascunho (o clique pode chegar com `minhaFicha` velho): só ele vai para o Feed.
-        let danoAplicado = 0;
-        const textosGatilhosDesligar = [];
-        let semEspacoEscudo = '';
-        let textoAtivacao = '';
-        let faltouAtivacao = '';
-        let gastosAtivacao = [];
-        let textosBloqueio = [];
-        let desligadosEmCascata = [];
-        let trocados = [];
-        let guardadas = [];
-        updateFicha((ficha) => {
-            if (!ficha.poderes) return;
-            const p = ficha.poderes.find(po => po.id === id);
-            if (!p) return;
-            // 🌳 Confere os requisitos também no RASCUNHO (o clique pode chegar com `minhaFicha` velho).
-            if (!p.ativa && !avaliarRequisitos(ficha, p, cenarioMesaRef.current).ok) return;
-            if (!p.ativa && p.uso === 'direto') return; // 🎯 uso direto nunca liga (core/usoDireto.js)
-
-            // 1. Antes de ligar/desligar, capturamos os Máximos ESTÁVEIS de cada barra.
-            const oldM = capturarMaximosAtuais(ficha);
-            const equipadoAntes = fotoDoEquipado(ficha);
-
-            // 🔁 Confere os usos também no RASCUNHO: o check de fora usa o último render e pode estar desatualizado (clique duplo, snapshot remoto).
-            if (!p.ativa && !podeUsar(ficha, p, cenaAtivaId)) return;
-            if (!p.ativa && emRecarga(p)) return;
-            if (!p.ativa && motivoCustosBloqueados(ficha, lerCustosPorTurno(p.custoPorTurno).custos)) return;
-            if (!p.ativa && poderBloqueado(cenarioMesaRef.current, ficha, p).bloqueado) return;
-
-            // 🎲 Falhou no teste: não liga e não gasta energia nem uso.
-            testeValeu = !p.ativa && !!teste;
-            if (testeValeu && !teste.passou) { registrarFalhaAoAtivar(ficha, p); return; }
-
-            // 💥 Custo na ativação (opção do Poder `cobrarAoAtivar`, core/custoPorTurno.js): cobra uma vez ao LIGAR; sem energia, não liga.
-            if (!p.ativa) {
-                const cobranca = cobrarCustoDeAtivacao(ficha, p);
-                if (!cobranca.ok) { faltouAtivacao = cobranca.texto; return; }
-                textoAtivacao = cobranca.texto;
-                gastosAtivacao = cobranca.gastos;
-            }
-
-            // 2. Mudamos o status da forma (o que engatilha o novo Máximo de Status)
-            p.ativa = !p.ativa;
-            if (p.ativa) { gastarUso(ficha, p, cenaAtivaId); iniciarRecarga(p); }
-            anotarAlvoDaArea(p, lerStoreRascunho()?.alvoSelecionado); // 📍 área fixa "no alvo"
-            // 🛡️ Escudo do Poder (escudoAoLigar): cria ao ligar, remove ao desligar (core/escudos.js).
-            if (p.ativa && normalizarEscudoAoLigar(p.escudoAoLigar) && !sincronizarEscudoDoPoder(ficha, p, true)) semEspacoEscudo = p.nome;
-            else if (!p.ativa) sincronizarEscudoDoPoder(ficha, p, false);
-            // ⛔ O preço de depois (core/bloqueioDepois.js). Desligar por edição/exclusão não cobra.
-            if (!p.ativa && !(opcoes && opcoes.semAoDesligar)) iniciarBloqueioDepois(ficha, p);
-
-            // 3. Re-escala "atual" de cada barra pra manter a MESMA % no novo Máximo. (Nada se gasta!)
-            rescalarVitaisProporcional(ficha, oldM);
-            // 💥 Zenkai: a energia paga ao ativar entra no gasto (só com combate ativo, como o custo por turno).
-            if (gastosAtivacao.length > 0 && Number(ficha.iniciativa) > 0) registrarGastoDeEnergia(ficha, { drenos: gastosAtivacao });
-            // 🌳 Desligou: o que exigia ESTE ligado desliga junto (em cascata).
-            // 🔀 Ligou: os outros do mesmo grupo desligam (core/grupoExclusivo.js).
-            if (p.ativa) {
-                trocados = desligarOutrosDoGrupo(ficha, p);
-                // A troca pode ter aberto vaga para o escudo.
-                if (p.ativa && semEspacoEscudo && trocados.length > 0 && sincronizarEscudoDoPoder(ficha, p, true)) semEspacoEscudo = '';
-                textosBloqueio = trocados.filter(t => !t.secreta).map(t => textoBloqueioIniciado(ficha.poderes.find(x => x && String(x.id) === t.id), meuNome)).filter(Boolean);
-                trocados.forEach((t) => {
-                    if (danosDaTroca[t.id] > 0) t.dano = aplicarDanoEmSiMesmo(ficha, danosDaTroca[t.id], { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar, fatorVida: fatorDaFicha(ficha) });
-                    try { dispararEventoNaFicha(ficha, { tipo: 'poderDesligou', poderId: t.id }, { cenaId: cenaAtivaId, nome: meuNome }).textos.forEach(x => textosGatilhosDesligar.push(x)); } catch (e) { console.error('Gatilhos da troca de grupo falharam', e); }
-                });
-            }
-            if (!p.ativa) {
-                const semBloqueio = !!(opcoes && opcoes.semAoDesligar);
-                desligadosEmCascata = acertarDependentes(ficha, semBloqueio ? desligarNaEdicao : desligarSemCascata).nomes;
-                if (!semBloqueio) textosBloqueio = ficha.poderes.filter(x => x && !x.ativa && (x.id === p.id || desligadosEmCascata.includes(x.nome))).map(x => textoBloqueioIniciado(x, meuNome)).filter(Boolean);
-            }
-            guardadas = guardadasDesde(equipadoAntes, ficha); // 📜 acabou o que suspendia o contrato da Arma Espiritual
-            if (danoAoDesligar > 0 && !p.ativa) danoAplicado = aplicarDanoEmSiMesmo(ficha, danoAoDesligar, { nome: meuNome, cenaId: cenaAtivaId, textos: textosGatilhosDesligar, fatorVida: fatorDaFicha(ficha) });
-            // 🔔 Gatilhos poderLigou / poderDesligou (core/gatilhos.js).
-            // Desligar por edição/exclusão (semAoDesligar) não é um desligar "de verdade": não dispara gatilhos.
-            if (p.ativa || !(opcoes && opcoes.semAoDesligar)) {
-                try { dispararEventoNaFicha(ficha, { tipo: p.ativa ? 'poderLigou' : 'poderDesligou', poderId: String(id) }, { cenaId: cenaAtivaId, nome: meuNome }).textos.forEach(t => textosGatilhosDesligar.push(t)); } catch (e) { console.error('Gatilho de Poder falhou', e); }
-            }
+        const r = alternarPoder({
+            ficha: minhaFicha, id, opcoes, nome: meuNome, cenaId: cenaAtivaId, cenario: cenarioMesaRef.current, updateFicha,
+            isMestre: !!lerStoreRascunho()?.isMestre, alvoSelecionado: lerStoreRascunho()?.alvoSelecionado,
         });
-
-        if (faltouAtivacao) { alert(faltouAtivacao); return; }
-        salvarFichaSilencioso();
-        if (testeValeu) enviarParaFeed({ tipo: 'skill', nome: meuNome, nomeTeste: `Ligar ${atual.nome}`, atributoAlvo: 'ativar', total: teste.total, detalheCalc: `${teste.rotulo}: dado ${teste.dado}, precisava de ${teste.cd}. ${teste.passou ? 'Ligou.' : 'Não ligou.'}` });
-        if (testeValeu && !teste.passou) alert(`"${atual.nome}" não ligou: tirou ${teste.total} e precisava de ${teste.cd}.${Number(minhaFicha.iniciativa) > 0 ? ' Dá para tentar de novo no próximo turno.' : ''}`);
-        if (textoAtivacao) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔋 ${textoAtivacao}` });
-        if (semEspacoEscudo) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🛡️ Sem espaço para o escudo de ${semEspacoEscudo}` });
-        if (textosGatilhosDesligar.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosGatilhosDesligar.join(' · ')}` });
-        const trocadosNoFeed = trocados.filter(t => !t.secreta);
-        if (trocadosNoFeed.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔀 ${meuNome} trocou: desligou ${trocadosNoFeed.map(t => t.nome).join(', ')}` });
-        trocados.filter(t => t.dano > 0).forEach(t => enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `💥 ${t.secreta ? 'Uma Habilidade' : t.nome} ao desligar causou ${t.dano.toLocaleString('pt-BR')} de dano em ${meuNome}` }));
-        if (guardadas.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `📜 O contrato voltou a valer: ${meuNome} guardou ${guardadas.join(', ')}` });
-        if (desligadosEmCascata.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🌳 Desligou junto (dependia de ${atual ? atual.nome : 'outra Habilidade'}): ${desligadosEmCascata.join(', ')}` });
-        if (textosBloqueio.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: textosBloqueio.join(' · ') });
-        if (danoAplicado > 0 && atual) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `💥 ${atual.nome} ao desligar causou ${danoAplicado.toLocaleString('pt-BR')} de dano em ${meuNome}` });
+        if (r.gravou) salvarFichaSilencioso();
+        r.feed.forEach(e => enviarParaFeed(e));
+        if (r.aviso) alert(r.aviso);
     }, [minhaFicha, cenaAtivaId, meuNome, updateFicha, salvarFichaSilencioso]);
 
     // 🪜 Sobe/desce o estágio (core/estagios.js). Ativa, a técnica muda os máximos na hora — mesmo

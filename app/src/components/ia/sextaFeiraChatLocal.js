@@ -13,8 +13,9 @@ export function inicioDoDia() { const d = new Date(); d.setHours(0, 0, 0, 0); re
 const CHAVE_PREFERENCIAS_CHAT = 'rpgSextaFeira_preferencias';
 // protocoloTotal (⚡, só quem tem confiança total — core/confiancaSexta.js): as criações que a pessoa pode aplicar entram sozinhas.
 // soLocal (⚡): responde só com o que está no sistema, sem chamar a IA (core/sextaLocal.js).
+// confirmarAcoes (✅): pergunta antes de mexer na ficha quando alguém manda "liga a Fênix", "gasta 10% de mana" (core/comandosSexta.js).
 // raciocinio: 'auto' | 'rapido' | 'equilibrado' | 'profundo' (core/raciocinioSexta.js).
-export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto', soLocal: false };
+export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto', soLocal: false, confirmarAcoes: true };
 export function lerPreferenciasChat() {
     try {
         const salvo = JSON.parse(localStorage.getItem(CHAVE_PREFERENCIAS_CHAT) || 'null');

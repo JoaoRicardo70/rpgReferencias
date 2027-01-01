@@ -80,7 +80,8 @@ function textoDoEstado(id, estado) {
 const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "manda um recado para Fulano: ..."';
 const MAIS_EXEMPLOS = '- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "qual minha técnica mais forte?", "compara <uma> com <outra>", "avalia <poder>", "me dá uma dica"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
 const AJUDA_CRIAR = '- Criar: "crie uma técnica de fogo que queima", "crie uma Forma com poder x5", "crie uma espada lendária que rouba vida", "crie um combo: Soco, Chute, Joelhada". Ajustar: "mais forte", "deixa a <técnica> com alcance 10"';
-const AJUDA_MESTRE = '- Mestre: "poder do grupo", "crie o npc Fulano", "monte a tier list", "memoriza que ...", "coloca chuva no mapa"';
+const AJUDA_COMANDOS = '- Mexer na ficha: "liga a <Forma>", "equipa a <arma>", "gasta 10% de mana", "tomei 500 de dano", "me cura em 20%", "estou sangrando", "passa o turno", "desfazer"';
+const AJUDA_MESTRE = '- Mestre: "dá 300 de dano no Fulano", "põe sangrando no Fulano por 2 turnos", "liga a <Forma> do Fulano", "poder do grupo", "crie o npc Fulano", "monte a tier list", "memoriza que ...", "coloca chuva no mapa"';
 
 // Quando não há plano (ou ele falhou) e a IA não pode responder. `motivo`: 'soLocal' | 'semResposta'.
 // `recentes`: as últimas respostas dela (não repete fala nem a lista de exemplos); `sugestoes`: há botões de "você quis dizer".
@@ -341,7 +342,7 @@ async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', p
             return semIA ? { texto: `Nada sobre "${termo}" na lore da mesa.`, erro: true } : null;
         }
         case 'ajuda': return {
-            texto: `O que eu respondo na hora, sem IA:\n${EXEMPLOS}\n${MAIS_EXEMPLOS}\n${AJUDA_CRIAR}${estado.isMestre ? `\n${AJUDA_MESTRE}` : ''}`, fala: 'Coloquei uns exemplos na tela.',
+            texto: `O que eu respondo na hora, sem IA:\n${EXEMPLOS}\n${MAIS_EXEMPLOS}\n${AJUDA_CRIAR}\n${AJUDA_COMANDOS}${estado.isMestre ? `\n${AJUDA_MESTRE}` : ''}`, fala: 'Coloquei uns exemplos na tela.',
             opcoes: ['Como estou?', 'Me atualiza', 'De quem é a vez?', 'Me conta uma piada'],
         };
         // 📡 Panorama: só o que a pessoa já pode ver, com o que merece atenção em primeiro lugar.

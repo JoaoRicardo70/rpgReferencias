@@ -25,6 +25,7 @@ export const ROTULOS_FERRAMENTA = {
     posicoes_no_mapa: '🗺️ Vendo as posições no Mapa',
     marcar_no_mapa: '📍 Marcando no Mapa',
     mudar_clima: '🌦️ Mudando o clima',
+    comandar_ficha: '🎮 Conferindo a ordem',
     memorizar_fato: '🧠 Guardando na memória',
     mandar_recado: '📨 Entregando o recado',
     registrar_mecanica_faltando: '📝 Anotando mecânica que falta',

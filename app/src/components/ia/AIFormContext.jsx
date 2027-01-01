@@ -34,6 +34,8 @@ import { overridesDoCompendio } from '../../core/compendioBase';
 import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
+import { entenderComando, respostaDaConfirmacao, comandoPendente, DECLARACAO_COMANDAR } from '../../core/comandosSexta';
+import { preverOrdens, executarOrdens, desfazerUltima } from '../../services/comandosSexta';
 import { DECLARACOES_ACOES, NOMES_ACOES, ACOES_SO_MESTRE, executarAcaoMapa } from '../../core/sextaFeiraAcoes';
 import { DECLARACOES_TELA, NOMES_TELA, DESTINOS_TELA, executarAcaoTela } from '../../core/telaSexta';
 import { DECLARACAO_LER_ABA, executarLerAba } from '../../core/abasSexta';
@@ -108,6 +110,30 @@ const nomesConhecidos = () => {
     const s = useStore.getState();
     return [s.meuNome, ...Object.keys(s.personagens || {}), ...((s.mapaSexta && s.mapaSexta.tokens) || []).map(t => t && t.nome)].filter(Boolean);
 };
+// 🎮 O que é preciso para entender uma ordem ("liga a Fênix", "tomei 500 de dano": core/comandosSexta.js), lido na hora.
+const contextoComando = (semIA) => {
+    const s = useStore.getState();
+    return { ficha: s.minhaFicha || null, personagens: s.personagens || {}, nomes: nomesConhecidos(), meuNome: s.meuNome, isMestre: !!s.isMestre, semIA };
+};
+const semMarcas = (t) => String(t || '').replace(/\*\*/g, '').replace(/→/g, 'para');
+// A IA pediu para mexer na ficha: as mesmas ordens, sempre com a caixa de confirmação (o modelo pode ter sido induzido por um texto).
+async function comandarPelaIA(args, dialogos) {
+    const pedidos = (Array.isArray(args && args.comandos) ? args.comandos : []).filter(c => typeof c === 'string').slice(0, 8);
+    const lidos = pedidos.map(c => [c, entenderComando(c, contextoComando(true))]);
+    const ruins = lidos.filter(([, r]) => !r || !r.ordens).map(([c, r]) => `"${c}": ${(r && r.aviso) || 'não entendi; use um dos formatos da ferramenta com o nome exato da ficha'}${r && r.opcoes ? ` (${r.opcoes.join(' | ')})` : ''}`);
+    const ordens = lidos.flatMap(([, r]) => (r && r.ordens) || []);
+    const previas = preverOrdens(ordens);
+    const boas = previas.filter(p => !p.erro).map(p => p.ordem);
+    const erros = [...ruins, ...previas.filter(p => p.erro).map(p => semMarcas(p.erro))];
+    if (!boas.length) return { erro: erros.join(' ') || 'Nenhuma ordem.' };
+    const quem = () => `${useStore.getState().mesaId}|${useStore.getState().meuNome}`;
+    const antes = quem();
+    const ok = await dialogos.confirmar({ titulo: '🎮 Posso fazer isto?', mensagem: previas.filter(p => p.texto).map(p => `• ${semMarcas(p.texto)}`).join('\n'), textoConfirmar: 'Fazer' });
+    if (!ok) return { erro: 'A pessoa não confirmou: nada mudou.' };
+    if (quem() !== antes) return { erro: 'A mesa ou o personagem mudou enquanto a pergunta estava aberta: nada mudou.' };
+    const r = executarOrdens(boas);
+    return { ok: r.linhas.length > 0, feito: r.linhas.map(semMarcas), ...(erros.length || r.erros.length ? { naoFeito: [...erros, ...r.erros.map(semMarcas)] } : {}), instrucao: 'Diga em uma frase o que foi feito (e o que não foi). Para voltar atrás, a pessoa escreve "desfazer".' };
+}
 // O que entenderLocal precisa saber da mesa (com "Dados da mesa" desligado: nada dela).
 const contextoLocal = (mesa, isMestre, historico) => {
     const s = useStore.getState();
@@ -1045,6 +1071,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
         });
     }, []);
 
+    const ordensFeitasRef = useRef(new Set()); // ordens já executadas (pela hora da prévia)
     const ultimoPedidoRef = useRef(null);
     // ⚡ Cartões da última resposta que o Protocolo total vai aplicar sozinho.
     const autoAplicarRef = useRef(new Set());
@@ -1295,7 +1322,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // Fontes desligadas também tiram as ferramentas correspondentes.
             // Jogadores não recebem as ferramentas só-Mestre (Tier List, poder do grupo).
             const soMestre = ['propor_tier_list', 'propor_npc', 'poder_do_grupo', ...ACOES_SO_MESTRE];
-            const declaracoes = [...DECLARACOES_FERRAMENTAS, DECLARACAO_LER_ABA, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, ...DECLARACOES_TELA, ...declaracoesVisao].filter(d => !(
+            const declaracoes = [...DECLARACOES_FERRAMENTAS, DECLARACAO_LER_ABA, ...DECLARACOES_CRIACAO, ...DECLARACOES_ACOES, DECLARACAO_COMANDAR, ...DECLARACOES_TELA, ...declaracoesVisao].filter(d => !(
                 (!preferencias.lore && d.name === 'buscar_lore') || (!preferencias.memoria && d.name === 'memorizar_fato')
                 || (!isMestre && soMestre.includes(d.name))
             ));
@@ -1326,6 +1353,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     executar: (nome, args) => (nome === NOME_OLHAR_TELA ? olharTela() : NOMES_TELA.includes(nome) ? executarTela(nome, args, true)
                         // 📖 Qualquer aba (core/abasSexta.js): lê a ficha NA HORA (o que mudou durante a resposta já aparece).
                         : nome === DECLARACAO_LER_ABA.name ? executarLerAba(args, { ...estadoMesa, minhaFicha: useStore.getState().minhaFicha, personagens: useStore.getState().personagens }, { carregarRegistro: opcoesFerramentas.carregarRegistro })
+                        : nome === DECLARACAO_COMANDAR.name ? comandarPelaIA(args, dialogos)
                         : NOMES_ACOES.includes(nome)
                         // 🤖 Mapa (core/sextaFeiraAcoes.js): lê a visão do Mapa NA HORA do pedido; o clima pede o OK do Mestre.
                         ? executarAcaoMapa(nome, args, { ...estadoMesa, mapa: useStore.getState().mapaSexta }, {
@@ -1487,10 +1515,52 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 if (passo.pronto) return montarNpc(passo.pronto, pendente.etapa === 'colar' ? pendente : null);
                 return perguntarNpc(passo.criacao, passo.aviso);
             };
+            // 🎮 Ordens: "liga a Fênix", "gasta 10% de mana", "passa o turno" (core/comandosSexta.js). Mostra o que vai mudar e espera o "sim"
+            // (a fonte "✅ Confirmar ações" desliga a pergunta); "desfazer" devolve a última.
+            const fazerOrdens = (ordens, antes = []) => {
+                const r = executarOrdens(ordens);
+                const texto = [...r.linhas, ...[...antes, ...r.erros].map(e => `⚠️ ${e}`)].join('\n');
+                return { texto: texto || 'Nada mudou.', fala: semMarcas(r.linhas.join(' ')) || 'Não deu.', acao: true, ...(r.podeDesfazer ? { opcoes: ['↩️ Desfazer'] } : {}) };
+            };
+            const passoDoComando = (semIA) => {
+                if (!preferencias.mesa) return null;
+                const pendente = comandoPendente(historicoBase);
+                const resposta = pendente ? respostaDaConfirmacao(msgUsuario) : null;
+                if (resposta === false) return { texto: 'Certo, não mexi em nada.', acao: true };
+                if (resposta) {
+                    // "↻ tentar de novo" e o toque duplo não repetem uma ordem já feita; e ela só vale na mesa e na conta em que foi dada.
+                    if (ordensFeitasRef.current.has(pendente.em)) return { texto: 'Essa ordem eu já cumpri.', acao: true };
+                    if (pendente.mesa !== (mesaId || '') || pendente.eu !== meuNome) return { texto: 'Essa ordem era de outra mesa ou de outro personagem. Peça de novo.', acao: true };
+                    ordensFeitasRef.current.add(pendente.em);
+                    return fazerOrdens(pendente.ordens);
+                }
+                if (criacaoPendente(historicoBase)) return null;
+                const lido = entenderComando(msgUsuario, contextoComando(semIA));
+                if (!lido) return null;
+                if (lido.aviso) return { texto: lido.aviso, acao: true, ...(lido.opcoes ? { opcoes: lido.opcoes } : {}) };
+                if (lido.meta === 'desfazer') { const r = desfazerUltima(); return { texto: r.texto || r.erro, fala: r.texto ? 'Desfeito.' : r.erro, acao: true }; }
+                if (lido.meta) {
+                    const ligar = lido.meta === 'confirmarOn';
+                    if (preferencias.confirmarAcoes !== ligar) alternarPreferencia('confirmarAcoes');
+                    return { texto: ligar ? '✅ Volto a perguntar antes de mexer na ficha.' : '⚡ Combinado: faço na hora, sem perguntar. Se errar, diga "desfazer".', acao: true };
+                }
+                const previas = preverOrdens(lido.ordens);
+                const boas = previas.filter(p => !p.erro).map(p => p.ordem);
+                const erros = previas.filter(p => p.erro).map(p => p.erro);
+                if (!boas.length) return { texto: erros.map(e => `⚠️ ${e}`).join('\n'), fala: semMarcas(erros[0]), acao: true };
+                if (preferencias.confirmarAcoes === false && !lido.duvida) return fazerOrdens(boas, erros);
+                const linhas = previas.filter(p => p.texto).map(p => p.texto);
+                return {
+                    texto: [...linhas.map(l => (linhas.length > 1 ? `- ${l}` : l)), ...erros.map(e => `⚠️ ${e}`), '', 'Confirma?'].join('\n'), fala: `${semMarcas(linhas.join('. '))}. Confirma?`,
+                    acao: true, comando: { ordens: boas, em: Date.now(), mesa: mesaId || '', eu: meuNome }, opcoes: ['✅ Confirmar', 'Cancelar'],
+                };
+            };
             const estadoLocal = { ...(preferencias.mesa ? estadoMesa : { meuNome, isMestre }), naoEntendi: lerNaoEntendi(), memoria: preferencias.memoria ? loja.sextaFeiraMemoria || {} : null };
             const voz = { tom: clima.tom, persona, recentes: respostasRecentes(historicoBase), momento: momentoLocal({ mesa: preferencias.mesa, meuNome, foto }) };
             const tentarLocal = async (semIA, { soConsulta = false } = {}) => {
                 if (!podeLocal) return null;
+                const comando = soConsulta ? null : passoDoComando(semIA);
+                if (comando) return comando;
                 const criada = await passoDaCriacao(semIA, soConsulta);
                 if (criada) return criada;
                 const plano = entenderLocal(msgUsuario, { ...contextoLocal(preferencias.mesa, isMestre, historicoBase), semIA }) || (semIA ? talvezNaReferencia(msgUsuario) : null);
@@ -1501,7 +1571,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             };
             const mensagemLocal = (r) => ({
                 role: 'ai', texto: r.texto, persona, local: r.acao ? 'acao' : 'consulta',
-                ...(r.plano ? { plano: r.plano } : {}), ...(r.criacao ? { criacao: r.criacao } : {}), ...(r.opcoes && r.opcoes.length ? { opcoes: r.opcoes } : {}), ...(r.copiar ? { copiar: r.copiar } : {}), ...(r.npcArgs ? { npcArgs: r.npcArgs } : {}),
+                ...(r.plano ? { plano: r.plano } : {}), ...(r.criacao ? { criacao: r.criacao } : {}), ...(r.opcoes && r.opcoes.length ? { opcoes: r.opcoes } : {}), ...(r.copiar ? { copiar: r.copiar } : {}), ...(r.npcArgs ? { npcArgs: r.npcArgs } : {}), ...(r.comando ? { comando: r.comando } : {}),
                 ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}),
             });
             // O cartão antigo de um ajuste sai de cena (fica no histórico como "substituído pela v2").
@@ -1635,7 +1705,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona, carregarRegistroMesa, iaConfigurada, avisarSemChave]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona, carregarRegistroMesa, iaConfigurada, avisarSemChave, alternarPreferencia]);
 
     // 🔑 Leva até a ⚙️ Config da Sexta: nesta aba é só trocar a sub-aba; na gaveta, abre a aba Oráculo já na Config.
     const sextaSubAbaPedida = useStore(s => s.sextaSubAbaPedida);
@@ -1657,6 +1727,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // ⚡ O app sabe responder isto sem a IA? (sem chave: decide entre responder e mostrar o aviso da 🔑; services/chamadaSexta.js usa na voz)
     const respondeSemIA = useCallback((texto) => {
         if (preferencias.soLocal) return !!String(texto || '').trim();
+        if (preferencias.mesa && ((comandoPendente(historico) && respostaDaConfirmacao(texto) !== null) || entenderComando(texto, contextoComando(true)))) return true;
         const pendente = criacaoPendente(historico);
         if (pendente && (isMestre || pendente.tipo !== 'npc')) return true;
         if (ehCriacaoColada(texto) || comecarCriacao(texto, { semIA: true, ficha: preferencias.mesa ? useStore.getState().minhaFicha : null })) return true;

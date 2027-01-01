@@ -21,11 +21,12 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO } from '../../core/sextaFeiraCriacao';
 import { DECLARACOES_ACOES, ACOES_SO_MESTRE } from '../../core/sextaFeiraAcoes';
+import { DECLARACAO_COMANDAR } from '../../core/comandosSexta';
 import { DECLARACOES_TELA } from '../../core/telaSexta';
 import { DECLARACAO_LER_ABA } from '../../core/abasSexta';
 
 // Jogadores recebem as ferramentas de consulta + as propor_* de personagem (sem npc/tier list/poder_do_grupo).
-const DECLARACOES_JOGADOR = [...DECLARACOES_FERRAMENTAS, DECLARACAO_LER_ABA, ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up', 'propor_varias_habilidades', 'propor_varias_magias', 'propor_varios_itens'].includes(d.name)), ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)), ...DECLARACOES_TELA];
+const DECLARACOES_JOGADOR = [...DECLARACOES_FERRAMENTAS, DECLARACAO_LER_ABA, ...DECLARACOES_CRIACAO.filter(d => ['propor_habilidade', 'propor_magia', 'propor_item', 'propor_combo', 'propor_follow_up', 'propor_varias_habilidades', 'propor_varias_magias', 'propor_varios_itens'].includes(d.name)), ...DECLARACOES_ACOES.filter(d => !ACOES_SO_MESTRE.includes(d.name)), DECLARACAO_COMANDAR, ...DECLARACOES_TELA];
 import { chaveFirebaseDoInstante } from '../../core/sextaFeiraSessao';
 
 const CHAVE_PREF = 'rpgSextaFeira_preferencias';
@@ -148,7 +149,7 @@ describe('enviarMensagem(textoDireto)', () => {
 describe('preferencias', () => {
     it('padrao: lore, mesa, memoria ligados; voz e Protocolo total desligados', () => {
         const { result } = montar();
-        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto', soLocal: false });
+        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto', soLocal: false, confirmarAcoes: true });
     });
     it('alternarPreferencia inverte e persiste em localStorage', () => {
         const { result } = montar();
@@ -161,7 +162,7 @@ describe('preferencias', () => {
     it('le do localStorage ao montar e mescla com o padrao', () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true, memoria: false }));
         const { result } = montar();
-        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: false, voz: true, protocoloTotal: false, raciocinio: 'auto', soLocal: false });
+        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: false, voz: true, protocoloTotal: false, raciocinio: 'auto', soLocal: false, confirmarAcoes: true });
     });
     it.each(['{quebrado', 'null', '"texto"', '[1,2]'])('localStorage invalido (%s) cai no padrao', (v) => {
         localStorage.setItem(CHAVE_PREF, v);
@@ -241,7 +242,7 @@ describe('preferencias', () => {
         const { result } = montar();
         await digitarEEnviar(result, 'oi');
         const arg = chamarGemini.mock.calls[0][0];
-        expect(arg.ferramentas.declaracoes).toHaveLength(DECLARACOES_FERRAMENTAS.length + 1 + DECLARACOES_CRIACAO.length + DECLARACOES_ACOES.length + DECLARACOES_TELA.length);
+        expect(arg.ferramentas.declaracoes).toHaveLength(DECLARACOES_FERRAMENTAS.length + 2 + DECLARACOES_CRIACAO.length + DECLARACOES_ACOES.length + DECLARACOES_TELA.length);
         expect(nomes(arg.ferramentas.declaracoes)).toEqual(expect.arrayContaining(['propor_tier_list', 'poder_do_grupo']));
     });
 

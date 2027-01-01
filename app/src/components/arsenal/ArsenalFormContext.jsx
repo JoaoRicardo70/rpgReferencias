@@ -5,12 +5,10 @@ import { capturarMaximosAtuais, rescalarVitaisProporcional } from '../../core/vi
 import { equiparCobraReacao } from '../../core/acaoPoder';
 import useGastarAcao from '../../hooks/useGastarAcao';
 import { normalizarValorDanoDados } from '../../core/danoDados';
-import { dispararEventoNaFicha } from '../../core/gatilhosAplicar';
 import { enviarParaFeed } from '../../services/firebase-sync';
+import { alternarItem, motivoNaoEquipar } from '../../services/alternarNaFicha';
 import { desligarOQuePerdeuRequisito } from '../../core/custoPorTurno';
-import { motivoContratoImpede } from '../../core/contratoArma';
 import { campoEscopoDaReducao } from '../../core/alvoDano';
-import { itemQuebrado } from '../../core/durabilidade';
 import { aplicarSemDefesa, lerSemDefesa } from '../../core/semDefesa';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
 import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
@@ -130,43 +128,13 @@ export function ArsenalFormProvider({ children }) {
     const toggleEquiparItem = useCallback((id) => {
         // Equipar item que eleva o Poder Calculado e foi marcado como Reação gasta uma Reação (core/acaoPoder.js).
         const alvoItem = (minhaFicha?.inventario || []).find(i => i.id === id);
-        if (alvoItem && !alvoItem.equipado && itemQuebrado(alvoItem)) { alert(`${alvoItem.nome || 'Este item'} está quebrado. Conserte-o antes de equipar.`); return; }
-        const contrato = alvoItem && !alvoItem.equipado ? motivoContratoImpede(minhaFicha, alvoItem) : '';
-        if (contrato) { alert(contrato); return; }
+        const motivo = motivoNaoEquipar(minhaFicha, alvoItem);
+        if (motivo) { alert(motivo); return; }
         if (alvoItem && !alvoItem.equipado && equiparCobraReacao(alvoItem) && !gastarAcao({ tipoAcao: 'reacao' })) return;
-        const textosGatilhos = [];
-        updateFicha((ficha) => {
-            if (!ficha.inventario) return;
-            const itemIndex = ficha.inventario.findIndex(i => i.id === id);
-            if (itemIndex === -1) return;
-
-            const oldM = capturarMaximosAtuais(ficha);
-
-            const itemToEquip = ficha.inventario[itemIndex];
-            if (!itemToEquip.equipado && motivoContratoImpede(ficha, itemToEquip)) return;
-            if (!itemToEquip.equipado && (itemToEquip.tipo === 'arma' || itemToEquip.tipo === 'armadura')) {
-                ficha.inventario.forEach(i => {
-                    if (i.tipo === itemToEquip.tipo && i.equipado) i.equipado = false;
-                });
-            }
-            ficha.inventario[itemIndex].equipado = !ficha.inventario[itemIndex].equipado;
-            // 🌳 Trocar/desequipar arma: o que exigia a arma (ou estar desarmado) desliga.
-            desligarOQuePerdeuRequisito(ficha);
-
-            if (!ficha.inventario[itemIndex].equipado) {
-                ficha.inventario[itemIndex].formaAtivaId = null;
-                ficha.inventario[itemIndex].configAtivaId = null;
-            }
-
-            rescalarVitaisProporcional(ficha, oldM);
-            // 🔔 Gatilho armaTrocada (core/gatilhos.js): só ao EQUIPAR uma arma (não ao desequipar); alimenta contadores/efeitos por arma.
-            const equipado = ficha.inventario[itemIndex];
-            if (equipado.equipado && equipado.tipo === 'arma') {
-                try { dispararEventoNaFicha(ficha, { tipo: 'armaTrocada', armaTipo: String(equipado.armaTipo || '') }, { cenaId: cenaAtivaId, nome: nomeAlvo }).textos.forEach(t => textosGatilhos.push(t)); } catch (e) { console.error('Gatilho de arma falhou', e); }
-            }
-        });
-        callSave();
-        if (textosGatilhos.length > 0) enviarParaFeed({ tipo: 'sistema', nome: 'SISTEMA', texto: `🔔 ${textosGatilhos.join(' · ')}` });
+        const r = alternarItem({ ficha: minhaFicha, id, nome: nomeAlvo, cenaId: cenaAtivaId, updateFicha });
+        if (r.gravou) callSave();
+        r.feed.forEach(e => enviarParaFeed(e));
+        if (r.aviso) alert(r.aviso);
     }, [updateFicha, callSave, minhaFicha, gastarAcao, cenaAtivaId, nomeAlvo]);
 
     const salvarNovoItem = useCallback(() => {
