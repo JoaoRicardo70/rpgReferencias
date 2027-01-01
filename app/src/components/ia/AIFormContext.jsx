@@ -22,7 +22,9 @@ import { chamarGemini } from '../../services/sextaFeiraIA';
 import { DECLARACOES_FERRAMENTAS, executarFerramenta, montarContextoInicial } from '../../core/sextaFeiraFerramentas';
 import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeiraCriacao';
 import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
-import { NIVEIS_RACIOCINIO, nivelDoPedido, configuracaoDePensamento, rodadasDoNivel } from '../../core/raciocinioSexta';
+import { NIVEIS_RACIOCINIO, nivelDoPedido, configuracaoDePensamento, rodadasDoNivel, prazoPrimeiroTexto } from '../../core/raciocinioSexta';
+import { entenderLocal, pareceCriacao } from '../../core/sextaLocal';
+import { responderLocal, respostaSemIA } from '../../core/sextaLocalRespostas';
 import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
@@ -37,7 +39,7 @@ import { lerChamada } from '../../services/chamadaSexta';
 import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '../../core/confiancaSexta';
 import { montarFichaNpc } from '../../core/npcSexta';
 import { criarRascunho, VALIDADE_ACAO_RASCUNHO_MS } from '../../core/rascunhoSexta';
-import { climaDaConversa } from '../../core/personalidadeSexta';
+import { climaDaConversa, tomDaSexta } from '../../core/personalidadeSexta';
 import { fotoParaAvisos } from '../../core/avisosSexta';
 import {
     montarLinhasSessao, listarDestinosRegistros, montarPedidoResumo, extrairDestinoSugerido, montarTextoMemoria,
@@ -92,6 +94,15 @@ export function cortarAnexo(texto) {
     const t = String(texto || '');
     return t.length > MAX_CHARS_ANEXO ? `${t.substring(0, MAX_CHARS_ANEXO)}\n...[TEXTO TRUNCADO]` : t;
 }
+
+// ⚡ A IA não atendeu (rede, demora ou sobrecarga): o app responde o que souber em vez de mostrar um erro técnico.
+const iaNaoAtendeu = (err) => !!err && (!!err.rede || !!err.tempo || !!err.cortado || Number(err.status) >= 500);
+// Nomes que quem fala pode citar num pedido direto (core/sextaLocal.js): as fichas da mesa e quem ele vê no Mapa.
+const nomesConhecidos = () => {
+    const s = useStore.getState();
+    return [s.meuNome, ...Object.keys(s.personagens || {}), ...((s.mapaSexta && s.mapaSexta.tokens) || []).map(t => t && t.nome)].filter(Boolean);
+};
+const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 // Marca da mensagem que levou a foto da tela (o ↻ Tentar de novo tira uma foto nova).
 const MARCA_TELA = '👁️ [Tela anexada]';
@@ -1069,10 +1080,21 @@ export function AIFormProvider({ children, local = 'aba' }) {
         return valor;
     }, [mesaId]);
 
+    // A chave fica guardada só no aparelho (navegador) onde foi colada: a do PC não vale no celular, e no iPhone o app
+    // instalado não enxerga a do Safari. O aviso diz isso e traz um botão que leva direto para onde colar (core/chavesSexta.js).
+    const avisarSemChave = useCallback(() => {
+        setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-chave', texto: isMestre
+            ? 'Este aparelho ainda não tem a chave do Gemini. Cada aparelho guarda a sua (a do PC não vale aqui). Toque em 🔑 Pôr a chave neste aparelho.'
+            : 'Este aparelho ainda não tem a sua chave do Gemini. A chave fica guardada só no aparelho onde foi colada (a do PC não vale aqui; no iPhone, o app instalado não vê a do Safari). Toque em 🔑 Pôr a chave neste aparelho, ou peça ao Mestre para emprestar a da mesa.' }]);
+    }, [isMestre]);
+
     // Monta o pedido (contexto, lore, memória, ferramentas) e fala com o Gemini. A mensagem do
     // usuário já deve estar no histórico; `historicoBase` é a conversa ANTES dela.
-    const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false, comTela = false }) => {
+    const processarEnvio = useCallback(async ({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta = false, comTela = false, forcarIA = false }) => {
         setCarregando(true);
+        const soLocal = preferencias.soLocal || !iaConfigurada;
+        // ⚡ Última tentativa quando a IA não atende (preenchida abaixo, com as ferramentas desta mensagem).
+        let socorroLocal = null;
         // 🧠 Quanto ela pensa nesta resposta: pouco numa conversa simples, a fundo em criações, contas e análises.
         const nivelRaciocinio = nivelDoPedido(msgUsuario, { preferencia: preferencias.raciocinio, comAnexo: !!textoAnexo, comTela });
         setProgressoSexta({ ...progressoInicial('conversa'), profundo: nivelRaciocinio === 'profundo' });
@@ -1275,6 +1297,36 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                         return enxuto;
                     },
                 };
+            // ⚡ SEXTA LOCAL (core/sextaLocal.js): pedido direto (Vida, vez, regra, item, mapa, abrir tela...) é respondido na hora pelo
+            // próprio app, com as mesmas ferramentas e permissões, sem chamar a IA. Anexo e foto da tela são sempre da IA.
+            const podeLocal = !textoAnexo && !comTela;
+            const tentarLocal = async (semIA, { soConsulta = false } = {}) => {
+                if (!podeLocal) return null;
+                const estadoLocal = preferencias.mesa ? estadoMesa : { meuNome, isMestre };
+                const plano = entenderLocal(msgUsuario, { ficha: estadoLocal.minhaFicha || null, nomes: preferencias.mesa ? nomesConhecidos() : [], isMestre, semIA });
+                if (soConsulta && plano && plano.acao) return null; // nunca repete marcar, abrir, recado ou clima
+                if (!plano || (!preferencias.lore && ['lore', 'quem'].includes(plano.id) && !semIA)) return null;
+                return responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, tom: clima.tom, persona, semIA });
+            };
+            const publicarLocal = (r) => {
+                setHistorico(prev => [...prev, { role: 'ai', texto: r.texto, persona, local: r.acao ? 'acao' : 'consulta' }]);
+                falaGradual?.terminar(r.fala || r.texto);
+                return true;
+            };
+            if (!forcarIA || soLocal) {
+                const r = await tentarLocal(soLocal);
+                if (r) return publicarLocal(r);
+                if (soLocal) {
+                    // Sem chave neste aparelho: o aviso com o botão 🔑 (a pessoa pode querer a IA). Com "Só local" ligado, ela diz o que sabe.
+                    if (!preferencias.soLocal) { falaGradual?.terminar(''); avisarSemChave(); return false; }
+                    return publicarLocal({ texto: respostaSemIA({ motivo: 'soLocal', criacao: pareceCriacao(msgUsuario), tom: clima.tom, persona }), fala: 'Isso não está no sistema.' });
+                }
+            }
+            socorroLocal = async () => {
+                const r = await tentarLocal(true, { soConsulta: true });
+                return r && !r.erro ? r : null;
+            };
+            if (semInternet()) { const e = new Error('Sem internet.'); e.rede = true; throw e; }
             // 🛠️ Erros das propor_* deste turno (core/cartaoPrometido.js): viram aviso se nenhum cartão sair.
             const errosCriacao = [];
             const ferramentasTurno = {
@@ -1296,6 +1348,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 ferramentas,
                 ...(pensamento ? { configuracaoGeracao: pensamento } : {}),
                 maxRodadas: rodadasDoNivel(nivelRaciocinio),
+                // ⏱️ Modelo lento ou sobrecarregado: passa logo para outro da chave, em vez de insistir nele.
+                prazoPrimeiroTextoMs: prazoPrimeiroTexto(nivelRaciocinio),
+                maxTentativasInstavel: 1,
+                maxModelos: 3,
                 aoReceberTexto: (parcial) => { setRespostaParcial(antes ? `${antes}\n\n${parcial}` : parcial); if (comFala) falaGradual?.acrescentar(parcial); },
                 aoProgresso: (evento) => setProgressoSexta(p => avancarProgresso(p, evento)),
             });
@@ -1337,8 +1393,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             notificar({ titulo: `${dadosDaPersona(persona).icone} ${dadosDaPersona(persona).nome} respondeu`, corpo: resumirParaNotificacao(resposta), tag: 'sexta-resposta', preferencia: 'notificarSexta' });
             return true;
         } catch (err) {
+            // ⚡ A IA não atendeu e nada apareceu ainda: o app responde com o que sabe, sem erro técnico (core/sextaLocalRespostas.js).
+            const semResposta = iaNaoAtendeu(err) && !String(err?.textoParcial || '').trim();
+            const socorro = semResposta && socorroLocal ? await socorroLocal().catch(() => null) : null;
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
-            falaGradual?.terminar('');
+            falaGradual?.terminar(socorro ? (socorro.fala || socorro.texto) : '');
             // A resposta falhou: o rascunho que ela começou a escrever na ficha sai junto.
             const loja = useStore.getState();
             [...rascunhosDoTurno].forEach((id) => {
@@ -1349,6 +1408,15 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // ✂️ A conexão caiu com parte da resposta na tela (services/sextaFeiraIA.js já tentou retomar): o que chegou fica na
             // conversa, marcado como cortado, e o ↻ Tentar de novo do erro logo abaixo refaz a resposta inteira.
             const parcial = String(err?.textoParcial || '').trim();
+            if (socorro) {
+                setHistorico(prev => [...prev, { role: 'ai', texto: socorro.texto, persona, local: 'consulta' }]);
+                return true;
+            }
+            if (semResposta) {
+                const tom = tomDaSexta({ meuNome, isMestre });
+                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: 'semResposta', criacao: pareceCriacao(msgUsuario), tom, persona }) }]);
+                return false;
+            }
             setHistorico(prev => [
                 ...prev,
                 ...(parcial ? [{ role: 'ai', texto: `${parcial}\n\n✂️ (A conexão caiu e a resposta parou aqui.)`, persona, cortada: true }] : []),
@@ -1361,15 +1429,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona, carregarRegistroMesa]);
-
-    // A chave fica guardada só no aparelho (navegador) onde foi colada: a do PC não vale no celular, e no iPhone o app
-    // instalado não enxerga a do Safari. O aviso diz isso e traz um botão que leva direto para onde colar (core/chavesSexta.js).
-    const avisarSemChave = useCallback(() => {
-        setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-chave', texto: isMestre
-            ? 'Este aparelho ainda não tem a chave do Gemini. Cada aparelho guarda a sua (a do PC não vale aqui). Toque em 🔑 Pôr a chave neste aparelho.'
-            : 'Este aparelho ainda não tem a sua chave do Gemini. A chave fica guardada só no aparelho onde foi colada (a do PC não vale aqui; no iPhone, o app instalado não vê a do Safari). Toque em 🔑 Pôr a chave neste aparelho, ou peça ao Mestre para emprestar a da mesa.' }]);
-    }, [isMestre]);
+    }, [podeVerFuturo, capitulosPresente, capitulosFuturo, loreFoco, arcoAtivoObj, capituloAtivoObj, preferencias, meuNome, isMestre, mesaId, alvosMencao, sextaFeiraConfig, dialogos, navegarPelaSexta, podeVerTela, referenciaComCache, persona, carregarRegistroMesa, iaConfigurada, avisarSemChave]);
 
     // 🔑 Leva até a ⚙️ Config da Sexta: nesta aba é só trocar a sub-aba; na gaveta, abre a aba Oráculo já na Config.
     const sextaSubAbaPedida = useStore(s => s.sextaSubAbaPedida);
@@ -1388,6 +1448,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         pedirSubAbaSexta(null);
     }, [local, sextaSubAbaPedida, pedirSubAbaSexta]);
 
+    // ⚡ O app sabe responder isto sem a IA? (sem chave: decide entre responder e mostrar o aviso da 🔑; services/chamadaSexta.js usa na voz)
+    const respondeSemIA = useCallback((texto) => {
+        if (preferencias.soLocal) return !!String(texto || '').trim();
+        const plano = entenderLocal(texto, { ficha: preferencias.mesa ? useStore.getState().minhaFicha : null, nomes: preferencias.mesa ? nomesConhecidos() : [], isMestre, semIA: true });
+        return !!plano && plano.id !== 'conversa';
+    }, [preferencias.soLocal, preferencias.mesa, isMestre]);
+
     // Envia o que está digitado (com anexo), ou `textoDireto` (atalhos, 🎤) sem mexer no campo.
     // `opcoes.porVoz`: a pergunta veio do microfone, então a resposta também é falada.
     const enviarMensagem = useCallback(async (textoDireto, opcoes) => {
@@ -1398,7 +1465,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         // 👁️ A foto vale para a próxima mensagem, digitada ou falada pelo 🎤.
         const comTela = podeVerTela && verTela;
         if ((!textoDigitado && !textoAnexo && !comTela) || carregando) return;
-        if (!iaConfigurada) { avisarSemChave(); return; }
+        // Sem chave, ⚡ o que é do sistema ainda é respondido (processarEnvio); o resto (anexo, foto, conversa) precisa da IA.
+        if (!iaConfigurada && (textoAnexo || comTela || !respondeSemIA(textoDigitado))) { avisarSemChave(); return; }
+        // ⚡ Só local: anexo e foto da tela são com a IA. O anexo fica no campo, para a pessoa decidir.
+        if (preferencias.soLocal && (textoAnexo || comTela)) {
+            setHistorico(prev => [...prev, ...(direto ? [{ role: 'user', texto: textoDigitado }] : []), { role: 'ai', persona, local: 'acao', texto: 'Ler anexo e olhar a tela é com a IA. Desligue o **⚡ Só local** nas Fontes e mande de novo.' }]);
+            return;
+        }
         const msgUsuario = textoDigitado || (comTela && !textoAnexo ? 'O que você vê na minha tela?' : '');
 
         if (!direto) { setMensagem(''); setArquivoTexto(''); setNomeArquivo(''); }
@@ -1412,7 +1485,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         setHistorico(prev => [...prev, { role: 'user', texto: displayMsg }]);
         // Devolve se a Sexta-Feira respondeu (a chamada 📞 desliga quando a IA falha: services/chamadaSexta.js).
         return processarEnvio({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta: !!opcoes?.porVoz, comTela });
-    }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio, podeVerTela, verTela]);
+    }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio, podeVerTela, verTela, respondeSemIA, preferencias.soLocal, persona]);
 
     // 📝 RESUMO DE SESSÃO (só Mestre): junta o feed de combate e as falas transcritas do período,
     // pede à Sexta-Feira uma crônica e sugere onde guardar nos Registros (o Mestre confirma no
@@ -1421,6 +1494,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         if (!isMestre || carregando) return;
         if (!iaConfigurada) {
             avisarSemChave();
+            return;
+        }
+        if (preferencias.soLocal) {
+            setHistorico(prev => [...prev, { role: 'ai', persona, local: 'acao', texto: 'O resumo da sessão é escrito pela IA. Desligue o **⚡ Só local** nas Fontes para eu resumir.' }]);
             return;
         }
         const rotulo = PERIODOS_RESUMO[periodo] || PERIODOS_RESUMO.hoje;
@@ -1457,10 +1534,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setProgressoSexta(null);
             setCarregando(false);
         }
-    }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria, persona, avisarSemChave]);
+    }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria, persona, avisarSemChave, preferencias.soLocal]);
 
     // ↻ TENTAR DE NOVO: refaz o último pedido (depois de um erro), sem repetir a mensagem na conversa.
-    const tentarDeNovo = useCallback(async () => {
+    // `opcoes.forcarIA`: a pessoa quer a IA no lugar da resposta local (🧠 Perguntar à IA).
+    const refazerPedido = useCallback(async ({ forcarIA = false } = {}) => {
         if (carregando) return;
         if (!iaConfigurada) { avisarSemChave(); return; }
         let idx = historico.length - 1;
@@ -1482,8 +1560,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             };
         const recadosGuardados = recadosDepois(historico, idx);
         setHistorico([...historico.slice(0, idx), ...recadosGuardados, pedidoMsg]);
-        await processarEnvio({ ...pedido, historicoBase: [...historico.slice(0, idx), ...recadosGuardados] });
+        await processarEnvio({ ...pedido, forcarIA, historicoBase: [...historico.slice(0, idx), ...recadosGuardados] });
     }, [carregando, iaConfigurada, avisarSemChave, historico, resumirSessao, processarEnvio]);
+    const tentarDeNovo = useCallback(() => refazerPedido(), [refazerPedido]);
+    const perguntarAIA = useCallback(() => refazerPedido({ forcarIA: true }), [refazerPedido]);
 
     // 🛠️ CRIAÇÃO COM CONFIRMAÇÃO (core/sextaFeiraCriacao.js): as propostas ficam na própria resposta
     // (msg.propostas) com um estado: nova -> aplicada (Mestre) | enviada (jogador, aguarda o Mestre)
@@ -1851,7 +1931,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraConfig, sextaFeiraConfigMesa, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
-        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, abrirConfigDaChave, pararVoz,
+        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, perguntarAIA, respondeSemIA, abrirConfigDaChave, pararVoz,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
         confianca, podeAplicar
@@ -1869,7 +1949,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         sextaFeiraConfig, sextaFeiraConfigMesa, iaConfigurada, salvarConfigSextaFeira, salvarVozAzureSexta, salvarEmprestimoSexta,
         sextaFeiraMemoria, memorizarTexto, esquecerFato, resumirSessao,
         carregarReferencia, guardarReferencia, removerReferencia, marcarAbasReferencia, extrairTextoPDF, lerPdfComAbas, lerDocxComAbas, carregarMecanicas, apagarMecanica,
-        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, abrirConfigDaChave,
+        preferencias, alternarPreferencia, respostaParcial, propostasParciais, alvosMencao, tentarDeNovo, perguntarAIA, respondeSemIA, abrirConfigDaChave,
         dialogos, historicoDisponivel, listarVersoesDoArcoAtivo, restaurarVersao, carregarLixeira, restaurarDaLixeira,
         sextaFeiraPendentes, aplicarProposta, desfazerProposta, tirarRegraDaProposta, enviarPropostaParaAprovacao, descartarProposta, aprovarPendente, recusarPendente,
         confianca, podeAplicar

@@ -1918,6 +1918,7 @@ body.theme-arcane ::-webkit-scrollbar-thumb:hover { background: #e040fb !importa
 .sexta-msg-acoes { gap: 6px; padding: 4px 6px; border-color: #26323e; background: rgba(0, 0, 0, 0.3); }
 .sexta-msg-acoes-select { width: auto; max-width: 200px; height: 26px; }
 .sexta-msg-retry { margin-top: 8px; }
+.sexta-msg-local { font-size: 0.72em; color: #00ffcc; opacity: 0.8; }
 .sexta-resumo-sessao { gap: 6px; flex-wrap: nowrap; }
 .sexta-resumo-sessao .sexta-msg-acoes-select { height: 28px; }
 .sexta-chat-topo { margin-bottom: 0; }

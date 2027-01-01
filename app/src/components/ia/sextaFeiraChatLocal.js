@@ -12,8 +12,9 @@ export function inicioDoDia() { const d = new Date(); d.setHours(0, 0, 0, 0); re
 // 🎚️ Preferências do chat guardadas neste navegador (fontes que a Sexta-Feira usa + voz).
 const CHAVE_PREFERENCIAS_CHAT = 'rpgSextaFeira_preferencias';
 // protocoloTotal (⚡, só quem tem confiança total — core/confiancaSexta.js): as criações que a pessoa pode aplicar entram sozinhas.
+// soLocal (⚡): responde só com o que está no sistema, sem chamar a IA (core/sextaLocal.js).
 // raciocinio: 'auto' | 'rapido' | 'equilibrado' | 'profundo' (core/raciocinioSexta.js).
-export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto' };
+export const PREFERENCIAS_CHAT_PADRAO = { lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto', soLocal: false };
 export function lerPreferenciasChat() {
     try {
         const salvo = JSON.parse(localStorage.getItem(CHAVE_PREFERENCIAS_CHAT) || 'null');

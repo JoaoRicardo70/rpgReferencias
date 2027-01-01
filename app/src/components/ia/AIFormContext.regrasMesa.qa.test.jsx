@@ -25,7 +25,7 @@ const montar = () => renderHook(() => useAIForm(), { wrapper: ({ children }) => 
 const enviarEPegar = async (mesa) => {
     localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ mesa }));
     const { result } = montar();
-    await act(async () => { await result.current.enviarMensagem('como funciona energia flexível?'); });
+    await act(async () => { await result.current.enviarMensagem('qual a melhor energia flexível contra ele?'); });
     return chamarGemini.mock.calls[0][0];
 };
 

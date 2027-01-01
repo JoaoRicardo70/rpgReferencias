@@ -94,6 +94,9 @@ export function rodadasDoNivel(nivel) {
 // Pensamento alto pode deixar a resposta em silêncio por mais tempo antes do primeiro pedaço (sem resumos de
 // pensamento no stream): o tempo limite de espera aumenta junto.
 export const TEMPO_LIMITE_PROFUNDO_MS = 150000;
+// ⏱️ No chat: quanto esperar o modelo COMEÇAR a responder antes de passar a pergunta para outro (services/sextaFeiraIA.js).
+const PRAZO_PRIMEIRO_TEXTO = { rapido: 10000, equilibrado: 18000, profundo: 60000 };
+export const prazoPrimeiroTexto = (nivel) => PRAZO_PRIMEIRO_TEXTO[nivel] || PRAZO_PRIMEIRO_TEXTO.equilibrado;
 export function pensamentoLongo(geracao) {
     const t = geracao && geracao.thinkingConfig;
     if (!t) return false;

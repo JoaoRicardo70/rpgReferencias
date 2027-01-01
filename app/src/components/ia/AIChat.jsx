@@ -342,12 +342,12 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
     const papel = msg.role === 'user' ? 'user' : msg.role === 'erro' ? 'erro' : 'ai';
     // 🎭 Quem respondeu (core/personasIA.js); mensagens antigas, sem persona, são da Sexta-Feira.
     const nomeIA = dadosDaPersona(msg.persona).rotulo;
-    const rotulo = papel === 'user' ? meuNome?.toUpperCase() : papel === 'erro' ? 'ERRO' : (msg.tipo === 'resumo' ? `${nomeIA} · RESUMO DE SESSÃO` : nomeIA);
+    const rotulo = papel === 'user' ? meuNome?.toUpperCase() : papel === 'erro' ? (msg.tipo === 'sem-resposta' ? nomeIA : 'ERRO') : (msg.tipo === 'resumo' ? `${nomeIA} · RESUMO DE SESSÃO` : nomeIA);
     return (
         <div className={`sexta-msg sexta-msg-${papel}`}>
             <div className="sexta-msg-balao">
                 <div className="sexta-msg-rotulo">{rotulo}</div>
-                {papel === 'ai' ? <MarkdownSexta texto={msg.texto} /> : <div className="sexta-msg-texto">{msg.texto}</div>}
+                {papel === 'ai' ? <MarkdownSexta texto={msg.texto} /> : papel === 'erro' && msg.tipo === 'sem-resposta' ? <MarkdownSexta texto={msg.texto} /> : <div className="sexta-msg-texto">{msg.texto}</div>}
                 {papel === 'erro' && msg.tipo === 'sem-chave' && ctx && ctx.abrirConfigDaChave && (
                     <button type="button" className="sexta-chip-btn sexta-msg-chave" onClick={ctx.abrirConfigDaChave}>🔑 Pôr a chave neste aparelho</button>
                 )}
@@ -362,6 +362,10 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
             {papel === 'ai' && (
                 <div className="sexta-msg-rodape">
                     <BotaoOuvir texto={msg.texto} persona={msg.persona} />
+                    {msg.local && <span className="sexta-msg-local" title="Respondida pelo próprio sistema, sem usar a IA">⚡ na hora</span>}
+                    {msg.local === 'consulta' && ultima && ctx?.iaConfigurada && !ctx.preferencias?.soLocal && typeof ctx.perguntarAIA === 'function' && (
+                        <button type="button" className="sexta-chip-btn" onClick={ctx.perguntarAIA} disabled={ctx.carregando} title="Não era isso? Refaz a pergunta com a IA">🧠 Perguntar à IA</button>
+                    )}
                     <AcoesMensagemIA msg={msg} />
                 </div>
             )}
@@ -584,6 +588,7 @@ function PainelContextoSexta() {
         { chave: 'mesa', rotulo: '🛠️ Dados da mesa', dica: 'Fichas, combate, feed, Árvore e simulações' },
         { chave: 'memoria', rotulo: '📌 Memória', dica: 'Fatos que o Mestre mandou lembrar' },
         { chave: 'voz', rotulo: '🔊 Voz', dica: 'Ler as respostas em voz alta' },
+        { chave: 'soLocal', rotulo: '⚡ Só local', dica: 'Responde só com o que está no sistema, na hora e sem usar a IA (não cria nem conversa livre). A voz e o microfone escolhidos continuam como estão' },
     ];
 
     return (

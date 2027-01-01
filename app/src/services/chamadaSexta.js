@@ -209,18 +209,20 @@ function entregarFala(falado) {
     falhasSeguidas = 0;
     ultimaVoz = Date.now();
     const texto = juntarTextoFalado(conv.mensagem, falado);
+    // ⚡ Sem chave, o que o próprio app sabe responder (core/sextaLocal.js) também vale por voz.
+    const atende = conv.iaConfigurada || !!conv.respondeSemIA?.(texto);
     // Na chamada, falou enquanto a resposta anterior ainda chegava: vai em seguida.
-    if (estado.emChamada && (estado.enviando || conv.carregando) && !conv.nomeArquivo && conv.iaConfigurada) {
+    if (estado.emChamada && (estado.enviando || conv.carregando) && !conv.nomeArquivo && atende) {
         // Duas falas seguidas durante a mesma resposta vão juntas.
         filaDuranteResposta = filaDuranteResposta ? `${filaDuranteResposta} ${texto}` : texto;
         return;
     }
     // Sem enviar agora (anexo, resposta digitada em andamento ou IA sem chave): o texto fica no campo.
-    if (conv.nomeArquivo || conv.carregando || !conv.iaConfigurada) {
+    if (conv.nomeArquivo || conv.carregando || !atende) {
         if (estado.emChamada) desligarChamada();
         conv.setMensagem?.(texto);
         // Sem chave: o envio direto não mexe no campo e só mostra o aviso de configuração.
-        if (!conv.iaConfigurada) conv.enviarMensagem?.(texto);
+        if (!atende) conv.enviarMensagem?.(texto);
         return;
     }
     enviar(texto);

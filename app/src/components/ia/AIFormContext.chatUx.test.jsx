@@ -148,7 +148,7 @@ describe('enviarMensagem(textoDireto)', () => {
 describe('preferencias', () => {
     it('padrao: lore, mesa, memoria ligados; voz e Protocolo total desligados', () => {
         const { result } = montar();
-        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto' });
+        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: true, voz: false, protocoloTotal: false, raciocinio: 'auto', soLocal: false });
     });
     it('alternarPreferencia inverte e persiste em localStorage', () => {
         const { result } = montar();
@@ -161,7 +161,7 @@ describe('preferencias', () => {
     it('le do localStorage ao montar e mescla com o padrao', () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true, memoria: false }));
         const { result } = montar();
-        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: false, voz: true, protocoloTotal: false, raciocinio: 'auto' });
+        expect(result.current.preferencias).toEqual({ lore: true, mesa: true, memoria: false, voz: true, protocoloTotal: false, raciocinio: 'auto', soLocal: false });
     });
     it.each(['{quebrado', 'null', '"texto"', '[1,2]'])('localStorage invalido (%s) cai no padrao', (v) => {
         localStorage.setItem(CHAVE_PREF, v);
