@@ -5,6 +5,7 @@ import { contarDigitos, reduzirComBonus, BASE_CA } from './utils.js';
 import { escaparHtml } from './escaparHtml.js';
 import { getMaximo, getBuffs, getRawBase, getPoderesDefesa, getEfeitosDeClasse } from './attributes.js';
 import { getVitalMxDisplay } from './vitals.js';
+import { reducaoCustoDoGolpe } from './reducaoCustoEscopo.js';
 import { ENERGIAS_COMO_PODER, getMargemCusto, limitarPercComoPoder, podeConjurarComoPoder, custoBrutoDeEnergia, somarCustosBrutos } from './custoPoder.js';
 import { getVantagensDeClasse, getBonusAcertoDeClasse } from './classesMecanicas.js';
 import { efeitosAtivosDoItem } from './efeitosItem.js';
@@ -265,7 +266,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     let custoTxt = [];
     let innateNames = []; 
 
-    function calcularDreno(energiaKey, custoPerc) {
+    // `golpe` (opcional): a técnica que paga; a Redução de Custo com escopo do elemento dela também vale (core/reducaoCustoEscopo.js).
+    function calcularDreno(energiaKey, custoPerc, golpe = null) {
         if (custoPerc <= 0) return { dreno: 0, combustao: 0 };
         let eng = minhaFicha[energiaKey];
         if (!eng) return { dreno: 0, combustao: 0 };
@@ -279,7 +281,7 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
         let mx = getVitalMxDisplay(energiaKey, minhaFicha);
         let combustao = Math.floor(mx * (custoPerc / 100));
         let redBase = eng.reducaoCusto ? parseFloat(eng.reducaoCusto) : 0;
-        let red = Math.min(100, redBase + bEnergia.reducaoCusto);
+        let red = Math.min(100, redBase + bEnergia.reducaoCusto + reducaoCustoDoGolpe(bEnergia, golpe));
         // 💸 Condição que encarece a energia (core/condicoes.js > fatorCustoDosEstados): só o que é drenado; o Poder do golpe não muda.
         let dreno = Math.floor(combustao * (1 - (red / 100)) * fatorCustoDosEstados(minhaFicha, energiaKey));
         return { dreno, combustao };
@@ -294,8 +296,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     let custosPoder = [];
     // `perc` em semDesgaste conta como gasto de energia para o Zenkai POR DESIGN (potencial gasto), limitado pelo teto por turno.
     // `semDesgaste` (sem Redução de Custo = "como Poder"/Ressonância Natural): a energia NÃO foi descontada; o Zenkai (core/zenkaiMedicao.js) conta esse "potencial gasto" por `perc`.
-    const registrarCustoPoder = (energia, perc, aplicarReducao) => {
-        const bruto = custoBrutoDeEnergia(minhaFicha, energia, perc, aplicarReducao);
+    const registrarCustoPoder = (energia, perc, aplicarReducao, golpe = null) => {
+        const bruto = custoBrutoDeEnergia(minhaFicha, energia, perc, aplicarReducao, golpe);
         if (bruto > 0) custosPoder.push({ energia, bruto, perc: parseFloat(perc) || 0, ...(aplicarReducao ? {} : { semDesgaste: true }) });
     };
     let comoPoderNames = [];
@@ -326,7 +328,7 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
             comoPoderNames.push(escaparHtml(`${hab.nome} ${perc}%`));
             // O Reflexo "igual" cobra o que o golpe custaria: com o desconto do Domínio da Técnica, como no caminho normal.
             let fatorDomCheio = Number.isFinite(hab.fatorCustoDominio) ? Math.min(1, Math.max(0, hab.fatorCustoDominio)) : 1;
-            if (hab.custoPercentual > 0 && !isElemental) custoCheioExtra += semCondicao(calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDomCheio).dreno, hab.energiaCombustao);
+            if (hab.custoPercentual > 0 && !isElemental) custoCheioExtra += semCondicao(calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDomCheio, hab).dreno, hab.energiaCombustao);
         } else if (hab.custoPercentual > 0) {
             if (isElemental) {
                 // Ressonância Natural (Elemental inato): sem custo, e as três energias entram no Poder do golpe.
@@ -336,8 +338,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
                 // 🎚️ Técnica do Grimório: o Domínio do elemento barateia o que é DRENADO (core/dominios.js > fatorCustoDominio);
                 // o Poder do golpe continua contando o Custo cheio.
                 let fatorDom = Number.isFinite(hab.fatorCustoDominio) ? Math.min(1, Math.max(0, hab.fatorCustoDominio)) : 1;
-                let { dreno } = calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDom);
-                registrarCustoPoder(hab.energiaCombustao, hab.custoPercentual, true);
+                let { dreno } = calcularDreno(hab.energiaCombustao, hab.custoPercentual * fatorDom, hab);
+                registrarCustoPoder(hab.energiaCombustao, hab.custoPercentual, true, hab);
                 if (dreno > 0) {
                     if (!drenosPorEnergia[hab.energiaCombustao]) drenosPorEnergia[hab.energiaCombustao] = 0;
                     drenosPorEnergia[hab.energiaCombustao] += dreno;
@@ -349,8 +351,8 @@ export function calcularDano({ minhaFicha, configArma, configHabilidades, itensE
     // 🔋 Energia paga acima do Custo mínimo (margem escolhida no golpe, core/configGolpe.js > custoDoGolpe): sempre sai da energia, mesmo no Inato.
     configHabilidades.forEach((hab) => {
         if (!(hab.custoExtra > 0)) return;
-        const { dreno } = calcularDreno(hab.energiaCombustao, hab.custoExtra);
-        registrarCustoPoder(hab.energiaCombustao, hab.custoExtra, true);
+        const { dreno } = calcularDreno(hab.energiaCombustao, hab.custoExtra, hab);
+        registrarCustoPoder(hab.energiaCombustao, hab.custoExtra, true, hab);
         if (dreno > 0) drenosPorEnergia[hab.energiaCombustao] = (drenosPorEnergia[hab.energiaCombustao] || 0) + dreno;
     });
 

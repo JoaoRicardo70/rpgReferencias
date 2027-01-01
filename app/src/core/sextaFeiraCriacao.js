@@ -11,6 +11,7 @@
 //   magia                  -> components/arsenal/ElementosFormContext.jsx (salvarNovoElem)
 //   item                   -> components/arsenal/ArsenalFormContext.jsx (salvarNovoItem)
 // ==========================================
+import { normalizarEscopoDoCusto } from './reducaoCustoEscopo.js';
 import { normalizarMarcas, IDS_MARCAS } from './marcas.js';
 import { ATRIBUTOS_ANULAVEIS } from './anulacao.js';
 import { IMUNIDADES_INVOCACAO, MAX_INVOCACOES, descreverInvocacao } from './invocacao.js';
@@ -288,7 +289,9 @@ function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = [
         // DESCARTA o efeito: deixá-lo valer sempre (ou em outra rolagem) daria a vantagem/bônus onde ele nunca deveria valer.
         const ehMult = ehPropriedadeMultiplicador(efeito.propriedade);
         const quando = ehMult ? normalizarQuandoMultiplicador(e?.quando) : normalizarQuando(e?.quando);
-        const escopo = normalizarEscopo(e?.escopo, efeito.atributo);
+        // 💸 Redução de Custo: o escopo é o elemento/categoria/polaridade das técnicas que ela barateia (core/reducaoCustoEscopo.js).
+        const ehReducaoCusto = String(efeito.propriedade || '').toLowerCase() === 'reducaocusto';
+        const escopo = ehReducaoCusto ? normalizarEscopoDoCusto(e?.escopo) : normalizarEscopo(e?.escopo, efeito.atributo);
         if (quando === null || escopo === null) {
             avisosEfeito.push(quando === null ? (ehMult ? `Multiplicador só aceita a condição em_combate ou empunhando_arma (recebeu "${e.quando}"); o efeito foi descartado.` : `Condição "${e.quando}" não existe no sistema; o efeito foi descartado.`) : (ATRIBUTOS_COM_ESCOPO_ESTADO.includes(efeito.atributo) ? `O atributo "${efeito.atributo}" precisa do escopo com o id de um estado (ou "todos"); recebi "${e.escopo ?? ''}"; o efeito foi descartado.` : `Escopo "${e.escopo}" não existe no sistema; o efeito foi descartado.`));
             avisosEfeito.forEach(a => avisos.push(`${rotulo} ${i + 1}: ${a}`));
@@ -302,7 +305,7 @@ function normalizarEfeitos(lista, padraoAtributo, avisos, rotulo, contadores = [
         }
         if (quando) efeito.quando = quando;
         if (escopo) {
-            if (ATRIBUTOS_COM_ESCOPO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_ESTADO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_DANO.includes(efeito.atributo)) efeito.escopo = escopo;
+            if (ehReducaoCusto || ATRIBUTOS_COM_ESCOPO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_ESTADO.includes(efeito.atributo) || ATRIBUTOS_COM_ESCOPO_DANO.includes(efeito.atributo)) efeito.escopo = escopo;
             else avisosEfeito.push(`O atributo "${efeito.atributo}" não usa escopo; ele foi ignorado.`);
         }
         // 🔢 Escala por contador (core/efeitos-resolver.js): { contadorId, fator }; fator finito, diferente de 0 e até 1.000.000. Contador inexistente = sem escala.
@@ -1089,7 +1092,7 @@ const EFEITOS_SCHEMA = {
         properties: {
             nome: { type: 'STRING' },
             atributo: { type: 'STRING', enum: ATRIBUTOS_EFEITO },
-            propriedade: { type: 'STRING', enum: PROPRIEDADES_EFEITO, description: 'base = soma fixa; mbase/mgeral/mformas/mabs/munico = multiplicadores; reducaocusto; regeneracao; bonus_acerto; elemento_inato; furia_berserker.' },
+            propriedade: { type: 'STRING', enum: PROPRIEDADES_EFEITO, description: 'base = soma fixa; mbase/mgeral/mformas/mabs/munico = multiplicadores; reducaocusto (% de custo a menos; com escopo pol:yin/pol:yang/<elemento>/<categoria> vale só nas técnicas daquele elemento); regeneracao; bonus_acerto; elemento_inato; furia_berserker.' },
             valor: { type: 'NUMBER', description: 'Número do efeito. ca = soma N à Evasiva E à Resistência ("+2 de CA" = um efeito só, ca base 2). Para o atributo dano_dados use valor 0 e preencha "dado". evasao = % do dano que some para quem esquivou mal de um golpe em ÁREA (Evasão = 50). adaptacao_tipo = % de resistência que cada golpe recebido na luta dá contra os próximos do mesmo tipo; adaptacao_tipo_teto = até quantos % ela chega (sem ele, 50). poder_do_golpe = % a mais no Poder só do golpe (o dano cresce pela Disputa de Poder; "técnicas de Aura +50%" = 50 com quando golpe_energia:aura; dobro = 100). golpe_repetido = quem repete o mesmo golpe contra mim rola com N desvantagens. instinto_superior = quem me ataca rola com N desvantagens (não vale contra Poder muito superior). sistema_nervoso = 1 a 3 Nervos por inimigo (com o Instinto Superior). sistema_nervoso_livre, sem_nervos, nervos_sem_controle, engana_instinto, instinto_incapacitado, concentrar_bonus e concentrar_livre = 1. converter_elemento = 1, com escopo = elemento em que o golpe recebido vira. dominio_elemental = níveis (1 a 10) que o Domínio do elemento do escopo sobe enquanto ligado. elemento_no_corpo = 1 (2 = Verdadeiro): envolto no elemento do escopo. imbuir_arma = % dos dados da técnica elemental que fica na arma (imbuir_arma_turnos = por quantos turnos). expertise = 1 proficiente, 2 expertise (escopo teste:<perícia ou atributo>). dificil_de_detectar = N desvantagens para me perceber. esconder_<energia>, ver_energia_escondida e imune_sneak = 1. desviar_projetil = dificuldade do teste de Destreza. ajudar_bonus = Ajudar vira Ação Bônus; o valor é o alcance em quadrados de 1,5 m. reacao_sempre + propriedade redirecionar = joga o golpe em alguém ao lado (valor = alcance em quadrados). reacao_sempre + propriedade contra_cancelar = contra-ataca ANTES do golpe e, se acertar, o cancela (gasta a Reação; contra_cancelar_livre = não gasta; valor 0).' },
             dado: { type: 'STRING', description: 'SÓ para atributo dano_dados (bônus de DADO no dano rolado do golpe; propriedade base): o dado no formato NdM, ex.: "20d6". Multiplicadores x N continuam só no Poder: não use dano_dados para eles.' },
             quando: { type: 'STRING', description: 'Opcional: condição para o efeito valer. sempre (padrão), em_combate, empunhando_arma, empunhando_arma:<tipo, ex.: espada>, alvo_com_estado:<id do estado, ex.: surpreso>, alvo_vida_abaixo:<%>, alvo_com_debuff (alvo com algum estado negativo), combos_finalizados:<N> (o portador finalizou ao menos N Combos), primeiro_ataque_do_turno, ataque_com_vantagem (o golpe foi rolado com vantagem), sneak_attack (Sneak Attack/Ataque Furtivo: com vantagem, ou sempre na Classe Assassino), alvo_nao_agiu (o alvo ainda não teve turno neste combate), nao_me_movi (não andei neste turno), ataque_surpresa (só em desvantagem_atacante: sou atacado sem perceber), golpe_energia:<mana|aura|chakra|corpo> (golpe que gasta essa energia), golpe_corpo_a_corpo, golpe_a_distancia, aliados_em_campo:<N>[:afiliacao=texto|raca=texto|classe=texto] (ao menos N aliados na cena ativa).' },

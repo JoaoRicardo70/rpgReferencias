@@ -104,6 +104,7 @@ CAMPOS DE CADA ITEM
 
 ATRIBUTOS VÁLIDOS de um efeito (use exatamente estes nomes): ${ATRIBUTOS_EFEITO.join(', ')}
 PROPRIEDADE: use "base" (soma fixa) na grande maioria. Outras: reducaocusto, regeneracao (em % do máximo por turno), elemento_inato.
+- "Reduz o custo das habilidades <Yin / de um elemento / de uma categoria> em N%": {"atributo":"todas_energias" (ou a energia: mana, aura, chakra, corpo),"propriedade":"reducaocusto","valor":N,"escopo":"pol:yin" | "pol:yang" | "<elemento>" | "<categoria>"} (1/4 = 25, metade = 50, custo zero = 100). Sem "escopo" = todas as técnicas daquela energia.
 
 COMO TRADUZIR
 - "+N de CA" ou "+N na CA": {"atributo":"ca","propriedade":"base","valor":N} (sobe a Evasiva e a Resistência juntas; "evasiva" ou "resistencia" só se o texto falar de uma delas).

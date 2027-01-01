@@ -15,6 +15,7 @@
 // ==========================================
 import { getBuffs, getEfetivoBase } from './attributes.js';
 import { amortecerPoderBruto } from './poder.js';
+import { reducaoCustoDoGolpe } from './reducaoCustoEscopo.js';
 
 export const ENERGIAS_COMO_PODER = ['mana', 'aura', 'chakra'];
 // Mesmo peso que cada energia tem na base do Poder Calculado: (vida*10 + chakra + mana + corpo + aura + status*100) / 6.
@@ -51,14 +52,16 @@ export function podeConjurarComoPoder(ficha, hab) {
 
 // Energia "bruta" (mesma unidade do Poder Calculado) equivalente a `perc`% do máximo do vital.
 // `aplicarReducao`: o Custo realmente pago passa pela Redução de Custo; o "como Poder" não paga nada e recebe o benefício cheio.
-export function custoBrutoDeEnergia(ficha, energia, perc, aplicarReducao = true) {
+// `golpe` (opcional, { elemento }): a Redução de Custo com escopo do elemento da técnica também vale (core/reducaoCustoEscopo.js).
+export function custoBrutoDeEnergia(ficha, energia, perc, aplicarReducao = true, golpe = null) {
     const p = numeroSeguro(perc);
     if (!ficha || !ficha[energia] || p <= 0) return 0;
     // Mesma base de energia que o Poder Calculado usa (core/poder.js > calcularPoderAtual), sem Formas: o bônus não destoa dele.
     const maximo = numeroSeguro(getEfetivoBase(ficha, energia, false, getBuffs(ficha, energia, false, false, true)));
     let bruto = maximo * (p / 100);
     if (aplicarReducao) {
-        const red = Math.min(100, numeroSeguro(ficha[energia].reducaoCusto) + numeroSeguro(getBuffs(ficha, energia).reducaoCusto));
+        const b = getBuffs(ficha, energia);
+        const red = Math.min(100, numeroSeguro(ficha[energia].reducaoCusto) + numeroSeguro(b.reducaoCusto) + numeroSeguro(reducaoCustoDoGolpe(b, golpe)));
         bruto *= (1 - red / 100);
     }
     return Number.isFinite(bruto) ? Math.max(0, bruto) : 0;

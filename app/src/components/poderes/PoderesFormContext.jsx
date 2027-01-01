@@ -56,6 +56,7 @@ import { conferirLimitesProgressao } from '../../core/receitasProgressao';
 import { dispararEventoNaFicha, forcarGatilhoNaFicha, rngPreSorteado } from '../../core/gatilhosAplicar';
 import { ESTAGIOS_PADRAO, normalizarEstagios, limitarEstagio } from '../../core/estagios';
 import { moverPoderNaFicha, motivoNaoMover, textoMovido } from '../../core/moverPoder';
+import { normalizarEscopoDoCusto } from '../../core/reducaoCustoEscopo';
 import { SECOES_PADRAO, chaveRascunhoPoder, chaveAbaRascunhoPoder, rascunhoVazio, rascunhoDoPoder, rascunhoTemConteudo, rascunhoTemAlteracao, rascunhoDifere, completarRascunho } from '../../core/rascunhoPoder';
 
 // 🪜 Rascunho do bloco "Estágios" do editor — nomes ficam como texto (um por linha) enquanto edita.
@@ -269,6 +270,8 @@ export function PoderesFormProvider({ children, persistirRascunho = false }) {
             if (atributo === 'dominio_elemental' && !(parseFloat(valor) >= 1) && !(escalaForm && escalaForm.contadorId)) { alert('Domínio elemental: use de 1 a 10 (quantos níveis o Domínio sobe).'); return null; }
             if (atributo === 'reducao_dano_fixa' && !(parseFloat(valor) > 0)) { alert('Redução fixa: use um valor maior que 0 (quantos pontos de dano são negados por golpe).'); return null; }
         }
+        // 💸 Redução de Custo com escopo: só nas técnicas daquele elemento/categoria/polaridade (core/reducaoCustoEscopo.js).
+        if (String(propriedade || '').toLowerCase() === 'reducaocusto') esc = normalizarEscopoDoCusto(escopo) || '';
         // 🔢 Escalas (core/efeitos-resolver.js): por contador e/ou por aliado em campo; fator numérico diferente de 0 (até 1.000.000); dado de dano não escala.
         const escalas = montarEscalasDoEfeito(escalaForm, atributo);
         if (escalas.erro) { alert(escalas.erro); return null; }

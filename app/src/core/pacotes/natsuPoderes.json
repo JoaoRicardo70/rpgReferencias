@@ -94,9 +94,23 @@
      "atributo": "resistencia",
      "propriedade": "base",
      "valor": 20
+    },
+    {
+     "nome": "Custo das habilidades Yin -1/4",
+     "atributo": "todas_energias",
+     "propriedade": "reducaocusto",
+     "valor": 25,
+     "escopo": "pol:yin"
+    },
+    {
+     "nome": "Rukh Negro: custo de Morte e Yin pela metade",
+     "atributo": "todas_energias",
+     "propriedade": "reducaocusto",
+     "valor": 50,
+     "escopo": "pol:yin"
     }
    ],
-   "notasIA": "Imune a elementos primordiais yin; resistente ao nível abaixo do que consegue usar (nenhum dos dois na junção).\nCusto das habilidades yin em 1/4; os ruths negros cortam pela metade o custo de Morte e elementos yin."
+   "notasIA": "Imune a elementos primordiais yin; resistente ao nível abaixo do que consegue usar (nenhum dos dois na junção)."
   },
   {
    "nome": "Fênix",
@@ -386,6 +400,34 @@
      "atributo": "acerto",
      "propriedade": "base",
      "valor": 24
+    },
+    {
+     "nome": "Vantagem em testes de Inteligência",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:inteligencia"
+    },
+    {
+     "nome": "Vantagem em testes de Sabedoria",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:sabedoria"
+    },
+    {
+     "nome": "Vantagem em testes de Carisma",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:carisma"
+    },
+    {
+     "nome": "Vantagem em testes de Energia Espiritual",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "teste:energiaesp"
     }
    ],
    "notasIA": "Vantagem que não pode ser negada em todos os testes que não envolvam status de corpo.\nEscolhe mana, aura ou chakra: -50% de custo nela e -25% nas outras duas (não vale para energia potencial)."
@@ -546,6 +588,13 @@
      "atributo": "resistencia",
      "propriedade": "base",
      "valor": 20
+    },
+    {
+     "nome": "Custo das habilidades Yang -1/4",
+     "atributo": "todas_energias",
+     "propriedade": "reducaocusto",
+     "valor": 25,
+     "escopo": "pol:yang"
     }
    ],
    "notasIA": "Resistência a elementos primordiais yang; custo das habilidades yang em 1/4."
@@ -601,9 +650,43 @@
      "propriedade": "mabs",
      "valor": 18,
      "atributo": "poder_direto"
+    },
+    {
+     "nome": "Resistência a elementos fundidos (Kekkei Genkai)",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 50,
+     "escopo": "cat:kekkei-genkai"
+    },
+    {
+     "nome": "Resistência a elementos fundidos (Kekkei Touta)",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 50,
+     "escopo": "cat:kekkei-touta"
+    },
+    {
+     "nome": "Resistência dividida por 8: Criação",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 87.5,
+     "escopo": "criacao"
+    },
+    {
+     "nome": "Resistência dividida por 8: Destruição",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 87.5,
+     "escopo": "destruicao"
+    },
+    {
+     "nome": "Resistência dividida por 8: Cosmos",
+     "atributo": "reducao_dano",
+     "propriedade": "base",
+     "valor": 87.5,
+     "escopo": "cosmos"
     }
-   ],
-   "notasIA": "Resistência a elementos fundidos; resistência dividindo por 8 (Criação, Destruição e Cosmos)."
+   ]
   },
   {
    "nome": "Fênix do Apocalipse",
@@ -775,6 +858,12 @@
      "atributo": "ver_energia_escondida",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Visão 360º: sem ataque furtivo",
+     "atributo": "imune_sneak",
+     "propriedade": "base",
+     "valor": 1
     }
    ]
   },
@@ -838,9 +927,20 @@
      "atributo": "ver_energia_escondida",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Corpo",
+     "atributo": "corpo",
+     "propriedade": "base",
+     "valor": 200
+    },
+    {
+     "nome": "Aura",
+     "atributo": "aura",
+     "propriedade": "base",
+     "valor": 200
     }
-   ],
-   "notasIA": "+200 nos status de corpo e aura (escolha na ficha quais)."
+   ]
   },
   {
    "nome": "Olho Senju",
@@ -897,9 +997,20 @@
      "atributo": "imune_sneak",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Corpo",
+     "atributo": "corpo",
+     "propriedade": "base",
+     "valor": 300
+    },
+    {
+     "nome": "Chakra",
+     "atributo": "chakra",
+     "propriedade": "base",
+     "valor": 300
     }
-   ],
-   "notasIA": "+300 em todo status de corpo e chakra (escolha na ficha quais)."
+   ]
   },
   {
    "nome": "Sharingan 4T",
@@ -1336,6 +1447,12 @@
      "atributo": "detectar_ilusao",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Visão 360º: sem ataque furtivo",
+     "atributo": "imune_sneak",
+     "propriedade": "base",
+     "valor": 1
     }
    ]
   },
@@ -1592,6 +1709,12 @@
      "atributo": "ver_energia_escondida",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Visão 360º: sem ataque furtivo",
+     "atributo": "imune_sneak",
+     "propriedade": "base",
+     "valor": 1
     }
    ]
   },
@@ -1836,6 +1959,12 @@
      "atributo": "ver_energia_escondida",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Visão 360º: sem ataque furtivo",
+     "atributo": "imune_sneak",
+     "propriedade": "base",
+     "valor": 1
     }
    ],
    "notasIA": "Sharingan + Byakugan + Olho Straach 1 + Olho Senju 1. Economia de energia: metade do custo da energia potencial."
@@ -1886,6 +2015,19 @@
      "atributo": "critico_automatico",
      "propriedade": "base",
      "valor": 1
+    },
+    {
+     "nome": "Dobro de ataques",
+     "atributo": "acao_padrao",
+     "propriedade": "base",
+     "valor": 1
+    },
+    {
+     "nome": "Custo zero no Yin",
+     "atributo": "todas_energias",
+     "propriedade": "reducaocusto",
+     "valor": 100,
+     "escopo": "pol:yin"
     }
    ],
    "subHabilidades": [
@@ -1940,7 +2082,15 @@
     "tipo": "fechada"
    },
    "subHabilidades": [],
-   "notasIA": "Vista em Ketsuda. Confira o tipo (Fechada/Aberta) e a área com a ficha de origem."
+   "notasIA": "Vista em Ketsuda. Confira o tipo (Fechada/Aberta) e a área com a ficha de origem.",
+   "efeitos": [
+    {
+     "nome": "Inimigo com desvantagem dupla ao atacar",
+     "atributo": "desvantagem_atacante",
+     "propriedade": "base",
+     "valor": 2
+    }
+   ]
   },
   {
    "nome": "Oto Patama",
@@ -1957,7 +2107,40 @@
     "tipo": "fechada"
    },
    "subHabilidades": [],
-   "notasIA": "Vista em Pele. Confira o tipo (Fechada/Aberta) e a área com a ficha de origem."
+   "notasIA": "Vista em Pele. Confira o tipo (Fechada/Aberta) e a área com a ficha de origem.",
+   "efeitos": [
+    {
+     "nome": "Dobro de ataques",
+     "atributo": "acao_padrao",
+     "propriedade": "base",
+     "valor": 1
+    },
+    {
+     "nome": "Custo das habilidades de aura pela metade",
+     "atributo": "aura",
+     "propriedade": "reducaocusto",
+     "valor": 50
+    },
+    {
+     "nome": "Incapaz de ficar cego",
+     "atributo": "imune_estado",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "cego"
+    },
+    {
+     "nome": "Sentidos apurados: sem ataque furtivo",
+     "atributo": "imune_sneak",
+     "propriedade": "base",
+     "valor": 1
+    },
+    {
+     "nome": "Sente furtivos e invisíveis na expansão",
+     "atributo": "sentir_presenca",
+     "propriedade": "base",
+     "valor": 10
+    }
+   ]
   }
  ]
 }

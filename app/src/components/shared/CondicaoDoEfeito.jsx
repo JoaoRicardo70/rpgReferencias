@@ -3,6 +3,7 @@ import { opcoesQuandoPara, ehPropriedadeMultiplicador, OPCOES_ESCOPO, ATRIBUTOS_
 import { ESTADOS } from '../../core/condicoes';
 import { ENERGIAS_DO_GOLPE } from '../../core/energiasDaFicha';
 import AlvoDaReducao from './AlvoDaReducao';
+import { GRUPOS_ALVO_CUSTO, normalizarEscopoDoCusto, PROPRIEDADE_REDUCAO_CUSTO } from '../../core/reducaoCustoEscopo';
 import { SKILLS, SAVES } from '../combate/TestesFormContext';
 
 // Condições que não pedem complemento depois dos dois pontos.
@@ -23,6 +24,22 @@ export default function CondicaoDoEfeito({ atributo, propriedade, quando, onQuan
     const baseEscopo = e.base || '';
     const comEscopo = ATRIBUTOS_COM_ESCOPO.includes(atributo);
     const comEscopoEstado = ATRIBUTOS_COM_ESCOPO_ESTADO.includes(atributo);
+    // 💸 Redução de Custo: opcionalmente só nas técnicas de um elemento, categoria ou polaridade (core/reducaoCustoEscopo.js).
+    if (String(propriedade || '').toLowerCase() === PROPRIEDADE_REDUCAO_CUSTO) {
+        return (
+            <div className="condicao-efeito">
+                <label className="condicao-efeito-campo">
+                    <span>Nas técnicas de</span>
+                    <select value={normalizarEscopoDoCusto(escopo) || ''} aria-label="Em quais técnicas a Redução de Custo vale" onChange={ev => onEscopo(ev.target.value)}>
+                        <option value="">Todas as técnicas</option>
+                        {GRUPOS_ALVO_CUSTO.map(g => (
+                            <optgroup key={g.titulo} label={g.titulo}>{g.itens.map(i => <option key={i.id} value={i.id}>{i.rotulo}</option>)}</optgroup>
+                        ))}
+                    </select>
+                </label>
+            </div>
+        );
+    }
     // 🛡️ Redução de dano: não tem "Quando", só contra qual dano ela vale.
     if (ATRIBUTOS_COM_ESCOPO_DANO.includes(atributo)) return <AlvoDaReducao atributo={atributo} valor={escopo} onChange={onEscopo} />;
     // Só os atributos que leem a condição mostram o "Quando" (nos outros ela seria ignorada).

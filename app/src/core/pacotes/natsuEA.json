@@ -519,6 +519,37 @@
      "atributo": "poder_direto",
      "propriedade": "mgeral",
      "valor": 10
+    },
+    {
+     "nome": "EA: Crítico Aprimorado (14)",
+     "atributo": "margem_critico",
+     "propriedade": "base",
+     "valor": 14
+    },
+    {
+     "nome": "EA: Crítico Fatal (19-20)",
+     "atributo": "margem_critico_fatal",
+     "propriedade": "base",
+     "valor": 19
+    },
+    {
+     "nome": "Postura perfeita: vantagem para atacar",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "ataque"
+    },
+    {
+     "nome": "Postura perfeita: inimigo com desvantagem para acertar",
+     "atributo": "desvantagem_atacante",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "aplicaEstados": [
+    {
+     "id": "envenenado",
+     "stacks": 1
     }
    ]
   },
@@ -529,6 +560,37 @@
      "atributo": "poder_direto",
      "propriedade": "mgeral",
      "valor": 20
+    },
+    {
+     "nome": "EA: Crítico Aprimorado (14)",
+     "atributo": "margem_critico",
+     "propriedade": "base",
+     "valor": 14
+    },
+    {
+     "nome": "EA: Crítico Fatal (19-20)",
+     "atributo": "margem_critico_fatal",
+     "propriedade": "base",
+     "valor": 19
+    },
+    {
+     "nome": "Postura perfeita: vantagem para atacar",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "ataque"
+    },
+    {
+     "nome": "Postura perfeita: inimigo com desvantagem para acertar",
+     "atributo": "desvantagem_atacante",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "aplicaEstados": [
+    {
+     "id": "envenenado",
+     "stacks": 1
     }
    ]
   },
@@ -539,6 +601,37 @@
      "atributo": "poder_direto",
      "propriedade": "mgeral",
      "valor": 40
+    },
+    {
+     "nome": "EA: Crítico Aprimorado (14)",
+     "atributo": "margem_critico",
+     "propriedade": "base",
+     "valor": 14
+    },
+    {
+     "nome": "EA: Crítico Fatal (19-20)",
+     "atributo": "margem_critico_fatal",
+     "propriedade": "base",
+     "valor": 19
+    },
+    {
+     "nome": "Postura perfeita: vantagem para atacar",
+     "atributo": "vantagem",
+     "propriedade": "base",
+     "valor": 1,
+     "escopo": "ataque"
+    },
+    {
+     "nome": "Postura perfeita: inimigo com desvantagem para acertar",
+     "atributo": "desvantagem_atacante",
+     "propriedade": "base",
+     "valor": 1
+    }
+   ],
+   "aplicaEstados": [
+    {
+     "id": "envenenado",
+     "stacks": 1
     }
    ]
   }

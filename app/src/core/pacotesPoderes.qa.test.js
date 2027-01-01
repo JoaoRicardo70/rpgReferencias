@@ -18,6 +18,8 @@ const criarModelos = (poderes) => poderes.reduce((mapa, p, i) => {
     return { ...mapa, [m.modelo.id]: m.modelo };
 }, {});
 
+const custosDaFenixNegra = (p) => ['Custo das habilidades Yin -1/4', 'Rukh Negro: custo de Morte e Yin pela metade'].map(n => p.efeitosPassivos.find(e => e.nome === n));
+
 describe('PACOTES_PODERES / poderesDoPacote', () => {
     it('3 pacotes com 9, 13 e 3 itens', () => {
         expect(PACOTES_PODERES.map(p => [p.id, p.bruto.length, poderesDoPacote(p).length])).toEqual([
@@ -65,12 +67,12 @@ describe('chavePoder', () => {
 describe('planoDeEntrega / adicionarPoderesNaFicha', () => {
     it('ficha vazia: todos entram desligados, ids únicos, sem aliases/antigos; 2ª vez nada muda', () => {
         const f = {};
-        expect(adicionarPoderesNaFicha(f, todos(), 5000)).toEqual({ novos: 25, completados: 0, renomeados: 0 });
+        expect(adicionarPoderesNaFicha(f, todos(), 5000)).toEqual({ novos: 25, completados: 0, renomeados: 0, atualizados: 0 });
         expect(f.poderes.every(p => p.ativa === false)).toBe(true);
         expect(new Set(f.poderes.map(p => p.id)).size).toBe(25);
         expect(f.poderes.some(p => 'aliases' in p || 'antigos' in p)).toBe(false);
         const antes = copia(f);
-        expect(adicionarPoderesNaFicha(f, todos(), 9000)).toEqual({ novos: 0, completados: 0, renomeados: 0 });
+        expect(adicionarPoderesNaFicha(f, todos(), 9000)).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 0 });
         expect(f).toEqual(antes);
     });
     it('2ª entrega depois do round trip do Firebase (sem vazios) também não muda nada', () => {
@@ -78,25 +80,28 @@ describe('planoDeEntrega / adicionarPoderesNaFicha', () => {
         adicionarPoderesNaFicha(f, todos(), 5000);
         const volta = semVazios(f);
         const antes = copia(volta);
-        expect(adicionarPoderesNaFicha(volta, todos(), 9000)).toEqual({ novos: 0, completados: 0, renomeados: 0 });
+        expect(adicionarPoderesNaFicha(volta, todos(), 9000)).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 0 });
         expect(volta).toEqual(antes);
     });
     it('alias conta como existente ("Sharingan 4 Tomões")', () => {
         const f = { poderes: [{ id: 1, nome: 'Sharingan 4 Tomões', descricao: 'meu' }] };
         const plano = planoDeEntrega(f, [achar('Sharingan 4T')]);
-        expect(plano).toEqual({ novos: [], completar: [], renomear: [] });
-        expect(adicionarPoderesNaFicha(f, [achar('Sharingan 4T')])).toEqual({ novos: 0, completados: 0, renomeados: 0 });
+        expect({ novos: plano.novos, completar: plano.completar, renomear: plano.renomear }).toEqual({ novos: [], completar: [], renomear: [] });
+        expect(plano.atualizar.map(a => a.naFicha)).toEqual([f.poderes[0]]);
+        expect(adicionarPoderesNaFicha(f, [achar('Sharingan 4T')])).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 1 });
         expect(f.poderes).toHaveLength(1);
+        expect(f.poderes[0].descricao).toBe('meu');
     });
     it('existente sem texto ganha descrição e habilidades que faltam, sem tocar efeitos/multiplicadores', () => {
         const p = achar('Fênix Negra');
         const minha = { id: 'h1', nome: 'POEIRA NEGRA', descricao: 'à mão' };
         const f = { poderes: [{ id: 7, nome: 'Fenix Negra', descricao: '  ', ativa: true, efeitos: [{ atributo: 'forca', propriedade: 'base', valor: 1 }], efeitosPassivos: [{ atributo: 'acerto', propriedade: 'base', valor: 3 }], multiplicadorDano: 7, habilidades: [minha] }] };
-        expect(adicionarPoderesNaFicha(f, [p], 5000)).toEqual({ novos: 0, completados: 1, renomeados: 0 });
+        expect(adicionarPoderesNaFicha(f, [p], 5000)).toEqual({ novos: 0, completados: 1, renomeados: 0, atualizados: 1 });
         const alvo = f.poderes[0];
         expect(alvo).toMatchObject({ id: 7, nome: 'Fenix Negra', ativa: true, multiplicadorDano: 7, descricao: p.descricao });
         expect(alvo.efeitos).toEqual([{ atributo: 'forca', propriedade: 'base', valor: 1 }]);
-        expect(alvo.efeitosPassivos).toEqual([{ atributo: 'acerto', propriedade: 'base', valor: 3 }]);
+        // os do jogador ficam como estavam; do pacote só entram as mecânicas (Redução de Custo), nunca Acerto/CA/Poder direto.
+        expect(alvo.efeitosPassivos).toEqual([{ atributo: 'acerto', propriedade: 'base', valor: 3 }, ...custosDaFenixNegra(p)]);
         expect(alvo.habilidades).toHaveLength(p.habilidades.length);
         expect(alvo.habilidades[0]).toBe(minha);
         expect(new Set(alvo.habilidades.map(h => h.id)).size).toBe(alvo.habilidades.length);
@@ -104,8 +109,9 @@ describe('planoDeEntrega / adicionarPoderesNaFicha', () => {
     it('existente COM texto não é completado', () => {
         const f = { poderes: [{ id: 7, nome: 'Fênix Negra', descricao: 'minha', habilidades: [] }] };
         const antes = copia(f);
-        expect(adicionarPoderesNaFicha(f, [achar('Fênix Negra')])).toEqual({ novos: 0, completados: 0, renomeados: 0 });
-        expect(f).toEqual(antes);
+        const p = achar('Fênix Negra');
+        expect(adicionarPoderesNaFicha(f, [p])).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 1 });
+        expect(f).toEqual({ poderes: [{ ...antes.poderes[0], efeitosPassivos: custosDaFenixNegra(p) }] });
     });
     it('gatilhos só entram se a ficha não tem nenhum (como opcionais)', () => {
         const p = achar('Fênix');
@@ -132,9 +138,10 @@ describe('planoDeEntrega / adicionarPoderesNaFicha', () => {
     it.each(['Domínio Absoluto da Morte', 'Domínio da Morte', 'dominio absoluto da morte'])('renomeia "%s" mantendo o resto', (nome) => {
         const original = { id: 9, nome, descricao: 'minha', categoria: 'expansao', ativa: true, efeitos: [{ atributo: 'forca', propriedade: 'base', valor: 2 }], habilidades: [{ id: 'h', nome: 'x' }], expansaoAtiva: { cenaId: 'c' } };
         const f = { poderes: [copia(original)] };
-        expect(adicionarPoderesNaFicha(f, [dominio()])).toEqual({ novos: 0, completados: 0, renomeados: 1 });
-        expect(f.poderes).toEqual([{ ...original, nome: 'Réquiem da Singularidade' }]);
-        expect(adicionarPoderesNaFicha(f, [dominio()])).toEqual({ novos: 0, completados: 0, renomeados: 0 });
+        expect(adicionarPoderesNaFicha(f, [dominio()])).toEqual({ novos: 0, completados: 0, renomeados: 1, atualizados: 1 });
+        const mecanicas = ['Todos são críticos', 'Dobro de ataques', 'Custo zero no Yin'].map(n => dominio().efeitos.find(e => e.nome === n));
+        expect(f.poderes).toEqual([{ ...original, nome: 'Réquiem da Singularidade', efeitos: [...original.efeitos, ...mecanicas] }]);
+        expect(adicionarPoderesNaFicha(f, [dominio()])).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 0 });
     });
     it('nome antigo e sem texto: completa E renomeia o mesmo item', () => {
         const f = { poderes: [{ id: 9, nome: 'Domínio Absoluto da Morte' }] };
@@ -143,8 +150,8 @@ describe('planoDeEntrega / adicionarPoderesNaFicha', () => {
         expect(f.poderes[0]).toMatchObject({ id: 9, nome: 'Réquiem da Singularidade', descricao: dominio().descricao });
     });
     it('ficha nula e poderes inválidos não quebram', () => {
-        expect(adicionarPoderesNaFicha(null, todos())).toEqual({ novos: 0, completados: 0, renomeados: 0 });
-        expect(planoDeEntrega({}, null)).toEqual({ novos: [], completar: [], renomear: [] });
+        expect(adicionarPoderesNaFicha(null, todos())).toEqual({ novos: 0, completados: 0, renomeados: 0, atualizados: 0 });
+        expect(planoDeEntrega({}, null)).toEqual({ novos: [], completar: [], renomear: [], atualizar: [] });
     });
 });
 

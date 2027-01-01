@@ -42,6 +42,7 @@ import EstagioControle from './EstagioControle';
 import { ContadoresDoPoderEditor, ContadoresNoCartao } from './ContadoresDoPoder';
 import EstagiosMarcosEditor from './EstagiosMarcosEditor';
 import { escalarEfeitosPorEstagio, previaEstagios, getMaximoEstagio, normalizarEstagios } from '../../core/estagios';
+import { normalizarEscopoDoCusto } from '../../core/reducaoCustoEscopo';
 import { AlcaArrastarPoder, AlvoSoltarPoder, MoverPoderGerenciar } from './MoverPoder';
 import { construirArvorePastas, segmentosPasta, chavePastaAberta, NOME_SEM_PASTA } from '../../core/pastas';
 import { rotuloComPolaridade } from '../../core/polaridade';
@@ -92,6 +93,12 @@ import ModoLogia from '../combate/ModoLogia';
 
 const LIMITE_PREVIA_ESTAGIOS = 12;
 const fmtNumero = (v) => (typeof v === 'number' ? (Math.round(v * 10000) / 10000).toLocaleString('pt-BR') : v);
+// Ao trocar o atributo, o escopo fica se ainda servir. Na Redução de Custo o escopo é o elemento das técnicas (core/reducaoCustoEscopo.js)
+// e não depende do atributo (mana, aura...): trocar de energia não pode apagá-lo e virar uma redução para tudo.
+const escopoSobrevive = (escopo, atributo, propriedade) => (String(propriedade || '').toLowerCase() === 'reducaocusto'
+    ? normalizarEscopoDoCusto(escopo) !== null
+    : normalizarEscopo(escopo, atributo) !== null);
+
 // Texto da condição e do escopo de um efeito na lista (vazio se não tiver nenhum).
 const textoCondicaoEfeito = (e) => [e.quando ? ` · quando: ${e.quando.replace(':', ' ')}` : '', e.escopo ? (textoContraDoEfeito(e) || ` · vale em: ${e.escopo.replace(':', ' ')}`) : '', e.escalaContador ? ` · escala: ${e.escalaContador.fator > 0 ? '+' : ''}${e.escalaContador.fator} por ponto do contador` : '', e.valeParaAliados ? ' · vale para aliados em campo' : '', e.valeParaInimigos ? ' · penalidade para os inimigos em campo' : '', e.escalaMovimento ? ` · escala: ${e.escalaMovimento.fator > 0 ? '+' : ''}${e.escalaMovimento.fator} por quadrado percorrido (teto ${e.escalaMovimento.max})` : '', e.escalaAliados ? ` · escala: ${e.escalaAliados.fator > 0 ? '+' : ''}${e.escalaAliados.fator} por aliado em campo${e.escalaAliados.filtro ? ` (${e.escalaAliados.filtro})` : ''}` : ''].join('');
 const textoEfeito = (e) => `${(e.atributo || '').replace(/_/g, ' ').toUpperCase()} ${(e.propriedade || '').toUpperCase()} ${fmtNumero(e.valor)}${e.fixo ? ' (fixo)' : ''}`;
@@ -638,7 +645,7 @@ export function PoderesFormEditor() {
                     </div>
                     <input type="text" className="grimorio-form-efeito-nome" placeholder="Nome do Efeito" value={nomeEfeito} onChange={e => setNomeEfeito(e.target.value)} />
                     <div className="grimorio-form-efeito-linha">
-                        <select value={novoAtr} onChange={e => { setNovoAtr(e.target.value); setNovoProp(ajustarPropriedade(e.target.value, novoProp)); if (normalizarEscopo(novoEscopo, e.target.value) === null) setNovoEscopo(''); }}>
+                        <select value={novoAtr} onChange={e => { setNovoAtr(e.target.value); setNovoProp(ajustarPropriedade(e.target.value, novoProp)); if (!escopoSobrevive(novoEscopo, e.target.value, ajustarPropriedade(e.target.value, novoProp))) setNovoEscopo(''); }}>
                             {ATRIBUTOS_PODERES.map(grupo => (
                                 <optgroup key={grupo.label} label={grupo.label}>
                                     {grupo.options.map(a => <option key={a} value={a}>{a === 'dano_dados' ? 'DADO DE DANO' : a.replace(/_/g, ' ').toUpperCase()}</option>)}
@@ -672,7 +679,7 @@ export function PoderesFormEditor() {
                     </div>
                     <input type="text" className="grimorio-form-efeito-nome" placeholder="Nome do Efeito Passivo" value={nomeEfeitoPassivo} onChange={e => setNomeEfeitoPassivo(e.target.value)} />
                     <div className="grimorio-form-efeito-linha">
-                        <select value={novoAtrPassivo} onChange={e => { setNovoAtrPassivo(e.target.value); setNovoPropPassivo(ajustarPropriedade(e.target.value, novoPropPassivo)); if (normalizarEscopo(novoEscopoPassivo, e.target.value) === null) setNovoEscopoPassivo(''); }}>
+                        <select value={novoAtrPassivo} onChange={e => { setNovoAtrPassivo(e.target.value); setNovoPropPassivo(ajustarPropriedade(e.target.value, novoPropPassivo)); if (!escopoSobrevive(novoEscopoPassivo, e.target.value, ajustarPropriedade(e.target.value, novoPropPassivo))) setNovoEscopoPassivo(''); }}>
                             {ATRIBUTOS_PODERES.map(grupo => (
                                 <optgroup key={grupo.label} label={grupo.label}>
                                     {grupo.options.map(a => <option key={a} value={a}>{a === 'dano_dados' ? 'DADO DE DANO' : a.replace(/_/g, ' ').toUpperCase()}</option>)}

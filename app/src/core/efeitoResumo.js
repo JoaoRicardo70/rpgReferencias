@@ -5,6 +5,7 @@
 // ==========================================
 import { ATRIBUTO_DANO_DADOS, lerDadoDeDano, formatarDadoDeDano, dadoDoEfeito } from './danoDados.js';
 import { textoContraDoEfeito } from './alvoDano.js';
+import { textoEscopoDoCusto } from './reducaoCustoEscopo.js';
 
 export function valorDoEfeitoParaCartao(e) {
     if (!e || typeof e !== 'object') return '+0';
@@ -29,6 +30,8 @@ export function resumirEfeitoParaCartao(e, prefixo = '') {
     if (e.valeParaAliados === true) extras.push('aliados');
     const contra = textoContraDoEfeito(e).trim();
     if (contra) extras.push(contra);
+    const noCusto = textoEscopoDoCusto(e).trim();
+    if (noCusto) extras.push(noCusto);
     const quando = String(e.quando ?? '').trim();
     if (quando && quando !== 'sempre') extras.push(`quando ${quando.replace(/_/g, ' ').replace(':', ' ')}`);
     if (e.escalaContador && typeof e.escalaContador === 'object') extras.push('escala com contador');

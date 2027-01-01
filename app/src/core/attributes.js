@@ -122,7 +122,8 @@ export function getEfeitosDeClasse(ficha) {
 }
 
 export function getBuffs(ficha, statKey, ignorarPassivas = false, avoidLoop = false, ignorarPoderes = false) {
-    let buffs = { base: 0, mbase: 0, mgeral: 0, mformas: 0, mabs: 0, munico: [], reducaoCusto: 0, regeneracao: 0, fontesMgeral: [] };
+    // reducaoCustoEscopo: Reduções de Custo que só valem para técnicas de um elemento/categoria/polaridade (core/reducaoCustoEscopo.js).
+    let buffs = { base: 0, mbase: 0, mgeral: 0, mformas: 0, mabs: 0, munico: [], reducaoCusto: 0, reducaoCustoEscopo: [], regeneracao: 0, fontesMgeral: [] };
     let hasBuff = { mbase: false, mgeral: false, mformas: false, mabs: false };
 
     if (!ficha || !statKey) {
@@ -184,7 +185,10 @@ export function getBuffs(ficha, statKey, ignorarPassivas = false, avoidLoop = fa
                 else if (prop === 'mformas') { buffs.mformas += val; hasBuff.mformas = true; }
                 else if (prop === 'mabs') { buffs.mabs += val; hasBuff.mabs = true; }
                 else if (prop === 'munico') buffs.munico.push(val);
-                else if (prop === 'reducaocusto') buffs.reducaoCusto += val;
+                else if (prop === 'reducaocusto') {
+                    if (e.escopo) buffs.reducaoCustoEscopo.push({ escopo: e.escopo, valor: val, origem: origemNome });
+                    else buffs.reducaoCusto += val;
+                }
                 else if (prop === 'regeneracao') buffs.regeneracao += val;
             }
         }

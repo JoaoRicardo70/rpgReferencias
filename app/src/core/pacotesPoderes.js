@@ -6,6 +6,7 @@
 // Entregar nunca mexe no que a ficha já tem: só acrescenta os que faltam e, nos que já existem SEM texto, completa a descrição, as
 // habilidades de dentro que faltam e os gatilhos (se não tiver nenhum) (efeitos, multiplicadores e valores ajustados à mão ficam como estão).
 // ==========================================
+import { viraPoderDireto } from './multiplicadorComoPoder.js';
 import natsuPoderes from './pacotes/natsuPoderes.json';
 import { prepararItemImportado, montarPoderFinal } from './importadorIA.js';
 import { listarModelos, limparParaModelo, LIMITE_DESCRICAO_MODELO } from './modelosCapacidade.js';
@@ -136,26 +137,71 @@ export function passivasQueValemJa(novos) {
     }).filter(Boolean);
 }
 
+// Passivas que a atualização acrescenta a poderes que já estão na ficha (também valem na hora, mesmo desligados).
+export function passivasDaAtualizacao(atualizar) {
+    return passivasQueValemJa((Array.isArray(atualizar) ? atualizar : [])
+        .filter(a => a && a.faltam && Array.isArray(a.faltam.efeitosPassivos) && a.faltam.efeitosPassivos.length)
+        .map(a => ({ nome: (a.naFicha && a.naFicha.nome) || (a.poder && a.poder.nome), efeitosPassivos: a.faltam.efeitosPassivos })));
+}
+
 const comNomeAntigo = (naFicha, poder) => Array.isArray(poder.antigos) && poder.antigos.map(chavePoder).includes(chavePoder(naFicha && naFicha.nome));
 
-// O que entregar faria nessa ficha: { novos: [poder], completar: [{ poder, naFicha }], renomear: [{ poder, naFicha }] }.
+// 🔄 Efeitos do pacote que o poder da ficha ainda não tem, lista a lista (efeitos e efeitosPassivos), comparando pelo nome.
+// O sufixo " → Poder" (core/multiplicadorComoPoder.js) não conta no nome. O que o jogador escreveu ou mudou à mão fica como está.
+// Só entram as mecânicas além dos números (Redução de Custo, Redução de Dano, vantagens, imunidades, percepção, ações...):
+// Acerto, Evasiva, Resistência, CA, Status, energias e Poder direto de um poder que já está na ficha são do jogador (a Fênix e o
+// Rinnegan do Natsu têm os valores dele) e nunca ganham outro igual. E não entra um efeito cujo "lugar" (atributo + propriedade
+// + escopo) a ficha já ocupa com outro nome.
+const chaveDoEfeito = (e) => String((e && e.nome) || '').replace(/\s*→\s*poder\s*$/i, '').trim().toLowerCase();
+const lugarDoEfeito = (e) => {
+    const prop = String((e && e.propriedade) || '').toLowerCase();
+    const atr = String((e && e.atributo) || '').toLowerCase();
+    if (atr === 'poder_direto' || viraPoderDireto(e)) return `poder_direto|${prop}`;
+    return `${atr}|${prop}|${String((e && e.escopo) || '').toLowerCase()}`;
+};
+const MECANICAS_ATUALIZAVEIS = new Set(['reducao_dano', 'reducao_dano_fixa', 'vantagem', 'desvantagem', 'desvantagem_atacante', 'piso_d20',
+    'imune_estado', 'resiste_estado', 'imune_sneak', 'imune_surpresa', 'ver_energia_escondida', 'detectar_ilusao', 'detectar_ilusao_dano',
+    'sentir_presenca', 'perceber_sem_visao', 'percepcao_poder', 'acao_padrao', 'acao_bonus', 'acao_reacao', 'margem_critico',
+    'margem_critico_fatal', 'critico_automatico', 'acerto_automatico', 'converter_elemento', 'expertise']);
+const ehAtualizavel = (e) => String((e && e.propriedade) || '').toLowerCase() === 'reducaocusto' || MECANICAS_ATUALIZAVEIS.has(String((e && e.atributo) || '').toLowerCase());
+const LISTAS_DE_EFEITO = ['efeitos', 'efeitosPassivos'];
+export function efeitosQueFaltam(naFicha, poder) {
+    const saida = {};
+    LISTAS_DE_EFEITO.forEach((lista) => {
+        const doPacote = Array.isArray(poder && poder[lista]) ? poder[lista] : [];
+        if (!doPacote.length) return;
+        // Nome e lugar valem para o poder inteiro: o mesmo efeito já escrito na outra lista (ativo x passivo) não entra de novo.
+        const daFicha = LISTAS_DE_EFEITO.flatMap(l => (Array.isArray(naFicha && naFicha[l]) ? naFicha[l].filter(Boolean) : []));
+        const nomes = new Set(daFicha.map(chaveDoEfeito));
+        const lugares = new Set(daFicha.map(lugarDoEfeito));
+        const faltam = doPacote.filter(e => e && ehAtualizavel(e) && chaveDoEfeito(e) && !nomes.has(chaveDoEfeito(e)) && !lugares.has(lugarDoEfeito(e)));
+        if (faltam.length) saida[lista] = faltam;
+    });
+    return saida;
+}
+
+// O que entregar faria nessa ficha: { novos: [poder], completar: [{ poder, naFicha }], renomear: [{ poder, naFicha }],
+// atualizar: [{ poder, naFicha, faltam }] } — "atualizar" = já existe e o pacote ganhou efeitos que ele ainda não tem.
 // "Completar" = já existe na ficha sem descrição: ganha o texto, as habilidades de dentro que faltam e (se não tiver nenhum) as formas e os gatilhos.
 export function planoDeEntrega(ficha, poderes) {
     const novos = [];
     const completar = [];
     const renomear = [];
+    const atualizar = [];
     (Array.isArray(poderes) ? poderes : []).forEach((p) => {
         const naFicha = achouNaFicha(ficha, p);
         if (!naFicha) { novos.push(p); return; }
         if (comNomeAntigo(naFicha, p)) renomear.push({ poder: p, naFicha });
         if (semTexto(naFicha) && (String(p.descricao || '').trim() || habilidadesQueFaltam(naFicha, p).length)) completar.push({ poder: p, naFicha });
+        const faltam = efeitosQueFaltam(naFicha, p);
+        if (Object.keys(faltam).length) atualizar.push({ poder: p, naFicha, faltam });
     });
-    return { novos, completar, renomear };
+    return { novos, completar, renomear, atualizar };
 }
 
-// Entrega na ficha (mutável, dentro do Immer). Devolve { novos, completados, renomeados }. Os novos entram desligados.
+// Entrega na ficha (mutável, dentro do Immer). Devolve { novos, completados, renomeados, atualizados }. Os novos entram desligados.
 export function adicionarPoderesNaFicha(ficha, poderes, prefixoId = Date.now()) {
-    if (!ficha) return { novos: 0, completados: 0, renomeados: 0 };
+    if (!ficha) return { novos: 0, completados: 0, renomeados: 0, atualizados: 0 };
     if (!Array.isArray(ficha.poderes)) ficha.poderes = [];
     const plano = planoDeEntrega(ficha, poderes);
     const base = Number(prefixoId) || Date.now();
@@ -185,5 +231,12 @@ export function adicionarPoderesNaFicha(ficha, poderes, prefixoId = Date.now()) 
         const alvo = ficha.poderes.find(x => x && comNomeAntigo(x, poder));
         if (alvo) alvo.nome = poder.nome;
     });
-    return { novos: plano.novos.length, completados: plano.completar.length, renomeados: plano.renomear.length };
+    // 🔄 Efeitos novos do pacote entram no fim de cada lista; nada é apagado nem trocado.
+    plano.atualizar.forEach(({ naFicha: alvo, faltam }) => {
+        Object.entries(faltam).forEach(([lista, efeitos]) => {
+            if (!Array.isArray(alvo[lista])) alvo[lista] = [];
+            efeitos.forEach(e => alvo[lista].push(JSON.parse(JSON.stringify(e))));
+        });
+    });
+    return { novos: plano.novos.length, completados: plano.completar.length, renomeados: plano.renomear.length, atualizados: plano.atualizar.length };
 }

@@ -23,20 +23,23 @@ const API_TECNICAS = {
 const API_PODERES = {
     tipo: TIPO_PODER, singular: 'poder', plural: 'poderes',
     itens: Pod.poderesDoPacote, foraDosModelos: Pod.poderesForaDosModelos, desatualizados: (itens, modelos) => Pod.modelosDesatualizados(itens, modelos).map(d => ({ tecnica: d.poder, modelo: d.modelo })), paraModelo: Pod.itemParaModelo,
-    faltamNaFicha: (f, itens) => { const p = Pod.planoDeEntrega(f, itens); return new Set([...p.novos, ...p.completar.map(c => c.poder), ...p.renomear.map(c => c.poder)]).size; },
+    faltamNaFicha: (f, itens) => { const p = Pod.planoDeEntrega(f, itens); return new Set([...p.novos, ...p.completar.map(c => c.poder), ...p.renomear.map(c => c.poder), ...p.atualizar.map(c => c.poder)]).size; },
     entregar: (f, itens) => Pod.adicionarPoderesNaFicha(f, itens),
-    // Poderes novos com efeitos "sempre" valem JÁ (mesmo desligados): mostra quais antes de entregar.
+    // Poderes novos com efeitos "sempre" valem JÁ (mesmo desligados), e também as passivas que a atualização acrescenta aos que
+    // já estão na ficha: mostra quais antes de entregar.
     confirmar: (f, itens, quem) => {
-        const ja = Pod.passivasQueValemJa(Pod.planoDeEntrega(f, itens).novos);
+        const plano = Pod.planoDeEntrega(f, itens);
+        const ja = [...Pod.passivasQueValemJa(plano.novos), ...Pod.passivasDaAtualizacao(plano.atualizar)];
         if (ja.length === 0) return true;
         const linhas = ja.map(p => `• ${p.nome}: ${p.efeitos.join(', ')}`).join('\n');
-        return window.confirm(`Estes poderes têm efeitos que valem SEMPRE e já contam na ficha de ${quem} ao entrar (mesmo desligados):\n\n${linhas}\n\nSe a ficha já tem esses bônus escritos com outro nome, eles somam duas vezes. Entregar mesmo assim?`);
+        return window.confirm(`Estes poderes têm efeitos que valem SEMPRE e já contam na ficha de ${quem} ao entrar ou ser atualizados (mesmo desligados):\n\n${linhas}\n\nSe a ficha já tem esses bônus escritos com outro nome, eles somam duas vezes. Entregar mesmo assim?`);
     },
-    textoEntregue: ({ novos = 0, completados = 0, renomeados = 0 }, quem) => {
+    textoEntregue: ({ novos = 0, completados = 0, renomeados = 0, atualizados = 0 }, quem) => {
         const partes = [];
         if (novos) partes.push(`${novos} poder${novos === 1 ? '' : 'es'} novo${novos === 1 ? '' : 's'} (desligado${novos === 1 ? '' : 's'}; os efeitos "sempre" já contam)`);
         if (completados) partes.push(`${completados} que já existia${completados === 1 ? '' : 'm'} sem texto ganh${completados === 1 ? 'ou' : 'aram'} a descrição e as habilidades de dentro`);
         if (renomeados) partes.push(`${renomeados} com o nome antigo ganh${renomeados === 1 ? 'ou' : 'aram'} o nome novo`);
+        if (atualizados) partes.push(`${atualizados} que já existia${atualizados === 1 ? '' : 'm'} ganh${atualizados === 1 ? 'ou' : 'aram'} os efeitos novos do pacote`);
         return `✔ No Grimório de ${quem}: ${partes.join('; ')}. Os efeitos que já estavam na ficha não mudaram.`;
     },
 };
@@ -124,10 +127,10 @@ function LinhaPacote({ pacote, modelos, carregado, api = API_TECNICAS }) {
     const entregar = useCallback(() => {
         if (!aluno) return;
         if (api.confirmar && !api.confirmar(fichaDe(aluno), tecnicas, aluno)) return;
-        let r = { novos: 0, completados: 0, renomeados: 0 };
+        let r = { novos: 0, completados: 0, renomeados: 0, atualizados: 0 };
         const aplicou = updateFichaAlvo(aluno, (f) => { r = api.entregar(f, tecnicas); });
         if (!aplicou) { setAviso(`Não consegui abrir a ficha de ${aluno}.`); return; }
-        const n = r.novos + r.completados + (r.renomeados || 0);
+        const n = r.novos + r.completados + (r.renomeados || 0) + (r.atualizados || 0);
         if (n > 0) { if (aluno === eu) salvarFichaSilencioso(); else salvarFichaAlvoSilencioso(aluno); }
         setAviso(n ? api.textoEntregue(r, aluno) : `${aluno} já tem ${api.plural === 'técnicas' ? 'todas' : 'todos'}.`);
     }, [api, aluno, eu, fichaDe, tecnicas, updateFichaAlvo]);

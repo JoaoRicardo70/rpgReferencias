@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RelicarioPanel from './RelicarioPanel';
 import useStore from '../../stores/useStore';
+import { EA_LV20 } from '../../core/relicarioEA';
 import { salvarFichaSilencioso } from '../../services/firebase-sync';
 import { irParaCapitulo } from './testeNavegacaoFicha';
 
@@ -49,18 +50,19 @@ describe('RelicarioPanel — Preencher com a EA LV20', () => {
     it('jogador não vê o botão', () => { montar({ nome: 'EA' }, false); expect(botao()).toBeNull(); });
     it('outra arma não mostra o botão', () => { montar({ nome: 'Excalibur' }); expect(botao()).toBeNull(); });
     const listas = () => ({ nome: 'EA', cantico: 'a', passivas: [{ id: 1, texto: 'x' }], runas: [{ id: 2, texto: 'x' }], formas: [{ id: 3, configs: [] }], formasVerdadeiras: [{ id: 4, configs: [] }] });
-    const buff = () => ({ efeitos: [{ atributo: 'poder_direto', propriedade: 'mgeral', valor: 1 }] });
+    // Estágio completo = todos os Buffs da EA e algum estado ao acertar (cópia do documento).
+    const buff = (est) => JSON.parse(JSON.stringify(EA_LV20.efeitosEstados[est]));
     it('EA já completa não mostra o botão', () => {
-        montar({ ...listas(), efeitosEstados: { base: buff(), verdadeira: buff(), fantasma: buff() } });
+        montar({ ...listas(), efeitosEstados: { base: buff('base'), verdadeira: buff('verdadeira'), fantasma: buff('fantasma') } });
         expect(botao()).toBeNull();
     });
     it('Arma Espiritual com Base e Verdadeira preenchidas já está completa (o Fantasma não conta nela)', () => {
-        montar({ ...listas(), efeitosEstados: { base: buff(), verdadeira: buff() } });
+        montar({ ...listas(), efeitosEstados: { base: buff('base'), verdadeira: buff('verdadeira') } });
         expect(botao()).toBeNull();
     });
     it('falta o Buff de um estágio: o botão continua aparecendo', () => {
         // Na Arma Espiritual o estágio Fantasma não entra; falta o Buff da Verdadeira.
-        montar({ ...listas(), efeitosEstados: { base: buff() } });
+        montar({ ...listas(), efeitosEstados: { base: buff('base') } });
         expect(botao()).not.toBeNull();
     });
 });
