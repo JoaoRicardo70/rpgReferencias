@@ -12,6 +12,7 @@
 import { ESTADOS } from './condicoes.js';
 import { TEMAS_REGRAS } from './regrasMesaSexta.js';
 import { HORAS, CLIMAS } from './clima3D.js';
+import { CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, REGRAS_BASE, mesclarCompendio } from './compendioBase.js';
 
 const LIMITE_RECADO_LOCAL = 700;
 const LIMITE_PEDIDO = 160; // um pedido direto é curto; texto longo é conversa
@@ -149,14 +150,28 @@ export function acharTemas(assunto) {
     return pontos.filter(x => x.nota === pontos[0].nota).slice(0, 2).map(x => x.t.id);
 }
 
-// "o que faz X" → item da ficha, estado ou regra, nesta ordem.
-function planoDoAssunto(assunto, { ficha }) {
+// Classe ou regra do Compêndio pelo nome (com o que a mesa criou ou mudou: `compendio` = overridesDoCompendio).
+export function acharNoCompendio(nome, compendio = null) {
+    const alvo = simplificar(nome).replace(/^(?:classe|regra) (?:d[aeo]s? )?/, '');
+    if (!alvo) return null;
+    const ov = compendio || {};
+    for (const [secao, base] of [['classes', [...CLASSES_REGULARES_BASE, ...CLASSES_EXTRA_BASE]], ['regras', REGRAS_BASE]]) {
+        const item = mesclarCompendio(base, ov[secao]).find(i => simplificar(i.nome || i.titulo) === alvo);
+        if (item) return { secao, item };
+    }
+    return null;
+}
+
+// "o que faz X" → item da ficha, estado, regra do guia ou do Compêndio, nesta ordem.
+function planoDoAssunto(assunto, { ficha, compendio }) {
     const s = semArtigo(assunto).replace(/^(?:meu|minha|meus|minhas) /, '').replace(/^(?:poder|habilidade|tecnica|magia|item|arma|forma) /, '');
     if (!s) return null;
     const exato = acharItemPorNome(ficha, s, { parcial: false });
     if (exato) return { id: 'item', args: { item: exato.item.nome } };
     const estado = acharEstado(s);
     if (estado) return { id: 'estado', args: { estado: estado.id } };
+    const doCompendio = acharNoCompendio(s, compendio);
+    if (doCompendio) return { id: 'compendio', args: { secao: doCompendio.secao, nome: doCompendio.item.nome || doCompendio.item.titulo } };
     const temas = acharTemas(s);
     if (temas.length) return { id: 'regra', args: { temas } };
     const parcial = acharItemPorNome(ficha, s);
@@ -297,20 +312,49 @@ const PADROES = [
         const m = /^(?:(?:me )?(?:explica|explique)(?: (?:o que (?:e|faz)|como funciona))?|o que (?:e|eh|sao|faz|fazem|significa)|(?:me )?(?:explica|diz|diga) o que (?:e|faz)|como (?:funciona|funcionam|e que funciona)|(?:qual (?:e )?a )?regras? (?:de|da|do|das|dos|sobre)|pra que serve|para que serve|(?:me )?(?:fala|fale|conta) (?:sobre|mais sobre)|detalhes d[aeo]|descricao d[aeo]) (.+)$/.exec(t);
         return m ? planoDoAssunto(m[1].replace(/ (?:nesse|neste|no) (?:sistema|rpg|app)$/, ''), ctx) : null;
     },
+    // 🎯 Só um detalhe de algo da ficha: "quanto custa X", "qual o dano da X"
+    (t, ctx) => {
+        const m = /^(?:quanto custa(?: usar)?|qual (?:e )?(?:o )?(?:custo|dano|alcance|efeito) d[aeo]s?|quais (?:sao )?(?:os )?efeitos d[aeo]s?) (.+)$/.exec(t);
+        const achado = m && acharItemPorNome(ctx.ficha, semArtigo(m[1]).replace(/^(?:meu|minha) /, ''));
+        return achado ? { id: 'item', args: { item: achado.item.nome } } : null;
+    },
+    (t) => (/^(?:o que (?:voce |vc )?nao (?:entendeu|soube(?: responder)?)|(?:lista(?:r)? |mostra )?(?:as )?frases que (?:voce |vc )?nao entendeu)$/.test(t) ? { id: 'naoEntendi', args: {} } : null),
     (t) => (/^(?:ajuda|help|comandos|o que (?:voce|vc) (?:sabe|consegue|pode) (?:fazer|responder)(?: sem (?:a )?ia)?)$/.test(t) ? { id: 'ajuda', soSemIA: true, args: {} } : null),
     (t) => (/^(?:oi+|ola|opa|e ai|eai|salve|bom dia|boa tarde|boa noite|tudo bem|(?:muito )?obrigad[oa]|valeu|vlw|tchau|ate mais)$/.test(t) || t === '' ? { id: 'conversa', soSemIA: true, args: { tipo: /obrigad|valeu|vlw/.test(t) ? 'obrigado' : /tchau|ate mais/.test(t) ? 'tchau' : 'oi' } } : null),
 ];
 
+// 🔁 Continuação curta da consulta anterior: "e a mana?", "e do Bruno?", "e a aura dele?". `anterior`: o plano que ela acabou de responder.
+const COM_ALVO = ['vital', 'resumo', 'poder'];
+function planoDaContinuacao(t, anterior, ctx) {
+    if (!anterior || !anterior.id || !/^e /.test(t) || t.length > 60) return null;
+    const a = anterior.args || {};
+    const resto = t.slice(2).trim();
+    const vital = new RegExp(`^(?:a |o )?(?:minha |meu )?(?:de )?${V}( del[ea]| d[aeo]s? .+)?$`).exec(resto);
+    if (vital && COM_ALVO.includes(anterior.id)) {
+        const de = String(vital[2] || '').trim();
+        const alvo = !de || /^del[ea]$/.test(de) ? (/^(?:a |o )?(?:minha|meu) /.test(resto) ? '' : a.alvo || '') : pessoaOuEu(de, ctx);
+        return comAlvo('vital', { vital: VITAIS[vital[1]] }, alvo);
+    }
+    if (/^(?:a |o )?(?:minha|meu|eu|a minha|o meu)$/.test(resto) && COM_ALVO.includes(anterior.id)) return { id: anterior.id, args: { ...a, alvo: '' } };
+    const pessoa = acharPessoa(ctx.nomes, resto.replace(/^(?:a|o) (?=d[aeo] )/, ''));
+    if (pessoa && COM_ALVO.includes(anterior.id)) return { id: anterior.id, args: { ...a, alvo: pessoa } };
+    if (pessoa && anterior.id === 'distancia') return { id: 'distancia', args: { ...(a.de ? { de: a.de } : {}), ate: pessoa } };
+    return null;
+}
+
 // O pedido vira { id, args, acao?, soSemIA? } ou null (vai para a IA).
-// ctx: { ficha (null = dados da mesa desligados), nomes (personagens que quem pergunta conhece), isMestre, semIA }.
-export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = false, semIA = false } = {}) {
+// ctx: { ficha (null = dados da mesa desligados), nomes (personagens que quem pergunta conhece), isMestre, semIA,
+//        anterior (plano da última resposta local, para "e a mana?"), compendio (overridesDoCompendio da mesa) }.
+export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = false, semIA = false, anterior = null, compendio = null } = {}) {
     const original = String(texto || '').trim();
     if (!original || /\n/.test(original)) return null;
     const recado = planoDoRecado(original, nomes);
     if (recado) return recado;
     if (original.length > LIMITE_PEDIDO || (original.match(/\?/g) || []).length > 1) return null;
     const t = limparPedido(original);
-    const ctx = { ficha, nomes, isMestre: !!isMestre, semIA: !!semIA };
+    const ctx = { ficha, nomes, isMestre: !!isMestre, semIA: !!semIA, compendio };
+    const continua = planoDaContinuacao(t, anterior, ctx);
+    if (continua) return continua;
     if (PRECISA_DE_IA.test(t)) return ctx.isMestre ? planoDoClima(t) : null;
     for (const padrao of PADROES) {
         const plano = padrao(t, ctx);

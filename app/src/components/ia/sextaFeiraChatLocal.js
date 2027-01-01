@@ -25,6 +25,18 @@ export function salvarPreferenciasChat(pref) {
     try { localStorage.setItem(CHAVE_PREFERENCIAS_CHAT, JSON.stringify(pref)); } catch (e) { /* sem localStorage */ }
 }
 
+// 📝 Frases que ela não soube responder sem a IA (só neste navegador): "o que você não entendeu?" mostra a lista, para ensinar depois.
+const CHAVE_NAO_ENTENDI = 'rpgSextaFeira_naoEntendi';
+const LIMITE_NAO_ENTENDI = 50;
+export function lerNaoEntendi() {
+    try { const v = JSON.parse(localStorage.getItem(CHAVE_NAO_ENTENDI) || '[]'); return Array.isArray(v) ? v.filter(f => typeof f === 'string') : []; } catch (e) { return []; }
+}
+export function anotarNaoEntendi(frase) {
+    const f = String(frase || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    if (!f) return;
+    try { localStorage.setItem(CHAVE_NAO_ENTENDI, JSON.stringify([...lerNaoEntendi().filter(x => x !== f), f].slice(-LIMITE_NAO_ENTENDI))); } catch (e) { /* sem localStorage */ }
+}
+
 // 🔊 Leitura em voz alta: services/falaSexta.js (frase a frase, começando enquanto a resposta ainda chega).
 
 // Cópia local da conversa, separada por mesa (a de uma mesa nunca aparece na outra).

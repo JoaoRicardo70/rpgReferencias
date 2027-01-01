@@ -7,11 +7,11 @@
 // (e só o que foi perguntado), fria com a Vida baixa.
 // Resposta: { texto, fala? (o que a voz lê, se o texto for longo), acao? } ou null (não deu: quem chama decide).
 // ==========================================
-import { CONDICOES_BASE, overridesDoCompendio, mesclarCompendio } from './compendioBase.js';
+import { CONDICOES_BASE, overridesDoCompendio, mesclarCompendio, comTextoDeCodigo } from './compendioBase.js';
 import { definicaoEstadoNovo } from './estadosNovos.js';
 import { nomeDoEstado, iconeDoEstado, condicoesDaFicha, resumoDosEstados } from './condicoes.js';
 import { resumirEfeitoParaCartao } from './efeitoResumo.js';
-import { acharItemPorNome } from './sextaLocal.js';
+import { acharItemPorNome, acharNoCompendio } from './sextaLocal.js';
 
 const LIMITE_LISTA = 30;
 const LIMITE_DESCRICAO = 900;
@@ -119,7 +119,7 @@ const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "qual meu poder?"
 export function respostaSemIA({ motivo = 'soLocal', criacao = false, tom = 'jogador', persona = 'sexta' } = {}) {
     const chefe = persona === 'bb' ? ', Senpai' : tom === 'criador' ? ', chefe' : tom === 'mestre' ? ', Mestre' : '';
     if (criacao) {
-        return `Criar do zero é a parte que eu faço com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Para Poderes e Técnicas dá para seguir sem ela: no Grimório, abra o **Círculo de Invocação (IA)**, copie a instrução, cole em qualquer IA e traga a resposta de volta.`;
+        return `Criar do zero é a parte que eu faço com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : ', e ela não me atendeu agora'}. Para Poderes e Técnicas dá para seguir sem ela (e, para o Mestre, NPC também: "crie o npc Fulano"): no Grimório, abra o **Círculo de Invocação (IA)**, copie a instrução, cole em qualquer IA e traga a resposta de volta.`;
     }
     return motivo === 'soLocal'
         ? `Isso não está no sistema${chefe}, e no modo só local eu não invento. O que eu respondo na hora:\n${EXEMPLOS}`
@@ -264,6 +264,20 @@ export async function responderLocal(plano, { estado = {}, executar, tom = 'joga
             if (!partes.length) return falhou({ erro: '' });
             const texto = partes.join('\n\n');
             return { texto, ...(texto.length > LIMITE_FALA ? { fala: `${cortar(texto.replace(/\*\*[^*]*\*\*\s*/, ''), LIMITE_FALA - 40)} O resto está na tela.` } : {}) };
+        }
+        case 'compendio': {
+            const achado = acharNoCompendio(a.nome, overridesDoCompendio(estado.personagens, ficha));
+            if (!achado) return falhou({ erro: `Não achei "${a.nome}" no Compêndio.` });
+            const i = achado.secao === 'classes' ? comTextoDeCodigo(achado.item) : achado.item;
+            const texto = [
+                `${i.icone ? `${i.icone} ` : ''}**${i.nome || i.titulo}**${i.nome && i.titulo ? ` · ${i.titulo}` : ''}`,
+                cortar(i.desc, LIMITE_DESCRICAO), i.passiva || i.efeito ? `✨ ${[i.passiva, cortar(i.efeito, LIMITE_DESCRICAO)].filter(Boolean).join(': ')}` : '',
+            ].filter(Boolean).join('\n\n');
+            return { texto, ...(texto.length > LIMITE_FALA ? { fala: `${i.nome || i.titulo}. ${cortar(i.desc, LIMITE_FALA - 60)} O resto está na tela.` } : {}) };
+        }
+        case 'naoEntendi': {
+            const frases = (Array.isArray(estado.naoEntendi) ? estado.naoEntendi : []).filter(f => typeof f === 'string' && f);
+            return { texto: frases.length ? `O que eu não soube responder sem a IA, neste aparelho (copie e mande para quem cuida do app me ensinar):\n${frases.slice(-30).map(f => `- ${f}`).join('\n')}` : 'Até agora eu entendi tudo neste aparelho.', fala: 'Coloquei a lista na tela.' };
         }
         case 'distancia': {
             const r = await pedir('medir_distancia', { ate: a.ate, ...(a.de ? { de: a.de } : {}) });

@@ -24,7 +24,9 @@ import { DECLARACOES_CRIACAO, TIPOS_PEDIDO_JOGADOR } from '../../core/sextaFeira
 import { progressoInicial, avancarProgresso } from '../../core/progressoSexta';
 import { NIVEIS_RACIOCINIO, nivelDoPedido, configuracaoDePensamento, rodadasDoNivel, prazoPrimeiroTexto } from '../../core/raciocinioSexta';
 import { entenderLocal, pareceCriacao } from '../../core/sextaLocal';
-import { responderLocal, respostaSemIA } from '../../core/sextaLocalRespostas';
+import { responderLocal, respostaSemIA, limparErro } from '../../core/sextaLocalRespostas';
+import { comecarNpc, criacaoPendente, perguntaDoNpc, avancarNpc, lerNpcColado, ehNpcColado } from '../../core/npcGuiado';
+import { overridesDoCompendio } from '../../core/compendioBase';
 import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
@@ -58,7 +60,7 @@ import { lerDocx } from '../../core/docxTexto';
 import { racaPrincipalVisivel, VIEWER_MESTRE, VIEWER_DONO_JOGADOR } from '../../core/racasVisibilidade';
 
 import useConfigSextaFeira from './useConfigSextaFeira';
-import { PERIODOS_RESUMO, INTERVALO_VERSAO_EDICAO_MS, inicioDoDia, PREFERENCIAS_CHAT_PADRAO, lerPreferenciasChat, salvarPreferenciasChat, chaveChatLocal, marcarPassagem, passagemRecente, marcarChatPendente, limparChatPendente, chatPendente, carregarPdfjs, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS } from './sextaFeiraChatLocal';
+import { PERIODOS_RESUMO, INTERVALO_VERSAO_EDICAO_MS, inicioDoDia, PREFERENCIAS_CHAT_PADRAO, lerPreferenciasChat, salvarPreferenciasChat, chaveChatLocal, marcarPassagem, passagemRecente, marcarChatPendente, limparChatPendente, chatPendente, carregarPdfjs, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS, lerNaoEntendi, anotarNaoEntendi } from './sextaFeiraChatLocal';
 // Reexportados: quem importava daqui continua funcionando.
 export { PERIODOS_RESUMO, PREFERENCIAS_CHAT_PADRAO, baseRanks, extendedLetters, extendedRanks, TODOS_RANKS };
 
@@ -102,6 +104,17 @@ const nomesConhecidos = () => {
     const s = useStore.getState();
     return [s.meuNome, ...Object.keys(s.personagens || {}), ...((s.mapaSexta && s.mapaSexta.tokens) || []).map(t => t && t.nome)].filter(Boolean);
 };
+// O que entenderLocal precisa saber da mesa (com "Dados da mesa" desligado: nada dela).
+const contextoLocal = (mesa, isMestre, historico) => {
+    const s = useStore.getState();
+    const ultima = [...(historico || [])].reverse().find(m => m && m.tipo !== 'recado' && m.role !== 'user');
+    return {
+        ficha: mesa ? s.minhaFicha || null : null, nomes: mesa ? nomesConhecidos() : [], isMestre,
+        anterior: (ultima && ultima.role === 'ai' && ultima.plano) || null,
+        compendio: mesa ? overridesDoCompendio(s.personagens, s.minhaFicha) : null,
+    };
+};
+const TEXTO_NPC_COLADO = '📥 Ficha de NPC colada da outra IA';
 const semInternet = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 // Marca da mensagem que levou a foto da tela (o ↻ Tentar de novo tira uma foto nova).
@@ -1300,16 +1313,63 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // ⚡ SEXTA LOCAL (core/sextaLocal.js): pedido direto (Vida, vez, regra, item, mapa, abrir tela...) é respondido na hora pelo
             // próprio app, com as mesmas ferramentas e permissões, sem chamar a IA. Anexo e foto da tela são sempre da IA.
             const podeLocal = !textoAnexo && !comTela;
+            // 👹 NPC sem a IA (core/npcGuiado.js): perguntas ou a ficha colada de outra IA; sai o mesmo cartão da IA (só Mestre).
+            const montarNpc = async (args, criacao = null) => {
+                const r = await ferramentasBase.executar('propor_npc', args);
+                if (!r || r.erro) return { texto: `Não consegui montar a ficha: ${[limparErro(r && r.erro), ...((r && r.avisos) || [])].join(' ')}`, acao: true, ...(criacao ? { criacao } : {}) };
+                const ajustes = (r.ajustes || []).slice(0, 5).map(a => `- ${a}`).join('\n');
+                return { texto: `👹 **${args.nome}** está pronto para você conferir. Os números saíram da ameaça e da média do grupo; nada entra na mesa até você criar pelo cartão abaixo.${ajustes ? `\n\n${ajustes}` : ''}`, fala: `${args.nome} está pronto. Confira o cartão.`, acao: true };
+            };
+            const perguntarNpc = (criacao, antes = '') => {
+                if (criacao.etapa === 'colar') {
+                    return {
+                        texto: [antes, '📋 Toque em **Copiar instrução**, cole em qualquer IA (ChatGPT, Gemini, Claude...) e depois cole aqui no chat a resposta inteira dela. Eu monto a ficha.'].filter(Boolean).join('\n\n'),
+                        fala: antes || 'Copie a instrução, leve para a outra IA e cole a resposta aqui.', acao: true, criacao, opcoes: ['Perguntas', 'Cancelar'], copiar: 'npc',
+                    };
+                }
+                const p = perguntaDoNpc(criacao);
+                return { texto: [antes, p.texto].filter(Boolean).join('\n\n'), fala: p.fala || p.texto, acao: true, criacao, opcoes: [...p.opcoes, 'Cancelar'] };
+            };
+            const passoDoNpc = async (semIA, soConsulta) => {
+                if (!isMestre) return null;
+                if (ehNpcColado(msgUsuario)) { const lida = lerNpcColado(msgUsuario); return lida.ok ? montarNpc(lida.args) : { texto: lida.erro, acao: true }; }
+                const pendente = criacaoPendente(historicoBase);
+                if (!pendente) {
+                    const nova = comecarNpc(msgUsuario, { semIA });
+                    return nova ? perguntarNpc(nova) : null;
+                }
+                // Outra pergunta ("de quem é a vez?") ou comando ("abre o mapa") no meio da criação: atende e volta para onde estava.
+                const perguntou = /\?\s*$/.test(msgUsuario);
+                const plano = entenderLocal(msgUsuario, { ...contextoLocal(preferencias.mesa, isMestre, historicoBase), semIA });
+                if (plano && (perguntou || plano.acao) && !(soConsulta && plano.acao)) {
+                    const r = await responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, tom: clima.tom, persona, semIA: true });
+                    if (r) { const volta = perguntarNpc(pendente); return { ...volta, texto: `${r.texto}\n\n👹 Voltando ao NPC: ${volta.texto}`, fala: `${r.fala || r.texto} Voltando ao NPC. ${volta.fala}` }; }
+                }
+                // Pergunta que o sistema não sabe: não perde o que já foi respondido. (Uma história pode terminar em "?".)
+                if (perguntou && !(pendente.etapa === 'historia' && msgUsuario.length > 40) && !(pendente.etapa === 'colar' && msgUsuario.includes('{'))) return perguntarNpc(pendente, 'Essa eu não respondo no meio da criação: termine o NPC ou toque em Cancelar.');
+                const passo = avancarNpc(pendente, msgUsuario);
+                if (passo.cancelado) return { texto: 'Criação do NPC cancelada. Nada foi gravado.', acao: true };
+                if (passo.pronto) return montarNpc(passo.pronto, pendente.etapa === 'colar' ? pendente : null);
+                return perguntarNpc(passo.criacao, passo.aviso);
+            };
+            const estadoLocal = { ...(preferencias.mesa ? estadoMesa : { meuNome, isMestre }), naoEntendi: lerNaoEntendi() };
             const tentarLocal = async (semIA, { soConsulta = false } = {}) => {
                 if (!podeLocal) return null;
-                const estadoLocal = preferencias.mesa ? estadoMesa : { meuNome, isMestre };
-                const plano = entenderLocal(msgUsuario, { ficha: estadoLocal.minhaFicha || null, nomes: preferencias.mesa ? nomesConhecidos() : [], isMestre, semIA });
+                const npc = await passoDoNpc(semIA, soConsulta);
+                if (npc) return npc;
+                const plano = entenderLocal(msgUsuario, { ...contextoLocal(preferencias.mesa, isMestre, historicoBase), semIA });
                 if (soConsulta && plano && plano.acao) return null; // nunca repete marcar, abrir, recado ou clima
                 if (!plano || (!preferencias.lore && ['lore', 'quem'].includes(plano.id) && !semIA)) return null;
-                return responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, tom: clima.tom, persona, semIA });
+                const r = await responderLocal(plano, { estado: estadoLocal, executar: ferramentasBase.executar, tom: clima.tom, persona, semIA });
+                return r && !r.acao && !r.erro ? { ...r, plano: { id: plano.id, args: plano.args } } : r;
             };
+            const mensagemLocal = (r) => ({
+                role: 'ai', texto: r.texto, persona, local: r.acao ? 'acao' : 'consulta',
+                ...(r.plano ? { plano: r.plano } : {}), ...(r.criacao ? { criacao: r.criacao } : {}), ...(r.opcoes && r.opcoes.length ? { opcoes: r.opcoes } : {}), ...(r.copiar ? { copiar: r.copiar } : {}),
+                ...(propostasDoTurno.length ? { propostas: propostasDoTurno } : {}),
+            });
             const publicarLocal = (r) => {
-                setHistorico(prev => [...prev, { role: 'ai', texto: r.texto, persona, local: r.acao ? 'acao' : 'consulta' }]);
+                setHistorico(prev => [...prev, mensagemLocal(r)]);
                 falaGradual?.terminar(r.fala || r.texto);
                 return true;
             };
@@ -1319,12 +1379,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 if (soLocal) {
                     // Sem chave neste aparelho: o aviso com o botão 🔑 (a pessoa pode querer a IA). Com "Só local" ligado, ela diz o que sabe.
                     if (!preferencias.soLocal) { falaGradual?.terminar(''); avisarSemChave(); return false; }
+                    if (!pareceCriacao(msgUsuario)) anotarNaoEntendi(msgUsuario);
                     return publicarLocal({ texto: respostaSemIA({ motivo: 'soLocal', criacao: pareceCriacao(msgUsuario), tom: clima.tom, persona }), fala: 'Isso não está no sistema.' });
                 }
             }
             socorroLocal = async () => {
+                propostasDoTurno.length = 0; // os cartões da resposta que falhou não vêm junto
                 const r = await tentarLocal(true, { soConsulta: true });
-                return r && !r.erro ? r : null;
+                return r && !r.erro ? { ...r, mensagem: mensagemLocal(r) } : null;
             };
             if (semInternet()) { const e = new Error('Sem internet.'); e.rede = true; throw e; }
             // 🛠️ Erros das propor_* deste turno (core/cartaoPrometido.js): viram aviso se nenhum cartão sair.
@@ -1409,7 +1471,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             // conversa, marcado como cortado, e o ↻ Tentar de novo do erro logo abaixo refaz a resposta inteira.
             const parcial = String(err?.textoParcial || '').trim();
             if (socorro) {
-                setHistorico(prev => [...prev, { role: 'ai', texto: socorro.texto, persona, local: 'consulta' }]);
+                setHistorico(prev => [...prev, socorro.mensagem]);
                 return true;
             }
             if (semResposta) {
@@ -1451,9 +1513,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // ⚡ O app sabe responder isto sem a IA? (sem chave: decide entre responder e mostrar o aviso da 🔑; services/chamadaSexta.js usa na voz)
     const respondeSemIA = useCallback((texto) => {
         if (preferencias.soLocal) return !!String(texto || '').trim();
-        const plano = entenderLocal(texto, { ficha: preferencias.mesa ? useStore.getState().minhaFicha : null, nomes: preferencias.mesa ? nomesConhecidos() : [], isMestre, semIA: true });
+        if (isMestre && (criacaoPendente(historico) || ehNpcColado(texto) || comecarNpc(texto, { semIA: true }))) return true;
+        const plano = entenderLocal(texto, { ...contextoLocal(preferencias.mesa, isMestre, historico), semIA: true });
         return !!plano && plano.id !== 'conversa';
-    }, [preferencias.soLocal, preferencias.mesa, isMestre]);
+    }, [preferencias.soLocal, preferencias.mesa, isMestre, historico]);
 
     // Envia o que está digitado (com anexo), ou `textoDireto` (atalhos, 🎤) sem mexer no campo.
     // `opcoes.porVoz`: a pergunta veio do microfone, então a resposta também é falada.
@@ -1477,7 +1540,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         if (!direto) { setMensagem(''); setArquivoTexto(''); setNomeArquivo(''); }
         if (comTela) setVerTela(false);
 
-        const comArquivo = nomeAnexo ? `${msgUsuario || 'Analise o documento anexado.'}\n📄 [Arquivo: ${nomeAnexo}]` : msgUsuario;
+        // A ficha colada é grande: na conversa fica só um aviso (o texto inteiro segue em msgUsuario).
+        const colado = !textoAnexo && isMestre && (ehNpcColado(msgUsuario) || (criacaoPendente(historico)?.etapa === 'colar' && msgUsuario.length > 400 && msgUsuario.includes('{')));
+        const comArquivo = colado ? TEXTO_NPC_COLADO : nomeAnexo ? `${msgUsuario || 'Analise o documento anexado.'}\n📄 [Arquivo: ${nomeAnexo}]` : msgUsuario;
         const displayMsg = comTela ? `${comArquivo}\n${MARCA_TELA}` : comArquivo;
         ultimoPedidoRef.current = { displayMsg, msgUsuario, textoAnexo, nomeAnexo, comTela };
         // Histórico ANTES desta mensagem: vai junto pro Gemini como memória da conversa.
@@ -1485,7 +1550,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         setHistorico(prev => [...prev, { role: 'user', texto: displayMsg }]);
         // Devolve se a Sexta-Feira respondeu (a chamada 📞 desliga quando a IA falha: services/chamadaSexta.js).
         return processarEnvio({ msgUsuario, textoAnexo, nomeAnexo, historicoBase, falarResposta: !!opcoes?.porVoz, comTela });
-    }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio, podeVerTela, verTela, respondeSemIA, preferencias.soLocal, persona]);
+    }, [mensagem, arquivoTexto, nomeArquivo, carregando, iaConfigurada, avisarSemChave, historico, processarEnvio, podeVerTela, verTela, respondeSemIA, preferencias.soLocal, persona, isMestre]);
 
     // 📝 RESUMO DE SESSÃO (só Mestre): junta o feed de combate e as falas transcritas do período,
     // pede à Sexta-Feira uma crônica e sugere onde guardar nos Registros (o Mestre confirma no
@@ -1563,7 +1628,12 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         await processarEnvio({ ...pedido, forcarIA, historicoBase: [...historico.slice(0, idx), ...recadosGuardados] });
     }, [carregando, iaConfigurada, avisarSemChave, historico, resumirSessao, processarEnvio]);
     const tentarDeNovo = useCallback(() => refazerPedido(), [refazerPedido]);
-    const perguntarAIA = useCallback(() => refazerPedido({ forcarIA: true }), [refazerPedido]);
+    const perguntarAIA = useCallback(() => {
+        // A resposta local não serviu: a frase também entra na lista do que ela precisa aprender.
+        const pergunta = [...historico].reverse().find(m => m && m.role === 'user');
+        if (pergunta) anotarNaoEntendi(pergunta.texto);
+        return refazerPedido({ forcarIA: true });
+    }, [refazerPedido, historico]);
 
     // 🛠️ CRIAÇÃO COM CONFIRMAÇÃO (core/sextaFeiraCriacao.js): as propostas ficam na própria resposta
     // (msg.propostas) com um estado: nova -> aplicada (Mestre) | enviada (jogador, aguarda o Mestre)

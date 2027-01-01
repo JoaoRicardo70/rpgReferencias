@@ -9,6 +9,7 @@ import { falar, temVoz } from '../../services/falaSexta';
 import { lerChamada, assinarChamada, registrarConversa, retomarChamada, podeOuvir, comecarAOuvir, pararEEnviar, interromperEOuvir, alternarChamada } from '../../services/chamadaSexta';
 import { statusDaChamada } from '../../core/chamadaSexta';
 import MarkdownSexta from './MarkdownSexta';
+import { montarPromptNpc } from '../../core/npcGuiado';
 import { ROTULO_TIPO, descreverDestinoPedido } from '../../core/sextaFeiraCriacao';
 import { regrasSemMecanica, pedidoParaEncaixar } from '../../core/revisaoProposta';
 import DetalhesCriacao from './DetalhesCriacao';
@@ -337,6 +338,21 @@ function AprovarTodos({ propostas, msgIdx }) {
     );
 }
 
+// 📋 Instrução para criar o NPC em outra IA (core/npcGuiado.js). Sem acesso à área de transferência, o texto aparece para copiar à mão.
+function CopiarInstrucaoNpc({ dados }) {
+    const [estado, setEstado] = useState('');
+    const texto = useMemo(() => montarPromptNpc(dados), [dados]);
+    const copiar = useCallback(async () => {
+        try { await navigator.clipboard.writeText(texto); setEstado('copiado'); } catch (e) { setEstado('manual'); }
+    }, [texto]);
+    return (
+        <>
+            <button type="button" className="sexta-chip-btn azul" onClick={copiar}>{estado === 'copiado' ? '✅ Copiada' : '📋 Copiar instrução'}</button>
+            {estado === 'manual' && <textarea className="input-neon sexta-msg-instrucao" readOnly aria-label="Instrução para a outra IA" value={texto} onFocus={e => e.target.select()} />}
+        </>
+    );
+}
+
 function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
     const ctx = useAIForm();
     const papel = msg.role === 'user' ? 'user' : msg.role === 'erro' ? 'erro' : 'ai';
@@ -355,6 +371,12 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
                     <button type="button" className="sexta-chip-btn vermelho sexta-msg-retry" onClick={ctx.tentarDeNovo} disabled={ctx.carregando}>↻ Tentar de novo</button>
                 )}
             </div>
+            {papel === 'ai' && ultima && ctx && (msg.copiar === 'npc' || (Array.isArray(msg.opcoes) && msg.opcoes.length > 0)) && (
+                <div className="sexta-msg-opcoes" role="group" aria-label="Respostas rápidas">
+                    {msg.copiar === 'npc' && <CopiarInstrucaoNpc dados={msg.criacao?.dados} />}
+                    {(msg.opcoes || []).map(o => <button key={o} type="button" className="sexta-chip-btn" disabled={ctx.carregando} onClick={() => ctx.enviarMensagem(o)}>{o}</button>)}
+                </div>
+            )}
             {papel === 'ai' && Array.isArray(msg.propostas) && <AprovarTodos propostas={msg.propostas} msgIdx={msgIdx} />}
             {papel === 'ai' && Array.isArray(msg.propostas) && msg.propostas.map(p => (
                 <CartaoProposta key={p.id} proposta={p} msgIdx={msgIdx} />
