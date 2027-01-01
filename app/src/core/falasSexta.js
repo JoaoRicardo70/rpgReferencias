@@ -135,6 +135,67 @@ const COMENTARIOS = {
         jogador: ['Vai lutar na base da boa vontade?', 'Tudo desligado. Ousado.'],
         bb: ['Tudo apagadinho, Senpai~'],
     },
+    // 🎮 Ordens na ficha (core/comandosSexta.js): uma fala por tipo, às vezes
+    ordemLigar: {
+        criador: ['Brilha aí, chefe.', 'Ligado. Ninguém na mesa pediu por isso, chefe.', 'Agora sim, chefe. Faz barulho.'],
+        mestre: ['Ligado, Mestre. Eles que se virem.', 'Pronto, Mestre. Hora do susto.'],
+        jogador: ['Ligado. Agora tente acertar alguém.', 'Bonito. Espero que saiba usar.', 'Ligado. O drama ficou por sua conta.'],
+        bb: ['Ligadinho, Senpai! Cadê as vítimas?', 'Luzes acesas, Senpai~'],
+    },
+    ordemEquipar: {
+        criador: ['Na mão, chefe. A ponta é pro outro lado.', 'Combina com você, chefe.'],
+        mestre: ['Em mãos, Mestre.'],
+        jogador: ['Segure pelo lado certo desta vez.', 'Equipado. A coragem vem separada.'],
+        bb: ['Que elegância, Senpai~'],
+    },
+    ordemDano: {
+        criador: ['Ai. Cuidado aí, chefe.', 'Essa eu senti daqui, chefe.', 'Vou fingir que foi estratégia, chefe.'],
+        mestre: ['Anotado, Mestre. Sem remorso.', 'Essa deixou marca, Mestre.'],
+        jogador: ['Doeu? Imagino.', 'Registrado. Como sempre.', 'Esquivar. Anote a palavra.'],
+        bb: ['Ui! Fufufu~', 'De novo, Senpai! De novo!'],
+    },
+    ordemCura: {
+        criador: ['Melhor assim, chefe.', 'Inteirinho de novo. Quase, chefe.'],
+        mestre: ['Misericórdia, Mestre? Que novidade.', 'Feito, Mestre. Eles vão estranhar a gentileza.'],
+        jogador: ['Curado. Até a próxima decisão ruim.', 'Pronto. Não é um convite para apanhar mais.'],
+        bb: ['Curou, Senpai? Que estraga-prazeres~'],
+    },
+    ordemEnergia: {
+        criador: ['Conta fechada, chefe.', 'Anotado, chefe. O tanque agradece o aviso.'],
+        mestre: ['Conta feita, Mestre.'],
+        jogador: ['Descontado. Espero que tenha valido.', 'Conta feita. De nada.'],
+        bb: ['Contadinho, Senpai~'],
+    },
+    ordemRecarga: {
+        criador: ['Tanque agradecido, chefe.', 'Mais combustível pro estrago, chefe.'],
+        mestre: ['Reserva de volta, Mestre.'],
+        jogador: ['Recuperado. Tente fazer durar desta vez.', 'Mais energia. Os alvos continuam no mesmo lugar.'],
+        bb: ['Recarregou, Senpai! Gasta logo~'],
+    },
+    ordemEstado: {
+        criador: ['Anotado, chefe. Trata disso depois.'],
+        mestre: ['Marcado, Mestre. Que maldade bonita.', 'Feito, Mestre. Vai doer.'],
+        jogador: ['Marcado. Mais um para a coleção.'],
+        bb: ['Marcadinho, Senpai. Que cruel~ Adorei.'],
+    },
+    ordemTurno: {
+        criador: ['Respira, chefe. Deixa eles sofrerem um pouco.'],
+        mestre: ['Roda a mesa, Mestre.', 'Próximo da fila, Mestre.'],
+        jogador: ['Passado. Use a espera para pensar.', 'Pronto. Alguém mais decidido, por favor.'],
+        bb: ['Próximo! A fila anda, Senpai~'],
+    },
+    desfeito: {
+        criador: ['Nunca aconteceu, chefe.', 'Apaguei as provas, chefe.'],
+        mestre: ['Como se nada tivesse acontecido, Mestre.'],
+        jogador: ['Apagado. Da ficha, não da minha memória.', 'Desfeito. Pena que a vida não tem esse botão.'],
+        bb: ['Ctrl+Z, Senpai~ Ninguém viu. Só eu.'],
+    },
+    desistiu: {
+        criador: ['Mudou de ideia, chefe? Acontece com os gênios.'],
+        mestre: ['Como quiser, Mestre.'],
+        jogador: ['Indecisão. Anotado.', 'Ótimo. Me fez ler à toa.'],
+        bb: ['Desistiu, Senpai? Que fofo~'],
+    },
     // ✅ Ações: sempre comenta
     feito: {
         criador: ['Feito, chefe.', 'Pronto, chefe.', 'Resolvido, chefe. Próximo.', 'Já foi, chefe. Mais rápido que você pensando.', 'Às ordens, chefe.'],

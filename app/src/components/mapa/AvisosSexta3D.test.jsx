@@ -2,13 +2,14 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
 import AvisosSexta3D from './AvisosSexta3D.jsx';
+import { ESPERA_FOTO_MS } from '../../hooks/useAvisosSexta';
 import useStore from '../../stores/useStore';
 import { CARENCIA_AVISOS, DURACAO_AVISO, CHAVE_VOZ } from '../../core/avisosSexta';
 
 const ficha = (atual) => ({ vida: { base: 100, atual } });
 const ordemCom = (idx) => ({ combateAtivo: true, rodadaAtual: 1, turnoAtualIndex: idx, ordem: [{ nome: 'A' }, { nome: 'B' }, { nome: 'Ana' }] });
 
-const ajustar = (parcial) => act(() => { useStore.setState(parcial); });
+const ajustar = (parcial) => { act(() => { useStore.setState(parcial); }); act(() => { vi.advanceTimersByTime(ESPERA_FOTO_MS); }); };
 
 describe('AvisosSexta3D', () => {
     let speak;
@@ -80,13 +81,14 @@ describe('AvisosSexta3D', () => {
         expect(localStorage.getItem(CHAVE_VOZ)).toBe('1');
         expect(screen.getByText('🔊')).toBeTruthy();
         ajustar({ minhaFicha: ficha(20) });
-        expect(speak).toHaveBeenCalledTimes(1);
-        expect(speak.mock.calls[0][0].text).toMatch(/20%/);
-        expect(speak.mock.calls[0][0].text).not.toMatch(/⚠/);
+        const falado = () => speak.mock.calls.map(c => c[0].text).join(' '); // a voz dela sai frase a frase
+        expect(falado()).toMatch(/20%/);
+        expect(falado()).not.toMatch(/⚠/);
+        const vezes = speak.mock.calls.length;
         fireEvent.click(screen.getByText('🔊'));
         expect(localStorage.getItem(CHAVE_VOZ)).toBe('0');
         ajustar({ minhaFicha: ficha(5) });
-        expect(speak).toHaveBeenCalledTimes(1);
+        expect(speak).toHaveBeenCalledTimes(vezes);
     });
 
     it('lê voz ligada do localStorage ao montar', () => {

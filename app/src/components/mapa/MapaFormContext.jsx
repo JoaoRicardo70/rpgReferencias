@@ -1964,6 +1964,7 @@ export function MapaFormProvider({ children }) {
     const chaveResumoTurno = `${cenaRenderId}#${turnoAtualIndex}#${combateAtivo ? rodadaAtual : 0}#${ordemIniciativa.map(e => `${e.id}:${e.nome}:${e.iniciativa}`).join('|')}#${foraDaOrdem.map(e => `p:${e.id}:${e.nome}`).join('|')}`;
     useEffect(() => {
         useStore.getState?.()?.setResumoTurnoMapa?.({
+            cenaId: cenaRenderId,
             ordem: ordemIniciativa.map(e => ({ id: e.id, nome: e.nome, iniciativa: e.iniciativa, chave: chaveEntidadeTurno(e) })),
             turnoAtualIndex,
             foraDaOrdem,

@@ -530,7 +530,7 @@ export default function Tabuleiro3D({ mapSize, tokens, moverJogador, mapUrl, ins
             </div>
             <AjudaControles3D aberta={ajudaAberta} aoFechar={fecharAjuda} temPersonagem={focoNoMapa} />
             {/* 🔔 A Sexta-Feira avisa sozinha: Vida baixa, sua vez, você é o próximo. */}
-            <AvisosSexta3D />
+            <AvisosSexta3D ativo={naTela} />
             {pingArmado && (
                 <div className="camera3d-dica">📍 clique na casa que todos devem olhar · G marca onde o mouse aponta</div>
             )}

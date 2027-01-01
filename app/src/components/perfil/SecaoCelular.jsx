@@ -92,7 +92,7 @@ export default function SecaoCelular({ config }) {
                     )}
                     <label className="config-linha config-linha-check">
                         <input type="checkbox" checked={config.notificarSexta} onChange={e => salvarConfig({ notificarSexta: e.target.checked })} />
-                        <span className="config-rotulo">Quando a Sexta-Feira (ou a BB) responder</span>
+                        <span className="config-rotulo">Quando a Sexta-Feira (ou a BB) responder ou for a sua vez</span>
                     </label>
                     <label className="config-linha config-linha-check">
                         <input type="checkbox" checked={config.notificarRecados} onChange={e => salvarConfig({ notificarRecados: e.target.checked })} />

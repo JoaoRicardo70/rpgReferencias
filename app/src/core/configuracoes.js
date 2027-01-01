@@ -31,13 +31,16 @@ export const PADROES_CONFIG = {
     dadoMao: false,
     // 🔔 Notificações no celular/PC (core/notificacoes.js), com o app em segundo plano: resposta da Sexta/BB e recados.
     notificarSexta: true,
-    notificarRecados: true
+    notificarRecados: true,
+    // 🔔 O que a Sexta-Feira avisa sozinha (core/avisosSexta.js): tudo, só o essencial ou nada.
+    avisosSexta: 'tudo'
 };
 
 export const OPCOES_ENUM_CONFIG = {
     dadoModo: ['fisica', 'simples', 'desligado'],
     dadoEfeitos: ['intensos', 'suaves', 'desligados'],
     vozSexta: ['azure', 'neural', 'navegador'],
+    avisosSexta: ['tudo', 'essencial', 'nada'],
     vozAzureNome: IDS_VOZES_AZURE,
     vozNeuralNome: IDS_VOZES_NEURAIS
 };

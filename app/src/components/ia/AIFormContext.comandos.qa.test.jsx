@@ -70,7 +70,7 @@ describe('confirmar, cancelar e mudar de assunto', () => {
         so();
         const r = await enviar('liga a Fênix Verde');
         await enviar('não', r);
-        expect(ultima(r).texto).toBe('Certo, não mexi em nada.');
+        expect(ultima(r).texto).toMatch(/^Certo, não mexi em nada\./);
         await enviar('sim', r);
         expect(fenix()).toBe(false);
     });

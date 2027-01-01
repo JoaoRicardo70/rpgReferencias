@@ -98,6 +98,15 @@ function SecaoAudio({ config }) {
                 </label>
             )}
             {avisoVoz && <p className="config-aviso" role="status">{avisoVoz}</p>}
+            <label className="config-linha">
+                <span className="config-rotulo">🔔 Avisos da Sexta-Feira</span>
+                <select className="input-neon config-select" value={config.avisosSexta} onChange={e => salvarConfig({ avisosSexta: e.target.value })} aria-label="O que a Sexta-Feira avisa sozinha">
+                    <option value="tudo">Tudo</option>
+                    <option value="essencial">Só o importante (Vida, sua vez, escudo, Poder que vai apagar)</option>
+                    <option value="nada">Nada</option>
+                </select>
+                <span className="config-dica">Ela avisa no tabuleiro 3D e, no resto do app, num balão em cima do botão dela.</span>
+            </label>
             <label className="config-linha config-linha-check">
                 <input type="checkbox" checked={config.interromperFalando} onChange={e => salvarConfig({ interromperFalando: e.target.checked })} />
                 <span className="config-rotulo">📞 Interromper a Sexta-Feira falando por cima</span>

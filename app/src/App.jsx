@@ -32,6 +32,7 @@ import AudioVozGlobal from './components/comunicacao/AudioVozGlobal';
 import Sidebar from './components/layout/Sidebar';
 import AbaCarregavel from './components/layout/AbaCarregavel';
 import BotaoSextaFeira from './components/ia/BotaoSextaFeira';
+import AvisosSextaBalao from './components/ia/AvisosSextaBalao';
 import PaletaNavegacao from './components/layout/PaletaNavegacao';
 import SessaoInfo from './components/layout/SessaoInfo';
 import OrbeNavegacao from './components/layout/OrbeNavegacao';
@@ -467,6 +468,7 @@ export default function App() {
                 <IndicadorGravacao />
                 {gavetaAberta && <GavetaMesa />}
                 {!naAbaOraculo && <BotaoSextaFeira />}
+                <LimiteDeErro area="Os avisos da Sexta-Feira" compacto><AvisosSextaBalao /></LimiteDeErro>
                 {!naAbaOraculo && (sextaGavetaAberta || sextaMontada) && (
                     <Suspense fallback={sextaGavetaAberta ? <div className="sexta-gaveta" role="status">Abrindo a Sexta-Feira...</div> : null}>
                         <GavetaSextaFeira aberta={sextaGavetaAberta} />

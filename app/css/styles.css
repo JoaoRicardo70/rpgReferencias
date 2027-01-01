@@ -5262,11 +5262,22 @@ body:has(.agarrao-barra) .mapa-3d-cartao, body:has(.ilusao-sentidos) .mapa-3d-ca
 .avisos-sexta3d-item.nivel-destaque { border-color: rgba(255, 0, 170, 0.6); border-left-color: #ff00aa; box-shadow: 0 0 18px rgba(255, 0, 170, 0.25); }
 .avisos-sexta3d-quem { grid-column: 1; font-size: 0.7em; letter-spacing: 0.08em; text-transform: uppercase; color: #00ffcc; }
 .avisos-sexta3d-texto { grid-column: 1; font-weight: bold; font-size: 0.95em; }
+.avisos-sexta3d-detalhe { grid-column: 1; margin-top: 3px; font-size: 0.82em; color: #a9bdd6; }
+.avisos-sexta3d-pergunta { grid-column: 1; justify-self: start; margin-top: 6px; min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid rgba(0, 255, 204, 0.5); background: rgba(0, 255, 204, 0.08); color: #c8fff3; font-family: inherit; font-size: 0.82em; text-align: left; cursor: pointer; }
+.avisos-sexta3d-pergunta:hover, .avisos-sexta3d-pergunta:focus-visible { background: rgba(0, 255, 204, 0.2); color: #fff; }
+.persona-bb .avisos-sexta3d-quem { color: #ff66cc; }
 .avisos-sexta3d-fechar { grid-column: 2; grid-row: 1 / span 2; width: 26px; height: 26px; border: none; border-radius: 6px; background: transparent; color: #8aa0b8; cursor: pointer; font-size: 0.9em; }
 .avisos-sexta3d-fechar:hover, .avisos-sexta3d-fechar:focus-visible { color: #fff; background: rgba(255, 255, 255, 0.08); }
 .avisos-sexta3d-voz { pointer-events: auto; width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(0, 255, 204, 0.45); background: rgba(6, 10, 20, 0.85); color: #e6f1ff; cursor: pointer; }
 .avisos-sexta3d-voz.ativo { border-color: #00ffcc; box-shadow: 0 0 8px rgba(0, 255, 204, 0.4); }
 @keyframes avisosSexta3dEntra { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+/* 💬 O mesmo aviso fora do 3D: um balão que sai do botão da Sexta-Feira (em cima do indicador da chamada, quando há uma). */
+.sexta-balao { position: fixed; right: 16px; bottom: 140px; z-index: 9971; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.sexta-balao.com-conversa { right: calc(min(440px, 100vw) + 16px); bottom: 24px; }
+.sexta-chamada-flutuante ~ .sexta-balao { bottom: 190px; }
+@media (max-width: 820px) { .sexta-balao.com-conversa { z-index: 9996; top: 64px; right: 10px; bottom: auto; } } /* a conversa ocupa a tela: o aviso desce do topo dela */
+body.tela-celular .sexta-balao:not(.com-conversa) { right: 10px; bottom: calc(var(--altura-barra-celular) + 72px); width: min(320px, calc(100vw - 20px)); }
+body.tela-celular .sexta-chamada-flutuante ~ .sexta-balao { bottom: calc(var(--altura-barra-celular) + 122px); }
 @media (prefers-reduced-motion: reduce) { .avisos-sexta3d-item { animation: none; } }
 
 /* 📋 Ficha técnica dos cartões (components/shared/FichaTecnica.jsx): blocos de leitura rápida + efeitos em etiquetas. */

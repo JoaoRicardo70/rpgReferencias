@@ -116,4 +116,30 @@ describe('ordens no chat', () => {
         expect(volta).toMatchObject({ ok: true, naoFeito: [expect.stringContaining('voa')] });
         expect(fenix()).toBe(true);
     });
+    it('avisos: liga, desliga e fala por texto; o botão de um aviso manda o pedido pela conversa, uma vez', async () => {
+        so();
+        const r = await enviar('só avisa o importante');
+        expect(JSON.parse(localStorage.getItem('rpg_config')).avisosSexta).toBe('essencial');
+        await enviar('fala os avisos', r);
+        expect(localStorage.getItem('rpgAvisosSexta_voz')).toBe('1');
+        await act(async () => { useStore.setState({ abaAtiva: 'aba-oraculo' }); useStore.getState().pedirParaSexta('Liga Fênix Verde'); });
+        expect(useStore.getState().sextaPedido).toBeNull();
+        expect(ultima(r)).toMatchObject({ comando: { ordens: [{ op: 'ligar' }] } });
+        expect(fenix()).toBe(false);
+    });
+    it('personalidade nas ordens: comenta às vezes, desfaz e desiste com fala própria', async () => {
+        so();
+        const sorte = vi.spyOn(Math, 'random').mockReturnValue(0);
+        const r = await enviar('tomei 500 de dano');
+        await enviar('sim', r);
+        expect(ultima(r).texto).toMatch(/Doeu\? Imagino\./);
+        await enviar('desfazer', r);
+        expect(ultima(r).texto).toMatch(/não da minha memória/);
+        await andar(r, ['perdi 10 de vida', 'não']);
+        expect(ultima(r).texto).toMatch(/não mexi em nada\. Indecisão/);
+        sorte.mockReturnValue(0.9);
+        await andar(r, ['tomei 500 de dano', 'sim']);
+        expect(ultima(r).texto).not.toMatch(/\n\n/);
+        sorte.mockRestore();
+    });
 });

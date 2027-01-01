@@ -347,6 +347,14 @@ const useStore = create(
         setFerramentaMapa: (f) => set((state) => { state.ferramentaMapa = f || null; }),
         // 💬 Gaveta da Sexta-Feira (abre em qualquer aba: components/ia/GavetaSextaFeira.jsx).
         setSextaGavetaAberta: (aberta) => set((state) => { state.sextaGavetaAberta = !!aberta; }),
+        // 💬 Botão de um aviso da Sexta (hooks/useAvisosSexta.js): abre a conversa e manda o texto por ela. Na aba Oráculo a conversa já está ali.
+        sextaPedido: null,
+        pedirParaSexta: (texto) => set((state) => {
+            if (!texto) return;
+            state.sextaPedido = { texto: String(texto), em: Date.now() };
+            if (state.abaAtiva !== 'aba-oraculo') state.sextaGavetaAberta = true;
+        }),
+        limparPedidoSexta: () => set((state) => { state.sextaPedido = null; }),
         setTelaCheia3D: (ativa) => set((state) => { state.telaCheia3D = !!ativa; }),
         // 🎭 Ator de combate do Mestre (core/atorCombate.js): { nome } do NPC em que ele está atuando, ou null.
         setAtorCombate: (ator) => set((state) => { state.atorCombate = ator || null; }),

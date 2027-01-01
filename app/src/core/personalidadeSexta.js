@@ -7,12 +7,14 @@
 //   - 'jogador': deboche alto com o resto da mesa, e responde só o que foi perguntado (não entrega análise de graça).
 //   - 'perigo':  Vida baixa ou risco de morte — fria, direta, só tática.
 // Aqui ficam (1) o "clima da conversa": pistas do momento (hora, combate, a sorte recente nos dados) que vão no
-// contexto para ela reagir ao que está acontecendo, e (2) as falas dos avisos do 3D (core/avisosSexta.js) em cada
+// contexto para ela reagir ao que está acontecendo, e (2) a escolha da fala dos avisos (core/avisosSexta.js) em cada
 // tom, sem IA (não gasta a chave do Gemini). Só leitura: nada é gravado.
 // ==========================================
 
+import { FALAS_AVISOS } from './falasAvisosSexta.js';
+
 export const LIMIAR_PERIGO = 25; // % de Vida em que ela larga o sarcasmo
-const EVENTOS_DA_SORTE = 12; // quantos eventos recentes do feed olhar para a "sorte nos dados"
+const EVENTOS_DA_SORTE = 12; // quantos ataques recentes de quem fala olhar para a "sorte nos dados"
 
 const normalizar = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -42,8 +44,8 @@ export function periodoDoDia(hora) {
 
 // Acertos/erros recentes de quem fala no feed (só os próprios ataques: nada de ninguém mais).
 export function sorteRecente(feed, meuNome, limite = EVENTOS_DA_SORTE) {
-    const meus = (Array.isArray(feed) ? feed : []).slice(-limite)
-        .filter(e => e && typeof e === 'object' && e.nome === meuNome && typeof e.acertouAlvo === 'boolean');
+    const meus = (Array.isArray(feed) ? feed : [])
+        .filter(e => e && typeof e === 'object' && e.nome === meuNome && typeof e.acertouAlvo === 'boolean').slice(-limite);
     let errosSeguidos = 0;
     for (let i = meus.length - 1; i >= 0 && !meus[i].acertouAlvo; i--) errosSeguidos++;
     let acertosSeguidos = 0;
@@ -80,48 +82,21 @@ export function climaDaConversa({ meuNome, vidaPct = null, emCombate = false, ve
     return { tom, texto: `Clima do momento (use para dar vida à resposta, sem recitar):\n- ${linhas.join('\n- ')}` };
 }
 
-// ---------- 🔔 falas dos avisos do 3D ----------
-// {pct} vira a % de Vida. Perigo é sempre seco (é hora de sobreviver, não de piada).
-const FRASES = {
-    combate: {
-        criador: ['⚔️ Combate, chefe. Eu cuido dos números, você cuida de não apanhar.', '⚔️ Começou. Tenta voltar inteiro dessa vez, chefe.'],
-        mestre: ['⚔️ Combate iniciado, Mestre. Números prontos quando precisar.'],
-        jogador: ['⚔️ Combate. Tente não morrer no primeiro turno, sim?', '⚔️ Começou a briga. Vou fingir que confio na sua estratégia.', '⚔️ Hora do combate. Faça o criador sentir orgulho… ou pelo menos curiosidade.'],
-        perigo: ['⚔️ Combate iniciado. Vida baixa: jogue na defensiva.'],
-    },
-    vida: {
-        criador: ['⚠️ Chefe, Vida em {pct}%. Dá pra parar de apanhar? Sério.', '⚠️ {pct}% de Vida, chefe. Relaxa, você aguenta. Mas não abusa.'],
-        mestre: ['⚠️ Vida em {pct}%, Mestre.'],
-        jogador: ['⚠️ {pct}% de Vida. Esquivar também é uma opção, sabia?', '⚠️ Vida em {pct}%. Interessante estratégia, a de apanhar.'],
-        perigo: ['⚠️ Vida em {pct}%. Recue, cure ou proteja-se. Agora.', '⚠️ {pct}% de Vida. Prioridade: sobreviver a este turno.'],
-    },
-    zero: {
-        criador: ['💀 Vida zerada, chefe. Tô aqui. Respira, que a gente sai dessa.'],
-        mestre: ['💀 Vida zerada, Mestre.'],
-        jogador: ['💀 Vida zerada. Vou registrar isto nos Registros como "aprendizado".'],
-        perigo: ['💀 Vida zerada. Avise o Mestre e veja suas opções de resistência.'],
-    },
-    vez: {
-        criador: ['🎯 Sua vez, chefe. Mostra pra eles como se faz.', '🎯 Sua vez. Opções calculadas, gênio. Só escolher.'],
-        mestre: ['🎯 Sua vez, Mestre. A mesa é sua.'],
-        jogador: ['🎯 Sua vez. Sem pressão… a mesa inteira só está olhando.', '🎯 É a sua vez. Surpreenda-me (positivamente, de preferência).'],
-        perigo: ['🎯 Sua vez. Vida baixa: pense na defesa antes do ataque.'],
-    },
-    proximo: {
-        criador: ['⏭️ Você é o próximo, chefe. Já tô separando as opções.'],
-        mestre: ['⏭️ Você é o próximo, Mestre.'],
-        jogador: ['⏭️ Você é o próximo. Comece a pensar agora, por favor.', '⏭️ Próximo: você. Vá aquecendo a estratégia (ou a esperança).'],
-        perigo: ['⏭️ Você é o próximo. Planeje a defesa.'],
-    },
-};
+// ---------- 🔔 falas dos avisos (core/falasAvisosSexta.js) ----------
+const preencher = (frase, dados) => frase.replace(/\{(\w+)\}/g, (_, k) => String(dados[k] ?? ''));
+// A parte fixa da fala já apareceu há pouco? (números e nomes mudam)
+const repetida = (frase, recentes) => { const fixos = frase.split(/\{\w+\}/).map(p => p.trim()).filter(p => p.length > 3); return fixos.length > 0 && recentes.some(r => fixos.every(f => r.includes(f))); };
 
-// A fala de um aviso no tom de agora. `sorteio` em [0, 1) escolhe entre as variações.
-export function fraseDoAviso(tipo, tom, { pct = null, sorteio = Math.random() } = {}) {
+// A fala de um aviso no tom de agora. `sorteio` em [0, 1) escolhe entre as variações; `recentes` (últimas falas) ficam de fora enquanto
+// houver outra; `dados` troca {nome}, {energia} e {n}. Sem fala própria para o tom: a do jogador (perigo) ou a do Mestre (avisos da mesa).
+export function fraseDoAviso(tipo, tom, { pct = null, sorteio = Math.random(), persona = 'sexta', dados = {}, recentes = [] } = {}) {
     const pctArredondado = Math.round(Number(pct) || 0);
     const chave = tipo === 'vida' && Number.isFinite(pct) && pctArredondado <= 0 ? 'zero' : tipo;
-    const porTom = FRASES[chave];
+    const porTom = Object.prototype.hasOwnProperty.call(FALAS_AVISOS, chave) ? FALAS_AVISOS[chave] : null;
     if (!porTom) return '';
-    const opcoes = porTom[tom] || porTom.jogador;
+    const todas = (persona === 'bb' && tom !== 'perigo' && porTom.bb) || porTom[tom] || porTom.jogador || porTom.mestre;
+    const novas = todas.filter(f => !repetida(f, recentes));
+    const opcoes = novas.length ? novas : todas;
     const i = Math.min(opcoes.length - 1, Math.max(0, Math.floor((Number(sorteio) || 0) * opcoes.length)));
-    return opcoes[i].replace('{pct}', String(pctArredondado));
+    return preencher(opcoes[i], { ...dados, pct: pctArredondado });
 }

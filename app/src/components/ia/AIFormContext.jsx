@@ -48,7 +48,9 @@ import { nivelDeConfianca, podeAplicarDireto, propostasParaAutoAplicar } from '.
 import { montarFichaNpc } from '../../core/npcSexta';
 import { criarRascunho, VALIDADE_ACAO_RASCUNHO_MS } from '../../core/rascunhoSexta';
 import { climaDaConversa, tomDaSexta, sorteRecente, periodoDoDia } from '../../core/personalidadeSexta';
-import { fotoParaAvisos } from '../../core/avisosSexta';
+import { comentario } from '../../core/falasSexta';
+import { salvarConfig } from '../../core/configuracoes';
+import { fotoParaAvisos, porcentagemDeVida, pedidoDeAvisos, definirAvisosFalados } from '../../core/avisosSexta';
 import {
     montarLinhasSessao, listarDestinosRegistros, montarPedidoResumo, extrairDestinoSugerido, montarTextoMemoria,
 } from '../../core/sextaFeiraSessao';
@@ -73,6 +75,7 @@ export { PERIODOS_RESUMO, PREFERENCIAS_CHAT_PADRAO, baseRanks, extendedLetters, 
 const AIFormContext = createContext(null);
 // O recado só sai do banco depois que a conversa salvou (a gravação espera 1,5 s).
 const ESPERA_APAGAR_RECADO_MS = 4000;
+const VALIDADE_PEDIDO_MS = 30000; // botão de um aviso: se a conversa demorar mais que isso para abrir, o momento passou
 const MAX_CONFERENCIAS_RECADO = 15; // ~1 minuto conferindo se a conversa com o recado já foi salva
 
 export function useAIForm() {
@@ -115,6 +118,7 @@ const contextoComando = (semIA) => {
     const s = useStore.getState();
     return { ficha: s.minhaFicha || null, personagens: s.personagens || {}, nomes: nomesConhecidos(), meuNome: s.meuNome, isMestre: !!s.isMestre, semIA };
 };
+const FALA_DA_ORDEM = { ligar: 'ordemLigar', equipar: 'ordemEquipar', dano: 'ordemDano', cura: 'ordemCura', energia: 'ordemEnergia', estado: 'ordemEstado', turno: 'ordemTurno' };
 const semMarcas = (t) => String(t || '').replace(/\*\*/g, '').replace(/→/g, 'para');
 // A IA pediu para mexer na ficha: as mesmas ordens, sempre com a caixa de confirmação (o modelo pode ter sido induzido por um texto).
 async function comandarPelaIA(args, dialogos) {
@@ -1517,16 +1521,25 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             };
             // 🎮 Ordens: "liga a Fênix", "gasta 10% de mana", "passa o turno" (core/comandosSexta.js). Mostra o que vai mudar e espera o "sim"
             // (a fonte "✅ Confirmar ações" desliga a pergunta); "desfazer" devolve a última.
+            const vozDepois = () => ({ ...voz, tom: tomDaSexta({ meuNome, isMestre, vidaPct: porcentagemDeVida(useStore.getState().minhaFicha) }) }); // a ordem pode ter deixado a Vida no perigo
             const fazerOrdens = (ordens, antes = []) => {
                 const r = executarOrdens(ordens);
                 const texto = [...r.linhas, ...[...antes, ...r.erros].map(e => `⚠️ ${e}`)].join('\n');
-                return { texto: texto || 'Nada mudou.', fala: semMarcas(r.linhas.join(' ')) || 'Não deu.', acao: true, ...(r.podeDesfazer ? { opcoes: ['↩️ Desfazer'] } : {}) };
+                const fala = r.linhas.length ? comentario(ordens[0].op === 'energia' && ordens[0].sinal > 0 ? 'ordemRecarga' : FALA_DA_ORDEM[ordens[0].op], vozDepois()) : '';
+                return { texto: [texto || 'Nada mudou.', fala].filter(Boolean).join('\n\n'), fala: [semMarcas(r.linhas.join(' ')) || 'Não deu.', fala].filter(Boolean).join(' '), acao: true, ...(r.podeDesfazer ? { opcoes: ['↩️ Desfazer'] } : {}) };
             };
             const passoDoComando = (semIA) => {
+                // 🔔 "só avisa o importante", "para de me avisar", "fala os avisos" (core/avisosSexta.js).
+                const avisos = pedidoDeAvisos(msgUsuario);
+                if (avisos && avisos.voz !== undefined) { definirAvisosFalados(avisos.voz); return { texto: avisos.voz ? '🔊 Combinado: agora eu também falo os avisos.' : '🔈 Certo: os avisos ficam só na tela.', acao: true }; }
+                if (avisos) {
+                    salvarConfig({ avisosSexta: avisos.nivel });
+                    return { texto: { nada: '🔕 Parei de avisar. Se sentir falta, diga "volta a me avisar".', essencial: '🔔 Só o importante, então: Vida, a sua vez, escudo e Poder que vai apagar.', tudo: '🔔 Voltei a avisar tudo.' }[avisos.nivel], acao: true };
+                }
                 if (!preferencias.mesa) return null;
                 const pendente = comandoPendente(historicoBase);
                 const resposta = pendente ? respostaDaConfirmacao(msgUsuario) : null;
-                if (resposta === false) return { texto: 'Certo, não mexi em nada.', acao: true };
+                if (resposta === false) return { texto: ['Certo, não mexi em nada.', comentario('desistiu', voz)].filter(Boolean).join(' '), acao: true };
                 if (resposta) {
                     // "↻ tentar de novo" e o toque duplo não repetem uma ordem já feita; e ela só vale na mesa e na conta em que foi dada.
                     if (ordensFeitasRef.current.has(pendente.em)) return { texto: 'Essa ordem eu já cumpri.', acao: true };
@@ -1538,7 +1551,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 const lido = entenderComando(msgUsuario, contextoComando(semIA));
                 if (!lido) return null;
                 if (lido.aviso) return { texto: lido.aviso, acao: true, ...(lido.opcoes ? { opcoes: lido.opcoes } : {}) };
-                if (lido.meta === 'desfazer') { const r = desfazerUltima(); return { texto: r.texto || r.erro, fala: r.texto ? 'Desfeito.' : r.erro, acao: true }; }
+                if (lido.meta === 'desfazer') { const r = desfazerUltima(); const fala = r.texto ? comentario('desfeito', vozDepois()) : ''; return { texto: [r.texto || r.erro, fala].filter(Boolean).join('\n\n'), fala: r.texto ? `Desfeito. ${fala}`.trim() : r.erro, acao: true }; }
                 if (lido.meta) {
                     const ligar = lido.meta === 'confirmarOn';
                     if (preferencias.confirmarAcoes !== ligar) alternarPreferencia('confirmarAcoes');
@@ -1727,6 +1740,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // ⚡ O app sabe responder isto sem a IA? (sem chave: decide entre responder e mostrar o aviso da 🔑; services/chamadaSexta.js usa na voz)
     const respondeSemIA = useCallback((texto) => {
         if (preferencias.soLocal) return !!String(texto || '').trim();
+        if (pedidoDeAvisos(texto)) return true;
         if (preferencias.mesa && ((comandoPendente(historico) && respostaDaConfirmacao(texto) !== null) || entenderComando(texto, contextoComando(true)))) return true;
         const pendente = criacaoPendente(historico);
         if (pendente && (isMestre || pendente.tipo !== 'npc')) return true;
@@ -1821,6 +1835,19 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             setCarregando(false);
         }
     }, [isMestre, carregando, iaConfigurada, mesaId, capitulosPresente, sextaFeiraConfig, meuNome, sextaFeiraMemoria, persona, avisarSemChave, preferencias.soLocal]);
+
+    // 💬 O botão de um aviso (components/ia/AvisosSextaLista.jsx) abre esta conversa e manda o texto por ela. Pedido velho não é enviado.
+    const pedidoDoAviso = useStore(s => s.sextaPedido);
+    const naAbaDaSexta = useStore(s => s.abaAtiva === 'aba-oraculo');
+    const limparPedidoSexta = useStore(s => s.limparPedidoSexta);
+    useEffect(() => {
+        const aVista = local === 'gaveta' ? gavetaAberta : naAbaDaSexta;
+        if (!pedidoDoAviso || !aVista || carregando || chatPronto !== `${mesaId}|${meuNome}`) return;
+        // No meio de uma criação guiada uma ordem viraria resposta dela: espera terminar (e vence, se demorar). Pergunta ela sabe separar.
+        if (!pedidoDoAviso.texto.endsWith('?') && criacaoPendente(historico) && Date.now() - pedidoDoAviso.em < VALIDADE_PEDIDO_MS) return;
+        limparPedidoSexta();
+        if (Date.now() - pedidoDoAviso.em < VALIDADE_PEDIDO_MS) enviarMensagem(pedidoDoAviso.texto);
+    }, [pedidoDoAviso, naAbaDaSexta, gavetaAberta, local, carregando, chatPronto, mesaId, meuNome, historico, limparPedidoSexta, enviarMensagem]);
 
     // ↻ TENTAR DE NOVO: refaz o último pedido (depois de um erro), sem repetir a mensagem na conversa.
     // `opcoes.forcarIA`: a pessoa quer a IA no lugar da resposta local (🧠 Perguntar à IA).
