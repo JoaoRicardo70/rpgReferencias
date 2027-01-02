@@ -17,6 +17,8 @@ import { escolherModeloSubstituto, classificarLimite, esgotadoAte, ordenarAltern
 import { parteDeImagem } from '../core/visaoSexta';
 import { pensamentoLongo, TEMPO_LIMITE_PROFUNDO_MS, erroDePensamento } from '../core/raciocinioSexta';
 
+import { marcarSemCota, liberarCota, registrarPedidoIA } from './cotaIA';
+
 export const CHAVE_IMAGENS_FERRAMENTA = '__imagens';
 const MAX_IMAGENS_POR_FERRAMENTA = 3;
 
@@ -322,6 +324,10 @@ export async function chamarGemini(opcoes = {}) {
         }
     }
 
+    // Só quando a lista da chave é conhecida e TODOS os modelos dela acabaram: guarda até quando, e o chat nem tenta antes disso. Sobrou um
+    // (não tentado, ou só sobrecarregado): a próxima tentativa segue por ele. Tarefa de fundo não trava o chat.
+    const acabouEmTodos = () => { const todos = (listasDeModelos.get(chave) || {}).ids || []; return todos.length > 0 && [emUso, ...todos].every(id => estaEsgotado(chave, id)); };
+    const semCota = (erro, volta) => { const e = erroSemCota(erro, volta, chave); if (!opcoes.preferirLeve && podeTrocar && acabouEmTodos()) marcarSemCota(chave, e.cotaVoltaEm); if (erro && erro.textoParcial) e.textoParcial = erro.textoParcial; return e; };
     const tentados = new Set();
     let lento = ''; // o primeiro modelo deixado de lado só por demorar a começar (ele responde, só é lento)
     let ultimoLimite = null;
@@ -374,13 +380,21 @@ export async function chamarGemini(opcoes = {}) {
                 substitutosDeModelo.set(chaveCache, modelo);
                 ouvintesTrocaModelo.forEach((fn) => { try { fn({ antigo: pedido, novo: modelo, chave }); } catch (x) { /* quem escuta não derruba a resposta */ } });
             }
+            liberarCota(chave);
             return resultado;
         } catch (e) {
             if (!e || !podeTrocar) throw e;
             if (e.status === 429) {
                 marcarEsgotado(modelo, e);
                 // Já mostrou texto ou rodou ferramenta: outro modelo refaria tudo (ações repetidas). Para aqui.
-                if (estado.agiu) throw e;
+                if (estado.agiu) {
+                    emUso = modelo;
+                    let outros = [];
+                    try { outros = await lista(); } catch (x) { outros = []; } // listar não gasta cota
+                    if (outros.length && acabouEmTodos()) throw semCota(e, voltaMaisCedo);
+                    if (outros.length) e.message = 'A cota gratuita do Gemini neste modelo acabou no meio da resposta. Toque em ↻ Tentar de novo: eu sigo por outro modelo.';
+                    throw e;
+                }
                 emUso = modelo;
                 continue;
             }
@@ -407,7 +421,7 @@ export async function chamarGemini(opcoes = {}) {
                 continue;
             }
             // Um substituto do modelo que sumiu e que também não existe: desiste (o erro é o do modelo pedido).
-            if (e.status === 404 && pedidoSumiu) throw ultimoLimite ? erroSemCota(ultimoLimite, voltaMaisCedo, chave) : erroOriginal;
+            if (e.status === 404 && pedidoSumiu) throw ultimoLimite ? semCota(ultimoLimite, voltaMaisCedo) : erroOriginal;
             // Uma alternativa (depois de um 429, ou o lite de uma tarefa de fundo) que não existe: tenta a próxima.
             if (e.status === 404 && !estado.agiu) {
                 if (!erroOriginal) erroOriginal = e;
@@ -424,7 +438,7 @@ export async function chamarGemini(opcoes = {}) {
     }
     // O modelo do chat só estava sobrecarregado (os outros sem cota): o aviso é de instabilidade, não de cota.
     if (ultimoInstavel && chatInstavel) throw ultimoInstavel;
-    if (ultimoLimite) throw erroSemCota(ultimoLimite, voltaMaisCedo, chave);
+    if (ultimoLimite) throw semCota(ultimoLimite, voltaMaisCedo);
     if (ultimoInstavel) throw ultimoInstavel;
     throw erroOriginal || new Error('Não consegui falar com o Gemini. Verifique a conexão e tente de novo.');
 }
@@ -432,7 +446,7 @@ export async function chamarGemini(opcoes = {}) {
 // prazoPrimeiroTextoMs (chat da Sexta, ⚡): se o modelo não começar a responder nesse tempo, é tratado como sobrecarregado e a
 // pergunta vai para outro modelo da chave, em vez de esperar o tempo limite inteiro. Sem ele, tudo como sempre.
 // estado.agiu: esta tentativa já mostrou texto ou rodou uma ferramenta (aí outro modelo não pode refazer a pergunta do zero).
-async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = esperaPadraoInstavel, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS, maxTentativasInstavel = MAX_TENTATIVAS_INSTAVEL, prazoPrimeiroTextoMs = 0, podeDesistir = null }, estado = {}) {
+async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents, ferramentas = null, aoReceberTexto = null, configuracaoGeracao = null, sinal = null, fetchImpl = fetch, esperaInstavelMs = esperaPadraoInstavel, aoProgresso = null, maxRodadas = MAX_RODADAS_FERRAMENTAS, maxTentativasInstavel = MAX_TENTATIVAS_INSTAVEL, prazoPrimeiroTextoMs = 0, podeDesistir = null, usoPara = 'conversa' }, estado = {}) {
     const limiteRodadas = Math.max(1, Math.min(12, Math.floor(Number(maxRodadas) || MAX_RODADAS_FERRAMENTAS)));
     let geracao = configuracaoGeracao && typeof configuracaoGeracao === 'object' ? { ...configuracaoGeracao } : null;
     if (!chave) throw new Error('A Sexta-Feira ainda não foi configurada para você: ponha a sua chave do Gemini em ⚙️ Config (🔑 Sua chave) ou peça ao Mestre para emprestar a da mesa.');
@@ -470,6 +484,7 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
         let textoMostrado = false;
         let textoRodada = '';
         const partesJuntas = [];
+        registrarPedidoIA(usoPara); // 🧠 "quanto de IA eu gastei hoje?" (services/cotaIA.js)
         try {
             if (typeof aoReceberTexto === 'function') {
                 let finishReason;

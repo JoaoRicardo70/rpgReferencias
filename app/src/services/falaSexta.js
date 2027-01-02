@@ -25,6 +25,7 @@ import {
 } from '../core/vozAzure';
 import { markdownParaTextoFalado } from '../core/markdownSexta';
 import { dividirEmFrases, frasesNovas, restoParaFalar } from '../core/falaGradual';
+import { registrarPedidoIA } from './cotaIA';
 
 const ouvintes = new Set();
 let pendentes = 0; // frases na fila do navegador
@@ -183,6 +184,7 @@ async function pedirAudioDe(tipo, texto, sinal, minha, vozForcada = '') {
                 signal: prazo?.signal,
             });
         } else {
+            registrarPedidoIA('voz');
             pedido = fetch(URL_VOZ_NEURAL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chaveGemini() },

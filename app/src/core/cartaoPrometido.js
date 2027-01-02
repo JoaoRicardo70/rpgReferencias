@@ -52,6 +52,10 @@ export function podeNaInsistencia(nome) {
     return n.startsWith('propor_') || LEITURA_NA_INSISTENCIA.includes(n);
 }
 
+// Ferramentas que mudam algo para valer: refazer a pergunta poderia repetir (abrir uma tela de novo não incomoda ninguém).
+const MEXEM_NA_MESA = ['marcar_no_mapa', 'mandar_recado', 'memorizar_fato', 'mudar_clima', 'comandar_ficha', 'registrar_mecanica_faltando'];
+export const mexeNaMesa = (nome) => MEXEM_NA_MESA.includes(String(nome || ''));
+
 export function mensagemInsistir(errosCriacao = []) {
     const erros = [...new Set((Array.isArray(errosCriacao) ? errosCriacao : []).filter(Boolean))].slice(0, 3);
     return '[Aviso do app, não da pessoa] Sua resposta fala de um cartão, mas nenhum cartão foi criado: '

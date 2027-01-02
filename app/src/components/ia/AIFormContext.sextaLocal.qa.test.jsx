@@ -16,6 +16,7 @@ vi.mock('../../services/sextaFeiraDados', () => ({
 }));
 
 import { AIFormProvider, useAIForm, limparCacheReferencia } from './AIFormContext';
+import { marcarSemCota } from '../../services/cotaIA';
 import useStore from '../../stores/useStore';
 import * as dados from '../../services/sextaFeiraDados';
 import { chamarGemini } from '../../services/sextaFeiraIA';
@@ -120,12 +121,58 @@ describe('Sexta local no chat', () => {
         expect(ultima(r).texto).toMatch(/bruno/i);
         expect(r.current.carregando).toBe(false);
     });
-    it('429 mantém a própria mensagem', async () => {
+    it('429: diz que a cota acabou, na voz dela', async () => {
         chamarGemini.mockRejectedValue(Object.assign(new Error('Cota acabou.'), { status: 429 }));
         const r = await enviar(ABERTA);
-        expect(ultima(r)).toMatchObject({ role: 'erro', texto: 'Cota acabou.' });
-        expect(ultima(r).tipo).toBeUndefined();
+        expect(ultima(r)).toMatchObject({ role: 'erro', tipo: 'sem-resposta' });
+        expect(ultima(r).texto).toMatch(/cota.*acabou/i);
         expect(r.current.carregando).toBe(false);
+    });
+    it('sem cota até tal hora: não pede de novo, nem com "tente novamente"; quando volta, refaz a pergunta de verdade', async () => {
+        marcarSemCota('K', Date.now() + 120000);
+        const r = await enviar(ABERTA);
+        expect(ultima(r)).toMatchObject({ role: 'erro', tipo: 'sem-resposta' });
+        expect(ultima(r).texto).toMatch(/em 2 min/);
+        await enviar('tente novamente kkk', r);
+        expect(chamarGemini).not.toHaveBeenCalled();
+        expect(r.current.historico.filter(m => m.role === 'user').map(m => m.texto)).toEqual([ABERTA]);
+        localStorage.clear();
+        chamarGemini.mockResolvedValue('resposta da IA');
+        await enviar('tente novamente', r);
+        expect(chamarGemini).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(chamarGemini.mock.calls[0][0].contents)).toContain(ABERTA);
+        expect(ultima(r).texto).toContain('resposta da IA');
+    });
+    it('↻ depois de um "de novo" que falhou não repete a ação de antes', async () => {
+        const marcar = vi.fn(() => ({}));
+        useStore.setState({ mapaSexta: { tokens: [{ nome: 'Bruno', x: 1, y: 1 }] }, acoesSextaMapa: { marcar } });
+        const r = await enviar('marca o Bruno no mapa');
+        falha({ status: 503 });
+        await enviar('de novo', r);
+        await act(async () => { await r.current.tentarDeNovo(); });
+        await enviar('tente novamente', r);
+        expect(marcar).toHaveBeenCalledTimes(1);
+        expect(r.current.historico[0].texto).toBe('marca o Bruno no mapa');
+    });
+    it('"Perguntar à IA" sem cota: a resposta da tela fica, e ela diz quando volta', async () => {
+        const r = await enviar(LOCAL);
+        const antes = ultima(r).texto;
+        marcarSemCota('K', Date.now() + 120000);
+        await act(async () => { await r.current.perguntarAIA(); });
+        expect(r.current.historico.map(m => m.texto)).toContain(antes);
+        expect(ultima(r).texto).toMatch(/em 2 min/);
+        expect(chamarGemini).not.toHaveBeenCalled();
+    });
+    it('"para de usar a IA" liga o Só local; "volta a usar a IA" desliga; o uso sai na hora', async () => {
+        const r = await enviar('para de usar a IA');
+        expect(r.current.preferencias.soLocal).toBe(true);
+        await enviar(ABERTA, r);
+        expect(chamarGemini).not.toHaveBeenCalled();
+        await enviar('volta a usar a IA', r);
+        expect(r.current.preferencias.soLocal).toBe(false);
+        await enviar('quanto de IA eu gastei hoje?', r);
+        expect(ultima(r).texto).toContain('nenhum pedido');
+        expect(chamarGemini).not.toHaveBeenCalled();
     });
     it('ação local bem-sucedida não passa pela IA e roda uma vez', async () => {
         const marcar = vi.fn(() => ({}));

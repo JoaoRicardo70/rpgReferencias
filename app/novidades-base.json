@@ -1,5 +1,11 @@
 [
  {
+  "data": "2027-01-01T22:39:28-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira conta as últimas mudanças do app, sem IA",
+  "descricao": "\"Quais as últimas mudanças?\", por dia, por parte do app, do amigo ou em detalhe, direto do histórico do projeto. Jogador só sabe em que partes mexeram. Entende \"quero que você cheque...\" nos outros pedidos. Quando a IA não atende, oferece botões com o que ela sabe responder na hora."
+ },
+ {
   "data": "2027-01-01T20:41:22-03:00",
   "autor": "natsuackermann",
   "titulo": "Sexta-Feira avisa sozinha, em todo o app e com a personalidade dela",
@@ -229,10 +235,5 @@
   "autor": "natsuackermann",
   "titulo": "🔮 Pacotes do Natsu: Corpo, Mana, Chakra e Aura (172 técnicas com debuffs)",
   "descricao": "Quatro pacotes novos no Grimório Supremo com testes de resistência (CD do atributo do usuário), debuffs com duração e efeitos ao acertar. Novas categorias: Ki, Domínio Simples, Nen, Respiração, Técnicas de Espada, Zona, Portões Internos e Kaio-Ken. Portões do 1º ao 6º custam de 10% a 50%."
- },
- {
-  "data": "2026-12-27T04:43:33-03:00",
-  "autor": "natsuackermann",
-  "titulo": "a"
  }
 ]

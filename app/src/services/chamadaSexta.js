@@ -12,6 +12,7 @@
 // ==========================================
 import { estaFalando, pararVoz as calarSexta, assinarFimDaFala } from './falaSexta';
 import { podeGravarFala, gravarAteCalar, transcreverFala } from './ditadoGemini';
+import { cotaVoltaEm, erroDeCota } from './cotaIA';
 import { CHAVE_MIC, lerDispositivoPreferido, deviceIdPreferido } from '../core/dispositivosAudio';
 import { modoDoDitado, ehAppDesktop, ditadoGeminiLembrado, lembrarDitadoGemini, nivelDoTrecho, PISO_SILENCIO_DIGITAL } from '../core/ditadoVoz';
 import { juntarTextoFalado, mensagemErroMicrofone } from '../core/vozSexta';
@@ -306,6 +307,7 @@ async function ouvirPeloGemini() {
         if (abortarTranscricao === abortar) abortarTranscricao = null;
         mudar({ transcrevendo: false });
         if (descartar || err?.cancelado || abortar?.signal?.aborted) { consumirDescarte(); return; }
+        if (cotaVoltaEm(conversaAtual()?.sextaFeiraConfig?.chaveGemini)) { semCotaParaOuvir(err); return; } // sobrou modelo com cota? a próxima fala segue por ele
         falhou('transcricao', err?.message || mensagemErroMicrofone('falha'));
         return;
     }
@@ -368,6 +370,12 @@ function ouvirPeloNavegador() {
     } catch (e) { falhou('falha'); }
 }
 
+// A cota acabou: insistir só repetiria o erro. Encerra a chamada e diz quando volta (escrever continua valendo).
+function semCotaParaOuvir(err) {
+    const texto = `🎤 ${err?.message || 'A cota da IA acabou.'} Por escrito eu continuo respondendo o que é da mesa.`;
+    if (estado.emChamada) desligarChamada(texto, 'erro'); else avisar(texto);
+}
+
 // Começa a ouvir (a Sexta-Feira se cala antes, senão o microfone ouve a voz dela).
 export function comecarAOuvir() {
     if (reconhecedor || gravacao || estado.transcrevendo) return;
@@ -376,7 +384,11 @@ export function comecarAOuvir() {
     calarSexta();
     const modo = modoDeOuvir();
     if (!modo) return;
-    if (modo === 'gemini') ouvirPeloGemini(); else ouvirPeloNavegador();
+    if (modo !== 'gemini') { ouvirPeloNavegador(); return; }
+    // ⏳ Este microfone é transcrito pela IA: sem cota, avisa já, em vez de gravar para nada.
+    const ate = cotaVoltaEm(conversaAtual()?.sextaFeiraConfig?.chaveGemini);
+    if (ate) { semCotaParaOuvir(erroDeCota(ate)); return; }
+    ouvirPeloGemini();
 }
 
 // Ela fala → 🔇 corta a fala e já ouve (como interromper alguém na call).

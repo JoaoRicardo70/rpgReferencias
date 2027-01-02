@@ -3,6 +3,8 @@ import { personaAtiva, dadosDaPersona, PERSONAS, IDS_PERSONAS } from '../../core
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import useStore, { sanitizarNome } from '../../stores/useStore';
 import { useAIForm, PERIODOS_RESUMO } from './AIFormContext';
+import { usoDeHoje, cotaVoltaEm } from '../../services/cotaIA';
+import { quandoVolta } from '../../core/usoIA';
 import { ATALHOS_JOGADOR, ATALHOS_MESTRE, detectarMencaoAtiva, aplicarMencao, filtrarAlvosMencao } from '../../core/sextaFeira';
 import { resumoFichaDetalhado } from '../../core/sextaFeiraFerramentas';
 import { falar, temVoz } from '../../services/falaSexta';
@@ -606,6 +608,8 @@ function PainelContextoSexta() {
     const cena = cenario?.lista?.[cenario?.ativa]?.nome || '';
     const estado = !iaConfigurada ? 'offline' : carregando ? 'pensando' : emCombate ? 'combate' : 'pronta';
     const totalMemoria = Object.values(sextaFeiraMemoria || {}).filter(f => f && f.texto && (isMestre || !f.soMestre)).length;
+    const uso = usoDeHoje();
+    const semCotaAte = cotaVoltaEm(ctx.sextaFeiraConfig?.chaveGemini);
     const fontes = [
         { chave: 'lore', rotulo: '📜 Lore', dica: 'Trechos dos Registros ligados à pergunta' },
         { chave: 'mesa', rotulo: '🛠️ Dados da mesa', dica: 'Fichas, combate, feed, Árvore e simulações' },
@@ -661,6 +665,13 @@ function PainelContextoSexta() {
                         </button>
                     ))}
                 </div>
+            </div>
+
+            <div className="sexta-painel-bloco" title="Pedidos ao Gemini feitos por este aparelho hoje. Uma pergunta pode gastar mais de um.">
+                <div className="sexta-painel-titulo">🧠 IA usada hoje</div>
+                {uso.itens.map(i => <div key={i.rotulo} className="sexta-painel-linha"><span>{i.rotulo}</span><strong>{i.n}</strong></div>)}
+                {!uso.total && <div className="sexta-painel-linha"><span>Nenhum pedido</span></div>}
+                {semCotaAte > 0 && <div className="sexta-painel-linha"><span>⏳ Cota acabou</span><strong>volta {quandoVolta(semCotaAte)}</strong></div>}
             </div>
         </aside>
     );

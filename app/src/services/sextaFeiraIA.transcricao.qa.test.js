@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+// O localStorage do jsdom avisa as outras abas com um timer próprio, que atrapalharia a contagem de timers daqui.
+vi.mock('./cotaIA', () => ({ marcarSemCota: vi.fn(), liberarCota: vi.fn(), registrarPedidoIA: vi.fn(), conferirCota: vi.fn() }));
 import { chamarGemini, esquecerSubstitutosDeModelo, definirEsperaPadraoInstavel } from './sextaFeiraIA';
 // O rodízio de modelos guarda estado na sessão (cotas esgotadas, listas): cada teste começa do zero.
 beforeEach(() => { esquecerSubstitutosDeModelo(); definirEsperaPadraoInstavel(0); });

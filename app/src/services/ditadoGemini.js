@@ -5,6 +5,7 @@
 // chamar parar()). transcreverFala(): manda o WAV ao Gemini com a chave da mesa e devolve o texto.
 // ==========================================
 import { chamarGemini } from './sextaFeiraIA';
+import { conferirCota } from './cotaIA';
 import { avancarDetector, juntarTrechos, nivelDoTrecho, reamostrar, wavDeAmostras, base64DeBytes, limparTranscricao, normalizarVolume, INSTRUCAO_TRANSCRICAO, TAXA_DITADO, MAX_SEGUNDOS_DITADO } from '../core/ditadoVoz';
 import { deviceIdPreferido } from '../core/dispositivosAudio';
 
@@ -90,6 +91,7 @@ export function gravarAteCalar({ streamBase = null, deviceId = '' } = {}) {
 // Texto falado (pode ser '' se não houve fala).
 export async function transcreverFala({ chave, modelo, amostras, sinal = null, fetchImpl }) {
     if (!amostras || amostras.length < TAXA_DITADO * 0.3) return '';
+    conferirCota(chave); // sem cota, não gasta um pedido para descobrir de novo
     const dados = base64DeBytes(wavDeAmostras(amostras, TAXA_DITADO));
     let texto = '';
     try {
@@ -99,6 +101,7 @@ export async function transcreverFala({ chave, modelo, amostras, sinal = null, f
             systemInstruction: 'Você transcreve áudio para texto, fielmente.',
             contents: [{ role: 'user', parts: [{ text: INSTRUCAO_TRANSCRICAO }, { inlineData: { mimeType: 'audio/wav', data: dados } }] }],
             configuracaoGeracao: { temperature: 0 },
+            usoPara: 'microfone',
             sinal,
             ...(fetchImpl ? { fetchImpl } : {}),
         });

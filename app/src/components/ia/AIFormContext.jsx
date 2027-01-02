@@ -31,7 +31,7 @@ import { pedidoDeTierList, ranksPorPoder } from '../../core/criacaoCombo';
 import { AMEACAS_NPC } from '../../core/npcSexta';
 import { normal } from '../../core/mecanicasTexto';
 import { overridesDoCompendio } from '../../core/compendioBase';
-import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
+import { precisaInsistir, mensagemInsistir, avisoSemCartao, textoDoErro, podeNaInsistencia, mexeNaMesa, prometeuCartao, terminaEmPergunta } from '../../core/cartaoPrometido';
 import { acharPropostaAberta, diferencasProposta, semARegra } from '../../core/revisaoProposta';
 import { destinoDoDestaque, DURACAO_DESTAQUE } from '../../core/destaqueSexta';
 import { entenderComando, respostaDaConfirmacao, comandoPendente, DECLARACAO_COMANDAR } from '../../core/comandosSexta';
@@ -49,6 +49,8 @@ import { montarFichaNpc } from '../../core/npcSexta';
 import { criarRascunho, VALIDADE_ACAO_RASCUNHO_MS } from '../../core/rascunhoSexta';
 import { climaDaConversa, tomDaSexta, sorteRecente, periodoDoDia } from '../../core/personalidadeSexta';
 import { comentario } from '../../core/falasSexta';
+import { pedeDeNovo, pedidoSobreIA, quandoVolta, textoDoUso } from '../../core/usoIA';
+import { conferirCota, cotaVoltaEm, liberarCota, usoDeHoje } from '../../services/cotaIA';
 import { salvarConfig } from '../../core/configuracoes';
 import { fotoParaAvisos, porcentagemDeVida, pedidoDeAvisos, definirAvisosFalados } from '../../core/avisosSexta';
 import {
@@ -106,6 +108,8 @@ export function cortarAnexo(texto) {
     return t.length > MAX_CHARS_ANEXO ? `${t.substring(0, MAX_CHARS_ANEXO)}\n...[TEXTO TRUNCADO]` : t;
 }
 
+// A última mensagem (fora recados) é um erro que o ↻ refaz?
+const ultimaFalhou = (historico) => { const m = [...historico].reverse().find(x => x && x.tipo !== 'recado'); return !!m && m.role === 'erro' && m.tipo !== 'sem-chave'; };
 // ⚡ A IA não atendeu (rede, demora ou sobrecarga): o app responde o que souber em vez de mostrar um erro técnico.
 const iaNaoAtendeu = (err) => !!err && (!!err.rede || !!err.tempo || !!err.cortado || Number(err.status) >= 500);
 // Nomes que quem fala pode citar num pedido direto (core/sextaLocal.js): as fichas da mesa e quem ele vê no Mapa.
@@ -1075,6 +1079,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
         });
     }, []);
 
+    const refazerPedidoRef = useRef(() => undefined); // enviarMensagem vem antes de refazerPedido
     const ordensFeitasRef = useRef(new Set()); // ordens já executadas (pela hora da prévia)
     const ultimoPedidoRef = useRef(null);
     // ⚡ Cartões da última resposta que o Protocolo total vai aplicar sozinho.
@@ -1183,6 +1188,7 @@ export function AIFormProvider({ children, local = 'aba' }) {
         const soLocal = preferencias.soLocal || !iaConfigurada;
         // ⚡ Última tentativa quando a IA não atende (preenchida abaixo, com as ferramentas desta mensagem).
         let socorroLocal = null;
+        let jaMexeu = false; // alguma ferramenta desta resposta já mudou algo (mapa, recado, clima...)
         // 🧠 Quanto ela pensa nesta resposta: pouco numa conversa simples, a fundo em criações, contas e análises.
         const nivelRaciocinio = nivelDoPedido(msgUsuario, { preferencia: preferencias.raciocinio, comAnexo: !!textoAnexo, comTela });
         setProgressoSexta({ ...progressoInicial('conversa'), profundo: nivelRaciocinio === 'profundo' });
@@ -1529,6 +1535,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 return { texto: [texto || 'Nada mudou.', fala].filter(Boolean).join('\n\n'), fala: [semMarcas(r.linhas.join(' ')) || 'Não deu.', fala].filter(Boolean).join(' '), acao: true, ...(r.podeDesfazer ? { opcoes: ['↩️ Desfazer'] } : {}) };
             };
             const passoDoComando = (semIA) => {
+                // 🧠 "para de usar a IA", "volta a usar a IA", "quanto de IA eu gastei?" (core/usoIA.js).
+                const sobreIA = criacaoPendente(historicoBase) ? null : pedidoSobreIA(msgUsuario);
+                if (sobreIA && sobreIA.uso) return { texto: textoDoUso(usoDeHoje(), cotaVoltaEm(sextaFeiraConfig?.chaveGemini), { soLocal: preferencias.soLocal }), fala: 'Coloquei o uso da IA na tela.', acao: true };
+                if (sobreIA) {
+                    if (!sobreIA.soLocal) liberarCota(sextaFeiraConfig?.chaveGemini); // a pessoa sabe de algo que eu não sei (mudou o plano, a chave): tenta de novo
+                    if (!!preferencias.soLocal !== sobreIA.soLocal) alternarPreferencia('soLocal');
+                    return { texto: sobreIA.soLocal ? '⚡ Só local ligado: a conversa não gasta mais a IA. Diga "volta a usar a IA" quando quiser.' : '🧠 Voltei a usar a IA para o que eu não souber sozinha.', acao: true };
+                }
                 // 🔔 "só avisa o importante", "para de me avisar", "fala os avisos" (core/avisosSexta.js).
                 const avisos = pedidoDeAvisos(msgUsuario);
                 if (avisos && avisos.voz !== undefined) { definirAvisosFalados(avisos.voz); return { texto: avisos.voz ? '🔊 Combinado: agora eu também falo os avisos.' : '🔈 Certo: os avisos ficam só na tela.', acao: true }; }
@@ -1618,6 +1632,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 const r = await tentarLocal(true, { soConsulta: true });
                 return r && !r.erro ? { ...r, mensagem: mensagemLocal(r), limparHistorico: semOsSubstituidos } : null;
             };
+            conferirCota(sextaFeiraConfig.chaveGemini); // ⏳ sem cota até tal hora: nem pede
             if (semInternet()) { const e = new Error('Sem internet.'); e.rede = true; throw e; }
             // 🛠️ Erros das propor_* deste turno (core/cartaoPrometido.js): viram aviso se nenhum cartão sair.
             const errosCriacao = [];
@@ -1625,6 +1640,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 declaracoes: ferramentasBase.declaracoes,
                 executar: async (nome, args) => {
                     const r = await ferramentasBase.executar(nome, args);
+                    if (mexeNaMesa(nome) && !(r && r.erro)) jaMexeu = true;
                     if (String(nome).startsWith('propor_') && r && r.erro) errosCriacao.push(textoDoErro(r));
                     return r;
                 },
@@ -1683,8 +1699,10 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             return true;
         } catch (err) {
             // ⚡ A IA não atendeu e nada apareceu ainda: o app responde com o que sabe, sem erro técnico (core/sextaLocalRespostas.js).
-            const semResposta = iaNaoAtendeu(err) && !String(err?.textoParcial || '').trim();
-            const socorro = semResposta && socorroLocal ? await socorroLocal().catch(() => null) : null;
+            const semCota = Number(err?.status) === 429;
+            const pausa = cotaVoltaEm(sextaFeiraConfig?.chaveGemini);
+            const semResposta = (iaNaoAtendeu(err) || semCota) && !String(err?.textoParcial || '').trim();
+            const socorro = semResposta && socorroLocal && !(semCota && jaMexeu) ? await socorroLocal().catch(() => null) : null;
             // O que já foi falado fica; fecha a fala para o modo conversa saber que acabou.
             falaGradual?.terminar(socorro ? (socorro.fala || socorro.texto) : '');
             // A resposta falhou: o rascunho que ela começou a escrever na ficha sai junto.
@@ -1707,13 +1725,13 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 const criacao = pareceCriacao(msgUsuario);
                 if (!criacao) anotarNaoEntendi(msgUsuario);
                 const opcoes = criacao ? [] : sugerirLocal(msgUsuario, contextoLocal(preferencias.mesa, isMestre, historicoBase));
-                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: 'semResposta', criacao, tom, persona, sugestoes: opcoes.length > 0 }), ...(opcoes.length ? { opcoes } : {}) }]);
+                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: semCota ? 'cota' : 'semResposta', volta: pausa ? quandoVolta(pausa) : '', jaMexeu, criacao, tom, persona, sugestoes: opcoes.length > 0 }), ...(opcoes.length ? { opcoes } : {}) }]);
                 return false;
             }
             setHistorico(prev => [
                 ...prev,
                 ...(parcial ? [{ role: 'ai', texto: `${parcial}\n\n✂️ (A conexão caiu e a resposta parou aqui.)`, persona, cortada: true }] : []),
-                { role: 'erro', texto: `${err?.message || 'Erro ao contactar a IA.'}${parcial ? ' O que chegou ficou acima; ↻ Tentar de novo refaz a resposta inteira.' : ''}` },
+                { role: 'erro', texto: jaMexeu ? `${semCota ? 'A cota gratuita do Gemini acabou' : 'A IA parou'} no meio da resposta. Eu já tinha mexido em algo na mesa: confira antes de tocar em ↻, para não repetir.` : `${err?.message || 'Erro ao contactar a IA.'}${parcial ? ' O que chegou ficou acima; ↻ Tentar de novo refaz a resposta inteira.' : ''}` },
             ]);
             return false;
         } finally {
@@ -1744,7 +1762,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
     // ⚡ O app sabe responder isto sem a IA? (sem chave: decide entre responder e mostrar o aviso da 🔑; services/chamadaSexta.js usa na voz)
     const respondeSemIA = useCallback((texto) => {
         if (preferencias.soLocal) return !!String(texto || '').trim();
-        if (pedidoDeAvisos(texto)) return true;
+        if (pedidoDeAvisos(texto) || pedidoSobreIA(texto)) return true;
         if (preferencias.mesa && ((comandoPendente(historico) && respostaDaConfirmacao(texto) !== null) || entenderComando(texto, contextoComando(true)))) return true;
         const pendente = criacaoPendente(historico);
         if (pendente && (isMestre || pendente.tipo !== 'npc')) return true;
@@ -1766,6 +1784,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         // 👁️ A foto vale para a próxima mensagem, digitada ou falada pelo 🎤.
         const comTela = podeVerTela && verTela;
         if ((!textoDigitado && !textoAnexo && !comTela) || carregando) return;
+        // ↻ "tente novamente" depois de uma resposta que falhou é o botão, não uma pergunta nova.
+        if (!textoAnexo && !comTela && pedeDeNovo(textoDigitado) && ultimaFalhou(historico)) {
+            if (!direto) setMensagem('');
+            return refazerPedidoRef.current({ porVoz: !!opcoes?.porVoz });
+        }
         // Sem chave, ⚡ o que é do sistema ainda é respondido (processarEnvio); o resto (anexo, foto, conversa) precisa da IA.
         if (!iaConfigurada && (textoAnexo || comTela || !respondeSemIA(textoDigitado))) { avisarSemChave(); return; }
         // ⚡ Só local: anexo e foto da tela são com a IA. O anexo fica no campo, para a pessoa decidir.
@@ -1820,6 +1843,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 setHistorico(prev => [...prev, { role: 'erro', texto: 'Não há eventos de combate nem falas transcritas nesse período para resumir.' }]);
                 return;
             }
+            conferirCota(sextaFeiraConfig.chaveGemini);
             const destinos = listarDestinosRegistros(capitulosPresente);
             const desdeTexto = `desde ${new Date(desde).toLocaleString('pt-BR')}, ${sessao.total} registro(s)`;
             const resposta = await chamarGemini({
@@ -1855,11 +1879,14 @@ ${texto}`, textoConfirmar: 'Memorizar' });
 
     // ↻ TENTAR DE NOVO: refaz o último pedido (depois de um erro), sem repetir a mensagem na conversa.
     // `opcoes.forcarIA`: a pessoa quer a IA no lugar da resposta local (🧠 Perguntar à IA).
-    const refazerPedido = useCallback(async ({ forcarIA = false } = {}) => {
+    const refazerPedido = useCallback(async ({ forcarIA = false, porVoz = false } = {}) => {
         if (carregando) return;
         if (!iaConfigurada) { avisarSemChave(); return; }
         let idx = historico.length - 1;
-        while (idx >= 0 && historico[idx].role !== 'user') idx--;
+        // Um "tente novamente" que virou mensagem logo depois de um erro não é o pedido: volta até a pergunta de verdade. Se a resposta antes dele
+        // deu certo, ele é uma pergunta normal: refazer a anterior repetiria o que já foi feito.
+        const depoisDeErro = (i) => { let j = i - 1; while (j >= 0 && historico[j].tipo === 'recado') j--; return j >= 0 && historico[j].role === 'erro'; };
+        while (idx >= 0 && (historico[idx].role !== 'user' || (pedeDeNovo(historico[idx].texto) && depoisDeErro(idx)))) idx--;
         if (idx < 0) return;
         const pedidoMsg = historico[idx];
         if (pedidoMsg.tipo === 'pedidoResumo') {
@@ -1877,15 +1904,19 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             };
         const recadosGuardados = recadosDepois(historico, idx);
         setHistorico([...historico.slice(0, idx), ...recadosGuardados, pedidoMsg]);
-        await processarEnvio({ ...pedido, forcarIA, historicoBase: [...historico.slice(0, idx), ...recadosGuardados] });
+        return processarEnvio({ ...pedido, forcarIA, falarResposta: porVoz, historicoBase: [...historico.slice(0, idx), ...recadosGuardados] });
     }, [carregando, iaConfigurada, avisarSemChave, historico, resumirSessao, processarEnvio]);
+    refazerPedidoRef.current = refazerPedido;
     const tentarDeNovo = useCallback(() => refazerPedido(), [refazerPedido]);
     const perguntarAIA = useCallback(() => {
         // A resposta local não serviu: a frase também entra na lista do que ela precisa aprender.
         const pergunta = [...historico].reverse().find(m => m && m.role === 'user');
         if (pergunta) anotarNaoEntendi(pergunta.texto);
+        // Sem cota: a resposta que já está na tela fica, e ela diz quando dá.
+        const ate = cotaVoltaEm(sextaFeiraConfig?.chaveGemini);
+        if (ate) { setHistorico(prev => [...prev, { role: 'ai', persona, local: 'acao', texto: `⏳ A cota grátis da IA acabou. Volta **${quandoVolta(ate)}**. Até lá fica a minha resposta aí em cima.` }]); return undefined; }
         return refazerPedido({ forcarIA: true });
-    }, [refazerPedido, historico]);
+    }, [refazerPedido, historico, sextaFeiraConfig, persona]);
 
     // 🛠️ CRIAÇÃO COM CONFIRMAÇÃO (core/sextaFeiraCriacao.js): as propostas ficam na própria resposta
     // (msg.propostas) com um estado: nova -> aplicada (Mestre) | enviada (jogador, aguarda o Mestre)
