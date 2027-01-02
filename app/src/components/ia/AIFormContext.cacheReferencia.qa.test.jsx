@@ -27,7 +27,7 @@ const DOIS = { texto: '# A\nx\n# B\ny' };
 
 // Envia uma mensagem e devolve o executor de ferramentas entregue ao Gemini.
 async function ferramentas(result) {
-    await act(async () => { await result.current.enviarMensagem('oi'); });
+    await act(async () => { await result.current.enviarMensagem('o reino caiu'); });
     return chamarGemini.mock.calls.at(-1)[0].ferramentas.executar;
 }
 const ler = (executar) => executar('ler_ficha_referencia', {});

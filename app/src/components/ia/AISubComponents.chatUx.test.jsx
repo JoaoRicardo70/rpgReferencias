@@ -67,7 +67,7 @@ describe('AIChat - mensagens', () => {
         expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
     });
     it('mensagem de erro e texto simples', () => {
-        semear([{ role: 'user', texto: 'oi' }, { role: 'erro', texto: '**erro**' }]);
+        semear([{ role: 'user', texto: 'o reino caiu' }, { role: 'erro', texto: '**erro**' }]);
         const { container } = montar();
         expect(container.querySelector('.sexta-msg-erro strong')).toBeNull();
     });
@@ -114,7 +114,7 @@ describe('AIChat - mensagens', () => {
         chamarGemini.mockImplementation(async (arg) => { arg.aoReceberTexto('Parcial **negrito**'); await new Promise(r => { liberar = r; }); return 'fim'; });
         const { container } = montar();
         let p;
-        await act(async () => { p = null; fireEvent.change(campo(), { target: { value: 'oi', selectionStart: 2 } }); });
+        await act(async () => { p = null; fireEvent.change(campo(), { target: { value: 'o reino caiu', selectionStart: 2 } }); });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'ENVIAR' })); await Promise.resolve(); });
         expect(container.querySelector('.sexta-msg-escrevendo strong').textContent).toBe('negrito');
         await act(async () => { liberar(); await new Promise(r => setTimeout(r, 0)); });
@@ -258,7 +258,7 @@ describe('CampoMensagem - @ menções', () => {
     it('Enter sem lista aberta envia a mensagem', async () => {
         chamarGemini.mockResolvedValue('r');
         montar();
-        digitar('ola');
+        digitar('o reino caiu');
         await act(async () => { fireEvent.keyDown(campo(), { key: 'Enter' }); });
         expect(chamarGemini).toHaveBeenCalledTimes(1);
     });

@@ -86,7 +86,7 @@ describe('seletor de persona', () => {
         const { container } = await montar();
         expect(grupo()).toBeNull();
         expect(nomeAvatar(container)).toBe('SEXTA-FEIRA');
-        await perguntar('oi');
+        await perguntar('o reino caiu');
         expect(prompt().startsWith(SYSTEM_PROMPT_SEXTA_FEIRA)).toBe(true);
         expect(ctx.historico.at(-1)).toMatchObject({ role: 'ai', persona: 'sexta' });
         expect(rotulos(container)).toEqual(['SEXTA-FEIRA']);
@@ -98,7 +98,7 @@ describe('seletor de persona', () => {
         await act(async () => { useStore.getState().setModoJogador(true); });
         expect(grupo()).toBeNull();
         expect(nomeAvatar(container)).toBe('SEXTA-FEIRA');
-        await perguntar('oi');
+        await perguntar('o reino caiu');
         expect(prompt().startsWith(SYSTEM_PROMPT_SEXTA_FEIRA)).toBe(true);
         await act(async () => { useStore.getState().setModoJogador(false); });
         expect(nomeAvatar(container)).toBe('BB');
@@ -135,7 +135,7 @@ describe('prompt, persona na mensagem e rótulo', () => {
     it('a persona vai para a cópia local da conversa', async () => {
         useStore.setState({ personaIAEscolhida: 'bb' });
         await montar();
-        await perguntar('oi');
+        await perguntar('o reino caiu');
         expect(JSON.parse(localStorage.getItem(chaveLocal)).at(-1).persona).toBe('bb');
     });
     it('enquanto carrega, mostra BB no balão e trava o seletor', async () => {
@@ -143,7 +143,7 @@ describe('prompt, persona na mensagem e rótulo', () => {
         let soltar;
         chamarGemini.mockImplementation(() => new Promise(r => { soltar = r; }));
         const { container } = await montar();
-        await act(async () => { ctx.setMensagem('oi'); });
+        await act(async () => { ctx.setMensagem('o reino caiu'); });
         let envio;
         await act(async () => { envio = ctx.enviarMensagem(); });
         expect(container.querySelector('.sexta-msg-escrevendo .sexta-msg-rotulo').textContent).toBe('BB');

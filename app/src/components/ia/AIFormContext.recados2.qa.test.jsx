@@ -145,7 +145,7 @@ describe('AIFormContext - recados: gaveta, falhas do banco e tentar de novo', ()
         const { result } = montar();
         await flush();
         let envio;
-        await act(async () => { envio = result.current.enviarMensagem('oi'); });
+        await act(async () => { envio = result.current.enviarMensagem('o reino caiu'); });
         await chegar([R('a')]);
         await act(async () => { d.rej(new Error('falhou')); await envio; });
         expect(result.current.historico.map(m => m.tipo || m.role)).toEqual(['user', 'recado', 'erro']);

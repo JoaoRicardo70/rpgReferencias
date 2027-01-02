@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { entenderLocal, sugerirLocal, talvezNaReferencia } from './sextaLocal';
 import { responderLocal } from './sextaLocalRespostas';
 import { executarFerramenta } from './sextaFeiraFerramentas';
+import { PAPO_NA_HORA } from './papoSexta';
 import { FALA_CUIDADO } from './falasSexta';
 
 const NOMES = ['Ana', 'Bruno'];
@@ -87,9 +88,10 @@ describe('entenderLocal: referência, falas, briefing, sorte, cuidado, conversa'
         ['te amo', 'carinho'], ['você é incrível', 'elogio'], ['cala a boca', 'ofensa'], ['kkkk', 'risada'], ['me deseja sorte', 'boaSorte'], ['tô com medo', 'medo'],
         ['errei', 'errei'], ['acertei em cheio', 'acertei'], ['vencemos', 'venci'], ['morri', 'perdi'], ['me motiva', 'motiva'], ['conta uma piada', 'piada'],
         ['foi mal', 'desculpa'], ['feliz ano novo', 'anoNovo'], ['feliz natal', 'natal'],
-    ])('conversa: %s -> %s, só sem IA', (t, tipo) => {
+    ])('conversa: %s -> %s; com a IA ligada só o papo curto sai na hora', (t, tipo) => {
         expect(local(t)).toMatchObject({ id: 'conversa', args: { tipo } });
-        expect(comIA(t)).toBeNull();
+        if (PAPO_NA_HORA.has(tipo)) expect(comIA(t)).toMatchObject({ id: 'conversa', naHora: true, args: { tipo } });
+        else expect(comIA(t)).toBeNull();
     });
 });
 

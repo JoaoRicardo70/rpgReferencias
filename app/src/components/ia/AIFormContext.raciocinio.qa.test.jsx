@@ -61,7 +61,7 @@ describe('definirRaciocinio', () => {
 });
 
 describe('processarEnvio -> nivel', () => {
-    it.each([['oi sexta', 'low', 5], ['quem está aqui?', 'medium', 5], ['crie uma técnica', 'high', 8]])
+    it.each([['quem está aqui?', 'medium', 5], ['crie uma técnica', 'high', 8]])
     ('%s -> %s / %i rodadas', async (t, nivel, rodadas) => {
         const { result } = montar();
         await enviar(result, t);
@@ -78,7 +78,7 @@ describe('processarEnvio -> nivel', () => {
     });
     it('anexo -> profundo', async () => {
         const { result } = montar();
-        act(() => { result.current.setArquivoTexto('CONTEUDO'); result.current.setNomeArquivo('a.txt'); result.current.setMensagem('oi'); });
+        act(() => { result.current.setArquivoTexto('CONTEUDO'); result.current.setNomeArquivo('a.txt'); result.current.setMensagem('o reino caiu'); });
         await act(async () => { await result.current.enviarMensagem(); });
         expect(args().maxRodadas).toBe(8);
     });

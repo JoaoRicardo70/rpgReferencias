@@ -1,5 +1,11 @@
 [
  {
+  "data": "2027-01-02T00:57:41-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira para de gastar a cota da IA à toa e mostra o uso do dia",
+  "descricao": "Sem cota, ela diz quando volta e não pede nada até lá. \"Tente novamente\" refaz a pergunta de verdade. \"Para de usar a IA\" e \"volta a usar a IA\" por texto. \"Quanto de IA eu gastei hoje?\" e um bloco no painel com conversa, microfone, voz e transcrição."
+ },
+ {
   "data": "2027-01-01T22:39:28-03:00",
   "autor": "natsuackermann",
   "titulo": "Sexta-Feira conta as últimas mudanças do app, sem IA",
@@ -229,11 +235,5 @@
   "autor": "natsuackermann",
   "titulo": "🧠 Sexta-Feira em todas as abas + Grimório Supremo + conexão estável com o Gemini",
   "descricao": "Nova ferramenta ler_aba: a Sexta lê todas as páginas da Ficha e do Grimório, o Grimório Supremo, o Compêndio e o Painel do Mestre, com as permissões e as Raças ocultas respeitadas. Mestre: Sexta cria e edita modelos do Supremo por cartão (Gravar no Supremo e Desfazer) e abre o Supremo e as seções da Lore na tela. Gemini: repete em queda de rede e em 5xx com espera crescente, espera a internet voltar, troca de modelo quando um fica sobrecarregado, retoma a resposta cortada no meio e guarda o…"
- },
- {
-  "data": "2026-12-27T05:24:42-03:00",
-  "autor": "natsuackermann",
-  "titulo": "🔮 Pacotes do Natsu: Corpo, Mana, Chakra e Aura (172 técnicas com debuffs)",
-  "descricao": "Quatro pacotes novos no Grimório Supremo com testes de resistência (CD do atributo do usuário), debuffs com duração e efeitos ao acertar. Novas categorias: Ki, Domínio Simples, Nen, Respiração, Técnicas de Espada, Zona, Portões Internos e Kaio-Ken. Portões do 1º ao 6º custam de 10% a 50%."
  }
 ]

@@ -263,12 +263,12 @@ describe('BotaoMicrofone - StrictMode', () => {
     it('continua funcionando apos montar/desmontar/montar do StrictMode', async () => {
         usarUA('Electron/30');
         chamarGemini.mockResolvedValue('r');
-        transcreverFala.mockResolvedValue('oi Sexta');
+        transcreverFala.mockResolvedValue('o reino, Sexta');
         render(<React.StrictMode><AIFormProvider><AIChat /></AIFormProvider></React.StrictMode>);
         clicarMic();
         gravacoes[0].resolver({ amostras: AMOSTRAS, motivo: 'silencio' });
         await flush();
         expect(chamarGemini).toHaveBeenCalledTimes(1);
-        expect(textoEnviado()).toContain('oi Sexta');
+        expect(textoEnviado()).toContain('o reino, Sexta');
     });
 });

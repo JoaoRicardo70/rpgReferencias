@@ -84,7 +84,7 @@ describe('AIFormContext - permissoes com Registros compartilhados', () => {
 describe('AIFormContext - enviarMensagem', () => {
     it('sem chave configurada: adiciona erro e nao chama o Gemini (jogador)', async () => {
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(chamarGemini).not.toHaveBeenCalled();
         const h = result.current.historico;
         expect(h).toHaveLength(1);
@@ -95,14 +95,14 @@ describe('AIFormContext - enviarMensagem', () => {
     it('sem chave configurada: mensagem especifica ao Mestre', async () => {
         useStore.setState({ isMestre: true });
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(chamarGemini).not.toHaveBeenCalled();
         expect(result.current.historico[0].texto).toMatch(/ainda não tem a chave do Gemini/);
     });
     it('config sem chaveGemini tambem conta como nao configurada', async () => {
         useStore.setState({ sextaFeiraConfig: { modelo: 'x' } });
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(chamarGemini).not.toHaveBeenCalled();
     });
     it('com chave: chama Gemini com historico + nova mensagem e registra a resposta', async () => {
@@ -133,7 +133,7 @@ describe('AIFormContext - enviarMensagem', () => {
         useStore.setState({ sextaFeiraConfig: { chaveGemini: 'K' } });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(chamarGemini.mock.calls[0][0].modelo).toBe(MODELO_GEMINI_PADRAO);
     });
     it('erro do Gemini vira mensagem de erro no historico e libera carregando', async () => {
@@ -141,7 +141,7 @@ describe('AIFormContext - enviarMensagem', () => {
         chamarGemini.mockRejectedValue(new Error('cota estourada'));
         const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const h = result.current.historico;
         expect(h[h.length - 1]).toEqual({ role: 'erro', texto: 'cota estourada' });
         expect(result.current.carregando).toBe(false);

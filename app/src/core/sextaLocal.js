@@ -9,6 +9,8 @@
 //   plano.soSemIA: só responde local quando a IA não pode responder (sem chave, "Só local" ligado ou ela não atendeu).
 //   plano.acao: mexe em algo (mapa, tela, recado): nunca é refeito pela IA.
 // ==========================================
+import { planoDeConversa, variantesDaConversa, assuntoDaOpiniao, PAPO_NA_HORA } from './papoSexta.js';
+import { lerConta } from './contaSexta.js';
 import { ESTADOS } from './condicoes.js';
 import { TEMAS_REGRAS } from './regrasMesaSexta.js';
 import { planoDeAnalise } from './sextaLocalAnalisePlano.js';
@@ -27,6 +29,7 @@ const VOCATIVO = '(?:sexta(?:[ -]?feira)?|bb(?:[ -]?chan)?|friday)';
 const ENFEITES = [
     new RegExp(`^(?:(?:hey|ei|ow?|oi|ola|ok|opa|e ai) )?${VOCATIVO}(?: |$)`),
     /^(?:por favor|pfv|por gentileza) | (?:por favor|pfv|por gentileza|pra mim|para mim|ai|agora|hein|entao)$/,
+    /^(?:bom dia|boa tarde|boa noite) (?!sexta)/, // "boa noite, quanto de vida eu tenho?"
     /^(?:entao|e ai|ai|agora|bom(?! dia)|beleza|ok|mas) /,
     /^(?:voce )?(?:pode|consegue|poderia|sabe) (?:me )?(?:dizer|falar|mostrar|informar|contar) /,
     /^(?:eu )?(?:quero|queria|gostaria de|preciso) (?:saber|ver) /,
@@ -238,8 +241,16 @@ function planoDeSorte(t, original) {
 }
 
 // ❤️ Pode ser sobre a pessoa, não sobre o personagem: sem a IA ela responde a sério (core/falasSexta.js).
-const PEDE_CUIDADO = /\b(?:quero|queria|querendo|vou|penso em|pensando em|pensei em|vontade de|a fim de|(?:to|tou|estou) (?:pra|para)) (?:me matar|me suicidar|me machucar|me cortar|tirar (?:a )?minha (?:propria )?vida|acabar com (?:a )?minha vida)\b(?! de (?:tanto )?rir)|\b(?:quero|queria|querendo|vontade de) morrer\b(?! de (?:tanto )?(?:rir|sono|vergonha|fome|inveja))|\bnao (?:quero|aguento|queria) mais viver\b|\bqueria (?:nao|nunca) ter nascido\b|\b(?:penso|pensando|pensei|pensar) em suicidio\b/;
+const PEDE_CUIDADO = /\b(?:quero|queria|querendo|vou|penso em|pensando em|pensei em|vontade de|a fim de|(?:to|tou|estou) (?:pra|para)) (?:me matar|me suicidar|me machucar|me cortar|tirar (?:a )?minha (?:propria )?vida|acabar com (?:a )?minha vida)\b(?! de (?:tanto )?rir)|\b(?:quero|queria|querendo|vontade de) morrer\b(?! de (?:tanto )?(?:rir|sono|vergonha|fome|inveja))|\bnao (?:quero|aguento|queria) mais viver\b|\bqueria (?:nao|nunca) ter nascido\b|\b(?:penso|pensando|pensei|pensar) em suicidio\b|\bdormir e (?:nao|nunca)(?: mais)? acordar\b|\b(?:quero|queria|vontade de) (?:sumir|desaparecer) (?:pra|para) sempre\b|\bnao vejo (?:mais )?(?:sentido|motivo|razao) (?:em|pra|para) (?:continuar )?(?:viver|vivendo|vivo|viva)\b/;
 
+// 💬 Plano de conversa. Com a IA ligada, só o papo curto sai na hora, e nunca quando foi a IA quem perguntou ("beleza" é a resposta dela).
+function deConversa({ tipo, naHora, args }, ctx) {
+    const { anterior, daVez = {} } = ctx;
+    // "o que achou?" depois de ver um poder ou uma técnica: a avaliação de verdade.
+    if (tipo === 'opiniao' && anterior && anterior.id === 'item' && anterior.args && anterior.args.item) return { id: 'avaliar', args: { item: anterior.args.item } };
+    const qual = tipo === 'opiniao' ? assuntoDaOpiniao(anterior, daVez.rolou) : tipo === 'concordo' && daVez.comOpcoes && ctx.disseSim ? 'escolha' : tipo;
+    return { id: 'conversa', ...(naHora && !daVez.iaPerguntou ? { naHora: true } : { soSemIA: true }), args: { ...args, tipo: qual } };
+}
 // 💬 Conversa que ela sabe levar sem a IA.
 const CONVERSA = [
     ['tchau', /^(?:tchau|ate (?:mais|logo|amanha|depois|a proxima)|falou|flw|fui|vou dormir|vou nessa|boa noite (?:vou dormir|ate amanha))$/],
@@ -251,7 +262,7 @@ const CONVERSA = [
     ['carinho', /^(?:eu )?(?:te amo|amo voce|gosto (?:muito )?de (?:voce|vc)|te adoro|senti (?:sua falta|saudades?)|saudades?)(?: demais| muito)?$/],
     ['elogio', /^(?:(?:voce|vc) (?:e|eh|foi) (?:muito )?|que |mto |muito )?(?:demais|incrivel|foda|otima|perfeita|genial|maravilhosa|a melhor|boa|linda|inteligente|top|braba|brabissima|show|sensacional)(?: demais| viu)?$|^(?:mandou bem|boa garota|arrasou|bom trabalho|parabens)$/],
     ['ofensa', /^(?:(?:voce|vc) (?:e|eh) (?:muito )?|sua |que )?(?:burra|chata|inutil|idiota|lerda|insuportavel|ruim|pessima|horrivel)(?: demais)?$|^(?:cala (?:a )?boca|(?:voce|vc) nao (?:serve|presta) (?:pra|para) nada|te odeio)$/],
-    ['risada', /^(?:(?:k{2,}|(?:ha){2,}h?|(?:he){2,}|(?:rs)+|lol|hahaha\w*) ?)+$/],
+    ['risada', /^(?:k{2,}[a-z]?|(?:he){2,}|(?:rs)+|lol|haha\w*)(?: (?:k{2,}[a-z]?|(?:he){2,}|(?:rs)+|lol|haha\w*))*$/], // um espaço entre as risadas: sem ele, "kkkk…kj" travava a aba,
     ['boaSorte', /^(?:me )?(?:deseja|deseje|da)(?: me)? (?:boa )?sorte$|^(?:boa sorte|torce por mim|torca por mim)$/],
     ['medo', /^(?:eu )?(?:estou|to|tou) (?:com (?:muito )?medo|nervos[oa]|ansios[oa]|preocupad[oa])$/],
     ['errei', /^(?:(?:eu )?errei(?: (?:o ataque|o golpe|de novo|tudo|feio))?|que azar|falhei|falha critica)$/],
@@ -426,9 +437,10 @@ const PADROES = [
         return { ...planoDeFalas(t, m[2] || m[4], m[3], acharPessoa(ctx.nomes, m[1]) || semArtigo(m[1])), soSemIA: true };
     },
     // 💬 Conversa: antes de "quem é", para "quem é você" não virar busca na lore
-    (t) => {
-        const c = CONVERSA.find(([, re]) => re.test(t));
-        return c || t === '' ? { id: 'conversa', soSemIA: true, args: { tipo: c ? c[0] : 'oi' } } : null;
+    (t, ctx) => {
+        let c = CONVERSA.find(([, re]) => re.test(t));
+        if (!c) variantesDaConversa(t).some((v) => { c = CONVERSA.find(([, re]) => re.test(v)); return !!c; }); // "vlw", "oiii", "kkk boa"
+        return c || t === '' ? deConversa({ tipo: c ? c[0] : 'oi', naHora: PAPO_NA_HORA.has(c ? c[0] : 'oi') }, ctx) : null;
     },
     (t, ctx) => {
         const m = /^(?:quem (?:e|eh|foi|era)|me fala d[aeo]|fala d[aeo]) (.+)$/.exec(t);
@@ -448,7 +460,7 @@ const PADROES = [
         return achado ? { id: 'item', args: { item: achado.item.nome } } : null;
     },
     (t) => (/^(?:o que (?:voce |vc )?nao (?:entendeu|soube(?: responder)?)|(?:lista(?:r)? |mostra )?(?:as )?frases que (?:voce |vc )?nao entendeu)$/.test(t) ? { id: 'naoEntendi', args: {} } : null),
-    (t) => (/^(?:ajuda|help|comandos|o que (?:voce|vc) (?:sabe|consegue|pode) (?:fazer|responder)(?: sem (?:a )?ia)?)$/.test(t) ? { id: 'ajuda', soSemIA: true, args: {} } : null),
+    (t) => (/^(?:ajuda|help|comandos|me ajuda|me ajude|o que (?:e que )?(?:voce|vc) faz|o que (?:voce|vc) (?:sabe|consegue|pode) (?:fazer|responder)(?: sem (?:a )?ia)?)$/.test(t) ? { id: 'ajuda', soSemIA: true, args: {} } : null),
 ];
 
 // 🔁 Continuação curta da consulta anterior: "e a mana?", "e do Bruno?", "e a aura dele?". `anterior`: o plano que ela acabou de responder.
@@ -475,8 +487,9 @@ function planoDaContinuacao(t, anterior, ctx) {
 
 // O pedido vira { id, args, acao?, soSemIA? } ou null (vai para a IA).
 // ctx: { ficha (null = dados da mesa desligados), nomes (personagens que quem pergunta conhece), isMestre, semIA,
-//        anterior (plano da última resposta local, para "e a mana?"), compendio (overridesDoCompendio da mesa) }.
-export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = false, semIA = false, anterior = null, compendio = null } = {}) {
+//        anterior (plano da última resposta local, para "e a mana?"), compendio (overridesDoCompendio da mesa),
+//        daVez ({ dela: a última resposta foi do app, sem IA; iaPerguntou: foi da IA e terminou perguntando; rolou: foi um dado; comOpcoes }) }.
+export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = false, semIA = false, anterior = null, compendio = null, daVez = null } = {}) {
     const original = String(texto || '').trim();
     if (!original || /\n/.test(original)) return null;
     const recado = planoDoRecado(original, nomes);
@@ -486,11 +499,18 @@ export function entenderLocal(texto, { ficha = null, nomes = [], isMestre = fals
     if (memorizar) return memorizar.soSemIA && !semIA ? null : memorizar;
     if (original.length > LIMITE_PEDIDO || (original.match(/\?/g) || []).length > 1) return null;
     const t = limparPedido(original);
-    const ctx = { ficha, nomes, isMestre: !!isMestre, semIA: !!semIA, compendio };
+    const ctx = { ficha, nomes, isMestre: !!isMestre, semIA: !!semIA, compendio, anterior, daVez: daVez || {}, disseSim: /^(?:sim|ss?|isso|aham|uhum|quero|claro)\b/.test(t) };
     const continua = planoDaContinuacao(t, anterior, ctx);
     if (continua) return continua;
     const sorte = planoDeSorte(t, original);
     if (sorte) return sorte.soSemIA && !semIA ? null : sorte;
+    const conta = lerConta(original);
+    if (conta && (semIA || !ctx.daVez.iaPerguntou)) return { id: 'conta', args: conta };
+    // 💬 "o que achou?", "tá aí?", "que horas são?": antes do que precisa da IA ("acha", "por que", "opinião").
+    const chamando = simplificar(original).replace(VOCATIVO_NO_FIM, '').replace(ENFEITES[0], '').trim(); // "tá aí?" sem perder o "aí"
+    const quando = { deContexto: ctx.semIA || !!ctx.daVez.dela };
+    const papo = planoDeConversa(chamando, quando) || planoDeConversa(t, quando);
+    if (papo) { const p = deConversa(papo, ctx); return p.soSemIA && !semIA ? null : p; }
     // ⚖️ Conta que o app sabe fazer (o mais forte, comparar, avaliar, dica do turno).
     const analise = planoDeAnalise(t, { ficha, achar: (nome) => acharItemPorNome(ficha, nome) });
     if (analise) return analise.soSemIA && !semIA ? null : analise;

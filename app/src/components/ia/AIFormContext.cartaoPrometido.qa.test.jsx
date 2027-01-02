@@ -101,7 +101,8 @@ describe('cartão prometido: nova tentativa', () => {
         const f = roteiro(texto(PRODUCAO), semRede, semRede, semRede);
         const msg = await enviar();
         // A queda de rede é tentada de novo (services/sextaFeiraIA.js) antes de a nova tentativa desistir.
-        expect(f).toHaveBeenCalledTimes(2 + MAX_TENTATIVAS_REDE);
+        // O último pedido é a lista de modelos da chave: ela procura outro para assumir e também não consegue.
+        expect(f).toHaveBeenCalledTimes(3 + MAX_TENTATIVAS_REDE);
         expect(msg.role).toBe('ai');
         expect(msg.texto).toBe(`${PRODUCAO}\n\n${avisoSemCartao([])}`);
         expect(msg.propostas).toBeUndefined();

@@ -123,9 +123,13 @@ describe('entenderLocal: o que deve ir para a IA (null)', () => {
 });
 
 describe('planos só sem IA', () => {
-    it.each([['quem é o Bruno?', 'quem'], ['oi', 'conversa'], ['obrigado', 'conversa'], ['ajuda', 'ajuda'], ['boa noite', 'conversa']])('"%s"', (texto, id) => {
+    it.each([['quem é o Bruno?', 'quem'], ['ajuda', 'ajuda'], ['me motiva', 'conversa'], ['tô triste', 'conversa']])('"%s"', (texto, id) => {
         expect(ler(texto)).toBeNull();
         expect(ler(texto, { semIA: true })).toMatchObject({ id, soSemIA: true });
+    });
+    it.each(['oi', 'obrigado', 'boa noite', 'vlw', 'kkkk'])('papo curto "%s" sai na hora mesmo com a IA ligada', (texto) => {
+        expect(ler(texto)).toMatchObject({ id: 'conversa', naHora: true });
+        expect(ler(texto, { daVez: { iaPerguntou: true } })).toBeNull();
     });
     it.each(['bom dia', 'e aí', 'e aí, Sexta?'])('cumprimento "%s" é reconhecido sem IA', (texto) => {
         expect(ler(texto, { semIA: true })).toMatchObject({ id: 'conversa' });
@@ -215,6 +219,6 @@ describe('só vale quando fala de alguém da mesa', () => {
         expect(ler('distância entre o Bruno e eu').args).toEqual({ ate: 'Bruno' });
     });
     it.each(['o que é isso?', 'eu ataco com fogo', 'como funciona um motor', 'o que é o amor'])('sem IA, "%s" não vira regra', (t) => {
-        expect(ler(t, { semIA: true })).toBeNull();
+        expect([undefined, 'conversa']).toContain(ler(t, { semIA: true })?.id);
     });
 });

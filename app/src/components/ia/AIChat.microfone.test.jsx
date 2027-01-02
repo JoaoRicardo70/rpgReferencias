@@ -96,7 +96,7 @@ describe('BotaoMicrofone - disponibilidade', () => {
     it('desabilitado enquanto carrega resposta', async () => {
         chamarGemini.mockReturnValue(new Promise(() => {}));
         montar();
-        act(() => { fireEvent.change(campo(), { target: { value: 'oi' } }); });
+        act(() => { fireEvent.change(campo(), { target: { value: 'o reino caiu' } }); });
         await act(async () => { fireEvent.click(screen.getByText('ENVIAR')); });
         expect(botaoMic().disabled).toBe(true);
     });
@@ -202,10 +202,10 @@ describe('BotaoMicrofone - quando so preenche o campo', () => {
     it('sem chave: texto fica no campo e aviso de configuracao aparece; IA nao e chamada', async () => {
         useStore.setState({ sextaFeiraConfig: null });
         montar(); clicarMic(); const r = ultimo();
-        resultado(r, [res('oi Sexta', true)]);
+        resultado(r, [res('o reino, Sexta', true)]);
         fim(r); await flush();
         expect(chamarGemini).not.toHaveBeenCalled();
-        expect(campo().value).toBe('oi Sexta');
+        expect(campo().value).toBe('o reino, Sexta');
         expect(document.body.textContent).toMatch(/ainda não tem a sua chave/i);
     });
     it('resposta carregando: texto fica no campo e nao envia segunda pergunta', async () => {
@@ -289,7 +289,7 @@ describe('envio digitado normal', () => {
         const { speak } = instalarVoz();
         chamarGemini.mockResolvedValue('resp');
         montar();
-        act(() => { fireEvent.change(campo(), { target: { value: 'oi' } }); });
+        act(() => { fireEvent.change(campo(), { target: { value: 'o reino caiu' } }); });
         await act(async () => { fireEvent.click(screen.getByText('ENVIAR')); });
         await flush();
         expect(chamarGemini).toHaveBeenCalledTimes(1);
@@ -300,7 +300,7 @@ describe('envio digitado normal', () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true }));
         chamarGemini.mockResolvedValue('resp');
         montar();
-        act(() => { fireEvent.change(campo(), { target: { value: 'oi' } }); });
+        act(() => { fireEvent.change(campo(), { target: { value: 'o reino caiu' } }); });
         await act(async () => { fireEvent.click(screen.getByText('ENVIAR')); });
         await flush();
         expect(speak).toHaveBeenCalledTimes(1);
@@ -310,7 +310,7 @@ describe('envio digitado normal', () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true }));
         chamarGemini.mockResolvedValue('resp');
         montar(); clicarMic(); const r = ultimo();
-        resultado(r, [res('oi', true)]); fim(r); await flush();
+        resultado(r, [res('o reino caiu', true)]); fim(r); await flush();
         expect(speak).toHaveBeenCalledTimes(1);
     });
 });

@@ -29,7 +29,7 @@ describe('continuação da consulta anterior', () => {
         ['e a mana?', 'e do Bruno?', 'e a aura dele?'].forEach(t => expect(e(t)).toBeNull());
         expect(e('e a mana?', { anterior: { id: 'vez', args: {} } })).toBeNull();
     });
-    it.each(['e se a gente atacar pela retaguarda?', 'e o que você acha disso', 'e então ele sacou a espada', 'e depois disso o reino caiu', 'e a história continua', 'e o Zé Ninguém?', 'e agora?', 'e vamos nessa'])('frase comum "%s" → null', (t) => {
+    it.each(['e se a gente atacar pela retaguarda?', 'e o que você acha disso', 'e então ele sacou a espada', 'e depois disso o reino caiu', 'e a história continua', 'e o Zé Ninguém?', 'e agora?'])('frase comum "%s" → null', (t) => {
         [vida, vidaBruno, { id: 'resumo', args: { alvo: '' } }, { id: 'distancia', args: { ate: 'Bruno' } }].forEach(anterior => expect(e(t, { anterior })).toBeNull());
     });
 });

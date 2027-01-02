@@ -10,6 +10,8 @@
 // ==========================================
 
 // Uma lista pode valer para vários tons: o que faltar em `perigo` é silêncio (hora de sobreviver, não de piada).
+import { FALAS_CONVERSA } from './falasPapo.js';
+
 const COMENTARIOS = {
     // ❤️ Vida e energias
     cheia: {
@@ -306,6 +308,7 @@ const MOMENTOS = {
 
 // 💬 Conversa sem IA. `perigo` responde seco; o que faltar cai no padrão do tema.
 const CONVERSAS = {
+    ...FALAS_CONVERSA,
     oi: {
         criador: ['E aí, chefe. O que a gente vai quebrar hoje?', 'Chefe. Já estava achando quieto demais.', 'Oi, chefe. Sensores ligados, juízo opcional.', 'Olha só quem apareceu. Fala, chefe.'],
         mestre: ['Às ordens, Mestre.', 'Oi, Mestre. Quem a gente assusta hoje?', 'Pronta, Mestre. Os jogadores nem desconfiam.'],
@@ -458,7 +461,8 @@ function jaDita(frase, recentes) {
 }
 const textosDe = (recentes) => (Array.isArray(recentes) ? recentes : []).filter(r => typeof r === 'string' && r);
 const sorteado = (lista, s) => lista[Math.min(lista.length - 1, Math.floor(Math.min(0.999999, Math.max(0, Number(s) || 0)) * lista.length))] || '';
-const listaDo = (porTom, tom, persona) => (porTom ? (tom === 'perigo' ? porTom.perigo : porTom[persona === 'bb' ? 'bb' : tom] || porTom.jogador) || [] : []);
+// `todos`: assunto sério, a mesma fala em qualquer tom (core/falasPapo.js).
+const listaDo = (porTom, tom, persona) => (porTom ? porTom.todos || (tom === 'perigo' ? porTom.perigo : porTom[persona === 'bb' ? 'bb' : tom] || porTom.jogador) || [] : []);
 
 // Comentário curto depois de uma resposta. Metade das vezes ela só responde (sorteio >= 0.5), menos nos tipos de SEMPRE.
 export function comentario(tipo, { tom = 'jogador', persona = 'sexta', sorteio = Math.random(), recentes = [], dados = null } = {}) {
@@ -513,7 +517,7 @@ export function reacaoAoMomento(momento, { tom = 'jogador', persona = 'sexta', s
 }
 
 // Resposta de conversa (oi, obrigado, piada...). Sempre responde; sem repetir enquanto houver outra.
-export function falaDeConversa(tipo, { tom = 'jogador', persona = 'sexta', sorteio = Math.random(), recentes = [], momento = null } = {}) {
+export function falaDeConversa(tipo, { tom = 'jogador', persona = 'sexta', sorteio = Math.random(), recentes = [], momento = null, dados = null } = {}) {
     if (tipo === 'cuidado') return FALA_CUIDADO;
     const ditas = textosDe(recentes);
     // Cumprimento no dia certo ou de madrugada tem fala própria (uma vez).
@@ -528,6 +532,6 @@ export function falaDeConversa(tipo, { tom = 'jogador', persona = 'sexta', sorte
     // Sem fala própria para o perigo: responde seca, sem piada.
     const lista = todas.length ? todas : ['Depois. A sua Vida está baixa: recue, cure ou proteja-se.'];
     const novas = lista.filter(f => !jaDita(f, ditas));
-    return sorteado(novas.length ? novas : lista, sorteio);
+    return encher(sorteado(novas.length ? novas : lista, sorteio), dados);
 }
 export const TIPOS_DE_CONVERSA = [...Object.keys(CONVERSAS).filter(t => t !== 'oiMadrugada'), 'cuidado'];

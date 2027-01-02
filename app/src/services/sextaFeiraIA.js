@@ -89,6 +89,7 @@ function erroDeRede(msg = 'Não consegui falar com o Gemini. Verifique a conexã
 function erroDeTempo(msg = 'O Gemini demorou demais para responder. Tente de novo.') { const e = new Error(msg); e.tempo = true; return e; }
 function erroCortado() { const e = new Error('O Gemini parou de responder no meio. Tente de novo.'); e.cortado = true; return e; }
 
+const semRede = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 // Sem internet (navigator.onLine falso): espera o evento "online" (no máximo `maxMs`) antes de tentar de novo.
 export function esperarOnline(maxMs = ESPERA_ONLINE_MAX_MS, sinal = null) {
     if (typeof navigator === 'undefined' || navigator.onLine !== false || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return Promise.resolve();
@@ -335,6 +336,7 @@ export async function chamarGemini(opcoes = {}) {
     let chatInstavel = false; // o modelo do chat ficou sobrecarregado nesta pergunta (ele ainda tem cota)
     let voltaMaisCedo = 0;
     let erroOriginal = null;
+    let trocouPorRede = false;
     let pedidoSumiu = false; // o 404 foi do modelo pedido (ou do substituto já guardado para ele): só aí a troca vale para a config
     const marcarEsgotado = (modelo, erro) => {
         const ate = esgotadoAte(classificarLimite(erro.mensagemApi, erro.detalhesApi));
@@ -346,10 +348,12 @@ export async function chamarGemini(opcoes = {}) {
     const naHora = () => (!tentados.has(emUso) && !(podeTrocar && !disponivel(chave, emUso)) ? emUso : '');
     // Senão, o melhor da lista que não foi tentado e tem cota. Sem nenhum assim, e se ainda não houve 429 nesta
     // pergunta, tenta mesmo um marcado como esgotado (a cota pode já ter voltado).
+    // 🛟 Chat (opcoes.reservaLeve): dois modelos já falharam nesta pergunta → os leves, que quase nunca lotam, pensando pouco.
+    const naReserva = () => typeof opcoes.reservaLeve === 'function' && !!ultimoInstavel && tentados.size >= 2;
     const daLista = async () => {
         let ordem = [];
         if (podeTrocar) {
-            try { ordem = ordenarAlternativas(await lista(), emUso, { leve: !!opcoes.preferirLeve }); } catch (e) { ordem = []; }
+            try { ordem = ordenarAlternativas(await lista(), emUso, { leve: !!opcoes.preferirLeve || naReserva() }); } catch (e) { ordem = []; }
             // Tarefa de fundo nunca cai no modelo do chat (a cota dele fica para a Sexta).
             if (opcoes.preferirLeve) ordem = ordem.filter(id => id !== pedido && id !== modeloDoChat);
         }
@@ -365,6 +369,7 @@ export async function chamarGemini(opcoes = {}) {
         let modelo = naHora();
         if (!modelo) modelo = await daLista();
         if (!modelo) break;
+        const daReserva = naReserva() ? opcoes.reservaLeve(modelo) : null;
         tentados.add(modelo);
         const estado = {};
         try {
@@ -374,7 +379,7 @@ export async function chamarGemini(opcoes = {}) {
                 const proximo = podeTrocar && tentados.size < maxModelos ? await daLista() : '';
                 return !!proximo && disponivel(chave, proximo);
             };
-            const resultado = await chamarGeminiNoModelo({ ...opcoes, podeDesistir, modelo, ...(ultimoInstavel ? { maxTentativasInstavel: 1 } : {}) }, estado);
+            const resultado = await chamarGeminiNoModelo({ ...opcoes, podeDesistir, modelo, ...(ultimoInstavel ? { maxTentativasInstavel: 1 } : {}), ...(daReserva ? { configuracaoGeracao: { ...(opcoes.configuracaoGeracao || {}), ...daReserva } } : {}) }, estado);
             // 🔁 O modelo pedido saiu do ar e este o substituiu: guarda e avisa (a config é atualizada por quem escuta).
             if (pedidoSumiu && modelo !== pedido) {
                 substitutosDeModelo.set(chaveCache, modelo);
@@ -401,8 +406,12 @@ export async function chamarGemini(opcoes = {}) {
             // 🔁 Sobrecarregado (5xx mesmo depois de tentar de novo) e nada mostrado/feito: a pergunta vai para outro modelo da chave.
             // ⏱️ No chat (prazoPrimeiroTextoMs), o modelo que não começou a responder no prazo também passa a vez.
             const demorou = !!e.tempo && Number(opcoes.prazoPrimeiroTextoMs) > 0;
-            if ((Number(e.status) >= 500 || demorou) && !estado.agiu && !opcoes.sinal?.aborted) {
-                instaveis.set(`${chave}|${modelo}`, Date.now() + TEMPO_MODELO_INSTAVEL_MS);
+            // No chat, conexão recusada ou parada antes de qualquer texto também passa a vez: o Google lotado às vezes nem manda o
+            // código do erro. Não marca o modelo como instável (pode ter sido a rede), e uma queda de verdade só tenta mais um.
+            const mudo = typeof opcoes.reservaLeve === 'function' && !semRede() && (!!e.cortado || (!!e.rede && !trocouPorRede));
+            if (mudo && e.rede) trocouPorRede = true;
+            if ((Number(e.status) >= 500 || demorou || mudo) && !estado.agiu && !opcoes.sinal?.aborted) {
+                if (!mudo) instaveis.set(`${chave}|${modelo}`, Date.now() + TEMPO_MODELO_INSTAVEL_MS);
                 ultimoInstavel = e;
                 if (demorou && !lento) lento = modelo;
                 if (modelo === modeloDoChat) chatInstavel = true;
@@ -520,7 +529,7 @@ async function chamarGeminiNoModelo({ chave, modelo, systemInstruction, contents
                 continue;
             }
             // Gemini instável (5xx) ou queda de rede, antes de qualquer texto: espera (e a internet voltar) e pede a mesma rodada.
-            if (ehFalhaPassageira(err) && !textoMostrado && !sinal?.aborted && tentativasInstavel < (err.rede ? MAX_TENTATIVAS_REDE : maxTentativasInstavel)) {
+            if (ehFalhaPassageira(err) && !textoMostrado && !sinal?.aborted && tentativasInstavel < (err.rede ? MAX_TENTATIVAS_REDE : estado.agiu ? Math.max(maxTentativasInstavel, MAX_TENTATIVAS_INSTAVEL) : maxTentativasInstavel)) {
                 tentativasInstavel++;
                 await esperarOnline(ESPERA_ONLINE_MAX_MS, sinal);
                 await dormir(esperaInstavelMs * Math.pow(2, tentativasInstavel - 1), sinal);

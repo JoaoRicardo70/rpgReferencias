@@ -63,7 +63,7 @@ describe('Sexta local no chat', () => {
         const r = await enviar(ABERTA);
         expect(chamarGemini).toHaveBeenCalledTimes(1);
         const o = chamarGemini.mock.calls[0][0];
-        expect(o).toMatchObject({ maxModelos: 3, maxTentativasInstavel: 1 });
+        expect(o).toMatchObject({ maxModelos: 4, maxTentativasInstavel: 1 });
         expect(o.prazoPrimeiroTextoMs).toBeGreaterThan(0);
         expect(ultima(r).local).toBeUndefined();
         expect(r.current.carregando).toBe(false);

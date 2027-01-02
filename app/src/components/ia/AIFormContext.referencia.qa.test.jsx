@@ -79,7 +79,7 @@ describe('ler_ficha_referencia nas declarações', () => {
     it.each([true, false])('Dados da mesa = %s: declarada e executa', async (mesa) => {
         localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ mesa }));
         const { result } = montar();
-        await act(async () => { await result.current.enviarMensagem('oi'); });
+        await act(async () => { await result.current.enviarMensagem('o reino caiu'); });
         const { declaracoes, executar } = chamarGemini.mock.calls[0][0].ferramentas;
         expect(declaracoes.filter(d => d.name === 'ler_ficha_referencia')).toHaveLength(1);
         expect(await executar('ler_ficha_referencia', {})).toMatchObject({ alvo: 'Ana', total: 3 });

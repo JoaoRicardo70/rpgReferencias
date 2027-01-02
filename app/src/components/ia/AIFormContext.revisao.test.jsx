@@ -193,7 +193,7 @@ describe('revisão de propostas (substitui)', () => {
         localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ mesa: false }));
         const { result: r } = montar();
         chamarGemini.mockResolvedValueOnce('ok');
-        act(() => r.current.setMensagem('oi'));
+        act(() => r.current.setMensagem('o reino caiu'));
         await act(async () => { await r.current.enviarMensagem(); });
         expect(chamarGemini.mock.calls[0][0].systemInstruction).toContain('CO-CRIAÇÃO');
     });
@@ -205,7 +205,7 @@ describe('Dados da mesa desligado', () => {
     it('oferece só as ferramentas propor_*', async () => {
         const { result: r } = montar();
         chamarGemini.mockResolvedValueOnce('ok');
-        act(() => r.current.setMensagem('oi'));
+        act(() => r.current.setMensagem('o reino caiu'));
         await act(async () => { await r.current.enviarMensagem(); });
         const nomes = chamarGemini.mock.calls[0][0].ferramentas.declaracoes.map(d => d.name);
         expect(nomes.length).toBeGreaterThan(0);
@@ -235,7 +235,7 @@ describe('Dados da mesa desligado', () => {
     it('poder_do_grupo (lê a mesa) não é oferecida nem executada com Dados da mesa desligado', async () => {
         const { result: r } = montar();
         chamarGemini.mockResolvedValueOnce('ok');
-        act(() => r.current.setMensagem('oi'));
+        act(() => r.current.setMensagem('o reino caiu'));
         await act(async () => { await r.current.enviarMensagem(); });
         const nomes = chamarGemini.mock.calls[0][0].ferramentas.declaracoes.map(d => d.name);
         expect(nomes).not.toContain('poder_do_grupo');

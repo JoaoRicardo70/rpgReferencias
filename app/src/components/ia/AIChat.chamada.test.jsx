@@ -138,7 +138,7 @@ describe('modo conversa - reabertura do microfone', () => {
     it('fala terminou antes da resposta (ainda carregando): so reabre quando carregar acabar', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.parcial('Primeira. segunda');
         act(() => falas[0].onend()); // fila esvaziou mas a resposta continua chegando
         await esperar(400);
@@ -152,7 +152,7 @@ describe('modo conversa - reabertura do microfone', () => {
         delete window.speechSynthesis;
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.resolver('Resposta curta.');
         await esperar(400);
         expect(instancias).toHaveLength(2);
@@ -160,7 +160,7 @@ describe('modo conversa - reabertura do microfone', () => {
     it('fora da chamada nao reabre sozinho', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoMic());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.resolver('Ok.');
         acabarFalas();
         await esperar(400);
@@ -169,7 +169,7 @@ describe('modo conversa - reabertura do microfone', () => {
     it('microfone aberto na mao durante a espera nao e aberto duas vezes', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.resolver('Ok.');
         acabarFalas(); // agenda reabrir em 250 ms
         clicar(botaoMic()); // abre na mao antes
@@ -194,7 +194,7 @@ describe('modo conversa - encerramento', () => {
     it('reabrir e ninguem falar: continua ouvindo', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.resolver('Ok.');
         acabarFalas();
         await esperar(400);
@@ -223,7 +223,7 @@ describe('modo conversa - encerramento', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.rejeitar(new Error('cota estourada'));
         await flush();
         expect(botaoChamada().getAttribute('aria-pressed')).toBe('true');
@@ -244,7 +244,7 @@ describe('modo conversa - interromper com 🔇', () => {
     it('enquanto ela fala (durante o streaming) o botao vira 🔇, corta a fala e ouve', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.parcial('Uma frase longa aqui. Outra frase');
         expect(botaoMic().textContent).toBe('🔇');
         expect(botaoMic().getAttribute('aria-label')).toBe('Interromper a Sexta-Feira e falar');
@@ -282,7 +282,7 @@ describe('modo conversa - interromper depois da resposta', () => {
     it('resposta chegou e ela ainda fala: 🔇 corta a fala e ouve', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.resolver('Uma frase. Outra frase.');
         expect(botaoMic().textContent).toBe('🔇');
         expect(botaoMic().getAttribute('aria-label')).toBe('Interromper a Sexta-Feira e falar');
@@ -311,7 +311,7 @@ describe('modo conversa - desligar', () => {
     it('desligar enquanto ela fala cala a voz e nao reabre o microfone', async () => {
         const resp = respostaControlada();
         montar(); clicar(botaoChamada());
-        await dizer('oi');
+        await dizer('o reino caiu');
         await resp.resolver('Resposta. Outra.');
         const c = window.speechSynthesis.cancel.mock.calls.length;
         clicar(botaoChamada());
@@ -340,7 +340,7 @@ describe('AIFormContext - fala gradual', () => {
         localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ voz: true }));
         const resp = respostaControlada();
         montar();
-        act(() => { fireEvent.change(campo(), { target: { value: 'oi' } }); });
+        act(() => { fireEvent.change(campo(), { target: { value: 'o reino caiu' } }); });
         await act(async () => { fireEvent.click(screen.getByText('ENVIAR')); });
         expect(falas).toHaveLength(0);
         await resp.parcial('Olá, jogador. Vou pensar');
@@ -351,7 +351,7 @@ describe('AIFormContext - fala gradual', () => {
     it('voz desligada e pergunta digitada: nao fala', async () => {
         chamarGemini.mockImplementationOnce(async (arg) => { arg.aoReceberTexto('Frase pronta. mais'); return 'Frase pronta. mais.'; });
         montar();
-        act(() => { fireEvent.change(campo(), { target: { value: 'oi' } }); });
+        act(() => { fireEvent.change(campo(), { target: { value: 'o reino caiu' } }); });
         await act(async () => { fireEvent.click(screen.getByText('ENVIAR')); });
         await flush();
         expect(falas).toHaveLength(0);
@@ -361,7 +361,7 @@ describe('AIFormContext - fala gradual', () => {
         localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ voz: true }));
         chamarGemini.mockImplementationOnce(async (arg) => { arg.aoReceberTexto('Primeira frase. resto'); throw new Error('caiu'); });
         montar();
-        act(() => { fireEvent.change(campo(), { target: { value: 'oi' } }); });
+        act(() => { fireEvent.change(campo(), { target: { value: 'sobre o reino' } }); });
         await act(async () => { fireEvent.click(screen.getByText('ENVIAR')); });
         await flush();
         expect(falas.map(f => f.text)).toEqual(['Primeira frase.']);

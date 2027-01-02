@@ -65,7 +65,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
     it('enviarMensagem passa declaracoes e executar', async () => {
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const arg = chamarGemini.mock.calls[0][0];
         // Jogador: consulta + propor_habilidade/magia/item (sem as so-Mestre).
         expect(arg.ferramentas.declaracoes).toStrictEqual([
@@ -80,7 +80,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
     it('executar roda executarFerramenta sobre o estado do store (jogador)', async () => {
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
         const lista = await executar('listar_personagens', {});
         expect(lista).toMatchObject({ voceE: 'Ana', papel: 'Jogador', jogadores: ['Ana', 'Bruno'] });
@@ -98,7 +98,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
         useStore.setState({ registrosCompartilhados: true });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
         expect((await executar('buscar_lore', { termo: 'castelo' })).trechos).toHaveLength(1);
         expect((await executar('buscar_lore', { termo: 'rainha' })).trechos).toEqual([]);
@@ -107,7 +107,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
         useStore.setState({ isMestre: true, registrosCompartilhados: true });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
         expect((await executar('buscar_lore', { termo: 'rainha' })).trechos).toHaveLength(1);
         expect(await executar('consultar_ficha', { nome: 'Bruno' })).toHaveProperty('poderCalculado');
@@ -115,14 +115,14 @@ describe('AIFormContext - ferramentas do Gemini', () => {
     it('jogador com Registros locais (nao compartilhados) ve o Futuro', async () => {
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
         expect((await executar('buscar_lore', { termo: 'rainha' })).trechos).toHaveLength(1);
     });
     it('o estado e um snapshot do momento do envio', async () => {
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
         act(() => useStore.setState({ feedCombate: [] }));
         expect((await executar('feed_recente', {})).total).toBe(1);
@@ -131,7 +131,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
         mockGet.mockResolvedValue({ exists: () => true, val: () => ({ Silva: [{ nome: 'Joao', papel: 'Pai' }] }) });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const r = await chamarGemini.mock.calls[0][0].ferramentas.executar('buscar_arvore', { termo: 'joao' });
         expect(mockGet).toHaveBeenCalledWith('mesas/M1/arvore');
         expect(r.encontrados[0].nome).toBe('Joao');
@@ -141,7 +141,7 @@ describe('AIFormContext - ferramentas do Gemini', () => {
         mockGet.mockRejectedValueOnce(new Error('offline'));
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
         expect((await executar('buscar_arvore', { termo: 'pedro' })).encontrados[0].nome).toBe('Pedro');
         mockGet.mockResolvedValueOnce({ exists: () => false });
@@ -152,13 +152,13 @@ describe('AIFormContext - ferramentas do Gemini', () => {
         mockGet.mockResolvedValue({ exists: () => false });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(await chamarGemini.mock.calls[0][0].ferramentas.executar('buscar_arvore', {})).toEqual({ familias: [] });
     });
     it('contexto inicial na instrucao de sistema inclui a ficha calculada de quem fala e nao a de outros', async () => {
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const sys = chamarGemini.mock.calls[0][0].systemInstruction;
         expect(sys).toContain('Quem fala: Ana');
         expect(sys).toContain('poderCalculado');

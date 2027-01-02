@@ -133,16 +133,16 @@ describe('enviar com a tela', () => {
     });
     it('mensagem normal (sem verTela) não tem imagem nem marca', async () => {
         const { result: r } = montar('gaveta');
-        await enviar(r, 'oi');
+        await enviar(r, 'o reino caiu');
         expect(ultimoTurno(argsDaChamada()).parts.some(p => p.inlineData)).toBe(false);
-        expect(r.current.historico.find(m => m.role === 'user').texto).toBe('oi');
+        expect(r.current.historico.find(m => m.role === 'user').texto).toBe('o reino caiu');
     });
     it('na aba (não gaveta) verTela é ignorado mesmo se ligado: nada capturado', async () => {
         const { result: r } = montar('aba');
         act(() => r.current.setVerTela(true));
-        await enviar(r, 'oi');
+        await enviar(r, 'o reino caiu');
         expect(capturarTela).not.toHaveBeenCalled();
-        expect(r.current.historico.find(m => m.role === 'user').texto).toBe('oi');
+        expect(r.current.historico.find(m => m.role === 'user').texto).toBe('o reino caiu');
     });
     it('foto falhou: segue o envio, avisa a Sexta no texto e não anexa imagem', async () => {
         capturarTela.mockResolvedValue({ imagens: [], erro: 'canvas tainted' });
@@ -164,7 +164,7 @@ describe('enviar com a tela', () => {
         useStore.setState({ sextaFeiraConfig: {} });
         const { result: r } = montar('gaveta');
         act(() => r.current.setVerTela(true));
-        await enviar(r, 'oi');
+        await enviar(r, 'o reino caiu');
         expect(capturarTela).not.toHaveBeenCalled();
         expect(chamarGemini).not.toHaveBeenCalled();
     });
@@ -186,28 +186,28 @@ describe('ferramenta olhar_a_tela', () => {
     const nomes = (a) => (a.ferramentas?.declaracoes || []).map(d => d.name);
     it('declarada só na gaveta', async () => {
         const g = montar('gaveta').result;
-        await enviar(g, 'oi');
+        await enviar(g, 'o reino caiu');
         expect(nomes(argsDaChamada(0))).toContain('olhar_a_tela');
         cleanup();
         const a = montar('aba').result;
-        await enviar(a, 'oi');
+        await enviar(a, 'o reino caiu');
         expect(nomes(argsDaChamada(1))).not.toContain('olhar_a_tela');
     });
     it('também declarada com "Dados da mesa" desligado (só na gaveta)', async () => {
         localStorage.setItem('rpgSextaFeira_preferencias', JSON.stringify({ mesa: false }));
         const g = montar('gaveta').result;
-        await enviar(g, 'oi');
+        await enviar(g, 'o reino caiu');
         expect(nomes(argsDaChamada(0))).toContain('olhar_a_tela');
         cleanup();
         const a = montar('aba').result;
-        await enviar(a, 'oi');
+        await enviar(a, 'o reino caiu');
         expect(nomes(argsDaChamada(1))).not.toContain('olhar_a_tela');
     });
     it('executar devolve __imagens com as fotos e dados da aba', async () => {
         let resultado;
         chamarGemini.mockImplementationOnce(async ({ ferramentas }) => { resultado = await ferramentas.executar('olhar_a_tela', { motivo: 'ver' }); return 'ok'; });
         const { result: r } = montar('gaveta');
-        await enviar(r, 'oi');
+        await enviar(r, 'o reino caiu');
         expect(capturarTela).toHaveBeenCalledTimes(1);
         expect(resultado.ok).toBe(true);
         expect(resultado.__imagens).toEqual([FOTO]);
@@ -219,14 +219,14 @@ describe('ferramenta olhar_a_tela', () => {
         let resultado;
         chamarGemini.mockImplementationOnce(async ({ ferramentas }) => { resultado = await ferramentas.executar('olhar_a_tela', {}); return 'ok'; });
         const { result: r } = montar('gaveta');
-        await enviar(r, 'oi');
+        await enviar(r, 'o reino caiu');
         expect(resultado).toEqual({ erro: 'sem permissão' });
     });
     it('na aba, se o modelo chamar mesmo assim, a ferramenta recusa sem capturar', async () => {
         let resultado;
         chamarGemini.mockImplementationOnce(async ({ ferramentas }) => { resultado = await ferramentas.executar('olhar_a_tela', {}); return 'ok'; });
         const { result: r } = montar('aba');
-        await enviar(r, 'oi');
+        await enviar(r, 'o reino caiu');
         expect(resultado.erro).toMatch(/gaveta/);
         expect(capturarTela).not.toHaveBeenCalled();
     });

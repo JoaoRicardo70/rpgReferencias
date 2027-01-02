@@ -112,6 +112,8 @@ export function cortarAnexo(texto) {
 const ultimaFalhou = (historico) => { const m = [...historico].reverse().find(x => x && x.tipo !== 'recado'); return !!m && m.role === 'erro' && m.tipo !== 'sem-chave'; };
 // ⚡ A IA não atendeu (rede, demora ou sobrecarga): o app responde o que souber em vez de mostrar um erro técnico.
 const iaNaoAtendeu = (err) => !!err && (!!err.rede || !!err.tempo || !!err.cortado || Number(err.status) >= 500);
+// Por que ela não atendeu, em poucas palavras (entra no meio da frase de core/sextaLocalRespostas.js > respostaSemIA).
+const motivoDaFalha = (err) => (err?.rede ? 'a sua conexão com ela caiu' : Number(err?.status) >= 500 ? 'os servidores do Google estão lotados agora' : err?.cortado ? 'a resposta dela se perdeu no caminho' : 'ela ficou muda agora');
 // Nomes que quem fala pode citar num pedido direto (core/sextaLocal.js): as fichas da mesa e quem ele vê no Mapa.
 const nomesConhecidos = () => {
     const s = useStore.getState();
@@ -145,10 +147,19 @@ async function comandarPelaIA(args, dialogos) {
 // O que entenderLocal precisa saber da mesa (com "Dados da mesa" desligado: nada dela).
 const contextoLocal = (mesa, isMestre, historico) => {
     const s = useStore.getState();
-    const ultima = [...(historico || [])].reverse().find(m => m && m.tipo !== 'recado' && m.role !== 'user');
+    const dela = [...(historico || [])].reverse().filter(m => m && m.tipo !== 'recado' && m.role !== 'user');
+    const ultima = dela[0];
+    // "legal" no meio não apaga o assunto: o que vem antes de uma conversa fiada continua valendo para "e a mana?" e "o que achou?".
+    const assunto = dela.find(m => !(m.role === 'ai' && m.plano && m.plano.id === 'conversa'));
+    const daIA = !!ultima && ultima.role === 'ai' && !ultima.local;
     return {
         ficha: mesa ? s.minhaFicha || null : null, nomes: mesa ? nomesConhecidos() : [], isMestre,
-        anterior: (ultima && ultima.role === 'ai' && ultima.plano) || null,
+        anterior: (assunto && assunto.role === 'ai' && assunto.plano) || null,
+        daVez: {
+            dela: !!ultima && ultima.role === 'ai' && !!ultima.local, rolou: !!assunto && !!assunto.local && /^🎲 \d+d/.test(assunto.texto || ''),
+            comOpcoes: !!ultima && Array.isArray(ultima.opcoes) && ultima.opcoes.length > 0,
+            iaPerguntou: daIA && ((ultima.propostas || []).length > 0 || String(ultima.texto || '').slice(-300).includes('?')),
+        },
         compendio: mesa ? overridesDoCompendio(s.personagens, s.minhaFicha) : null,
     };
 };
@@ -1659,7 +1670,9 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 // ⏱️ Modelo lento ou sobrecarregado: passa logo para outro da chave, em vez de insistir nele.
                 prazoPrimeiroTextoMs: prazoPrimeiroTexto(nivelRaciocinio),
                 maxTentativasInstavel: 1,
-                maxModelos: 3,
+                // 🛟 Os dois primeiros lotados: os seguintes são os leves, que quase nunca lotam, pensando pouco.
+                maxModelos: 4,
+                reservaLeve: (modelo) => configuracaoDePensamento(modelo, 'rapido'),
                 aoReceberTexto: (parcial) => { setRespostaParcial(antes ? `${antes}\n\n${parcial}` : parcial); if (comFala) falaGradual?.acrescentar(parcial); },
                 aoProgresso: (evento) => setProgressoSexta(p => avancarProgresso(p, evento)),
             });
@@ -1725,7 +1738,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                 const criacao = pareceCriacao(msgUsuario);
                 if (!criacao) anotarNaoEntendi(msgUsuario);
                 const opcoes = criacao ? [] : sugerirLocal(msgUsuario, contextoLocal(preferencias.mesa, isMestre, historicoBase));
-                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: semCota ? 'cota' : 'semResposta', volta: pausa ? quandoVolta(pausa) : '', jaMexeu, criacao, tom, persona, sugestoes: opcoes.length > 0 }), ...(opcoes.length ? { opcoes } : {}) }]);
+                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: semCota ? 'cota' : 'semResposta', volta: pausa ? quandoVolta(pausa) : '', motivoDaFalha: motivoDaFalha(err), jaMexeu, criacao, tom, persona, sugestoes: opcoes.length > 0 }), ...(opcoes.length ? { opcoes } : {}) }]);
                 return false;
             }
             setHistorico(prev => [
@@ -1771,7 +1784,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
         if (isMestre && (ajusteDoNpc(texto, historico) || ehNpcColado(texto) || comecarNpc(texto, { semIA: true }))) return true;
         if (ajusteLocal(texto, { historico, semIA: true, ficha: preferencias.mesa ? useStore.getState().minhaFicha : null })) return true;
         const plano = entenderLocal(texto, { ...contextoLocal(preferencias.mesa, isMestre, historico), semIA: true });
-        return !!plano && plano.id !== 'conversa';
+        return !!plano && (plano.id !== 'conversa' || !!plano.naHora);
     }, [preferencias.soLocal, preferencias.mesa, isMestre, historico]);
 
     // Envia o que está digitado (com anexo), ou `textoDireto` (atalhos, 🎤) sem mexer no campo.

@@ -80,10 +80,10 @@ describe('enviarMensagem(textoDireto)', () => {
         chamarGemini.mockResolvedValue('resp');
         const { result } = montar();
         act(() => { result.current.setArquivoTexto('CONTEUDO'); result.current.setNomeArquivo('a.txt'); });
-        await act(async () => { await result.current.enviarMensagem('oi'); });
+        await act(async () => { await result.current.enviarMensagem('o reino caiu'); });
         expect(chamarGemini.mock.calls[0][0].contents.at(-1).parts[0].text).not.toContain('CONTEUDO');
         expect(result.current.arquivoTexto).toBe('CONTEUDO');
-        expect(result.current.historico[0].texto).toBe('oi');
+        expect(result.current.historico[0].texto).toBe('o reino caiu');
     });
     it('objeto de evento e ignorado: usa o campo digitado', async () => {
         chamarGemini.mockResolvedValue('resp');
@@ -109,7 +109,7 @@ describe('enviarMensagem(textoDireto)', () => {
     it('sem chave: avisa erro e nao chama a IA (texto direto)', async () => {
         useStore.setState({ sextaFeiraConfig: null });
         const { result } = montar();
-        await act(async () => { await result.current.enviarMensagem('oi'); });
+        await act(async () => { await result.current.enviarMensagem('o reino caiu'); });
         expect(chamarGemini).not.toHaveBeenCalled();
         expect(result.current.historico.at(-1).role).toBe('erro');
     });
@@ -188,7 +188,7 @@ describe('preferencias', () => {
     it('memoria off: sem texto de memoria e sem memorizar_fato', async () => {
         chamarGemini.mockResolvedValue('r');
         const { result } = montar();
-        await digitarEEnviar(result, 'oi');
+        await digitarEEnviar(result, 'o reino caiu');
         expect(chamarGemini.mock.calls[0][0].systemInstruction).toContain('FATO-PUBLICO');
         expect(chamarGemini.mock.calls[0][0].systemInstruction).not.toContain('FATO-SECRETO');
         act(() => result.current.alternarPreferencia('memoria'));
@@ -203,7 +203,7 @@ describe('preferencias', () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ mesa: false }));
         chamarGemini.mockResolvedValue('r');
         const { result } = montar();
-        await digitarEEnviar(result, 'oi');
+        await digitarEEnviar(result, 'o reino caiu');
         const arg = chamarGemini.mock.calls[0][0];
         // Só as propor_* (não leem a mesa): ela nunca despeja o JSON da criação no texto.
         expect(arg.ferramentas.declaracoes.length).toBeGreaterThan(0);
@@ -222,13 +222,13 @@ describe('preferencias', () => {
         localStorage.setItem(CHAVE_PREF, JSON.stringify({ mesa: false }));
         chamarGemini.mockResolvedValue('r');
         const { result } = montar();
-        await digitarEEnviar(result, 'oi');
+        await digitarEEnviar(result, 'o reino caiu');
         expect(chamarGemini.mock.calls[0][0].systemInstruction).toContain('Papel: Mestre');
     });
     it('tudo ligado: instrucao promete ferramentas e traz contexto completo', async () => {
         chamarGemini.mockResolvedValue('r');
         const { result } = montar();
-        await digitarEEnviar(result, 'oi');
+        await digitarEEnviar(result, 'o reino caiu');
         const arg = chamarGemini.mock.calls[0][0];
         expect(arg.systemInstruction).toContain('Você tem ferramentas para consultar a mesa');
         expect(arg.systemInstruction).toContain('poderCalculado');
@@ -240,7 +240,7 @@ describe('preferencias', () => {
         useStore.setState({ isMestre: true });
         chamarGemini.mockResolvedValue('r');
         const { result } = montar();
-        await digitarEEnviar(result, 'oi');
+        await digitarEEnviar(result, 'o reino caiu');
         const arg = chamarGemini.mock.calls[0][0];
         expect(arg.ferramentas.declaracoes).toHaveLength(DECLARACOES_FERRAMENTAS.length + 2 + DECLARACOES_CRIACAO.length + DECLARACOES_ACOES.length + DECLARACOES_TELA.length);
         expect(nomes(arg.ferramentas.declaracoes)).toEqual(expect.arrayContaining(['propor_tier_list', 'poder_do_grupo']));
@@ -251,7 +251,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ lore: false, memoria: false }));
             chamarGemini.mockResolvedValue('r');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
             expect((await executar('buscar_lore', { termo: 'castelo' })).erro).toMatch(/desligada/);
             expect((await executar('memorizar_fato', { texto: 'x' })).erro).toMatch(/desligada/);
@@ -261,7 +261,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ lore: false }));
             chamarGemini.mockResolvedValue('r');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
             expect((await executar('listar_personagens', {})).voceE).toBe('Ana');
         });
@@ -269,7 +269,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ lore: false, memoria: false }));
             chamarGemini.mockResolvedValue('r');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             const { executar } = chamarGemini.mock.calls[0][0].ferramentas;
             expect((await executar('nao_existe', {})).erro).toMatch(/desconhecida/);
         });
@@ -287,7 +287,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true }));
             chamarGemini.mockResolvedValue('## Ola\n**Ana** venceu 🎉');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             expect(speak).toHaveBeenCalledTimes(1);
             expect(speak.mock.calls[0][0].text).not.toMatch(/[*#🎉]/);
             expect(speak.mock.calls[0][0].text).toContain('Ana venceu');
@@ -298,7 +298,7 @@ describe('preferencias', () => {
             const { speak } = instalarVoz();
             chamarGemini.mockResolvedValue('resp');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             expect(speak).not.toHaveBeenCalled();
         });
         it('desligar voz cancela a fala em andamento', () => {
@@ -312,7 +312,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true }));
             chamarGemini.mockResolvedValue('resp');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             expect(result.current.historico.at(-1)).toEqual({ role: 'ai', texto: 'resp', persona: 'sexta' });
         });
         it('resposta so com emoji/markdown nao fala nada', async () => {
@@ -320,7 +320,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true }));
             chamarGemini.mockResolvedValue('🎉🎉');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             expect(speak).not.toHaveBeenCalled();
         });
         it('speak que lanca nao vira erro no chat', async () => {
@@ -329,7 +329,7 @@ describe('preferencias', () => {
             localStorage.setItem(CHAVE_PREF, JSON.stringify({ voz: true }));
             chamarGemini.mockResolvedValue('resp');
             const { result } = montar();
-            await digitarEEnviar(result, 'oi');
+            await digitarEEnviar(result, 'o reino caiu');
             expect(result.current.historico.map(m => m.role)).toEqual(['user', 'ai']);
         });
         it('desmontar cancela a fala', () => {
@@ -355,7 +355,7 @@ describe('respostaParcial (streaming)', () => {
         const { result } = montar();
         expect(result.current.respostaParcial).toBeNull();
         let p;
-        act(() => { result.current.setMensagem('oi'); });
+        act(() => { result.current.setMensagem('o reino caiu'); });
         await act(async () => { p = result.current.enviarMensagem(); await Promise.resolve(); });
         expect(result.current.carregando).toBe(true);
         expect(result.current.respostaParcial).toBe('Ola');
@@ -368,7 +368,7 @@ describe('respostaParcial (streaming)', () => {
         chamarGemini.mockImplementation(async (arg) => { arg.aoReceberTexto('meio'); throw new Error('caiu'); });
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const { result } = montar();
-        await digitarEEnviar(result, 'oi');
+        await digitarEEnviar(result, 'o reino caiu');
         expect(result.current.respostaParcial).toBeNull();
         expect(result.current.historico.at(-1)).toEqual({ role: 'erro', texto: 'caiu' });
     });

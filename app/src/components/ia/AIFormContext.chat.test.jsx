@@ -64,7 +64,7 @@ const enviar = async (r, texto) => {
 
 describe('chat - carga inicial', () => {
     it('mostra a copia local imediatamente e nao sobe nada quando a mesa nao tem chat', async () => {
-        const local = [M('user', 'oi'), M('ai', 'ola')];
+        const local = [M('user', 'o reino caiu'), M('ai', 'ola')];
         localStorage.setItem(chaveLocal('M1', 'Ana'), JSON.stringify(local));
         const { result } = montar();
         expect(result.current.historico).toEqual(local);
@@ -439,7 +439,7 @@ describe('memoria na instrucao de sistema e ferramentas', () => {
         useStore.setState({ sextaFeiraMemoria: fatos });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const si = chamarGemini.mock.calls[0][0].systemInstruction;
         expect(si).toContain('A taverna se chama Lua');
         expect(si).not.toContain('O rei e vilao');
@@ -448,7 +448,7 @@ describe('memoria na instrucao de sistema e ferramentas', () => {
         useStore.setState({ sextaFeiraMemoria: fatos, isMestre: true });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const si = chamarGemini.mock.calls[0][0].systemInstruction;
         expect(si).toContain('A taverna se chama Lua');
         expect(si).toContain('O rei e vilao (segredo do Mestre)');
@@ -456,7 +456,7 @@ describe('memoria na instrucao de sistema e ferramentas', () => {
     it('sem memoria: nao inclui o bloco', async () => {
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(chamarGemini.mock.calls[0][0].systemInstruction).not.toContain('Memória permanente');
     });
     it('ferramentas: transcricoes_recentes usa carregarTranscricoesDesde(mesa) e memorizar_fato usa memorizarFato (Mestre)', async () => {
@@ -471,7 +471,7 @@ describe('memoria na instrucao de sistema e ferramentas', () => {
             return 'ok';
         });
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(dados.carregarTranscricoesDesde).toHaveBeenCalledWith('M1', expect.any(Number));
         expect(saidas.t.falas).toEqual(['Goblin (NPC): "grr"']);
         expect(dados.memorizarFato).toHaveBeenCalledWith('M1', { texto: 'lembrar', soMestre: true, autor: 'Mestre' });
@@ -485,7 +485,7 @@ describe('memoria na instrucao de sistema e ferramentas', () => {
         let saida;
         chamarGemini.mockImplementation(async (args) => { saida = await args.ferramentas.executar('memorizar_fato', { texto: 'x' }); return 'ok'; });
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(saida.erro).toMatch(/confirm/);
         expect(dados.memorizarFato).not.toHaveBeenCalled();
         confirmar.mockRestore();
@@ -494,7 +494,7 @@ describe('memoria na instrucao de sistema e ferramentas', () => {
         let saida;
         chamarGemini.mockImplementation(async (args) => { saida = await args.ferramentas.executar('memorizar_fato', { texto: 'x' }); return 'ok'; });
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         expect(saida.erro).toMatch(/Mestre/);
         expect(dados.memorizarFato).not.toHaveBeenCalled();
     });
@@ -635,7 +635,7 @@ describe('clima do momento na instrucao de sistema', () => {
         useStore.setState({ minhaFicha: { vida: { base: 100, atual: 40 } } });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const si = chamarGemini.mock.calls[0][0].systemInstruction;
         expect(si).toContain('Clima do momento');
         expect(si).toContain('Tom a usar agora');
@@ -646,7 +646,7 @@ describe('clima do momento na instrucao de sistema', () => {
         useStore.setState({ minhaFicha: { vida: { base: 100, atual: 40 } } });
         chamarGemini.mockResolvedValue('ok');
         const { result } = montar();
-        await enviar(result, 'oi');
+        await enviar(result, 'o reino caiu');
         const si = chamarGemini.mock.calls[0][0].systemInstruction;
         expect(si).toContain('Clima do momento');
         expect(si).toContain('Tom a usar agora');

@@ -9,10 +9,11 @@
 // ==========================================
 import { CONDICOES_BASE, overridesDoCompendio, mesclarCompendio, comTextoDeCodigo } from './compendioBase.js';
 import { definicaoEstadoNovo } from './estadosNovos.js';
-import { nomeDoEstado, iconeDoEstado, condicoesDaFicha, resumoDosEstados } from './condicoes.js';
+import { ESTADOS, nomeDoEstado, iconeDoEstado, condicoesDaFicha, resumoDosEstados } from './condicoes.js';
 import { resumirEfeitoParaCartao } from './efeitoResumo.js';
 import { acharItemPorNome, acharNoCompendio, semAcento } from './sextaLocal.js';
 import { comentario, reacaoAoMomento, falaDeConversa } from './falasSexta.js';
+import { jogarPpt } from './papoSexta.js';
 import { responderNovidades } from './novidades.js';
 import { ehCriadorLogado } from './confiancaSexta.js';
 import { responderAnalise } from './sextaLocalAnalise.js';
@@ -80,23 +81,23 @@ function textoDoEstado(id, estado) {
 }
 
 const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "quais as últimas mudanças?"';
-const MAIS_EXEMPLOS = '- "manda um recado para Fulano: ...", "o que mudou no Mapa?", "detalha a última mudança"\n- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "qual minha técnica mais forte?", "compara <uma> com <outra>", "avalia <poder>", "me dá uma dica"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
+const MAIS_EXEMPLOS = '- "manda um recado para Fulano: ...", "o que mudou no Mapa?", "detalha a última mudança"\n- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "qual minha técnica mais forte?", "compara <uma> com <outra>", "avalia <poder>", "me dá uma dica"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"\n- "quanto é 15% de 8000?", "que horas são?", "me conta uma curiosidade", "pedra, papel e tesoura"';
 const AJUDA_CRIAR = '- Criar: "crie uma técnica de fogo que queima", "crie uma Forma com poder x5", "crie uma espada lendária que rouba vida", "crie um combo: Soco, Chute, Joelhada". Ajustar: "mais forte", "deixa a <técnica> com alcance 10"';
 const AJUDA_COMANDOS = '- Mexer na ficha: "liga a <Forma>", "equipa a <arma>", "gasta 10% de mana", "tomei 500 de dano", "me cura em 20%", "estou sangrando", "passa o turno", "desfazer"\n- Avisos: "só avisa o importante", "para de me avisar", "volta a me avisar", "fala os avisos"\n- IA: "para de usar a IA", "volta a usar a IA", "quanto de IA eu gastei hoje?"';
 const AJUDA_MESTRE = '- Mestre: "dá 300 de dano no Fulano", "põe sangrando no Fulano por 2 turnos", "liga a <Forma> do Fulano", "poder do grupo", "crie o npc Fulano", "monte a tier list", "memoriza que ...", "coloca chuva no mapa"';
 
 // Quando não há plano (ou ele falhou) e a IA não pode responder. `motivo`: 'soLocal' | 'semResposta' | 'cota' (`volta`: quando ela volta).
 // `recentes`: as últimas respostas dela (não repete fala nem a lista de exemplos); `sugestoes`: há botões de "você quis dizer".
-export function respostaSemIA({ motivo = 'soLocal', volta = '', jaMexeu = false, criacao = false, tom = 'jogador', persona = 'sexta', recentes = [], sugestoes = false, sorteio = Math.random() } = {}) {
+export function respostaSemIA({ motivo = 'soLocal', volta = '', jaMexeu = false, motivoDaFalha = 'ela não me atendeu agora', criacao = false, tom = 'jogador', persona = 'sexta', recentes = [], sugestoes = false, sorteio = Math.random() } = {}) {
     const chefe = persona === 'bb' ? ', Senpai' : tom === 'criador' ? ', chefe' : tom === 'mestre' ? ', Mestre' : '';
     if (criacao) {
-        return `Isso eu só crio com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : motivo === 'cota' ? `, e a cota dela acabou${volta ? ` (volta ${volta})` : ''}` : ', e ela não me atendeu agora'}. Sem ela eu já faço técnica, poder, Forma, item, Combo e Follow Up: diga "crie uma técnica de fogo que queima" e eu pergunto o que faltar (para o Mestre, NPC e Tier List também: "crie o npc Fulano").`;
+        return `Isso eu só crio com a IA${chefe}${motivo === 'soLocal' ? ', e ela está desligada' : motivo === 'cota' ? `, e a cota dela acabou${volta ? ` (volta ${volta})` : ''}` : `, e ${motivoDaFalha}`}. Sem ela eu já faço técnica, poder, Forma, item, Combo e Follow Up: diga "crie uma técnica de fogo que queima" e eu pergunto o que faltar (para o Mestre, NPC e Tier List também: "crie o npc Fulano").`;
     }
     const jaViuExemplos = recentes.some(r => typeof r === 'string' && r.includes('"quanto de vida eu tenho?"'));
     const exemplos = jaViuExemplos ? 'Diga "ajuda" para rever o que eu respondo na hora.' : `O que eu respondo na hora:\n${EXEMPLOS}`;
     const naHora = sugestoes ? 'Ou era alguma destas? Essas eu respondo na hora.' : `O que é da mesa continua na hora:\n${EXEMPLOS}`;
     if (motivo === 'cota') return `${volta ? `A cota grátis da IA acabou${chefe}. Volta **${volta}**, e até lá eu nem tento, para não gastar à toa.` : `A cota grátis da IA acabou no modelo que eu estava usando${chefe}. ${jaMexeu ? 'Antes disso eu já tinha mexido em algo na mesa: confira antes de tocar em ↻.' : 'Toque em ↻ que eu tento por outro.'}`} ${naHora}`;
-    if (motivo !== 'soLocal') return `Essa eu só respondo com a IA${chefe}, e ela não me atendeu agora. ${jaMexeu ? 'Antes disso eu já tinha mexido em algo na mesa: confira antes de tocar em ↻.' : 'Toque em ↻ para eu tentar de novo.'} ${naHora}`;
+    if (motivo !== 'soLocal') return `Essa eu só respondo com a IA${chefe}, e ${motivoDaFalha}. ${jaMexeu ? 'Antes disso eu já tinha mexido em algo na mesa: confira antes de tocar em ↻.' : 'Toque em ↻ para eu tentar de novo.'} ${naHora}`;
     const fala = comentario('naoSei', { tom, persona, recentes, sorteio });
     return `${juntar(fala, `Isso não está no sistema${fala ? '' : chefe}, e no modo só local eu não invento.`)} ${sugestoes ? 'Era alguma destas?' : exemplos}`;
 }
@@ -482,7 +483,31 @@ async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', p
             return { texto: `🎲 Deu **${escolhido}**.`, acao: true };
         }
         case 'cuidado': return { texto: falaDeConversa('cuidado'), acao: true };
-        case 'conversa': return { texto: falaDeConversa(a.tipo || 'oi', { ...voz, momento }) };
+        case 'conta': return { texto: a.valor === null ? (tom === 'perigo' ? 'Não dá para dividir por zero.' : 'Dividir por zero nem com Singularidade.') : `🧮 ${a.conta} = **${a.valor.toLocaleString('pt-BR', { maximumFractionDigits: 6 })}**` };
+        case 'conversa': {
+            const falar = (tipo) => falaDeConversa(tipo, { ...voz, momento, dados: { nome: estado.meuNome || 'alguém sem nome' } });
+            if (a.tipo === 'horas') {
+                const agora = (momento && momento.agora) || new Date();
+                return { texto: `🕐 ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, ${agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}.` };
+            }
+            if (a.tipo === 'repete') {
+                const ultima = [...recentes].reverse().find(r => typeof r === 'string' && r.trim());
+                if (ultima) return { texto: ultima };
+            }
+            if (a.tipo === 'ppt' && a.jogada) {
+                const { dela, resultado } = jogarPpt(a.jogada, acaso);
+                return { texto: `✊ Você: **${a.jogada}**. Eu: **${dela}**. ${falar({ ela: 'pptEla', pessoa: 'pptPessoa', empate: 'pptEmpate' }[resultado])}`, opcoes: ['Pedra', 'Papel', 'Tesoura'] };
+            }
+            if (a.tipo === 'ppt') return { texto: falar('pptConvite'), opcoes: ['Pedra', 'Papel', 'Tesoura'] };
+            if (a.tipo === 'curiosidade') {
+                // Um estado do sistema que ela ainda não contou nesta conversa.
+                const todos = ESTADOS.map(e => textoDoEstado(e.id, { personagens: estado.personagens, minhaFicha: ficha })).filter(Boolean);
+                const novos = todos.filter(t => !recentes.some(r => typeof r === 'string' && r.includes(t.split('\n')[0])));
+                const lista = novos.length ? novos : todos;
+                if (lista.length) return { texto: `${falar('curiosidade')}\n\n${lista[Math.floor(Math.min(0.999999999, Math.max(0, acaso())) * lista.length)]}`, opcoes: ['Outra curiosidade'] };
+            }
+            return { texto: falar(a.tipo || 'oi'), ...(['entediado', 'papo'].includes(a.tipo) && tom !== 'perigo' ? { opcoes: ['Me conta uma curiosidade', 'Me conta uma piada', 'Pedra, papel ou tesoura'] } : {}) };
+        }
         default: return null;
     }
 }
