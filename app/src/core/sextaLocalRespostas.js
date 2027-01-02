@@ -13,6 +13,8 @@ import { nomeDoEstado, iconeDoEstado, condicoesDaFicha, resumoDosEstados } from 
 import { resumirEfeitoParaCartao } from './efeitoResumo.js';
 import { acharItemPorNome, acharNoCompendio, semAcento } from './sextaLocal.js';
 import { comentario, reacaoAoMomento, falaDeConversa } from './falasSexta.js';
+import { responderNovidades } from './novidades.js';
+import { ehCriadorLogado } from './confiancaSexta.js';
 import { responderAnalise } from './sextaLocalAnalise.js';
 import { fatosDaMemoria } from './sextaFeiraSessao.js';
 
@@ -77,8 +79,8 @@ function textoDoEstado(id, estado) {
     return desc ? `${iconeDoEstado(id)} **${nomeDoEstado(id)}**\n\n${desc}` : '';
 }
 
-const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "manda um recado para Fulano: ..."';
-const MAIS_EXEMPLOS = '- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "qual minha técnica mais forte?", "compara <uma> com <outra>", "avalia <poder>", "me dá uma dica"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
+const EXEMPLOS = '- "quanto de vida eu tenho?", "como estou?", "me atualiza"\n- "de quem é a vez?", "o que aconteceu?", "distância até o Fulano"\n- "o que faz <poder, técnica ou item>?", "o que é Sangrando?", "como funciona Modo Logia?"\n- "abre o mapa", "marca o Fulano no mapa", "quais as últimas mudanças?"';
+const MAIS_EXEMPLOS = '- "manda um recado para Fulano: ...", "o que mudou no Mapa?", "detalha a última mudança"\n- "o que você lembra?", "últimas falas", "lê Técnicas de Fogo na minha ficha de referência"\n- "qual minha técnica mais forte?", "compara <uma> com <outra>", "avalia <poder>", "me dá uma dica"\n- "rola 2d6+3", "sorteia entre A, B e C", "me conta uma piada", "me motiva"';
 const AJUDA_CRIAR = '- Criar: "crie uma técnica de fogo que queima", "crie uma Forma com poder x5", "crie uma espada lendária que rouba vida", "crie um combo: Soco, Chute, Joelhada". Ajustar: "mais forte", "deixa a <técnica> com alcance 10"';
 const AJUDA_COMANDOS = '- Mexer na ficha: "liga a <Forma>", "equipa a <arma>", "gasta 10% de mana", "tomei 500 de dano", "me cura em 20%", "estou sangrando", "passa o turno", "desfazer"\n- Avisos: "só avisa o importante", "para de me avisar", "volta a me avisar", "fala os avisos"';
 const AJUDA_MESTRE = '- Mestre: "dá 300 de dano no Fulano", "põe sangrando no Fulano por 2 turnos", "liga a <Forma> do Fulano", "poder do grupo", "crie o npc Fulano", "monte a tier list", "memoriza que ...", "coloca chuva no mapa"';
@@ -92,7 +94,7 @@ export function respostaSemIA({ motivo = 'soLocal', criacao = false, tom = 'joga
     }
     const jaViuExemplos = recentes.some(r => typeof r === 'string' && r.includes('"quanto de vida eu tenho?"'));
     const exemplos = jaViuExemplos ? 'Diga "ajuda" para rever o que eu respondo na hora.' : `O que eu respondo na hora:\n${EXEMPLOS}`;
-    if (motivo !== 'soLocal') return `Essa eu só respondo com a IA${chefe}, e ela não me atendeu agora. Toque em ↻ para eu tentar de novo. O que é da mesa continua na hora:\n${EXEMPLOS}`;
+    if (motivo !== 'soLocal') return `Essa eu só respondo com a IA${chefe}, e ela não me atendeu agora. Toque em ↻ para eu tentar de novo. ${sugestoes ? 'Ou era alguma destas? Essas eu respondo na hora.' : `O que é da mesa continua na hora:\n${EXEMPLOS}`}`;
     const fala = comentario('naoSei', { tom, persona, recentes, sorteio });
     return `${juntar(fala, `Isso não está no sistema${fala ? '' : chefe}, e no modo só local eu não invento.`)} ${sugestoes ? 'Era alguma destas?' : exemplos}`;
 }
@@ -287,6 +289,14 @@ async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', p
         case 'naoEntendi': {
             const frases = (Array.isArray(estado.naoEntendi) ? estado.naoEntendi : []).filter(f => typeof f === 'string' && f);
             return { texto: frases.length ? `O que eu não soube responder sem a IA, neste aparelho (copie e mande para quem cuida do app me ensinar):\n${frases.slice(-30).map(f => `- ${f}`).join('\n')}` : 'Até agora eu entendi tudo neste aparelho.', fala: 'Coloquei a lista na tela.' };
+        }
+        // 🆕 Do app, não da mesa. O criador e o Mestre veem tudo; os outros, só em que partes mexeram (core/novidades.js).
+        case 'novidades': {
+            const criador = ehCriadorLogado({ meuNome: estado.meuNome, nickLogin: estado.nickLogin }); // o nome do personagem sozinho não prova nada
+            const r = responderNovidades(a, { verTudo: criador || !!estado.isMestre, criador });
+            if (r.erro !== undefined) return { texto: r.erro, erro: !semIA };
+            const nota = tocou('novidades');
+            return { ...r, texto: nota ? `${r.texto}\n\n${nota}` : r.texto };
         }
         case 'distancia': {
             const r = await pedir('medir_distancia', { ate: a.ate, ...(a.de ? { de: a.de } : {}) });

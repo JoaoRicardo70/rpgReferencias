@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { novidadesDoGit } from './novidades-git.js';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -9,6 +10,8 @@ export default defineConfig({
   // referenciados em /rpgReferencias/... (que não existe no servidor) e o rewrite de SPA do
   // Firebase (firebase.json) devolve index.html no lugar, quebrando o carregamento dos módulos.
   base: '/',
+  // 🆕 "Quais as últimas mudanças?" da Sexta-Feira (src/core/novidades.js).
+  define: { __NOVIDADES__: JSON.stringify(novidadesDoGit()) },
   plugins: [
     react(),
     VitePWA({

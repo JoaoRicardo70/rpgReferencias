@@ -1568,7 +1568,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     acao: true, comando: { ordens: boas, em: Date.now(), mesa: mesaId || '', eu: meuNome }, opcoes: ['✅ Confirmar', 'Cancelar'],
                 };
             };
-            const estadoLocal = { ...(preferencias.mesa ? estadoMesa : { meuNome, isMestre }), naoEntendi: lerNaoEntendi(), memoria: preferencias.memoria ? loja.sextaFeiraMemoria || {} : null };
+            const estadoLocal = { ...(preferencias.mesa ? estadoMesa : { meuNome, isMestre }), nickLogin: nickDaConta(), naoEntendi: lerNaoEntendi(), memoria: preferencias.memoria ? loja.sextaFeiraMemoria || {} : null };
             const voz = { tom: clima.tom, persona, recentes: respostasRecentes(historicoBase), momento: momentoLocal({ mesa: preferencias.mesa, meuNome, foto }) };
             const tentarLocal = async (semIA, { soConsulta = false } = {}) => {
                 if (!podeLocal) return null;
@@ -1703,7 +1703,11 @@ ${texto}`, textoConfirmar: 'Memorizar' });
             }
             if (semResposta) {
                 const tom = tomDaSexta({ meuNome, isMestre });
-                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: 'semResposta', criacao: pareceCriacao(msgUsuario), tom, persona }) }]);
+                // 💡 Não soube responder sozinha: guarda a frase (para aprender depois) e oferece o que lembra o que foi escrito.
+                const criacao = pareceCriacao(msgUsuario);
+                if (!criacao) anotarNaoEntendi(msgUsuario);
+                const opcoes = criacao ? [] : sugerirLocal(msgUsuario, contextoLocal(preferencias.mesa, isMestre, historicoBase));
+                setHistorico(prev => [...prev, { role: 'erro', tipo: 'sem-resposta', texto: respostaSemIA({ motivo: 'semResposta', criacao, tom, persona, sugestoes: opcoes.length > 0 }), ...(opcoes.length ? { opcoes } : {}) }]);
                 return false;
             }
             setHistorico(prev => [

@@ -135,6 +135,13 @@ const COMENTARIOS = {
         jogador: ['Vai lutar na base da boa vontade?', 'Tudo desligado. Ousado.'],
         bb: ['Tudo apagadinho, Senpai~'],
     },
+    // 🆕 "Quais as últimas mudanças?" (core/novidades.js), às vezes
+    novidades: {
+        criador: ['Metade disso foi madrugada sua, chefe. Eu vi.', 'E ainda tem gente que chama isso de hobby, chefe.', 'Tô ficando mais bonita a cada versão. Você também, chefe. Mentira.'],
+        mestre: ['Brinquedos novos para a sua maldade, Mestre.', 'Use antes que eles descubram, Mestre.'],
+        jogador: ['Detalhes? Pergunte ao Mestre. Com jeitinho.', 'O app evolui. Estou torcendo por você também.', 'O resto é com quem trabalha nos bastidores.'],
+        bb: ['Novidades fresquinhas, Senpai~ A melhor continua sendo eu.'],
+    },
     // 🎮 Ordens na ficha (core/comandosSexta.js): uma fala por tipo, às vezes
     ordemLigar: {
         criador: ['Brilha aí, chefe.', 'Ligado. Ninguém na mesa pediu por isso, chefe.', 'Agora sim, chefe. Faz barulho.'],

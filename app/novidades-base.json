@@ -1,0 +1,238 @@
+[
+ {
+  "data": "2027-01-01T20:41:22-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira avisa sozinha, em todo o app e com a personalidade dela",
+  "descricao": "Vida, energia, Poder que vai apagar, estados, buffs, recarga, escudo, Fadiga, sorte e azar, turno; para o Mestre, quem está caindo. No 3D e num balão no resto do app, com botão que já manda o pedido para ela. Falas por tom (criador, Mestre, jogador, perigo e BB), também nas ordens da ficha. Liga e desliga em Configurações ou por texto."
+ },
+ {
+  "data": "2027-01-01T19:39:19-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira obedece ordens na ficha e no combate, com desfazer",
+  "descricao": "Por texto ou voz, sem IA: liga/desliga poder, equipa/guarda, gasta e recupera energia, dano, cura, estados e turno. Mostra o que vai mudar e espera o sim; \"desfazer\" volta. Jogador só na própria ficha, Mestre em qualquer uma. A regra dos botões de ligar e equipar agora é uma só (services/alternarNaFicha.js)."
+ },
+ {
+  "data": "2027-01-01T17:12:04-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira sem IA: itens, Combos, Follow Ups, Tier List e análises",
+  "descricao": "Cria sem IA itens do Arsenal, Combos, Follow Ups e Tier List (Mestre), com perguntas, colar de outra IA e ajuste do cartão. Entende empurrar, puxar, roubar vida e energia, executar e bônus com condição; empurrão em poderes e efeitos ao acertar em técnicas e armas valem também com a IA. Responde o mais forte, compara, avalia, dá dica de turno e lê atributos, Domínios e Pactos."
+ },
+ {
+  "data": "2027-01-01T06:53:23-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira cria tecnicas, poderes e Formas sem IA e ajusta o cartao conversando",
+  "descricao": "Le as mecanicas da frase (core/mecanicasTexto.js), pergunta so o que falta e monta o cartao com teto de dados, custo padrao, estados e bonus do app (core/criacaoGuiada.js). Tambem aceita a resposta colada de outra IA e ajusta por texto ou botao: \"mais forte\", \"alcance 10\", \"adiciona sangrando\", no cartao ou em algo da ficha. Antes e depois dos cartoes mais claro."
+ },
+ {
+  "data": "2027-01-01T06:00:22-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira sem IA: personalidade viva, memoria da mesa, ficha de referencia e panorama",
+  "descricao": "Falas por tom sem repetir (core/falasSexta.js), reacoes ao momento, conversa, \"me atualiza\", \"o que voce lembra?\", \"memoriza que...\" (Mestre, com confirmacao de quem ve), leitura da ficha de referencia com \"continua\", falas da mesa, dados e sorteio no chat, e botoes \"Era alguma destas?\" quando ela nao entende."
+ },
+ {
+  "data": "2027-01-01T05:11:15-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira cria NPC sem chave: por perguntas ou colando a ficha de outra IA",
+  "descricao": "Criação guiada de NPC para o Mestre (perguntas com botões, voltar, pular, cancelar) e instrução pronta para outra IA. Respostas locais entendem continuação (\"e a mana?\"), custo e dano de poderes, classes e regras do Compêndio, e guardam o que não foi entendido."
+ },
+ {
+  "data": "2027-01-01T04:46:39-03:00",
+  "autor": "natsuackermann",
+  "titulo": "⚡ Sexta-Feira híbrida: responde na hora pelo próprio sistema e só usa a IA quando precisa",
+  "descricao": "- Pedidos diretos (vida, poder, fadiga, vez, estados, regras, poderes/técnicas/itens, distância, abrir tela, marcar, recado, clima) sem chamar a IA, com as mesmas permissões\n- Fonte nova \"Só local\" e botão \"Perguntar à IA\" na resposta local; sem chave, as consultas também funcionam (inclusive por voz)\n- IA lenta ou sobrecarregada: troca logo de modelo; se não atender, ela responde com o que o sistema sabe em vez do erro técnico\n- Ações (recado, marcar, clima, abrir) nunca são repetidas quando a…"
+ },
+ {
+  "data": "2027-01-01T03:37:50-03:00",
+  "autor": "natsuackermann",
+  "titulo": "💚 Cura em % direta: todo multiplicador de cura vira porcentagem somada na cura",
+  "descricao": "- Novo efeito \"CURA (%)\" (cura_percentual, no atributo vida): +300 = x4, +3100 = x32, -50 = metade; as % de todas as fontes somam\n- O antigo efetividade_cura (0,5 = +50%, 31 = x32) continua valendo e vira % ao editar, importar, pela Sexta, nos Suportes, Combos e Entropia (escalas junto)\n- A cura agora lê também Modo da Forma, Formas de item, Pactos, classe, buffs de Suporte, Combos, Entropia e EA; Estágio e Amplificar valem\n- Cartões e editores mostram \"+3.100% (x32)\"; Fênix Verde do pacote em…"
+ },
+ {
+  "data": "2027-01-01T00:33:50-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Mecânicas das Fênix: imunidade Yin, cura x32, +km, vantagem garantida, amplificar e Dominação Monárquica",
+  "descricao": "- Escopo combinado nas Reduções (categoria & polaridade): Negra imune aos Primordiais Yin, Branca resiste aos Primordiais Yang\n- vantagem_garantida (vantagem que não pode ser negada) em ataques e testes: Fênix Roxa\n- desvantagem_resistencia_inimigos: inimigos dentro do Réquiem rolam resistência com desvantagem dupla\n- movimento_km (Fênix Azul +5 km) e Eficácia de Cura no editor (Fênix Verde x32)\n- amplificar / amplificar_status: Fênix do Apocalipse x3 nas Fênix (x4 Negra, Branca e Vermelha);…"
+ },
+ {
+  "data": "2026-12-31T23:14:16-03:00",
+  "autor": "natsuackermann",
+  "titulo": "💸 Redução de Custo por elemento/polaridade; mecânicas do documento nos pacotes do Natsu e na EA",
+  "descricao": "- Redução de Custo com escopo (core/reducaoCustoEscopo.js): \"só nas técnicas Yin / de um elemento / de uma categoria\"; vale no dreno do golpe e no custo como Poder; editor ganhou \"Nas técnicas de\"; Sexta e Círculo entendem\n- Pacotes: Fênix Negra/Branca (custo Yin/Yang), Vermelha (resistências), Roxa (vantagem em testes), Straach e Senju (Corpo/Aura/Chakra), visão 360 sem furtivo, Expansões (dobro de ataques, custo, sentidos, desvantagem dupla)\n- Entregar de novo atualiza os poderes que já estão…"
+ },
+ {
+  "data": "2026-12-31T06:44:43-03:00",
+  "autor": "natsuackermann",
+  "titulo": "📦 Grimório: arrastar cartões para outra aba ou pasta, e \"Mover para\" no Gerenciar",
+  "descricao": "Arraste um cartão pela alça ⠿ e solte numa aba de categoria (ex.: Habilidades → Poderes Oculares), numa pasta ou na lista. Parado em cima da aba ou de uma pasta fechada, ela abre para soltar dentro. Sem mouse: \"📦 Mover para\" no Gerenciar do cartão.\n\n- core/moverPoder.js: regras de categoria e pasta (a pasta vai junto se o destino já tem; Maestria/Fadiga ajustadas e guardadas; uso de golpe sai em Forma/Expansão)\n- Jogador só move para categoria liberada; Habilidade de Raça e Singularidade só…"
+ },
+ {
+  "data": "2026-12-31T03:32:19-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "👁️ Pactos: valor do buff editável na própria linha",
+  "descricao": "Muda só o valor de um buff ativo ou passivo já registrado, sem apagar e criar de novo; \"2,5\" com vírgula conta 2,5."
+ },
+ {
+  "data": "2026-12-31T03:22:15-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "📖 Grimório: efeito CA (Evasiva + Resistência) e valor do buff editável na própria linha",
+  "descricao": "- Efeito \"ca\": um valor só soma igual às duas defesas; aceita condição, escala por movimento e penalidade a inimigos.\n- O valor de um efeito já registrado muda sem apagar e recriar (Habilidades, Formas, Poderes, Arsenal, Suporte, Combos e relíquias).\n- \"2,5\" digitado com vírgula conta 2,5 (antes contava 2).\n- Importador e Sexta-Feira usam \"ca\" para \"+N de CA\"."
+ },
+ {
+  "data": "2026-12-31T03:22:14-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "🛡️ Estados que encarecem a defesa não aumentam mais o Escudo",
+  "descricao": "Queimado, Sangrando e os outros só aumentam a energia gasta; o Escudo nasce do que se escolheu investir."
+ },
+ {
+  "data": "2026-12-30T22:09:10-03:00",
+  "autor": "natsuackermann",
+  "titulo": "⚡ Multiplicadores de Status, Vida e Dano dos Poderes viram Poder direto; Runa da EA também",
+  "descricao": "Regra nova da mesa: nos Poderes do Grimório não existe mais multiplicador de Status, Vida, Energia nem Dano (só o do Crítico). Todo multiplicador desses vale como Poder direto do mesmo tipo e não mexe mais no Status; num mesmo Poder fica só o maior de cada tipo (na Fusão, dentro de cada origem). Vale para toda ficha.\n\n- core/multiplicadorComoPoder.js: a regra, usada por getBuffs, getPoderDiretoMultiplier, Fusão, Estágios e painel do Mestre\n- Poder anulado não conta no Poder direto\n- EA: Runa de…"
+ },
+ {
+  "data": "2026-12-30T19:49:50-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "🔋 Vantagem entre energias vale também para os efeitos; condição pode encarecer uma energia",
+  "descricao": "- Estados, dreno, enfraquecimento, cura reduzida e penalidades: 50% mais fortes e +1 turno\n  quando a energia do golpe vence; metade da força quando perde (sem número, dura metade).\n- Efeito que prejudica uma energia compara com ela, mesmo que o alvo não a use agora.\n- Condição da mesa: \"Gastar energia custa +%\" para uma energia ou todas.\n- Painel do Mestre com a força e os turnos; aviso só para quem distingue as energias.\n- Compêndio e Sexta-Feira: o que são Aura, Mana, Chakra e Corpo.\n-…"
+ },
+ {
+  "data": "2026-12-30T06:01:42-03:00",
+  "autor": "natsuackermann",
+  "titulo": "🔥 Fênix, Oculares e Réquiem da Singularidade em pacotes; EA LV20 no Relicário; +8 literal",
+  "descricao": "- Adaptação Infinita: +8 de Acerto por turno e +8 de Resistência por turno atingido agora são literais (fora da redução).\n- Grimório Supremo: pacotes prontos de poderes (Fênix do Natsu, Oculares do Natsu, Expansão do Natsu). Entregar não mexe nos efeitos que a ficha já tem; completa os poderes sem texto e troca o nome antigo Domínio Absoluto da Morte por Réquiem da Singularidade.\n- Singularidade: Expansões de Domínio vistas abertas na cena entram no Arquivo já conhecidas e desbloqueiam sem…"
+ },
+ {
+  "data": "2026-12-29T21:02:16-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Limite por alvo no bônus de Poder do golpe e dano rolado na Fórmula Livre e no uso direto",
+  "descricao": "O x10 de Assassin ocultado, Caster em Conjuração e Moon Cancer com o arauto agora\nserve para alcançar quem é mais forte: contra cada alvo, para em 1,5x (1,75x no\nCandidato, 2x no Grand). Vale para dano, Acerto, Zonas e Sugerir HP; no arremesso e\nna força bruta o bônus só empata.\n\nA Fórmula Livre e o uso direto das Habilidades causam o número rolado. A regra\nproporcional à Vida do alvo virou uma caixa opcional, e o dano do uso direto aceita\naté 999 dados."
+ },
+ {
+  "data": "2026-12-29T20:06:32-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Caixas Indesviável e Imbloqueável em Habilidades, Técnicas, armas e no golpe da vez",
+  "descricao": "Um golpe Indesviável acerta quem escolhe Esquiva e um Imbloqueável, quem escolhe\nBloqueio; com as duas marcas, sempre acerta. As caixas ficam no Grimório, nas\nTécnicas Elementais e no Arsenal, e em \"Só neste golpe\" no Acerto e no Mapa. Quem\ndefende só descobre depois de escolher. Sexta-Feira e importadores conhecem as marcas."
+ },
+ {
+  "data": "2026-12-29T18:48:44-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Sexta-Feira: o cartão diz \"removido\" quando um campo sai do item"
+ },
+ {
+  "data": "2026-12-29T18:15:54-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Sexta-Feira: o que um cartão tira não volta no ajuste seguinte, e o pedido do jogador também pode tirar campos"
+ },
+ {
+  "data": "2026-12-29T18:09:41-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Sexta-Feira: ao editar, valor recusado nunca apaga o campo, e o ajuste de um cartão mantém o que ele já mudava"
+ },
+ {
+  "data": "2026-12-29T18:03:36-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Sexta-Feira: guia das mecânicas da mesa e criação com uso, origem, requisitos, Expansão e Domínio Simples",
+  "descricao": "- Guia (consultar_regras) com 20 temas novos: Expansão de Domínio, Arremesso, Agarrão, Instinto, Sistema Nervoso, Fusão, Treinos, Grimório, Reações, Adaptação e outros; o que é segredo do Mestre só sai para ele.\n- propor_habilidade preenche como se usa, efeitos do uso direto, origem, requisitos, Expansão de Domínio e Domínio Simples.\n- Ao editar, o que a Sexta não enxerga (barreira invertida, empurrão, teste do estado) é mantido, e dá para voltar um campo ao padrão.\n- Itens: conhece todos os…"
+ },
+ {
+  "data": "2026-12-29T17:18:33-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Modo Logia: golpe só de Corpo não acerta; vantagem de energia só para quem distingue as energias",
+  "descricao": "- A energia Corpo não conta como energia no Logia; nem Dano Verdadeiro nem Lacerante acertam um golpe físico puro.\n- Energia e Vácuo são sempre neutros entre si, também na defesa com a Reação.\n- O aviso de vantagem de energia sai dos textos públicos: só o Mestre e quem tem identificar_energia (ou ver_energia_escondida, se oculta) leem.\n- Guia de regras da Sexta-Feira atualizado nesses temas."
+ },
+ {
+  "data": "2026-12-29T17:11:35-03:00",
+  "autor": "natsuackermann",
+  "titulo": "📖 Livro de Combate novo: livro aberto com sumário, alvo, energias e capítulos",
+  "descricao": "- Página da esquerda: título, alvo, estado do Acerto, barras de Vida/Mana/Aura/Chakra/Corpo e o Sumário com os capítulos\n- Página da direita: o capítulo escolhido, com título e uma linha explicando o que fazer\n- Sem colunas de jornal: nada mais corta no meio da lombada; cartas de ataque lado a lado\n- Setas ← → folheiam os capítulos (sem mover o personagem no 3D); 1-9 e Esc como antes\n- Selo de cera para fechar; Uso direto legível no pergaminho; celular com uma página e faixa de capítulos\n- Vida…"
+ },
+ {
+  "data": "2026-12-29T16:32:38-03:00",
+  "autor": "natsuackermann",
+  "titulo": "📘 Sexta-Feira: regras novas da mesa e escuta pelo microfone escolhido",
+  "descricao": "- Nova ferramenta consultar_regras: energia Flexível/Fixa, Adaptação Infinita, página IV, Vantagens entre Elementos, Defesa com elemento na Reação, Vantagens entre energias, Modo Logia, ordem de turno e microfone/fone\n- A Sexta escuta pelo microfone escolhido em Configurações (antes usava o padrão do Windows fora da chamada)\n- Microfone baixo: limiar de voz se ajusta ao ruído da sala e o áudio é amplificado antes de transcrever\n- Sem som chegando pela trilha da chamada: passa a escutar direto…"
+ },
+ {
+  "data": "2026-12-29T16:04:16-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Vantagens entre energias (etapa 4): Aura vence Mana, Mana vence Chakra e Chakra vence Aura",
+  "descricao": "- 25% a mais ou a menos de dano, somado ao ajuste dos elementos; o Mestre muda a porcentagem no painel.\n- A energia do alvo é a do Escudo declarado até o próximo turno dele ou a dos Poderes ligados.\n- O Feed não diz quais são as energias: descobri-las continua sendo um efeito próprio.\n- As três juntas (Elemental inato, Poder Total) e o Corpo são neutros."
+ },
+ {
+  "data": "2026-12-29T15:32:49-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Vantagens elementais (etapa 3): defender-se com um elemento gastando a Reação",
+  "descricao": "- Na escolha entre Esquiva e Bloqueio, o alvo vê o elemento do golpe e pode se cercar de um que tem.\n- Energia na Reação vence os outros até os Avançados Verdadeiros; Vácuo na Reação é neutro.\n- A Reação volta se o golpe for cancelado ou desviado; dormindo ou incapacitado não reage.\n- O elemento de uma Habilidade secreta não é revelado antes da escolha."
+ },
+ {
+  "data": "2026-12-29T15:01:12-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Vantagens elementais (etapa 2): o elemento em volta do alvo conta sozinho",
+  "descricao": "- Zonas do Mapa, auras e áreas no chão, Expansões de Domínio e elementos da Cena (chuva: Água).\n- O Mestre põe os elementos da Cena no painel de Vantagens Elementais.\n- Fontes secretas ou de personagem escondido valem no dano, mas não são citadas.\n- Na Alma só valem ela e as auras de quem também está lá."
+ },
+ {
+  "data": "2026-12-29T14:57:44-03:00",
+  "autor": "natsuackermann",
+  "titulo": "🎧 Configurações: escolher microfone e fone da chamada (salvo por aparelho)",
+  "descricao": "- Nova seção 🎧 Microfone e fone nas Configurações: escolha salva neste aparelho (pelo id e pelo nome), botão para liberar os nomes dos aparelhos e teste do fone\n- A chamada já entra com o microfone e o fone escolhidos; trocar na chamada também fica salvo\n- Corrige: a lista mostrava um microfone mas a chamada continuava no padrão do Windows\n- Plugar o headset com a chamada aberta passa a usá-lo; \"Padrão do sistema\" volta a saída de verdade\n- Trocas de microfone sem corrida (ligação atendida no…"
+ },
+ {
+  "data": "2026-12-29T14:16:48-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "Modo Logia: o Mestre libera por personagem e elemento, e golpe físico sem energia atravessa o corpo",
+  "descricao": "- Liberação no painel de Vantagens Elementais; o jogador liga e desliga na Defesa ou no Grimório.\n- Ligado, o corpo conta como o elemento, com as vantagens e desvantagens dele.\n- O golpe que atravessa não deixa dano, estados, Reflexo nem empurrão.\n- Energia, elemento, Dano Verdadeiro, Lacerante e tipos não físicos continuam acertando."
+ },
+ {
+  "data": "2026-12-29T06:09:37-03:00",
+  "autor": "natsuackermann",
+  "titulo": "⇄ Técnicas elementais flexíveis (Kekkei fixas) e cobrança de energia corrigida",
+  "descricao": "- Técnicas de elemento (Básicos a Absolutos, inclusive Verdadeiros) são Flexíveis: Mana, Aura ou Chakra na hora de conjurar\n- Kekkei Genkai e Kekkei Touta são fixas (padrão Chakra), sem troca no Ataque nem no Mapa\n- Corrige: técnica \"flexível\" não gastava energia nenhuma no golpe\n- Livro de Combate: selo ⇄/🔒 da energia em cada técnica memorizada e escolha no ⚙️\n- Técnicas antigas gravadas fixas em Mana viram Flexíveis sozinhas, mantendo a energia escolhida\n- Pacote de elementos do Natsu:…"
+ },
+ {
+  "data": "2026-12-29T05:26:45-03:00",
+  "autor": "JoaoRicardo70",
+  "titulo": "🌊 Vantagens entre Elementos: ciclos, Verdadeiros, Domínio e painel do Mestre",
+  "descricao": "O golpe causa mais ou menos dano conforme o elemento que está no alvo (Forma ou\nPoder ligado, arma imbuída, efeito elemento_no_corpo ou marca do Mestre). O\nelemento do golpe passa a ser automático, o da Técnica usada, com os Verdadeiros."
+ },
+ {
+  "data": "2026-12-29T04:39:16-03:00",
+  "autor": "natsuackermann",
+  "titulo": "🗺️ Mapa 2D: ordem de turno estável, iniciativa dos NPCs, Força no Livro de Combate",
+  "descricao": "- A vez fica com quem está jogando mesmo se alguém entra, sai ou empata na iniciativa (vezAtualChave/Indice/Ordem); quem herda a vez começa o turno sem ser pulado\n- Mestre rola a iniciativa de todos os NPCs da cena com 1 clique (🎲 NPCs); Gaveta já rola ao colocar e cria cópias em paralelo\n- Tracker com posição, ⏭️ próximo, 💀 caído e \"Depois: X\"; NPC oculto aparece como \"alguém\" para os jogadores\n- Olho do Mestre no tracker corrigido\n- Aviso de custo fora do padrão nas técnicas + botão do…"
+ },
+ {
+  "data": "2026-12-29T02:52:31-03:00",
+  "autor": "natsuackermann",
+  "titulo": "⚔️ Adaptação Infinita: armas avançadas contam (3 resistência, 4 imune)",
+  "descricao": "O golpe de arma leva a raridade no Feed. Golpe sem elemento com arma de raridade Avançada conta na linha dos básicos verdadeiros (3 golpes resistente, 4 imune). Armas acima (Lendária, Espiritual, Fantasma Nobre, Mítica, Divina, Singular) não ganham resistência por golpes, mas entram na imunidade de cair a 0 de Vida."
+ },
+ {
+  "data": "2026-12-28T05:04:39-03:00",
+  "autor": "natsuackermann",
+  "titulo": "📖 Página IV: cada capítulo só aparece para quem corresponde",
+  "descricao": "Reator de Ressonância, Distorção Conceitual, Matriz Utilitária e Manipulação de Realidade deixam de aparecer em \"Outros capítulos\" para quem não tem (Mestre incluído): ficam na parte com a Vertente deles ou só aparecem com algo em uso. A Técnica e a Autoridade de Realidade agora são marcadas pelo Mestre na barra de Selos."
+ },
+ {
+  "data": "2026-12-28T04:24:58-03:00",
+  "autor": "natsuackermann",
+  "titulo": "♾️ Adaptação Infinita: regras do Mestre + Marcadores só no Acumulativo",
+  "descricao": "O capítulo Marcadores & Adaptação da página IV agora é o da Vertente Acumulativo: aparece dentro do Poder/Infinity/Singularidade Acumulativo; fora deles só se estiver em uso (ou para o Mestre). Novas regras que o Mestre liga uma a uma: resistência/imunidade por golpes do mesmo elemento (tabela por nível) e por condições (5 vantagem, 6 imune), +8 de Acerto por turno, +8 de Resistência por turno atingido, imune a tudo ao cair a 0 de Vida, dano contínuo dura só 2 turnos e analisar a luta gastando…"
+ },
+ {
+  "data": "2026-12-27T13:20:38-03:00",
+  "autor": "natsuackermann",
+  "titulo": "🧠 Sexta-Feira em todas as abas + Grimório Supremo + conexão estável com o Gemini",
+  "descricao": "Nova ferramenta ler_aba: a Sexta lê todas as páginas da Ficha e do Grimório, o Grimório Supremo, o Compêndio e o Painel do Mestre, com as permissões e as Raças ocultas respeitadas. Mestre: Sexta cria e edita modelos do Supremo por cartão (Gravar no Supremo e Desfazer) e abre o Supremo e as seções da Lore na tela. Gemini: repete em queda de rede e em 5xx com espera crescente, espera a internet voltar, troca de modelo quando um fica sobrecarregado, retoma a resposta cortada no meio e guarda o…"
+ },
+ {
+  "data": "2026-12-27T05:24:42-03:00",
+  "autor": "natsuackermann",
+  "titulo": "🔮 Pacotes do Natsu: Corpo, Mana, Chakra e Aura (172 técnicas com debuffs)",
+  "descricao": "Quatro pacotes novos no Grimório Supremo com testes de resistência (CD do atributo do usuário), debuffs com duração e efeitos ao acertar. Novas categorias: Ki, Domínio Simples, Nen, Respiração, Técnicas de Espada, Zona, Portões Internos e Kaio-Ken. Portões do 1º ao 6º custam de 10% a 50%."
+ },
+ {
+  "data": "2026-12-27T04:43:33-03:00",
+  "autor": "natsuackermann",
+  "titulo": "a"
+ }
+]

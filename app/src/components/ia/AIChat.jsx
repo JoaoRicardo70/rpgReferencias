@@ -372,7 +372,7 @@ function MensagemChat({ msg, meuNome, ultima, msgIdx }) {
                     <button type="button" className="sexta-chip-btn vermelho sexta-msg-retry" onClick={ctx.tentarDeNovo} disabled={ctx.carregando}>↻ Tentar de novo</button>
                 )}
             </div>
-            {papel === 'ai' && ultima && ctx && (msg.copiar || (Array.isArray(msg.opcoes) && msg.opcoes.length > 0)) && (
+            {(papel === 'ai' || msg.tipo === 'sem-resposta') && ultima && ctx && (msg.copiar || (Array.isArray(msg.opcoes) && msg.opcoes.length > 0)) && (
                 <div className="sexta-msg-opcoes" role="group" aria-label="Respostas rápidas">
                     {msg.copiar && <CopiarInstrucao criacao={msg.criacao} />}
                     {(msg.opcoes || []).map(o => <button key={o} type="button" className="sexta-chip-btn" disabled={ctx.carregando} onClick={() => ctx.enviarMensagem(o)}>{o}</button>)}

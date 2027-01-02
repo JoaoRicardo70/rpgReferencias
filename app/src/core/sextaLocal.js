@@ -12,6 +12,7 @@
 import { ESTADOS } from './condicoes.js';
 import { TEMAS_REGRAS } from './regrasMesaSexta.js';
 import { planoDeAnalise } from './sextaLocalAnalisePlano.js';
+import { planoDeNovidades } from './novidades.js';
 import { HORAS, CLIMAS } from './clima3D.js';
 import { CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, REGRAS_BASE, mesclarCompendio } from './compendioBase.js';
 
@@ -25,21 +26,28 @@ export const simplificar = (t) => semAcento(t).replace(/["“”'‘’`´]/g, '
 const VOCATIVO = '(?:sexta(?:[ -]?feira)?|bb(?:[ -]?chan)?|friday)';
 const ENFEITES = [
     new RegExp(`^(?:(?:hey|ei|ow?|oi|ola|ok|opa|e ai) )?${VOCATIVO}(?: |$)`),
-    new RegExp(` ${VOCATIVO}$`),
     /^(?:por favor|pfv|por gentileza) | (?:por favor|pfv|por gentileza|pra mim|para mim|ai|agora|hein|entao)$/,
     /^(?:entao|e ai|ai|agora|bom(?! dia)|beleza|ok|mas) /,
     /^(?:voce )?(?:pode|consegue|poderia|sabe) (?:me )?(?:dizer|falar|mostrar|informar|contar) /,
     /^(?:eu )?(?:quero|queria|gostaria de|preciso) (?:saber|ver) /,
-    /^me (?:diz|diga|fala|fale|mostra|mostre|informa|informe|conta|conte|explica|explique) (?=(?:o que|quant|qual|quais|quem|onde|como|se|a minha|o meu|minha|meu|as minhas|os meus|minhas|meus) ?)/,
+    // "quero que você cheque a minha vida" → "cheque a minha vida" → "a minha vida"
+    /^(?:eu )?(?:quero|queria|gostaria|preciso) que (?:voce |vc )?(?=(?:me )?(?:(?:chec|chequ|confer|confir|verifi|vej|olh|mostr|dig|diz|fal|cont|list|abr|lig|deslig|equip|marc|marqu|mand|cri|mont|expli|atualiz|compar|avali|rol|calcul|detalh|procur|busqu|sortei|jogu|coloqu|anot|memoriz|gast|desfa)\w*|leia|cure|passe)(?: |$))/,
+    /^(?:cheque|checa|checar|confere|confira|verifica|verifique|veja|olhe|da uma olhada (?:em|n[ao]s?)) (?=(?:(?:o|a|os|as) )?(?:minhas?|meus?|quant|qual|quais|quem|onde|se ) ?)/,
+    /^me (?:diz|diga|fala|fale|mostra|mostre|informa|informe|conta|conte|explica|explique) (?=(?:o que|quant|qual|quais|quem|de quem|onde|como|se|a minha|o meu|minha|meu|as minhas|os meus|minhas|meus) ?)/,
+    /^me (?=(?:mostr[ae]|abr[ae]) )/, // "me mostre o grimório" = "mostre o grimório"
 ];
+// "de quem é a vez, Sexta?" chama por ela; "o que mudou na Sexta?" fala dela.
+const VOCATIVO_NO_FIM = new RegExp(` ${VOCATIVO}$`);
+const FALA_DELA = new RegExp(`(?:^| )(?:na|da|a|pela) ${VOCATIVO}$`);
 // Tira "Sexta,", "por favor", "me diz"... em volta do pedido.
 const SAUDACAO = /^(?:bom dia|boa tarde|boa noite|e ai|eai)$/;
 export function limparPedido(texto) {
-    let t = simplificar(texto);
+    let t = simplificar(texto).replace(/\b(?:oq|o q)\b/g, 'o que');
     for (let i = 0; i < 4; i++) {
         const antes = t;
         if (SAUDACAO.test(t)) break;
         ENFEITES.forEach((re) => { t = t.replace(re, ' ').replace(/\s+/g, ' ').trim(); });
+        if (!FALA_DELA.test(t)) t = t.replace(VOCATIVO_NO_FIM, '').trim();
         if (t === antes) break;
     }
     return t;
@@ -345,6 +353,8 @@ const PADROES = [
         if (!m || !/quais|lista|mostra|meus|minhas|tenho|que /.test(t)) return null;
         return { id: 'listar', args: { oque: { poderes: 'poderes', habilidades: 'poderes', formas: 'formas', tecnicas: 'tecnicas', magias: 'tecnicas', itens: 'itens', armas: 'armas', combos: 'combos' }[m[1]] || 'followUps' } };
     },
+    // 🆕 O que mudou no app
+    (t) => planoDeNovidades(t),
     // 📡 Panorama: a própria ficha, o combate, o Feed e (Mestre) o grupo, de uma vez
     (t) => (/^(?:(?:me )?(?:da |faz |manda )?(?:um |o )?(?:briefing|relatorio|panorama)(?: (?:geral|da mesa|do combate|completo))?|me atualiz[ae]|atualiz[ae] me|o que (?:eu )?perdi|situacao(?: geral| da mesa)?|como (?:estamos|esta a situacao|ta a situacao|esta a mesa|ta a mesa)|status (?:geral|da mesa))$/.test(t) ? { id: 'briefing', args: {} } : null),
     // 📌 Memória da mesa
@@ -530,6 +540,7 @@ const ATALHOS_POR_PALAVRA = [
     [/^(?:estados?|condicoes|debuffs?)$/, 'Quais estados eu tenho?'], [/^(?:combate|luta|batalha|mesa|situacao)$/, 'Me atualiza'],
     [/^(?:poderes|habilidades)$/, 'Quais meus poderes?'], [/^(?:tecnicas?|magias?)$/, 'Quais minhas técnicas?'], [/^(?:itens|armas?|inventario)$/, 'Quais meus itens?'],
     [/^(?:atributos?|forca|destreza|inteligencia|sabedoria|carisma|stamina)$/, 'Quais meus atributos?'], [/^(?:dominios?)$/, 'Quais meus domínios?'], [/^(?:pactos?)$/, 'Quais meus pactos?'], [/^(?:dica|ajuda|estrategia|tatica|jogada)$/, 'Me dá uma dica'],
+    [/^(?:mudancas?|mudou|atualizac(?:ao|oes)|novidades?|alterac(?:ao|oes)|versao|updates?)$/, 'Quais as últimas mudanças?'],
     [/^(?:prestigio|pontos)$/, 'Quantos pontos de prestígio eu tenho?'], [/^(?:memoria|lembra)$/, 'O que você lembra?'],
 ];
 export function sugerirLocal(texto, { ficha = null, nomes = [], isMestre = false, compendio = null, limite = 3 } = {}) {

@@ -106,6 +106,12 @@ describe('Sexta local no chat', () => {
         expect(ultima(r).texto).not.toMatch(/instável|demorou/i);
         expect(r.current.carregando).toBe(false);
     });
+    it('IA não atende: oferece em botões o que lembra a pergunta, e guarda a frase', async () => {
+        falha({ status: 503 });
+        const r = await enviar('viu as mudanças que fizeram ali na semana passada?');
+        expect(ultima(r)).toMatchObject({ role: 'erro', tipo: 'sem-resposta', opcoes: expect.arrayContaining(['Quais as últimas mudanças?']) });
+        expect(JSON.stringify({ ...localStorage })).toContain('viu as mudanças que fizeram ali');
+    });
     it.each([[{ status: 503 }], [{ rede: true }], [{ tempo: true }]])('IA não atende %j: responde local se souber', async (props) => {
         falha(props);
         const r = await enviar('quem é o Bruno?');
