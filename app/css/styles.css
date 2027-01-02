@@ -4478,6 +4478,55 @@ details.composicao-ficha[open] .composicao-ficha-resumo { display: none; }
 .registro-selects .input-neon { width: auto; min-width: 150px; margin: 0; padding: 3px 6px; font-size: 0.8em; }
 .registro-contagem { margin-left: auto; font-size: 0.75em; color: #889; }
 
+/* 🎒 Catálogo de Itens, Forja e Troca (components/compendio/CatalogoItens.jsx) */
+.compendio-botao-itens { text-align: left; padding-left: 15px; }
+.itens-contador { display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 0 5px; border-radius: 10px; background: #ffcc00; color: #1a1200; font-weight: bold; text-align: center; }
+.itens-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 2px solid #00ffcc; padding-bottom: 10px; }
+.itens-topo h2 { color: #00ffcc; margin: 0; letter-spacing: 2px; }
+.itens-partes { margin-bottom: 12px; }
+.itens-partes .registro-chip { padding: 6px 14px; font-size: 0.85em; }
+.itens-novo { margin-bottom: 10px; padding: 6px 14px; font-size: 0.85em; }
+.itens-subtitulo { color: #ffcc00; margin: 18px 0 8px; font-size: 1em; }
+.itens-rotulo { display: block; margin: 10px 0 4px; color: #9fd; font-size: 0.8em; }
+.itens-cartao { border-left: 4px solid var(--itens-cor, #888); }
+[data-raridade="comum"] { --itens-cor: #b8b8c4; }
+[data-raridade="rara"] { --itens-cor: #33aaff; }
+[data-raridade="avançada"] { --itens-cor: #c77dff; }
+[data-raridade="lendaria"], [data-raridade="lendaria (Longuinus)"] { --itens-cor: #ffaa33; }
+[data-raridade="espiritual"] { --itens-cor: #66ffcc; }
+[data-raridade="fantasma nobre"] { --itens-cor: #ffe066; }
+.itens-raridade.ativo { border-color: var(--itens-cor); color: var(--itens-cor); background: color-mix(in srgb, var(--itens-cor) 14%, transparent); }
+.itens-oculto { opacity: 0.55; }
+.itens-numero { padding: 1px 8px; border-radius: 6px; background: rgba(0, 255, 204, 0.1); color: #cff; font-size: 0.78em; }
+.itens-catalogo .itens-select-raridade { width: auto; margin: 0; padding: 5px 8px; font-size: 0.85em; }
+.itens-ideia { white-space: pre-wrap; }
+.itens-acoes, .itens-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.itens-acoes { align-items: center; }
+.itens-linha .registro-botao, .itens-acoes .registro-botao { padding: 5px 12px; }
+.itens-qtd { display: inline-flex; align-items: center; gap: 6px; color: #aab; font-size: 0.8em; white-space: nowrap; }
+.itens-qtd .input-neon { width: 74px; margin: 0; padding: 3px 6px; }
+.itens-qtd select.input-neon { width: auto; }
+.itens-catalogo .itens-recado { flex: 1 1 220px; margin: 0; padding: 5px 8px; font-size: 0.85em; }
+.itens-catalogo .combo-buff-novo .input-neon { margin: 0; padding: 5px 8px; font-size: 0.85em; }
+.itens-catalogo .combo-buff-novo .combo-mini-botao { flex: 0 0 auto; width: auto; margin: 0; padding: 5px 14px; font-size: 0.8em; border-width: 1px; }
+.itens-editor { border: 1px solid rgba(0, 255, 204, 0.35); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: rgba(0, 255, 204, 0.04); }
+.itens-campo { display: flex; flex-direction: column; gap: 3px; flex: 1 1 130px; min-width: 0; color: #aab; font-size: 0.8em; }
+.itens-campo-largo { flex: 3 1 260px; margin-top: 6px; }
+.itens-linha .itens-campo-largo { margin-top: 0; }
+.itens-campo .input-neon { width: 100%; margin: 0; padding: 5px 8px; }
+.itens-versao { margin-top: 8px; }
+.itens-materiais { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
+.itens-material { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid #333; border-radius: 6px; color: #ccd; font-size: 0.82em; }
+.itens-material.usado { border-color: #00ff88; background: rgba(0, 255, 136, 0.08); }
+.itens-material small, .itens-taxa small { color: #889; }
+.itens-material .input-neon { width: 74px; margin: 0; padding: 3px 6px; }
+.itens-taxa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #2a2a33; color: #ccd; font-size: 0.85em; }
+.itens-taxa > span { flex: 1 1 240px; }
+@media (max-width: 760px) {
+    .itens-catalogo .registro-botao, .itens-catalogo .registro-chip { min-height: 36px; }
+    .itens-materiais { grid-template-columns: 1fr; }
+}
+
 /* Livro de atalhos: técnicas ocupam a largura toda (sem fluxo em colunas, que embaralhava as pastas ao abrir/fechar) + abas por categoria. */
 .atalho-livro-modulo--largo { column-span: all; }
 .mapa-tecnicas-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }

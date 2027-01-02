@@ -20,6 +20,7 @@ import ValorDoEfeito from '../shared/ValorDoEfeito';
 import FormasEditor from '../shared/FormasEditor';
 import AlvoDaReducao from '../shared/AlvoDaReducao';
 import DurabilidadeItem from './DurabilidadeItem';
+import { textoDadoPadrao } from '../../core/danoRaridade';
 import { textoContraDoEfeito } from '../../core/alvoDano';
 import { afetaPoderCalculado, normalizarAcaoEquipar, ACOES_EQUIPAR_ITEM } from '../../core/acaoPoder';
 
@@ -123,7 +124,7 @@ export function ArsenalBonusSelect() {
 export function ArsenalDadosDano() {
     const ctx = useArsenalForm();
     if (!ctx) return FALLBACK;
-    const { tipoItem, armaDadosQtd, setArmaDadosQtd, armaDadosFaces, setArmaDadosFaces, armaAlcance, setArmaAlcance, semDefesaItem, setSemDefesaItem } = ctx;
+    const { tipoItem, armaDadosQtd, setArmaDadosQtd, armaDadosFaces, setArmaDadosFaces, armaAlcance, setArmaAlcance, semDefesaItem, setSemDefesaItem, raridade, usarDadoPadrao } = ctx;
 
     if (tipoItem !== 'arma') return null;
 
@@ -144,6 +145,9 @@ export function ArsenalDadosDano() {
                 </div>
             </div>
             <p style={{ color: 'var(--txt-verde)', fontSize: '0.85em', margin: '5px 0 0' }}>Dano da Arma: {armaDadosQtd}d{armaDadosFaces}</p>
+            {usarDadoPadrao && textoDadoPadrao(raridade) !== `${armaDadosQtd}d${armaDadosFaces}` && (
+                <button type="button" className="registro-botao" onClick={usarDadoPadrao}>Usar o padrão da raridade ({textoDadoPadrao(raridade)})</button>
+            )}
             {setSemDefesaItem && <SemDefesaCampos valor={semDefesaItem} onChange={setSemDefesaItem} titulo="Defesa do alvo" />}
         </>
     );

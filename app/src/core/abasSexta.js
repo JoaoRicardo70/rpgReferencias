@@ -18,6 +18,9 @@ import { pedidosPendentes } from './registroCapacidades.js';
 import { FATOR_EXIBICAO_VITAIS } from './vitals.js';
 import { algumaRegraLigada, regrasDaAdaptacao, resumoDaAdaptacaoInfinita } from './adaptacaoInfinita.js';
 import { nomeDoEstado } from './condicoes.js';
+import { montarCatalogo, raridadesDaEntrada, resumoDoItem, rotuloDoGrupo, listarTaxas } from './catalogoItens.js';
+import { listarPedidos } from './pedidosItens.js';
+import { resumoDosPadroes } from './danoRaridade.js';
 import {
     CLASSES_REGULARES_BASE, CLASSES_EXTRA_BASE, CONDICOES_BASE, ELEMENTOS_BASE, REGRAS_BASE, overridesDoCompendio, mesclarCompendio, comTextoDeCodigo,
 } from './compendioBase.js';
@@ -43,6 +46,7 @@ export const ABAS_LEITURA = {
     estados: { rotulo: 'Grimório › Estados, Afinidades e Reduções', campos: ['afinidades', 'reducoesDano', 'condicoes', 'estadosAtivos', 'imunidadesEstados'] },
     forca: { rotulo: 'Grimório › A Força', campos: [] },
     supremo: { rotulo: 'Lore › Grimório Supremo', campos: [] },
+    itens: { rotulo: 'Lore › Catálogo de Itens', campos: [] },
     compendio: { rotulo: 'Lore do Mundo › Compêndio', campos: [] },
     mestre: { rotulo: 'Painel do Mestre', campos: [] },
 };
@@ -52,7 +56,7 @@ const SECOES_COMPENDIO_LEITURA = ['classes', 'grands', 'condicoes', 'elementos',
 
 export const DECLARACAO_LER_ABA = {
     name: 'ler_aba',
-    description: 'Lê o conteúdo de qualquer aba/página do app para ajudar nela: páginas da Ficha (identidade, analise, dominios, classificacao, relicario, pactos, ajustes, combate), do Grimório (poderes, elementos, estados, forca), o Grimório Supremo (supremo), o Compêndio da Lore (compendio, com secao) e o Painel do Mestre (mestre, só Mestre). Use sempre que perguntarem sobre algo de uma aba que as outras ferramentas não cobrem. Com "busca", filtra listas grandes e devolve os itens achados completos. Para o Mapa use posicoes_no_mapa, para o Feed feed_recente, para os capítulos buscar_lore; para algo visual (Perfil, Configurações, Comunicação) olhar_a_tela.',
+    description: 'Lê o conteúdo de qualquer aba/página do app para ajudar nela: páginas da Ficha (identidade, analise, dominios, classificacao, relicario, pactos, ajustes, combate), do Grimório (poderes, elementos, estados, forca), o Grimório Supremo (supremo), o Catálogo de Itens (itens: armas, poções, metais, explosivos..., com pedidos e taxas de troca; use busca), o Compêndio da Lore (compendio, com secao) e o Painel do Mestre (mestre, só Mestre). Use sempre que perguntarem sobre algo de uma aba que as outras ferramentas não cobrem. Com "busca", filtra listas grandes e devolve os itens achados completos. Para o Mapa use posicoes_no_mapa, para o Feed feed_recente, para os capítulos buscar_lore; para algo visual (Perfil, Configurações, Comunicação) olhar_a_tela.',
     parameters: {
         type: 'OBJECT',
         properties: {
@@ -250,6 +254,21 @@ function conteudoDoSupremo(registro, estado, busca) {
     return saida;
 }
 
+// ---------- Catálogo de Itens ----------
+function conteudoDoCatalogo(mesa, estado, busca) {
+    const itens = montarCatalogo(mesa).map(e => ({ nome: e.nome, categoria: rotuloDoGrupo(e.grupo), descricao: e.desc, estilos: e.estilos, versoes: Object.fromEntries(raridadesDaEntrada(e).map(r => [r, resumoDoItem(e.versoes[r]).join(' · ') || 'sem números'])) }));
+    const porCategoria = {};
+    itens.forEach((i) => { porCategoria[i.categoria] = (porCategoria[i.categoria] || 0) + 1; });
+    const eu = normalizar(estado.meuNome);
+    return enxugar({
+        danoPadraoPorRaridade: resumoDosPadroes(), porCategoria,
+        ...(busca ? { itens: listaComBusca(itens, i => i.nome, busca) } : { dica: 'Use busca para ver um item com os números de cada raridade.' }),
+        taxasDeTroca: listarTaxas(mesa && mesa.taxas).map(t => `${t.deQtd}× ${t.de} por ${t.paraQtd}× ${t.para}`),
+        pedidosEsperando: listarPedidos(mesa && mesa.pedidos).filter(p => estado.isMestre || normalizar(p.de) === eu).slice(0, 20).map(p => ({ de: p.de, tipo: p.tipo, nome: p.nome, ...(p.tipo === 'item' ? { raridade: p.raridade, qtd: p.qtd } : { ideia: p.ideia }) })),
+        observacao: estado.isMestre ? 'O Mestre aprova, entrega, edita e cria itens no Compêndio › Catálogo de Itens (abrir_na_tela destino "itens"). Você não grava nada aqui.' : 'O jogador pede pelo botão Pedir, no Compêndio › Catálogo de Itens (abrir_na_tela destino "itens"). Você não grava nada aqui.',
+    });
+}
+
 // ---------- Compêndio ----------
 function conteudoDoCompendio(estado, secao, busca) {
     const ov = overridesDoCompendio(estado.personagens, estado.minhaFicha);
@@ -305,7 +324,7 @@ function conteudoDoMestre(estado, registro) {
 
 // ---------- execução ----------
 // opcoes.carregarRegistro(): Promise<{ modelos, liberacoes, pedidos }> (mesas/<mesa>/registro), só quando precisa.
-export async function executarLerAba(args, estado = {}, { carregarRegistro } = {}) {
+export async function executarLerAba(args, estado = {}, { carregarRegistro, carregarItens } = {}) {
     try {
         const a = args || {};
         const aba = normalizar(a.aba);
@@ -321,6 +340,11 @@ export async function executarLerAba(args, estado = {}, { carregarRegistro } = {
             if (!podeVer) return { erro: `A ficha de ${achado.nome} é só do dono e do Mestre: de outros jogadores dá para ver o resumo público (consultar_ficha).` };
             personagem = achado.nome;
             conteudo = conteudoDaFicha(aba, achado.nome, achado.ficha, estado, busca);
+        } else if (aba === 'itens') {
+            let mesa = null;
+            if (typeof carregarItens === 'function') { try { mesa = await carregarItens(); } catch (e) { mesa = null; } }
+            conteudo = conteudoDoCatalogo(mesa, estado, busca);
+            if (!mesa) conteudo.aviso = 'Não consegui ler o que o Mestre mudou: esta é a lista que vem com o app.';
         } else if (aba === 'supremo' || aba === 'mestre') {
             if (aba === 'mestre' && !estado.isMestre) return { erro: 'O Painel do Mestre é só do Mestre.' };
             let registro = null;

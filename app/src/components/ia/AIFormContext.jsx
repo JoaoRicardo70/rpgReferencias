@@ -41,6 +41,7 @@ import { DECLARACOES_TELA, NOMES_TELA, DESTINOS_TELA, executarAcaoTela } from '.
 import { DECLARACAO_LER_ABA, executarLerAba } from '../../core/abasSexta';
 import { planejarCriacaoNoSupremo, planejarEdicaoNoSupremo, podeApagarModeloCriado } from '../../core/supremoSexta';
 import { salvarModelo, removerModelo } from '../../services/registro-sync';
+import { lerItensDaMesa } from '../../services/itensMesa';
 import { DECLARACAO_OLHAR_TELA, NOME_OLHAR_TELA, adicionarImagensAoPedido, nomeDaAba } from '../../core/visaoSexta';
 import { capturarTela } from '../../services/capturaTela';
 import { lerChamada } from '../../services/chamadaSexta';
@@ -1373,7 +1374,7 @@ ${texto}`, textoConfirmar: 'Memorizar' });
                     // Pedido de uma ferramenta de fonte desligada é recusado.
                     executar: (nome, args) => (nome === NOME_OLHAR_TELA ? olharTela() : NOMES_TELA.includes(nome) ? executarTela(nome, args, true)
                         // 📖 Qualquer aba (core/abasSexta.js): lê a ficha NA HORA (o que mudou durante a resposta já aparece).
-                        : nome === DECLARACAO_LER_ABA.name ? executarLerAba(args, { ...estadoMesa, minhaFicha: useStore.getState().minhaFicha, personagens: useStore.getState().personagens }, { carregarRegistro: opcoesFerramentas.carregarRegistro })
+                        : nome === DECLARACAO_LER_ABA.name ? executarLerAba(args, { ...estadoMesa, minhaFicha: useStore.getState().minhaFicha, personagens: useStore.getState().personagens }, { carregarRegistro: opcoesFerramentas.carregarRegistro, carregarItens: lerItensDaMesa })
                         : nome === DECLARACAO_COMANDAR.name ? comandarPelaIA(args, dialogos)
                         : NOMES_ACOES.includes(nome)
                         // 🤖 Mapa (core/sextaFeiraAcoes.js): lê a visão do Mapa NA HORA do pedido; o clima pede o OK do Mestre.

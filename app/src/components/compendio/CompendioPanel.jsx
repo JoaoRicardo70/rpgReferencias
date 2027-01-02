@@ -1,5 +1,6 @@
 import React from 'react';
 import CompendioRegistro from './CompendioRegistro';
+import CatalogoItens from './CatalogoItens';
 import { CompendioFormProvider, useCompendioForm } from './CompendioFormContext';
 import { 
     CompendioSidebar, 
@@ -20,6 +21,7 @@ function CompendioAreaCentral() {
     if (ctx.secaoAtiva === 'elementos') return <CompendioElementos />;
     if (ctx.secaoAtiva === 'regras') return <CompendioRegras />;
     if (ctx.secaoAtiva === 'registro') return <CompendioRegistro />;
+    if (ctx.secaoAtiva === 'itens') return <CatalogoItens />;
     
     return null;
 }

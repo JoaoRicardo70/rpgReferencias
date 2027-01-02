@@ -6,6 +6,7 @@
 // Mudou uma regra no código? Atualize o tema aqui (cada texto cita o módulo que manda nela).
 // ==========================================
 import { TEMAS_MECANICAS } from './regrasMecanicasSexta.js';
+import { resumoDosPadroes } from './danoRaridade.js';
 
 const TEMAS_BASE = [
     {
@@ -61,6 +62,19 @@ const TEMAS_BASE = [
         titulo: '🗺️ Ordem de turno e iniciativa no Mapa',
         palavras: ['turno', 'turnos', 'iniciativa', 'ordem', 'vez', 'npc', 'npcs', 'rodada', 'passar'],
         texto: 'A vez fica presa em quem está jogando mesmo se alguém entra, sai, empata na iniciativa ou o Mestre reordena; se quem está na vez sai, o próximo da fila começa o turno normalmente (não perde a vez). Empate de iniciativa desempata sempre do mesmo jeito (a ordem não fica pulando). O botão 🎲 NPCs (Mestre) rola de uma vez a iniciativa de todos os NPCs da cena que ainda não têm; a Gaveta pode já rolar ao colocar o NPC ("🎲 Já rola iniciativa"), e cópias nascem sem condições nem iniciativa herdadas. A lista mostra a posição, ⏭️ no próximo, 💀 em quem caiu e "Depois: X". NPC oculto aparece como "alguém" para os jogadores. (core/turnos.js, core/iniciativaRolagem.js)',
+    },
+    {
+        id: 'dano_raridade',
+        titulo: '🎲 Raridades e o padrão de cada uma',
+        palavras: ['padrao', 'padrão', 'raridade', 'raridades', 'comum', 'rara', 'avancada', 'avançada', 'lendaria', 'lendária', 'longinus', 'espiritual', 'fantasma nobre'],
+        texto: `Cada raridade de arma tem um dado de dano padrão: ${resumoDosPadroes()}. Ele já vem preenchido ao forjar no Arsenal, no Catálogo de Itens, na Forja, nas armas de NPC e nas criações da Sexta-Feira. Trocar a raridade troca o dado, a não ser que alguém tenha escolhido outro à mão. Arma que já existia não mudou. (core/danoRaridade.js)`,
+    },
+    {
+        id: 'catalogo_itens',
+        titulo: '🎒 Catálogo de Itens, Forja e troca',
+        palavras: ['catalogo', 'catálogo', 'itens', 'item', 'loja', 'pedido', 'pedir', 'forja', 'forjar', 'metal', 'metais', 'material', 'materiais', 'pocao', 'poção', 'troca', 'trocar', 'taxa'],
+        texto: 'Fica no Compêndio, abaixo do Grimório Supremo. 🎒 Catálogo: armas, explosivos, poções, comida, metais, materiais, munição, ferramentas, tecnologia e veículos genéricos; o jogador escolhe a raridade e a quantidade e manda um pedido, e o item cai na ficha quando o Mestre aprova (arma e armadura no Arsenal, o resto na Mochila). ⚒️ Forja: o jogador conta a ideia e separa materiais da mochila; o Mestre diz quanto gastou de cada um e como a peça ficou, e o app desconta e entrega na mesma hora. Se faltar material, nada é gasto. 🔄 Troca: um jogador oferece itens a outro e diz o que quer; o oferecido fica guardado até o outro aceitar, recusar ou o dono desistir. Também dá para trocar um material por outro na taxa que o Mestre definir. Item equipado não entra em troca.',
+        textoMestre: 'Só o Mestre cria, edita, esconde e entrega itens, aprova pedidos, define as taxas e pode desfazer uma troca parada.',
     },
     {
         id: 'audio',

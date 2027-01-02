@@ -10,6 +10,7 @@
 // ==========================================
 import { lerMecanicas, juntarMecanicas, elementoDaResposta, normal, textoDoBonus, textoDoBonusInteiro, textoAoAcertar, textoDoEmpurrao, mesmoBonus, FORCAS } from './mecanicasTexto.js';
 import { criacaoDeItem, PALAVRAS_DE_ITEM, NAO_E_ITEM, tipoDoTexto, pecaDoTexto, raridadeDoTexto, efeitoDoItem, juntarEfeitos } from './criacaoItem.js';
+import { dadoAoTrocarRaridade } from './danoRaridade.js';
 import { criacaoDeCombo, criacaoDeFollowUp, ajustarCombo, lerGolpes } from './criacaoCombo.js';
 import { getNivelLimiteDados, textoLimitesDados } from './limiteDados.js';
 import { custoPadraoDaTecnica, faixaCustoDoElemento } from './custoPadrao.js';
@@ -641,7 +642,14 @@ export function lerAjuste(texto, tipo, objeto, { ficha = null } = {}) {
         const novoTipo = objeto.tipo === 'arma' && /\b(?:tipo|transforma|vira)\b/.test(t) ? tipoDoTexto(t).armaTipo : '';
         if (novoTipo && novoTipo !== objeto.armaTipo) args.armaTipo = novoTipo;
         const raridade = raridadeDoTexto(t);
-        if (raridade && raridade !== objeto.raridade) args.raridade = raridade;
+        if (raridade && raridade !== objeto.raridade) {
+            args.raridade = raridade;
+            // O dado padrão acompanha a raridade; um dado escolhido à mão fica.
+            if (objeto.tipo === 'arma' && args.dadosQtd === undefined && args.dadosFaces === undefined) {
+                const d = dadoAoTrocarRaridade({ qtd: objeto.dadosQtd, faces: objeto.dadosFaces, nova: raridade });
+                if (d.qtd !== Number(objeto.dadosQtd) || d.faces !== Number(objeto.dadosFaces)) { args.dadosQtd = d.qtd; args.dadosFaces = d.faces; }
+            }
+        }
         const servem = semCampos(args, ['area', 'custoPercentual']);
         if (m.area !== undefined || m.custo !== undefined) return Object.keys(servem).length ? { args: servem } : { aviso: 'Item não tem área nem custo de energia no app.' };
     }

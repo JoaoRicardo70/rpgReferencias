@@ -15,6 +15,7 @@ import { TIPOS_ARMA } from './requisitosHabilidade.js';
 import { CATEGORIAS_PODER } from './categoriasPoder.js';
 import { extrairJson } from './importadorIA.js';
 import { simplificar } from './sextaLocal.js';
+import { dadoPadrao, textoDadoPadrao } from './danoRaridade.js';
 
 export const FORMATO_NPC = 'npc-sexta';
 export const LIMITE_COLADO = 60000;
@@ -24,11 +25,11 @@ const OPCAO_PERGUNTAS = '📝 Perguntas';
 const OPCAO_INSTRUCAO = '📋 Instrução para outra IA';
 const OPCAO_CRIAR_JA = '✅ Criar já';
 const PALAVRAS_AMEACA = { lacaio: 'lacaio', capanga: 'lacaio', bucha: 'lacaio', fraco: 'lacaio', comum: 'comum', normal: 'comum', forte: 'forte', elite: 'elite', chefe: 'chefe', boss: 'chefe', chefao: 'chefe', calamidade: 'calamidade' };
-// Quanto do teto de dados do elemento, quantas técnicas por elemento e a arma, por ameaça.
+// Quanto do teto de dados do elemento, quantas técnicas por elemento e a raridade da arma (o dado é o padrão dela), por ameaça.
 const POR_AMEACA = {
-    lacaio: { teto: 0.3, tecnicas: 1, arma: [1, 10, 'comum'] }, comum: { teto: 0.45, tecnicas: 1, arma: [2, 10, 'comum'] },
-    forte: { teto: 0.6, tecnicas: 2, arma: [3, 10, 'rara'] }, elite: { teto: 0.75, tecnicas: 2, arma: [5, 10, 'avançada'] },
-    chefe: { teto: 0.9, tecnicas: 3, arma: [8, 10, 'lendaria'] }, calamidade: { teto: 1, tecnicas: 3, arma: [12, 10, 'lendaria'] },
+    lacaio: { teto: 0.3, tecnicas: 1, arma: 'comum' }, comum: { teto: 0.45, tecnicas: 1, arma: 'comum' },
+    forte: { teto: 0.6, tecnicas: 2, arma: 'rara' }, elite: { teto: 0.75, tecnicas: 2, arma: 'avançada' },
+    chefe: { teto: 0.9, tecnicas: 3, arma: 'lendaria' }, calamidade: { teto: 1, tecnicas: 3, arma: 'lendaria' },
 };
 const TETO_SEM_LIMITE = 50; // elemento sem teto próprio (ex.: Cinético): o dos Básicos
 
@@ -247,7 +248,8 @@ export function argsDoNpc(dados) {
     if (d.arma && d.arma !== 'nenhuma') {
         const [id, nomeArma] = String(d.arma).split('|');
         const tipo = TIPOS_ARMA.find(t => t.id === id);
-        const [dadosQtd, dadosFaces, raridade] = cfg.arma;
+        const raridade = cfg.arma;
+        const { qtd: dadosQtd, faces: dadosFaces } = dadoPadrao(raridade);
         args.itens = [{ nome: nomeArma || `${(tipo && tipo.id.charAt(0).toUpperCase() + tipo.id.slice(1)) || 'Arma'} de ${args.nome}`, tipo: 'arma', ...(tipo ? { armaTipo: tipo.id } : {}), raridade, dadosQtd, dadosFaces }];
     }
     return args;
@@ -270,7 +272,7 @@ Responda SÓ com um JSON, sem nada antes ou depois, neste formato:
   "elemento": "elemento principal (ou vazio)",
   "magias": [{ "nome": "", "elemento": "", "descricao": "o que faz", "tipoMecanica": "ataque", "dadosExtraQtd": 3, "dadosExtraFaces": 10, "alcanceQuad": 6, "areaQuad": 0 }],
   "poderes": [{ "nome": "", "categoria": "${CATEGORIAS_PODER.map(c => c.id).join(' | ')}", "descricao": "o que faz", "dadosQtd": 0, "dadosFaces": 10, "custoPercentual": 10, "tipoAcao": "acao | bonus | reacao | movimento | livre" }],
-  "itens": [{ "nome": "", "tipo": "arma | armadura | artefato", "armaTipo": "${TIPOS_ARMA.map(t => t.id).join(' | ')}", "raridade": "comum | rara | avançada | lendaria", "dadosQtd": 2, "dadosFaces": 10 }]
+  "itens": [{ "nome": "", "tipo": "arma | armadura | artefato", "armaTipo": "${TIPOS_ARMA.map(t => t.id).join(' | ')}", "raridade": "comum | rara | avançada | lendaria", "dadosQtd": 50, "dadosFaces": 4 }]
 }
 
 Regras:
@@ -278,6 +280,7 @@ Regras:
 - "magias" são golpes de um elemento; "poderes" são formas, passivas e habilidades sem elemento.
 - Elementos que existem: ${ELEMENTOS_SISTEMA.map(e => e.nome).join(', ')}.
 - Dano máximo só dos dados (quantidade x faces) por elemento: ${textoLimitesDados()}. Lacaio usa perto de 30% do limite, chefe perto de 90%.
+- Dano padrão das armas por raridade: comum ${textoDadoPadrao('comum')}, rara ${textoDadoPadrao('rara')}, avançada ${textoDadoPadrao('avançada')}, lendaria ${textoDadoPadrao('lendaria')}.
 - NÃO mande atributos, vida nem mana: o meu sistema calcula pela ameaça.`;
 }
 

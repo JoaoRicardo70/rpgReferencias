@@ -39,7 +39,7 @@ describe('voltar, cancelar e pular', () => {
         const r = avancarCriacao(c, 'pular');
         expect(r.pronto).toBe(true);
         const a = argsDaCriacao(r.criacao);
-        expect(a.args).toMatchObject({ tipo: 'arma', armaTipo: 'espada', raridade: 'comum', dadosQtd: 1, dadosFaces: 20 });
+        expect(a.args).toMatchObject({ tipo: 'arma', armaTipo: 'espada', raridade: 'comum', dadosQtd: 50, dadosFaces: 4 });
         expect(a.args.aoAcertar).toBeUndefined();
         expect(a.args.efeitosPassivos).toBeUndefined();
         expect(normalizarProposta('item', a.args).valido).toBe(true);

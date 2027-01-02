@@ -172,9 +172,9 @@ describe('normalizarItem', () => {
         });
         expect(r.avisos).toEqual([]);
     });
-    it('padroes de arma: 1d20, espada, comum, alcance 1', () => {
+    it('padroes de arma: o dado da raridade, espada, comum, alcance 1', () => {
         const { objeto } = normalizarItem({ nome: 'Faca' });
-        expect(objeto).toMatchObject({ tipo: 'arma', armaTipo: 'espada', raridade: 'comum', dadosQtd: 1, dadosFaces: 20, alcance: 1 });
+        expect(objeto).toMatchObject({ tipo: 'arma', armaTipo: 'espada', raridade: 'comum', dadosQtd: 50, dadosFaces: 4, alcance: 1 });
     });
     it.each(['armadura', 'artefato'])('%s: dados/alcance 0 e os efeitos ativos/passivos são mantidos', (tipo) => {
         const r = normalizarItem({

@@ -13,11 +13,11 @@ describe('CompendioPanel: ganchos de layout para celular', () => {
         expect(container.querySelector('.compendio-menu-lista')).not.toBeNull();
         expect(container.querySelector('.compendio-conteudo')).not.toBeNull();
     });
-    it('os seis botoes do menu ficam dentro de .compendio-menu-lista', () => {
+    it('os sete botoes do menu ficam dentro de .compendio-menu-lista', () => {
         const { container } = render(<CompendioPanel />);
         const lista = container.querySelector('.compendio-menu-lista');
-        expect(lista.querySelectorAll('button')).toHaveLength(6);
-        expect(container.querySelectorAll('.compendio-menu button')).toHaveLength(6);
+        expect(lista.querySelectorAll('button')).toHaveLength(7);
+        expect(container.querySelectorAll('.compendio-menu button')).toHaveLength(7);
     });
     it('o conteudo fica fora do menu', () => {
         const { container } = render(<CompendioPanel />);

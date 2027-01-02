@@ -12,9 +12,11 @@ import { campoEscopoDaReducao } from '../../core/alvoDano';
 import { aplicarSemDefesa, lerSemDefesa } from '../../core/semDefesa';
 import { TIPOS_ARMA } from '../../core/requisitosHabilidade';
 import { comPontoDecimal, trocarEfeito } from '../../core/editarEfeito';
+import { dadoPadrao, dadoAoTrocarRaridade } from '../../core/danoRaridade';
 
 // Tipos de arma: lista única em core/requisitosHabilidade.js (TIPOS_ARMA), mais os criados pelo Mestre.
 export const ARMA_TIPOS = TIPOS_ARMA.map(t => t.id);
+const DADO_INICIAL = dadoPadrao('comum');
 export const RARIDADES = ['comum', 'rara', 'avançada', 'lendaria', 'lendaria (Longuinus)', 'espiritual', 'fantasma nobre'];
 
 export const BONUS_OPTIONS = [
@@ -51,11 +53,19 @@ export function ArsenalFormProvider({ children }) {
     const [tipoItem, setTipoItem] = useState('arma');
     const [bonusTipo, setBonusTipo] = useState('mult_dano');
     const [bonusValor, setBonusValor] = useState('');
-    const [armaDadosQtd, setArmaDadosQtd] = useState(1);
-    const [armaDadosFaces, setArmaDadosFaces] = useState(20);
+    const [armaDadosQtd, setArmaDadosQtd] = useState(DADO_INICIAL.qtd);
+    const [armaDadosFaces, setArmaDadosFaces] = useState(DADO_INICIAL.faces);
     const [armaAlcance, setArmaAlcance] = useState(1);
     const [armaTipo, setArmaTipo] = useState('espada');
-    const [raridade, setRaridade] = useState('comum');
+    const [raridade, guardarRaridade] = useState('comum');
+    // 🎲 Cada raridade tem um dado padrão (core/danoRaridade.js): trocar a raridade troca o dado, menos um dado escolhido à mão.
+    const setRaridade = useCallback((nova) => {
+        guardarRaridade(nova);
+        const d = dadoAoTrocarRaridade({ qtd: armaDadosQtd, faces: armaDadosFaces, nova });
+        setArmaDadosQtd(d.qtd);
+        setArmaDadosFaces(d.faces);
+    }, [armaDadosQtd, armaDadosFaces]);
+    const usarDadoPadrao = useCallback(() => { const d = dadoPadrao(raridade); setArmaDadosQtd(d.qtd); setArmaDadosFaces(d.faces); }, [raridade]);
     const [semDefesaItem, setSemDefesaItem] = useState({}); // 🎯 Indesviável/Imbloqueável da arma (core/semDefesa.js)
 
     const [nomeEfeito, setNomeEfeito] = useState('');
@@ -110,11 +120,11 @@ export function ArsenalFormProvider({ children }) {
         setTipoItem('arma');
         setBonusTipo('mult_dano');
         setBonusValor('');
-        setArmaDadosQtd(1);
-        setArmaDadosFaces(20);
+        setArmaDadosQtd(DADO_INICIAL.qtd);
+        setArmaDadosFaces(DADO_INICIAL.faces);
         setArmaAlcance(1);
         setArmaTipo('espada');
-        setRaridade('comum');
+        guardarRaridade('comum');
         setSemDefesaItem({});
         setEfeitosTempArsenal([]);
         setEfeitosTempPassivosArsenal([]);
@@ -208,7 +218,7 @@ export function ArsenalFormProvider({ children }) {
         setArmaDadosFaces(p.dadosFaces || 20);
         setArmaAlcance(p.alcance || 1);
         setArmaTipo(p.armaTipo || 'espada');
-        setRaridade(p.raridade || 'comum');
+        guardarRaridade(p.raridade || 'comum');
         setSemDefesaItem(lerSemDefesa(p));
         setEfeitosTempArsenal(JSON.parse(JSON.stringify(p.efeitos || [])));
         setEfeitosTempPassivosArsenal(JSON.parse(JSON.stringify(p.efeitosPassivos || [])));
@@ -290,7 +300,7 @@ export function ArsenalFormProvider({ children }) {
         armaDadosFaces, setArmaDadosFaces,
         armaAlcance, setArmaAlcance,
         armaTipo, setArmaTipo,
-        raridade, setRaridade,
+        raridade, setRaridade, usarDadoPadrao,
         semDefesaItem, setSemDefesaItem,
         nomeEfeito, setNomeEfeito,
         novoAtr, setNovoAtr,
@@ -322,7 +332,7 @@ export function ArsenalFormProvider({ children }) {
         atualizarCampoItem,
     }), [
         nomeItem, tipoItem, bonusTipo, bonusValor,
-        armaDadosQtd, armaDadosFaces, armaAlcance, armaTipo, raridade, semDefesaItem,
+        armaDadosQtd, armaDadosFaces, armaAlcance, armaTipo, raridade, setRaridade, usarDadoPadrao, semDefesaItem,
         nomeEfeito, novoAtr, novoProp, novoVal, novoEscopo, novoEscopoPassivo,
         nomeEfeitoPassivo, novoAtrPassivo, novoPropPassivo, novoValPassivo,
         itemEditandoId, efeitosTempArsenal, efeitosTempPassivosArsenal, inventario,

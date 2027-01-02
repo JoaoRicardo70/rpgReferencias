@@ -18,6 +18,8 @@ import { responderNovidades } from './novidades.js';
 import { ehCriadorLogado } from './confiancaSexta.js';
 import { responderAnalise } from './sextaLocalAnalise.js';
 import { fatosDaMemoria } from './sextaFeiraSessao.js';
+import { catalogoBase, acharPorNome, raridadesDaEntrada, resumoDoItem, rotuloDoGrupo } from './catalogoItens.js';
+import { ROTULO_RARIDADE } from './danoRaridade.js';
 
 const LIMITE_LISTA = 30;
 const LIMITE_DESCRICAO = 900;
@@ -288,6 +290,16 @@ async function responderPlano(plano, { estado = {}, executar, tom = 'jogador', p
                 cortar(i.desc, LIMITE_DESCRICAO), i.passiva || i.efeito ? `✨ ${[i.passiva, cortar(i.efeito, LIMITE_DESCRICAO)].filter(Boolean).join(': ')}` : '',
             ].filter(Boolean).join('\n\n');
             return { texto, ...(texto.length > LIMITE_FALA ? { fala: `${i.nome || i.titulo}. ${cortar(i.desc, LIMITE_FALA - 60)} O resto está na tela.` } : {}) };
+        }
+        // 🎒 Item genérico do Catálogo (core/catalogoItens.js): os números da lista que vem com o app, por raridade.
+        case 'itemCatalogo': {
+            const e = acharPorNome(catalogoBase(), a.nome);
+            if (!e) return falhou({ erro: `Não achei "${a.nome}" no Catálogo de Itens.` });
+            const linhas = raridadesDaEntrada(e).map((r) => { const n = resumoDoItem(e.versoes[r]).join(' · '); return n ? `- ${ROTULO_RARIDADE[r]}: ${n}` : ''; }).filter(Boolean);
+            return {
+                texto: [`🎒 **${e.nome}** (${rotuloDoGrupo(e.grupo).replace(/^\S+ /, '')}): ${e.desc}`, linhas.join('\n'), 'Dá para pedir no Compêndio, em Catálogo de Itens. Se o Mestre mudou os números, vale o que está lá.'].filter(Boolean).join('\n\n'),
+                fala: `${e.nome}. ${e.desc}${linhas.length ? ' Os números estão na tela.' : ''}`,
+            };
         }
         case 'naoEntendi': {
             const frases = (Array.isArray(estado.naoEntendi) ? estado.naoEntendi : []).filter(f => typeof f === 'string' && f);

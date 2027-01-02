@@ -18,6 +18,7 @@ import { acertarDependentes, cobrarContrato, desligarOQuePerdeuRequisito } from 
 import { motivoContratoImpede } from '../../core/contratoArma';
 import ArmaFormas from './ArmaFormas';
 import { itemQuebrado } from '../../core/durabilidade';
+import { dadoPadraoDaReliquia } from '../../core/danoRaridade';
 import { ehAEA, oQueFaltaNaEA, preencherEA } from '../../core/relicarioEA';
 import { armasAbsorviveis, absorverArmas, danoDaArmaAbsorvida, devolverArmaAbsorvida } from '../../core/absorcaoEA';
 
@@ -26,6 +27,10 @@ import { armasAbsorviveis, absorverArmas, danoDaArmaAbsorvida, devolverArmaAbsor
 // ==========================================
 const RARIDADES = {
     'comum': { label: '⚪ Comum', cor: '#cccccc' },
+    // As do Arsenal e do Catálogo de Itens (core/danoRaridade.js); as de baixo são as antigas da Mochila.
+    'rara': { label: '🔵 Rara', cor: '#00aaff' },
+    'avançada': { label: '🟣 Avançada', cor: '#aa00ff' },
+    'lendaria': { label: '🟠 Lendária', cor: '#ffaa00' },
     'incomum': { label: '🟢 Incomum', cor: '#44ff44' },
     'raro': { label: '🔵 Raro', cor: '#00aaff' },
     'epico': { label: '🟣 Épico', cor: '#aa00ff' },
@@ -33,6 +38,12 @@ const RARIDADES = {
     'mitico': { label: '🔴 Mítico', cor: '#ff003c' },
     'divino': { label: '✨ Divino', cor: '#ffffcc' },
     'singular': { label: '🌌 Singularidade', cor: '#ff00ff' }
+};
+
+// 🎲 Relíquia liberada sem dado de dano nenhum começa com o padrão dela (Arma Espiritual / Fantasma Nobre).
+const preencherDadoPadrao = (f, chave) => {
+    const r = f[chave];
+    if (r && temAcessoReliquia(f, chave) && !String(r.danoBase || '').trim()) r.danoBase = dadoPadraoDaReliquia(chave);
 };
 
 const ATRIBUTOS_DANO = [
@@ -239,6 +250,7 @@ export function RelicarioProvider({ children }) {
         updateFicha(f => {
             if (!f.armaEspiritual) f.armaEspiritual = {};
             f.armaEspiritual.acessoArma = !temAcessoArmaEspiritual(f);
+            preencherDadoPadrao(f, 'armaEspiritual');
             guardadas = cobrarContrato(f); // 📜 com o acesso, a Arma Espiritual pode já entrar em uso
         });
         callSave();
@@ -256,7 +268,7 @@ export function RelicarioProvider({ children }) {
             if (!f[selo.reliquia] || typeof f[selo.reliquia] !== 'object') f[selo.reliquia] = {};
             const atual = lerSelosRelicario(f)[id];
             f[selo.reliquia][selo.campo] = !atual;
-            if (selo.campo === 'acesso') guardadas = cobrarContrato(f);
+            if (selo.campo === 'acesso') { preencherDadoPadrao(f, selo.reliquia); guardadas = cobrarContrato(f); }
         });
         callSave();
         if (guardadas.length > 0) alert(`Pelo contrato, ${guardadas.join(', ')} saiu da mão.`);
@@ -673,7 +685,10 @@ function PaginaAltar() {
                     </div>
                     <div style={{ border: '2px solid currentColor', padding: '15px', borderRadius: '8px', background: 'rgba(0,0,0,0.05)' }}>
                         <h3 style={{ margin: '0 0 10px 0', fontSize: '1.1em', color: '#ff003c' }}>💥 Dano Base {ehFantasma ? 'do Fantasma Nobre' : 'da Arma Espiritual'}</h3>
-                        <CampoMagico valor={arma.danoBase} onChange={v => updateArma('danoBase', v)} placeholder="Ex: 250d8" disabled={bloqueado} styleExtra={{ fontSize: '1.3em', fontWeight: 'bold' }} />
+                        <CampoMagico valor={arma.danoBase} onChange={v => updateArma('danoBase', v)} placeholder={`Ex: ${dadoPadraoDaReliquia(reliquia)}`} disabled={bloqueado} styleExtra={{ fontSize: '1.3em', fontWeight: 'bold' }} />
+                        {!bloqueado && !parseDadoDano(arma.danoBase) && (
+                            <button type="button" className="registro-botao" onClick={() => { updateArma('danoBase', dadoPadraoDaReliquia(reliquia)); callSave(); }}>Usar o padrão ({dadoPadraoDaReliquia(reliquia)})</button>
+                        )}
                         <div style={{ fontSize: '0.75em', opacity: 0.7, fontStyle: 'italic', margin: '6px 0 10px' }}>
                             Só o dado vale (ex.: 250d8) e só com a arma equipada. Atributos extras, abaixo.
                             {parseDadoDano(arma.danoBase)?.ignorouResto && <span style={{ color: '#ffaa00' }}> O texto além do dado é ignorado; use os atributos.</span>}

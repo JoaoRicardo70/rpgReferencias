@@ -55,7 +55,7 @@ describe('item, Combo, Tier List e NPC no chat, só local', () => {
         const r = await enviar('crie uma arma');
         await andar(r, ['Espada', 'Kusanagi', 'Lendária', 'Forte', 'Nenhum', 'Rouba vida']);
         expect(cartoes(r)).toHaveLength(1);
-        expect(cartoes(r)[0]).toMatchObject({ tipo: 'item', estado: 'nova', objeto: { nome: 'Kusanagi', dadosQtd: 8, aoAcertar: [{ tipo: 'curarAtacante' }] } });
+        expect(cartoes(r)[0]).toMatchObject({ tipo: 'item', estado: 'nova', objeto: { nome: 'Kusanagi', dadosQtd: 156, aoAcertar: [{ tipo: 'curarAtacante' }] } });
         await enviar('raridade espiritual', r);
         expect(cartoes(r)).toHaveLength(2);
         expect(cartoes(r)[1]).toMatchObject({ versao: 2, objeto: { raridade: 'espiritual', nome: 'Kusanagi' } });

@@ -68,6 +68,7 @@ import { TIPOS_DANO } from './tiposDano.js';
 import { normalizarCombo, normalizarFollowUp, resumirCombo, TIPOS_GOLPE, ACOES_GOLPE, QUANDO_FOLLOW_UP, LIMITES as LIMITES_COMBO } from './combos.js';
 import { IDS_VERTENTE } from './vertentes.js';
 import { aplicarRegraDeEnergia } from './energiaTecnica.js';
+import { dadoPadrao, resumoDosPadroes, chaveDaRaridade } from './danoRaridade.js';
 // Inclui as Reações (efeito reacao_<gatilho> + propriedade do efeito): a Sexta-Feira não pode rebaixá-las a efeito numérico comum.
 export const ATRIBUTOS_EFEITO = [...ATRIBUTOS_AGRUPADOS.flatMap(g => g.options), ...GRUPO_AMPLIFICAR.options, ...GRUPO_REACOES.options, ...GRUPO_IDENTIFICACAO.options, ...GRUPO_DOMINIO_ELEMENTAL.options, ...GRUPO_ELEMENTO_NO_CORPO.options];
 // ⚡ Poder Direto (multiplica o Poder Calculado do Scouter, core/poder.js > getPoderDiretoMultiplier) só vale nos efeitos de
@@ -895,6 +896,8 @@ export function normalizarItem(dados) {
     const avisos = [];
     const tipo = escolher(d.tipo, TIPOS_ITEM, 'arma', 'Tipo', avisos);
     const arma = tipo === 'arma';
+    const raridade = escolher(chaveDaRaridade(d.raridade) || d.raridade, RARIDADES_ITEM, 'comum', 'Raridade', avisos);
+    const padrao = dadoPadrao(raridade); // 🎲 o que não veio sai do padrão da mesa pela raridade (core/danoRaridade.js)
     const objeto = {
         nome: texto(d.nome, 120),
         tipo,
@@ -902,9 +905,9 @@ export function normalizarItem(dados) {
         bonusTipo: escolher(d.bonusTipo, BONUS_ITEM, 'mult_dano', 'Bônus', avisos),
         bonusValor: String(numero(d.bonusValor, 0)),
         armaTipo: arma ? escolher(d.armaTipo, TIPOS_ARMA, 'espada', 'Tipo de arma', avisos) : '',
-        raridade: escolher(d.raridade, RARIDADES_ITEM, 'comum', 'Raridade', avisos),
-        dadosQtd: arma ? inteiro(d.dadosQtd, 1, 1, 1000) : 0,
-        dadosFaces: arma ? inteiro(d.dadosFaces, 20, 1, 1000) : 0,
+        raridade,
+        dadosQtd: arma ? inteiro(d.dadosQtd, padrao.qtd, 1, 1000) : 0,
+        dadosFaces: arma ? inteiro(d.dadosFaces, padrao.faces, 1, 1000) : 0,
         alcance: arma ? alcance(d.alcance) : 0,
         // Qualquer tipo de item guarda efeitos: os ATIVOS só valem com o toggle ligado, os PASSIVOS sempre que equipado.
         efeitos: normalizarEfeitos(d.efeitos, 'forca', avisos, 'Efeito ativo', [], { poderDireto: true }),
@@ -1359,7 +1362,7 @@ export const DECLARACOES_CRIACAO = [
     },
     {
         name: 'propor_item',
-        description: 'Prepara um item do Arsenal (arma, armadura ou artefato). NÃO grava: vira um cartão de confirmação.',
+        description: `Prepara um item do Arsenal (arma, armadura ou artefato). Dano padrão da mesa por raridade: ${resumoDosPadroes()}; sem um pedido diferente, omita dadosQtd/dadosFaces e o app usa esse padrão. NÃO grava: vira um cartão de confirmação.`,
         parameters: {
             type: 'OBJECT',
             properties: {

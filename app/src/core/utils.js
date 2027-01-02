@@ -187,7 +187,7 @@ function limparVazios(v) {
     Object.keys(v).sort().forEach((k) => { const x = limparVazios(v[k]); if (x !== undefined) saida[k] = x; });
     return Object.keys(saida).length ? saida : undefined;
 }
-const canonico = (v) => JSON.stringify(limparVazios(v));
+export const canonico = (v) => JSON.stringify(limparVazios(v));
 
 // Estado de uso em jogo de um poder/Técnica/item (usos, Forma ativa, recarga, equipado…): uma edição vinda de outra pessoa
 // nunca mexe nele (core/edicaoSexta.js).
@@ -196,6 +196,11 @@ export const CHAVES_DE_ESTADO_ITEM = ['formaAtivaId', 'configAtivaId', 'recargaR
 // Lista editada localmente: o local vence, mas um item que o Mestre (ou a Sexta-Feira) acabou de DAR (marca concedidoEm)
 // não se perde. E o contrário: um item dado que SUMIU da mesa (o Mestre desfez) sai daqui também — senão o próximo save
 // desta ficha o gravava de volta.
+// 🎒 Item do inventário que SAIU na mesa (gasto na Forja, dado numa troca) e que o dono não editou: sai daqui também, mesmo com outra
+// mudança local pendente na lista. Equipar ou mexer na quantidade dele não conta como edição.
+const TIPOS_DE_INVENTARIO = new Set(['arma', 'armadura', 'artefato', 'acessorio', 'consumivel', 'mundano']);
+const semEstadoDeUso = (i) => canonico(Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'quantidade' && k !== 'editadoEm' && !CHAVES_DE_ESTADO_ITEM.includes(k))));
+
 function comConcedidos(base, local, remotoBruto) {
     // A lista inteira sumiu da mesa (o Firebase apaga []): vale como lista vazia, para o desfazer do último item também valer.
     const remoto = remotoBruto === null || remotoBruto === undefined ? [] : remotoBruto;
@@ -203,7 +208,9 @@ function comConcedidos(base, local, remotoBruto) {
     const idsDe = (lista) => new Set((Array.isArray(lista) ? lista : []).filter(i => i && i.id != null).map(i => String(i.id)));
     const naBase = idsDe(base);
     const noRemoto = idsDe(remoto);
-    const desfeito = (i) => !!(i && i.concedidoEm && i.id != null && naBase.has(String(i.id)) && !noRemoto.has(String(i.id)));
+    const basePorId = new Map((Array.isArray(base) ? base : []).filter(i => i && i.id != null).map(i => [String(i.id), i]));
+    const desfeito = (i) => !!(i && i.id != null && naBase.has(String(i.id)) && !noRemoto.has(String(i.id))
+        && (i.concedidoEm || (TIPOS_DE_INVENTARIO.has(i.tipo) && semEstadoDeUso(i) === semEstadoDeUso(basePorId.get(String(i.id))))));
     let mantidos = local.some(desfeito) ? local.filter(i => !desfeito(i)) : local;
     // ✏️ Item que alguém editou na mesa (marca editadoEm nova): a versão da mesa vale (core/edicaoSexta.js).
     const edicaoNaBase = new Map((Array.isArray(base) ? base : []).filter(i => i && i.id != null).map(i => [String(i.id), i.editadoEm]));

@@ -23,7 +23,7 @@ describe('item do Arsenal sem a IA', () => {
         expect(c).toMatchObject({ tipo: 'item', etapa: 'forca', dados: { nome: 'Kusanagi', armaTipo: 'espada', raridade: 'lendaria' } });
         const { n } = criar('crie uma espada lendária chamada Kusanagi com acerto +3 que rouba 5% de vida', 'forte');
         expect(n.valido).toBe(true);
-        expect(n.objeto).toMatchObject({ tipo: 'arma', dadosQtd: 8, dadosFaces: 20, aoAcertar: [{ tipo: 'curarAtacante', modo: 'percMax', valor: 5 }], efeitosPassivos: [{ atributo: 'acerto', valor: '3' }] });
+        expect(n.objeto).toMatchObject({ tipo: 'arma', dadosQtd: 156, dadosFaces: 4, aoAcertar: [{ tipo: 'curarAtacante', modo: 'percMax', valor: 5 }], efeitosPassivos: [{ atributo: 'acerto', valor: '3' }] });
     });
     it.each([['crie uma katana', 'espada'], ['crie uma pistola', 'arma de fogo'], ['crie um tridente', 'lança'], ['crie uma kunai', 'arremessável'], ['crie um sabre de luz', 'arma energética']])('%s → %s', (t, tipo) => expect(comecarCriacao(t, { semIA: true }).dados.armaTipo).toBe(tipo));
     it('a palavra do item faz parte do nome', () => expect(comecarCriacao('crie a Espada do Rei Demônio', { semIA: true }).dados.nome).toBe('Espada do Rei Demônio'));

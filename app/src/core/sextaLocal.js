@@ -13,6 +13,7 @@ import { planoDeConversa, variantesDaConversa, assuntoDaOpiniao, PAPO_NA_HORA } 
 import { lerConta } from './contaSexta.js';
 import { ESTADOS } from './condicoes.js';
 import { TEMAS_REGRAS } from './regrasMesaSexta.js';
+import { catalogoBase, acharPorNome } from './catalogoItens.js';
 import { planoDeAnalise } from './sextaLocalAnalisePlano.js';
 import { planoDeNovidades } from './novidades.js';
 import { HORAS, CLIMAS } from './clima3D.js';
@@ -94,6 +95,7 @@ const SINONIMOS_HORA = { manha: 'amanhecer', tarde: 'entardecer', 'por do sol': 
 
 const DESTINOS = [
     [/^(?:grimorio supremo|supremo)$/, { destino: 'supremo' }],
+    [/^(?:catalogo(?: de itens)?|loja|forja|troca(?:s)?|pedidos de itens)$/, { destino: 'itens' }],
     [/^(?:grimorio|poderes|habilidades|meus poderes|minhas habilidades)$/, { destino: 'grimorio', pagina: 'poderes' }],
     [/^(?:elementos|tecnicas(?: elementais)?|magias|minhas tecnicas|minhas magias)$/, { destino: 'grimorio', pagina: 'elementos' }],
     [/^(?:estados|afinidades|reducoes)$/, { destino: 'grimorio', pagina: 'estados' }],
@@ -187,7 +189,9 @@ function planoDoAssunto(assunto, { ficha, compendio }) {
     const temas = acharTemas(s);
     if (temas.length) return { id: 'regra', args: { temas } };
     const parcial = acharItemPorNome(ficha, s);
-    return parcial ? { id: 'item', args: { item: parcial.item.nome } } : null;
+    if (parcial) return { id: 'item', args: { item: parcial.item.nome } };
+    const doCatalogo = acharPorNome(catalogoBase(), s); // 🎒 por último: o que a pessoa tem vale antes do genérico
+    return doCatalogo ? { id: 'itemCatalogo', args: { nome: doCatalogo.nome } } : null;
 }
 
 // Recado: lido do texto ORIGINAL (a mensagem vai com acento e maiúscula).
@@ -452,6 +456,14 @@ const PADROES = [
     (t, ctx) => {
         const m = /^(?:(?:me )?(?:explica|explique)(?: (?:o que (?:e|faz)|como funciona))?|o que (?:e|eh|sao|faz|fazem|significa)|(?:me )?(?:explica|diz|diga) o que (?:e|faz)|como (?:funciona|funcionam|e que funciona)|(?:qual (?:e )?a )?regras? (?:de|da|do|das|dos|sobre)|pra que serve|para que serve|(?:me )?(?:fala|fale|conta) (?:sobre|mais sobre)|detalhes d[aeo]|descricao d[aeo]) (.+)$/.exec(t);
         return m ? planoDoAssunto(m[1].replace(/ (?:nesse|neste|no) (?:sistema|rpg|app)$/, ''), ctx) : null;
+    },
+    // 🎲 Dano padrão por raridade e item do catálogo: "quanto dano tem uma arma rara?", "qual o dano padrão?", "quanto cura a poção de vida?"
+    (t, ctx) => {
+        if (/\bdano (?:padrao|por raridade|das raridades)\b|^(?:qual (?:e )?(?:o )?|quanto (?:e )?(?:o )?)?(?:de )?dano (?:tem|rola|da|causa|das?|de)?\s*(?:uma?s? )?(?:armas? )?(?:comu[mn]s?|raras?|avancadas?|lendarias?|espiritua[il]s?|fantasmas? nobres?|longu?inus)$/.test(t)) return { id: 'regra', args: { temas: ['dano_raridade'] } };
+        const m = /^(?:quanto (?:cura|recupera|restaura)|(?:qual (?:e )?(?:o )?)?(?:dano|efeito|alcance) d[aeo]s?) (?:uma? |a |o )?(.+)$/.exec(t);
+        // O que a pessoa já tem na ficha vale antes do genérico.
+        const achado = m && !acharItemPorNome(ctx.ficha, m[1]) && acharPorNome(catalogoBase(), m[1]);
+        return achado ? { id: 'itemCatalogo', args: { nome: achado.nome } } : null;
     },
     // 🎯 Só um detalhe de algo da ficha: "quanto custa X", "qual o dano da X"
     (t, ctx) => {

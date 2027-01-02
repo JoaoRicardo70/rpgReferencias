@@ -5,6 +5,7 @@
 // ==========================================
 import { lerMecanicas, juntarMecanicas, normal, textoDoBonus, textoDoBonusInteiro, textoAoAcertar, mesmoBonus } from './mecanicasTexto.js';
 import { nomeDoEstado } from './condicoes.js';
+import { dadoPadrao, textoDadoPadrao, RARIDADES_PADRAO } from './danoRaridade.js';
 
 // Palavra → o que é. `arma` e `item` sozinhos não dizem o tipo: ela pergunta.
 const ARMAS = [
@@ -39,10 +40,9 @@ export function pecaDoTexto(texto) {
 const RARIDADES = [['fantasma nobre', /\bfantasma nobre\b/], ['lendaria (Longuinus)', /\blongu?inus\b/], ['espiritual', /\bespiritua(?:l|is)\b/], ['lendaria', /\blendari[oa]s?\b/], ['avançada', /\bavancad[oa]s?\b/], ['rara', /\brar[oa]s?\b/], ['comum', /\bcomu(?:m|ns)\b/]];
 export const raridadeDoTexto = (texto) => (RARIDADES.find(([, re]) => re.test(normal(texto))) || [])[0] || '';
 const ROTULO_RARIDADE = { lendaria: 'lendária', 'lendaria (Longuinus)': 'lendária (Longuinus)', 'avançada': 'avançada' };
-// Quantos d20 uma arma "forte" de cada raridade rola. É uma régua desta criação (o sistema não tem teto de dados por raridade).
-const D20_POR_RARIDADE = { comum: 1, rara: 2, 'avançada': 4, lendaria: 8, 'lendaria (Longuinus)': 12, espiritual: 12, 'fantasma nobre': 16 };
-const FATOR = { leve: 0.5, media: 0.75, forte: 1, maxima: 1.5 };
-export const dadosDaArma = (raridade, forca) => ({ qtd: Math.max(1, Math.round((D20_POR_RARIDADE[raridade] || 1) * (FATOR[forca] || FATOR.media))), faces: 20 });
+// 🎲 O dado padrão da mesa pela raridade (core/danoRaridade.js); "leve", "forte" e "máxima" mudam só a quantidade de dados.
+const FATOR = { leve: 0.5, media: 1, forte: 1.25, maxima: 1.5 };
+export const dadosDaArma = (raridade, forca) => { const d = dadoPadrao(raridade); return { qtd: Math.max(1, Math.round(d.qtd * (FATOR[forca] || 1))), faces: d.faces }; };
 const ALCANCE = { arco: 12, besta: 10, 'arma de fogo': 15, 'arma energética': 1, 'arremessável': 6, cajado: 6, 'lança': 2, chicote: 3 };
 
 const SEM = /^(?:nenhum|nenhuma|nao|nada|sem(?: bonus| efeitos?| estados?)?|pular|pula)$/;
@@ -94,7 +94,7 @@ export const criacaoDeItem = {
             case 'armaTipo': return ['Que tipo de arma?', ['Espada', 'Arco', 'Lança', 'Adaga', 'Cajado', 'Machado', 'Arma de fogo', 'Manopla']];
             case 'nome': return ['Qual o nome?', ['Inventa você']];
             case 'raridade': return ['Qual a raridade?', ['Comum', 'Rara', 'Avançada', 'Lendária', 'Espiritual', 'Fantasma Nobre']];
-            case 'forca': return [`Quão forte para uma arma ${ROTULO_RARIDADE[c.dados.raridade] || c.dados.raridade}? Pode dizer os dados também (ex.: "4d20").`, ['Leve', 'Média', 'Forte', 'Máxima']];
+            case 'forca': return [`Uma arma ${ROTULO_RARIDADE[c.dados.raridade] || c.dados.raridade} rola **${textoDadoPadrao(c.dados.raridade)}** por padrão. Deixo assim ou muda? Pode dizer os dados também (ex.: "60d4").`, ['Padrão', 'Leve', 'Forte', 'Máxima']];
             case 'bonus': return ['Dá algum bônus enquanto equipado? Ex.: "acerto +3, evasiva +2 em combate".', ['Nenhum', 'Acerto +2', 'Evasiva +2', 'Resistência +2', 'Poder x2']];
             default: return ['Acontece algo com quem é atingido? Pode dizer os turnos ou a % (ex.: "sangrando por 2 turnos", "rouba 5% de vida").', ['Nenhum', 'Sangrando', 'Queimado', 'Rouba vida']];
         }
@@ -118,7 +118,7 @@ export const criacaoDeItem = {
                 const r = raridadeDoTexto(resposta) || (pulou ? 'comum' : '');
                 return r ? { valor: r } : { aviso: `As raridades são: ${RARIDADES.map(([id]) => ROTULO_RARIDADE[id] || id).reverse().join(', ')}.` };
             }
-            case 'forca': return pulou ? { valor: 'média' } : lido.forca || lido.dados ? { valor: cortar(resposta, 120) } : { aviso: 'Diga leve, média, forte, máxima ou os dados (ex.: "4d20").' };
+            case 'forca': return pulou || /^(?:(?:o |no )?padrao|deixa(?: assim)?|assim|pode ser|sim)$/.test(t) ? { valor: 'média' } : lido.forca || lido.dados ? { valor: cortar(resposta, 120) } : { aviso: 'Diga padrão, leve, forte, máxima ou os dados (ex.: "60d4").' };
             case 'bonus': return pulou || SEM.test(t) ? { valor: 'nenhum' } : (lido.bonus || []).length ? { valor: cortar(resposta, 400), aviso: (lido.avisos || []).join(' ') } : { aviso: 'Não achei um bônus que o app conheça. Ex.: "acerto +3", "evasiva +2", "poder x2".' };
             default: return pulou || SEM.test(t) ? { valor: 'nenhum' } : temEfeito(lido) ? { valor: cortar(resposta, 300) } : { aviso: 'Não achei um efeito que o app conheça. Ex.: "sangrando por 2 turnos", "rouba 5% de vida", "executa abaixo de 10%".' };
         }
@@ -135,7 +135,9 @@ export const criacaoDeItem = {
         if (arma) {
             const dados = m.dados || dadosDaArma(raridade, m.forca || 'media');
             Object.assign(args, { armaTipo: d.armaTipo || 'espada', dadosQtd: dados.qtd, dadosFaces: dados.faces, alcance: m.alcance || ALCANCE[d.armaTipo] || 1, ...(m.indesviavel ? { indesviavel: true } : {}), ...(m.imbloqueavel ? { imbloqueavel: true } : {}) });
-            if (!m.dados) avisos.push(`Os dados (${dados.qtd}d${dados.faces}) são uma sugestão minha pela raridade e pela força: o sistema não tem teto por raridade.`);
+            if (!m.dados) avisos.push(textoDadoPadrao(raridade) === `${dados.qtd}d${dados.faces}`
+                ? `${dados.qtd}d${dados.faces} é o dano padrão da mesa para essa raridade.`
+                : `Os dados (${dados.qtd}d${dados.faces}) são o padrão da raridade (${textoDadoPadrao(raridade)}) ajustado pela força que você pediu.`);
             if ((m.estados || []).length) args.aplicaEstados = estadosDe(m);
             const aoAcertar = aoAcertarDe(m);
             if (aoAcertar.length) args.aoAcertar = aoAcertar;
@@ -153,7 +155,7 @@ export const criacaoDeItem = {
   "itens": [{
     "nome": "", "tipo": "arma | armadura | artefato", "armaTipo": "só em arma: ${ARMAS.map(([id]) => id).join(', ')}",
     "raridade": "${RARIDADES.map(([id]) => id).reverse().join(' | ')}",
-    "dadosQtd": 4, "dadosFaces": 20, "alcance": 1,
+    "dadosQtd": 50, "dadosFaces": 4, "alcance": 1,
     "efeitosPassivos": [{ "nome": "", "atributo": "acerto | evasiva | resistencia | ca | forca | destreza | poder_direto...", "propriedade": "base", "valor": 3 }],
     "aplicaEstados": [{ "id": "sangrando", "stacks": 1, "duracao": "2" }],
     "aoAcertar": [{ "tipo": "curarAtacante", "modo": "percMax", "valor": 5 }]
@@ -161,7 +163,7 @@ export const criacaoDeItem = {
 }
 
 Regras:
-- Dados só em arma. Uma arma forte rola perto de: ${Object.entries(D20_POR_RARIDADE).map(([r, n]) => `${r} ${n}d20`).join(', ')}. Alcance em casas de 1,5 m.
+- Dados só em arma. Dano padrão da mesa por raridade: ${RARIDADES_PADRAO.map(r => `${r} ${textoDadoPadrao(r)}`).join(', ')}. Só fuja dele se a ideia pedir. Alcance em casas de 1,5 m.
 - "efeitosPassivos" valem com o item equipado. NÃO existe multiplicador de dano, de Vida nem de Status: só de Poder ("poder_direto", "propriedade": "mgeral", "valor": 2 = x2).
 - "aoAcertar" e "aplicaEstados" só em arma. Tipos de "aoAcertar": curarAtacante (rouba vida), energiaAtacante e drenarEnergiaAlvo ("energia": mana | aura | chakra | corpo), executarAlvo e repetirDanoAlvo ("valor" em %).
 - Estados que existem (use o id): ${estados}.

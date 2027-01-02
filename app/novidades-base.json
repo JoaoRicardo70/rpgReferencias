@@ -1,5 +1,11 @@
 [
  {
+  "data": "2027-01-02T02:55:40-03:00",
+  "autor": "natsuackermann",
+  "titulo": "Sexta-Feira conversa sem IA e falha bem menos",
+  "descricao": "\"O que achou?\", \"tá aí?\", \"blz\", \"to com fome\", horas, contas, curiosidades e pedra, papel e tesoura saem na hora, com a personalidade dela. Com os modelos do Google lotados, ela passa para um leve em vez de desistir, e diz o motivo se falhar. Risada comprida não trava mais o app."
+ },
+ {
   "data": "2027-01-02T00:57:41-03:00",
   "autor": "natsuackermann",
   "titulo": "Sexta-Feira para de gastar a cota da IA à toa e mostra o uso do dia",
@@ -229,11 +235,5 @@
   "autor": "natsuackermann",
   "titulo": "♾️ Adaptação Infinita: regras do Mestre + Marcadores só no Acumulativo",
   "descricao": "O capítulo Marcadores & Adaptação da página IV agora é o da Vertente Acumulativo: aparece dentro do Poder/Infinity/Singularidade Acumulativo; fora deles só se estiver em uso (ou para o Mestre). Novas regras que o Mestre liga uma a uma: resistência/imunidade por golpes do mesmo elemento (tabela por nível) e por condições (5 vantagem, 6 imune), +8 de Acerto por turno, +8 de Resistência por turno atingido, imune a tudo ao cair a 0 de Vida, dano contínuo dura só 2 turnos e analisar a luta gastando…"
- },
- {
-  "data": "2026-12-27T13:20:38-03:00",
-  "autor": "natsuackermann",
-  "titulo": "🧠 Sexta-Feira em todas as abas + Grimório Supremo + conexão estável com o Gemini",
-  "descricao": "Nova ferramenta ler_aba: a Sexta lê todas as páginas da Ficha e do Grimório, o Grimório Supremo, o Compêndio e o Painel do Mestre, com as permissões e as Raças ocultas respeitadas. Mestre: Sexta cria e edita modelos do Supremo por cartão (Gravar no Supremo e Desfazer) e abre o Supremo e as seções da Lore na tela. Gemini: repete em queda de rede e em 5xx com espera crescente, espera a internet voltar, troca de modelo quando um fica sobrecarregado, retoma a resposta cortada no meio e guarda o…"
  }
 ]

@@ -5,6 +5,9 @@ import { propsDeBotao } from '../shared/propsDeBotao';
 import MecanicaCondicaoCampos from './MecanicaCondicaoCampos';
 import { ehIdDaMesa } from '../../core/estadosDaMesa';
 import { descreverEfeitoNovo } from '../../core/estadosNovos';
+import useStore, { sanitizarNome } from '../../stores/useStore';
+import useItensDaMesa from '../../hooks/useItensDaMesa';
+import { quantosEsperam } from '../../core/pedidosItens';
 
 const FALLBACK = <div style={{ color: '#888', padding: 10 }}>Compendio provider nao encontrado</div>;
 
@@ -14,6 +17,15 @@ const PRESET_EMOJIS = [
     '🛡️', '👻', '🌀', '💀', '🙈', '🗿', '💖', '💢', '✨', '🔮', '🏹', '🗡️', 
     '🌟', '👁️', '🎭', '🐙', '⚖️', '🏇', '💨', '🌿', '🍄', '🦠', '🧬'
 ];
+
+/* ── 🎒 Catálogo de Itens: o número é o que espera resposta (pedidos para o Mestre, trocas para o jogador) ── */
+function BotaoCatalogoItens({ ativo, aoAbrir }) {
+    const { mesa } = useItensDaMesa();
+    const meuNome = useStore(s => s.meuNome);
+    const isMestre = useStore(s => s.isMestre);
+    const esperam = quantosEsperam(mesa, sanitizarNome(meuNome), isMestre);
+    return <button className={`btn-neon compendio-botao-itens ${ativo ? 'btn-gold' : ''}`} onClick={aoAbrir}>🎒 Catálogo de Itens{esperam > 0 && <span className="itens-contador" title="Esperando resposta">{esperam}</span>}</button>;
+}
 
 /* ── Sidebar de Navegacao ── */
 export function CompendioSidebar() {
@@ -31,6 +43,7 @@ export function CompendioSidebar() {
                 <button className={`btn-neon ${secaoAtiva === 'elementos' ? 'btn-gold' : ''}`} onClick={() => setSecaoAtiva('elementos')} style={{ textAlign: 'left', paddingLeft: '15px' }}>⚔️ Tipos de Dano</button>
                 <button className={`btn-neon ${secaoAtiva === 'regras' ? 'btn-gold' : ''}`} onClick={() => setSecaoAtiva('regras')} style={{ textAlign: 'left', paddingLeft: '15px' }}>📜 Regras da Casa</button>
                 <button className={`btn-neon ${secaoAtiva === 'registro' ? 'btn-gold' : ''}`} onClick={() => setSecaoAtiva('registro')} style={{ textAlign: 'left', paddingLeft: '15px' }}>📚 Grimório Supremo</button>
+                <BotaoCatalogoItens ativo={secaoAtiva === 'itens'} aoAbrir={() => setSecaoAtiva('itens')} />
             </div>
         </div>
     );
